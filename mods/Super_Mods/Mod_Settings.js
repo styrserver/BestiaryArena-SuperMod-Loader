@@ -3711,11 +3711,11 @@ function perfPageState() {
     `battle ${board?.gameStarted ? 'running' : 'idle'}${window.__turboState?.active ? ', turbo' : ''}, DOM ${perfOverlay.dom}`;
 }
 
-function perfRecordStall(lag) {
+function perfRecordStall(lag, modMsBefore) {
   const stalls = perfOverlay.stalls;
   if (lag < PERF_STALL_MIN_MS || (stalls.length >= PERF_MAX_STALLS && lag <= stalls[stalls.length - 1].lag)) return;
   const at = Date.now();
-  stalls.push({ at, lag, state: `${perfPageState()} | ${perfGameEventsNear(at - lag, at)}` });
+  stalls.push({ at, lag, state: `${perfPageState()} | ${perfGameEventsNear(at - lag, at)} | ${perfModTimeSince(modMsBefore)} | ${perfSlowModCalls(at - lag, at)}` });
   stalls.sort((a, b) => b.lag - a.lag);
   if (stalls.length > PERF_MAX_STALLS) stalls.pop();
 }
@@ -3726,6 +3726,37 @@ function perfGameEventsNear(from, to) {
     .filter((e) => e.at >= from - PERF_EVENT_LOOKBACK_MS && e.at <= to)
     .map((e) => `${e.name} ${e.at < from ? '' : '+'}${Math.round(e.at - from)}ms`);
   return near.length ? near.join(', ') : 'no battle change nearby';
+}
+
+// Total timed ms per mod so far; the lag tick keeps the previous one to diff against.
+function perfModMs() {
+  const ms = {};
+  const byMod = window.BestiaryModTimings?.byMod || {};
+  Object.keys(byMod).forEach((name) => { ms[name] = byMod[name].ms; });
+  return ms;
+}
+
+// All timed mod callback time since the previous lag tick, so many short calls show up too. A mod callback that
+// triggers another one (a store send) counts in both.
+function perfModTimeSince(before) {
+  const rows = Object.entries(perfModMs())
+    .map(([name, ms]) => [name, ms - (before[name] || 0)])
+    .filter(([, ms]) => ms > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((sum, [, ms]) => sum + ms, 0);
+  const top = rows.slice(0, 5).filter(([, ms]) => ms >= 1).map(([name, ms]) => `${name} ${Math.round(ms)}`);
+  return `mod time ${Math.round(total)}ms${top.length ? ` (${top.join(', ')})` : ''}`;
+}
+
+// Slow mod callbacks that ran during a stall (content/local-mods.js records them). None means the time went to the
+// game, the browser, or mod code that is not timed (event listeners, promise continuations).
+function perfSlowModCalls(from, to) {
+  const calls = (window.BestiaryModTimings?.slow || [])
+    .filter((c) => c.at >= from && c.at - c.ms <= to)
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 5)
+    .map((c) => `${c.mod} ${c.what} ${Math.round(c.ms)}ms`);
+  return calls.length ? `mod calls: ${calls.join(', ')}` : 'no slow mod call';
 }
 
 // The stores may not exist yet when the debugger starts, so the lag tick retries until they do.
@@ -3827,18 +3858,20 @@ function startPerfLagSampler() {
   startPerfLagWorker();
   let expected = performance.now() + PERF_LAG_TICK_MS;
   let wasHidden = document.hidden;
+  let modMs = perfModMs();
   const tick = () => {
     const now = performance.now();
     startPerfGameEvents();
     if (!document.hidden && !wasHidden) {
       perfOverlay.lagSamples.push({ t: now, lag: Math.max(0, now - expected) });
-      perfRecordStall(now - expected);
+      perfRecordStall(now - expected, modMs);
       const cutoff = now - PERF_LAG_WINDOW_MS;
       let drop = 0;
       while (drop < perfOverlay.lagSamples.length && perfOverlay.lagSamples[drop].t < cutoff) drop++;
       if (drop) perfOverlay.lagSamples.splice(0, drop);
     }
     wasHidden = document.hidden;
+    modMs = perfModMs();
     expected = performance.now() + PERF_LAG_TICK_MS;
     perfOverlay.lagTimer = setTimeout(tick, PERF_LAG_TICK_MS);
   };
@@ -4486,7 +4519,7 @@ function perfFormatCpuReport() {
       : 'no samples yet (tab hidden or just started)',
     ...perfDescribeStalls(),
     '',
-    `== Mod callback time (since ${new Date(perfOverlay.timerBaseAt).toISOString()}; time inside each mod's own setTimeout/setInterval/requestAnimationFrame, Mutation/ResizeObserver and game store subscriber callbacks, works in every browser) ==`,
+    `== Mod callback time (since ${new Date(perfOverlay.timerBaseAt).toISOString()}; time inside each mod's own setTimeout/setInterval/requestAnimationFrame, Mutation/ResizeObserver, game store subscriber, board.on and battle event callbacks, works in every browser) ==`,
     ...(perfDescribeModTimers().length
       ? perfDescribeModTimers()
       : ['(nothing recorded yet; mods that call window.setTimeout explicitly or run via event handlers are not counted)']),

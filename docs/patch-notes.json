@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.5.9",
+      "changes": [
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "The sort and filter panel now uses icons and floats over the list; click outside or press Esc to close it."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "added",
+          "text": "The debugger report now shows which mods were busy during each freeze."
+        }
+      ]
+    },
+    {
       "version": "5.5.8",
       "changes": [
         {

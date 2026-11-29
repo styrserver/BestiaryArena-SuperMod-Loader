@@ -1061,9 +1061,12 @@ async function ensureModScripts(modName) {
 // setTimeout / setInterval / requestAnimationFrame / MutationObserver / ResizeObserver through `with (context)`: they
 // forward to the real one and time the callback into window.BestiaryModTimings.byMod[label] (obsMs = observer share).
 // Only bare names are covered; an explicit `window.setTimeout(...)` in a mod and event listeners are not attributed.
-// The game stores are shared globals, so their subscribe() is wrapped once instead (subMs = subscriber share).
-window.BestiaryModTimings = window.BestiaryModTimings || { byMod: Object.create(null) };
-function timeModCallback(label, fn, shareKey) {
+// The game stores are shared globals, so their subscribe() / board.on() and each battle world's events are wrapped
+// instead (subMs = subscriber share). Single calls over SLOW_MOD_CALL_MS also land in `slow`, to match them to stalls.
+window.BestiaryModTimings = window.BestiaryModTimings || { byMod: Object.create(null), slow: [] };
+const SLOW_MOD_CALL_MS = 30;
+const MAX_SLOW_MOD_CALLS = 100;
+function timeModCallback(label, fn, shareKey, what) {
   const byMod = window.BestiaryModTimings.byMod;
   const rec = byMod[label] || (byMod[label] = { calls: 0, ms: 0, max: 0, obsMs: 0, subMs: 0 });
   return function (...args) {
@@ -1076,24 +1079,66 @@ function timeModCallback(label, fn, shareKey) {
       rec.ms += d;
       if (shareKey) rec[shareKey] += d;
       if (d > rec.max) rec.max = d;
+      if (d >= SLOW_MOD_CALL_MS) {
+        const slow = window.BestiaryModTimings.slow;
+        slow.push({ at: Date.now(), ms: d, mod: label, what: what || (shareKey === 'obsMs' ? 'observer' : 'timer') });
+        if (slow.length > MAX_SLOW_MOD_CALLS) slow.shift();
+      }
     }
   };
+}
+
+// Name of the mod whose source is on the stack, or undefined (the game's own code).
+function callingModLabel() {
+  return new Error().stack?.match(/\/bestiary-mod\/([\w.-]+)\.js/)?.[1];
+}
+
+// Replaces owner[method] so a callback registered by a mod is timed; `at` is the callback's argument position.
+// `nested` stops a method that registers through another wrapped one (once -> subscribe) from counting twice.
+let registeringTimedCallback = false;
+function timeRegistrations(owner, method, at, describe) {
+  const original = owner?.[method];
+  if (typeof original !== 'function' || original.__baTimed) return;
+  const wrapper = function (...args) {
+    const nested = registeringTimedCallback;
+    const label = !nested && typeof args[at] === 'function' && callingModLabel();
+    if (label) args[at] = timeModCallback(label, args[at], 'subMs', describe(args));
+    registeringTimedCallback = true;
+    try {
+      return original.apply(this, args);
+    } finally {
+      registeringTimedCallback = nested;
+    }
+  };
+  wrapper.__baTimed = true;
+  owner[method] = wrapper;
+}
+
+// A battle world's emitters are new objects every battle.
+function timeWorldEvents(event) {
+  const world = event?.world;
+  const emitters = [['onGameStart', world?.onGameStart], ['onGameEnd', world?.onGameEnd]];
+  Object.entries(world?.grid || {}).forEach(([key, value]) => {
+    if (/^onActor/.test(key)) emitters.push([key, value]);
+  });
+  emitters.forEach(([name, emitter]) => {
+    timeRegistrations(emitter, 'subscribe', 0, () => `world ${name}`);
+    timeRegistrations(emitter, 'once', 0, () => `world ${name}`);
+  });
 }
 
 // Only callbacks registered from a mod's own source (its sourceURL is in the stack) are timed; the game's own
 // subscribers pass through untouched.
 function timeStoreSubscribers() {
   ['board', 'player', 'game', 'gameTimer', 'daily'].forEach((name) => {
-    const store = globalThis.state?.[name];
-    if (typeof store?.subscribe !== 'function' || store.subscribe.__baTimed) return;
-    const original = store.subscribe;
-    const wrapper = function (observer, ...rest) {
-      const label = typeof observer === 'function' && new Error().stack?.match(/\/bestiary-mod\/([\w.-]+)\.js/)?.[1];
-      return original.call(this, label ? timeModCallback(label, observer, 'subMs') : observer, ...rest);
-    };
-    wrapper.__baTimed = true;
-    store.subscribe = wrapper;
+    timeRegistrations(globalThis.state?.[name], 'subscribe', 0, () => `${name} subscribe`);
   });
+  const board = globalThis.state?.board;
+  if (typeof board?.on !== 'function' || board.on.__baTimed) return;
+  // Registered before any mod's listener, so a world's emitters are wrapped before mods subscribe to them.
+  board.on('newGame', timeWorldEvents);
+  board.on('emitNewGame', timeWorldEvents);
+  timeRegistrations(board, 'on', 1, ([eventName]) => `board ${eventName}`);
 }
 
 function createModTimerShims(label) {

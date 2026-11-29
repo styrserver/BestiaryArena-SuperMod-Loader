@@ -4603,23 +4603,25 @@ function createCyclopediaSearchInput({ placeholder = '', value = '', attrs = nul
  * Collection filter chips for the list searches. Adapted, with thanks, from "Cyclopedia Filters" by Orw
  * (https://bestiaryarena.com/profile/orw). Each chip writes `word` / `not:word` into the search field.
  */
+// `icons` (names under /assets/icons) replace the label on the chip; the tooltip still names it.
+// 'T5' is drawn as text in the tier 5 rarity colour: the star-tier-5 gem reads as "sealed".
 const CYCLOPEDIA_CREATURE_CHIPS = [
   { flag: 'owned', label: 'Owned', hint: 'Sealed creatures do not count' },
   { flag: 'normal', label: 'Normal' },
-  { flag: 'shiny', label: 'Shiny' },
-  { flag: 'perfect-normal', label: 'Perfect normal', hint: 'Awakened, level 99 and all five genes at 20' },
-  { flag: 'perfect-shiny', label: 'Perfect shiny', hint: 'Awakened, level 99 and all five genes at 20' },
-  { flag: 'awakened', label: 'Awakened' },
-  { flag: 'event', label: 'Event' }
+  { flag: 'shiny', label: 'Shiny', icons: ['shiny-star'] },
+  { flag: 'perfect-normal', label: 'Perfect normal', icons: ['star-tier-hundo'], hint: 'Awakened, level 99 and all five genes at 20' },
+  { flag: 'perfect-shiny', label: 'Perfect shiny', icons: ['star-tier-hundo', 'shiny-star'], hint: 'Awakened, level 99 and all five genes at 20' },
+  { flag: 'awakened', label: 'Awakened', icons: ['star-tier-awaken'] },
+  { flag: 'event', label: 'Event', icons: ['event-mini-icon'] }
 ];
 
 const CYCLOPEDIA_EQUIPMENT_CHIPS = [
   { flag: 'owned', label: 'Owned' },
-  { flag: 'complete', label: 'Complete T5', hint: 'T5 in HP, AD and AP' },
-  { flag: 't5hp', label: 'T5 HP' },
-  { flag: 't5ad', label: 'T5 AD' },
-  { flag: 't5ap', label: 'T5 AP' },
-  { flag: 'event', label: 'Event' }
+  { flag: 'complete', label: 'Complete T5', icons: ['T5', 'heal', 'attackdamage', 'abilitypower'], hint: 'T5 in HP, AD and AP' },
+  { flag: 't5hp', label: 'T5 HP', icons: ['T5', 'heal'] },
+  { flag: 't5ad', label: 'T5 AD', icons: ['T5', 'attackdamage'] },
+  { flag: 't5ap', label: 'T5 AP', icons: ['T5', 'abilitypower'] },
+  { flag: 'event', label: 'Event', icons: ['event-mini-icon'] }
 ];
 
 /** Plain words an equipment search reads as filters. */
@@ -4640,6 +4642,9 @@ function readCyclopediaFlagToken(token, words) {
   return flag ? { flag, negated: match[1] === 'not' } : null;
 }
 
+/** Closes the open sort and filter panel and drops its document listeners; null while none is open. */
+let closeCyclopediaViewMenu = null;
+
 /**
  * The list's one view button and its panel: sort mode on top, filter chips below. The search field's
  * text stays the only filter state; a new sort mode is announced as an `input` event on that field.
@@ -4653,9 +4658,11 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
   toggle.setAttribute('aria-expanded', 'false');
 
   const panel = document.createElement('div');
-  panel.style.cssText = 'display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 3px; max-height: 140px; overflow-y: auto; background: rgba(0, 0, 0, 0.3); flex-shrink: 0;';
+  // Floats under the search row so opening it does not push the list down.
+  panel.style.cssText = `display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 10; flex-wrap: wrap; gap: 3px; padding: 3px; max-height: 140px; overflow-y: auto; background: url("${window.BAAssets.url('background-dark')}") repeat; border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6); box-sizing: border-box;`;
 
-  const chipStyle = `${CYCLOPEDIA_SEARCH_CONTROL_STYLE} min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis;`;
+  // Filters get the game's textures in `sync`; the sort row above them stays flat grey, so the two read apart.
+  const chipStyle = `${CYCLOPEDIA_SEARCH_CONTROL_STYLE} flex: 1 0 auto; padding: 2px 5px; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis;`;
   const tokens = () => searchInput.value.split(/\s+/).filter(Boolean);
   const readState = (flag) => {
     const found = tokens().map((token) => readCyclopediaFlagToken(token, words)).find((t) => t?.flag === flag);
@@ -4669,7 +4676,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
   const without = (flags) => tokens().filter((token) => !flags.includes(readCyclopediaFlagToken(token, words)?.flag));
 
   const sortRow = document.createElement('div');
-  sortRow.style.cssText = 'grid-column: 1 / -1; display: flex; gap: 3px; padding-bottom: 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.2);';
+  sortRow.style.cssText = 'flex: 1 0 100%; display: flex; gap: 3px; padding-bottom: 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.2);';
   const sortButtons = sortModes.map(({ mode, label }) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -4685,11 +4692,11 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
   });
   panel.appendChild(sortRow);
 
-  const buttons = chips.map(({ flag, label, hint }) => {
+  const buttons = chips.map(({ flag, label, hint, icons }) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.style.cssText = chipStyle;
-    button.title = `${hint ? `${hint}. ` : ''}Click: with, without, any`;
+    button.style.cssText = `${chipStyle} display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 32px; min-height: 20px;`;
+    button.title = `${label}. ${hint ? `${hint}. ` : ''}Click: with, without, any`;
     button.addEventListener('click', () => {
       const state = readState(flag);
       const next = without([flag]);
@@ -4698,7 +4705,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
       write(next);
     });
     panel.appendChild(button);
-    return { button, flag, label };
+    return { button, flag, label, icons };
   });
 
   const reset = document.createElement('button');
@@ -4710,26 +4717,70 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
 
   const sync = () => {
     let active = 0;
-    buttons.forEach(({ button, flag, label }) => {
+    buttons.forEach(({ button, flag, label, icons }) => {
       const state = readState(flag);
       if (state !== 'any') active++;
-      button.textContent = state === 'with' ? `✓ ${label}` : state === 'without' ? `✕ ${label}` : label;
-      button.style.color = state === 'with' ? '#a9dfa9' : state === 'without' ? '#f0ba9b' : '#fff';
+      const content = icons
+        ? icons.map((name) => {
+          if (name === 'T5') {
+            const tag = document.createElement('span');
+            tag.textContent = name;
+            tag.style.color = '#ffa733';
+            return tag;
+          }
+          const img = document.createElement('img');
+          img.src = `/assets/icons/${name}.png`;
+          img.alt = '';
+          img.className = 'pixelated';
+          img.style.cssText = 'max-width: 14px; max-height: 14px;';
+          return img;
+        })
+        : [label];
+      button.replaceChildren(...content);
+      const texture = state === 'with' ? 'background-green' : state === 'without' ? 'background-red' : 'background-regular';
+      button.style.background = `${window.BAAssets.css(texture)} repeat`;
+      button.setAttribute('aria-label', state === 'any' ? label : `${label}, ${state}`);
     });
     const sortLabel = sortModes.find((entry) => entry.mode === sortMode).label;
     toggle.textContent = `${sortLabel}${active ? ` (${active})` : ''} ▾`;
     sortButtons.forEach(({ button, mode }) => {
       button.setAttribute('aria-pressed', String(mode === sortMode));
-      button.style.background = mode === sortMode ? 'rgba(255, 255, 255, 0.3)' : 'rgba(255, 255, 255, 0.1)';
+      button.style.background = mode === sortMode ? '#8a8a8a' : '#575757';
     });
     toggle.style.color = active ? '#ffe066' : '#fff';
     reset.style.visibility = active ? 'visible' : 'hidden';
   };
   searchInput.addEventListener('input', sync);
+  const onOutsidePress = (e) => {
+    if (!panel.contains(e.target) && !toggle.contains(e.target)) close();
+  };
+  // On window in the capture phase: Esc must close only this panel, before the dialog sees it.
+  const onEscape = (e) => {
+    if (e.key !== 'Escape') return;
+    const visible = panel.isConnected && panel.offsetParent !== null;
+    close();
+    if (!visible) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const close = () => {
+    panel.style.display = 'none';
+    toggle.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', onOutsidePress, true);
+    window.removeEventListener('keydown', onEscape, true);
+    if (closeCyclopediaViewMenu === close) closeCyclopediaViewMenu = null;
+  };
   toggle.addEventListener('click', () => {
-    const open = panel.style.display === 'none';
-    panel.style.display = open ? 'grid' : 'none';
-    toggle.setAttribute('aria-expanded', String(open));
+    if (panel.style.display !== 'none') {
+      close();
+      return;
+    }
+    closeCyclopediaViewMenu?.();
+    panel.style.display = 'flex';
+    toggle.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', onOutsidePress, true);
+    window.addEventListener('keydown', onEscape, true);
+    closeCyclopediaViewMenu = close;
   });
   sync();
   return { toggle, panel, getSortMode: () => sortMode };
@@ -4738,7 +4789,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
 /** List search row: shared search field plus the sort and filter button. */
 function createCyclopediaSearchBar(placeholder, chips, words, sortModes) {
   const searchContainer = document.createElement('div');
-  searchContainer.style.cssText = 'display: flex; flex-direction: column; width: 100%; min-width: 0; flex-shrink: 0;';
+  searchContainer.style.cssText = 'position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; flex-shrink: 0;';
   const searchRow = document.createElement('div');
   searchRow.style.cssText = CYCLOPEDIA_SEARCH_ROW_STYLE;
 
@@ -24615,6 +24666,7 @@ function closeCyclopediaModal() {
 
 function cleanupCyclopediaModal() {
   cyclopediaPendingHomeSearchFocus = false;
+  closeCyclopediaViewMenu?.();
   clearCyclopediaModalLayoutCleanup();
 
   if (activeModalLifecycle?.isActive) {
