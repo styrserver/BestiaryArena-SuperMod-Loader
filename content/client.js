@@ -71,6 +71,117 @@ window.BAPlayerName = window.BAPlayerName || {
   }
 };
 
+// One shared pacer for bulk profile lookups. The server allows about 30 /api/ calls per 10 s across the game
+// and every mod, so mods must not keep separate budgets. Every same-origin /api/ fetch is counted; queued
+// work only starts while that total is under LIMIT, with a gap between starts instead of one burst.
+window.BAProfileApi = window.BAProfileApi || (() => {
+  const WINDOW_MS = 10000;
+  const LIMIT = 20;
+  const MIN_GAP_MS = 200;
+  const RETRY_AFTER_MS = 10500;
+  const MAX_RETRIES = 2;
+  const sent = [];
+  const queue = [];
+  const slowGaps = [];
+  let timer = null;
+  let lastStartAt = 0;
+  let pausedUntil = 0;
+
+  const originalFetch = window.fetch;
+  window.fetch = function baApiCountingFetch(input) {
+    try {
+      const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
+      const url = new URL(raw, window.location.href);
+      if (url.origin === window.location.origin && url.pathname.startsWith('/api/')) sent.push(Date.now());
+    } catch (_) { /* unparsable URL: not counted */ }
+    return originalFetch.apply(this, arguments);
+  };
+
+  function wake(delayMs) {
+    if (!timer) timer = setTimeout(() => { timer = null; pump(); }, delayMs);
+  }
+
+  function pump() {
+    if (timer || !queue.length) return;
+    const now = Date.now();
+    while (sent.length && sent[0] <= now - WINDOW_MS) sent.shift();
+    let wait = pausedUntil - now;
+    if (wait <= 0 && sent.length >= LIMIT) wait = sent[sent.length - LIMIT] + WINDOW_MS - now;
+    if (wait > 0) {
+      queue.forEach((job) => job.onWait?.(true));
+      wake(wait);
+      return;
+    }
+    const gapLeft = lastStartAt + Math.max(MIN_GAP_MS, ...slowGaps) - now;
+    if (gapLeft > 0) {
+      wake(gapLeft);
+      return;
+    }
+    const job = queue.shift();
+    lastStartAt = now;
+    job.onWait?.(false);
+    job.run();
+    pump();
+  }
+
+  /** Run `task` (one API request) when the shared budget allows. `priority` puts it first (retries). */
+  function schedule(task, { priority = false, onWait } = {}) {
+    return new Promise((resolve, reject) => {
+      const job = {
+        onWait,
+        run: () => {
+          try {
+            Promise.resolve(task()).then(resolve, reject);
+          } catch (error) {
+            reject(error);
+          }
+        }
+      };
+      if (priority) queue.unshift(job);
+      else queue.push(job);
+      pump();
+    });
+  }
+
+  function notePaused(response) {
+    const retryAfter = parseInt(response.headers.get('Retry-After'), 10);
+    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : RETRY_AFTER_MS;
+    const now = Date.now();
+    if (pausedUntil <= now) {
+      console.warn(`[BAProfileApi] Rate limited (429), pausing for ${Math.round(waitMs / 1000)} s (${queue.length} queued)`);
+    }
+    pausedUntil = Math.max(pausedUntil, now + waitMs);
+  }
+
+  /** GET through the queue. A 429 pauses the queue and retries; the last Response may still be a 429. */
+  async function fetchPaced(url, { onWait } = {}) {
+    for (let attempt = 0; ; attempt++) {
+      const response = await schedule(
+        () => window.fetch(url, { headers: { Accept: 'application/json' } }),
+        { priority: attempt > 0, onWait }
+      );
+      if (response.status !== 429) return response;
+      notePaused(response);
+      if (attempt >= MAX_RETRIES) return response;
+    }
+  }
+
+  /** Space starts further apart (e.g. during page boot). Returns the function that ends it. */
+  function slowDown(gapMs) {
+    slowGaps.push(gapMs);
+    return () => {
+      const index = slowGaps.indexOf(gapMs);
+      if (index < 0) return;
+      slowGaps.splice(index, 1);
+      clearTimeout(timer);
+      timer = null;
+      pump();
+    };
+  }
+
+  return { fetch: fetchPaced, schedule, slowDown };
+})();
+
 (function() {
   if (window.BestiaryModAPI) return;
   

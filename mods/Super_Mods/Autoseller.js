@@ -10442,22 +10442,26 @@
         const tables = new Set();
         if (!mutations?.length) return tables;
 
+        // A changed element can only affect the table around it. Scanning downwards is needed
+        // for new nodes only: doing it for every mutation target rescanned whole page sections.
+        const changed = new Set();
+        const added = new Set();
         for (const mutation of mutations) {
+            if (mutation.target) changed.add(mutation.target);
             if (mutation.type === 'childList') {
-                if (mutation.target) {
-                    for (const table of getLootDropTablesInScope(mutation.target)) {
-                        tables.add(table);
-                    }
-                }
                 for (const node of mutation.addedNodes) {
-                    for (const table of getLootDropTablesInScope(node)) {
-                        tables.add(table);
-                    }
+                    if (node.nodeType === 1) added.add(node);
                 }
-            } else if (mutation.type === 'attributes' && mutation.target?.nodeType === 1) {
-                for (const table of getLootDropTablesInScope(mutation.target)) {
-                    tables.add(table);
-                }
+            }
+        }
+
+        for (const node of changed) {
+            const table = findClosestLootDropTable(node);
+            if (table) tables.add(table);
+        }
+        for (const node of added) {
+            for (const table of getLootDropTablesInScope(node)) {
+                tables.add(table);
             }
         }
 

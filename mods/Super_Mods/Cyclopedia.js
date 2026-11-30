@@ -21757,6 +21757,8 @@ function createTopCenteredContent(child) {
     width: '100%',
     height: '100%'
   });
+  // The stats table does not wrap: without this the frame shrinks and the table sticks out of it.
+  child.style.minWidth = 'min-content';
   wrapper.appendChild(child);
   return wrapper;
 }
@@ -21769,7 +21771,7 @@ function createPlaceholderProfilePanel(overflowY) {
     flexDirection: 'column',
     width: '100%',
     height: '100%',
-    padding: '20px',
+    padding: '20px 8px',
     boxSizing: 'border-box',
     overflowY
   });
@@ -21808,7 +21810,10 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
     borderRight: '6px solid transparent',
     borderImage: `url("${START_PAGE_CONFIG.FRAME_IMAGE_URL}") 6 6 6 6 fill stretch`
   };
-  const getCharactersIsStacked = () => sharedScrollContainer.clientWidth < LAYOUT_CONSTANTS.CREATURE_DETAIL_FLEX_COL_MIN * 2;
+  // Two profile cards side by side need this much: the stats table does not wrap, so in a narrower column it
+  // sticks out of its frame.
+  const charactersStackWidth = PHONE_SHELL_MAX_WIDTH;
+  const getCharactersIsStacked = () => sharedScrollContainer.clientWidth < charactersStackWidth;
 
   // Player Information and Leaderboards: one shared scrollbar for both columns. Stacked (phones), the profile cards
   // are taller than the box, so each column takes its content height instead of a share of the box.
@@ -21866,7 +21871,7 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
     const container = DOMUtils.createElement('div');
     Object.assign(container.style, {
       display: 'flex', flexDirection: 'column', width: '100%', height: '100%',
-      padding: '20px', boxSizing: 'border-box', overflowY: 'hidden'
+      padding: '20px 8px', boxSizing: 'border-box', overflowY: 'hidden'
     });
 
     const patched = patchProfileDataForActiveSeason(profileData, cyclopediaState.profileSeason || 1);
@@ -23390,7 +23395,7 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
       flexDirection: 'column',
       width: '100%',
       height: '100%',
-      padding: '20px',
+      padding: '20px 8px',
       boxSizing: 'border-box'
     });
 
@@ -24191,7 +24196,7 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
 
   setupCyclopediaStackableColumnsLayout({
     container: sharedScrollContainer,
-    stackThreshold: LAYOUT_CONSTANTS.CREATURE_DETAIL_FLEX_COL_MIN * 2,
+    stackThreshold: charactersStackWidth,
     columns: [
       { el: col2 },
       { el: col3, noRightBorder: true }

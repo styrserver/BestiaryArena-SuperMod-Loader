@@ -2043,6 +2043,7 @@
     const tbody = table?.querySelector('tbody');
     if (!tbody) return;
 
+    const startedAt = performance.now();
     const filterState = getFilterState(dialog);
     const hasKeywordSearch = Boolean(filterState.searchType);
     const hasModFilters = Boolean(filterState.regionId || filterState.hideRaids);
@@ -2081,6 +2082,7 @@
     syncRegionHeaderVisibility(table, dialog);
     syncTeleporterRowHighlights(table, dialog);
     ensureKeyboardSelectionStillVisible(dialog);
+    logTiming('apply filters', startedAt, table);
   }
 
   function styleHideRaidsButton(button, active) {
@@ -2640,6 +2642,7 @@
 
     const dialog = table.closest('div[role="dialog"]');
     const state = getTableSortState(table);
+    const startedAt = performance.now();
 
     runWithoutMutationObserver(() => {
       if (!state.sortKey) {
@@ -2704,6 +2707,7 @@
 
     syncTeleporterRowHighlights(table, dialog);
     if (dialog) applyTeleporterFilters(dialog);
+    logTiming('sort (includes filters)', startedAt, table);
   }
 
   function restoreTableBeforeSort(table) {
@@ -3096,7 +3100,7 @@
     headerRow.appendChild(th);
   }
 
-  function enhanceRegionHeaderRow(tr, table) {
+  function enhanceRegionHeaderRow(tr) {
     const regionCell = getRegionHeaderCell(tr);
     if (!regionCell) return;
 
@@ -3110,7 +3114,6 @@
 
     if (tr.getAttribute(REGION_HEADER_ATTR) === 'true') return;
     tr.setAttribute(REGION_HEADER_ATTR, 'true');
-    if (table) updateStickyRegionOffset(table);
   }
 
   function refreshTableSnapshot(table) {
@@ -3173,16 +3176,16 @@
 
     const structureComplete = !tableNeedsEnhancement(table) && table.getAttribute(SORT_BOUND_ATTR) === 'true';
     const portraitsComplete = !tableNeedsPortraitEnhancement(table);
+    const startedAt = performance.now();
 
     if (!structureComplete) {
       ensureXpStamHeader(table);
       setupSortableHeaders(table);
-      updateStickyRegionOffset(table);
 
       let addedRows = false;
       for (const tr of table.querySelectorAll('tbody tr')) {
         if (getRegionHeaderCell(tr)) {
-          enhanceRegionHeaderRow(tr, table);
+          enhanceRegionHeaderRow(tr);
           continue;
         }
 
@@ -3195,9 +3198,12 @@
         addedRows = true;
       }
 
+      // Measured once, after all row writes: each measurement forces a full-table layout.
+      updateStickyRegionOffset(table);
       refreshTableSnapshot(table);
 
-      if (addedRows && getTableSortState(table).sortKey) {
+      // restoreSessionSort() below sorts the new rows, except while a search is active.
+      if (addedRows && getTableSortState(table).sortKey && isTableSearchActive(dialog)) {
         applyTableSort(table);
       }
 
@@ -3227,6 +3233,14 @@
     }
 
     bindTeleporterKeyboardNav(dialog);
+    if (!structureComplete || !portraitsComplete) logTiming('enhance table', startedAt, table);
+  }
+
+  // Shown at log level "verbose"/"info" only (ba-logger gates console.log).
+  function logTiming(label, startedAt, table) {
+    const ms = performance.now() - startedAt;
+    if (ms < 8) return;
+    console.log(`[Better Teleporter] ${label}: ${ms.toFixed(1)}ms, ${table.querySelectorAll('tbody tr').length} rows`);
   }
 
   // ============================================================================

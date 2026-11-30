@@ -11012,14 +11012,6 @@ const PlayerDataFetcher = {
   cache: new Map(),
   pendingRequests: new Map(),
   
-  rateLimit: {
-    lastRequestTime: 0,
-    requestCount: 0,
-    windowStart: 0,
-    maxRequests: 25, // Conservative limit (30 per 10s, but leave buffer)
-    windowMs: 10000  // 10 seconds
-  },
-  
   TTL: 2 * 60 * 1000, // 2 minutes cache
   
   getCached(playerName) {
@@ -11062,32 +11054,6 @@ const PlayerDataFetcher = {
   clearCache() {
     this.cache.clear();
     this.pendingRequests.clear();
-    this.rateLimit.requestCount = 0;
-    this.rateLimit.windowStart = 0;
-    this.rateLimit.lastRequestTime = 0;
-  },
-  
-  async waitForRateLimit() {
-    const now = Date.now();
-    
-    // Reset window if it's been more than windowMs since last request
-    if (now - this.rateLimit.windowStart > this.rateLimit.windowMs) {
-      this.rateLimit.requestCount = 0;
-      this.rateLimit.windowStart = now;
-    }
-    
-    // If we've hit the limit, wait until the window resets
-    if (this.rateLimit.requestCount >= this.rateLimit.maxRequests) {
-      const waitTime = this.rateLimit.windowMs - (now - this.rateLimit.windowStart);
-      if (waitTime > 0) {
-        await new Promise(resolve => setTimeout(resolve, waitTime));
-        this.rateLimit.requestCount = 0;
-        this.rateLimit.windowStart = Date.now();
-      }
-    }
-    
-    this.rateLimit.requestCount++;
-    this.rateLimit.lastRequestTime = Date.now();
   },
   
   async fetch(playerName) {
@@ -11110,13 +11076,9 @@ const PlayerDataFetcher = {
     // Create promise for this request
     const fetchPromise = (async () => {
       try {
-        await this.waitForRateLimit();
-        
         const apiUrl = `https://bestiaryarena.com/api/trpc/serverSide.profilePageData?batch=1&input=%7B%220%22%3A%7B%22json%22%3A%22${encodeURIComponent(playerName)}%22%7D%7D`;
         
-        const response = await fetch(apiUrl, {
-          headers: { 'Accept': 'application/json' }
-        });
+        const response = await window.BAProfileApi.fetch(apiUrl);
         
         if (response.status === 429) {
           this.setCached(key, { error: 'rate_limited', timestamp: Date.now() });
@@ -11288,21 +11250,20 @@ function injectVIPListItem(menuElement) {
   // Add click handler
   vipListItem.addEventListener('click', (e) => {
     e.stopPropagation();
-    const interfaceType = getVIPListInterfaceType();
-    if (interfaceType === 'panel') {
-      openVIPListPanel();
-    } else {
-      openVIPListModal();
-    }
-    // Close the menu
+    // Close the menu BEFORE opening: mod modals close on Escape, synthetic presses included.
+    document.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape',
+      code: 'Escape',
+      keyCode: 27,
+      bubbles: true
+    }));
     const timeoutId = setTimeout(() => {
       pendingTimeouts.delete(timeoutId);
-      document.dispatchEvent(new KeyboardEvent('keydown', { 
-        key: 'Escape', 
-        code: 'Escape', 
-        keyCode: 27, 
-        bubbles: true 
-      }));
+      if (getVIPListInterfaceType() === 'panel') {
+        openVIPListPanel();
+      } else {
+        openVIPListModal();
+      }
     }, TIMEOUTS.SHORT);
     trackTimeout(timeoutId);
   });

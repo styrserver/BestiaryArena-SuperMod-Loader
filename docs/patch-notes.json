@@ -4,6 +4,41 @@
   },
   "notes": [
     {
+      "version": "5.5.10",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "fixed",
+          "text": "Guilds, VIP List and event standings share one request limit, avoiding \"too many requests\" errors; large lists may load a bit slower."
+        },
+        {
+          "mod": "Autoseller",
+          "type": "fixed",
+          "text": "Less stutter when large windows open."
+        },
+        {
+          "mod": "Better Teleporter",
+          "type": "fixed",
+          "text": "Shorter freeze when opening the teleporter."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Player Information fits inside its frame on mobile."
+        },
+        {
+          "mod": "Guilds",
+          "type": "fixed",
+          "text": "The guild window no longer closes right after opening, and the equipment list has no sideways scrollbar."
+        },
+        {
+          "mod": "VIP List",
+          "type": "fixed",
+          "text": "The window no longer closes right after opening."
+        }
+      ]
+    },
+    {
       "version": "5.5.9",
       "changes": [
         {

@@ -118,12 +118,6 @@ if (window.EventCompetition) {
     const highscoreFloorsSet = new Set(cfg.floors.highscore);
     const highscoreRankFloorsSet = new Set(cfg.floors.highscoreRank);
     const COMPETITION_TAB = { SUMMARY: 'summary', RANK: 'rank', FLOOR: 'floor', SHINY: 'shiny' };
-    const PROFILE_RATE_WINDOW_MS = 10000;
-    const PROFILE_RATE_MAX = 28;
-    const PROFILE_429_RETRY_AFTER_MS = 10500;
-    const PROFILE_429_MAX_RETRIES = 2;
-    const profileRequestTimestamps = [];
-    const profileRateLimitQueue = [];
     const participantsPath = `${cfg.firebaseBase}/participants`;
     const scoresPath = `${cfg.firebaseBase}/scores`;
     const rankScoresPath = `${cfg.firebaseBase}/rank-scores`;
@@ -385,46 +379,6 @@ function isTblProfileCached(playerName) {
   return getTblProfileCacheRecord(playerName) !== null;
 }
 
-function processTblProfileRateLimitQueue() {
-  if (!profileRateLimitQueue.length) {
-    return;
-  }
-  const now = Date.now();
-  while (profileRequestTimestamps.length && profileRequestTimestamps[0] < now - PROFILE_RATE_WINDOW_MS) {
-    profileRequestTimestamps.shift();
-  }
-  if (profileRequestTimestamps.length >= PROFILE_RATE_MAX) {
-    const waitMs = Math.min(
-      PROFILE_RATE_WINDOW_MS,
-      profileRequestTimestamps[0] + PROFILE_RATE_WINDOW_MS - now + 50
-    );
-    setTblShinyProfileWaitReason('rateLimited');
-    scheduleTimeout(processTblProfileRateLimitQueue, Math.max(100, waitMs));
-    return;
-  }
-  const next = profileRateLimitQueue.shift();
-  if (!next) {
-    return;
-  }
-  setTblShinyProfileWaitReason(null);
-  profileRequestTimestamps.push(Date.now());
-  next.run();
-  if (profileRateLimitQueue.length) {
-    scheduleTimeout(processTblProfileRateLimitQueue, 0);
-  }
-}
-
-function withTblProfileRateLimit(task) {
-  return new Promise((resolve, reject) => {
-    profileRateLimitQueue.push({
-      run: () => {
-        Promise.resolve(task()).then(resolve).catch(reject);
-      }
-    });
-    processTblProfileRateLimitQueue();
-  });
-}
-
 function parseTblProfilePageDataResponse(data) {
   let profileData = null;
   if (Array.isArray(data) && data[0]?.result?.data?.json !== undefined) {
@@ -441,33 +395,10 @@ function parseTblProfilePageDataResponse(data) {
   return profileData;
 }
 
-async function fetchTblPlayerProfileNetwork(playerName, retryCount = 0) {
-  const apiUrl = buildTblProfileRequestUrl(playerName);
-  const response = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
-  if (response.status === 429 && retryCount < PROFILE_429_MAX_RETRIES) {
-    const retryAfter = parseInt(response.headers.get('Retry-After'), 10);
-    let waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-      ? retryAfter * 1000
-      : PROFILE_429_RETRY_AFTER_MS;
-    if (retryCount > 0) {
-      waitMs = Math.min(20000, waitMs + retryCount * 2000);
-    }
-    if (waitMs > 0) {
-      console.warn(
-        `${logPrefix} Profile API rate limited (429), retrying after`,
-        Math.round(waitMs / 1000),
-        's (attempt',
-        retryCount + 1,
-        'of',
-        PROFILE_429_MAX_RETRIES + 1,
-        ')'
-      );
-      setTblShinyProfileWaitReason('rateLimited');
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
-      setTblShinyProfileWaitReason(null);
-    }
-    return fetchTblPlayerProfileNetwork(playerName, retryCount + 1);
-  }
+async function fetchTblPlayerProfileNetwork(playerName) {
+  const response = await window.BAProfileApi.fetch(buildTblProfileRequestUrl(playerName), {
+    onWait: (waiting) => setTblShinyProfileWaitReason(waiting ? 'rateLimited' : null)
+  });
   if (!response.ok) {
     return null;
   }
@@ -495,7 +426,7 @@ async function fetchTblPlayerProfile(playerName, force = false) {
 
   const promise = (async () => {
     try {
-      const profileData = await withTblProfileRateLimit(() => fetchTblPlayerProfileNetwork(playerName, 0));
+      const profileData = await fetchTblPlayerProfileNetwork(playerName);
       setTblProfileCacheEntry(playerName, profileData);
       return profileData;
     } catch (error) {

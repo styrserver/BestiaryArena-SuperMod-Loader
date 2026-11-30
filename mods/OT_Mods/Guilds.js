@@ -982,150 +982,9 @@ function buildProfileApiUrl(playerName) {
 
 // Rate limit: Bestiary Arena API allows 30 requests per 10 seconds, shared across its whole
 // API (the game's own calls and other mods count too), so leave headroom.
-const PROFILE_RATE_WINDOW_MS = 10000;
-const PROFILE_RATE_MAX = 25;
-// Guilds' own cap is PROFILE_RATE_MAX, but it also yields to everyone else's traffic: it only sends while
-// ALL same-origin /api/ calls in the window (game, other mods, Guilds itself) stay under the server limit
-// minus a reserve, so the game's own calls always have headroom.
-const BA_API_LIMIT = 30;
-const PROFILE_SHARED_RESERVE = 5;
-const PROFILE_SHARED_MAX = BA_API_LIMIT - PROFILE_SHARED_RESERVE;
-const profileRequestTimestamps = [];
-const apiCallTimestamps = [];
-let apiCounterOriginalFetch = null;
-let apiCounterWrapper = null;
-
-// Counts every same-origin /api/ fetch (any caller) so the profile queue can see the shared budget.
-function installApiCallCounter() {
-  if (apiCounterWrapper) return;
-  const original = window.fetch;
-  apiCounterOriginalFetch = original;
-  apiCounterWrapper = function guildsFetchWrapper(input) {
-    // After cleanup (when another mod wrapped fetch on top of us) this is a pure pass-through.
-    if (!apiCounterWrapper) return original.apply(this, arguments);
-    try {
-      const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
-      const u = new URL(raw, window.location.href);
-      if (u.origin === window.location.origin && u.pathname.startsWith('/api/')) apiCallTimestamps.push(Date.now());
-    } catch (_) { /* unparsable URL: not counted */ }
-    return original.apply(this, arguments);
-  };
-  window.fetch = apiCounterWrapper;
-}
-
-function uninstallApiCallCounter() {
-  // Only restore if nobody wrapped us afterwards; otherwise the wrapper stays as a pass-through.
-  if (apiCounterWrapper && window.fetch === apiCounterWrapper) window.fetch = apiCounterOriginalFetch;
-  apiCounterWrapper = null;
-  apiCounterOriginalFetch = null;
-  apiCallTimestamps.length = 0;
-}
-installApiCallCounter();
-const profileRateLimitQueue = [];
-let profileQueueTimer = null;
-// On a 429 the whole queue pauses until the server's Retry-After has passed. Otherwise the
-// queue keeps sending into the limit and every request earns its own 429 + back-off.
-let profileBackoffUntil = 0;
-// While initializeGuilds runs, BA API requests are spaced >= 1 s apart (10 per 10 s) so
-// startup never competes with the game's own boot-time calls.
-const PROFILE_INIT_MIN_GAP_MS = 1000;
-let profileInitPaced = false;
-
-function scheduleProfileQueue(delayMs) {
-  if (profileQueueTimer) return;
-  profileQueueTimer = setTimeout(() => {
-    profileQueueTimer = null;
-    processProfileRateLimitQueue();
-  }, Math.max(0, delayMs));
-}
-
-function processProfileRateLimitQueue() {
-  if (profileRateLimitQueue.length === 0) return;
-  const now = Date.now();
-  if (now < profileBackoffUntil) {
-    scheduleProfileQueue(profileBackoffUntil - now + 50);
-    return;
-  }
-  while (profileRequestTimestamps.length && profileRequestTimestamps[0] < now - PROFILE_RATE_WINDOW_MS) {
-    profileRequestTimestamps.shift();
-  }
-  if (profileRequestTimestamps.length >= PROFILE_RATE_MAX) {
-    const waitMs = Math.min(PROFILE_RATE_WINDOW_MS, profileRequestTimestamps[0] + PROFILE_RATE_WINDOW_MS - now + 50);
-    scheduleProfileQueue(Math.max(100, waitMs));
-    return;
-  }
-  // Shared budget: wait until enough calls from anyone have aged out to leave the reserve free.
-  while (apiCallTimestamps.length && apiCallTimestamps[0] < now - PROFILE_RATE_WINDOW_MS) {
-    apiCallTimestamps.shift();
-  }
-  if (apiCallTimestamps.length >= PROFILE_SHARED_MAX) {
-    const frees = apiCallTimestamps[apiCallTimestamps.length - PROFILE_SHARED_MAX];
-    scheduleProfileQueue(Math.max(100, Math.min(PROFILE_RATE_WINDOW_MS, frees + PROFILE_RATE_WINDOW_MS - now + 50)));
-    return;
-  }
-  if (profileInitPaced && profileRequestTimestamps.length) {
-    const gapLeft = profileRequestTimestamps[profileRequestTimestamps.length - 1] + PROFILE_INIT_MIN_GAP_MS - now;
-    if (gapLeft > 0) {
-      scheduleProfileQueue(gapLeft);
-      return;
-    }
-  }
-  const next = profileRateLimitQueue.shift();
-  if (!next) return;
-  profileRequestTimestamps.push(Date.now());
-  next.run();
-  if (profileRateLimitQueue.length > 0) {
-    scheduleProfileQueue(0);
-  }
-}
-
-/** Run an API request respecting the shared rate limit. `priority` puts it at the front (retries). */
-function withProfileRateLimit(fn, priority = false) {
-  return new Promise((resolve, reject) => {
-    const job = {
-      run: () => {
-        Promise.resolve(fn()).then(resolve).catch(reject);
-      }
-    };
-    if (priority) profileRateLimitQueue.unshift(job);
-    else profileRateLimitQueue.push(job);
-    processProfileRateLimitQueue();
-  });
-}
-
-/** Default wait (ms) when server returns 429 Too Many Requests */
-const PROFILE_429_RETRY_AFTER_MS = 10500;
-/** Max number of retries on 429 before giving up (initial attempt + this many retries) */
-const PROFILE_429_MAX_RETRIES = 2;
-
-/** Pause the whole profile queue for the server's Retry-After. Logs once per pause, not per request. */
-function noteProfileRateLimited(response) {
-  const retryAfter = parseInt(response.headers.get('Retry-After'), 10);
-  const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : PROFILE_429_RETRY_AFTER_MS;
-  const now = Date.now();
-  const until = now + waitMs;
-  if (until <= profileBackoffUntil) return;
-  const alreadyPaused = profileBackoffUntil > now;
-  profileBackoffUntil = until;
-  if (!alreadyPaused) {
-    console.warn(`[Guilds] Profile API rate limited (429), pausing profile requests for ${Math.round(waitMs / 1000)} s (${profileRateLimitQueue.length} queued)`);
-  }
-}
-
-/**
- * GET a profile API URL through the shared queue. A 429 pauses the queue and the request is
- * re-queued at the front (so retries count against the limit too). Returns the final Response;
- * after PROFILE_429_MAX_RETRIES it may still be a 429, which callers must not cache as "missing".
- */
-async function fetchProfileApi(url) {
-  for (let attempt = 0; ; attempt++) {
-    const response = await withProfileRateLimit(
-      () => fetch(url, { headers: { Accept: 'application/json' } }),
-      attempt > 0
-    );
-    if (response.status !== 429 || attempt >= PROFILE_429_MAX_RETRIES) return response;
-    noteProfileRateLimited(response);
-  }
+/** GET a profile API URL through the shared queue (content/client.js). May still return a 429, which callers must not cache as "missing". */
+function fetchProfileApi(url) {
+  return window.BAProfileApi.fetch(url);
 }
 
 // Check if a player exists by fetching their profile data (with caching)
@@ -1387,10 +1246,9 @@ const GUILD_BROWSER_POINTS_CONCURRENCY = 3;
 // Public (no login) per-room #1 records, in the old getRoomsHighscores shape
 // { ticks, rank, floor } for the counters below.
 // One snapshot is reused for ROOMS_HIGHSCORES_SNAPSHOT_MS: a guild panel load runs the WR
-// counters from several call sites over ~20-30 s while also sending up to 28 profile
-// requests per 10 s. The server allows 30 per 10 s across its whole API, so re-fetching
-// every 2 s pushed profile requests into 429 back-offs. The one fetch also goes through
-// withProfileRateLimit so it counts against the same budget.
+// counters from several call sites over ~20-30 s while also sending many profile
+// requests, so re-fetching every 2 s pushed them into 429 back-offs. The one fetch also
+// goes through BAProfileApi so it counts against the same budget.
 const ROOMS_HIGHSCORES_SNAPSHOT_MS = 30000;
 const roomsHighscoresSnapshot = { data: null, at: 0, inFlight: null };
 
@@ -1401,7 +1259,7 @@ async function getRoomsHighscoresCached() {
   if (roomsHighscoresSnapshot.inFlight) {
     return roomsHighscoresSnapshot.inFlight;
   }
-  roomsHighscoresSnapshot.inFlight = withProfileRateLimit(() => window.BestiaryModAPI.util.fetchTrophyRoomData())
+  roomsHighscoresSnapshot.inFlight = window.BAProfileApi.schedule(() => window.BestiaryModAPI.util.fetchTrophyRoomData())
     .then((data) => {
       const highscores = data?.highscores || {};
       roomsHighscoresSnapshot.data = { ticks: highscores.tick || {}, rank: highscores.rank || {}, floor: highscores.floor || {} };
@@ -8185,16 +8043,16 @@ function injectGuildMenuItem(menuElement) {
   // Add click handler
   guildsMenuItem.addEventListener('click', async (e) => {
     e.stopPropagation();
-    await openGuildPanel();
-    // Close the menu
-    const timeoutId = setTimeout(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { 
-        key: 'Escape', 
-        code: 'Escape', 
-        keyCode: 27, 
-        bubbles: true 
-      }));
-    }, 100);
+    // Close the menu BEFORE opening: mod modals close on Escape, synthetic presses included.
+    document.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape',
+      code: 'Escape',
+      keyCode: 27,
+      bubbles: true
+    }));
+    setTimeout(() => {
+      openGuildPanel();
+    }, 150);
   });
 
   // Append at the end of the native menu group instead of splicing next to
@@ -10406,8 +10264,9 @@ function filterEquipmentBySlot(equipment, slotType) {
 async function getArsenalContent() {
   try {
     const div = document.createElement('div');
-    div.style.cssText = 'padding: 10px; display: flex; flex-direction: column; gap: 0; height: 100%; width: 100%; box-sizing: border-box;';
-    
+    // Side padding stays small: 6x34px slots plus the vertical scrollbar must fit the 250px column.
+    div.style.cssText = 'padding: 10px 4px; display: flex; flex-direction: column; gap: 0; height: 100%; width: 100%; box-sizing: border-box;';
+
     const availableEquipment = await getUserOwnedEquipment();
     console.log(`[Equipment] Arsenal loaded with ${availableEquipment.length} items`);
 
@@ -11318,7 +11177,8 @@ function syncGuildChatTabWithRetry(retries = 3, delay = 1000) {
 
 async function initializeGuilds() {
   console.log('[Guilds] initialized');
-  profileInitPaced = true;
+  // Space API requests >= 1 s apart while booting so startup never competes with the game's own calls.
+  const endSlowStart = window.BAProfileApi.slowDown(1000);
   try {
     // UI hooks first: they need no network, so the menu item never waits on Firebase.
     startAccountMenuObserver();
@@ -11384,8 +11244,7 @@ async function initializeGuilds() {
   } catch (error) {
     console.error('[Guilds] Error initializing:', error);
   } finally {
-    profileInitPaced = false;
-    if (profileRateLimitQueue.length) scheduleProfileQueue(0);
+    endSlowStart();
   }
 }
 
@@ -11596,7 +11455,6 @@ exports = {
   cleanup: function() {
     try {
       window.BAToast?.clearMod(t('mods.guilds.modName'));
-      uninstallApiCallCounter();
       teardownGuildsAnalysisCoordination();
       // Stop account menu observer
       if (accountMenuObserver) {
@@ -11626,12 +11484,6 @@ exports = {
 
       stopGuildTooltipSweep();
       removeGuildTooltips();
-
-      if (profileQueueTimer) {
-        clearTimeout(profileQueueTimer);
-        profileQueueTimer = null;
-      }
-      profileInitPaced = false;
 
       // Clear periodic guild background sync
       if (guildBackgroundSyncInterval) {
