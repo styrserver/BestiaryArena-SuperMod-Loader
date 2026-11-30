@@ -1161,7 +1161,7 @@ window.BAProfileApi = window.BAProfileApi || (() => {
               button.onClick(e);
             }
             if (button.closeOnClick !== false) {
-              handle.close();
+              handle();
             }
           });
           
@@ -1183,7 +1183,7 @@ window.BAProfileApi = window.BAProfileApi || (() => {
         defaultBtn.textContent = 'Close';
         
         defaultBtn.addEventListener('click', () => {
-          handle.close();
+          handle();
         });
         
         buttonContainer.appendChild(defaultBtn);
@@ -1220,16 +1220,19 @@ window.BAProfileApi = window.BAProfileApi || (() => {
       }
 
       // The result is callable (closes the modal) and has close() and element. Mods replace handle.close to add
-      // their own cleanup, so every way of closing goes through it.
-      const handle = () => handle.close();
+      // their own cleanup, so every way of closing goes through it, and only once: onClick may already have
+      // closed or replaced this modal, and running a mod's cleanup again would hit its newer modal.
+      const handle = () => {
+        if (!isClosing) handle.close();
+      };
       handle.close = closeModal;
       handle.element = modalEl;
       
       // Add click event to overlay to close the modal
-      overlay.addEventListener('click', () => handle.close());
+      overlay.addEventListener('click', () => handle());
 
       // Escape closes the top-most mod modal, like the game's own dialogs
-      modSimpleModals.push({ element: modalEl, close: () => handle.close() });
+      modSimpleModals.push({ element: modalEl, close: handle });
       document.addEventListener('keydown', onSimpleModalEscape, true);
       console.log('[BestiaryModAPI] showModal "' + (title || '') + '": Escape handler armed (' + modSimpleModals.length + ' open)');
 

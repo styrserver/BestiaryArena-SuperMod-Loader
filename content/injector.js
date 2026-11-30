@@ -610,9 +610,24 @@ clientScript.onload = function() {
       injectLocalMods();
     };
     
-    function injectLocalMods() {
+    function injectLocalMods(retriesLeft = 1) {
       // local-mods.js reads window.BestiaryModRegistry, so the registry loads first
-      injectScript('content/mod-registry.js').onload = injectLocalModsScript;
+      const registryScript = injectScript('content/mod-registry.js');
+      const logLoaded = registryScript.onload;
+      const logFailed = registryScript.onerror;
+      registryScript.onload = function() {
+        logLoaded?.call(this);
+        injectLocalModsScript();
+      };
+      registryScript.onerror = function(error) {
+        logFailed?.call(this, error);
+        this.remove();
+        if (retriesLeft > 0) {
+          injectLocalMods(retriesLeft - 1);
+        } else {
+          console.error('[Injector] mod-registry.js did not load: no mods will run until the page is refreshed');
+        }
+      };
     }
 
     function injectLocalModsScript() {
@@ -774,8 +789,14 @@ window.addEventListener('message', function(event) {
           return;
         }
 
-        // Without stored states, stay silent: local-mods.js then runs its init fallback.
-        if (!response?.success) return;
+        // The saved states could not be read: say so, or local-mods.js would run the default mods instead.
+        if (!response?.success) {
+          window.postMessage({
+            from: 'BESTIARY_EXTENSION',
+            message: { action: 'registerLocalMods', statesUnavailable: true }
+          }, '*');
+          return;
+        }
 
         // local-mods.js listens for message.action, not id/response pairs
         window.postMessage({

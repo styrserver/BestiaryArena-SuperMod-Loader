@@ -9,7 +9,7 @@
         {
           "mod": "Autoscroller",
           "type": "fixed",
-          "text": "Closing its window now stops autoscrolling."
+          "text": "Autoscrolling now stops when its window closes, also when another mod window replaces it."
         },
         {
           "mod": "Battle Helper",
@@ -19,12 +19,12 @@
         {
           "mod": "Better Forge",
           "type": "fixed",
-          "text": "Closing its window now stops forging and disenchanting."
+          "text": "Forging and disenchanting now stop when its window closes, also when another mod window replaces it."
         },
         {
           "mod": "Better Rune Recycler",
           "type": "fixed",
-          "text": "Closing its window now stops recycling."
+          "text": "Recycling now stops when its window closes, also when another mod window replaces it."
         },
         {
           "mod": "Mod Loader",

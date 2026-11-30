@@ -6412,7 +6412,8 @@ async function openTblFloorLeagueModal(forceRefresh = false) {
       modalButtons.unshift({
         text: tEvent('Join'),
         primary: false,
-        onClick: () => joinTblFloorLeague()
+        onClick: () => joinTblFloorLeague(),
+        closeOnClick: false // joining refreshes the open window
       });
     }
 

@@ -1509,6 +1509,11 @@ window.addEventListener('message', function(event) {
     
     if (event.data.message && event.data.message.action === 'registerLocalMods') {
       clearInitExecutionFallbackTimer();
+      if (event.data.message.statesUnavailable) {
+        // Running the default mods could start one the player switched off: warn and reload instead
+        handleModLoadFailure([{ mod: 'settings', error: 'Saved mod settings could not be read' }]);
+        return;
+      }
       if (event.data.message.mods && Array.isArray(event.data.message.mods)) {
         // Merge with existing mods instead of replacing to avoid dropping file-based mods
         const incoming = event.data.message.mods;
