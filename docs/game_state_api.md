@@ -822,9 +822,6 @@ const component = window.equipmentDatabase.mountEquipmentEffectComponent(
   4 // player's equipment tier — effect numbers scale with tier (T5 = max)
 );
 // component.unmount() when done
-
-// Tier stat bonuses (forge tiers Grey → Yellow) live on equipment-database.js:
-// window.equipmentDatabase.EQUIPMENT_TIER_STAT_BONUSES
 ```
 
 #### Equipment forge tiers (T1–T5)
@@ -1281,8 +1278,7 @@ the loader should call them.
 
 Scripts in `database/` run before game mods and expose `window.*` globals (static game data and lookup helpers) so mods do not hardcode creature, equipment or map lists.
 
-- `creatureDatabase`, `equipmentDatabase` and `playerEquipmentDatabase` poll `state.utils` and start as a **placeholder object**; real data is merged into that same object later. Caching the global early is safe, but arrays are empty and lookups return `null` / `[]` until init finishes. Never reassign these globals; mutate in place (see `.claude/CLAUDE.md`).
-- The wiki export helpers (`dumpCreatureWikiLua()`, `dumpMapsWikiLua()`, `dumpEquipmentWikiLua()`, `dumpRegionsWikiLua()` and the other `dump*` / `build*` helpers of the four `database/*-lua-export.js` files) are loaded on first call, not at startup: `database/wiki-export-loader.js` defines the same names as stubs, the first call loads the real file through the mod loader (`window.executeLocalMod`) and the helpers then return a Promise. `background.js` keeps the four files off by default (`ensureHiddenDatabaseModDefaults`), also for installs that saved them as enabled.
+- `creatureDatabase` and `equipmentDatabase` poll `state.utils` and start as a **placeholder object**; real data is merged into that same object later. Caching the global early is safe, but arrays are empty and lookups return `null` / `[]` until init finishes. Never reassign these globals; mutate in place (see `.claude/CLAUDE.md`).
 - `mapsDatabase` and `inventoryDatabase` are ready at load. `mapsDatabase` getters scan `state.utils.ROOMS` live and may return empty results while room data loads, so call them at use time and prefer them over the static snapshots (`ALL_MAPS`, ...).
 - Use optional chaining (`window.creatureDatabase?.findMonsterByName?.(n)`) and handle empty results.
 - `window.FirebaseAdminsAPI` is documented in [chat_documentation.md](chat_documentation.md#firebase-admins-api).
@@ -1698,8 +1694,9 @@ Data:
   (stat lives on owned equips), so these are normally empty.
 - `HARDCODED_BOOSTED_MAP` — equipment name → comma-separated map display names where it can be
   boosted. Used by `Better_Boosted_Maps`.
+- `EQUIPMENT_BY_SLOT`: equipment names grouped by slot, from the game's `group`. Read by `Guilds`.
 - `EVENT_EQUIPMENT`
-- `EQUIPMENT_TIER_STAT_BONUSES`, `EQUIPMENT_TIER_COLOR_BY_NUMBER`, `DEFAULT_EQUIPMENT_EFFECT_TIER`
+- `EQUIPMENT_TIER_COLOR_BY_NUMBER`, `DEFAULT_EQUIPMENT_EFFECT_TIER`
 
 Functions: `getAllEquipment()` (raw uncached scan), `getEquipmentNameMap()` (cached lowercase name →
 `{ gameId, item }`), `isEventEquipmentName(name)`, `getBisProgressEquipmentNames()`,
@@ -1711,40 +1708,29 @@ Functions: `getAllEquipment()` (raw uncached scan), `getEquipmentNameMap()` (cac
 
 - `Better_Boosted_Maps` (`HARDCODED_BOOSTED_MAP`, `ALL_EQUIPMENT`)
 - `Autoseller` (`ALL_EQUIPMENT`)
-- Also `Better_Analytics`, `Better_Exaltation_Chest`, `Better_Forge`, `Cyclopedia`, `Mod_Settings`, `Map_Editor`
-
-### `window.playerEquipmentDatabase`
-
-Source: `database/player-equipment-database.js`.
-
-- `EQUIPMENT_BY_SLOT` — equipment grouped by slot. Placeholder has the slot keys with empty arrays.
-  Reuses `equipmentDatabase.getAllEquipment`. Read by `Guilds.js`.
-
-**Used by**
-
 - `Guilds` (`EQUIPMENT_BY_SLOT`)
+- Also `Better_Analytics`, `Better_Exaltation_Chest`, `Better_Forge`, `Cyclopedia`, `Mod_Settings`, `Map_Editor`
 
 ### `window.mapsDatabase`
 
 Source: `database/maps-database.js`.
 
 Static snapshots (built at load; prefer the getters): `ALL_MAPS`, `RAID_MAPS`, `NON_RAID_MAPS`,
-`MAPS_BY_DIFFICULTY` (`{1,2,3}`), `MAP_EXPANSIONS`, `DIFFICULTY_LABELS`, `EVENT_TO_ROOM_MAPPING`,
+`MAPS_BY_DIFFICULTY` (`{1,2,3}`), `EVENT_TO_ROOM_MAPPING`,
 `MAP_ORDER_UNKNOWN`.
 
 Rooms and filters:
 
-- `getAllMaps()`, `getMapById(id)`, `getMapIdByDisplayName(name)` → id or `null`
+- `getAllMaps()`, `getMapById(id)`
 - `getMapsByDifficulty(d)`, `getMapsByMaxTeamSize(n)`, `getMapsByStaminaCost(n)`
 - `getRaidMaps()`, `getNonRaidMaps()`, `isRaid(mapId)`, `isMapRaidComprehensive(mapId)`,
-  `isDynamicEventMap(mapId)`, `getMapType(mapId)` → `'raid' | 'event' | false`
+  `isDynamicEventMap(mapId)`
 - `getEventFlag(mapId)` → the seasonal quest-log flag an event raid unlocks on (`'halloween'`, `'xmas'`, `'wc'`, …),
   `null` for a permanent raid, `undefined` while the game data is not ready. Read live from the room's own
   `isUnlocked` source and cached. `isDynamicEventMap` uses it (the static `EVENT_TO_ROOM_MAPPING` is only the
   fallback), so a new event or permanent raid needs no list edit.
 - `getEventRaidSetIds(mapId)` → the room ids released together with an event raid (same flag), including itself;
   `[mapId]` for anything without a flag. Raid Hunter lists a whole set while any map of it is running.
-- `getDifficultyLabel(d)`
 
 Board monsters (see [game_state_api.md](game_state_api.md) for the floor rules):
 
@@ -1763,8 +1749,6 @@ Board monsters (see [game_state_api.md](game_state_api.md) for the floor rules):
 Regions and ordering:
 
 - `getRegionsInOrder()`, `getRegionDisplayName(regionId)`, `getRegionDisplayNameFromRegion(region)`
-- `getRegionRune(...)`, `getExpansionMapIds(...)`, `getExpansionNameForMapId(mapId)`,
-  `getExpansionForRegion(...)`
 - `getCanonicalTableRowOrder()`, `buildMapOrderIndex()`, `getMapOrderIndex(mapId)`,
   `compareMapsByGameOrder(a, b)`
 

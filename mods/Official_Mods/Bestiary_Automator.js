@@ -199,7 +199,7 @@ const canTransitionTo = (newState) => {
 
 // Check if Board Analyzer is running
 const isBoardAnalyzerRunning = () => {
-  return window.ModCoordination?.isModActive('Board Analyzer') || false;
+  return window.ModCoordination?.isModActive('Board Analyzer') || window.ModCoordination?.isModActive('Battle Helper') || false;
 };
 
 const isAnalysisCoordinationActive = () => {
@@ -409,62 +409,6 @@ const showAutomatorToastMessage = (message, durationMs = TIMING.CUBE_REWARD_TOAS
 
 // Stamina refill tracking (simplified)
 
-// Check if game is in sandbox mode
-const isSandboxMode = () => {
-  try {
-    const boardContext = globalThis.state?.board?.getSnapshot()?.context;
-    return boardContext?.mode === 'sandbox';
-  } catch (error) {
-    console.warn('[Bestiary Automator] Error checking sandbox mode:', error);
-    return false;
-  }
-};
-
-// Check if game is in autoplay mode
-const isAutoplayMode = () => {
-  try {
-    const boardContext = globalThis.state?.board?.getSnapshot()?.context;
-    return boardContext?.mode === 'autoplay';
-  } catch (error) {
-    console.warn('[Bestiary Automator] Error checking autoplay mode:', error);
-    return false;
-  }
-};
-
-// Check if game is in a state where automation should run
-const isGameActive = () => {
-  try {
-    // Use coordination system if available
-    if (window.ModCoordination) {
-      const canRun = window.ModCoordination.canModRun('Bestiary Automator', [
-        'Board Analyzer',
-        'Manual Runner'
-      ]);
-      if (!canRun) {
-        console.log('[Bestiary Automator] Cannot run - blocked by higher priority mod');
-        return false;
-      }
-    } else {
-      // Fallback: Check if Board Analyzer is running - if so, pause automation
-      if (isBoardAnalyzerRunning()) {
-        console.log('[Bestiary Automator] Board Analyzer is running, pausing automation');
-        return false;
-      }
-    }
-    
-    // Check if Game State API is available
-    if (!globalThis.state || !globalThis.state.board) {
-      console.log('[Bestiary Automator] Game State API not available');
-      return false;
-    }
-    
-    return true;
-  } catch (error) {
-    console.error('[Bestiary Automator] Error checking game state:', error);
-    return false;
-  }
-};
-
 // Battle loot screen is open — Manual Runner (and Board Analyzer) need it for inject/sell/keep.
 const isBattleRewardScreenOpen = () => {
   try {
@@ -499,7 +443,8 @@ const isGameReadyForStaminaRefill = () => {
     // Use coordination system if available
     if (window.ModCoordination) {
       const canRun = window.ModCoordination.canModRun('Bestiary Automator', [
-        'Board Analyzer'
+        'Board Analyzer',
+        'Battle Helper'
         // Removed 'Manual Runner' - stamina refill doesn't conflict with battle automation
       ]);
       if (!canRun) {
@@ -1015,18 +960,6 @@ const applySurpriseCubeOpenResponse = (data, openedTier) => {
     dataKeys
   });
   applyInventoryDelta({ [cubeKey]: -1 });
-};
-
-const snapshotInventoryCounts = () => {
-  const inv = getPlayerInventory();
-  if (!inv || typeof inv !== 'object') {
-    return {};
-  }
-  const snap = {};
-  for (const key of Object.keys(inv)) {
-    snap[key] = getInventoryItemCount(inv, key);
-  }
-  return snap;
 };
 
 /** Total count of surpriseCube1..5 (game allows only one open at a time; we re-read inventory each step). */
@@ -3470,210 +3403,6 @@ const getToastText = (element) => {
 };
 
 // Faster Autoplay Functions
-
-// Wait for server results to be available with retry logic
-const waitForServerResults = async () => {
-  for (let attempt = 1; attempt <= SUPER_AUTOPLAY_TIMING.MAX_SERVER_RESULTS_RETRIES; attempt++) {
-    try {
-      // Check if Game State API is available
-      if (!globalThis.state || !globalThis.state.board) {
-        console.log(`[Bestiary Automator] Game State API not available (attempt ${attempt})`);
-        await sleep(SUPER_AUTOPLAY_TIMING.SERVER_RESULTS_RETRY_DELAY);
-        continue;
-      }
-      
-      const boardContext = globalThis.state.board.getSnapshot().context;
-      const serverResults = boardContext.serverResults;
-      
-      if (serverResults && serverResults.rewardScreen) {
-        console.log(`[Bestiary Automator] Server results available after ${attempt} attempt(s)`);
-        return true;
-      }
-      
-      console.log(`[Bestiary Automator] Server results not ready yet (attempt ${attempt}/${SUPER_AUTOPLAY_TIMING.MAX_SERVER_RESULTS_RETRIES})`);
-      await sleep(SUPER_AUTOPLAY_TIMING.SERVER_RESULTS_RETRY_DELAY);
-    } catch (error) {
-      console.error(`[Bestiary Automator] Error checking server results (attempt ${attempt}):`, error);
-      await sleep(SUPER_AUTOPLAY_TIMING.SERVER_RESULTS_RETRY_DELAY);
-    }
-  }
-  
-  console.log('[Bestiary Automator] Server results never became available after all retries');
-  return false;
-};
-
-// Extract game time in ticks from server results (like RunTracker)
-const extractGameTimeFromServerResults = () => {
-  try {
-    // Check if Game State API is available
-    if (!globalThis.state || !globalThis.state.board) {
-      console.log('[Bestiary Automator] Game State API not available for game time extraction');
-      return null;
-    }
-    
-    const boardContext = globalThis.state.board.getSnapshot().context;
-    const serverResults = boardContext.serverResults;
-    
-    if (!serverResults || !serverResults.rewardScreen) {
-      console.log('[Bestiary Automator] No server results available yet');
-      return null;
-    }
-    
-    // Extract game time from server results (like RunTracker)
-    const gameTime = serverResults.rewardScreen.gameTicks;
-    
-    console.log(`[Bestiary Automator] Extracted game time: ${gameTime} ticks`);
-    return gameTime;
-  } catch (error) {
-    console.error('[Bestiary Automator] Error extracting game time:', error);
-    return null;
-  }
-};
-
-// Extract map information from server results (like RunTracker)
-const extractMapFromServerResults = () => {
-  try {
-    // Check if Game State API is available
-    if (!globalThis.state || !globalThis.state.board) {
-      console.log('[Bestiary Automator] Game State API not available for map extraction');
-      return null;
-    }
-    
-    const boardContext = globalThis.state.board.getSnapshot().context;
-    const serverResults = boardContext.serverResults;
-    
-    if (!serverResults || !serverResults.rewardScreen) {
-      console.log('[Bestiary Automator] No server results available yet');
-      return null;
-    }
-    
-    // Extract map from server results (like RunTracker)
-    const mapId = serverResults.rewardScreen.roomId;
-    
-    if (!mapId) {
-      console.log('[Bestiary Automator] No map ID in server results');
-      return null;
-    }
-    
-    console.log(`[Bestiary Automator] Extracted map: ${mapId}`);
-    return mapId;
-  } catch (error) {
-    console.error('[Bestiary Automator] Error extracting map:', error);
-    return null;
-  }
-};
-
-// Navigate to a specific map using Game State API (like Raid Hunter)
-const navigateToMap = async (mapId) => {
-  try {
-    if (!mapId) {
-      console.log('[Bestiary Automator] No map ID provided for navigation');
-      return false;
-    }
-    
-    // Check if Game State API is available
-    if (!globalThis.state || !globalThis.state.board) {
-      console.log('[Bestiary Automator] Game State API not available for map navigation');
-      return false;
-    }
-    
-    console.log(`[Bestiary Automator] Navigating to map: ${mapId}`);
-    
-    // Sleep before navigating to the map
-    console.log(`[Bestiary Automator] Waiting ${SUPER_AUTOPLAY_TIMING.NAVIGATION_DELAY}ms before navigation...`);
-    await sleep(SUPER_AUTOPLAY_TIMING.NAVIGATION_DELAY);
-    
-    // Use the Game State API to select the room by ID (like Raid Hunter)
-    globalThis.state.board.send({
-      type: 'selectRoomById',
-      roomId: mapId
-    });
-    
-    // Wait after navigation
-    await sleep(SUPER_AUTOPLAY_TIMING.NAVIGATION_DELAY);
-    console.log(`[Bestiary Automator] Navigation completed`);
-    
-    return true;
-  } catch (error) {
-    console.error('[Bestiary Automator] Error navigating to map:', error);
-    return false;
-  }
-};
-
-// Click Auto-Setup button (like Raid Hunter)
-const clickAutoSetup = async () => {
-  try {
-    console.log('[Bestiary Automator] Looking for Auto-setup button...');
-    
-    // Use the same approach as Raid Hunter - find button by text
-    const autoSetupButton = findButtonByText('Auto-setup');
-    if (!autoSetupButton) {
-      console.log('[Bestiary Automator] Auto-setup button not found');
-      return false;
-    }
-    
-    console.log('[Bestiary Automator] Clicking Auto-setup button...');
-    autoSetupButton.click();
-    
-    // Wait after clicking
-    await sleep(SUPER_AUTOPLAY_TIMING.BUTTON_CLICK_DELAY);
-    console.log('[Bestiary Automator] Auto-setup button clicked successfully');
-    return true;
-  } catch (error) {
-    console.error('[Bestiary Automator] Error clicking Auto-setup button:', error);
-    return false;
-  }
-};
-
-// Helper function to find button by text (like Raid Hunter) - supports both English and Portuguese
-function findButtonByText(text) {
-  const buttons = Array.from(document.querySelectorAll('button'));
-  
-  // Define text mappings for different languages
-  const textMappings = {
-    'Auto-setup': ['Auto-setup', 'Autoconfigurar'],
-    'Start': ['Start', 'Iniciar']
-  };
-  
-  // Get the list of possible texts for the given text key
-  const possibleTexts = textMappings[text] || [text];
-  
-  return buttons.find(button => {
-    const buttonText = button.textContent.trim();
-    return possibleTexts.includes(buttonText) && isElementVisible(button);
-  }) || null;
-}
-
-// Helper function to check element visibility (like Raid Hunter)
-function isElementVisible(el) {
-  if (!el || el.disabled) return false;
-  return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-}
-
-// Click Start button (like Raid Hunter)
-const clickAutoplay = async () => {
-  try {
-    console.log('[Bestiary Automator] Looking for Start button...');
-    
-    // Use the same approach as Raid Hunter - find button by text
-    const startButton = findButtonByText('Start');
-    if (!startButton) {
-      console.log('[Bestiary Automator] Start button not found');
-      return false;
-    }
-    
-    console.log('[Bestiary Automator] Clicking Start button...');
-    startButton.click();
-    
-    // Wait after clicking
-    await sleep(SUPER_AUTOPLAY_TIMING.BUTTON_CLICK_DELAY);
-    console.log('[Bestiary Automator] Start button clicked successfully');
-    return true;
-  } catch (error) {
-    console.error('[Bestiary Automator] Error clicking Start button:', error);
-    return false;
-  }
-};
 
 // Main Faster Autoplay function
 const handleFasterAutoplay = async () => {

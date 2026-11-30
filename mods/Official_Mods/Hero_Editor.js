@@ -1081,28 +1081,6 @@ function applyHeroChangesFromControls(originalBoardData, controls, equipMap, opt
   }
 }
 
-function buildPortraitLevelIndicator(level) {
-  const levelContainer = document.createElement('div');
-  levelContainer.className = 'pixel-font-16 absolute bottom-0 left-0 z-1 flex size-full items-end pl-0.5 text-whiteExp';
-  levelContainer.style.cssText = 'line-height: 0.8; background: radial-gradient(circle at left bottom, rgba(0, 0, 0, 0.5) 6px, transparent 24px);';
-
-  const levelText = document.createElement('span');
-  levelText.className = 'relative font-outlined-fill text-transparent revert-pixel-font-spacing -translate-x-px';
-  levelText.style.cssText = 'line-height: 0.9; font-size: 16px';
-  levelText.setAttribute('translate', 'no');
-  levelText.textContent = String(level);
-
-  const levelCanvas = document.createElement('canvas');
-  levelCanvas.className = 'font-outlined pixelated pointer-events-none absolute top-0 transition-opacity';
-  levelCanvas.width = 17;
-  levelCanvas.height = 16;
-  levelCanvas.style.left = '-1px';
-
-  levelText.appendChild(levelCanvas);
-  levelContainer.appendChild(levelText);
-  return levelContainer;
-}
-
 function buildVisiblePortraitLevelIndicator(level) {
   const levelBadge = document.createElement('span');
   levelBadge.setAttribute('translate', 'no');
@@ -1119,34 +1097,6 @@ function ensurePortraitLevelOutline(portraitRoot) {
       canvas.removeAttribute('data-loaded');
     });
   });
-}
-
-function findPortraitLevelSpan(portraitRoot) {
-  if (!portraitRoot) return null;
-  return (
-    portraitRoot.querySelector('span[translate="no"]') ||
-    portraitRoot.querySelector('img[alt="creature"] + span') ||
-    portraitRoot.querySelector('img[alt="Monster"] + span') ||
-    portraitRoot.querySelector(':scope > span')
-  );
-}
-
-function stripPortraitLevelIndicators(portraitRoot) {
-  if (!portraitRoot) return;
-  portraitRoot.querySelectorAll('.pixel-font-16').forEach((element) => element.remove());
-  const levelSpan = findPortraitLevelSpan(portraitRoot);
-  if (levelSpan) levelSpan.remove();
-}
-
-function updateHeroPortraitLevel(portraitRoot, level) {
-  if (!portraitRoot) return;
-  const parsedLevel = parseInt(level, 10);
-  if (!Number.isFinite(parsedLevel)) return;
-  const levelSpan = findPortraitLevelSpan(portraitRoot);
-  if (levelSpan) {
-    levelSpan.textContent = String(parsedLevel);
-    ensurePortraitLevelOutline(portraitRoot);
-  }
 }
 
 function calculateTierFromStats(monster) {
@@ -1249,46 +1199,12 @@ function applyHeroMonsterPortraitBorder(slot, monster, level) {
 }
 
 function createHeroMonsterPortraitSlot({ monsterId, level, monster, size = 32, hideLevel = false }) {
-  const statTier = calculateTierFromStats(monster);
   const parsedLevel = Number(level) || 1;
-
-  if (window.BestiaryUIComponents?.createMonsterPortrait) {
-    const root = window.BestiaryUIComponents.createMonsterPortrait({
-      monsterId,
-      level: parsedLevel,
-      tier: statTier
-    });
-    const slot = root.querySelector('.container-slot');
-    if (slot) {
-      slot.remove();
-      slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden shrink-0';
-      slot.style.width = `${size}px`;
-      slot.style.height = `${size}px`;
-
-      const img = slot.querySelector('img[alt="creature"]');
-      if (img) {
-        img.width = size;
-        img.height = size;
-      }
-
-      applyHeroMonsterPortraitBorder(slot, monster, parsedLevel);
-      if (hideLevel) {
-        stripPortraitLevelIndicators(slot);
-      } else {
-        ensurePortraitLevelOutline(slot);
-      }
-      return slot;
-    }
-  }
 
   const slot = document.createElement('div');
   slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden shrink-0';
   slot.style.width = `${size}px`;
   slot.style.height = `${size}px`;
-
-  if (!hideLevel) {
-    slot.appendChild(buildPortraitLevelIndicator(parsedLevel));
-  }
 
   const monsterImg = document.createElement('img');
   monsterImg.className = 'pixelated ml-auto';
@@ -1301,12 +1217,7 @@ function createHeroMonsterPortraitSlot({ monsterId, level, monster, size = 32, h
   applyHeroMonsterPortraitBorder(slot, monster, parsedLevel);
 
   if (!hideLevel) {
-    if (!window.BestiaryUIComponents) {
-      slot.querySelector('.pixel-font-16')?.remove();
-      slot.appendChild(buildVisiblePortraitLevelIndicator(parsedLevel));
-    } else {
-      ensurePortraitLevelOutline(slot);
-    }
+    slot.appendChild(buildVisiblePortraitLevelIndicator(parsedLevel));
   }
 
   return slot;
@@ -1732,26 +1643,6 @@ function showHeroEditorModal(options) {
       listItems.forEach(({ index, element }) => {
         element.className = getListItemClass(index === boardIndex);
       });
-    };
-
-    const findPortraitLevelSpan = (portraitRoot) => {
-      if (!portraitRoot) return null;
-      return (
-        portraitRoot.querySelector('span[translate="no"]') ||
-        portraitRoot.querySelector('img[alt="Monster"] + span') ||
-        portraitRoot.querySelector(':scope > span')
-      );
-    };
-
-    const updateHeroPortraitLevelLocal = (portraitRoot, level) => {
-      updateHeroPortraitLevel(portraitRoot, level);
-    };
-
-    const updateHeroPortraitLevels = (boardIndex, level) => {
-      const listEntry = listItems.find(item => item.index === boardIndex);
-      updateHeroPortraitLevelLocal(listEntry?.listPortrait, level);
-      const detailEntry = detailPanels.find(panel => panel.index === boardIndex);
-      updateHeroPortraitLevelLocal(detailEntry?.headerPortrait, level);
     };
 
     const refreshHeroMonsterPortraits = (boardIndex, monsterGameId, level, monster) => {

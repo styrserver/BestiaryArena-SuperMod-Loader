@@ -126,13 +126,11 @@ Mods can be written in JavaScript and have access to the game's state and a powe
 
 For a longer explanation with examples, see [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
 
-Bundled mods must be registered in more than one place (browser limits: the popup and background worker cannot always share the same module graph as the content scripts). When you add or rename an official, super, OT, or database script under `mods/` or `database/`:
+When you add or rename an official, super, OT, or database script under `mods/` or `database/`:
 
-1. Update [`content/mod-registry.js`](content/mod-registry.js) — add the filename to `DATABASE_MODS`, `OFFICIAL_MODS`, `SUPER_MODS`, or `OT_MODS` as appropriate (see the file header for the full checklist).
-2. Update [`background.js`](background.js) — add to default-enabled lists and, in the `getModCounts` message handler, adjust the hardcoded `modCounts` object (look for the comment *Keep these in sync with content/mod-registry.js*) so category totals stay correct on Chromium.
-3. Update [`popup/popup.js`](popup/popup.js) — keep the static name lists in sync with `mod-registry.js` where the popup enumerates mods, and add the mod's one-line description under `popup.modDescriptions` in both `assets/locales/en-US.json` and `pt-BR.json` (the locale is the only place descriptions live). `node tools/check-mod-lists.mjs` checks the lists, `background.js` counts and descriptions.
-4. Update [`content/local-mods.js`](content/local-mods.js) — keep `FALLBACK_*` arrays in sync (Orion iOS and other environments where `mod-registry.js` import fails).
-5. For database scripts, add the path to [`manifest_firefox.json`](manifest_firefox.json) `web_accessible_resources` if the file must load in page context.
+1. Update [`content/mod-registry.js`](content/mod-registry.js): add the filename to `DATABASE_MODS`, `OFFICIAL_MODS`, `SUPER_MODS`, or `OT_MODS`. This is the only copy of the lists.
+2. Unless the mod is hidden, add its one-line description under `popup.modDescriptions` in both `assets/locales/en-US.json` and `pt-BR.json`. `node tools/check-mod-lists.mjs` checks files and descriptions.
+3. For database scripts, add the path to [`manifest_firefox.json`](manifest_firefox.json) `web_accessible_resources` if the file must load in page context.
 
 ### Standardized UI Components
 
@@ -172,7 +170,6 @@ Mods have access to the game's state through `globalThis.state`, which provides 
 
 - `assets/` - Extension-bundled static assets (see `assets/README.md`). Do not confuse with game-site `/assets/` URLs on bestiaryarena.com.
   - `icons/` - Extension toolbar icons and language flags
-  - `js/` - Shared scripts (`localization.js`, `ui_components.js`)
   - `locales/` - Internationalization JSON
   - `ot/` - Guilds / Depot / equipment / skill images for OT mods
   - `quests/` - Quest mod JSON data and item/NPC images
@@ -183,24 +180,17 @@ Mods have access to the game's state through `globalThis.state`, which provides 
   - `injector.js` - Main content script: injects `platform.js`, then page context scripts (client, mods, databases) at `document_start`; collects loader errors for the popup Error Log
   - `mod-coordination.mjs` - Global mod coordination system for managing mod states, priorities, and resource control
   - `local-mods.js` - Manages local mods
-  - `mod-registry.js` - Central lists of database, official, super, and OT mod filenames (must stay in sync with `background.js` and `popup/popup.js`)
+  - `mod-registry.js` - Central lists of database, official, super, and OT mod filenames (loaded by the background, popup and game page)
   - `custom-battles.js` - Custom battle runtime (`CustomBattle`) for configurable fights (used by mods such as Challenges)
   - `event-competition.js` - Config-driven community event leaderboard framework (`window.EventCompetition`) for Firebase-backed floor/rank competitions (used by Better Highscores for Tibia Ball League)
   - `ba-sandbox-utils.mjs` - Sandbox utility functions
-  - `utility-injector.js` - Utility injection system (`ba-sandbox-utils.mjs`, `custom-battles.js`, `event-competition.js`)
 - `docs/` - Mod developer guides, API references (game state, client, UI, raids, mod databases), the [release procedure](docs/release.md), the best-runs fetch tool, and [`patch-notes.json`](docs/patch-notes.json) (version metadata used by the extension popup patch notes UI)
 - `database/` - Static game data and lookup helpers exposed to mods as `window.*` globals (see "Mod Databases" in [`docs/game_state_api.md`](docs/game_state_api.md))
   - `welcome.js` - Welcome screen data
   - `inventory-database.js` - Inventory tooltip data
   - `creature-database.js` - Creature reference data (lists, map boss stats, shiny/gazer helpers)
-  - `equipment-database.js` - Equipment reference data (boosted-map overrides shared with Cyclopedia)
+  - `equipment-database.js` - Equipment reference data (slot grouping, boosted-map overrides shared with Cyclopedia)
   - `maps-database.js` - Maps reference data
-  - `wiki-export-loader.js` - Defines the wiki export helper names as stubs; the four `*-lua-export.js` files below load on first call, not at startup
-  - `equipment-lua-export.js` - DevTools/console helpers to export equipment wiki Lua (`dumpEquipmentWikiLua()`)
-  - `creature-lua-export.js` - DevTools/console helpers to export creature stats wiki Lua (`dumpCreatureWikiLua()`)
-  - `maps-lua-export.js` - DevTools/console helpers to export maps wiki Lua (`dumpMapsWikiLua()`)
-  - `regions-lua-export.js` - DevTools/console helpers to export regions wiki Lua (`dumpRegionsWikiLua()`) and region page bodies (`dumpRegionPageBody()`)
-  - `player-equipment-database.js` - Player equipment helpers (slot types, dynamic equipment lists)
   - `firebase-admins.js` - Firebase admin allowlist for privileged mod features
 - `mods/` - Local mod files, organized as follows:
   - `Official_Mods/` - Core mods that provide essential gameplay enhancements and are included by default.
@@ -221,65 +211,15 @@ Mods have access to the game's state through `globalThis.state`, which provides 
 - [Game State API Documentation](docs/game_state_api.md) - Game state, mod databases, utility functions (`serializeBoard`, `replay`, name/ID maps)
 - [Custom Board Setups](docs/custom_board_setups.md) - Examples for board placement and game events
 - [Fast Simulation](docs/fast_simulation.md) - Board Analyzer's headless simulation mode, how it is verified, and what to do after a game update
+- [Ability Scenes](docs/ability_scenes.md) - Maintaining the Cyclopedia ability previews after a game update
+- [Ability Scene Audit](docs/scene_audit.md) - Generated report from `tools/audit-scenes.mjs`
+- [Creature Combat Snapshot](docs/creature_combat_snapshot.md) - Maintaining the Cyclopedia combat details data
 - [Raid System API](docs/raid_system_api.md) - Raid state machine reference for automation mods
 - [Firebase Best Runs API](docs/firebase_runs_api.md) - Fetch and decrypt Mod Settings best-runs uploads
 - [Fetch Best Runs (HTML tool)](docs/fetch-best-runs.html) - Browser UI for fetching and decrypting uploaded runs
 - [VIP List Chat](docs/chat_documentation.md) - Private and All Chat via Firebase
 - [Quest mod data](assets/quests/README.md) - Layout of the Quests mod's JSON assets
 - [Patch notes (JSON)](docs/patch-notes.json) - Machine-readable changelog consumed by the in-loader patch notes feature
-
-### Wiki Lua export helpers
-
-Hidden database scripts (enabled by default) help wiki maintainers generate Lua modules from live game data. Open DevTools on Bestiary Arena with the loader injected, then run:
-
-**Equipment** (`equipment-lua-export.js`):
-
-```javascript
-dumpEquipmentWikiLua();                              // downloads equipment-wiki-YYYY-MM-DD.lua
-dumpEquipmentWikiLua({ download: false, copy: true });
-diffEquipmentLuaExclusionSets();                     // sync check vs Better Exaltation Chest / Better Boosted Maps
-```
-
-Raid/Map columns use room actors; BoostedMap uses `equipment-database.js` `HARDCODED_BOOSTED_MAP` or today's daily boost. See the file header for exclusion-list sync (`EXALTATION_CHEST_EXCLUDED`, `BOOST_MAP_EXCLUDED`).
-
-**Creatures** (`creature-lua-export.js`):
-
-```javascript
-dumpCreatureWikiLua();                               // downloads creature-wiki-YYYY-MM-DD.lua
-dumpCreatureWikiLua({ download: false, copy: true });
-getCreatureExportSections();                       // inspect regular / event / unobtainable / gazer lists
-```
-
-Live stats (hitpoints, attack, ability_power, armor, magic_resist, movement_speed, `roles`, `is_poisonous`) come from `getMonster` and `creature-database.js` `getMapMonsterBaseStats` (computed from each unobtainable creature's room level). Wiki-only fields (`attack_speed`, `scales_ad`, `scales_ap`, specials) are in `WIKI_CREATURE_EXTRA_FIELDS` inside the exporter — update there when wiki rules change.
-
-**Maps** (`maps-lua-export.js`):
-
-```javascript
-dumpMapsWikiLua();                                    // downloads maps-wiki-YYYY-MM-DD.lua
-dumpMapsWikiLua({ download: false, copy: true });
-buildMapsExportData();                                // inspect the structured data
-```
-
-Same shape as the equipment/creature exporters: one `Module:MapsData/data`-style Lua table (`["Map Name"] = { region, difficulty, stamina, max_rank_points, type }`), grouped into region sections, built from `state.utils.ROOMS`/`REGIONS` and the max-rank-points formula from Better_Highscores.js. Unlike `Template:Equipment`, `Template:Maps` currently reads raw params (`action=raw` shows no `{{#invoke:...}}`) — pairing this data page with a `Module:MapsData` logic module (mirroring `Module:EquipmentData`'s `getItemData`) is a one-time wiki-side change. `type` is `"raid"`, `"event"`, or `false` — matches the wiki's own Raids/Events section split (same `maps-database.js` `isDynamicEventMap`/`EVENT_TO_ROOM_MAPPING` logic `regions-lua-export.js` already uses); Template:Maps has no infobox slot for it today, it's there for future use. There's deliberately no `drops` field: `Module:EquipmentData/data` already stores which Map/Raid/BoostedMap each item comes from (hand-verified by wiki editors), so `Template:Maps`' drops field should reverse-query that module live instead of duplicating a second, auto-guessed copy that could drift out of sync.
-
-**Regions** (`regions-lua-export.js`):
-
-```javascript
-dumpRegionsWikiLua();                                 // downloads regions-wiki-YYYY-MM-DD.lua
-dumpRegionsWikiLua({ download: false, copy: true });
-buildRegionsExportData();                             // inspect the structured data
-```
-
-Same idea, one `Module:RegionsData/data`-style table (`order`, `unlock_starting`, `unlock_map`, `unlock_region`, `rune`, `expansion`, `regular_map_count`, `expansion_map_count`, `raid_count`, `event_count`, `raids`, `events`) in region unlock order. `expansion` auto-resolves from `maps-database.js`'s `MAP_EXPANSIONS`, and `rune` auto-resolves from `inventory-database.js`'s per-item `obtain` field (also via `maps-database.js`, `getRegionRune()`) — neither is duplicated here. Only `unlock_map`/`unlock_region` (despite the name, always a map — e.g. "defeating Katana Quest in Rookgaard") has no game-state or wiki-API source at all, so it's pre-filled by hand in `REGION_UNLOCK_INFO` — already populated for all 7 current regions as of 2026-09; extend it when a new region ships. Yasir shop contents/prices have no static source at all (Better_Yasir.js reads them live from the DOM per shop) and aren't part of this data table.
-
-`{{Infobox Region}}` only ever renders the small infobox box — it was never going to produce the intro paragraph or the Maps/Expansion/Raids/Events tables below it. For that, use the page-body builder:
-
-```javascript
-dumpRegionPageBody('ankrahmun');                      // downloads ankrahmun-page-YYYY-MM-DD.wiki
-dumpAllRegionPageBodies();                            // one file, every region
-```
-
-Produces the whole page: infobox call, intro prose with real counts/ordinal, and one `{{#invoke:MapsData|makeRegionTable|...}}` line per Maps/Expansion/Raids/Events section (the tables themselves render live from `Module:MapsData/data` — see `Module:MapsData.makeRegionTable` in the wiki-side docs — so they never go stale even without re-running this). Only the unlock sentence (needs `REGION_UNLOCK_INFO` filled in) and the Yasir section (no static source at all) are left as stubs.
 
 ## Mods
 

@@ -94,7 +94,7 @@ When submitting a Pull Request:
 1. Reference any related issues
 2. Provide a clear description of the changes
 3. Include screenshots if the changes affect the UI
-4. Run `node tools/check-syntax.mjs` locally (the PR workflow runs it too, and also rejects any change to `version` in the manifests), then manually verify behavior: reload the extension, exercise affected UI, and test with mods on or off when relevant
+4. Run `node tools/check-syntax.mjs` locally (it also reports undefined names once you run `npm install --no-save --no-package-lock eslint@10 globals`; the PR workflow runs it too, and also rejects any change to `version` in the manifests), then manually verify behavior: reload the extension, exercise affected UI, and test with mods on or off when relevant
 5. Keep PRs focused on a single change to facilitate review
 
 ### Code Style

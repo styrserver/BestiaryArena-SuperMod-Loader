@@ -7284,8 +7284,7 @@ const LOCATION_UTILS = {
 // 400%. The floor index IS the displayed floor number (game UI shows "Floor 0"-"Floor 15",
 // see Stamina_Optimizer.js's floor dropdown and en-US.json's "Select the difficulty floor
 // (0-15)") — no +1 offset. Top-level (not nested) so both the creature-location scan below
-// and the equipment-location scan further down the file can share it. Keep in sync with the
-// copy of this formula in database/equipment-lua-export.js.
+// and the equipment-location scan further down the file can share it.
 const FLOOR_BASE_PERCENT = 100;
 const FLOOR_STEP_PERCENT = 20;
 
@@ -11026,7 +11025,7 @@ function getCyclopediaOpenDialog() {
 function getCyclopediaDialog(modalRef, contentRoot) {
   if (modalRef && modalRef.element) return modalRef.element;
   if (modalRef instanceof HTMLElement) return modalRef;
-  // Fallback showModal (Firefox without ui_components.js) returns a bare close
+  // showModal returns a bare close
   // function — resolve from our own content so we never restyle another mod's dialog.
   if (contentRoot) return contentRoot.closest?.('div[role="dialog"]') || null;
   return getCyclopediaOpenDialog();
@@ -20051,11 +20050,6 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
 
     equipmentCreatureCache = cache;
     return cache;
-  }
-
-  // Helper function to navigate to a map by name (uses centralized NavigationHandler)
-  function navigateToMap(mapName) {
-    return NavigationHandler.navigateToMapByName(mapName);
   }
 
   // Function to get creature usage data for equipment (optimized with cache)

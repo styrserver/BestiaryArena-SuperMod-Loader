@@ -87,13 +87,6 @@
     return key;
   }
   
-  function removeManagedEventListener(key) {
-    const listener = eventListeners.get(key);
-    if (listener) {
-      listener.element.removeEventListener(listener.event, listener.handler, listener.options);
-      eventListeners.delete(key);
-    }
-  }
   
   function cleanupAllEventListeners() {
     eventListeners.forEach((listener, key) => {
@@ -362,13 +355,6 @@
     return summary;
   }
   
-  function formatTime(ms) {
-    const totalSeconds = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return [hours, minutes, seconds].map(num => num.toString().padStart(2, '0')).join(':');
-  }
   
   function clearEquipmentLog() {
     equipmentLog = [];

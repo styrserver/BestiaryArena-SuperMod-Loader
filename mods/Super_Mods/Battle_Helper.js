@@ -1522,6 +1522,18 @@ function isViewingForeignProfile() {
   return sessionState.replaced === true;
 }
 
+/**
+ * Mods that act on or record the player's creatures pause while 'Battle Helper' is active.
+ * Call before swapping in a foreign roster and after swapping the own roster back.
+ */
+function publishForeignProfileState(active) {
+  const coordination = window.ModCoordination;
+  if (!coordination) return;
+  if (!coordination.getModState('Battle Helper')) coordination.registerMod('Battle Helper');
+  // Top priority so canModRun() blocks every automation, whatever priority was saved.
+  coordination.updateModState('Battle Helper', { enabled: active, active, priority: 255 });
+}
+
 /** Let Depot Manager re-sync its grid layout once the original profile is back. */
 function resumeDepotManagerAfterRestore() {
   try {
@@ -1542,6 +1554,8 @@ function applyArsenalReplacement(normalized, options = {}) {
   if (!sessionState.backup) {
     sessionState.backup = makePlayerBackup();
   }
+
+  publishForeignProfileState(true);
 
   globalThis.state.player.send({
     type: 'setState',
@@ -1589,6 +1603,7 @@ function restoreOriginalArsenal() {
   sessionState.helpMapName = '';
   sessionState.helpRequestId = '';
   sessionState.helpRoomId = '';
+  publishForeignProfileState(false);
   resumeDepotManagerAfterRestore();
   abortHelpBoardInFlightOperations();
   if (typeof clearHelpSelectionRef === 'function') {
@@ -3386,8 +3401,7 @@ function syncBattleHelperButtonState() {
 function getBattleHelperDialog(modalRef, contentRoot) {
   if (modalRef?.element) return modalRef.element;
   if (modalRef instanceof HTMLElement) return modalRef;
-  // When ui_components.js isn't in the page (typical on Firefox) createModal falls
-  // back to BestiaryModAPI.showModal, which returns a bare close *function* with no
+  // createModal is BestiaryModAPI.showModal, which returns a bare close *function* with no
   // element. Resolve our dialog from our own content node — never from "any open
   // dialog" or document.getElementById: a leaked resize listener (modal removed by
   // another mod's createModal / backdrop, bypassing our close cleanup) used that to
@@ -3586,6 +3600,13 @@ context.exports = {
     abortHelpBoardInFlightOperations();
     clearBattleHelperPendingTimers();
     const wasViewingForeignProfile = sessionState.replaced === true;
+    // Put the own roster back before dropping the backup, or paused mods resume on a foreign one.
+    if (wasViewingForeignProfile && sessionState.backup) {
+      const { monsters, equips } = sessionState.backup;
+      globalThis.state.player.send({ type: 'setState', fn: (prev) => ({ ...prev, monsters, equips }) });
+    }
+    publishForeignProfileState(false);
+    window.ModCoordination?.unregisterMod('Battle Helper');
     sessionState.lastProfileRaw = null;
     sessionState.lastNormalized = null;
     sessionState.lastUsername = '';

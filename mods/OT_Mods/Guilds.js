@@ -2282,45 +2282,6 @@ async function encryptGuildMessage(text, guildId) {
   }
 }
 
-// Decrypt guild chat message
-async function decryptGuildMessage(encryptedText, guildId) {
-  try {
-    if (!encryptedText || typeof encryptedText !== 'string') {
-      return encryptedText;
-    }
-    
-    let combined;
-    try {
-      combined = Uint8Array.from(atob(encryptedText), c => c.charCodeAt(0));
-    } catch (e) {
-      return encryptedText;
-    }
-    
-    if (combined.length < 13) {
-      return encryptedText;
-    }
-    
-    const key = await deriveGuildChatKey(guildId);
-    
-    const iv = combined.slice(0, 12);
-    const encrypted = combined.slice(12);
-    
-    const decrypted = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: iv },
-      key,
-      encrypted
-    );
-    
-    const decoder = new TextDecoder();
-    return decoder.decode(decrypted);
-  } catch (error) {
-    if (!error.message.includes('invalid') && !error.message.includes('String contains')) {
-      console.warn('[Guilds] Decryption error (message may be unencrypted):', error.message);
-    }
-    return encryptedText;
-  }
-}
-
 // =======================
 // Guild Coins System
 // =======================
@@ -3947,21 +3908,6 @@ function toggleDropdown(dropdown, button, container) {
       dropdown._originalParent = null;
     }
   }
-}
-
-function formatTime(timestamp) {
-  const date = new Date(timestamp);
-  const now = new Date();
-  const diff = now - date;
-  const minutes = Math.floor(diff / 60000);
-  const hours = Math.floor(diff / 3600000);
-  const days = Math.floor(diff / 86400000);
-
-  if (minutes < 1) return t('mods.guilds.time.justNow');
-  if (minutes < 60) return tReplace('mods.guilds.time.minutesAgo', { n: minutes });
-  if (hours < 24) return tReplace('mods.guilds.time.hoursAgo', { n: hours });
-  if (days < 7) return tReplace('mods.guilds.time.daysAgo', { n: days });
-  return date.toLocaleDateString();
 }
 
 function getOpenDialog() {
@@ -9261,12 +9207,12 @@ async function autoEquipEmptySlots({ updateDisplays = false } = {}) {
 
   autoEquipEmptySlotsInFlight = (async () => {
     try {
-      const playerEqDb = window.playerEquipmentDatabase;
-      const slotCatalogSize = playerEqDb?.EQUIPMENT_BY_SLOT
-        ? Object.values(playerEqDb.EQUIPMENT_BY_SLOT).reduce((n, arr) => n + (arr?.length || 0), 0)
+      const equipmentDb = window.equipmentDatabase;
+      const slotCatalogSize = equipmentDb?.EQUIPMENT_BY_SLOT
+        ? Object.values(equipmentDb.EQUIPMENT_BY_SLOT).reduce((n, arr) => n + (arr?.length || 0), 0)
         : 0;
 
-      if (!playerEqDb?.EQUIPMENT_BY_SLOT || slotCatalogSize === 0) {
+      if (!equipmentDb?.EQUIPMENT_BY_SLOT || slotCatalogSize === 0) {
         return { equipped: 0, slots: [], deferred: true };
       }
 
@@ -9432,7 +9378,7 @@ async function unequipItemFromSlot(slotType) {
   }
 }
 
-// Calculate total stats from equipped items (using player-equipment-database.js as source of truth)
+// Calculate total stats from equipped items (using equipment-database.js as source of truth)
 // Update the equipment stats display
 async function updateEquipmentStats(container) {
   if (!container) {
@@ -9766,20 +9712,6 @@ function applyTierFilter(equipment, tierFilter) {
   return equipment.filter(equip => equip.tier === tierNum);
 }
 
-function applyFilters(equipment, searchTerm, tierFilter) {
-  let filtered = equipment;
-  
-  filtered = applyTierFilter(filtered, tierFilter);
-  
-  if (searchTerm) {
-    filtered = filtered.filter(equip => 
-      equip.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }
-  
-  return filtered;
-}
-
 function updateFilterButtonText(filterBtn, tierFilter) {
   if (filterBtn && tierFilter) {
     const filterValues = ['all', 't1', 't2', 't3', 't4', 't5'];
@@ -9888,7 +9820,7 @@ function createEquipmentButton(equipment, onSelect) {
   }
   
   // Get slot type from database first (needed for getTargetSlotForEquipment)
-  const playerEqDb = window.playerEquipmentDatabase;
+  const equipmentDb = window.equipmentDatabase;
   let equipmentSlot = 'Unknown';
   let targetSlotType = null; // Store the actual slot type for equipping
 
@@ -9896,8 +9828,8 @@ function createEquipmentButton(equipment, onSelect) {
   if (isSpecialBackpack(equipment.gameId)) {
     targetSlotType = 'bag';
     equipmentSlot = 'Backpack';
-  } else if (playerEqDb && playerEqDb.EQUIPMENT_BY_SLOT) {
-    for (const [slotType, items] of Object.entries(playerEqDb.EQUIPMENT_BY_SLOT)) {
+  } else if (equipmentDb && equipmentDb.EQUIPMENT_BY_SLOT) {
+    for (const [slotType, items] of Object.entries(equipmentDb.EQUIPMENT_BY_SLOT)) {
       if (items.includes(equipName)) {
         targetSlotType = slotType; // Store the database slot type
         // Format slot name nicely for display
@@ -10150,7 +10082,7 @@ function getArsenalSlotRank(equipment) {
   if (isSpecialBackpack(equipment.gameId)) {
     slot = 'bag';
   } else {
-    const bySlot = window.playerEquipmentDatabase?.EQUIPMENT_BY_SLOT;
+    const bySlot = window.equipmentDatabase?.EQUIPMENT_BY_SLOT;
     if (!arsenalSlotByName && bySlot) {
       const map = new Map();
       for (const [slotType, names] of Object.entries(bySlot)) {
@@ -10188,46 +10120,6 @@ function renderEquipmentList(scrollArea, equipmentItems, onSelect) {
   scrollArea.appendChild(fragment);
 }
 
-function applyEquipmentSearch(scrollArea, searchValue, equipmentItems, onSelect) {
-  try {
-    if (!scrollArea || !(scrollArea instanceof HTMLElement)) {
-      return;
-    }
-    
-    const searchTerm = searchValue.toLowerCase().trim();
-    
-    if (searchTerm && searchTerm.length > 0) {
-      const matchingEquipment = equipmentItems.filter(equipment => 
-        equipment.name.toLowerCase().includes(searchTerm)
-      );
-      
-      if (matchingEquipment.length > 0) {
-        matchingEquipment.sort(compareArsenalItems);
-      }
-      
-      requestAnimationFrame(() => {
-        scrollArea.innerHTML = '';
-        
-        if (matchingEquipment.length === 0) {
-          const noResultsMsg = document.createElement('div');
-          noResultsMsg.style.cssText = 'color: #bbb; text-align: center; padding: 16px; grid-column: span 6; max-width: 100%; word-wrap: break-word; overflow-wrap: break-word;';
-          noResultsMsg.textContent = (t('mods.guilds.equipment.noEquipmentFoundMatching') || 'No equipment found matching "{searchValue}"').replace('{searchValue}', searchValue);
-          scrollArea.appendChild(noResultsMsg);
-        } else {
-          matchingEquipment.forEach(equipment => {
-            const btn = createEquipmentButton(equipment, onSelect);
-            scrollArea.appendChild(btn);
-          });
-        }
-      });
-    } else {
-      renderEquipmentList(scrollArea, equipmentItems, onSelect);
-    }
-  } catch (error) {
-    console.error('[Equipment] Error applying search:', error);
-  }
-}
-
 // Function to filter equipment by slot type
 function filterEquipmentBySlot(equipment, slotType) {
   if (!slotType || slotType === 'all' || slotType === 'unknown') {
@@ -10241,14 +10133,14 @@ function filterEquipmentBySlot(equipment, slotType) {
   const isBagFilter = normalizedSlot === 'bag';
   
   // Get equipment database for slot filtering (source of truth)
-  const playerEqDb = window.playerEquipmentDatabase;
-  if (!playerEqDb || !playerEqDb.EQUIPMENT_BY_SLOT) {
+  const equipmentDb = window.equipmentDatabase;
+  if (!equipmentDb || !equipmentDb.EQUIPMENT_BY_SLOT) {
     console.warn('[Equipment] Player equipment database not available, cannot filter by slot');
     return []; // Return empty array if database not available
   }
   
   // Use database to filter
-  const slotEquipment = playerEqDb.EQUIPMENT_BY_SLOT[normalizedSlot] || [];
+  const slotEquipment = equipmentDb.EQUIPMENT_BY_SLOT[normalizedSlot] || [];
   const slotEquipmentSet = new Set(slotEquipment.map(name => name.toLowerCase()));
   
   return equipment.filter(eq => {

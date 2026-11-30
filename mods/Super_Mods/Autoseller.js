@@ -947,15 +947,6 @@
         }));
     };
     
-    const findButtonByText = (text, selector = 'button') => {
-        const buttons = document.querySelectorAll(selector);
-        for (const button of buttons) {
-            if (button.textContent.includes(text)) {
-                return button;
-            }
-        }
-        return null;
-    };
     
     const findDragonPlantCollectButton = () => {
         // Find the Collect button with the plant SVG icon (more specific than just text)
@@ -2031,6 +2022,8 @@
     async function autoInjectEligibleSealedCreatures(monsters) {
         const consumedServerIds = new Set();
         const settings = getSettings();
+        // Local inventory holds another player's creatures while Battle Helper has a profile loaded.
+        if (window.ModCoordination?.isModActive('Battle Helper')) return consumedServerIds;
         if (!Array.isArray(monsters) || monsters.length === 0) {
             console.log('[Autoseller][Inject] Skip: no monsters provided');
             return consumedServerIds;
@@ -3007,182 +3000,6 @@
         });
     }
     
-    function createBox({title, content, icon = null, tabs = null, verticalAlign = 'space-between'}) {
-        const box = document.createElement('div');
-        box.style.flex = '1 1 0';
-        box.style.display = 'flex';
-        box.style.flexDirection = 'column';
-        box.style.margin = '0';
-        box.style.padding = '0';
-        box.style.minHeight = '0';
-        box.style.height = '100%';
-        box.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-        box.style.border = '4px solid transparent';
-        box.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-        box.style.borderRadius = '6px';
-        box.style.overflow = 'hidden';
-        
-        const titleEl = document.createElement('h2');
-        titleEl.className = 'widget-top widget-top-text pixel-font-16';
-        titleEl.style.margin = '0';
-        titleEl.style.padding = '2px 8px';
-        titleEl.style.textAlign = 'center';
-        titleEl.style.color = 'rgb(255, 255, 255)';
-        
-        // If tabs are provided, create tab navigation instead of simple title
-        if (tabs && tabs.length > 0) {
-            const tabContainer = document.createElement('div');
-            tabContainer.style.display = 'flex';
-            tabContainer.style.width = '100%';
-            tabContainer.style.height = '100%';
-            
-            tabs.forEach((tab, index) => {
-                const tabBtn = document.createElement('button');
-                tabBtn.className = 'pixel-font-16';
-                tabBtn.style.flex = '1';
-                tabBtn.style.margin = '0';
-                tabBtn.style.padding = '2px 4px';
-                tabBtn.style.textAlign = 'center';
-                tabBtn.style.color = 'rgb(255, 255, 255)';
-                tabBtn.style.display = 'flex';
-                tabBtn.style.alignItems = 'center';
-                tabBtn.style.justifyContent = 'center';
-                tabBtn.style.gap = '4px';
-                tabBtn.style.border = 'none';
-                tabBtn.style.background = 'transparent';
-                tabBtn.style.cursor = 'pointer';
-                tabBtn.style.borderBottom = index === 0 ? '2px solid #ffe066' : '2px solid transparent';
-                tabBtn.style.fontSize = '14px';
-                tabBtn.style.fontWeight = 'bold';
-                
-                if (tab.icon) {
-                    if (tab.icon.includes('plant.png')) {
-                        // Use SVG for plant icon
-                        const iconDiv = document.createElement('div');
-                        iconDiv.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sprout"><path d="M7 20h10"></path><path d="M10 20c5.5-2.5.8-6.4 3-10"></path><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"></path><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"></path></svg>';
-                        iconDiv.style.color = 'currentColor';
-                        iconDiv.style.display = 'flex';
-                        iconDiv.style.alignItems = 'center';
-                        tabBtn.appendChild(iconDiv);
-                    } else {
-                        // Use regular img for other icons
-                        const iconImg = document.createElement('img');
-                        iconImg.src = tab.icon;
-                        iconImg.alt = 'Icon';
-                        iconImg.width = 12;
-                        iconImg.height = 12;
-                        iconImg.style.verticalAlign = 'middle';
-                        tabBtn.appendChild(iconImg);
-                    }
-                }
-                
-                const tabText = document.createElement('span');
-                tabText.textContent = tab.title;
-                tabBtn.appendChild(tabText);
-                
-                tabBtn.addEventListener('click', () => {
-                    // Update tab button styles
-                    tabs.forEach((_, i) => {
-                        const btn = tabContainer.children[i];
-                        btn.style.borderBottom = i === index ? '2px solid #ffe066' : '2px solid transparent';
-                        btn.style.color = i === index ? 'rgb(255, 255, 255)' : 'rgb(144, 144, 144)';
-                    });
-                    
-                    // Show/hide tab content
-                    const contentWrapper = box.querySelector('.column-content-wrapper');
-                    if (contentWrapper) {
-                        contentWrapper.innerHTML = '';
-                        // Apply tab-specific vertical alignment
-                        if (tab.verticalAlign) {
-                            contentWrapper.style.justifyContent = tab.verticalAlign;
-                        }
-                        if (tab.content instanceof HTMLElement) {
-                            contentWrapper.appendChild(tab.content);
-                        } else if (typeof tab.content === 'string') {
-                            contentWrapper.innerHTML = tab.content;
-                        }
-                    }
-                });
-                
-                tabContainer.appendChild(tabBtn);
-            });
-            
-            titleEl.appendChild(tabContainer);
-        } else {
-            // Original title logic for non-tabbed boxes
-            const p = document.createElement('p');
-            p.className = 'pixel-font-16';
-            p.style.margin = '0';
-            p.style.padding = '0';
-            p.style.textAlign = 'center';
-            p.style.color = 'rgb(255, 255, 255)';
-            p.style.display = 'flex';
-            p.style.alignItems = 'center';
-            p.style.justifyContent = 'center';
-            p.style.gap = '6px';
-            
-            if (icon) {
-                const iconImg = document.createElement('img');
-                iconImg.src = icon;
-                iconImg.alt = 'Icon';
-                iconImg.width = 16;
-                iconImg.height = 16;
-                iconImg.style.verticalAlign = 'middle';
-                p.appendChild(iconImg);
-            }
-            
-            const titleText = document.createElement('span');
-            titleText.textContent = title;
-            p.appendChild(titleText);
-            titleEl.appendChild(p);
-        }
-        
-        box.appendChild(titleEl);
-        
-        const contentWrapper = document.createElement('div');
-        contentWrapper.className = 'column-content-wrapper';
-        contentWrapper.style.flex = '1 1 0';
-        contentWrapper.style.height = '100%';
-        contentWrapper.style.minHeight = '0';
-        contentWrapper.style.overflowY = 'auto';
-        contentWrapper.style.display = 'flex';
-        contentWrapper.style.flexDirection = 'column';
-        contentWrapper.style.alignItems = 'flex-start';
-        contentWrapper.style.justifyContent = verticalAlign;
-        contentWrapper.style.padding = '10px';
-        
-        // Handle content based on whether it's tabbed or not
-        if (tabs && tabs.length > 0) {
-            // For tabbed content, show the first tab by default
-            // Apply first tab's vertical alignment if specified
-            if (tabs[0].verticalAlign) {
-                contentWrapper.style.justifyContent = tabs[0].verticalAlign;
-            }
-            if (tabs[0].content instanceof HTMLElement) {
-                contentWrapper.appendChild(tabs[0].content);
-            } else if (typeof tabs[0].content === 'string') {
-                contentWrapper.innerHTML = tabs[0].content;
-            }
-        } else {
-            // Original content logic
-            if (content instanceof HTMLElement && content.querySelector && content.querySelector('div[style*="color: #ffe066"]')) {
-                const statusArea = content.querySelector('div[style*="flex-direction: column"]');
-                const topContent = document.createElement('div');
-                Array.from(content.childNodes).forEach(child => {
-                    if (child !== statusArea) topContent.appendChild(child.cloneNode(true));
-                });
-                contentWrapper.appendChild(topContent);
-                if (statusArea) contentWrapper.appendChild(statusArea.cloneNode(true));
-            } else if (typeof content === 'string') {
-                contentWrapper.innerHTML = content;
-            } else if (content instanceof HTMLElement) {
-                contentWrapper.appendChild(content);
-            }
-        }
-        
-        box.appendChild(contentWrapper);
-        return box;
-    }
     
     function createDescriptionRow(description) {
         return createElement('div', {
@@ -7416,6 +7233,10 @@
         const debugChannel = type === 'squeeze' ? 'Squeeze' : 'Sell';
         const outcome = { incomplete: false, attempted: 0, succeeded: 0, skippedNoLocalMatch: 0 };
         try {
+            if (window.ModCoordination?.isModActive('Battle Helper')) {
+                logAutosellerDebug(debugChannel, 'skip: Battle Helper has another profile loaded');
+                return outcome;
+            }
             const settings = getSettings();
             logAutosellerDebug(debugChannel, `start: ${Array.isArray(monsters) ? monsters.length : 0} input monster(s)`);
             
@@ -11469,7 +11290,7 @@
 
     // Shared game-end pipeline: run by world.onGameEnd (normal) and by the Power saving watcher.
     async function onGameEndDetected() {
-        if (isBoardSandboxMode()) return;
+        if (isBoardSandboxMode() || window.ModCoordination?.isModActive('Battle Helper')) return;
         lastGameEndFiredAt = Date.now();
         newGamesSinceGameEnd = 0;
         const boardSnap = cloneServerResults(

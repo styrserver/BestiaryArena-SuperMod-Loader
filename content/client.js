@@ -215,77 +215,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
     });
   }
   
-  // Merge shared UI factories into api.ui without removing mod-bar helpers (addButton, etc.)
-  function attachUIComponentsToModApi() {
-    if (!window.BestiaryModAPI?.ui || !window.BestiaryUIComponents) {
-      return;
-    }
-    const ui = window.BestiaryModAPI.ui;
-    const external = window.BestiaryUIComponents;
-    if (!ui.components) {
-      ui.components = {};
-    }
-    for (const key of Object.keys(external)) {
-      if (typeof external[key] === 'function') {
-        ui.components[key] = external[key];
-      }
-    }
-  }
-
-  // Load UI Components
-  function loadUIComponents() {
-    if (window.BestiaryUIComponents) {
-      console.log('UI Components already loaded');
-      attachUIComponentsToModApi();
-      return Promise.resolve();
-    }
-
-    return new Promise((resolve, reject) => {
-      
-      const script = document.createElement('script');
-      // Use the extension's local copy instead of trying to fetch from bestiaryarena.com
-      try {
-        const runTime = browserAPI ? browserAPI.runtime : null;
-        if (runTime) {
-          const extUrl = typeof BestiaryExtensionUrl !== 'undefined' ? BestiaryExtensionUrl : null;
-          const uiUrl = extUrl
-            ? extUrl.getExtensionResourceUrl(runTime.getURL.bind(runTime), 'assets/js/ui_components.js')
-            : runTime.getURL('assets/js/ui_components.js');
-          script.src = uiUrl;
-        }
-      } catch (e) {
-        console.log('Error loading UI Components:', e);
-      }
-      if (!script.src) {
-        // client.js runs in the page world, where browserAPI.runtime is unavailable. A <script>
-        // without src never fires onload/onerror, which used to leave this promise pending and
-        // stall initializeAPI (no utility API, no bestiary-mod-api-ready). Keep the fallbacks.
-        console.info('UI Components URL unavailable in this context — using fallback components');
-        resolve();
-        return;
-      }
-      script.onload = () => {
-        console.log('UI Components loaded successfully');
-        attachUIComponentsToModApi();
-        resolve();
-      };
-      script.onerror = (err) => {
-        console.error('Error loading UI Components:', err);
-        // Create a fallback UI components object if loading fails
-        window.BestiaryUIComponents = {
-          createModal: function() { console.warn("Using fallback modal"); return { close: function() {} }; },
-          createButton: function() { console.warn("Using fallback button"); return document.createElement('button'); },
-          createFullItem: function() { console.warn("Using fallback item"); return document.createElement('div'); },
-          createFullMonster: function() { console.warn("Using fallback monster"); return document.createElement('div'); }
-        };
-        attachUIComponentsToModApi();
-        // Resolve anyway with fallback components
-        resolve();
-      };
-      document.head.appendChild(script);
-    });
-  }
-  
   window.addEventListener('message', function(event) {
     if (event.source !== window) return;
     
@@ -1059,117 +988,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
     };
   }
 
-  function getConfigPanelDialog(modalRef) {
-    return modalRef?.element || modalRef || null;
-  }
-
-  function applyConfigPanelModalLayout(modalRef, contentRoot, scrollArea, dimensions) {
-    const dialog = getConfigPanelDialog(modalRef);
-    if (!dialog) {
-      return;
-    }
-    const { width, height } = dimensions;
-    Object.assign(dialog.style, {
-      width: `${width}px`,
-      height: `${height}px`,
-      maxWidth: `${width}px`,
-      maxHeight: `${height}px`,
-      display: 'flex',
-      flexDirection: 'column',
-      boxSizing: 'border-box'
-    });
-    const innerContent = dialog.firstElementChild;
-    if (innerContent) {
-      Object.assign(innerContent.style, {
-        display: 'flex',
-        flexDirection: 'column',
-        flex: '1 1 auto',
-        minHeight: '0',
-        height: '100%',
-        boxSizing: 'border-box'
-      });
-    }
-    const widgetBottom = dialog.querySelector('.widget-bottom');
-    if (widgetBottom) {
-      Object.assign(widgetBottom.style, {
-        display: 'flex',
-        flexDirection: 'column',
-        flex: '1 1 auto',
-        minHeight: '0',
-        minWidth: '0',
-        overflow: 'hidden',
-        boxSizing: 'border-box'
-      });
-    }
-    if (contentRoot) {
-      Object.assign(contentRoot.style, {
-        display: 'flex',
-        flexDirection: 'column',
-        flex: '1 1 auto',
-        minHeight: '0',
-        minWidth: '0',
-        width: '100%',
-        overflow: 'hidden',
-        boxSizing: 'border-box'
-      });
-    }
-    if (scrollArea) {
-      Object.assign(scrollArea.style, {
-        flex: '1 1 auto',
-        minHeight: '0',
-        minWidth: '0',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        WebkitOverflowScrolling: 'touch',
-        boxSizing: 'border-box'
-      });
-    }
-  }
-
-  function clearConfigPanelModalLayoutCleanup(modalRef) {
-    if (modalRef?._configPanelLayoutCleanup) {
-      modalRef._configPanelLayoutCleanup();
-      delete modalRef._configPanelLayoutCleanup;
-    }
-  }
-
-  function setupConfigPanelModalResponsiveLayout(modalRef, contentRoot, scrollArea, options) {
-    clearConfigPanelModalLayoutCleanup(modalRef);
-    const getDims = () => getConfigPanelModalDimensions(options);
-    const apply = () => applyConfigPanelModalLayout(modalRef, contentRoot, scrollArea, getDims());
-    requestAnimationFrame(() => apply());
-
-    const onResize = () => apply();
-    window.addEventListener('resize', onResize);
-
-    let modalCloseObserver = null;
-    const dialog = getConfigPanelDialog(modalRef);
-    if (dialog) {
-      modalCloseObserver = new MutationObserver(() => {
-        if (!document.contains(dialog)) {
-          clearConfigPanelModalLayoutCleanup(modalRef);
-        }
-      });
-      modalCloseObserver.observe(document.body, { childList: true, subtree: true });
-    }
-
-    const originalClose = modalRef?.close?.bind(modalRef);
-    if (originalClose) {
-      modalRef.close = () => {
-        clearConfigPanelModalLayoutCleanup(modalRef);
-        originalClose();
-      };
-    }
-
-    modalRef._configPanelLayoutCleanup = () => {
-      window.removeEventListener('resize', onResize);
-      if (modalCloseObserver) {
-        modalCloseObserver.disconnect();
-        modalCloseObserver = null;
-      }
-    };
-  }
-
   function populateConfigPanelScrollContent(scrollArea, content) {
     if (typeof content === 'string') {
       scrollArea.innerHTML = content;
@@ -1224,6 +1042,14 @@ window.BAProfileApi = window.BAProfileApi || (() => {
 
   window.BestiaryModAPI = {
     showModal: function(options) {
+      for (const open of modSimpleModals.splice(0).reverse()) {
+        if (!open.element.isConnected) continue;
+        try {
+          open.close();
+        } catch (error) {
+          console.error('[BestiaryModAPI] Closing the previous modal failed:', error);
+        }
+      }
       // Only remove prior *mod* overlays/dialogs. Never detach game React/Radix dialogs
       // (e.g. Quest Log) — that causes Node.removeChild client-side crashes.
       document.querySelectorAll('[data-ba-mod-overlay="1"]').forEach(overlay => {
@@ -1237,17 +1063,8 @@ window.BAProfileApi = window.BAProfileApi || (() => {
         } catch (e) { /* Ignore removal errors */ }
       });
 
-      if (window.BestiaryUIComponents) {
-        return window.BestiaryUIComponents.createModal({
-          title: options.title || 'Information',
-          content: options.content || '',
-          buttons: options.buttons || [{ text: 'OK', primary: true }],
-          width: options.width,
-          height: options.height
-        });
-      }
-      // Fallback to game-styled implementation if UI Components aren't loaded
-      const { title, content, buttons, width, height } = options || {};
+      // Game-styled modal
+      const { title, content, buttons, width, height, onClose } = options || {};
       const hasCustomSize = (typeof width === 'number' && width > 0) || (typeof height === 'number' && height > 0) ||
         (typeof width === 'string' && width.length > 0) || (typeof height === 'string' && height.length > 0);
       const widthCss = typeof width === 'number' ? width + 'px' : (width || '');
@@ -1344,7 +1161,7 @@ window.BAProfileApi = window.BAProfileApi || (() => {
               button.onClick(e);
             }
             if (button.closeOnClick !== false) {
-              closeModal();
+              handle.close();
             }
           });
           
@@ -1366,7 +1183,7 @@ window.BAProfileApi = window.BAProfileApi || (() => {
         defaultBtn.textContent = 'Close';
         
         defaultBtn.addEventListener('click', () => {
-          closeModal();
+          handle.close();
         });
         
         buttonContainer.appendChild(defaultBtn);
@@ -1393,18 +1210,30 @@ window.BAProfileApi = window.BAProfileApi || (() => {
         if (overlay.parentNode) {
           overlay.parentNode.removeChild(overlay);
         }
+        if (typeof onClose === 'function') {
+          try {
+            onClose();
+          } catch (error) {
+            console.error('[BestiaryModAPI] Modal onClose failed:', error);
+          }
+        }
       }
+
+      // The result is callable (closes the modal) and has close() and element. Mods replace handle.close to add
+      // their own cleanup, so every way of closing goes through it.
+      const handle = () => handle.close();
+      handle.close = closeModal;
+      handle.element = modalEl;
       
       // Add click event to overlay to close the modal
-      overlay.addEventListener('click', closeModal);
+      overlay.addEventListener('click', () => handle.close());
 
       // Escape closes the top-most mod modal, like the game's own dialogs
-      for (let i = modSimpleModals.length - 1; i >= 0; i--) if (!modSimpleModals[i].element.isConnected) modSimpleModals.splice(i, 1); // closed ones
-      modSimpleModals.push({ element: modalEl, close: closeModal });
+      modSimpleModals.push({ element: modalEl, close: () => handle.close() });
       document.addEventListener('keydown', onSimpleModalEscape, true);
       console.log('[BestiaryModAPI] showModal "' + (title || '') + '": Escape handler armed (' + modSimpleModals.length + ' open)');
 
-      return closeModal;
+      return handle;
     },
     
     renderEntity: function(type, params) {
@@ -1989,43 +1818,7 @@ window.BAProfileApi = window.BAProfileApi || (() => {
       },
       
       createConfigPanel: function(options) {
-        if (window.BestiaryUIComponents) {
-          const contentEl = document.createElement('div');
-          contentEl.className = 'bestiary-config-panel-root';
-          const scrollArea = document.createElement('div');
-          scrollArea.className = 'bestiary-config-panel-scroll';
-          populateConfigPanelScrollContent(scrollArea, options.content);
-          contentEl.appendChild(scrollArea);
-
-          const dimensions = getConfigPanelModalDimensions(options);
-          const modal = window.BestiaryUIComponents.createModal({
-            title: options.title || 'Configuration',
-            width: dimensions.width,
-            height: dimensions.height,
-            content: contentEl,
-            buttons: options.buttons || [{ text: 'Close', primary: true }]
-          });
-
-          if (options.id && modal?.element) {
-            modal.element.id = options.id;
-          }
-
-          setupConfigPanelModalResponsiveLayout(modal, contentEl, scrollArea, options);
-
-          if (typeof options.onOpen === 'function') {
-            requestAnimationFrame(() => {
-              try {
-                options.onOpen();
-              } catch (error) {
-                console.error('[Mod Loader] Config panel onOpen failed:', error);
-              }
-            });
-          }
-
-          return modal;
-        }
-        
-        // Fallback if UI Components aren't loaded
+        // Build the panel
         const { id, title, modId, content, buttons = [] } = options;
         
         const container = createModConfigContainer();
@@ -2247,657 +2040,615 @@ window.BAProfileApi = window.BAProfileApi || (() => {
       // New UI components
       components: {
         createModal: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback modal');
-            return window.BestiaryModAPI.showModal(options);
-          }
-          return window.BestiaryUIComponents.createModal(options);
+          return window.BestiaryModAPI.showModal(options);
         },
         
         createScrollContainer: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback scroll container');
-            
-            // Create container
-            const container = document.createElement('div');
-            container.className = 'relative overflow-hidden frame-pressed-1 surface-dark';
-            container.setAttribute('data-bestiary-scroll-root', '');
-            const heightValue = options.height ? (typeof options.height === 'number' ? `${options.height}px` : options.height) : '300px';
-            container.style.cssText = `position: relative; height: ${heightValue}; --radix-scroll-area-corner-width: 0px; --radix-scroll-area-corner-height: 0px; overflow: hidden;`;
-            
-            // Create scroll view with game-styled scrollbar
-            const scrollView = document.createElement('div');
-            scrollView.setAttribute('data-radix-scroll-area-viewport', '');
-            scrollView.setAttribute('data-type', 'always');
-            scrollView.className = 'h-full w-[calc(100%-12px)] data-[type=\'auto\']:w-full';
-            scrollView.style.cssText = 'overflow: hidden scroll;';
-            
-            // Create content container
-            const contentContainer = document.createElement('div');
-            contentContainer.style.cssText = 'min-width: 100%; display: table;';
-            
-            // Add padding container if needed
-            const paddingContainer = document.createElement('div');
-            paddingContainer.setAttribute('data-nopadding', options.padding === false ? 'true' : 'false');
-            paddingContainer.className = 'my-1 grid items-start gap-1 data-[nopadding=\'true\']:my-0';
-            paddingContainer.style.cssText = 'grid-template-rows: max-content;';
-            
-            if (typeof options.content === 'string') {
-              paddingContainer.innerHTML = options.content;
-            } else if (options.content instanceof HTMLElement) {
-              paddingContainer.appendChild(options.content);
-            } else if (Array.isArray(options.content)) {
-              options.content.forEach(item => {
-                if (typeof item === 'string') {
-                  const itemDiv = document.createElement('div');
-                  itemDiv.innerHTML = item;
-                  paddingContainer.appendChild(itemDiv);
-                } else if (item instanceof HTMLElement) {
-                  paddingContainer.appendChild(item);
-                }
-              });
-            }
-            
-            // Create scrollbar
-            const scrollbar = document.createElement('div');
-            scrollbar.setAttribute('data-orientation', 'vertical');
-            scrollbar.className = 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 data-[orientation=\'horizontal\']:h-3 data-[orientation=\'vertical\']:h-full data-[orientation=\'vertical\']:w-3 data-[orientation=\'horizontal\']:flex-col';
-            scrollbar.style.cssText = 'position: absolute; top: 0px; right: 0px; bottom: var(--radix-scroll-area-corner-height); --radix-scroll-area-thumb-height: 93.58887171561051px;';
-            
-            // Create scrollbar thumb
-            const scrollThumb = document.createElement('div');
-            scrollThumb.setAttribute('data-state', 'visible');
-            scrollThumb.setAttribute('data-orientation', 'vertical');
-            scrollThumb.className = 'relative flex-1 data-[orientation=\'vertical\']:scrollbar-vertical data-[orientation=\'horizontal\']:scrollbar-horizontal';
-            scrollThumb.style.cssText = 'width: var(--radix-scroll-area-thumb-width); height: var(--radix-scroll-area-thumb-height); transform: translate3d(0px, 0px, 0px); cursor: pointer;';
-            
-            // Add scrollbar style
-            const style = document.createElement('style');
-            style.textContent = `
-              [data-bestiary-scroll-root] {
-                overflow: hidden !important;
-                scrollbar-width: none;
-                -ms-overflow-style: none;
-              }
-              [data-bestiary-scroll-root]::-webkit-scrollbar {
-                width: 0;
-                height: 0;
-                display: none;
-              }
-              [data-radix-scroll-area-viewport] {
-                scrollbar-width: none;
-                -ms-overflow-style: none;
-                -webkit-overflow-scrolling: touch;
-              }
-              [data-radix-scroll-area-viewport]::-webkit-scrollbar {
-                display: none;
-              }
-              .scrollbar-vertical {
-                background-color: #444;
-                border-radius: 3px;
-              }
-            `;
-            
-            // Assemble all components
-            scrollbar.appendChild(scrollThumb);
-            contentContainer.appendChild(paddingContainer);
-            scrollView.appendChild(contentContainer);
-            container.appendChild(style);
-            container.appendChild(scrollView);
-            container.appendChild(scrollbar);
-            
-            // Function to update the scrollbar position based on scroll
-            function updateScrollThumb() {
-              const containerHeight = scrollView.clientHeight;
-              const scrollHeight = scrollView.scrollHeight;
-              const scrollTop = scrollView.scrollTop;
-              
-              if (scrollHeight <= containerHeight) {
-                scrollbar.style.display = 'none';
-                return;
-              }
-              
-              scrollbar.style.display = 'flex';
-              const thumbHeight = Math.max(30, (containerHeight / scrollHeight) * containerHeight);
-              const thumbPosition = (scrollTop / (scrollHeight - containerHeight)) * (containerHeight - thumbHeight);
-              
-              scrollThumb.style.height = `${thumbHeight}px`;
-              scrollThumb.style.transform = `translate3d(0px, ${thumbPosition}px, 0px)`;
-              scrollbar.style.setProperty('--radix-scroll-area-thumb-height', `${thumbHeight}px`);
-            }
-            
-            // Update on scroll event
-            scrollView.addEventListener('scroll', () => {
-              updateScrollThumb();
-            });
-            
-            // Handle click and drag on scrollbar
-            let isDragging = false;
-            let startY = 0;
-            let startScrollTop = 0;
-            
-            // Click on scrollbar (not on thumb)
-            scrollbar.addEventListener('click', (e) => {
-              // Only handle clicks directly on the scrollbar, not the thumb
-              if (e.target === scrollbar) {
-                const rect = scrollbar.getBoundingClientRect();
-                const clickPositionY = e.clientY - rect.top;
-                const containerHeight = scrollView.clientHeight;
-                const scrollHeight = scrollView.scrollHeight;
-                const thumbHeight = Math.max(30, (containerHeight / scrollHeight) * containerHeight);
-                
-                // Calculate new scroll position
-                let scrollRatio = clickPositionY / containerHeight;
-                // Adjust for thumb height
-                scrollRatio = Math.min(1, Math.max(0, scrollRatio));
-                
-                // Apply scroll
-                scrollView.scrollTop = scrollRatio * (scrollHeight - containerHeight);
-                updateScrollThumb();
+          // Create container
+          const container = document.createElement('div');
+          container.className = 'relative overflow-hidden frame-pressed-1 surface-dark';
+          container.setAttribute('data-bestiary-scroll-root', '');
+          const heightValue = options.height ? (typeof options.height === 'number' ? `${options.height}px` : options.height) : '300px';
+          container.style.cssText = `position: relative; height: ${heightValue}; --radix-scroll-area-corner-width: 0px; --radix-scroll-area-corner-height: 0px; overflow: hidden;`;
+          
+          // Create scroll view with game-styled scrollbar
+          const scrollView = document.createElement('div');
+          scrollView.setAttribute('data-radix-scroll-area-viewport', '');
+          scrollView.setAttribute('data-type', 'always');
+          scrollView.className = 'h-full w-[calc(100%-12px)] data-[type=\'auto\']:w-full';
+          scrollView.style.cssText = 'overflow: hidden scroll;';
+          
+          // Create content container
+          const contentContainer = document.createElement('div');
+          contentContainer.style.cssText = 'min-width: 100%; display: table;';
+          
+          // Add padding container if needed
+          const paddingContainer = document.createElement('div');
+          paddingContainer.setAttribute('data-nopadding', options.padding === false ? 'true' : 'false');
+          paddingContainer.className = 'my-1 grid items-start gap-1 data-[nopadding=\'true\']:my-0';
+          paddingContainer.style.cssText = 'grid-template-rows: max-content;';
+          
+          if (typeof options.content === 'string') {
+            paddingContainer.innerHTML = options.content;
+          } else if (options.content instanceof HTMLElement) {
+            paddingContainer.appendChild(options.content);
+          } else if (Array.isArray(options.content)) {
+            options.content.forEach(item => {
+              if (typeof item === 'string') {
+                const itemDiv = document.createElement('div');
+                itemDiv.innerHTML = item;
+                paddingContainer.appendChild(itemDiv);
+              } else if (item instanceof HTMLElement) {
+                paddingContainer.appendChild(item);
               }
             });
-            
-            // Document-level drag listeners are attached only while a drag is in
-            // progress and removed on mouseup, so a scroll container that is created
-            // and discarded leaves no permanent listeners (and no detached-DOM leak).
-            const onDragMove = (e) => {
-              if (!isDragging) return;
-
-              const deltaY = e.clientY - startY;
-              const containerHeight = scrollView.clientHeight;
-              const scrollHeight = scrollView.scrollHeight;
-              const thumbHeight = Math.max(30, (containerHeight / scrollHeight) * containerHeight);
-
-              // Calculate movement ratio based on scrollbar height and content height
-              const moveRatio = deltaY / (containerHeight - thumbHeight);
-              const scrollDelta = moveRatio * (scrollHeight - containerHeight);
-
-              // Apply scroll
-              scrollView.scrollTop = Math.max(0, Math.min(scrollHeight - containerHeight, startScrollTop + scrollDelta));
-              updateScrollThumb();
-            };
-
-            const onDragEnd = () => {
-              if (!isDragging) return;
-              isDragging = false;
-              document.body.style.userSelect = '';
-              document.removeEventListener('mousemove', onDragMove);
-              document.removeEventListener('mouseup', onDragEnd);
-            };
-
-            // Mouse down on thumb
-            scrollThumb.addEventListener('mousedown', (e) => {
-              isDragging = true;
-              startY = e.clientY;
-              startScrollTop = scrollView.scrollTop;
-              document.body.style.userSelect = 'none'; // Prevent text selection while dragging
-              e.preventDefault(); // Prevent text selection
-              document.addEventListener('mousemove', onDragMove);
-              document.addEventListener('mouseup', onDragEnd);
-            });
-            
-            // Initial calculation
-            setTimeout(() => {
-              updateScrollThumb();
-            }, 100);
-            
-            return {
-              element: container,
-              scrollView: scrollView,
-              contentContainer: paddingContainer,
-              addContent: (content) => {
-                if (typeof content === 'string') {
-                  const contentDiv = document.createElement('div');
-                  contentDiv.innerHTML = content;
-                  paddingContainer.appendChild(contentDiv);
-                } else if (content instanceof HTMLElement) {
-                  paddingContainer.appendChild(content);
-                }
-                
-                // Recalculate scrollbar
-                setTimeout(() => {
-                  updateScrollThumb();
-                }, 50);
-              },
-              clear: () => { 
-                paddingContainer.innerHTML = '';
-                
-                // Recalculate scrollbar
-                setTimeout(() => {
-                  updateScrollThumb();
-                }, 50);
-              }
-            };
           }
           
-          return window.BestiaryUIComponents.createScrollContainer(options);
+          // Create scrollbar
+          const scrollbar = document.createElement('div');
+          scrollbar.setAttribute('data-orientation', 'vertical');
+          scrollbar.className = 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 data-[orientation=\'horizontal\']:h-3 data-[orientation=\'vertical\']:h-full data-[orientation=\'vertical\']:w-3 data-[orientation=\'horizontal\']:flex-col';
+          scrollbar.style.cssText = 'position: absolute; top: 0px; right: 0px; bottom: var(--radix-scroll-area-corner-height); --radix-scroll-area-thumb-height: 93.58887171561051px;';
+          
+          // Create scrollbar thumb
+          const scrollThumb = document.createElement('div');
+          scrollThumb.setAttribute('data-state', 'visible');
+          scrollThumb.setAttribute('data-orientation', 'vertical');
+          scrollThumb.className = 'relative flex-1 data-[orientation=\'vertical\']:scrollbar-vertical data-[orientation=\'horizontal\']:scrollbar-horizontal';
+          scrollThumb.style.cssText = 'width: var(--radix-scroll-area-thumb-width); height: var(--radix-scroll-area-thumb-height); transform: translate3d(0px, 0px, 0px); cursor: pointer;';
+          
+          // Add scrollbar style
+          const style = document.createElement('style');
+          style.textContent = `
+            [data-bestiary-scroll-root] {
+              overflow: hidden !important;
+              scrollbar-width: none;
+              -ms-overflow-style: none;
+            }
+            [data-bestiary-scroll-root]::-webkit-scrollbar {
+              width: 0;
+              height: 0;
+              display: none;
+            }
+            [data-radix-scroll-area-viewport] {
+              scrollbar-width: none;
+              -ms-overflow-style: none;
+              -webkit-overflow-scrolling: touch;
+            }
+            [data-radix-scroll-area-viewport]::-webkit-scrollbar {
+              display: none;
+            }
+            .scrollbar-vertical {
+              background-color: #444;
+              border-radius: 3px;
+            }
+          `;
+          
+          // Assemble all components
+          scrollbar.appendChild(scrollThumb);
+          contentContainer.appendChild(paddingContainer);
+          scrollView.appendChild(contentContainer);
+          container.appendChild(style);
+          container.appendChild(scrollView);
+          container.appendChild(scrollbar);
+          
+          // Function to update the scrollbar position based on scroll
+          function updateScrollThumb() {
+            const containerHeight = scrollView.clientHeight;
+            const scrollHeight = scrollView.scrollHeight;
+            const scrollTop = scrollView.scrollTop;
+            
+            if (scrollHeight <= containerHeight) {
+              scrollbar.style.display = 'none';
+              return;
+            }
+            
+            scrollbar.style.display = 'flex';
+            const thumbHeight = Math.max(30, (containerHeight / scrollHeight) * containerHeight);
+            const thumbPosition = (scrollTop / (scrollHeight - containerHeight)) * (containerHeight - thumbHeight);
+            
+            scrollThumb.style.height = `${thumbHeight}px`;
+            scrollThumb.style.transform = `translate3d(0px, ${thumbPosition}px, 0px)`;
+            scrollbar.style.setProperty('--radix-scroll-area-thumb-height', `${thumbHeight}px`);
+          }
+          
+          // Update on scroll event
+          scrollView.addEventListener('scroll', () => {
+            updateScrollThumb();
+          });
+          
+          // Handle click and drag on scrollbar
+          let isDragging = false;
+          let startY = 0;
+          let startScrollTop = 0;
+          
+          // Click on scrollbar (not on thumb)
+          scrollbar.addEventListener('click', (e) => {
+            // Only handle clicks directly on the scrollbar, not the thumb
+            if (e.target === scrollbar) {
+              const rect = scrollbar.getBoundingClientRect();
+              const clickPositionY = e.clientY - rect.top;
+              const containerHeight = scrollView.clientHeight;
+              const scrollHeight = scrollView.scrollHeight;
+              const thumbHeight = Math.max(30, (containerHeight / scrollHeight) * containerHeight);
+              
+              // Calculate new scroll position
+              let scrollRatio = clickPositionY / containerHeight;
+              // Adjust for thumb height
+              scrollRatio = Math.min(1, Math.max(0, scrollRatio));
+              
+              // Apply scroll
+              scrollView.scrollTop = scrollRatio * (scrollHeight - containerHeight);
+              updateScrollThumb();
+            }
+          });
+          
+          // Document-level drag listeners are attached only while a drag is in
+          // progress and removed on mouseup, so a scroll container that is created
+          // and discarded leaves no permanent listeners (and no detached-DOM leak).
+          const onDragMove = (e) => {
+            if (!isDragging) return;
+
+            const deltaY = e.clientY - startY;
+            const containerHeight = scrollView.clientHeight;
+            const scrollHeight = scrollView.scrollHeight;
+            const thumbHeight = Math.max(30, (containerHeight / scrollHeight) * containerHeight);
+
+            // Calculate movement ratio based on scrollbar height and content height
+            const moveRatio = deltaY / (containerHeight - thumbHeight);
+            const scrollDelta = moveRatio * (scrollHeight - containerHeight);
+
+            // Apply scroll
+            scrollView.scrollTop = Math.max(0, Math.min(scrollHeight - containerHeight, startScrollTop + scrollDelta));
+            updateScrollThumb();
+          };
+
+          const onDragEnd = () => {
+            if (!isDragging) return;
+            isDragging = false;
+            document.body.style.userSelect = '';
+            document.removeEventListener('mousemove', onDragMove);
+            document.removeEventListener('mouseup', onDragEnd);
+          };
+
+          // Mouse down on thumb
+          scrollThumb.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            startY = e.clientY;
+            startScrollTop = scrollView.scrollTop;
+            document.body.style.userSelect = 'none'; // Prevent text selection while dragging
+            e.preventDefault(); // Prevent text selection
+            document.addEventListener('mousemove', onDragMove);
+            document.addEventListener('mouseup', onDragEnd);
+          });
+          
+          // Initial calculation
+          setTimeout(() => {
+            updateScrollThumb();
+          }, 100);
+          
+          return {
+            element: container,
+            scrollView: scrollView,
+            contentContainer: paddingContainer,
+            addContent: (content) => {
+              if (typeof content === 'string') {
+                const contentDiv = document.createElement('div');
+                contentDiv.innerHTML = content;
+                paddingContainer.appendChild(contentDiv);
+              } else if (content instanceof HTMLElement) {
+                paddingContainer.appendChild(content);
+              }
+              
+              // Recalculate scrollbar
+              setTimeout(() => {
+                updateScrollThumb();
+              }, 50);
+            },
+            clear: () => { 
+              paddingContainer.innerHTML = '';
+              
+              // Recalculate scrollbar
+              setTimeout(() => {
+                updateScrollThumb();
+              }, 50);
+            }
+          };
         },
         
         createMonsterPortrait: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback monster portrait');
-            const tier = Math.min(5, Math.max(1, options.tier || 1));
+          const tier = Math.min(5, Math.max(1, options.tier || 1));
 
-            const div = document.createElement('div');
-            div.style.cssText = 'width: 34px; height: 34px; max-width: 34px; max-height: 34px; background: #333; position: relative; border: 2px solid #555; overflow: hidden;';
+          const div = document.createElement('div');
+          div.style.cssText = 'width: 34px; height: 34px; max-width: 34px; max-height: 34px; background: #333; position: relative; border: 2px solid #555; overflow: hidden;';
 
-            // Add rarity background based on tier (same classes the real component uses)
-            const rarityBg = document.createElement('div');
-            rarityBg.className = 'has-rarity absolute inset-0 z-1 opacity-80';
-            rarityBg.setAttribute('data-rarity', tier);
-            div.appendChild(rarityBg);
+          // Add rarity background based on tier (same classes the real component uses)
+          const rarityBg = document.createElement('div');
+          rarityBg.className = 'has-rarity absolute inset-0 z-1 opacity-80';
+          rarityBg.setAttribute('data-rarity', tier);
+          div.appendChild(rarityBg);
 
-            // Add tier stars for tier > 1
-            if (tier > 1) {
-              const tierStars = document.createElement('img');
-              tierStars.className = 'tier-stars pixelated absolute right-0 top-0 z-2 opacity-75';
-              tierStars.alt = 'star tier';
-              tierStars.src = `/assets/icons/star-tier-${Math.min(4, tier)}.png`;
-              div.appendChild(tierStars);
-            }
-
-            // Left unpositioned (no z-index) so the rarity tint/star badge above always paint
-            // on top of it, same as the real component — a positioned img with an equal/higher
-            // z-index would otherwise cover the star icon depending on DOM order.
-            const img = document.createElement('img');
-            img.src = `/assets/portraits/${options.monsterId}.png`;
-            img.alt = 'Monster';
-            img.style.cssText = 'width: 100%; height: 100%; max-width: 34px; max-height: 34px; object-fit: contain;';
-
-            div.appendChild(img);
-
-            const level = document.createElement('span');
-            level.textContent = options.level || 1;
-            level.style.cssText = 'position: absolute; z-index: 3; bottom: 0; left: 2px; color: white; font-size: 12px; background: rgba(0,0,0,0.7); padding: 0 2px;';
-
-            div.appendChild(level);
-
-            if (options.onClick) {
-              div.style.cursor = 'pointer';
-              div.addEventListener('click', options.onClick);
-            }
-
-            return div;
+          // Add tier stars for tier > 1
+          if (tier > 1) {
+            const tierStars = document.createElement('img');
+            tierStars.className = 'tier-stars pixelated absolute right-0 top-0 z-2 opacity-75';
+            tierStars.alt = 'star tier';
+            tierStars.src = `/assets/icons/star-tier-${Math.min(4, tier)}.png`;
+            div.appendChild(tierStars);
           }
 
-          return window.BestiaryUIComponents.createMonsterPortrait(options);
+          // Left unpositioned (no z-index) so the rarity tint/star badge above always paint
+          // on top of it, same as the real component — a positioned img with an equal/higher
+          // z-index would otherwise cover the star icon depending on DOM order.
+          const img = document.createElement('img');
+          img.src = `/assets/portraits/${options.monsterId}.png`;
+          img.alt = 'Monster';
+          img.style.cssText = 'width: 100%; height: 100%; max-width: 34px; max-height: 34px; object-fit: contain;';
+
+          div.appendChild(img);
+
+          const level = document.createElement('span');
+          level.textContent = options.level || 1;
+          level.style.cssText = 'position: absolute; z-index: 3; bottom: 0; left: 2px; color: white; font-size: 12px; background: rgba(0,0,0,0.7); padding: 0 2px;';
+
+          div.appendChild(level);
+
+          if (options.onClick) {
+            div.style.cursor = 'pointer';
+            div.addEventListener('click', options.onClick);
+          }
+
+          return div;
         },
         
         createItemPortrait: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback item portrait');
-            const button = document.createElement('button');
-            button.className = 'focus-style-visible active:opacity-70';
-            button.setAttribute('data-state', 'closed');
+          const button = document.createElement('button');
+          button.className = 'focus-style-visible active:opacity-70';
+          button.setAttribute('data-state', 'closed');
+          
+          const portrait = document.createElement('div');
+          portrait.className = 'equipment-portrait surface-darker relative data-[alive=false]:dithered data-[noframes=false]:frame-pressed-1 hover:unset-border-image';
+          portrait.setAttribute('data-noframes', 'false');
+          portrait.setAttribute('data-alive', options.animated ? 'true' : 'false');
+          portrait.setAttribute('data-highlighted', 'true');
+          portrait.style.cssText = 'width: 32px; height: 32px; max-width: 32px; max-height: 32px;';
+          
+          // Add rarity background based on tier
+          const rarityBg = document.createElement('div');
+          rarityBg.className = 'has-rarity absolute inset-0 z-1 opacity-80';
+          rarityBg.setAttribute('data-rarity', Math.min(5, options.tier || 1));
+          
+          // Create the sprite with proper structure
+          const spriteContainer = document.createElement('div');
+          spriteContainer.className = `sprite item relative id-${options.itemId}`;
+          
+          const viewport = document.createElement('div');
+          viewport.className = 'viewport';
+          
+          const img = document.createElement('img');
+          img.alt = options.itemId;
+          img.setAttribute('data-cropped', 'false');
+          img.className = 'spritesheet';
+          
+          // Handle animated items
+          if (options.animated) {
+            img.style.cssText = '--cropX: 0; --cropY: 0;';
             
-            const portrait = document.createElement('div');
-            portrait.className = 'equipment-portrait surface-darker relative data-[alive=false]:dithered data-[noframes=false]:frame-pressed-1 hover:unset-border-image';
-            portrait.setAttribute('data-noframes', 'false');
-            portrait.setAttribute('data-alive', options.animated ? 'true' : 'false');
-            portrait.setAttribute('data-highlighted', 'true');
-            portrait.style.cssText = 'width: 32px; height: 32px; max-width: 32px; max-height: 32px;';
-            
-            // Add rarity background based on tier
-            const rarityBg = document.createElement('div');
-            rarityBg.className = 'has-rarity absolute inset-0 z-1 opacity-80';
-            rarityBg.setAttribute('data-rarity', Math.min(5, options.tier || 1));
-            
-            // Create the sprite with proper structure
-            const spriteContainer = document.createElement('div');
-            spriteContainer.className = `sprite item relative id-${options.itemId}`;
-            
-            const viewport = document.createElement('div');
-            viewport.className = 'viewport';
-            
-            const img = document.createElement('img');
-            img.alt = options.itemId;
-            img.setAttribute('data-cropped', 'false');
-            img.className = 'spritesheet';
-            
-            // Handle animated items
-            if (options.animated) {
-              img.style.cssText = '--cropX: 0; --cropY: 0;';
-              
-              // If animation frames are specified, set height accordingly
-              if (options.frames) {
-                const frameHeight = 32 * options.frames;
-                img.style.height = frameHeight + 'px';
-              }
-            } else {
-              img.style.cssText = '--cropX: 0; --cropY: 0;';
+            // If animation frames are specified, set height accordingly
+            if (options.frames) {
+              const frameHeight = 32 * options.frames;
+              img.style.height = frameHeight + 'px';
             }
-            
-            viewport.appendChild(img);
-            spriteContainer.appendChild(viewport);
-            
-            // Add stat icon if provided
-            if (options.stat) {
-              const statIconContainer = document.createElement('div');
-              statIconContainer.className = 'absolute bottom-0 left-0 z-2 flex size-full items-end pb-1 pl-0.5';
-              statIconContainer.style.cssText = 'background: radial-gradient(circle at left bottom, rgba(0, 0, 0, 0.5) 6px, transparent 24px)';
-              
-              const statIcon = document.createElement('img');
-              statIcon.className = 'pixelated size-[calc(11px*var(--zoomFactor))]';
-              statIcon.alt = 'stat type';
-              
-              // Set icon based on stat type
-              const statType = options.stat.toLowerCase();
-              if (statType === 'ad' || statType === 'attackdamage') {
-                statIcon.src = '/assets/icons/attackdamage.png';
-              } else if (statType === 'ap' || statType === 'abilitypower') {
-                statIcon.src = '/assets/icons/abilitypower.png';
-              } else if (statType === 'hp' || statType === 'health') {
-                statIcon.src = '/assets/icons/heal.png';
-              } else if (statType === 'armor') {
-                statIcon.src = '/assets/icons/armor.png';
-              } else if (statType === 'mr' || statType === 'magicresist') {
-                statIcon.src = '/assets/icons/magicresist.png';
-              } else {
-                statIcon.src = '/assets/icons/attackdamage.png';
-              }
-              
-              statIconContainer.appendChild(statIcon);
-              portrait.appendChild(statIconContainer);
-            }
-            
-            // Assemble the portrait
-            portrait.appendChild(rarityBg);
-            portrait.appendChild(spriteContainer);
-            button.appendChild(portrait);
-            
-            if (options.onClick) {
-              button.addEventListener('click', options.onClick);
-            }
-            
-            return button;
+          } else {
+            img.style.cssText = '--cropX: 0; --cropY: 0;';
           }
           
-          return window.BestiaryUIComponents.createItemPortrait(options);
+          viewport.appendChild(img);
+          spriteContainer.appendChild(viewport);
+          
+          // Add stat icon if provided
+          if (options.stat) {
+            const statIconContainer = document.createElement('div');
+            statIconContainer.className = 'absolute bottom-0 left-0 z-2 flex size-full items-end pb-1 pl-0.5';
+            statIconContainer.style.cssText = 'background: radial-gradient(circle at left bottom, rgba(0, 0, 0, 0.5) 6px, transparent 24px)';
+            
+            const statIcon = document.createElement('img');
+            statIcon.className = 'pixelated size-[calc(11px*var(--zoomFactor))]';
+            statIcon.alt = 'stat type';
+            
+            // Set icon based on stat type
+            const statType = options.stat.toLowerCase();
+            if (statType === 'ad' || statType === 'attackdamage') {
+              statIcon.src = '/assets/icons/attackdamage.png';
+            } else if (statType === 'ap' || statType === 'abilitypower') {
+              statIcon.src = '/assets/icons/abilitypower.png';
+            } else if (statType === 'hp' || statType === 'health') {
+              statIcon.src = '/assets/icons/heal.png';
+            } else if (statType === 'armor') {
+              statIcon.src = '/assets/icons/armor.png';
+            } else if (statType === 'mr' || statType === 'magicresist') {
+              statIcon.src = '/assets/icons/magicresist.png';
+            } else {
+              statIcon.src = '/assets/icons/attackdamage.png';
+            }
+            
+            statIconContainer.appendChild(statIcon);
+            portrait.appendChild(statIconContainer);
+          }
+          
+          // Assemble the portrait
+          portrait.appendChild(rarityBg);
+          portrait.appendChild(spriteContainer);
+          button.appendChild(portrait);
+          
+          if (options.onClick) {
+            button.addEventListener('click', options.onClick);
+          }
+          
+          return button;
         },
         
         createRoomListItem: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback room list item');
-            const div = document.createElement('div');
-            div.style.cssText = 'display: flex; gap: 10px; padding: 5px; background: #333; margin: 5px 0; border: 1px solid #555;';
-            
-            const img = document.createElement('img');
-            img.src = `/assets/room-thumbnails/${options.roomId}.png`;
-            img.alt = options.name || 'Room';
-            img.style.cssText = 'width: 80px; height: 60px; object-fit: cover;';
-            
-            const info = document.createElement('div');
-            const title = document.createElement('h4');
-            title.textContent = options.name || 'Room';
-            title.style.cssText = 'margin: 0 0 5px 0; color: white;';
-            
-            info.appendChild(title);
-            
-            div.appendChild(img);
-            div.appendChild(info);
-            
-            if (options.onClick) {
-              div.style.cursor = 'pointer';
-              div.addEventListener('click', options.onClick);
-            }
-            
-            return div;
+          const div = document.createElement('div');
+          div.style.cssText = 'display: flex; gap: 10px; padding: 5px; background: #333; margin: 5px 0; border: 1px solid #555;';
+          
+          const img = document.createElement('img');
+          img.src = `/assets/room-thumbnails/${options.roomId}.png`;
+          img.alt = options.name || 'Room';
+          img.style.cssText = 'width: 80px; height: 60px; object-fit: cover;';
+          
+          const info = document.createElement('div');
+          const title = document.createElement('h4');
+          title.textContent = options.name || 'Room';
+          title.style.cssText = 'margin: 0 0 5px 0; color: white;';
+          
+          info.appendChild(title);
+          
+          div.appendChild(img);
+          div.appendChild(info);
+          
+          if (options.onClick) {
+            div.style.cursor = 'pointer';
+            div.addEventListener('click', options.onClick);
           }
           
-          return window.BestiaryUIComponents.createRoomListItem(options);
+          return div;
         },
         
         createNavBreadcrumb: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback breadcrumb');
-            const div = document.createElement('div');
-            div.style.cssText = 'display: flex; gap: 10px; align-items: center; margin-bottom: 10px;';
+          const div = document.createElement('div');
+          div.style.cssText = 'display: flex; gap: 10px; align-items: center; margin-bottom: 10px;';
+          
+          if (options.onBack) {
+            const backBtn = document.createElement('button');
+            backBtn.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
+            backBtn.style.cssText = 'display: flex; align-items: center; justify-content: center;';
             
-            if (options.onBack) {
-              const backBtn = document.createElement('button');
-              backBtn.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
-              backBtn.style.cssText = 'display: flex; align-items: center; justify-content: center;';
-              
-              // Create SVG arrow icon
-              const svgNS = 'http://www.w3.org/2000/svg';
-              const backIcon = document.createElementNS(svgNS, 'svg');
-              backIcon.setAttribute('xmlns', svgNS);
-              backIcon.setAttribute('width', '24');
-              backIcon.setAttribute('height', '24');
-              backIcon.setAttribute('viewBox', '0 0 24 24');
-              backIcon.setAttribute('fill', 'none');
-              backIcon.setAttribute('stroke', 'currentColor');
-              backIcon.setAttribute('stroke-width', '2');
-              backIcon.setAttribute('stroke-linecap', 'round');
-              backIcon.setAttribute('stroke-linejoin', 'round');
-              backIcon.setAttribute('class', 'lucide lucide-arrow-left');
-              backIcon.style.cssText = 'width: 11px; height: 11px; margin-bottom: 1px; margin-top: 2px;';
-              
-              const path1 = document.createElementNS(svgNS, 'path');
-              path1.setAttribute('d', 'm12 19-7-7 7-7');
-              
-              const path2 = document.createElementNS(svgNS, 'path');
-              path2.setAttribute('d', 'M19 12H5');
-              
-              backIcon.appendChild(path1);
-              backIcon.appendChild(path2);
-              
-              backBtn.appendChild(backIcon);
-              backBtn.addEventListener('click', options.onBack);
-              div.appendChild(backBtn);
-            }
+            // Create SVG arrow icon
+            const svgNS = 'http://www.w3.org/2000/svg';
+            const backIcon = document.createElementNS(svgNS, 'svg');
+            backIcon.setAttribute('xmlns', svgNS);
+            backIcon.setAttribute('width', '24');
+            backIcon.setAttribute('height', '24');
+            backIcon.setAttribute('viewBox', '0 0 24 24');
+            backIcon.setAttribute('fill', 'none');
+            backIcon.setAttribute('stroke', 'currentColor');
+            backIcon.setAttribute('stroke-width', '2');
+            backIcon.setAttribute('stroke-linecap', 'round');
+            backIcon.setAttribute('stroke-linejoin', 'round');
+            backIcon.setAttribute('class', 'lucide lucide-arrow-left');
+            backIcon.style.cssText = 'width: 11px; height: 11px; margin-bottom: 1px; margin-top: 2px;';
             
-            if (options.paths && options.paths.length) {
-              const paths = document.createElement('span');
-              paths.style.color = 'white';
-              paths.textContent = options.paths.join(' > ');
-              div.appendChild(paths);
-            }
+            const path1 = document.createElementNS(svgNS, 'path');
+            path1.setAttribute('d', 'm12 19-7-7 7-7');
             
-            return div;
+            const path2 = document.createElementNS(svgNS, 'path');
+            path2.setAttribute('d', 'M19 12H5');
+            
+            backIcon.appendChild(path1);
+            backIcon.appendChild(path2);
+            
+            backBtn.appendChild(backIcon);
+            backBtn.addEventListener('click', options.onBack);
+            div.appendChild(backBtn);
           }
           
-          return window.BestiaryUIComponents.createNavBreadcrumb(options);
+          if (options.paths && options.paths.length) {
+            const paths = document.createElement('span');
+            paths.style.color = 'white';
+            paths.textContent = options.paths.join(' > ');
+            div.appendChild(paths);
+          }
+          
+          return div;
         },
         
         createFullItem: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback full item display');
-            
-            const container = document.createElement('div');
-            container.setAttribute('data-noframes', 'false');
-            container.setAttribute('data-alive', options.animated ? 'true' : 'false');
-            container.className = 'equipment-portrait surface-darker relative data-[alive=\'false\']:dithered data-[noframes=\'false\']:frame-pressed-1';
-            
-            // Set appropriate size for the container
-            const size = options.size || 'medium';
-            let cssSize = 'width: 64px; height: 64px;';
-            
-            if (size === 'small') {
-              cssSize = 'width: 48px; height: 48px;';
-            } else if (size === 'large') {
-              cssSize = 'width: 96px; height: 96px;';
-            }
-            
-            container.style.cssText = cssSize + 'margin: 0 auto;';
-            
-            // Add rarity background based on tier
-            const rarityBg = document.createElement('div');
-            rarityBg.className = 'has-rarity absolute inset-0 z-1 opacity-80';
-            rarityBg.setAttribute('data-rarity', Math.min(5, options.tier || 1));
-            rarityBg.setAttribute('role', 'none');
-            container.appendChild(rarityBg);
-            
-            // Create the sprite with proper structure
-            const spriteContainer = document.createElement('div');
-            spriteContainer.className = `sprite item relative id-${options.itemId}`;
-            spriteContainer.style.cssText = 'position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;';
-            
-            const viewport = document.createElement('div');
-            viewport.className = 'viewport';
-            viewport.style.cssText = 'display: flex; justify-content: center; align-items: center;';
-            
-            const img = document.createElement('img');
-            img.alt = options.itemId;
-            img.setAttribute('data-cropped', 'false');
-            img.className = 'spritesheet';
-            
-            // Handle animated items
-            if (options.animated) {
-              img.style.cssText = '--cropX: 0; --cropY: 0';
-              
-              // If animation frames are specified, set height accordingly
-              if (options.frames) {
-                const frameHeight = 32 * options.frames;
-                img.style.height = frameHeight + 'px';
-              }
-            } else {
-              img.style.cssText = '--cropX: 0; --cropY: 0';
-            }
-            
-            viewport.appendChild(img);
-            spriteContainer.appendChild(viewport);
-            container.appendChild(spriteContainer);
-            
-            // Add stat icon if provided
-            if (options.stat) {
-              const statIconContainer = document.createElement('div');
-              statIconContainer.className = 'absolute bottom-0 left-0 z-2 flex size-full items-end pb-1 pl-0.5';
-              statIconContainer.style.cssText = 'background: radial-gradient(circle at left bottom, rgba(0, 0, 0, 0.5) 6px, transparent 24px)';
-              
-              const statIcon = document.createElement('img');
-              statIcon.className = 'pixelated size-[calc(11px*var(--zoomFactor))]';
-              statIcon.alt = 'stat type';
-              
-              // Set icon based on stat type
-              const statType = options.stat.toLowerCase();
-              if (statType === 'ad' || statType === 'attackdamage') {
-                statIcon.src = '/assets/icons/attackdamage.png';
-              } else if (statType === 'ap' || statType === 'abilitypower') {
-                statIcon.src = '/assets/icons/abilitypower.png';
-              } else if (statType === 'hp' || statType === 'health') {
-                statIcon.src = '/assets/icons/heal.png';
-              } else if (statType === 'armor') {
-                statIcon.src = '/assets/icons/armor.png';
-              } else if (statType === 'mr' || statType === 'magicresist') {
-                statIcon.src = '/assets/icons/magicresist.png';
-              } else {
-                statIcon.src = '/assets/icons/attackdamage.png';
-              }
-              
-              statIconContainer.appendChild(statIcon);
-              container.appendChild(statIconContainer);
-            }
-            
-            if (options.onClick) {
-              container.style.cursor = 'pointer';
-              container.addEventListener('click', options.onClick);
-            }
-            
-            return container;
+          const container = document.createElement('div');
+          container.setAttribute('data-noframes', 'false');
+          container.setAttribute('data-alive', options.animated ? 'true' : 'false');
+          container.className = 'equipment-portrait surface-darker relative data-[alive=\'false\']:dithered data-[noframes=\'false\']:frame-pressed-1';
+          
+          // Set appropriate size for the container
+          const size = options.size || 'medium';
+          let cssSize = 'width: 64px; height: 64px;';
+          
+          if (size === 'small') {
+            cssSize = 'width: 48px; height: 48px;';
+          } else if (size === 'large') {
+            cssSize = 'width: 96px; height: 96px;';
           }
           
-          return window.BestiaryUIComponents.createFullItem(options);
+          container.style.cssText = cssSize + 'margin: 0 auto;';
+          
+          // Add rarity background based on tier
+          const rarityBg = document.createElement('div');
+          rarityBg.className = 'has-rarity absolute inset-0 z-1 opacity-80';
+          rarityBg.setAttribute('data-rarity', Math.min(5, options.tier || 1));
+          rarityBg.setAttribute('role', 'none');
+          container.appendChild(rarityBg);
+          
+          // Create the sprite with proper structure
+          const spriteContainer = document.createElement('div');
+          spriteContainer.className = `sprite item relative id-${options.itemId}`;
+          spriteContainer.style.cssText = 'position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;';
+          
+          const viewport = document.createElement('div');
+          viewport.className = 'viewport';
+          viewport.style.cssText = 'display: flex; justify-content: center; align-items: center;';
+          
+          const img = document.createElement('img');
+          img.alt = options.itemId;
+          img.setAttribute('data-cropped', 'false');
+          img.className = 'spritesheet';
+          
+          // Handle animated items
+          if (options.animated) {
+            img.style.cssText = '--cropX: 0; --cropY: 0';
+            
+            // If animation frames are specified, set height accordingly
+            if (options.frames) {
+              const frameHeight = 32 * options.frames;
+              img.style.height = frameHeight + 'px';
+            }
+          } else {
+            img.style.cssText = '--cropX: 0; --cropY: 0';
+          }
+          
+          viewport.appendChild(img);
+          spriteContainer.appendChild(viewport);
+          container.appendChild(spriteContainer);
+          
+          // Add stat icon if provided
+          if (options.stat) {
+            const statIconContainer = document.createElement('div');
+            statIconContainer.className = 'absolute bottom-0 left-0 z-2 flex size-full items-end pb-1 pl-0.5';
+            statIconContainer.style.cssText = 'background: radial-gradient(circle at left bottom, rgba(0, 0, 0, 0.5) 6px, transparent 24px)';
+            
+            const statIcon = document.createElement('img');
+            statIcon.className = 'pixelated size-[calc(11px*var(--zoomFactor))]';
+            statIcon.alt = 'stat type';
+            
+            // Set icon based on stat type
+            const statType = options.stat.toLowerCase();
+            if (statType === 'ad' || statType === 'attackdamage') {
+              statIcon.src = '/assets/icons/attackdamage.png';
+            } else if (statType === 'ap' || statType === 'abilitypower') {
+              statIcon.src = '/assets/icons/abilitypower.png';
+            } else if (statType === 'hp' || statType === 'health') {
+              statIcon.src = '/assets/icons/heal.png';
+            } else if (statType === 'armor') {
+              statIcon.src = '/assets/icons/armor.png';
+            } else if (statType === 'mr' || statType === 'magicresist') {
+              statIcon.src = '/assets/icons/magicresist.png';
+            } else {
+              statIcon.src = '/assets/icons/attackdamage.png';
+            }
+            
+            statIconContainer.appendChild(statIcon);
+            container.appendChild(statIconContainer);
+          }
+          
+          if (options.onClick) {
+            container.style.cursor = 'pointer';
+            container.addEventListener('click', options.onClick);
+          }
+          
+          return container;
         },
         
         createFullMonster: function(options) {
-          if (!window.BestiaryUIComponents) {
-            console.warn('UI Components not loaded, using fallback full monster display');
-            
-            // Try to get monster metadata to access the correct spriteId and portrait translation
-            let spriteId = options.spriteId || options.monsterId;
-            let portraitTranslate = '-3px -8px'; // Default translation
-            
-            try {
-              if (globalThis.state && globalThis.state.utils && globalThis.state.utils.getMonster) {
-                const monsterData = globalThis.state.utils.getMonster(options.monsterId);
-                if (monsterData && monsterData.metadata) {
-                  if (monsterData.metadata.spriteId) {
-                    spriteId = monsterData.metadata.spriteId;
-                  }
-                  if (monsterData.metadata.portraitTranslate) {
-                    portraitTranslate = monsterData.metadata.portraitTranslate;
-                  }
+          // Try to get monster metadata to access the correct spriteId and portrait translation
+          let spriteId = options.spriteId || options.monsterId;
+          let portraitTranslate = '-3px -8px'; // Default translation
+          
+          try {
+            if (globalThis.state && globalThis.state.utils && globalThis.state.utils.getMonster) {
+              const monsterData = globalThis.state.utils.getMonster(options.monsterId);
+              if (monsterData && monsterData.metadata) {
+                if (monsterData.metadata.spriteId) {
+                  spriteId = monsterData.metadata.spriteId;
+                }
+                if (monsterData.metadata.portraitTranslate) {
+                  portraitTranslate = monsterData.metadata.portraitTranslate;
                 }
               }
-            } catch (e) {
-              console.warn('Failed to get monster metadata', e);
             }
-            
-            const container = document.createElement('div');
-            container.className = 'container-slot surface-darker relative h-fit p-1';
-            
-            // Set appropriate size for the container
-            const size = options.size || 'medium';
-            let cssSize = '';
-            
-            if (size === 'small') {
-              cssSize = 'width: 72px; height: 72px;';
-            } else if (size === 'medium') {
-              cssSize = 'width: 96px; height: 96px;';
-            } else if (size === 'large') {
-              cssSize = 'width: 128px; height: 128px;';
-            }
-            
-            if (cssSize) {
-              container.style.cssText = cssSize + 'margin: 0 auto;';
-            } else {
-              container.style.cssText = 'margin: 0 auto;';
-            }
-            
-            // Add rarity background based on tier
-            const rarityBg = document.createElement('div');
-            rarityBg.className = 'has-rarity absolute inset-0 z-2';
-            rarityBg.setAttribute('data-rarity', Math.min(5, options.tier || 1));
-            rarityBg.setAttribute('role', 'none');
-            container.appendChild(rarityBg);
-            
-            // Add star tier if provided
-            if (options.starTier) {
-              const starTierImg = document.createElement('img');
-              starTierImg.className = 'pixelated absolute right-0.5 top-0.5 z-4 opacity-75';
-              starTierImg.alt = 'star tier';
-              starTierImg.src = `/assets/icons/star-tier-lax-${options.starTier}.png`;
-              container.appendChild(starTierImg);
-            }
-            
-            // Create monster sprite container
-            const spriteContainer = document.createElement('div');
-            spriteContainer.className = 'relative z-3 mx-auto flex h-12 w-sprite-2x items-center justify-center';
-            
-            const spriteOutfit = document.createElement('div');
-            spriteOutfit.className = `sprite outfit pointer-events-none id-${spriteId} idle south`;
-            spriteOutfit.style.cssText = `translate: ${portraitTranslate}`;
-            
-            const viewport = document.createElement('div');
-            viewport.className = 'viewport';
-            
-            const img = document.createElement('img');
-            img.alt = 'south';
-            img.className = 'actor spritesheet';
-            img.style.cssText = 'animation-play-state: running';
-            
-            viewport.appendChild(img);
-            spriteOutfit.appendChild(viewport);
-            spriteContainer.appendChild(spriteOutfit);
-            container.appendChild(spriteContainer);
-            
-            if (options.level) {
-              const level = document.createElement('span');
-              level.textContent = options.level;
-              level.className = 'pixel-font-16 absolute bottom-0.5 left-1 z-3 text-whiteExp';
-              container.appendChild(level);
-            }
-            
-            if (options.onClick) {
-              container.style.cursor = 'pointer';
-              container.addEventListener('click', options.onClick);
-            }
-            
-            return container;
+          } catch (e) {
+            console.warn('Failed to get monster metadata', e);
           }
           
-          return window.BestiaryUIComponents.createFullMonster(options);
+          const container = document.createElement('div');
+          container.className = 'container-slot surface-darker relative h-fit p-1';
+          
+          // Set appropriate size for the container
+          const size = options.size || 'medium';
+          let cssSize = '';
+          
+          if (size === 'small') {
+            cssSize = 'width: 72px; height: 72px;';
+          } else if (size === 'medium') {
+            cssSize = 'width: 96px; height: 96px;';
+          } else if (size === 'large') {
+            cssSize = 'width: 128px; height: 128px;';
+          }
+          
+          if (cssSize) {
+            container.style.cssText = cssSize + 'margin: 0 auto;';
+          } else {
+            container.style.cssText = 'margin: 0 auto;';
+          }
+          
+          // Add rarity background based on tier
+          const rarityBg = document.createElement('div');
+          rarityBg.className = 'has-rarity absolute inset-0 z-2';
+          rarityBg.setAttribute('data-rarity', Math.min(5, options.tier || 1));
+          rarityBg.setAttribute('role', 'none');
+          container.appendChild(rarityBg);
+          
+          // Add star tier if provided
+          if (options.starTier) {
+            const starTierImg = document.createElement('img');
+            starTierImg.className = 'pixelated absolute right-0.5 top-0.5 z-4 opacity-75';
+            starTierImg.alt = 'star tier';
+            starTierImg.src = `/assets/icons/star-tier-lax-${options.starTier}.png`;
+            container.appendChild(starTierImg);
+          }
+          
+          // Create monster sprite container
+          const spriteContainer = document.createElement('div');
+          spriteContainer.className = 'relative z-3 mx-auto flex h-12 w-sprite-2x items-center justify-center';
+          
+          const spriteOutfit = document.createElement('div');
+          spriteOutfit.className = `sprite outfit pointer-events-none id-${spriteId} idle south`;
+          spriteOutfit.style.cssText = `translate: ${portraitTranslate}`;
+          
+          const viewport = document.createElement('div');
+          viewport.className = 'viewport';
+          
+          const img = document.createElement('img');
+          img.alt = 'south';
+          img.className = 'actor spritesheet';
+          img.style.cssText = 'animation-play-state: running';
+          
+          viewport.appendChild(img);
+          spriteOutfit.appendChild(viewport);
+          spriteContainer.appendChild(spriteOutfit);
+          container.appendChild(spriteContainer);
+          
+          if (options.level) {
+            const level = document.createElement('span');
+            level.textContent = options.level;
+            level.className = 'pixel-font-16 absolute bottom-0.5 left-1 z-3 text-whiteExp';
+            container.appendChild(level);
+          }
+          
+          if (options.onClick) {
+            container.style.cursor = 'pointer';
+            container.addEventListener('click', options.onClick);
+          }
+          
+          return container;
         }
       }
     }
@@ -2910,9 +2661,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
       while (!translationsLoaded) {
         await new Promise(resolve => setTimeout(resolve, 10));
       }
-      
-      await loadUIComponents();
-      attachUIComponentsToModApi();
       
       // Setup a function to expose the utility functions to mods
       const exposeUtilityFunctions = () => {

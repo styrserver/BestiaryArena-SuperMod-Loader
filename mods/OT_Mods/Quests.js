@@ -7609,19 +7609,6 @@ function createNPCCooldownManager() {
     return isRoomUnlockedByName(roomName);
   }
 
-  // Is a specific leg of a multi-room chain reachable? stageIndex is 0-based into
-  // gateRooms (0 = the same room getMissionLockRoomName() already checked). Use this
-  // at each "now go to the next room" dialogue checkpoint in a chain mission, so the
-  // NPC can say "you're not ready for that yet" instead of pointing the player at a
-  // room they haven't unlocked. Returns true (nothing to check) once stageIndex is
-  // past the end of the chain.
-  function isMissionRoomStageUnlocked(mission, stageIndex) {
-    const rooms = getMissionGateRooms(mission);
-    const roomName = rooms[stageIndex];
-    if (!roomName) return true;
-    return isRoomUnlockedByName(roomName);
-  }
-
   function getRoomIdByRoomName(roomName) {
     try {
       if (!roomName || !globalThis.state?.utils?.ROOM_NAME) return null;
@@ -10844,7 +10831,7 @@ function createNPCCooldownManager() {
           // 3. Check unique-item eligibility (received flag, ownership, or quest concluded)
           const currentPlayer = getCurrentPlayerName();
           if (!currentPlayer) {
-            logCopper('[Quests Mod][Copper Key] Player name not available, skipping');
+            console.log('[Quests Mod][Copper Key] Player name not available, skipping');
             return;
           }
           
@@ -18749,8 +18736,8 @@ function createNPCCooldownManager() {
     // toggle button) makes that read as urgent at a glance instead of blending into the grey
     // "surface-regular" rows every other mission uses. NOTE: no "active:frame-pressed-1-red" —
     // that pressed-state modifier is only ever paired with real <button> elements elsewhere in
-    // this codebase (Raid Hunter's toggle, Better Tasker's toggle, ui_components' danger
-    // button); putting it on this static tab <div> gave it a clickable-button bevel look even
+    // this codebase (Raid Hunter's toggle, Better Tasker's toggle, danger
+    // buttons); putting it on this static tab <div> gave it a clickable-button bevel look even
     // though the tab itself isn't a button.
     const frameSurface = missionId === ANNIHILATOR_ORSHABAAL_MISSION.id
       ? 'frame-1-red surface-red'
@@ -22445,23 +22432,6 @@ function createNPCCooldownManager() {
     }
   }
 
-  // Function to count ally creatures on board
-  function countAllyCreatures() {
-    try {
-      const boardContext = globalThis.state?.board?.getSnapshot()?.context;
-      const boardConfig = boardContext?.boardConfig || [];
-      
-      const isAlly = (piece) => 
-        piece?.type === 'player' || 
-        (piece?.type === 'custom' && piece?.villain === false);
-      
-      return boardConfig.filter(isAlly).length;
-    } catch (error) {
-      console.error('[Quests Mod][Mornenion] Error counting allies:', error);
-      return 0;
-    }
-  }
-
   // Setup ally limit monitoring (delegates to CustomBattle)
   function setupMornenionAllyLimit() {
     if (mornenionBattle) {
@@ -23266,13 +23236,6 @@ function createNPCCooldownManager() {
       setupMornenionAllyLimit();
     } else {
       console.warn('[Quests Mod][Mornenion] Mornenion battle not initialized');
-    }
-  }
-
-  // Prevent villain movement (delegates to CustomBattle)
-  function preventVillainMovement() {
-    if (mornenionBattle) {
-      mornenionBattle.preventVillainMovement();
     }
   }
 
@@ -24778,17 +24741,6 @@ function createNPCCooldownManager() {
       return hasFishingRod;
     } catch (error) {
       console.error('[Quests Mod][Water Fishing] Error checking fishing conditions:', error);
-      return false;
-    }
-  }
-
-  // Check if user has Stamped Letter in quest items
-  function hasStampedLetter() {
-    try {
-      const currentProducts = cachedQuestItems || {};
-      return (currentProducts['Stamped Letter'] || 0) > 0;
-    } catch (error) {
-      console.error('[Quests Mod][Tile 79] Error checking for Stamped Letter:', error);
       return false;
     }
   }
@@ -35192,10 +35144,6 @@ function createNPCCooldownManager() {
     return realmOfDreamsQuest.getLogPrefix();
   }
 
-  function buildRealmOfDreamsMutationSpriteHTML(entry, mutationKey) {
-    return realmOfDreamsQuest.buildMutationSpriteHTML(entry, mutationKey);
-  }
-
   function applyRealmOfDreamsTileMutations() {
     realmOfDreamsQuest.applyTileMutations();
   }
@@ -41562,65 +41510,6 @@ function createNPCCooldownManager() {
 
     ghazGameTimerDebugUnsub = null;
 
-    const logWorldSnapshot = (eventName, event) => {
-        if (!playerTraveledToGhazHideout || !ghazbaranBattle) return;
-        const world = event?.world;
-        const entries = [];
-        const byIdEntries = world?.grid?.childrenById?.entries?.();
-        if (byIdEntries && typeof byIdEntries[Symbol.iterator] === 'function') {
-          for (const [id, actor] of byIdEntries) entries.push([id, actor]);
-        }
-        const actorsArray = Array.isArray(world?.grid?.actors) ? world.grid.actors : null;
-        if (entries.length === 0 && actorsArray?.length) {
-          actorsArray.forEach((actor, idx) => {
-            const id = actor?.id ?? actor?.actorId ?? `arr-${idx}`;
-            entries.push([id, actor]);
-          });
-        }
-        if (entries.length === 0) {
-          if (!ghazWorldEventDebugLogged) {
-            ghazWorldEventDebugLogged = true;
-            console.log(`[Quests Mod][Weakened Archdemon][Debug][${eventName}] world/grid snapshot unavailable`, {
-              eventKeys: event ? Object.keys(event).slice(0, 20) : [],
-              worldKeys: world ? Object.keys(world).slice(0, 20) : [],
-              gridKeys: world?.grid ? Object.keys(world.grid).slice(0, 20) : []
-            });
-          }
-          return;
-        }
-        ghazWorldEventDebugLogged = true;
-        const ghazCandidates = [];
-        for (const [id, actor] of entries) {
-          const name = actor?.metadata?.name || actor?.name || actor?.nickname || '';
-          const gameId = Number(actor?.gameId ?? actor?.monsterId ?? actor?.metadata?.id ?? actor?.metadata?.gameId);
-          const ghazBoard = getGhazbaranBoardEntity();
-          const isLikelyGhaz =
-            String(name).toLowerCase().includes(String(GHAZBARAN_NICKNAME).toLowerCase())
-            || (Number.isFinite(gameId) && Number.isFinite(Number(ghazBoard?.gameId)) && gameId === Number(ghazBoard?.gameId) && actor?.villain === true);
-          if (!isLikelyGhaz) continue;
-
-          if (String(name).toLowerCase().includes(String(GHAZBARAN_NICKNAME).toLowerCase())) {
-            ghazCandidates.push({
-              id,
-              name,
-              gameId: gameId,
-              metadataId: actor?.metadata?.id ?? null,
-              metadataGameId: actor?.metadata?.gameId ?? null,
-              villain: actor?.villain ?? null,
-              level: actor?.level ?? null,
-              tier: actor?.tier ?? null,
-              skillSrc: actor?.metadata?.skill?.src ?? actor?.skill?.src ?? null,
-              cooldownTicks: actor?.abilityCooldown?.cooldownTicks ?? actor?.ability?.cooldown?.cooldownTicks ?? null,
-              keys: Object.keys(actor || {}).slice(0, 20)
-            });
-          }
-        }
-        console.log(`[Quests Mod][Weakened Archdemon][Debug][${eventName}] Ghaz world actor snapshot`, {
-          totalActors: entries.length,
-          ghazCandidates
-        });
-    };
-
     try {
       const unsubs = [];
       const board = globalThis.state?.board;
@@ -45794,48 +45683,6 @@ function createNPCCooldownManager() {
       creaturePlacementSubscription = null;
     }
     previousBoardConfig = null;
-
-    // Cleanup stop button disabler
-    if (stopButtonObserver) {
-      try {
-        stopButtonObserver.disconnect();
-      } catch (e) {
-        console.warn('[Quests Mod][Stop Button] Error disconnecting observer:', e);
-      }
-      stopButtonObserver = null;
-    }
-    if (startButtonClickHandler) {
-      try {
-        document.removeEventListener('click', startButtonClickHandler, true);
-      } catch (e) {
-        console.warn('[Quests Mod][Stop Button] Error removing click handler:', e);
-      }
-      startButtonClickHandler = null;
-    }
-    stopButtonDisabled = false;
-
-    // Cleanup victory/defeat detection
-    if (victoryDefeatSubscription) {
-      try {
-        victoryDefeatSubscription.unsubscribe();
-      } catch (e) {
-        console.warn('[Quests Mod][Victory/Defeat] Error unsubscribing:', e);
-      }
-      victoryDefeatSubscription = null;
-    }
-    if (victoryDefeatModal) {
-      try {
-        if (typeof victoryDefeatModal.close === 'function') {
-          victoryDefeatModal.close();
-        } else if (victoryDefeatModal.element && typeof victoryDefeatModal.element.remove === 'function') {
-          victoryDefeatModal.element.remove();
-        }
-      } catch (e) {
-        console.warn('[Quests Mod][Victory/Defeat] Error closing modal:', e);
-      }
-      victoryDefeatModal = null;
-    }
-    lastGameState = 'initial';
 
     // Cleanup Iron Ore quest timer
     if (ironOreQuestTimer) {

@@ -4,6 +4,46 @@
   },
   "notes": [
     {
+      "version": "5.6.0",
+      "changes": [
+        {
+          "mod": "Autoscroller",
+          "type": "fixed",
+          "text": "Closing its window now stops autoscrolling."
+        },
+        {
+          "mod": "Battle Helper",
+          "type": "fixed",
+          "text": "While another player's profile is loaded, automations, Autoseller and Awaken Tracker now pause; disabling the mod restores your own creatures."
+        },
+        {
+          "mod": "Better Forge",
+          "type": "fixed",
+          "text": "Closing its window now stops forging and disenchanting."
+        },
+        {
+          "mod": "Better Rune Recycler",
+          "type": "fixed",
+          "text": "Closing its window now stops recycling."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "changed",
+          "text": "Scripts on the game page can no longer add, enable or remove remote scripts."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "fixed",
+          "text": "Closed mod windows now clean up properly, and a failed settings read no longer resets your enabled mods."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "removed",
+          "text": "The wiki export buttons are gone."
+        }
+      ]
+    },
+    {
       "version": "5.5.10",
       "changes": [
         {

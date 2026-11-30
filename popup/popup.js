@@ -1,14 +1,8 @@
 /**
  * Popup Script for Bestiary Arena Mod Loader
  *
- * IMPORTANT: When adding a new mod, update the static mod lists in this file!
- * This file keeps its own copy of the mod lists (it does not import content/mod-registry.js: an import
- * could not be verified on every supported browser, Orion/iOS included), so they must be kept in sync with:
- * - content/mod-registry.js (the source of truth)
- * tools/check-mod-lists.mjs (part of tools/check-all.mjs) fails when a list drifts.
- *
- * Search for "kept in sync with mod-registry.js" to find the lists to update.
- * Mod descriptions are NOT in this file: they live in assets/locales/*.json under popup.modDescriptions.
+ * The hidden-mod list comes from content/mod-registry.js (loaded by popup.html).
+ * Mod descriptions are NOT in the registry: they live in assets/locales/*.json under popup.modDescriptions.
  */
 
 // =============================================================================
@@ -62,66 +56,7 @@ const modAuthorProfileUrls = {
   'Better Bestiary': 'https://bestiaryarena.com/profile/megafuji',
 };
 
-// Super Mods list - kept in sync with mod-registry.js
-const superModNames = [
-  'Autoseller.js',
-  'Autoscroller.js',
-  'Battle_Helper.js',
-  'Better Analytics.js',
-  'Better Bestiary.js',
-  'Better Boosted Maps.js',
-  'Better Cauldron.js',
-  'Better Codex.js',
-  'Better Daycare.js',
-  'Better Exaltation Chest.js',
-  'Better Forge.js',
-  'Better Highscores.js',
-  'Better Hy\'genie.js',
-  'Better Rune Recycler.js',
-  'Better Setups.js',
-  'Better Tasker.js',
-  'Better Teleporter.js',
-  'Better Yasir.js',
-  'Cyclopedia.js',
-  'Dice_Roller.js',
-  'Depot Manager.js',
-  'Hunt Analyzer.js',
-  'Mod Settings.js',
-  'Outfiter.js',
-  'Raid_Hunter.js',
-  'Manual Runner.js',
-  'RunTracker.js',
-  'Stamina Optimizer.js',
-  'Awaken Tracker.js'
-];
-
-// OT Mods list - kept in sync with mod-registry.js
-const otModNames = [
-  'Challenges.js',
-  'Quests.js',
-  'Guilds.js',
-  'VIP List.js',
-  'Map_Editor.js'
-];
-
-const hiddenMods = [
-  'inventory-database.js',
-  'creature-database.js',
-  'welcome.js',
-  'equipment-database.js',
-  'tool-runs.js',
-  'wiki-export-loader.js',
-  'maps-database.js',
-  'equipment-lua-export.js',
-  'creature-lua-export.js',
-  'maps-lua-export.js',
-  'regions-lua-export.js',
-  'player-equipment-database.js',
-  'firebase-admins.js',
-  'Mod Settings.js',
-  'RunTracker.js',
-  'Outfiter.js'
-];
+const { HIDDEN_MODS: hiddenMods } = window.BestiaryModRegistry;
 
 
 // =============================================================================
@@ -623,16 +558,6 @@ async function switchLanguage(locale) {
 
 async function getManualMods() {
   return new Promise(resolve => {
-    if (!window.browserAPI || !window.browserAPI.storage || !window.browserAPI.storage.local) {
-      // Fallback to localStorage if browserAPI not available
-      try {
-        const stored = localStorage.getItem(MANUAL_MODS_KEY);
-        resolve(stored ? JSON.parse(stored) : []);
-      } catch (e) {
-        resolve([]);
-      }
-      return;
-    }
     window.browserAPI.storage.local.get([MANUAL_MODS_KEY], result => {
       resolve(result[MANUAL_MODS_KEY] || []);
     });
@@ -641,16 +566,6 @@ async function getManualMods() {
 
 async function saveManualMods(mods) {
   return new Promise(resolve => {
-    if (!window.browserAPI || !window.browserAPI.storage || !window.browserAPI.storage.local) {
-      // Fallback to localStorage if browserAPI not available
-      try {
-        localStorage.setItem(MANUAL_MODS_KEY, JSON.stringify(mods));
-        resolve();
-      } catch (e) {
-        resolve();
-      }
-      return;
-    }
     window.browserAPI.storage.local.set({ [MANUAL_MODS_KEY]: mods }, resolve);
   });
 }
@@ -1258,8 +1173,6 @@ async function renderCommunityMods(force = false) {
   const time = d => Date.parse(d) || 0;
   mods = [...mods].sort((a, b) => time(b.updated) - time(a.updated) || time(b.date) - time(a.date));
 
-  const installedNames = new Set(manualMods.map(m => m.name));
-  const installedHashes = new Set(manualMods.map(m => m.gistHash).filter(Boolean));
   const installLabel = getTranslationSync('popup.communityInstall', 'Install');
   const installedLabel = getTranslationSync('popup.communityInstalled', 'Installed');
   const updateLabel = getTranslationSync('popup.communityUpdate', 'Update');
@@ -1392,7 +1305,8 @@ async function loadLocalMods(force = false) {
   try {
     const response = await window.browserAPI.runtime.sendMessage({ action: 'getLocalMods' });
     if (generation !== loadLocalModsGeneration) return;
-    const mods = response && response.success ? response.mods : [];
+    if (!response?.success) throw new Error(response?.error || 'no response');
+    const mods = response.mods;
     // Skip the full re-render (focus/storage events) when nothing visible changed.
     const signature = JSON.stringify(mods.map(m => [m.name, m.enabled, m.type, m.description, m.lastAutoUpdate, m.autoUpdateFailed]));
     if (!force && signature === lastModsSignature) return;
@@ -1424,10 +1338,9 @@ function isHiddenMod(mod) {
 }
 
 function getModCategory(mod) {
-  const modFileName = mod.name.split('/').pop();
   if (mod.type === 'manual') return 'custom';
-  if (otModNames.some(n => normalizeModName(n) === normalizeModName(modFileName))) return 'ot';
-  if (superModNames.some(n => normalizeModName(n) === normalizeModName(modFileName))) return 'super';
+  if (mod.name.startsWith('OT Mods/')) return 'ot';
+  if (mod.name.startsWith('Super Mods/')) return 'super';
   return 'official';
 }
 

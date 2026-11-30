@@ -1,35 +1,14 @@
-// Localization utility for Bestiary Arena Mod Loader
-// This file provides centralized language detection and translation utilities
+// Popup language detection and translation loading.
 
-// Language detection function
-// Checks stored preference first, then browser language in popup context, game language otherwise
+// Stored preference first, then browser language.
 function isPortuguese() {
-    // Check if user has stored a language preference
     const storedLang = localStorage.getItem('popup-language');
     if (storedLang) {
         return storedLang === 'pt-BR';
     }
 
-    // Check if we're in a popup context (extension popup page)
-    const isPopup = window.location.protocol === 'chrome-extension:' ||
-                    window.location.protocol === 'moz-extension:' ||
-                    window.location.href.includes('/popup.html');
-
-    if (isPopup) {
-        // In popup: check browser language
-        const browserLang = navigator.language || navigator.languages?.[0] || '';
-        return browserLang.toLowerCase().startsWith('pt');
-    }
-
-    // In game/content script: check game language
-    return document.documentElement.lang === 'pt' ||
-           document.querySelector('html[lang="pt"]') ||
-           window.location.href.includes('/pt/');
-}
-
-// Get localized text based on current language
-function getLocalizedText(englishText, portugueseText) {
-    return isPortuguese() ? portugueseText : englishText;
+    const browserLang = navigator.language || navigator.languages?.[0] || '';
+    return browserLang.toLowerCase().startsWith('pt');
 }
 
 // Cache for loaded translations
@@ -81,19 +60,5 @@ async function getTranslation(translationPath, fallback = null) {
     return result;
 }
 
-// Helper function to get localized text with fallback
-async function getLocalizedTextWithFallback(englishText, translationPath) {
-    const translation = await getTranslation(translationPath);
-    return translation || englishText;
-}
-
-// Export functions for use in mods
-if (typeof window !== 'undefined') {
-    window.LocalizationUtils = {
-        isPortuguese,
-        getLocalizedText,
-        loadTranslations,
-        getTranslation,
-        getLocalizedTextWithFallback
-    };
-}
+// popup.js also calls getTranslation() as a global.
+window.LocalizationUtils = { loadTranslations };

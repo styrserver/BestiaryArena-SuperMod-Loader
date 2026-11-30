@@ -154,7 +154,7 @@
   // during automation, but that only happens lazily when there's an empty slot to fill; this runs
   // once on load so the picker/queue view is accurate immediately, without waiting on automation.
   function cleanupInvalidQueueEntries() {
-    if (!config.queue.length) return;
+    if (!config.queue.length || window.ModCoordination?.isModActive('Battle Helper')) return;
     try {
       const byId = new Map(getOwnedMonsters().map((m) => [String(m.id), m]));
       const inDaycare = getMonsterIdsCurrentlyInDaycare();
@@ -353,6 +353,7 @@
   }
 
   async function fillEmptySlotsFromQueue() {
+    if (window.ModCoordination?.isModActive('Battle Helper')) return;
     const monsters = getOwnedMonsters();
     const byId = new Map(monsters.map((m) => [String(m.id), m]));
     const filledSlotIdsThisPass = new Set();
@@ -411,7 +412,7 @@
   async function runDaycareCycle() {
     if (!config.autoHandleDaycare) return;
     if (shouldDeferForBattleRewards()) return;
-    if (isBoardAnalyzerRunning()) return;
+    if (isBoardAnalyzerRunning() || window.ModCoordination?.isModActive('Battle Helper')) return;
     if (getDaycareDialogState() === 'panel') return;
 
     const setHandlingDaycareCoordination = (busy) => {
@@ -686,7 +687,7 @@
   }
 
   // Shared by renderQueuePicker and renderQueueList — both render a wrapped flex grid of portraits,
-  // backed by the UI Components scroll container when available, and both need their "nothing here"
+  // and both need their "nothing here"
   // message centered (both axes) within that grid's fixed-height box instead of stuck top-left.
   function showEmptyStateInGrid(grid, text) {
     grid.style.cssText += 'width: 100%; height: 100%; justify-content: center; align-items: center;';
@@ -716,9 +717,8 @@
 
   // Builds a portrait matching the native sprite-based look (same markup the game itself uses for
   // occupied Daycare slots / Cyclopedia's owned-creature cards), instead of going through
-  // api.ui.components.createMonsterPortrait — which falls back to a crude gray-square placeholder
-  // (wrong level, no sprite) whenever window.BestiaryUIComponents hasn't finished loading yet, and
-  // since we only build this panel once and cache it, a bad render at that moment stuck permanently.
+  // api.ui.components.createMonsterPortrait, which draws a crude gray-square placeholder
+  // (wrong level, no sprite).
   // The rarity border isn't driven by `monster.tier` (that's the star count / awaken state) — it's
   // computed from the summed gene stats, same formula Cyclopedia.js uses for its owned-creature
   // rarity borders. The star count is drawn separately, as the corner overlay below.

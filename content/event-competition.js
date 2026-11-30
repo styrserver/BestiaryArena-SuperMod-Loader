@@ -6364,12 +6364,13 @@ function closeTblFloorLeagueModal() {
   clearTblModalLayoutCleanup();
   clearTblEventTimerUpdates();
   state.modalLoadSession += 1;
-  if (state.modalRef?.close) {
-    state.modalRef.close();
+  const modalRef = state.modalRef;
+  state.modalRef = null;
+  if (modalRef?.close) {
+    modalRef.close();
   } else {
     getTblModalDialog()?.remove();
   }
-  state.modalRef = null;
 }
 
 async function refreshTblFloorLeagueModalIfOpen() {

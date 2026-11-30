@@ -1,9 +1,11 @@
 dist/
+node_modules/
 web-ext-artifacts/
 *.xpi
 .env
 .env.*
 .claude/settings.local.json
 
-# Private (admin-only) feature notes: keep local
+# Private (admin-only) feature notes and test: keep local
 docs/private_runs.md
+tools/test-private-runs.mjs

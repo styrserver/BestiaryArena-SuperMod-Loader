@@ -5308,14 +5308,12 @@ if (window.CustomBattles) {
                     }, navigateDelayMs);
                 };
 
-                // Prefer BestiaryUIComponents (explicit width px). Fallback showModal uses
-                // w-full max-w-[300px] which stretches unless width is a number.
+                // showModal uses w-full max-w-[300px], which stretches unless width is a number.
                 const modalWidth = Number(victoryDefeatConfig.modalWidth) > 0
                     ? Number(victoryDefeatConfig.modalWidth)
                     : 300;
                 const createModal =
-                    (typeof window !== 'undefined' && window.BestiaryUIComponents?.createModal)
-                    || (typeof window !== 'undefined' && window.BestiaryModAPI?.ui?.components?.createModal)
+                    (typeof window !== 'undefined' && window.BestiaryModAPI?.ui?.components?.createModal)
                     || null;
 
                 const modalOptions = {

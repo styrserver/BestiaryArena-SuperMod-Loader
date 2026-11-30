@@ -3,7 +3,7 @@ console.log('[equipment-database.js] Loading equipment database...');
 /**
  * Wiki / infobox: comma-separated boosted map names per equipment (string).
  * Omitted items are not boosted-map equipment. Empty string = listed, boosted maps TBD.
- * Shared by equipment-lua-export.js and Cyclopedia.
+ * Read by Cyclopedia and Better Boosted Maps.
  */
 const HARDCODED_BOOSTED_MAP = {
   'Amulet of Loss':
@@ -64,18 +64,6 @@ const EVENT_EQUIPMENT = [
   'Vampire Silk Slippers',
   'Witch Hat'
 ];
-
-/**
- * Equipment forge tier stat bonuses (wiki _Tiers reference).
- * Numeric tier 1–5 maps to Grey → Yellow; T5 = max catalog effect values.
- */
-const EQUIPMENT_TIER_STAT_BONUSES = {
-  Grey: { hp: 20, ad: 1, ap: 2, cost: 50 },
-  Green: { hp: 40, ad: 2, ap: 5, cost: 100 },
-  Blue: { hp: 60, ad: 4, ap: 10, cost: 150 },
-  Purple: { hp: 90, ad: 6, ap: 15, cost: 200 },
-  Yellow: { hp: 120, ad: 8, ap: 20, cost: 0 }
-};
 
 const EQUIPMENT_TIER_COLOR_BY_NUMBER = ['Grey', 'Green', 'Blue', 'Purple', 'Yellow'];
 
@@ -246,6 +234,51 @@ function resolveEquipmentStatKey(item) {
   return null;
 }
 
+// The game sorts every equipment piece into a Codex section through its metadata `group`; the slot follows from it.
+// Weapons are split into several groups (melee kinds, distance, magic) and "other" is the Codex's Trinket section.
+const EQUIPMENT_GROUP_TO_SLOT = {
+  armor: 'armor',
+  helmet: 'helmet',
+  legs: 'legs',
+  boots: 'boots',
+  amulet: 'amulet',
+  ring: 'ring',
+  shield: 'shield',
+  bag: 'bag',
+  sword: 'weapon',
+  axe: 'weapon',
+  club: 'weapon',
+  melee: 'weapon',
+  distance: 'weapon',
+  magic: 'weapon',
+  other: 'ammo'
+};
+const unmappedEquipmentGroups = new Set();
+
+// Slot type of an equipment entry, read from the game's own `group`; 'unknown' when the game gives none we know.
+function getEquipmentSlotType(equipment) {
+  const group = String(equipment?.metadata?.group ?? '').toLowerCase();
+  const slot = EQUIPMENT_GROUP_TO_SLOT[group];
+  if (!slot && !unmappedEquipmentGroups.has(group)) {
+    unmappedEquipmentGroups.add(group);
+    console.warn(`[equipment-database.js] No slot for equipment group "${group}" (${equipment?.metadata?.name})`);
+  }
+  return slot || 'unknown';
+}
+
+/** Slot → sorted equipment names. Every slot key exists, also with no equipment. */
+function buildEquipmentBySlot(allEquipment) {
+  const bySlot = {
+    helmet: [], amulet: [], armor: [], weapon: [], shield: [], ring: [],
+    boots: [], bag: [], legs: [], ammo: [], unknown: []
+  };
+  for (const item of allEquipment) {
+    bySlot[getEquipmentSlotType(item)].push(item.metadata.name);
+  }
+  Object.values(bySlot).forEach((names) => names.sort((a, b) => a.localeCompare(b)));
+  return bySlot;
+}
+
 let equipmentNameMapCache = null;
 
 /** Cached lowercase name → { gameId, item } for O(1) equipment lookups. */
@@ -279,9 +312,9 @@ function buildEquipmentDatabase() {
         armor: [],
         magicResist: []
       },
+      EQUIPMENT_BY_SLOT: buildEquipmentBySlot([]),
       HARDCODED_BOOSTED_MAP,
       EVENT_EQUIPMENT,
-      EQUIPMENT_TIER_STAT_BONUSES,
       EQUIPMENT_TIER_COLOR_BY_NUMBER,
       DEFAULT_EQUIPMENT_EFFECT_TIER,
       getEquipmentCdrPercentByGameIdMap,
@@ -319,9 +352,9 @@ function buildEquipmentDatabase() {
   return {
     ALL_EQUIPMENT: allEquipmentNames,
     EQUIPMENT_BY_STAT: equipmentByStat,
+    EQUIPMENT_BY_SLOT: buildEquipmentBySlot(allEquipment),
     HARDCODED_BOOSTED_MAP,
     EVENT_EQUIPMENT,
-    EQUIPMENT_TIER_STAT_BONUSES,
     EQUIPMENT_TIER_COLOR_BY_NUMBER,
     DEFAULT_EQUIPMENT_EFFECT_TIER,
     getEquipmentCdrPercentByGameIdMap,
@@ -365,9 +398,9 @@ const emptyEquipmentByStat = {
 const placeholderDatabase = {
   ALL_EQUIPMENT: [],
   EQUIPMENT_BY_STAT: emptyEquipmentByStat,
+  EQUIPMENT_BY_SLOT: buildEquipmentBySlot([]),
   HARDCODED_BOOSTED_MAP,
   EVENT_EQUIPMENT,
-  EQUIPMENT_TIER_STAT_BONUSES,
   EQUIPMENT_TIER_COLOR_BY_NUMBER,
   DEFAULT_EQUIPMENT_EFFECT_TIER,
   getEquipmentCdrPercentByGameIdMap,
@@ -395,7 +428,6 @@ waitForGameState(() => {
     globalWindow.equipmentDatabase.EQUIPMENT_BY_STAT = equipmentDatabase.EQUIPMENT_BY_STAT;
     globalWindow.equipmentDatabase.HARDCODED_BOOSTED_MAP = equipmentDatabase.HARDCODED_BOOSTED_MAP;
     globalWindow.equipmentDatabase.EVENT_EQUIPMENT = EVENT_EQUIPMENT;
-    globalWindow.equipmentDatabase.EQUIPMENT_TIER_STAT_BONUSES = EQUIPMENT_TIER_STAT_BONUSES;
     globalWindow.equipmentDatabase.EQUIPMENT_TIER_COLOR_BY_NUMBER = EQUIPMENT_TIER_COLOR_BY_NUMBER;
     globalWindow.equipmentDatabase.DEFAULT_EQUIPMENT_EFFECT_TIER = DEFAULT_EQUIPMENT_EFFECT_TIER;
     globalWindow.equipmentDatabase.getEquipmentCdrPercentByGameIdMap = getEquipmentCdrPercentByGameIdMap;
@@ -418,6 +450,7 @@ waitForGameState(() => {
     } else {
       console.log('[equipment-database.js] Equipment by stat:', byStatCounts);
     }
+    console.log('[equipment-database.js] Equipment by slot:', Object.entries(equipmentDatabase.EQUIPMENT_BY_SLOT).map(([slot, names]) => `${slot}: ${names.length}`).join(', '));
     console.log('[equipment-database.js] HARDCODED_BOOSTED_MAP entries:', Object.keys(equipmentDatabase.HARDCODED_BOOSTED_MAP || {}).length);
   }
   if (typeof module !== 'undefined') {

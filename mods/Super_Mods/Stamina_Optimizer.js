@@ -1,6 +1,15 @@
 // Stamina Optimizer Mod for Bestiary Arena
 
 // Prevent multiple executions of the entire mod
+// Shared with the other automation mods (content/ba-shared.js)
+const {
+  getStaminaFromGameState,
+  getRegionsWithRoomsInOrder,
+  getRealRegionName,
+  createStyledInput,
+  isDocumentHidden
+} = window.BAAutomation;
+
 if (window.__staminaOptimizerLoaded) {
     console.log('[Stamina Optimizer] Mod already loaded, skipping execution');
     if (typeof exports !== 'undefined') {
@@ -161,63 +170,6 @@ function getCurrentStamina() {
     }
 }
 
-function isDocumentHidden() {
-    return typeof document !== 'undefined' &&
-        (document.hidden === true || document.visibilityState === 'hidden');
-}
-
-/**
- * Prefer Game State when Mod Settings "Use Game State for Stamina Refill" is effectively on
- * (checked, or locked on because potion thresholds are enabled).
- */
-function shouldPreferGameStateStamina() {
-    try {
-        let cfg = window.bestiaryAutomator?.config || null;
-        if (!cfg) {
-            const raw = localStorage.getItem('bestiary-automator-config');
-            cfg = raw ? JSON.parse(raw) : null;
-        }
-        if (!cfg) return false;
-        if (cfg.thresholdsEnabled !== false) return true;
-        return !!cfg.useApiForStaminaRefill;
-    } catch (_) {
-        return false;
-    }
-}
-
-function getStaminaFromGameState() {
-    try {
-        const playerContext = globalThis.state?.player?.getSnapshot?.()?.context;
-        if (playerContext) {
-            for (const key of ['stamina', 'currentStamina']) {
-                const value = Number(playerContext[key]);
-                if (Number.isFinite(value)) {
-                    return value;
-                }
-            }
-
-            const willBeFullAt = playerContext.staminaWillBeFullAt;
-            const regenMax = Number(playerContext.maxStamina ?? playerContext.staminaMax);
-            if (willBeFullAt != null && Number.isFinite(regenMax) && regenMax > 0) {
-                const missing = Math.ceil((willBeFullAt - Date.now()) / STAMINA_REGEN_MS);
-                const regenStamina = Math.max(0, regenMax - missing);
-                const excessMs = Math.max(0, Number(playerContext.staminaExcessMs) || 0);
-                return Math.floor(regenStamina + excessMs / STAMINA_REGEN_MS);
-            }
-        }
-
-        if (typeof globalThis.state?.utils?.getCurrentStamina === 'function') {
-            const fromUtils = Number(globalThis.state.utils.getCurrentStamina());
-            if (Number.isFinite(fromUtils)) {
-                return fromUtils;
-            }
-        }
-    } catch (_) {
-        // fall through
-    }
-    return null;
-}
-
 /**
  * Estimate ms until natural regen reaches `needed` using staminaWillBeFullAt.
  */
@@ -351,35 +303,6 @@ function findBestiaryAutomator() {
 // 4. MAP, SETUP AND FLOOR MANAGEMENT
 // ============================================================================
 
-// Regions in game order with full room lists (getRegionsInOrder only returns id/name)
-function getRegionsWithRoomsInOrder() {
-    const fullRegions = globalThis.state?.utils?.REGIONS || [];
-    if (!Array.isArray(fullRegions) || fullRegions.length === 0) {
-        return [];
-    }
-    const byId = new Map(fullRegions.map((region) => [region?.id, region]));
-    const mapsDb = globalThis.mapsDatabase;
-    const orderedIds = typeof mapsDb?.getRegionsInOrder === 'function'
-        ? mapsDb.getRegionsInOrder().map((region) => region?.id).filter(Boolean)
-        : [];
-
-    const out = [];
-    const seen = new Set();
-    for (const id of orderedIds) {
-        const region = byId.get(id);
-        if (!region || seen.has(id)) continue;
-        seen.add(id);
-        out.push(region);
-    }
-    for (const region of fullRegions) {
-        const id = region?.id;
-        if (!id || seen.has(id)) continue;
-        seen.add(id);
-        out.push(region);
-    }
-    return out;
-}
-
 // Exclude raid and dynamic event maps from stamina farming options (maps-database)
 function isExcludedMap(roomId) {
     if (!roomId) return true;
@@ -405,18 +328,6 @@ function isExcludedMap(roomId) {
     } catch (_) {
         return false;
     }
-}
-
-// Get region display name from region object (uses maps-database)
-function getRealRegionName(region) {
-    if (!region) return 'Unknown Region';
-    if (typeof globalThis.mapsDatabase?.getRegionDisplayNameFromRegion === 'function') {
-        return globalThis.mapsDatabase.getRegionDisplayNameFromRegion(region);
-    }
-    if (typeof globalThis.mapsDatabase?.getRegionDisplayName === 'function' && region.id) {
-        return globalThis.mapsDatabase.getRegionDisplayName(region.id);
-    }
-    return region.name || region.id || 'Unknown Region';
 }
 
 // Build room-id → index map from maps-database / state.utils.ROOMS order
@@ -1086,6 +997,7 @@ function isBoostedMapFarmingValid() {
 
 // Get reason why we cannot proceed (for logging) - Returns: Reason string or null (string|null)
 function getCannotProceedReason() {
+    if (window.ModCoordination?.isModActive('Battle Helper')) return 'Battle Helper has another profile loaded';
     const currentOwner = window.AutoplayManager?.getCurrentOwner?.();
     if (currentOwner && currentOwner !== 'Stamina Optimizer' && !isCurrentlyActive) {
         return `autoplay controlled by ${currentOwner}`;
@@ -2321,21 +2233,6 @@ function setupStaminaOptimizerModalResponsiveLayout(modalRef, contentRoot) {
     };
 }
 
-// Create styled input element
-function createStyledInput(type, id, value, style, attributes = {}) {
-    const input = document.createElement('input');
-    input.type = type;
-    input.id = id;
-    if (value !== undefined) input.value = value;
-    if (style) input.style.cssText = style;
-    
-    Object.entries(attributes).forEach(([key, val]) => {
-        input[key] = val;
-    });
-    
-    return input;
-}
-
 function createSettingInfoIcon(description) {
     if (!description) return null;
     const info = document.createElement('button');
@@ -3169,36 +3066,6 @@ function loadAutomationState() {
 function saveAutomationState() {
     localStorage.setItem(`${MOD_ID}AutomationEnabled`, JSON.stringify(isAutomationEnabled));
     console.log('[Stamina Optimizer] Automation state saved');
-}
-
-// Toggle automation
-function toggleAutomation() {
-    isAutomationEnabled = isAutomationEnabled === AUTOMATION_DISABLED ? AUTOMATION_ENABLED : AUTOMATION_DISABLED;
-    saveAutomationState();
-    syncModCoordinationState();
-    updateButton();
-    
-    if (isAutomationEnabled) {
-        console.log('[Stamina Optimizer] Automation enabled');
-        startStaminaMonitoring();
-        startAutoplayStateMonitoring();
-        setupBestiaryRefillMonitoring();
-    } else {
-        console.log('[Stamina Optimizer] Automation disabled');
-        stopStaminaMonitoring();
-        stopAutoplayStateMonitoring();
-        
-        // Stop autoplay if we initiated it
-        if (isCurrentlyActive && wasInitiatedByMod) {
-            stopAutoplay();
-        }
-        
-        // Clean up refill monitoring
-        if (window.staminaOptimizerRefillInterval) {
-            clearInterval(window.staminaOptimizerRefillInterval);
-            window.staminaOptimizerRefillInterval = null;
-        }
-    }
 }
 
 // ============================================================================

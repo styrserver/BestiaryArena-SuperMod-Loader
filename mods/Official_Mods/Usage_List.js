@@ -231,7 +231,7 @@ function escapeHtml(text) {
     .replace(/"/g, '&quot;');
 }
 
-/** Same rarity palette as the game's own .has-rarity[data-rarity] backgrounds (ui_components.js), brightened for text. */
+/** Same rarity palette as the game's own .has-rarity[data-rarity] backgrounds, brightened for text. */
 const USAGE_TIER_COLORS = {
   1: '#aaaaaa',
   2: '#43c463',

@@ -973,24 +973,6 @@ let turboActive = false;
 let speedupSubscription = null;
 let turboModeWasActiveBeforeAnalysis = false;
 
-// Function to force a specific seed - use API version if available
-let forceSeed = (seed) => {
-  if (window.BestiaryModAPI && window.BestiaryModAPI.utility) {
-    return window.BestiaryModAPI.utility.forceSeed(seed);
-  }
-  
-  // Fallback implementation
-  globalThis.state.board.send({
-    type: 'setState',
-    fn: (prev) => {
-      return {
-        ...prev,
-        customSandboxSeed: seed,
-      };
-    },
-  });
-};
-
 // Function to remove a forced seed - use API version if available
 let removeSeed = () => {
   if (window.BestiaryModAPI && window.BestiaryModAPI.utility) {
@@ -1028,120 +1010,9 @@ document.addEventListener('utility-api-ready', () => {
   
   // Update the function references to use the API versions
   if (window.BestiaryModAPI && window.BestiaryModAPI.utility) {
-    forceSeed = window.BestiaryModAPI.utility.forceSeed;
     removeSeed = window.BestiaryModAPI.utility.removeSeed;
   }
 });
-
-// Set up the board based on a given configuration - use API version if available
-const configureBoard = (config) => {
-  if (window.BestiaryModAPI && window.BestiaryModAPI.utility) {
-    return window.BestiaryModAPI.utility.configureBoard(config);
-  }
-  
-  // Fallback implementation
-  if (!config) {
-    throw new Error('No config provided.');
-  }
-  // Enable sandbox mode.
-  globalThis.state.board.send({
-    type: 'setPlayMode',
-    mode: 'sandbox',
-  });
-  // Load the relevant map.
-  if (!Object.hasOwn(config, 'map')) {
-    throw new Error('The config is missing the `map` property.');
-  }
-  const mapId = mapNamesToIds.get(config.map);
-  globalThis.state.board.send({
-    type: 'selectRoomById',
-    roomId: mapId,
-  });
-  // Configure the proper floor, defaulting to `0`.
-  try {
-    if (globalThis.state.board.trigger && globalThis.state.board.trigger.setState) {
-      globalThis.state.board.trigger.setState({
-        fn: (prev) => ({
-          ...prev,
-          floor: config.floor ?? 0,
-        }),
-      });
-    } else if (globalThis.state.board.send) {
-      // Fallback to using send if trigger.setState is not available
-      globalThis.state.board.send({
-        type: 'setState',
-        fn: (prev) => ({
-          ...prev,
-          floor: config.floor ?? 0,
-        }),
-      });
-    }
-  } catch (error) {
-    console.warn('Could not set floor:', error);
-  }
-  // Set up the pieces.
-  const playerTeamConfig = config.board.map((piece, index) => {
-    const monster = piece.monster;
-    
-    // Get monster ID from name
-    const monsterGameId = monsterNamesToGameIds.get(monster.name);
-    if (!monsterGameId) {
-      console.warn(`Unknown monster name: ${monster.name}`);
-    }
-    
-    // Get level from monster data if available
-    const monsterLevel = monster.level || 1;
-    
-    const pieceConfig = {
-      type: 'custom',
-      nickname: null,
-      tileIndex: piece.tile,
-      gameId: monsterGameId,
-      tier: 4,
-      level: monsterLevel, // Use actual monster level instead of hardcoded value
-      genes: {
-        hp: monster.hp,
-        ad: monster.ad,
-        ap: monster.ap,
-        armor: monster.armor,
-        magicResist: monster.magicResist,
-      },
-      villain: false,
-      key: `fake-monster-${index}`,
-      direction: 'south',
-    };
-    
-    // Only add equip if it exists
-    const equip = piece.equipment;
-    if (equip && equip.name) {
-      const equipId = equipmentNamesToGameIds.get(equip.name);
-      if (equipId) {
-        pieceConfig.equip = {
-          gameId: equipId,
-          stat: equip.stat,
-          tier: equip.tier,
-        };
-      } else {
-        console.warn(`Unknown equipment name: ${equip.name}`);
-      }
-    }
-    
-    return pieceConfig;
-  });
-  
-  const enemyTeamConfig = globalThis.state.utils.getBoardMonstersFromRoomId(mapId);
-  const boardConfig = [...enemyTeamConfig, ...playerTeamConfig];
-  
-  globalThis.state.board.send({
-    type: 'setState',
-    fn: (prev) => {
-      return {
-        ...prev,
-        boardConfig: boardConfig,
-      };
-    },
-  });
-};
 
 // =======================
 // 3. Utility Functions
@@ -1267,21 +1138,6 @@ function restoreTurboModeModAfterAnalysis() {
     console.warn('[Board Analyzer] Failed to restore Turbo Mode after analysis:', error);
   }
 }
-
-// Replay a board configuration with a specific seed - use API version if available
-const replayBoard = (config) => {
-  if (window.BestiaryModAPI && window.BestiaryModAPI.utility && window.BestiaryModAPI.utility.replay) {
-    return window.BestiaryModAPI.utility.replay(config);
-  }
-  
-  // Fallback implementation
-  // Set up the board.
-  configureBoard(config);
-  // Force a custom seed if the config specifies one.
-  if (Object.hasOwn(config, 'seed')) {
-    forceSeed(config.seed);
-  }
-};
 
 // Serialize a player piece for replay
 const serializePlayerPiece = (piece) => {
@@ -1499,24 +1355,6 @@ function hasAllyCreaturesOnBoard() {
     console.warn('[Board Analyzer] Error checking for ally creatures:', error);
     return false;
   }
-}
-
-// Find and click buttons in the game
-function findButtonWithText(text) {
-  const buttons = document.querySelectorAll('button');
-  for (const button of buttons) {
-    if (button.textContent === text) return button;
-  }
-  return null;
-}
-
-function clickButtonWithText(text) {
-  const button = findButtonWithText(text);
-  if (button) {
-    button.click();
-    return true;
-  }
-  return false;
 }
 
 

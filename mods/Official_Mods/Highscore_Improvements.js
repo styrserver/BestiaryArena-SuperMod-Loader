@@ -1330,7 +1330,7 @@ function toRunsSiteSlot(root, selector) {
 // One board piece as the game draws it: creature portrait (rarity from its genes) next to its item
 // (stat icon and tier colour). Names the game cannot resolve fall back to text in the tooltip only.
 function createRunsSiteBoardPiece(piece) {
-  const components = window.BestiaryUIComponents;
+  const components = api.ui.components;
   const wrap = document.createElement('div');
   wrap.style.cssText = 'display:flex;gap:2px;align-items:center;';
   const monsterId = window.monsterNamesToGameIds?.get(String(piece.monster.name).toLowerCase());
@@ -1338,16 +1338,9 @@ function createRunsSiteBoardPiece(piece) {
   const tier = genes >= 80 ? 5 : genes >= 70 ? 4 : genes >= 60 ? 3 : genes >= 50 ? 2 : 1;
   try {
     if (monsterId && components?.createMonsterPortrait) {
-      const root = components.createMonsterPortrait({ monsterId, level: piece.monster.level ?? 50, tier });
-      const slot = toRunsSiteSlot(root, '.container-slot');
-      if (slot) {
-        slot.style.display = 'flex';
-        slot.style.alignItems = 'center';
-        slot.style.justifyContent = 'center';
-        slot.style.overflow = 'hidden';
-        slot.querySelector('img[alt="creature"]')?.setAttribute('width', RUNS_SITE_PORTRAIT_SIZE);
-        wrap.append(slot);
-      }
+      const portrait = components.createMonsterPortrait({ monsterId, level: piece.monster.level ?? 50, tier });
+      portrait.classList.add('shrink-0');
+      wrap.append(portrait);
     }
     const equipId = piece.equipment && window.equipmentNamesToGameIds?.get(String(piece.equipment.name).toLowerCase());
     const spriteId = equipId && globalThis.state?.utils?.getEquipment?.(equipId)?.metadata?.spriteId;
@@ -1509,30 +1502,6 @@ function appendRunsSiteSuggestion(itemEl, o, category) {
   const load = () => loadRunsSiteSuggestions(runsSite, box, button, o.code, category);
   host.append(button, box);
   observeRunsSiteRow(itemEl, load);
-}
-
-// Helper function to create an item sprite element
-function createItemSprite(itemId) {
-  // Create the sprite container
-  const spriteContainer = document.createElement('div');
-  spriteContainer.className = `sprite item relative id-${itemId}`;
-  
-  // Create the viewport
-  const viewport = document.createElement('div');
-  viewport.className = 'viewport';
-  
-  // Create the image
-  const img = document.createElement('img');
-  img.alt = itemId;
-  img.setAttribute('data-cropped', 'false');
-  img.className = 'spritesheet';
-  img.style.cssText = '--cropX: 0; --cropY: 0';
-  
-  // Assemble the structure
-  viewport.appendChild(img);
-  spriteContainer.appendChild(viewport);
-  
-  return spriteContainer;
 }
 
 // Helper function to create HTML content for tick improvements

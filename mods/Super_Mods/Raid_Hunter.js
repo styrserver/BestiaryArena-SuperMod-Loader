@@ -1,4 +1,17 @@
 // Raid Hunter Mod for Bestiary Arena
+// Shared with the other automation mods (content/ba-shared.js)
+const {
+  getStaminaFromGameState,
+  attachSettingsListRowHover,
+  shouldPreferGameStateStamina,
+  createStyledInput,
+  createStyledButton,
+  hasSavedSetup,
+  readAutomatorConfig,
+  isDocumentHidden,
+  isElementVisible
+} = window.BAAutomation;
+
 console.log('[Raid Hunter] Initializing...');
 
 // ============================================================================
@@ -189,100 +202,14 @@ function hasRaidCustomSettings(raidName) {
 // Track if all mods have finished loading
 let allModsLoaded = false;
 
-/**
- * Checks if Better Tasker is currently active and performing tasks
- * Since we wait for allModsLoaded signal, Better Tasker will always be initialized when this is called
- * @returns {boolean} - true if Better Tasker is active
- */
-function isBetterTaskerActive() {
-    try {
-        // Use coordination system if available
-        if (window.ModCoordination) {
-            return window.ModCoordination.isModActive('Better Tasker');
-        }
-        
-        // Fallback to old method for backward compatibility
-        // Check window.betterTaskerState (primary detection)
-        if (!window.betterTaskerState) {
-            return false;
-        }
-        
-        const state = window.betterTaskerState;
-        
-        // Check if tasker is enabled (taskerState: 'enabled' or 'new_task_only')
-        if (state.taskerState === 'disabled' || !state.taskerState) {
-            return false;
-        }
-        
-        // Check if Better Tasker has an active task
-        if (state.hasActiveTask === true) {
-            console.log('[Raid Hunter] ✅ Better Tasker ACTIVE');
-            return true;
-        }
-        
-        // Check if Better Tasker is currently hunting for a task
-        if (state.taskHuntingOngoing === true) {
-            console.log('[Raid Hunter] ✅ Better Tasker ACTIVE');
-            return true;
-        }
-        
-        // Check if Better Tasker is performing a task operation
-        if (state.taskOperationInProgress === true) {
-            console.log('[Raid Hunter] ✅ Better Tasker ACTIVE');
-            return true;
-        }
-        
-        // Check if Better Tasker is pending task completion
-        if (state.pendingTaskCompletion === true) {
-            console.log('[Raid Hunter] ✅ Better Tasker ACTIVE');
-            return true;
-        }
-        
-        // Check AutoplayManager owner as final fallback
-        if (window.AutoplayManager?.getCurrentOwner && 
-            window.AutoplayManager.getCurrentOwner() === 'Better Tasker') {
-            console.log('[Raid Hunter] ✅ Better Tasker ACTIVE');
-            return true;
-        }
-        
-        return false;
-    } catch (error) {
-        console.error('[Raid Hunter] ⚠️ Error checking Better Tasker state:', error);
-        return false;
-    }
-}
-
-// Helper function to check if Better Boosted Maps is active
-function isBoostedMapsActive() {
-    try {
-        // Use coordination system if available
-        if (window.ModCoordination) {
-            return window.ModCoordination.isModActive('Better Boosted Maps');
-        }
-        
-        // Fallback to old method for backward compatibility
-        // Method 1: Check global boostedMapsState
-        if (window.boostedMapsState && window.boostedMapsState.isEnabled) {
-            return window.boostedMapsState.isCurrentlyFarming === true;
-        }
-        // Method 2: Check AutoplayManager owner
-        if (window.AutoplayManager && window.AutoplayManager.getCurrentOwner() === 'Better Boosted Maps') {
-            return true;
-        }
-        return false;
-    } catch (error) {
-        console.error('[Raid Hunter] Error checking Better Boosted Maps status:', error);
-        return false;
-    }
-}
-
 // Helper function to check if raid processing can proceed based on priority
 function canProcessRaidWithPriority(raidPriority, context = 'raid processing') {
     // Use coordination system if available
     if (window.ModCoordination) {
         const canRun = window.ModCoordination.canModRun('Raid Hunter', [
             'Board Analyzer',
-            'Manual Runner'
+            'Manual Runner',
+            'Battle Helper'
             // Note: Stamina Optimizer check removed - it only blocks when enabling autoplay, not during navigation
         ]);
         if (!canRun) {
@@ -381,29 +308,6 @@ function getCurrentFloor() {
     } catch (error) {
         console.error('[Raid Hunter] Error getting current floor:', error);
         return 0;
-    }
-}
-
-// Advance to the next floor
-function advanceToNextFloor() {
-    try {
-        const currentFloor = getCurrentFloor();
-        if (currentFloor >= 15) {
-            console.warn('[Raid Hunter] Already at maximum floor (15), cannot advance');
-            return false;
-        }
-        
-        const nextFloor = currentFloor + 1;
-        console.log(`[Raid Hunter] Advancing from floor ${currentFloor} to floor ${nextFloor}`);
-        
-        globalThis.state.board.trigger.setState({ 
-            fn: (prev) => ({ ...prev, floor: nextFloor }) 
-        });
-        
-        return true;
-    } catch (error) {
-        console.error('[Raid Hunter] Error advancing to next floor:', error);
-        return false;
     }
 }
 
@@ -670,63 +574,6 @@ let staminaDepletionWatchGen = 0;
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-function isDocumentHidden() {
-    return typeof document !== 'undefined' &&
-        (document.hidden === true || document.visibilityState === 'hidden');
-}
-
-/**
- * Prefer Game State when Mod Settings "Use Game State for Stamina Refill" is effectively on
- * (checked, or locked on because potion thresholds are enabled).
- */
-function shouldPreferGameStateStamina() {
-    try {
-        let cfg = window.bestiaryAutomator?.config || null;
-        if (!cfg) {
-            const raw = localStorage.getItem('bestiary-automator-config');
-            cfg = raw ? JSON.parse(raw) : null;
-        }
-        if (!cfg) return false;
-        if (cfg.thresholdsEnabled !== false) return true;
-        return !!cfg.useApiForStaminaRefill;
-    } catch (_) {
-        return false;
-    }
-}
-
-function getStaminaFromGameState() {
-    try {
-        const playerContext = globalThis.state?.player?.getSnapshot?.()?.context;
-        if (playerContext) {
-            for (const key of ['stamina', 'currentStamina']) {
-                const value = Number(playerContext[key]);
-                if (Number.isFinite(value)) {
-                    return value;
-                }
-            }
-
-            const willBeFullAt = playerContext.staminaWillBeFullAt;
-            const regenMax = Number(playerContext.maxStamina ?? playerContext.staminaMax);
-            if (willBeFullAt != null && Number.isFinite(regenMax) && regenMax > 0) {
-                const missing = Math.ceil((willBeFullAt - Date.now()) / STAMINA_REGEN_MS);
-                const regenStamina = Math.max(0, regenMax - missing);
-                const excessMs = Math.max(0, Number(playerContext.staminaExcessMs) || 0);
-                return Math.floor(regenStamina + excessMs / STAMINA_REGEN_MS);
-            }
-        }
-
-        if (typeof globalThis.state?.utils?.getCurrentStamina === 'function') {
-            const fromUtils = Number(globalThis.state.utils.getCurrentStamina());
-            if (Number.isFinite(fromUtils)) {
-                return fromUtils;
-            }
-        }
-    } catch (_) {
-        // fall through
-    }
-    return null;
 }
 
 /**
@@ -1294,21 +1141,6 @@ function resolveSetupOption(...candidates) {
 }
 
 /**
- * Check if a Better Setups button has a saved setup (green button = has setup, grey = no setup)
- * @param {HTMLElement} button - The button element to check
- * @returns {boolean} True if button has a saved setup
- */
-function hasSavedSetup(button) {
-    // Green buttons have saved setups, grey buttons don't
-    // Check for green styling classes
-    const hasGreenStyling = button.classList.contains('frame-1-green') || 
-                           button.classList.contains('surface-green') ||
-                           button.style.backgroundImage?.includes('background-green');
-    
-    return hasGreenStyling;
-}
-
-/**
  * Find setup button by option name with fallback to Auto-setup if no saved setup
  * @param {string} option - The setup option to find
  * @returns {HTMLElement|null} The button element or null if not found
@@ -1409,55 +1241,6 @@ function withControlCheck(manager, modName, callback, errorContext = 'operation'
     }
 }
 
-// Create a styled button with consistent styling
-function createStyledButton(id, text, color, onClick) {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = text;
-    button.className = `focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-${color} active:frame-pressed-1-${color} surface-${color} gap-1 px-1 py-0.5 pixel-font-16 flex-1 text-whiteHighlight`;
-    button.style.cssText = `
-        padding: 2px 6px;
-        height: 20px;
-    `;
-    button.addEventListener('click', onClick);
-    return button;
-}
-
-// Create a styled button with custom styling
-function createCustomStyledButton(id, text, className, style, onClick) {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = text;
-    button.className = className;
-    button.style.cssText = style;
-    button.addEventListener('click', onClick);
-    return button;
-}
-
-// Create a styled container div
-function createStyledContainer(className, style) {
-    const container = document.createElement('div');
-    if (className) container.className = className;
-    if (style) container.style.cssText = style;
-    return container;
-}
-
-// Create a styled input element
-function createStyledInput(type, id, value, style, attributes = {}) {
-    const input = document.createElement('input');
-    input.type = type;
-    input.id = id;
-    if (value !== undefined) input.value = value;
-    if (style) input.style.cssText = style;
-    
-    // Apply additional attributes
-    Object.entries(attributes).forEach(([key, val]) => {
-        input[key] = val;
-    });
-    
-    return input;
-}
-
 // Create a reusable checkbox setting with label and description
 function createCheckboxSetting(id, labelText, description, checked = false) {
     const settingDiv = document.createElement('div');
@@ -1511,24 +1294,6 @@ function createCheckboxSetting(id, labelText, description, checked = false) {
     settingDiv.appendChild(desc);
     
     return settingDiv;
-}
-
-function attachSettingsListRowHover(rowEl, isDimmed) {
-    if (!rowEl) return;
-    rowEl.style.borderRadius = '3px';
-    rowEl.style.transition = 'background-color 0.05s ease, box-shadow 0.05s ease';
-    rowEl.addEventListener('mouseenter', () => {
-        rowEl.style.backgroundColor = isDimmed
-            ? 'rgba(255, 255, 255, 0.06)'
-            : 'rgba(255, 224, 102, 0.14)';
-        rowEl.style.boxShadow = isDimmed
-            ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.12)'
-            : 'inset 0 0 0 1px rgba(255, 224, 102, 0.4)';
-    });
-    rowEl.addEventListener('mouseleave', () => {
-        rowEl.style.backgroundColor = 'transparent';
-        rowEl.style.boxShadow = 'none';
-    });
 }
 
 function createDropdownSetting(id, label, description, value = 'Auto-setup', options = ['Auto-setup']) {
@@ -2162,7 +1927,7 @@ function handleBoardAnalyzerCoordination() {
     try {
         // Use coordination system if available
         if (window.ModCoordination) {
-            const boardAnalyzerActive = window.ModCoordination.isModActive('Board Analyzer');
+            const boardAnalyzerActive = window.ModCoordination.isModActive('Board Analyzer') || window.ModCoordination?.isModActive('Battle Helper');
             const manualRunnerActive = window.ModCoordination.isModActive('Manual Runner');
             
             if ((boardAnalyzerActive || manualRunnerActive) && !isBoardAnalyzerRunning) {
@@ -2363,6 +2128,7 @@ function updateRaidState() {
 
 // Update raid queue with available raids (robust implementation with better state tracking)
 function updateRaidQueue() {
+    let previousQueue = null; // declared here so the catch block can restore it
     try {
         const settings = loadSettings();
         const enabledMaps = settings.enabledRaidMaps || [];
@@ -2385,7 +2151,7 @@ function updateRaidQueue() {
         const currentRaidList = raidState.context.list || [];
         
         // Store current queue state for comparison (preserve raids that are being processed)
-        const previousQueue = [...raidQueue];
+        previousQueue = [...raidQueue];
         const previousQueueRoomIds = new Set(previousQueue.map(r => r.roomId));
         
         // Clear existing queue (will rebuild)
@@ -3046,11 +2812,6 @@ function startQuestLogMonitoring() {
     }, 10000); // Reduced frequency - MutationObserver handles real-time detection
 }
 
-// Stops quest log monitoring.
-function stopQuestLogMonitoring() {
-    cleanupAll();
-}
-
 // Updates raid clock display (synced with quest log timer format).
 function updateRaidClock() {
     const timerElement = document.querySelector(`#${RAID_CLOCK_ID} .raid-timer`);
@@ -3178,16 +2939,6 @@ function checkBestiaryAutomatorHealth() {
 // Values the player had in Bestiary Automator before Raid Hunter changed them, so ending a raid puts the
 // player's own choice back instead of forcing the setting off.
 const automatorBaseline = {};
-
-function readAutomatorConfig() {
-    const automator = window.bestiaryAutomator;
-    if (typeof automator?.getConfig === 'function') return automator.getConfig();
-    try {
-        return JSON.parse(localStorage.getItem('bestiary-automator-config') || 'null');
-    } catch (_) {
-        return null;
-    }
-}
 
 function rememberAutomatorBaseline(configUpdate) {
     const current = readAutomatorConfig();
@@ -3401,16 +3152,6 @@ function enableAutosellerDragonPlant() {
 }
 
 /**
- * Checks element visibility
- * @param {Element} el - The element to check
- * @returns {boolean} True if the element is visible
- */
-function isElementVisible(el) {
-    if (!el || el.disabled) return false;
-    return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-}
-
-/**
  * Gets event name for room ID using game state API (fully dynamic)
  * @param {string} roomId - The room ID
  * @returns {string} The event name or fallback name
@@ -3473,68 +3214,6 @@ function findButtonByText(text) {
         const buttonText = button.textContent.trim();
         return possibleTexts.includes(buttonText) && isElementVisible(button);
     }) || null;
-}
-
-// Find and click the pause button to pause autoplay
-async function pauseAutoplayWithButton(maxRetries = 3, retryDelay = 500) {
-    try {
-        console.log('[Raid Hunter] Looking for pause button...');
-        
-        const selectors = [
-            'button:has(svg.lucide-pause)',
-            'button.frame-1-red:has(svg.lucide-pause)',
-            'button[class*="surface-red"]:has(svg.lucide-pause)'
-        ];
-        
-        let button = null;
-        
-        // Retry finding the pause button (it may take time to appear after autoplay starts)
-        for (let attempt = 0; attempt < maxRetries; attempt++) {
-            button = selectors.reduce((found, selector) => 
-                found || document.querySelector(selector), null);
-            
-            // Fallback: Look for pause button by structure (second button in flex container with pause icon)
-            if (!button) {
-                const flexContainer = document.querySelector('div.flex');
-                if (flexContainer) {
-                    const buttons = flexContainer.querySelectorAll('button');
-                    if (buttons.length >= 2) {
-                        const secondButton = buttons[1]; // Second button (pause button)
-                        const hasPauseIcon = secondButton.querySelector('svg.lucide-pause');
-                        if (hasPauseIcon) {
-                            button = secondButton;
-                            console.log('[Raid Hunter] Found pause button using structure fallback');
-                        }
-                    }
-                }
-            }
-            
-            if (button) {
-                break; // Found it, exit retry loop
-            }
-            
-            if (attempt < maxRetries - 1) {
-                console.log(`[Raid Hunter] Pause button not found, retrying in ${retryDelay}ms... (attempt ${attempt + 1}/${maxRetries})`);
-                await new Promise(resolve => setTimeout(resolve, retryDelay));
-            }
-        }
-        
-        if (button) {
-            console.log('[Raid Hunter] Found pause button, clicking to pause autoplay...');
-            dispatchEsc(); // Clear any modals
-            await new Promise(resolve => setTimeout(resolve, 100));
-            button.click();
-            await new Promise(resolve => setTimeout(resolve, 300));
-            console.log('[Raid Hunter] Pause button clicked successfully');
-            return true;
-        } else {
-            console.log('[Raid Hunter] Pause button not found after retries');
-            return false;
-        }
-    } catch (error) {
-        console.error('[Raid Hunter] Error clicking pause button:', error);
-        return false;
-    }
 }
 
 // ============================================================================
@@ -6913,7 +6592,7 @@ function init() {
         
         // Subscribe to mod state changes instead of polling
         window.ModCoordination.on('modActiveChanged', (data) => {
-            if (data.modName === 'Board Analyzer' || data.modName === 'Manual Runner') {
+            if (data.modName === 'Board Analyzer' || data.modName === 'Manual Runner' || data.modName === 'Battle Helper') {
                 handleBoardAnalyzerCoordination();
             } else if (data.modName === 'Better Tasker' && data.active) {
                 tryYieldLowPriorityRaidToBetterTasker('Better Tasker became active');

@@ -174,13 +174,6 @@
     }
   }
   
-  function getItemQuantity(itemSlot) {
-    const inventory = getInventoryState();
-    if (!inventory) return 0;
-    
-    const itemKey = getItemKeyFromSlot(itemSlot);
-    return itemKey ? (inventory[itemKey] || 0) : 0;
-  }
   
   
   function getFusionRatio(itemKey) {

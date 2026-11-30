@@ -479,13 +479,6 @@ function trackTimeout(timeoutId) {
   return timeoutId;
 }
 
-function clearTrackedTimeout(timeoutId) {
-  if (timeoutId) {
-    clearTimeout(timeoutId);
-    pendingTimeouts.delete(timeoutId);
-  }
-}
-
 function clearAllPendingTimeouts() {
   pendingTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
   pendingTimeouts.clear();
@@ -9400,37 +9393,6 @@ async function openAllChatPanel() {
     panel._scrollContainer = scrollContainer;
     // Setup scroll detection for loading older messages
     setupAllChatScrollDetection(panel, messagesArea, scrollContainer.scrollView);
-  } else if (typeof window !== 'undefined' && window.BestiaryUIComponents && window.BestiaryUIComponents.createScrollContainer) {
-    // Fallback to global BestiaryUIComponents
-    scrollContainer = window.BestiaryUIComponents.createScrollContainer({
-      height: '100%',
-      padding: false
-    });
-    messagesArea = scrollContainer.contentContainer;
-    messagesArea.id = 'chat-messages-all-chat';
-    scrollContainer.element.style.cssText = `
-      flex: 1;
-      min-height: 0;
-      min-width: 0;
-      position: relative;
-      background: rgba(0, 0, 0, 0.2);
-      border: none;
-      padding: 0;
-      height: 100%;
-    `;
-    scrollContainer.scrollView.style.padding = '8px';
-    scrollContainer.scrollView.style.height = '100%';
-    scrollContainer.scrollView.style.width = '100%';
-    scrollContainer.contentContainer.className = '';
-    scrollContainer.contentContainer.style.cssText = 'display: block;';
-    const customScrollbar = scrollContainer.element.querySelector('.scrollbar');
-    if (customScrollbar) {
-      customScrollbar.style.display = 'none';
-    }
-    // Store scroll container reference for pagination
-    panel._scrollContainer = scrollContainer;
-    // Setup scroll detection for loading older messages
-    setupAllChatScrollDetection(panel, messagesArea, scrollContainer.scrollView);
   } else {
     // Fallback to custom div if UI components not available
     messagesArea = document.createElement('div');
@@ -11544,12 +11506,6 @@ async function createVIPListItem(vip, forPanel = false) {
     return cell;
   };
   
-  const createSeparator = () => {
-    const sep = document.createElement('div');
-    sep.textContent = '|';
-    sep.style.cssText = 'flex: 0.1; color: rgba(255, 255, 255, 0.3); text-align: center;';
-    return sep;
-  };
   
   // Create name cell with dropdown menu
   const nameCell = document.createElement('div');

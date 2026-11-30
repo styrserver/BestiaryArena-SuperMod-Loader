@@ -6458,21 +6458,6 @@
         return target;
     }
 
-    function extractUnitEquipmentPortrait(itemPortrait) {
-        if (!itemPortrait) return null;
-
-        let portrait = itemPortrait;
-        if (itemPortrait.tagName === 'BUTTON') {
-            portrait = itemPortrait.querySelector('.equipment-portrait') ||
-                Array.from(itemPortrait.children).find((child) => child.tagName === 'DIV');
-            if (!portrait) return null;
-            portrait = portrait.cloneNode(true);
-        }
-
-        portrait.classList.add('pointer-events-none');
-        return scaleUnitEquipmentPortrait(portrait);
-    }
-
     function getEquipStatIconSrc(stat) {
         const statType = String(stat || 'ad').toLowerCase();
         return EQUIP_STAT_ICONS[statType] || EQUIP_STAT_ICONS.ad;
@@ -6524,14 +6509,6 @@
             tier: clampEquipTier(equipment.tier)
         };
 
-        // Use BestiaryUIComponents directly (like Hero_Editor monster portraits).
-        // api.ui.components.createItemPortrait warns on every call when UI isn't loaded.
-        if (window.BestiaryUIComponents?.createItemPortrait) {
-            try {
-                return extractUnitEquipmentPortrait(window.BestiaryUIComponents.createItemPortrait(options));
-            } catch { /* fall through */ }
-        }
-
         return createUnitEquipmentPortraitFallback(options.itemId, options.stat, options.tier);
     }
 
@@ -6559,7 +6536,7 @@
         return slot;
     }
 
-    function createUnitMonsterPortraitFallback(unit) {
+    function createUnitMonsterPortrait(unit) {
         if (!unit?.gameId) return null;
         const slot = document.createElement('div');
         slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden shrink-0';
@@ -6572,30 +6549,6 @@
         slot.appendChild(monsterImg);
 
         return finalizeUnitMonsterSlot(slot, unit);
-    }
-
-    function createUnitMonsterPortrait(unit) {
-        if (!unit?.gameId) return null;
-        const monster = toUnitPortraitMonster(unit);
-        const tier = calculateTierFromStats(monster);
-
-        if (window.BestiaryUIComponents?.createMonsterPortrait) {
-            try {
-                const root = window.BestiaryUIComponents.createMonsterPortrait({
-                    monsterId: unit.gameId,
-                    level: unit.level || 1,
-                    tier
-                });
-                const slot = root.querySelector('.container-slot');
-                if (slot) {
-                    slot.remove();
-                    return finalizeUnitMonsterSlot(slot, unit);
-                }
-                return finalizeUnitMonsterSlot(root, unit);
-            } catch { /* fall through */ }
-        }
-
-        return createUnitMonsterPortraitFallback(unit);
     }
 
     function hydrateUnitCardPortraits(card, unit) {
@@ -9670,27 +9623,6 @@
     let cachedGameChunk235Promise = null;
     const runtimeEquipmentCdrPercentCache = new Map();
     const pendingRuntimeEquipmentCdr = new Set();
-
-    function ensureGameChunk235Text() {
-        if (cachedGameChunk235Text
-            && !scriptTextMatchesProfile(cachedGameChunk235Text, GAME_SCRIPT_CHUNK_PROFILES.equipment)) {
-            cachedGameChunk235Text = null;
-        }
-        if (cachedGameChunk235Text) return Promise.resolve(cachedGameChunk235Text);
-        if (!cachedGameChunk235Promise) {
-            cachedGameChunk235Promise = (async () => {
-                const text = await fetchGameScriptChunkText(GAME_SCRIPT_CHUNK_PROFILES.equipment);
-                if (!text) {
-                    cachedGameChunk235Promise = null;
-                    return null;
-                }
-                cachedGameChunk235Text = text;
-                onGameChunkScriptLoadedForPreview();
-                return cachedGameChunk235Text;
-            })();
-        }
-        return cachedGameChunk235Promise;
-    }
 
     function parseRuntimeCooldownPercentFromText(text) {
         const raw = String(text || '');

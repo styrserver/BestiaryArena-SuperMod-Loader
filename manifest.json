@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BestiaryArena SuperMod Loader",
-  "version": "5.5.10",
+  "version": "5.6.0",
   "description": "SuperMod loader for Bestiary Arena - Advanced mod management system with enhanced features and custom mods.",
   "icons": {
     "16": "assets/icons/icon-16.png",
@@ -56,24 +56,6 @@
         "content/injector.js"
       ],
       "run_at": "document_start"
-    },
-    {
-      "matches": [
-        "*://bestiaryarena.com/game",
-        "*://bestiaryarena.com/game/*",
-        "*://*.bestiaryarena.com/game",
-        "*://*.bestiaryarena.com/game/*",
-        "*://bestiaryarena.com/pt/game",
-        "*://bestiaryarena.com/pt/game/*",
-        "*://*.bestiaryarena.com/pt/game",
-        "*://*.bestiaryarena.com/pt/game/*"
-      ],
-      "js": [
-        "content/ba-logger.js",
-        "content/extension-url.js",
-        "content/utility-injector.js"
-      ],
-      "run_at": "document_idle"
     }
   ],
   "permissions": [
@@ -105,7 +87,6 @@
         "content/local-mods.js",
         "content/mod-registry.js",
         "content/mod-coordination.mjs",
-        "content/utility-injector.js",
         "content/ba-sandbox-utils.mjs",
         "content/ba-shared.js",
         "content/custom-battles.js",
@@ -114,7 +95,6 @@
         "assets/ot/*",
         "assets/ot/equipment/*",
         "assets/ot/skills/*",
-        "assets/js/*",
         "assets/locales/*",
         "assets/quests/*",
         "mods/*",

@@ -1,30 +1,9 @@
 {
-  "general": {
-    "title": "Bestiary Arena Mod Loader",
-    "version": "Version"
-  },
-  "sections": {
-    "localMods": "Local Mods",
-    "addScript": "Add Script",
-    "activeScripts": "Active Scripts"
-  },
   "form": {
-    "sourceLabel": "Mod Source",
-    "sourcePlaceholder": "Gist hash, URL, GitHub path, or base64",
-    "sourceHelp": "Supports: Gist hash, direct URL, GitHub path (owner/repo/branch/file), or base64:content",
-    "hashLabel": "Script Hash (Gist)",
-    "hashPlaceholder": "Enter Gist hash",
-    "nameLabel": "Script Name (optional)",
-    "namePlaceholder": "Name for identification",
-    "addButton": "Add"
+    "hashPlaceholder": "Enter Gist hash"
   },
   "messages": {
-    "noLocalMods": "No local mods available",
-    "noScripts": "No scripts added",
     "errorLoadingScripts": "Error loading scripts",
-    "errorLoadingMods": "Error loading local mods",
-    "errorCommunication": "Error communicating with extension",
-    "unknownError": "Unknown error",
     "githubPermissionRequired": "GitHub access is required to import remote mods. Allow it in the browser prompt, then try again."
   },
   "common": {
@@ -32,11 +11,8 @@
     "cancel": "Cancel",
     "close": "Close",
     "settings": "Settings",
-    "yes": "Yes",
-    "no": "No",
     "error": "Error",
     "color": "Color:",
-    "loading": "Loading...",
     "all": "All",
     "stop": "Stop",
     "reset": "Reset",
@@ -79,20 +55,8 @@
     "resize": "Resize"
   },
   "controls": {
-    "active": "Active",
-    "edit": "Edit",
-    "remove": "Remove",
-    "execute": "Execute",
-    "save": "Save",
-    "cancel": "Cancel",
-    "apply": "Apply",
     "ok": "OK",
     "close": "Close"
-  },
-  "language": {
-    "selectLabel": "Language",
-    "pt-BR": "Portuguese",
-    "en-US": "English"
   },
   "popup": {
     "searchPlaceholder": "Search mods...",
@@ -142,10 +106,8 @@
     "storageCalculating": "calculating...",
     "darkMode": "Dark Mode",
     "lightMode": "Light Mode",
-    "darkModeDescription": "Switch the popup between light and dark appearance.",
     "patchNotes": "Patch Notes",
     "viewPatchNotes": "View Patch Notes",
-    "patchNotesDescription": "View the latest changes and updates to the mod loader.",
     "errorLog": "Error Log",
     "errorLogDescription": "Loader and mod errors, always recorded with full detail (stack traces included) regardless of the log level.",
     "copyErrorLog": "Copy",
@@ -160,27 +122,9 @@
     "deleteMod": "Delete mod",
     "patchNotesTitle": "📋 Patch Notes",
     "closePatchNotes": "Close patch notes",
-    "patchNoteVersion": "Version {version}",
-    "securityWarning": "Security Warning",
     "addButton": "Add",
-    "buttons": {
-      "add": "Add",
-      "delete": "Delete",
-      "close": "Close",
-      "save": "Save",
-      "cancel": "Cancel",
-      "confirm": "Confirm",
-      "no": "No"
-    },
     "messages": {
-      "deleteConfirm": "Are you sure you want to delete \"{name}\"?",
-      "failedToSaveScript": "Failed to save script.",
-      "resetLocalModsConfirm": "Are you sure you want to reset local mods? This will remove all official and super mods from storage and reload from disk. User-generated mods will not be affected.",
-      "localModsReset": "Local mods reset!",
-      "failedToResetLocalMods": "Failed to reset local mods.",
-      "resetAllConfirm": "Are you sure you want to reset the entire mod loader? This will remove ALL settings, mods, and data.",
-      "allDataReset": "All mod loader data reset!",
-      "failedToResetAll": "Failed to reset all data."
+      "failedToSaveScript": "Failed to save script."
     },
     "modDescriptions": {
       "Bestiary Automator": "Automates stamina, rewards, Day Care, and other routine gameplay.",

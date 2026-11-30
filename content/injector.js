@@ -557,6 +557,13 @@ clientScript.onload = function() {
   
   // Inject again to ensure URLs are available
   injectExtensionURLs();
+
+  // Sandbox utils (window.mapNamesToIds and friends) observe document.body, so wait for the DOM.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => injectScript('content/ba-sandbox-utils.mjs'), { once: true });
+  } else {
+    injectScript('content/ba-sandbox-utils.mjs');
+  }
   
   // Check if API is ready immediately, otherwise wait briefly
   const checkAPIReady = () => {
@@ -604,6 +611,11 @@ clientScript.onload = function() {
     };
     
     function injectLocalMods() {
+      // local-mods.js reads window.BestiaryModRegistry, so the registry loads first
+      injectScript('content/mod-registry.js').onload = injectLocalModsScript;
+    }
+
+    function injectLocalModsScript() {
       // Then inject local-mods.js to set up local mods
       const localModsScript = injectScript('content/local-mods.js');
       localModsScript.onload = function() {
@@ -674,6 +686,25 @@ pageLoggerScript.onerror = function(error) {
 
 console.log('Bestiary Arena Mod Loader - Injection sequence initiated');
 
+// What a script on the game page may ask the extension to do: only what the loader and the bundled mods send.
+// Anything else is refused, so a page script cannot register, enable or remove remote scripts. Add an action
+// here when a bundled mod needs a new one (tools/check-mod-lists.mjs checks the two stay in step).
+const PAGE_ACTIONS = new Set([
+  'fetchRunsRepoFile',
+  'getActiveScripts',
+  'getLocalModConfig',
+  'getLocalMods',
+  'getLocale',
+  'getManualMods',
+  'getModContent',
+  'getModCounts',
+  'getVersion',
+  'injectContentScript',
+  'registerLocalMods',
+  'setTabMuted',
+  'updateScriptConfig'
+]);
+
 window.addEventListener('message', function(event) {
   if (event.source !== window) return;
   
@@ -687,6 +718,16 @@ window.addEventListener('message', function(event) {
   if (message.action) {
     // Response-only messages from the page; not extension API requests
     if (message.action === 'gameLocalStorageResponse') {
+      return;
+    }
+
+    if (!PAGE_ACTIONS.has(message.action)) {
+      console.warn('[Injector] Refused a request from the page:', message.action);
+      window.postMessage({
+        from: 'BESTIARY_EXTENSION',
+        id: event.data.id,
+        response: { success: false, error: 'Not available to page scripts: ' + message.action }
+      }, '*');
       return;
     }
 
@@ -733,12 +774,15 @@ window.addEventListener('message', function(event) {
           return;
         }
 
+        // Without stored states, stay silent: local-mods.js then runs its init fallback.
+        if (!response?.success) return;
+
         // local-mods.js listens for message.action, not id/response pairs
         window.postMessage({
           from: 'BESTIARY_EXTENSION',
           message: {
             action: 'registerLocalMods',
-            mods: response?.mods || []
+            mods: response.mods
           }
         }, '*');
       });

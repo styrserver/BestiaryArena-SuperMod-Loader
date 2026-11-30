@@ -1301,30 +1301,6 @@
     }
   }
 
-  function updateForgeProgressBar(completedSteps, totalSteps) {
-    try {
-      const progressFill = document.getElementById('auto-upgrade-progress-fill');
-      const progressText = document.getElementById('auto-upgrade-progress-text');
-      
-      if (progressFill && progressText) {
-        const progress = totalSteps > 0 ? Math.min(100, (completedSteps / totalSteps) * 100) : 0;
-        
-        progressFill.style.width = `${progress}%`;
-        progressText.textContent = `${Math.round(progress)}%`;
-        
-        if (progress >= 100) {
-          progressFill.style.background = 'linear-gradient(90deg, #4CAF50, #45a049)';
-        } else if (progress > 50) {
-          progressFill.style.background = 'linear-gradient(90deg, #FF9800, #F57C00)';
-        } else {
-          progressFill.style.background = 'linear-gradient(90deg, #2196F3, #1976D2)';
-        }
-      }
-    } catch (error) {
-      handleError(error, 'updateForgeProgressBar', false);
-    }
-  }
-
   function addEquipmentToLocalInventory(equipment) {
     try {
       if (!globalThis.state?.player) return;
@@ -1724,148 +1700,12 @@
     }
   }
   
-  function processEquipmentWithProgress(equipmentToProcess, currentIndex) {
-    if (!forgeState.isDisenchanting || currentIndex >= equipmentToProcess.length) {
-      forgeState.isDisenchantingInProgress = false;
-      
-      if (currentIndex >= equipmentToProcess.length && forgeState.isDisenchanting) {
-        const totalDustGained = equipmentToProcess.reduce((total, equipment) => {
-          return total + getDisenchantDust(equipment);
-        }, 0);
-        showDisenchantCompletionInColumn(totalDustGained);
-        
-        const disenchantBtn = getDisenchantButton();
-        if (disenchantBtn) {
-          updateDisenchantButtonState(disenchantBtn, 'normal');
-        }
-        
-        forgeState.isDisenchanting = false;
-        forgeState.isDisenchantingInProgress = false;
-      }
-      return;
-    }
-    
-    const equipment = equipmentToProcess[currentIndex];
-    let progressStep = 0;
-    const totalSteps = 10;
-    
-    updateDisenchantProgress(0, totalSteps, currentIndex + 1, equipmentToProcess.length, (currentIndex + 1) * 10);
-    
-    const progressInterval = setInterval(() => {
-      if (!forgeState.isDisenchanting) {
-        clearInterval(progressInterval);
-        forgeState.isDisenchantingInProgress = false;
-        return;
-      }
-      
-      progressStep++;
-      updateDisenchantProgress(progressStep, totalSteps, currentIndex + 1, equipmentToProcess.length, (currentIndex + 1) * 10);
-      
-      if (progressStep >= totalSteps) {
-        clearInterval(progressInterval);
-        
-        executeSingleDisenchant(equipment, () => {
-          processEquipmentWithProgress(equipmentToProcess, currentIndex + 1);
-        });
-      }
-    }, 50);
-  }
   
-  function executeSingleDisenchant(equipment, onComplete) {
-    try {
-      disenchantEquipment(equipment.id)
-        .then(result => {
-          if (!forgeState.isDisenchanting) {
-            onComplete();
-            return;
-          }
-          
-          if (result.success) {
-                       equipment.element.remove();
-           removeEquipmentFromArsenal(equipment.id);
-           removeEquipmentFromLocalInventory(equipment.id);
-            const dustGained = getDisenchantDust(equipment);
-            updateLocalInventoryGoldDust(0, dustGained);
-            updateDustDisplayWithAnimation(dustGained);
-          } else if (result.status === 404) {
-            equipment.element.remove();
-            removeEquipmentFromArsenal(equipment.id);
-            removeEquipmentFromLocalInventory(equipment.id);
-          } else if (result.status === 429) {
-            const retryCount = forgeState.rateLimitedEquipmentRetryCount.get(equipment.id) || 0;
-            if (retryCount < 3) {
-              forgeState.rateLimitedEquipment.add(equipment.id);
-              forgeState.rateLimitedEquipmentRetryCount.set(equipment.id, retryCount + 1);
-            } else {
-              equipment.element.remove();
-            }
-                     } else {
-           }
-          
-          const progressFill = document.getElementById('disenchant-progress-fill');
-          const progressText = document.getElementById('disenchant-progress-text');
-          if (progressFill) {
-            progressFill.style.width = '0%';
-            progressFill.style.background = 'linear-gradient(90deg, #2196F3, #1976D2)';
-          }
-          if (progressText) {
-            progressText.textContent = '0%';
-          }
-          
-          setTimeout(() => {
-            onComplete();
-          }, 200);
-        })
-                 .catch(error => {
-           console.error(`[Better Forge] Error disenchanting equipment ${equipment.id}:`, error);
-           onComplete();
-         });
-      
-    } catch (error) {
-      handleError(error, 'executeSingleDisenchant', false);
-      onComplete();
-    }
-  }
   
 
   
 
   
-  function updateDisenchantProgress(progressStep, totalSteps, itemsCompleted, totalItems, dustGained = 0) {
-    try {
-      const progressFill = document.getElementById('disenchant-progress-fill');
-      const progressText = document.getElementById('disenchant-progress-text');
-      const statusText = document.getElementById('disenchant-status');
-      
-      if (progressFill && progressText && statusText) {
-        const progress = totalSteps > 0 ? Math.min(100, (progressStep / totalSteps) * 100) : 0;
-        progressFill.style.width = `${progress}%`;
-        
-        progressText.textContent = `${Math.round(progress)}%`;
-        
-        let statusMessage;
-        if (itemsCompleted === 0) {
-          statusMessage = t('mods.betterForge.preparingDisenchant');
-        } else if (itemsCompleted < totalItems) {
-          statusMessage = t('mods.betterForge.disenchantingProgress').replace('{done}', itemsCompleted).replace('{total}', totalItems);
-        } else {
-          statusMessage = t('mods.betterForge.disenchantingProgress').replace('{done}', itemsCompleted).replace('{total}', totalItems);
-        }
-        
-        statusText.textContent = statusMessage;
-        
-        if (progress >= 100) {
-          progressFill.style.background = 'linear-gradient(90deg, #4CAF50, #45a049)';
-        } else if (progress > 50) {
-          progressFill.style.background = 'linear-gradient(90deg, #FF9800, #F57C00)';
-        } else {
-          progressFill.style.background = 'linear-gradient(90deg, #2196F3, #1976D2)';
-        }
-      }
-    } catch (error) {
-      handleError(error, 'updateDisenchantProgress', false);
-    }
-  }
   
   // ============================================================================
   // 5. API AND NETWORK FUNCTIONS
@@ -2355,21 +2195,6 @@
     }
   }
   
-  function restoreEquipmentToArsenalById(equipmentId) {
-    try {
-      const modalGrid = getBetterForgeModalArsenalGrid();
-      if (!modalGrid) return;
-      const arsenalButtons = modalGrid.querySelectorAll('button[data-equipment-id]');
-      for (const btn of arsenalButtons) {
-        if (btn.getAttribute('data-equipment-id') === equipmentId) {
-          btn.style.display = 'flex';
-          break;
-        }
-      }
-    } catch (error) {
-      handleError(error, 'restoreEquipmentToArsenalById', false);
-    }
-  }
   
   async function retryFailedDisenchants() {
     if (forgeState.rateLimitedEquipment.size === 0) return;

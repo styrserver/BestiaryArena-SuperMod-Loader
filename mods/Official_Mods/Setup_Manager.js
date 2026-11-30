@@ -1060,25 +1060,6 @@ function addSetupManagerFooterBackButton(modalRef, onClick) {
   }
 }
 
-function applySetupManagerEquipmentPortraitSize(element, sizePx = SETUP_MANAGER_EQUIPMENT_PORTRAIT_SIZE) {
-  if (!element) return element;
-
-  const size = `${sizePx}px`;
-  const portrait = element.classList?.contains('equipment-portrait')
-    ? element
-    : element.querySelector('.equipment-portrait');
-  const target = portrait || element;
-
-  target.style.width = size;
-  target.style.height = size;
-  target.style.maxWidth = size;
-  target.style.maxHeight = size;
-  target.style.flexShrink = '0';
-
-  normalizeSetupManagerEquipmentStatIcon(target);
-  return target;
-}
-
 function normalizeSetupManagerEquipmentStatIcon(portrait) {
   if (!portrait?.querySelector) {
     return;
@@ -1116,32 +1097,10 @@ function normalizeSetupManagerEquipmentStatIcon(portrait) {
   });
 }
 
-function extractSetupManagerEquipmentPortrait(itemPortrait) {
-  if (!itemPortrait) return null;
-
-  let portrait = itemPortrait;
-  if (itemPortrait.tagName === 'BUTTON') {
-    portrait = itemPortrait.querySelector('.equipment-portrait')
-      || Array.from(itemPortrait.children).find((child) => child.tagName === 'DIV');
-    if (!portrait) return null;
-    portrait = portrait.cloneNode(true);
-  }
-
-  portrait.classList.add('frame-pressed-1', 'pointer-events-none');
-  return applySetupManagerEquipmentPortraitSize(portrait);
-}
-
 function clampSetupEquipTier(value) {
   const parsed = parseInt(value, 10);
   if (!Number.isFinite(parsed)) return 1;
   return Math.min(5, Math.max(1, parsed));
-}
-
-function hasSetupManagerUIComponents() {
-  return !!(
-    window.BestiaryUIComponents?.createMonsterPortrait
-    && window.BestiaryUIComponents?.createItemPortrait
-  );
 }
 
 function getSetupManagerStatIconSrc(stat) {
@@ -1153,7 +1112,7 @@ function getSetupManagerStatIconSrc(stat) {
   return '/assets/icons/attackdamage.png';
 }
 
-function createSetupManagerEquipmentPortraitFallback(spriteId, stat, tier) {
+function createSetupItemPortrait({ itemId: spriteId, stat, tier }) {
   if (!spriteId) {
     return null;
   }
@@ -1190,19 +1149,6 @@ function createSetupManagerEquipmentPortraitFallback(spriteId, stat, tier) {
 
   normalizeSetupManagerEquipmentStatIcon(portrait);
   return portrait;
-}
-
-function createSetupItemPortrait(options) {
-  if (hasSetupManagerUIComponents()) {
-    try {
-      const itemPortrait = window.BestiaryUIComponents.createItemPortrait(options);
-      return extractSetupManagerEquipmentPortrait(itemPortrait);
-    } catch (error) {
-      // Fall through to silent fallback.
-    }
-  }
-
-  return createSetupManagerEquipmentPortraitFallback(options.itemId, options.stat, options.tier);
 }
 
 function toSetupPortraitMonster(monsterInfo) {
@@ -1335,34 +1281,6 @@ function applySetupMonsterPortraitBorder(slot, monster, level) {
 
 function createSetupMonsterPortraitSlot({ monsterId, level, monster, size = SETUP_MANAGER_EQUIPMENT_PORTRAIT_SIZE, hideLevel = false }) {
   const parsedLevel = Number(level) || 1;
-  const portraitMonster = toSetupPortraitMonster(monster);
-
-  if (window.BestiaryUIComponents?.createMonsterPortrait) {
-    try {
-      const root = window.BestiaryUIComponents.createMonsterPortrait({
-        monsterId,
-        level: parsedLevel,
-        tier: calculateTierFromStats(portraitMonster)
-      });
-      const slot = root.querySelector('.container-slot');
-      if (slot) {
-        slot.remove();
-        slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden shrink-0';
-        slot.style.width = `${size}px`;
-        slot.style.height = `${size}px`;
-
-        const img = slot.querySelector('img[alt="creature"]');
-        if (img) {
-          img.width = size;
-          img.height = size;
-        }
-
-        return finalizeSetupMonsterPortraitSlot(slot, monster, parsedLevel, { hideLevel });
-      }
-    } catch (error) {
-      // Fall through to silent fallback.
-    }
-  }
 
   const slot = document.createElement('div');
   slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden shrink-0';

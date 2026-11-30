@@ -3254,8 +3254,7 @@ function applyEditorAddedSpritePlacement(spriteEl, configEntry = null) {
   ['top', 'left', 'inset', 'margin-top', 'margin-left', 'transform'].forEach((prop) => {
     spriteEl.style.removeProperty(prop);
   });
-  const config = configEntry || compactSpriteConfig(extractSpriteConfig(sprite));
-  applySpritePlacementToElement(spriteEl, config);
+  applySpritePlacementToElement(spriteEl, configEntry);
 }
 
 function reapplyAllAddedSpritePlacements() {
@@ -13451,16 +13450,6 @@ function syncMapEditorVillainKeyPrefixes() {
 function syncMapEditorAllyKeyPrefixes() {
   if (!mapEditorTestBattle?.config) return;
   mapEditorTestBattle.allyKeyPrefixes = buildEntityKeyPrefixes(mapEditorTestBattle.config.allies, 'ally');
-}
-
-function isUserPlacedEditorVillain(tileIndex, villainConfig = null) {
-  const placed = villainConfig ?? editorPlacedVillains.get(tileIndex);
-  if (!placed) return false;
-  const originalActor = getOriginalActorOnTile(tileIndex);
-  if (!originalActor) return true;
-  const nativeConfig = buildMapEditorVillainConfig(tileIndex, originalActor.id, originalActor);
-  if (!nativeConfig) return true;
-  return !actorConfigsEqual(nativeConfig, placed);
 }
 
 function compactBoardConfigEntries(boardConfig) {

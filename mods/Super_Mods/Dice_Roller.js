@@ -386,16 +386,6 @@
     }, duration);
   };
 
-  // Safe API call wrapper
-  const safeApiCall = async (apiFunction, errorMessage = 'API call failed') => {
-    try {
-      return await apiFunction();
-    } catch (error) {
-      console.error(`[Dice Roller] ${errorMessage}:`, error);
-      throw new Error(`${errorMessage}: ${error.message}`);
-    }
-  };
-
   // Memoized level calculation for performance
   const getLevelFromExp = MemoizationUtils.memoize((exp) => {
     return safeExecute(() => {
@@ -2038,14 +2028,15 @@
       
       // Add click handler for lock/unlock functionality
       lockStatusDiv.addEventListener('click', async () => {
+        // Read outside the try so the catch block can restore them
+        const originalIcon = lockIcon.textContent;
+        const originalText = lockText.textContent;
         try {
           // Prevent multiple clicks
           lockStatusDiv.style.pointerEvents = 'none';
           lockStatusDiv.style.opacity = '0.7';
           
           // Show loading state
-          const originalIcon = lockIcon.textContent;
-          const originalText = lockText.textContent;
           lockIcon.textContent = '⏳';
           lockText.textContent = t('mods.diceRoller.updating');
           lockText.style.color = '#ffaa00';

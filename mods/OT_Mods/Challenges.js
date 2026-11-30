@@ -657,21 +657,6 @@ function setMatchedState(state, opponent, matchId, matchCreatedAt) {
   state.matchCreatedAt = (matchCreatedAt != null && typeof matchCreatedAt === 'number') ? matchCreatedAt : null;
 }
 
-/** Close modal, clear multiplayer state, remove toast, then navigate to room. Called when both players accepted. */
-function navigateToRoomAndFinishMultiplayerMatch(roomId, roomName) {
-  clearMultiplayerStateFields(challengesMultiplayerPersisted);
-  removeChallengesPersistentToast();
-  closeChallengesModalIfOpen();
-  var state = getState();
-  if (state && state.board && typeof state.board.send === 'function') {
-    showChallengesToast(challengesText('mods.challenges.toast.goingToMap').replace('{name}', roomName || roomId), { duration: CHALLENGE_TOAST_DURATION });
-    console.log('[Challenges MP] navigateToRoomAndFinishMultiplayerMatch', roomId);
-    state.board.send({ type: 'selectRoomById', roomId: roomId });
-  } else {
-    showChallengeToastNotification(challengesText('mods.challenges.toast.navigateFailed'), undefined, 'error');
-  }
-}
-
 var CHALLENGE_MP_ROLL_DELAY_MS = 5000;
 /** Both clients start the reel at chosenAt + this delay so opponent has time to poll Firebase. */
 var CHALLENGE_MP_ROLL_SYNC_DELAY_MS = 2500;
@@ -1627,43 +1612,6 @@ if (typeof window !== 'undefined') {
   window.__challengesOpenMultiplayerAndJoin = openChallengesModalMultiplayerAndJoinQueue;
 }
 startMultiplayerQueueWatchInterval();
-
-/**
- * Build $replay(...) string from current board.
- * Uses serverResults.seed when available (normal mode); in sandbox mode serverResults is often
- * never set, so we use the serialized board with a fallback seed so the link still saves.
- */
-function getChallengeReplayString() {
-  try {
-    var state = getState();
-    if (!state || !state.board) return '';
-    var ctx = state.board.getSnapshot && state.board.getSnapshot();
-    if (!ctx || !ctx.context) return '';
-    var serverResults = ctx.context.serverResults;
-    var seed = serverResults && typeof serverResults.seed !== 'undefined' ? serverResults.seed : null;
-    var boardJson = null;
-    if (typeof window.$serializeBoard === 'function') {
-      try { boardJson = JSON.parse(window.$serializeBoard()); } catch (e) {}
-    }
-    if (!boardJson && window.BestiaryModAPI && window.BestiaryModAPI.utility && typeof window.BestiaryModAPI.utility.serializeBoard === 'function') {
-      try { boardJson = JSON.parse(window.BestiaryModAPI.utility.serializeBoard()); } catch (e) {}
-    }
-    if (!boardJson || !boardJson.board) return '';
-    if (seed == null) {
-      seed = 0;
-    }
-    var replayData = {};
-    if (boardJson.region) replayData.region = boardJson.region;
-    replayData.map = boardJson.map || '';
-    replayData.floor = boardJson.floor !== undefined && boardJson.floor !== null ? boardJson.floor : 0;
-    replayData.board = boardJson.board;
-    replayData.seed = seed;
-    return '$replay(' + JSON.stringify(replayData) + ')';
-  } catch (e) {
-    console.warn('[Challenges Mod] getChallengeReplayString:', e);
-    return '';
-  }
-}
 
 /**
  * Save a challenge run: if it makes global top 10, update Firebase; otherwise save locally only.
@@ -2972,18 +2920,6 @@ function openChallengesModal(initialTabIndex) {
     return rolledCreatureSpecs;
   }
 
-  function rollMapHandler() {
-    console.log('[Challenges Mod] rollMapHandler() called');
-    try {
-      computeMapRoll();
-      setMapResultToRolled(rolledRoomId, rolledRoomName);
-      console.log('[Challenges Mod] rollMap: rolled', rolledRoomName, '(' + rolledRoomId + ')');
-    } catch (e) {
-      console.error('[Challenges Mod] rollMapHandler error:', e);
-      setMapResultText(challengesText('mods.challenges.errorPrefix').replace('{error}', e && e.message ? e.message : challengesText('mods.challenges.rollFailed')));
-    }
-  }
-
   // Col2: Roll creature count (1 to CHALLENGE_MAX_VILLAINS) + creatures
   const middleCol = document.createElement('div');
   Object.assign(middleCol.style, {
@@ -3533,18 +3469,6 @@ function openChallengesModal(initialTabIndex) {
     return runCreatureSlots(0);
   }
 
-  function finalizeRollSummary(specs, gameIds, equips, summaryCreatures, summaryDifficulty, summaryExpected) {
-    summaryCreatures.textContent = t('mods.challenges.creaturesLabel') + ' ' + specs.length;
-    var diff = computeChallengeDifficulty(specs);
-    var mult = getDifficultyMultiplier(diff.difficulty);
-    var enemyCount = specs.length;
-    summaryDifficulty.textContent = mult.toFixed(2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
-    summaryDifficulty.style.color = getDifficultyColor(mult) || '';
-    if (summaryExpected) {
-      summaryExpected.textContent = '~' + computeChallengeExpectedScore(diff.difficulty, 'A', 500, gameIds, equips, specs);
-    }
-  }
-
   function finalizeVillainRollSummary(specs, summaryCreatures, summaryDifficulty) {
     summaryCreatures.textContent = t('mods.challenges.creaturesLabel') + ' ' + specs.length;
     var diff = computeChallengeDifficulty(specs);
@@ -3690,40 +3614,6 @@ function openChallengesModal(initialTabIndex) {
         resolve();
       }, durationMs);
     });
-  }
-
-  function rollCreaturesHandler() {
-    console.log('[Challenges Mod] rollCreaturesHandler() called');
-    try {
-      computeCreaturesRoll();
-      creaturesListEl.innerHTML = '';
-      rolledCreatureSpecs.forEach(function(spec) {
-        creaturesListEl.appendChild(buildCreatureCard(spec));
-      });
-      var names = rolledCreatureSpecs.map(function(s) { return getCreatureName(s.gameId); });
-      summaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' ' + rolledCreatureSpecs.length;
-      var diff = computeChallengeDifficulty(rolledCreatureSpecs);
-      var mult = getDifficultyMultiplier(diff.difficulty);
-      var enemyCount = rolledCreatureSpecs.length;
-      summaryDifficultyValueSpan.textContent = mult.toFixed(2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
-      summaryDifficultyValueSpan.style.color = getDifficultyColor(mult) || '';
-      summaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
-      runPlayerArsenalRollSequence(playerArsenalContainer, rolledCreatureSpecs).then(function() {
-        finalizeRollSummary(
-          rolledCreatureSpecs,
-          rolledAllyGameIds,
-          rolledAllyEquips,
-          summaryCreaturesEl,
-          summaryDifficultyValueSpan,
-          summaryExpectedScoreValueSpan
-        );
-      });
-      console.log('[Challenges Mod] rollCreatures: rolled', rolledCreatureSpecs.length, names.join(', '), 'difficulty', diff.difficulty, 'allies', diff.alliesAllowed);
-    } catch (e) {
-      console.error('[Challenges Mod] rollCreaturesHandler error:', e);
-      creaturesListEl.innerHTML = '';
-      creaturesListEl.textContent = challengesText('mods.challenges.errorPrefix').replace('{error}', e && e.message ? e.message : challengesText('mods.challenges.rollFailed'));
-    }
   }
 
   function getChallengesRollButton() {
@@ -4617,44 +4507,6 @@ function getWalkableTileIndicesForRoom(roomId) {
     console.warn('[Challenges Mod] getWalkableTileIndicesForRoom:', e);
     return null;
   }
-}
-
-// Room IDs per mod_development_guide + database/maps-database.js (state.utils.ROOMS, fallback mapsDatabase)
-function getAllRoomIds() {
-  try {
-    const state = getState();
-    const utils = state?.utils;
-    if (utils && utils.ROOMS && Array.isArray(utils.ROOMS)) {
-      return utils.ROOMS.map(function(r) { return r.id; }).filter(Boolean);
-    }
-    if (utils && utils.ROOM_NAME && typeof utils.ROOM_NAME === 'object') {
-      return Object.keys(utils.ROOM_NAME);
-    }
-    if (utils && utils.ROOM_ID && typeof utils.ROOM_ID === 'object') {
-      return Object.keys(utils.ROOM_ID);
-    }
-    if (utils && utils.REGIONS && Array.isArray(utils.REGIONS)) {
-      const ids = [];
-      utils.REGIONS.forEach(function(region) {
-        if (region.rooms && Array.isArray(region.rooms)) {
-          region.rooms.forEach(function(room) {
-            if (room.id) ids.push(room.id);
-          });
-        }
-      });
-      if (ids.length) return ids;
-    }
-    var mapsDb = (typeof window !== 'undefined' && window.mapsDatabase) ? window.mapsDatabase : null;
-    if (mapsDb && typeof mapsDb.getAllMaps === 'function') {
-      var maps = mapsDb.getAllMaps();
-      if (Array.isArray(maps) && maps.length) {
-        return maps.map(function(m) { return m.id; }).filter(Boolean);
-      }
-    }
-  } catch (e) {
-    console.warn('[Challenges Mod] getAllRoomIds error:', e);
-  }
-  return [];
 }
 
 // Creature gameIds per mod_development_guide + database/creature-database.js (state.utils.getMonster, fallback creatureDatabase)

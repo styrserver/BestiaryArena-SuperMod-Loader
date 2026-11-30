@@ -7061,7 +7061,7 @@ function isGazerMonsterForHide(monster) {
 
 async function hideNonShinyAndNonAwakenedMonsters(onProgress = null) {
   const monsters = globalThis.state?.player?.getSnapshot?.()?.context?.monsters;
-  if (!Array.isArray(monsters)) {
+  if (!Array.isArray(monsters) || window.ModCoordination?.isModActive('Battle Helper')) {
     throw new Error('Player monsters not available');
   }
 
@@ -9029,8 +9029,6 @@ async function exportConfiguration(modal) {
           'manualMods',
           'localModsConfig', 
           'locale',
-          'utility_script_cache',
-          'utility_script_timestamp',
           'ba_local_runs'
         ], result => {
           resolve(result || {});
@@ -9044,10 +9042,6 @@ async function exportConfiguration(modal) {
     const manualModsData = storageData.manualMods || [];
     const localModsConfigData = storageData.localModsConfig || {};
     const localeData = storageData.locale || 'en-US';
-    const utilityScriptCacheData = {
-      cache: storageData.utility_script_cache || null,
-      timestamp: storageData.utility_script_timestamp || null
-    };
      
     // Get run data if checkbox is checked
     let runData = null;
@@ -9144,8 +9138,6 @@ async function exportConfiguration(modal) {
       manualMods: manualModsData || [],
       localModsConfig: localModsConfigData || {},
       locale: localeData || 'en-US',
-      utilityScriptCache: utilityScriptCacheData.cache || null,
-      utilityScriptTimestamp: utilityScriptCacheData.timestamp || null,
       runData: runData,
       scriptCaches: scriptCaches,
       modLocalStorage: modLocalStorage,
@@ -9155,7 +9147,6 @@ async function exportConfiguration(modal) {
         totalActiveScripts: (activeScripts || []).length,
         totalLocalMods: (localModsData || []).length,
         totalManualMods: (manualModsData || []).length,
-        hasUtilityCache: !!utilityScriptCacheData.cache,
         hasRunData: !!runData,
         hasScriptCaches: Object.keys(scriptCaches).length > 0,
         hasModLocalStorage: Object.keys(modLocalStorage).length > 0,
@@ -9396,10 +9387,6 @@ async function importConfiguration(modal) {
             // Add optional settings if they exist
             if (importData.locale) {
               basicSettings.locale = importData.locale;
-            }
-            if (importData.utilityScriptCache && importData.utilityScriptTimestamp) {
-              basicSettings['utility_script_cache'] = importData.utilityScriptCache;
-              basicSettings['utility_script_timestamp'] = importData.utilityScriptTimestamp;
             }
             
             await new Promise(resolve => {
@@ -10942,19 +10929,6 @@ function showSettingsModal() {
               <button type="button" id="best-runs-cleanup-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto; color: #ffb4b4;">Clean up &amp; migrate all best runs</button>
             </div>
             <div id="best-runs-admin-status" style="font-size: 12px; color: #7f8fa4; min-height: 18px;"></div>
-          </div>
-          <div id="wiki-exports-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
-            <h4 style="margin: 0 0 10px 0; color: #ffaa00; font-size: 14px;">Wiki exports</h4>
-            <p style="margin: 0 0 12px 0; font-size: 11px; color: #888;">Downloads a file from live game data to paste into the matching wiki.gg Module or page — nothing is uploaded automatically.</p>
-            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
-              <button type="button" id="wiki-export-equipment-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto;">Download Equipment wiki Lua</button>
-              <button type="button" id="wiki-export-creatures-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto;">Download Creatures wiki Lua</button>
-              <button type="button" id="wiki-export-maps-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto;">Download Maps wiki Lua</button>
-              <button type="button" id="wiki-export-regions-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto;">Download Regions wiki Lua</button>
-              <button type="button" id="wiki-export-map-pages-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto;">Download all Map page bodies</button>
-              <button type="button" id="wiki-export-region-pages-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto;">Download all Region page bodies</button>
-            </div>
-            <div id="wiki-exports-status" style="font-size: 12px; color: #7f8fa4; min-height: 18px;"></div>
           </div>
         `;
         rightColumn.appendChild(advancedContent);
@@ -12712,35 +12686,6 @@ function showSettingsModal() {
           }
         });
       }
-
-      const wikiExportsStatus = content.querySelector('#wiki-exports-status');
-      const wikiExportButtons = [
-        ['#wiki-export-equipment-btn', () => window.dumpEquipmentWikiLua?.(), 'Equipment wiki Lua'],
-        ['#wiki-export-creatures-btn', () => window.dumpCreatureWikiLua?.(), 'Creature wiki Lua'],
-        ['#wiki-export-maps-btn', () => window.dumpMapsWikiLua?.(), 'Maps wiki Lua'],
-        ['#wiki-export-regions-btn', () => window.dumpRegionsWikiLua?.(), 'Regions wiki Lua'],
-        ['#wiki-export-map-pages-btn', () => window.dumpAllMapPageBodies?.(), 'Map page bodies'],
-        ['#wiki-export-region-pages-btn', () => window.dumpAllRegionPageBodies?.(), 'Region page bodies']
-      ];
-      wikiExportButtons.forEach(([selector, runExport, label]) => {
-        const btn = content.querySelector(selector);
-        if (!btn) return;
-        applyAdvancedActionButtonStyle(btn, { variant: 'blue' });
-        btn.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          try {
-            const result = runExport();
-            if (wikiExportsStatus) {
-              wikiExportsStatus.textContent = result
-                ? `Downloaded ${label}.`
-                : `${label} export function not available — is that database script enabled?`;
-            }
-          } catch (err) {
-            if (wikiExportsStatus) wikiExportsStatus.textContent = `Export error: ${err.message}`;
-          }
-        });
-      });
 
       const playercountCheckbox = content.querySelector('#playercount-toggle');
       if (playercountCheckbox) {
@@ -15005,11 +14950,7 @@ function createEquipmentIconForTooltip(equipment) {
     tier: equipment.tier || 1,
     onClick: () => {}
   };
-  // Prefer BestiaryUIComponents directly (like Better_Analytics / Hero_Editor):
-  // api.ui.components.createItemPortrait logs "UI Components not loaded" on every
-  // call, which on a per-hover path floods the console.
-  const factory = window.BestiaryUIComponents?.createItemPortrait
-    || api?.ui?.components?.createItemPortrait;
+  const factory = api?.ui?.components?.createItemPortrait;
   if (typeof factory !== 'function') return null;
   try {
     return factory(options);
@@ -22673,11 +22614,10 @@ async function runAdminToolRunReminder() {
   });
 }
 
-// Hand-written name lists in database/* (event creatures, boosted-map equipment, expansion maps...)
+// Hand-written name lists in database/* (event creatures, boosted-map equipment...)
 // must still name things the game has. Compared with the live registries, the same ones the databases
 // scan (state.utils.getMonster / getEquipment / ROOM_NAME), so nothing is downloaded. The comparison
-// is mapsDatabase.diffHardcodedNames, shared with tools/check-database-names.mjs; that tool also
-// covers the Lua-export lists, which are not exposed in the page.
+// is mapsDatabase.diffHardcodedNames, shared with tools/check-database-names.mjs.
 const NAME_LIST_CHECK_STORAGE_KEY = 'ba-name-list-check-last';
 const NAME_LIST_CHECK_REPORTED_KEY = 'ba-name-list-check-reported';
 
@@ -22685,7 +22625,6 @@ const NAME_LIST_CHECK_REPORTED_KEY = 'ba-name-list-check-reported';
 function collectHardcodedNameLists() {
   const creatureDb = window.creatureDatabase;
   const equipmentDb = window.equipmentDatabase;
-  const mapsDb = window.mapsDatabase;
   const lists = [];
   const add = (source, list, kind, names) => { if (Array.isArray(names) && names.length) lists.push({ source, list, kind, names }); };
   // CYCLOPEDIA_HIDDEN_CREATURES is left to tools/check-database-names.mjs: it hides summons such as
@@ -22701,8 +22640,6 @@ function collectHardcodedNameLists() {
   const boosted = Object.entries(equipmentDb?.HARDCODED_BOOSTED_MAP || {});
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP', 'equipment', boosted.map(([item]) => item));
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP maps', 'map', boosted.flatMap(([, maps]) => String(maps).split(/,\s*/).filter(Boolean)));
-  add('maps-database.js', 'MAP_EXPANSIONS', 'map',
-    Object.values(mapsDb?.MAP_EXPANSIONS || {}).flatMap((expansion) => expansion?.mapNames || []));
   return lists;
 }
 
@@ -22858,8 +22795,6 @@ exports = {
       cancelAdminRoomScriptCheck();
       stopModRateSampling();
       if (window.BestiaryRunsSite === runsSiteApi) delete window.BestiaryRunsSite;
-      clearTimeout(runsSiteSaveTimer);
-      runsSiteSaveTimer = null;
       cleanupBetterUI();
       try { if (window.__baRestorePreimportBackup === restorePreimportBackup) delete window.__baRestorePreimportBackup; } catch (_) {}
       return true;

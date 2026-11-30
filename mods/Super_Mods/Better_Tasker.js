@@ -1,4 +1,16 @@
 // Better Tasker - A mod for Bestiary Arena
+// Shared with the other automation mods (content/ba-shared.js)
+const {
+  attachSettingsListRowHover,
+  shouldPreferGameStateStamina,
+  createStyledInput,
+  createStyledButton,
+  createCustomStyledButton,
+  hasSavedSetup,
+  isDocumentHidden,
+  isElementVisible
+} = window.BAAutomation;
+
 console.log('[Better Tasker] initializing...');
 
 // ============================================================================
@@ -126,53 +138,12 @@ function withControl(manager, modName, callback, errorContext = 'operation') {
     }
 }
 
-// Create a styled button with consistent styling
-function createStyledButton(id, text, color, onClick) {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = text;
-    button.className = `focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-${color} active:frame-pressed-1-${color} surface-${color} gap-1 px-1 py-0.5 pixel-font-16 flex-1 text-whiteHighlight`;
-    button.style.cssText = `
-        padding: 2px 6px;
-        height: 20px;
-    `;
-    button.addEventListener('click', onClick);
-    return button;
-}
-
-// Create a styled button with custom styling
-function createCustomStyledButton(id, text, className, style, onClick) {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = text;
-    button.className = className;
-    button.style.cssText = style;
-    button.addEventListener('click', onClick);
-    return button;
-}
-
 // Create a styled container div
 function createStyledContainer(className, style) {
     const container = document.createElement('div');
     if (className) container.className = className;
     if (style) container.style.cssText = style;
     return container;
-}
-
-// Create a styled input element
-function createStyledInput(type, id, value, style, attributes = {}) {
-    const input = document.createElement('input');
-    input.type = type;
-    input.id = id;
-    if (value !== undefined) input.value = value;
-    if (style) input.style.cssText = style;
-    
-    // Apply additional attributes
-    Object.entries(attributes).forEach(([key, val]) => {
-        input[key] = val;
-    });
-    
-    return input;
 }
 
 // Helper function to add tracked event listeners
@@ -247,24 +218,6 @@ function createCheckboxSetting(id, labelText, description, checked = false) {
     settingDiv.appendChild(desc);
     
     return settingDiv;
-}
-
-function attachSettingsListRowHover(rowEl, isDimmed) {
-    if (!rowEl) return;
-    rowEl.style.borderRadius = '3px';
-    rowEl.style.transition = 'background-color 0.05s ease, box-shadow 0.05s ease';
-    rowEl.addEventListener('mouseenter', () => {
-        rowEl.style.backgroundColor = isDimmed
-            ? 'rgba(255, 255, 255, 0.06)'
-            : 'rgba(255, 224, 102, 0.14)';
-        rowEl.style.boxShadow = isDimmed
-            ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.12)'
-            : 'inset 0 0 0 1px rgba(255, 224, 102, 0.4)';
-    });
-    rowEl.addEventListener('mouseleave', () => {
-        rowEl.style.backgroundColor = 'transparent';
-        rowEl.style.boxShadow = 'none';
-    });
 }
 
 function getCreatureSettingsKey(creatureName) {
@@ -883,30 +836,6 @@ function sleep(timeout = 1000) {
             resolve();
         }, timeout);
     });
-}
-
-function isDocumentHidden() {
-    return typeof document !== 'undefined' &&
-        (document.hidden === true || document.visibilityState === 'hidden');
-}
-
-/**
- * Prefer Game State when Mod Settings "Use Game State for Stamina Refill" is effectively on
- * (checked, or locked on because potion thresholds are enabled).
- */
-function shouldPreferGameStateStamina() {
-    try {
-        let cfg = window.bestiaryAutomator?.config || null;
-        if (!cfg) {
-            const raw = localStorage.getItem('bestiary-automator-config');
-            cfg = raw ? JSON.parse(raw) : null;
-        }
-        if (!cfg) return false;
-        if (cfg.thresholdsEnabled !== false) return true;
-        return !!cfg.useApiForStaminaRefill;
-    } catch (_) {
-        return false;
-    }
 }
 
 function getStaminaFromGameState() {
@@ -2141,21 +2070,6 @@ function resolveSetupOption(...candidates) {
 }
 
 /**
- * Check if a Better Setups button has a saved setup (green button = has setup, grey = no setup)
- * @param {HTMLElement} button - The button element to check
- * @returns {boolean} True if button has a saved setup
- */
-function hasSavedSetup(button) {
-    // Green buttons have saved setups, grey buttons don't
-    // Check for green styling classes
-    const hasGreenStyling = button.classList.contains('frame-1-green') || 
-                           button.classList.contains('surface-green') ||
-                           button.style.backgroundImage?.includes('background-green');
-    
-    return hasGreenStyling;
-}
-
-/**
  * Find setup button by option name with fallback to Auto-setup if no saved setup
  * @param {string} option - The setup option to find
  * @returns {HTMLElement|null} The button element or null if not found
@@ -3219,7 +3133,7 @@ function cleanupRaidHunterCoordination() {
 // Check if Board Analyzer is currently running
 function isBoardAnalyzerActive() {
     try {
-        return window.ModCoordination?.isModActive('Board Analyzer') || false;
+        return window.ModCoordination?.isModActive('Board Analyzer') || window.ModCoordination?.isModActive('Battle Helper') || false;
     } catch (error) {
         console.error('[Better Tasker] Error checking Board Analyzer status:', error);
         return false;
@@ -3231,7 +3145,7 @@ function handleBoardAnalyzerCoordination() {
     try {
         if (!window.ModCoordination) return;
         
-        const boardAnalyzerRunning = window.ModCoordination.isModActive('Board Analyzer');
+        const boardAnalyzerRunning = isBoardAnalyzerActive();
         const manualRunnerRunning = window.ModCoordination.isModActive('Manual Runner');
         
         if ((boardAnalyzerRunning || manualRunnerRunning) && !isBoardAnalyzerRunning) {
@@ -6226,12 +6140,6 @@ function findConfirmationButton() {
     }) || null;
 }
 
-// Checks element visibility
-function isElementVisible(el) {
-    if (!el || el.disabled) return false;
-    return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-}
-
 // Ensures autoplay mode is enabled with coordination
 function ensureAutoplayMode() {
     // Check if another mod is controlling autoplay
@@ -8804,7 +8712,7 @@ function init() {
         modCoordinationUnsubscribe = window.ModCoordination.on('modActiveChanged', (data) => {
             if (data.modName === 'Raid Hunter') {
                 handleRaidHunterStateChange();
-            } else if (data.modName === 'Board Analyzer' || data.modName === 'Manual Runner') {
+            } else if (data.modName === 'Board Analyzer' || data.modName === 'Manual Runner' || data.modName === 'Battle Helper') {
                 handleBoardAnalyzerCoordination();
             }
         });

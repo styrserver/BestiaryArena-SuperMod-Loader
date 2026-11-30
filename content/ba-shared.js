@@ -1,8 +1,8 @@
 /**
  * ba-shared.js — Bestiary Arena SuperMod Loader
  *
- * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BAToast and
- * window.BAQuantityInput, in that order (the later ones use BAAssets at load). Injected first by injector.js.
+ * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BAToast,
+ * window.BAQuantityInput and window.BAAutomation, in that order (the later ones use BAAssets at load). Injected first by injector.js.
  */
 
 /**
@@ -477,4 +477,221 @@
   }
 
   window.BAQuantityInput = { create: create };
+})();
+
+/**
+ * `window.BAAutomation`: helpers that Better Boosted Maps, Raid Hunter, Better Tasker and Stamina Optimizer share.
+ * Each one depends only on its arguments, the page and the game state.
+ */
+(function () {
+  'use strict';
+
+  const STAMINA_REGEN_MS = 60000;
+
+  function getStaminaFromGameState() {
+      try {
+          const playerContext = globalThis.state?.player?.getSnapshot?.()?.context;
+          if (playerContext) {
+              for (const key of ['stamina', 'currentStamina']) {
+                  const value = Number(playerContext[key]);
+                  if (Number.isFinite(value)) {
+                      return value;
+                  }
+              }
+
+              // Timestamp supports overflow above regen cap; prefer over utils.getCurrentStamina
+              const willBeFullAt = playerContext.staminaWillBeFullAt;
+              const regenMax = Number(playerContext.maxStamina ?? playerContext.staminaMax);
+              if (willBeFullAt != null && Number.isFinite(regenMax) && regenMax > 0) {
+                  const missing = Math.ceil((willBeFullAt - Date.now()) / STAMINA_REGEN_MS);
+                  const regenStamina = Math.max(0, regenMax - missing);
+                  const excessMs = Math.max(0, Number(playerContext.staminaExcessMs) || 0);
+                  return Math.floor(regenStamina + excessMs / STAMINA_REGEN_MS);
+              }
+          }
+
+          if (typeof globalThis.state?.utils?.getCurrentStamina === 'function') {
+              const fromUtils = Number(globalThis.state.utils.getCurrentStamina());
+              if (Number.isFinite(fromUtils)) {
+                  return fromUtils;
+              }
+          }
+      } catch (_) {
+          // fall through
+      }
+      return null;
+  }
+
+  // Regions in game order with full room lists (getRegionsInOrder only returns id/name)
+  function getRegionsWithRoomsInOrder() {
+      const fullRegions = globalThis.state?.utils?.REGIONS || [];
+      if (!Array.isArray(fullRegions) || fullRegions.length === 0) {
+          return [];
+      }
+      const byId = new Map(fullRegions.map((region) => [region?.id, region]));
+      const mapsDb = globalThis.mapsDatabase;
+      const orderedIds = typeof mapsDb?.getRegionsInOrder === 'function'
+          ? mapsDb.getRegionsInOrder().map((region) => region?.id).filter(Boolean)
+          : [];
+
+      const out = [];
+      const seen = new Set();
+      for (const id of orderedIds) {
+          const region = byId.get(id);
+          if (!region || seen.has(id)) continue;
+          seen.add(id);
+          out.push(region);
+      }
+      for (const region of fullRegions) {
+          const id = region?.id;
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
+          out.push(region);
+      }
+      return out;
+  }
+
+  function getRealRegionName(region) {
+      if (!region) return 'Unknown Region';
+      if (typeof globalThis.mapsDatabase?.getRegionDisplayNameFromRegion === 'function') {
+          return globalThis.mapsDatabase.getRegionDisplayNameFromRegion(region);
+      }
+      if (typeof globalThis.mapsDatabase?.getRegionDisplayName === 'function' && region.id) {
+          return globalThis.mapsDatabase.getRegionDisplayName(region.id);
+      }
+      return region.name || region.id || 'Unknown Region';
+  }
+
+  function attachSettingsListRowHover(rowEl, isDimmed) {
+      if (!rowEl) return;
+      rowEl.style.borderRadius = '3px';
+      rowEl.style.transition = 'background-color 0.05s ease, box-shadow 0.05s ease';
+      rowEl.addEventListener('mouseenter', () => {
+          rowEl.style.backgroundColor = isDimmed
+              ? 'rgba(255, 255, 255, 0.06)'
+              : 'rgba(255, 224, 102, 0.14)';
+          rowEl.style.boxShadow = isDimmed
+              ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.12)'
+              : 'inset 0 0 0 1px rgba(255, 224, 102, 0.4)';
+      });
+      rowEl.addEventListener('mouseleave', () => {
+          rowEl.style.backgroundColor = 'transparent';
+          rowEl.style.boxShadow = 'none';
+      });
+  }
+
+  /**
+   * Prefer Game State when Mod Settings "Use Game State for Stamina Refill" is effectively on
+   * (checked, or locked on because potion thresholds are enabled).
+   */
+  function shouldPreferGameStateStamina() {
+      try {
+          let cfg = window.bestiaryAutomator?.config || null;
+          if (!cfg) {
+              const raw = localStorage.getItem('bestiary-automator-config');
+              cfg = raw ? JSON.parse(raw) : null;
+          }
+          if (!cfg) return false;
+          // Thresholds force the Mod Settings checkbox on (locked checked).
+          if (cfg.thresholdsEnabled !== false) return true;
+          return !!cfg.useApiForStaminaRefill;
+      } catch (_) {
+          return false;
+      }
+  }
+
+  // Create a styled input element
+  function createStyledInput(type, id, value, style, attributes = {}) {
+      const input = document.createElement('input');
+      input.type = type;
+      input.id = id;
+      if (value !== undefined) input.value = value;
+      if (style) input.style.cssText = style;
+      
+      // Apply additional attributes
+      Object.entries(attributes).forEach(([key, val]) => {
+          input[key] = val;
+      });
+      
+      return input;
+  }
+
+  // Create a styled button with consistent styling
+  function createStyledButton(id, text, color, onClick) {
+      const button = document.createElement('button');
+      button.id = id;
+      button.textContent = text;
+      button.className = `focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-${color} active:frame-pressed-1-${color} surface-${color} gap-1 px-1 py-0.5 pixel-font-16 flex-1 text-whiteHighlight`;
+      button.style.cssText = `
+          padding: 2px 6px;
+          height: 20px;
+      `;
+      button.addEventListener('click', onClick);
+      return button;
+  }
+
+  function createCustomStyledButton(id, text, className, style, onClick) {
+      const button = document.createElement('button');
+      button.id = id;
+      button.textContent = text;
+      button.className = className;
+      button.style.cssText = style;
+      button.addEventListener('click', onClick);
+      return button;
+  }
+
+  /**
+   * Check if a Better Setups button has a saved setup (green button = has setup, grey = no setup)
+   * @param {HTMLElement} button - The button element to check
+   * @returns {boolean} True if button has a saved setup
+   */
+  function hasSavedSetup(button) {
+      // Green buttons have saved setups, grey buttons don't
+      // Check for green styling classes
+      const hasGreenStyling = button.classList.contains('frame-1-green') || 
+                             button.classList.contains('surface-green') ||
+                             button.style.backgroundImage?.includes('background-green');
+      
+      return hasGreenStyling;
+  }
+
+  function readAutomatorConfig() {
+      const automator = window.bestiaryAutomator;
+      if (typeof automator?.getConfig === 'function') return automator.getConfig();
+      try {
+          return JSON.parse(localStorage.getItem('bestiary-automator-config') || 'null');
+      } catch (_) {
+          return null;
+      }
+  }
+
+  function isDocumentHidden() {
+      return typeof document !== 'undefined' &&
+          (document.hidden === true || document.visibilityState === 'hidden');
+  }
+
+  /**
+   * Checks element visibility
+   * @param {Element} el - The element to check
+   * @returns {boolean} True if the element is visible
+   */
+  function isElementVisible(el) {
+      if (!el || el.disabled) return false;
+      return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  }
+
+  window.BAAutomation = {
+    getStaminaFromGameState,
+    getRegionsWithRoomsInOrder,
+    getRealRegionName,
+    attachSettingsListRowHover,
+    shouldPreferGameStateStamina,
+    createStyledInput,
+    createStyledButton,
+    createCustomStyledButton,
+    hasSavedSetup,
+    readAutomatorConfig,
+    isDocumentHidden,
+    isElementVisible
+  };
 })();

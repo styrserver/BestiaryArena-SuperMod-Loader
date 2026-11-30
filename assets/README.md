@@ -2,14 +2,13 @@
 
 Static files shipped with the SuperMod Loader extension and listed in `web_accessible_resources`.
 
-**Do not confuse** this folder with game-site paths such as `https://bestiaryarena.com/assets/...` or page-relative `/assets/icons/...` used by mods and `ui_components.js` when injected into the game page. Those resolve on the live site and are not files in this repo.
+**Do not confuse** this folder with game-site paths such as `https://bestiaryarena.com/assets/...` or page-relative `/assets/icons/...` used by mods when injected into the game page. Those resolve on the live site and are not files in this repo.
 
 ## Layout
 
 | Path | Purpose |
 |------|---------|
 | `icons/` | Extension toolbar icons (`icon-16` … `icon-128`) and popup language flags |
-| `js/` | Shared scripts: `localization.js`, `ui_components.js` |
 | `locales/` | `en-US.json`, `pt-BR.json` |
 | `ot/` | OT-mod art: `Depot_Chest.gif`, `Guild_Coin.png`, `equipment/`, `skills/` |
 | `quests/` | Quest mod JSON (`missions`, `items`, …) plus flat item/NPC media |

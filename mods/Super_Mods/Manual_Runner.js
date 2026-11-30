@@ -646,16 +646,6 @@ function forceCloseAllModals() {
   modalManager.closeAll();
 }
 
-// Helper function to close running modal specifically
-function closeRunningModal() {
-  try {
-    modalManager.close('running-modal');
-    activeRunningModal = null;
-  } catch (error) {
-    console.warn('[Manual Runner] Error closing running modal:', error);
-  }
-}
-
 // AnalysisState class for proper state management
 class AnalysisState {
   constructor() {
@@ -2109,26 +2099,6 @@ async function handleSkipButton() {
   }
 }
 
-// Rapid scanner to detect Skip button during waits
-async function quickSkipScan(totalMs = 5000, stepMs = 400) {
-  try {
-    const deadline = performance.now() + totalMs;
-    // Cap step to sensible bounds
-    const interval = Math.max(150, Math.min(stepMs, 1000));
-    while (performance.now() < deadline) {
-      const btn = findSkipButton();
-      if (btn && shouldProcessAutoSkip(btn)) {
-        await handleSkipButton();
-        return true;
-      }
-      await sleep(interval);
-    }
-  } catch (e) {
-    console.warn('[Manual Runner] quickSkipScan error:', e);
-  }
-  return false;
-}
-
 // Read openRewards from board snapshot (avoids creating a new board.select() per poll)
 function getBoardOpenRewardsSnapshot() {
   try {
@@ -2187,10 +2157,6 @@ function slimServerResultsClone(serverResults) {
     }
   }
   return slim;
-}
-
-function cloneServerResults(serverResults) {
-  return slimServerResultsClone(serverResults);
 }
 
 /** Drop per-attempt caches so long batches do not retain stale serverResults references. */

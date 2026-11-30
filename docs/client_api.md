@@ -82,29 +82,19 @@ const entityElement = api.renderEntity('monster', {
 
 The Service API provides methods for interacting with the mod loader system.
 
-```javascript
-// Register a script with the mod loader
-api.service.registerScript('scriptHash', 'Script Name', {
-  enabled: true,
-  options: { /* custom options */ }
-});
+Add, enable and remove remote mods from the extension popup. `registerScript`, `toggleScript` and `removeScript` are no longer available to page scripts: they resolve with `{ success: false }`.
 
+```javascript
 // Get all active scripts
 api.service.getActiveScripts().then(scripts => {
   console.log('Active scripts:', scripts);
 });
-
-// Toggle a script's enabled state
-api.service.toggleScript('scriptHash', true);
 
 // Update a script's configuration
 api.service.updateScriptConfig('scriptHash', {
   enabled: true,
   options: { /* updated options */ }
 });
-
-// Remove a script
-api.service.removeScript('scriptHash');
 ```
 
 ## UI API

@@ -1,30 +1,9 @@
 {
-  "general": {
-    "title": "Bestiary Arena Mod Loader",
-    "version": "Versão"
-  },
-  "sections": {
-    "localMods": "Mods Locais",
-    "addScript": "Adicionar Script",
-    "activeScripts": "Scripts Ativos"
-  },
   "form": {
-    "sourceLabel": "Fonte do Mod",
-    "sourcePlaceholder": "Hash Gist, URL, caminho GitHub ou base64",
-    "sourceHelp": "Suporta: Hash Gist, URL direto, caminho GitHub (owner/repo/branch/file), ou base64:conteúdo",
-    "hashLabel": "Hash do Script (Gist)",
-    "hashPlaceholder": "Insira o hash do Gist",
-    "nameLabel": "Nome do Script (opcional)",
-    "namePlaceholder": "Nome para identificação",
-    "addButton": "Adicionar"
+    "hashPlaceholder": "Insira o hash do Gist"
   },
   "messages": {
-    "noLocalMods": "Nenhum mod local disponível",
-    "noScripts": "Nenhum script adicionado",
     "errorLoadingScripts": "Erro ao carregar scripts",
-    "errorLoadingMods": "Erro ao carregar mods locais",
-    "errorCommunication": "Erro ao comunicar com a extensão",
-    "unknownError": "Erro desconhecido",
     "githubPermissionRequired": "É necessário acesso ao GitHub para importar mods remotos. Permita no aviso do navegador e tente novamente."
   },
   "common": {
@@ -32,11 +11,8 @@
     "cancel": "Cancelar",
     "close": "Fechar",
     "settings": "Configurações",
-    "yes": "Sim",
-    "no": "Não",
     "error": "Erro",
     "color": "Cor:",
-    "loading": "Carregando...",
     "all": "Todos",
     "stop": "Parar",
     "reset": "Redefinir",
@@ -79,20 +55,8 @@
     "resize": "Redimensionar"
   },
   "controls": {
-    "active": "Ativo",
-    "edit": "Editar",
-    "remove": "Remover",
-    "execute": "Executar",
-    "save": "Salvar",
-    "cancel": "Cancelar",
-    "apply": "Aplicar",
     "ok": "OK",
     "close": "Fechar"
-  },
-  "language": {
-    "selectLabel": "Idioma",
-    "pt-BR": "Português",
-    "en-US": "Inglês"
   },
   "popup": {
     "searchPlaceholder": "Buscar mods...",
@@ -142,10 +106,8 @@
     "storageCalculating": "calculando...",
     "darkMode": "Modo Escuro",
     "lightMode": "Modo Claro",
-    "darkModeDescription": "Alterna a aparência do popup entre claro e escuro.",
     "patchNotes": "Notas de Atualização",
     "viewPatchNotes": "Ver Notas de Atualização",
-    "patchNotesDescription": "Veja as últimas mudanças e atualizações do mod loader.",
     "errorLog": "Log de Erros",
     "errorLogDescription": "Erros do loader e dos mods, sempre registrados com detalhes completos (incluindo stack traces), independentemente do nível de log.",
     "copyErrorLog": "Copiar",
@@ -160,27 +122,9 @@
     "deleteMod": "Excluir mod",
     "patchNotesTitle": "📋 Notas de Atualização",
     "closePatchNotes": "Fechar notas de atualização",
-    "patchNoteVersion": "Versão {version}",
-    "securityWarning": "Aviso de Segurança",
     "addButton": "Adicionar",
-    "buttons": {
-      "add": "Adicionar",
-      "delete": "Excluir",
-      "close": "Fechar",
-      "save": "Salvar",
-      "cancel": "Cancelar",
-      "confirm": "Confirmar",
-      "no": "Não"
-    },
     "messages": {
-      "deleteConfirm": "Tem certeza que deseja excluir \"{name}\"?",
-      "failedToSaveScript": "Falha ao salvar script.",
-      "resetLocalModsConfirm": "Tem certeza que deseja redefinir os mods locais? Isso removerá todos os mods oficiais e super mods do armazenamento e recarregará do disco. Mods gerados pelo usuário não serão afetados.",
-      "localModsReset": "Mods locais redefinidos!",
-      "failedToResetLocalMods": "Falha ao redefinir mods locais.",
-      "resetAllConfirm": "Tem certeza que deseja redefinir todo o mod loader? Isso removerá TODAS as configurações, mods e dados.",
-      "allDataReset": "Todos os dados do mod loader foram redefinidos!",
-      "failedToResetAll": "Falha ao redefinir todos os dados."
+      "failedToSaveScript": "Falha ao salvar script."
     },
     "modDescriptions": {
       "Bestiary Automator": "Automatiza stamina, recompensas, Day Care e rotinas do dia a dia.",

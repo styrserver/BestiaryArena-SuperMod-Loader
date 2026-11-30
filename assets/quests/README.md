@@ -48,7 +48,7 @@ assets/quests/
 | Kind | Count (approx.) | Notes |
 |------|-----------------|-------|
 | JSON data files | 7 | Each core file has a `_sections` key documenting top-level blocks (ignored at runtime) |
-| Image assets | ~50 | Filenames referenced from `items.json` → `products.icon`, hardcoded in `Quests.js`, or `questLogIcons` |
+| Image assets | — | Filenames referenced from `items.json` → `products.icon`, hardcoded in `Quests.js`, or `questLogIcons` |
 
 **Do not split JSON into subfolders** without updating `fetchQuestJsonAsset()` in `Quests.js`. **Do not move
 images into subfolders** without updating every `icon` field, `getQuestItemsAssetUrl()` call, and

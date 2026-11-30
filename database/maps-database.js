@@ -624,31 +624,6 @@ function getRegionDisplayNameFromRegion(region) {
 }
 
 /**
- * A region's themed rune (e.g. Carlin -> "Augment Rune (AP)"), derived from
- * inventory-database.js's `obtain` field — NOT duplicated here. Each region rune's
- * `obtain` is set to exactly that region's display name (single source, no list to
- * keep in sync); every other item's `obtain` is a multi-source description ("Loot,
- * Surprise Cube", "Obtained from Blank Rune", ...) that never matches a bare region
- * name, so the exact-equality check below naturally excludes everything but the six
- * themed runes without needing an explicit allowlist.
- * @param {string} regionId
- * @returns {string|null} Rune display name, or null if this region has none documented.
- */
-function getRegionRune(regionId) {
-  try {
-    const tooltips = (globalThis.window || window)?.inventoryDatabase?.tooltips;
-    if (!tooltips) return null;
-    const regionName = getRegionDisplayName(regionId);
-    for (const entry of Object.values(tooltips)) {
-      if (entry?.displayName?.endsWith('Rune') && entry.obtain === regionName) {
-        return entry.displayName;
-      }
-    }
-  } catch (_) {}
-  return null;
-}
-
-/**
  * Comprehensive raid check (ROOMS, REGIONS scan, active raids list).
  * @param {string} mapId
  * @returns {boolean}
@@ -682,25 +657,6 @@ function isMapRaidComprehensive(mapId) {
   return false;
 }
 
-/** Difficulty id -> wiki display label. Single source — maps-lua-export.js and
- * regions-lua-export.js both call this instead of keeping their own copy. */
-const DIFFICULTY_LABELS = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
-
-function getDifficultyLabel(difficulty) {
-  return DIFFICULTY_LABELS[difficulty] || `Difficulty ${difficulty}`;
-}
-
-/**
- * "raid" | "event" | false — single source for the wiki's Raids/Events section split
- * (see isDynamicEventMap: events are read live from the game's room data).
- * @param {string} mapId
- * @returns {'raid'|'event'|false}
- */
-function getMapType(mapId) {
-  if (!isMapRaidComprehensive(mapId)) return false;
-  return isDynamicEventMap(mapId) ? 'event' : 'raid';
-}
-
 // Static event-name to room-id mapping of the PERMANENT raids. Classifying a raid as event or permanent no
 // longer depends on it (isDynamicEventMap reads the game's own unlock rule); it remains the fallback when a
 // room's rule cannot be read, and the source of Raid Hunter's permanent raid names.
@@ -725,116 +681,6 @@ const EVENT_TO_ROOM_MAPPING = {
   'Esuph IV': 'anksqr',
   'Orshabaal Raid': 'edorsha'
 };
-
-/**
- * Static store/achievement expansion -> map-name mapping. Not derivable from
- * state.utils.ROOMS/REGIONS at all (no "expansion" field exists anywhere in game
- * state) — this is the single source of truth, sourced from the wiki's own
- * Category:Expansions pages. Keyed by expansion display name (matches the wiki
- * page title, so `[[<key>]]` always links correctly).
- *
- * Map ids are intentionally NOT hardcoded here (unlike EVENT_TO_ROOM_MAPPING above) —
- * they weren't verified against a live session when this table was written. Room ids
- * are resolved from `mapNames` at call time via state.utils.ROOM_NAME (see
- * getExpansionMapIds). If a resolution ever comes up short, hardcode the id directly
- * as a same-shape `{ id: 'roomId' }` alternative to the name string for that entry.
- */
-const MAP_EXPANSIONS = {
-  'Maze of the Lost Souls': {
-    unlockType: 'store',
-    mapNames: ['Maze Gates', 'Labyrinth Depths', 'Hidden City of Demona', 'Teleporter Trap']
-  },
-  'Orc Fortress Expansion': {
-    unlockType: 'achievement',
-    achievement: 'War at Ulderek\'s Rock',
-    mapNames: ['A Shamanic Ritual', 'Shore Camp', 'Orcsmith Orcshop']
-  },
-  'Pharaoh\'s Sarcophagus': {
-    unlockType: 'store',
-    mapNames: ['Omruc\'s Hide and Sneak', 'Mirror Arena', 'Two on Two', 'Putrid Chamber']
-  },
-  'Robson\'s Isle': {
-    unlockType: 'achievement',
-    achievement: 'Technomancer\'s Beard',
-    mapNames: ['Awash Steamship', 'Robson\'s Isle Ruins']
-  },
-  'Rookgaard Expansion': {
-    unlockType: 'store',
-    mapNames: ['Bear Room', 'Minotaur Hell', 'Amber\'s Raft', 'Swampy Path', 'Lonesome Dragon']
-  },
-  'Villains Hideout': {
-    unlockType: 'store',
-    cost: '40,000 gold',
-    mapNames: ['Vega Stronghold', 'Eclipse']
-  }
-};
-
-/**
- * Reverse-lookup a room id from its display name (state.utils.ROOM_NAME).
- * @param {string} mapName
- * @returns {string|null}
- */
-function getMapIdByDisplayName(mapName) {
-  try {
-    const roomNames = globalThis.state?.utils?.ROOM_NAME;
-    if (!roomNames) return null;
-    for (const id of Object.keys(roomNames)) {
-      if (roomNames[id] === mapName) return id;
-    }
-  } catch (_) {}
-  return null;
-}
-
-/**
- * Resolve an expansion's map names to live room ids. Names that don't currently
- * resolve (renamed map, ROOM_NAME not loaded yet, etc.) are skipped, not nulled,
- * so callers don't have to filter.
- * @param {string} expansionName
- * @returns {string[]}
- */
-function getExpansionMapIds(expansionName) {
-  const expansion = MAP_EXPANSIONS[expansionName];
-  if (!expansion) return [];
-  return expansion.mapNames
-    .map((name) => getMapIdByDisplayName(name))
-    .filter(Boolean);
-}
-
-/**
- * Which expansion (if any) a given room id belongs to.
- * @param {string} mapId
- * @returns {string|null} Expansion display name, or null.
- */
-function getExpansionNameForMapId(mapId) {
-  if (!mapId) return null;
-  for (const expansionName of Object.keys(MAP_EXPANSIONS)) {
-    if (getExpansionMapIds(expansionName).includes(mapId)) return expansionName;
-  }
-  return null;
-}
-
-/**
- * Which expansion (if any) a region's rooms belong to, resolved by checking
- * whether any of that expansion's maps live in this region.
- * @param {string} regionId
- * @returns {{ name: string, mapIds: string[] }|null}
- */
-function getExpansionForRegion(regionId) {
-  if (!regionId) return null;
-  const regions = globalThis.state?.utils?.REGIONS;
-  if (!Array.isArray(regions)) return null;
-  const region = regions.find((r) => r?.id === regionId);
-  const regionRoomIds = new Set(
-    Array.isArray(region?.rooms) ? region.rooms.map((r) => r?.id).filter(Boolean) : []
-  );
-  if (!regionRoomIds.size) return null;
-
-  for (const expansionName of Object.keys(MAP_EXPANSIONS)) {
-    const mapIds = getExpansionMapIds(expansionName).filter((id) => regionRoomIds.has(id));
-    if (mapIds.length) return { name: expansionName, mapIds };
-  }
-  return null;
-}
 
 /**
  * Seasonal quest-log flag an event raid unlocks on ('halloween', 'xmas', 'wc', ...), read from the
@@ -1092,18 +938,9 @@ mapsDatabase.MAP_ORDER_UNKNOWN = MAP_ORDER_UNKNOWN;
 mapsDatabase.getRegionDisplayName = getRegionDisplayName;
 mapsDatabase.getRegionDisplayNameFromRegion = getRegionDisplayNameFromRegion;
 mapsDatabase.EVENT_TO_ROOM_MAPPING = { ...EVENT_TO_ROOM_MAPPING };
-mapsDatabase.MAP_EXPANSIONS = MAP_EXPANSIONS;
-mapsDatabase.getMapIdByDisplayName = getMapIdByDisplayName;
-mapsDatabase.getExpansionMapIds = getExpansionMapIds;
-mapsDatabase.getExpansionNameForMapId = getExpansionNameForMapId;
-mapsDatabase.getExpansionForRegion = getExpansionForRegion;
-mapsDatabase.getRegionRune = getRegionRune;
-mapsDatabase.DIFFICULTY_LABELS = { ...DIFFICULTY_LABELS };
-mapsDatabase.getDifficultyLabel = getDifficultyLabel;
-mapsDatabase.getMapType = getMapType;
 
 /**
- * Flags hand-written name lists (event creatures, boosted-map equipment, expansion maps, ...) that
+ * Flags hand-written name lists (event creatures, boosted-map equipment, ...) that
  * name something the game no longer has. Shared by the in-game admin check in Mod_Settings.js, which
  * reads `lists` from the databases and `live` from state.utils, and tools/check-database-names.mjs,
  * which parses `lists` from the source files and builds `live` from the game chunks.

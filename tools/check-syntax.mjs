@@ -1,18 +1,85 @@
 #!/usr/bin/env node
 /**
- * Syntax check (`node --check`) of every script the extension ships plus the tools. A syntax error in a
- * shipped file would break the extension for everyone, so release.mjs and the PR workflow both run this.
+ * Syntax check (`node --check`) of every script the extension ships plus the tools, then an undefined-name
+ * check (ESLint `no-undef`). A syntax error breaks the extension for everyone; a call to a function that was
+ * removed or renamed parses fine and only fails when it runs. release.mjs and the PR workflow both run this.
  * Local only, no network.
  *
- * Usage:
- *   node tools/check-syntax.mjs
+ * The undefined-name check needs ESLint and the `globals` package. The repo has no package.json, so without
+ * them it is skipped with a notice. To enable it:  npm install --no-save --no-package-lock eslint@10 globals
  *
- * Exit code: 0 all parse, 1 at least one file has a syntax error.
+ * Usage:
+ *   node tools/check-syntax.mjs                 syntax, plus undefined names when ESLint is installed
+ *   node tools/check-syntax.mjs --require-lint  fail when ESLint is not installed (used by the PR workflow)
+ *
+ * Exit code: 0 OK, 1 a syntax error or a new undefined name, 2 --require-lint without ESLint.
  */
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, join } from 'node:path';
 import { ROOT, listScripts } from './lib.mjs';
 
+/** Names the loader or another script defines at run time, so any file may use them. */
+const LOADER_GLOBALS = [
+  'context', 'api', 'BestiaryModAPI', 'browserAPI', 'BestiaryExtensionUrl', 'BestiaryModRegistry',
+  'addGuildCoins', 'getGuildCoins', 'deductGuildCoins', 'getTranslation', 'CSSAnimation'
+];
+
+/**
+ * Undefined names that were already there when this check was added, all behind a `typeof` test or harmless at
+ * run time. Remove an entry when you fix it; do not add one for new code.
+ */
+const KNOWN = {
+  'background.js': ['showModal'],
+  'mods/Official_Mods/Custom_Display.js': ['performanceOverlay'],
+  'mods/Official_Mods/Turbo_Mode.js': ['state'],
+  'mods/OT_Mods/Guilds.js': ['cyclopediaState', 'openCyclopediaModal'],
+  'mods/OT_Mods/Quests.js': ['getCurrentPlayerName', 'getSealCompleted', 'modalRef', 'removeDefaultModalFooter'],
+  'mods/OT_Mods/VIP_List.js': ['cyclopediaState', 'openCyclopediaModal'],
+  'mods/Super_Mods/Autoseller.js': ['updateSegments'],
+  'mods/Super_Mods/Cyclopedia.js': ['normalRootElement'],
+  'mods/Super_Mods/Dice_Roller.js': ['autorollCancel'],
+  'mods/Super_Mods/Mod_Settings.js': ['BESTIARY_DEBUG']
+};
+
 const files = ['background.js', ...['assets', 'content', 'database', 'mods', 'popup', 'tools'].flatMap((d) => listScripts(d))];
+
+/** `{ file, line, name }` for every new undefined name, or null when ESLint is not installed. */
+function findUndefinedNames() {
+  const require = createRequire(join(ROOT, 'tools', 'check-syntax.mjs'));
+  let Linter;
+  let globals;
+  try {
+    ({ Linter } = require('eslint'));
+    globals = require('globals');
+  } catch {
+    return null;
+  }
+  const linter = new Linter();
+  const env = {
+    ...globals.browser, ...globals.node, ...globals.webextensions, ...globals.serviceworker,
+    ...Object.fromEntries(LOADER_GLOBALS.map((name) => [name, 'readonly']))
+  };
+  const found = [];
+  for (const file of files) {
+    const code = readFileSync(join(ROOT, file), 'utf8');
+    const isModule = /^(import|export) /m.test(code) || file === 'popup/popup.js';
+    const messages = linter.verify(code, [{
+      files: ['**/*.js', '**/*.mjs'],
+      languageOptions: { ecmaVersion: 'latest', sourceType: isModule ? 'module' : 'script', globals: env },
+      linterOptions: { reportUnusedDisableDirectives: 'off' },
+      rules: { 'no-undef': 'error' }
+    }], { filename: basename(file) });
+    for (const message of messages) {
+      const name = message.ruleId === 'no-undef' ? message.message.split("'")[1] : null;
+      if (name && KNOWN[file]?.includes(name)) continue;
+      found.push({ file, line: message.line, name: name ?? message.message });
+    }
+  }
+  return found;
+}
+
 const broken = files.filter((f) => spawnSync(process.execPath, ['--check', f], { cwd: ROOT, stdio: 'pipe' }).status !== 0);
 
 if (broken.length) {
@@ -21,4 +88,15 @@ if (broken.length) {
   process.exitCode = 1;
 } else {
   console.log(`OK: ${files.length} scripts parse.`);
+  const undefinedNames = findUndefinedNames();
+  if (undefinedNames === null) {
+    console.log('SKIPPED: undefined-name check (npm install --no-save --no-package-lock eslint@10 globals)');
+    if (process.argv.includes('--require-lint')) process.exitCode = 2;
+  } else if (undefinedNames.length) {
+    console.log(`DRIFT: ${undefinedNames.length} use(s) of a name nothing defines:`);
+    undefinedNames.forEach((u) => console.log(`  - ${u.file}:${u.line}  ${u.name}`));
+    process.exitCode = 1;
+  } else {
+    console.log('OK: no new undefined names.');
+  }
 }

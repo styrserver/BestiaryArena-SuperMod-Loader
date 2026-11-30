@@ -3,6 +3,18 @@
 // =======================
 'use strict';
 
+// Shared with the other automation mods (content/ba-shared.js)
+const {
+  getStaminaFromGameState,
+  getRegionsWithRoomsInOrder,
+  getRealRegionName,
+  shouldPreferGameStateStamina,
+  createCustomStyledButton,
+  hasSavedSetup,
+  readAutomatorConfig,
+  isDocumentHidden
+} = window.BAAutomation;
+
 console.log('[Better Boosted Maps] initializing...');
 
 const MOD_ID = 'better-boosted-maps';
@@ -238,65 +250,6 @@ function getCurrentStamina() {
         console.error('[Better Boosted Maps] Error reading stamina:', error);
         return 0;
     }
-}
-
-function isDocumentHidden() {
-    return typeof document !== 'undefined' &&
-        (document.hidden === true || document.visibilityState === 'hidden');
-}
-
-/**
- * Prefer Game State when Mod Settings "Use Game State for Stamina Refill" is effectively on
- * (checked, or locked on because potion thresholds are enabled).
- */
-function shouldPreferGameStateStamina() {
-    try {
-        let cfg = window.bestiaryAutomator?.config || null;
-        if (!cfg) {
-            const raw = localStorage.getItem('bestiary-automator-config');
-            cfg = raw ? JSON.parse(raw) : null;
-        }
-        if (!cfg) return false;
-        // Thresholds force the Mod Settings checkbox on (locked checked).
-        if (cfg.thresholdsEnabled !== false) return true;
-        return !!cfg.useApiForStaminaRefill;
-    } catch (_) {
-        return false;
-    }
-}
-
-function getStaminaFromGameState() {
-    try {
-        const playerContext = globalThis.state?.player?.getSnapshot?.()?.context;
-        if (playerContext) {
-            for (const key of ['stamina', 'currentStamina']) {
-                const value = Number(playerContext[key]);
-                if (Number.isFinite(value)) {
-                    return value;
-                }
-            }
-
-            // Timestamp supports overflow above regen cap; prefer over utils.getCurrentStamina
-            const willBeFullAt = playerContext.staminaWillBeFullAt;
-            const regenMax = Number(playerContext.maxStamina ?? playerContext.staminaMax);
-            if (willBeFullAt != null && Number.isFinite(regenMax) && regenMax > 0) {
-                const missing = Math.ceil((willBeFullAt - Date.now()) / STAMINA_REGEN_MS);
-                const regenStamina = Math.max(0, regenMax - missing);
-                const excessMs = Math.max(0, Number(playerContext.staminaExcessMs) || 0);
-                return Math.floor(regenStamina + excessMs / STAMINA_REGEN_MS);
-            }
-        }
-
-        if (typeof globalThis.state?.utils?.getCurrentStamina === 'function') {
-            const fromUtils = Number(globalThis.state.utils.getCurrentStamina());
-            if (Number.isFinite(fromUtils)) {
-                return fromUtils;
-            }
-        }
-    } catch (_) {
-        // fall through
-    }
-    return null;
 }
 
 /**
@@ -1057,21 +1010,6 @@ function resolveSetupOption(...candidates) {
 }
 
 /**
- * Check if a Better Setups button has a saved setup (green button = has setup, grey = no setup)
- * @param {HTMLElement} button - The button element to check
- * @returns {boolean} True if button has a saved setup
- */
-function hasSavedSetup(button) {
-    // Green buttons have saved setups, grey buttons don't
-    // Check for green styling classes
-    const hasGreenStyling = button.classList.contains('frame-1-green') || 
-                           button.classList.contains('surface-green') ||
-                           button.style.backgroundImage?.includes('background-green');
-    
-    return hasGreenStyling;
-}
-
-/**
  * Find setup button by option name with fallback to Auto-setup if no saved setup
  * @param {string} option - The setup option to find
  * @returns {HTMLElement|null} The button element or null if not found
@@ -1125,16 +1063,6 @@ function createStyledButton(id, text, color, onClick) {
     return button;
 }
 
-function createCustomStyledButton(id, text, className, style, onClick) {
-    const button = document.createElement('button');
-    button.id = id;
-    button.textContent = text;
-    button.className = className;
-    button.style.cssText = style;
-    button.addEventListener('click', onClick);
-    return button;
-}
-
 function clearModalsWithEsc(count = 1) {
     for (let i = 0; i < count; i++) {
         const escEvent = new KeyboardEvent('keydown', {
@@ -1147,10 +1075,6 @@ function clearModalsWithEsc(count = 1) {
         });
         document.dispatchEvent(escEvent);
     }
-}
-
-function showToast(message, duration = 5000) {
-    window.BAToast?.show({ mod: t('mods.betterBoostedMaps.modName'), message, duration });
 }
 
 function showBoostedMapStartToast(isFallback = false) {
@@ -1605,6 +1529,7 @@ function canRunBoostedMaps() {
         const canRun = window.ModCoordination.canModRun('Better Boosted Maps', [
             'Board Analyzer',
             'Manual Runner',
+            'Battle Helper',
             'Raid Hunter',
             'Better Tasker',
             'Awaken Farmer'
@@ -4638,46 +4563,6 @@ function isRaidRoomId(roomId) {
     }
 }
 
-function getRealRegionName(region) {
-    if (!region) return 'Unknown Region';
-    if (typeof globalThis.mapsDatabase?.getRegionDisplayNameFromRegion === 'function') {
-        return globalThis.mapsDatabase.getRegionDisplayNameFromRegion(region);
-    }
-    if (typeof globalThis.mapsDatabase?.getRegionDisplayName === 'function' && region.id) {
-        return globalThis.mapsDatabase.getRegionDisplayName(region.id);
-    }
-    return region.name || region.id || 'Unknown Region';
-}
-
-// Regions in game order with full room lists (getRegionsInOrder only returns id/name)
-function getRegionsWithRoomsInOrder() {
-    const fullRegions = globalThis.state?.utils?.REGIONS || [];
-    if (!Array.isArray(fullRegions) || fullRegions.length === 0) {
-        return [];
-    }
-    const byId = new Map(fullRegions.map((region) => [region?.id, region]));
-    const mapsDb = globalThis.mapsDatabase;
-    const orderedIds = typeof mapsDb?.getRegionsInOrder === 'function'
-        ? mapsDb.getRegionsInOrder().map((region) => region?.id).filter(Boolean)
-        : [];
-
-    const out = [];
-    const seen = new Set();
-    for (const id of orderedIds) {
-        const region = byId.get(id);
-        if (!region || seen.has(id)) continue;
-        seen.add(id);
-        out.push(region);
-    }
-    for (const region of fullRegions) {
-        const id = region?.id;
-        if (!id || seen.has(id)) continue;
-        seen.add(id);
-        out.push(region);
-    }
-    return out;
-}
-
 function organizeMapsByRegion() {
     const roomNames = globalThis.state?.utils?.ROOM_NAME || {};
     const mapsDb = globalThis.mapsDatabase;
@@ -4861,60 +4746,6 @@ function createCheckboxSetting(id, label, description, checked = false, fontSize
     checkboxContainer.appendChild(checkbox);
     checkboxContainer.appendChild(labelElement);
     settingDiv.appendChild(checkboxContainer);
-    
-    const descElement = document.createElement('div');
-    descElement.textContent = description;
-    descElement.className = 'pixel-font-16';
-    descElement.style.cssText = `
-        font-size: 11px;
-        color: #888;
-        font-style: italic;
-        margin-top: 2px;
-    `;
-    settingDiv.appendChild(descElement);
-    
-    return settingDiv;
-}
-
-function createNumberSetting(id, label, description, value = 3, min = 1, max = 30) {
-    const settingDiv = document.createElement('div');
-    settingDiv.style.cssText = `
-        margin-bottom: 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    `;
-    
-    const labelElement = document.createElement('label');
-    labelElement.textContent = label;
-    labelElement.className = 'pixel-font-16';
-    labelElement.setAttribute('for', id);
-    labelElement.style.cssText = `
-        font-weight: bold;
-        color: #fff;
-        margin-bottom: 4px;
-    `;
-    settingDiv.appendChild(labelElement);
-    
-    const numberInput = document.createElement('input');
-    numberInput.type = 'number';
-    numberInput.id = id;
-    numberInput.value = value;
-    numberInput.min = min;
-    numberInput.max = max;
-    numberInput.className = 'pixel-font-16';
-    numberInput.style.cssText = `
-        width: 100%;
-        padding: 6px;
-        background: #333;
-        border: 1px solid #ffe066;
-        color: #fff;
-        border-radius: 3px;
-        box-sizing: border-box;
-        font-size: 14px;
-    `;
-    numberInput.addEventListener('input', saveSettings);
-    settingDiv.appendChild(numberInput);
     
     const descElement = document.createElement('div');
     descElement.textContent = description;
@@ -5545,16 +5376,6 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
 // player's own choice back instead of leaving Auto-refill / Faster autoplay running.
 const automatorBaseline = {};
 
-function readAutomatorConfig() {
-    const automator = window.bestiaryAutomator;
-    if (typeof automator?.getConfig === 'function') return automator.getConfig();
-    try {
-        return JSON.parse(localStorage.getItem('bestiary-automator-config') || 'null');
-    } catch (_) {
-        return null;
-    }
-}
-
 function rememberAutomatorBaseline(key) {
     if (key in automatorBaseline) return;
     const current = readAutomatorConfig();
@@ -5836,7 +5657,7 @@ function init() {
                         checkAndStartBoostedMapFarming();
                     }, COORDINATION_RESUME_DELAY_MS);
                 }
-            } else if (data.modName === 'Board Analyzer' || data.modName === 'Manual Runner' || data.modName === 'Awaken Farmer') {
+            } else if (data.modName === 'Board Analyzer' || data.modName === 'Manual Runner' || data.modName === 'Awaken Farmer' || data.modName === 'Battle Helper') {
                 // Check if we can run when these mods change state
                 updateExposedState();
                 

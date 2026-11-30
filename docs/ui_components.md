@@ -29,48 +29,43 @@ Creates a styled modal dialog.
 
 - `options` (Object):
   - `title` (String): The title of the modal
-  - `width` (Number|String, optional): Width in pixels or CSS value, default: 300
-  - `height` (Number|String, optional): Height in pixels or CSS value, default: 'auto'
+  - `width` (Number|String, optional): Width in pixels or CSS value. Without `width` and `height` the modal is at most 300px wide
+  - `height` (Number|String, optional): Height in pixels or CSS value, default: fits the content
   - `content` (String|HTMLElement): The content to display
-  - `buttons` (Array, optional): Array of button configurations
+  - `buttons` (Array, optional): Array of button configurations. Without it, a single **Close** button is added
     - `text` (String): Button text
-    - `primary` (Boolean, optional): Whether this is a primary button (green)
-    - `onClick` (Function, optional): Click handler, receives (event, modalObj)
+    - `onClick` (Function, optional): Click handler, receives the click event
     - `closeOnClick` (Boolean, optional): Whether to close the modal when clicked, default: true
+  - `onClose` (Function, optional): Called once, however the modal is closed
 
-Modals also apply `max-width: 95vw` and `max-height: 95vh` so they stay on screen without extra code. When `height` is a number, `createModal` flex-fills the inner wrapper and `.widget-bottom` so content can use `height: 100%` / flex children. For larger custom modals, prefer a `MODAL_CONFIG` with `viewportPadding` / `minWidth` / `minHeight`, call `setupModalResponsiveLayout` immediately after open (`requestAnimationFrame` for first paint, `resize` listener until close — see [Mod Development Guide](mod_development_guide.md#responsive-modals)).
+All modal buttons use the same style; `primary` has no effect here. Clicking outside the modal or pressing Escape closes it. Opening a modal closes any other mod modal.
+
+A given `width` or `height` is applied as is, with no viewport limit. When `height` is a number, the body flex-fills so content can use `height: 100%` / flex children. For larger modals, clamp the size yourself (see [Mod Development Guide](mod_development_guide.md#responsive-modals)).
 
 **Returns:**
 
-- Object with:
-  - `element` (HTMLElement): The modal DOM element
-  - `close()` (Function): Method to close the modal
+- A handle: a function that closes the modal, which also has:
+  - `close()` (Function): Closes the modal. To add cleanup, wrap it; every way of closing calls `close`
+  - `element` (HTMLElement): The dialog element
 
 **Example:**
 
 ```javascript
-const modal = api.ui.components.createModal({
+const closeModal = api.ui.components.createModal({
   title: 'Important Information',
   width: 400,
   content: '<p>This is important information for the user.</p>',
   buttons: [
     {
       text: 'Proceed',
-      primary: true,
-      onClick: (e, modal) => {
-        console.log('User clicked Proceed');
-        // You can access the modal object to manipulate it
-      }
+      onClick: () => console.log('User clicked Proceed')
     },
-    {
-      text: 'Cancel',
-      primary: false
-    }
+    { text: 'Cancel' }
   ]
 });
 
-// You can programmatically close the modal
-setTimeout(() => modal.close(), 5000); // Close after 5 seconds
+// You can programmatically close the modal (closeModal() does the same)
+setTimeout(() => closeModal.close(), 5000); // Close after 5 seconds
 ```
 
 For mod **settings** dialogs, use `api.ui.createConfigPanel()` instead — shared **350×800** desktop max (configurable), viewport clamping, internal scroll, and resize handling are built in.
@@ -86,17 +81,18 @@ Creates a styled scrollable container.
 **Parameters:**
 
 - `options` (Object):
-  - `height` (Number|String): Height in pixels or CSS value, default: 264
+  - `height` (Number|String, optional): Height in pixels or CSS value, default: 300px
   - `padding` (Boolean, optional): Whether to add padding, default: true
-  - `content` (String|HTMLElement, optional): Initial content
+  - `content` (String|HTMLElement|Array, optional): Initial content
 
 **Returns:**
 
 - Object with:
   - `element` (HTMLElement): The container DOM element
-  - `addContent(content)` (Function): Method to add content
-  - `clearContent()` (Function): Method to clear all content
-  - `scrollTo(options)` (Function): Method to scroll to a position
+  - `scrollView` (HTMLElement): The scrolling element; use it to set the scroll position
+  - `contentContainer` (HTMLElement): The element that holds the content
+  - `addContent(content)` (Function): Adds an HTML string or element
+  - `clear()` (Function): Removes all content
 
 **Example:**
 
@@ -112,10 +108,10 @@ scrollContainer.addContent('<p>More content</p>');
 scrollContainer.addContent(document.createElement('div'));
 
 // Clear all content
-scrollContainer.clearContent();
+scrollContainer.clear();
 
 // Scroll to top
-scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+scrollContainer.scrollView.scrollTo({ top: 0, behavior: 'smooth' });
 
 // Add the container to the DOM
 document.body.appendChild(scrollContainer.element);
@@ -167,7 +163,8 @@ Creates a full monster display with background, level, and stars.
   - `starTier` (Number, optional): The star level (0-3), default: 0
   - `level` (Number): The monster level
   - `size` (String, optional): Size ('small', 'medium', 'large'), default: 'medium'
-  - `spriteId` (Number, optional): Custom sprite ID, defaults to monsterId
+  - `spriteId` (Number, optional): Custom sprite ID, defaults to the monster's own sprite
+  - `onClick` (Function, optional): Click handler
 
 **Returns:**
 
@@ -200,7 +197,8 @@ Creates a styled item portrait.
 
 - `options` (Object):
   - `itemId` (Number): The item sprite ID
-  - `stat` (String, optional): The stat type ('ad', 'ap', 'hp'), default: 'ad'
+  - `stat` (String, optional): The stat icon ('ad', 'ap', 'hp', 'armor', 'mr'); no icon without it
+  - `animated` (Boolean, optional): Animated sprite; `frames` (Number) sets its frame count
   - `tier` (Number, optional): The item tier (1-5), default: 1
   - `onClick` (Function, optional): Click handler
 
@@ -228,20 +226,13 @@ Room list items display game rooms with proper styling.
 
 #### `createRoomListItem(options)`
 
-Creates a styled room list item.
+Creates a room list item: the room thumbnail and its name.
 
 **Parameters:**
 
 - `options` (Object):
   - `roomId` (String): The room ID
   - `name` (String): The room name
-  - `rank` (Object): The room rank information
-    - `grade` (String): The rank letter grade (S+, A, B, etc.)
-    - `points` (Number): The rank points
-  - `personalTime` (Object): The player's best time
-    - `display` (String): Display format (e.g., "0:08")
-    - `ticks` (Number): Time in game ticks
-  - `worldTime` (Object, optional): The world record time (same format as personalTime)
   - `onClick` (Function, optional): Click handler
 
 **Returns:**
@@ -254,9 +245,6 @@ Creates a styled room list item.
 const roomItem = api.ui.components.createRoomListItem({
   roomId: 'rkswrs',
   name: 'Sewers',
-  rank: { grade: 'S+', points: 10 },
-  personalTime: { display: '0:08', ticks: 130 },
-  worldTime: { display: '0:07', ticks: 120 },
   onClick: () => showRoomDetails('rkswrs')
 });
 
@@ -299,7 +287,7 @@ document.body.appendChild(breadcrumb);
 1. **Always use the component library** for UI elements to ensure consistency
 2. **Handle errors gracefully** when working with UI components
 3. **Adapt to different screen sizes** by using flexible widths
-4. **Use primary buttons sparingly** (only for the main action)
+4. **Use primary styling sparingly** (mod bar buttons and config panels; modals ignore it)
 5. **Clear up resources** when your mod is disabled
 6. **Test thoroughly** to ensure UI works correctly across browsers
 
@@ -512,9 +500,9 @@ const panel = api.ui.createConfigPanel({
     {
       text: 'Apply',
       primary: true,
-      onClick: (e, panel) => {
+      onClick: (button, panel) => {
         // Apply button clicked
-        // panel is a reference to the config panel
+        // button is the clicked element, panel is the panel element
       },
       closeOnClick: true       // Whether to close the panel when clicked
     },
@@ -595,10 +583,8 @@ function toggleFeature() {
   api.showModal({
     title: 'Feature Status',
     content: `Feature is now ${config.enabled ? 'enabled' : 'disabled'}!`,
-    // Each button: { text, onClick, primary?, closeOnClick?, variant? }
-    //   primary: true        → green background
-    //   variant: 'danger'    → red game-asset button (frame-1-red / surface-red)
-    buttons: [{ text: 'OK', primary: true }]
+    // Each modal button: { text, onClick?, closeOnClick? }
+    buttons: [{ text: 'OK' }]
   });
 }
 

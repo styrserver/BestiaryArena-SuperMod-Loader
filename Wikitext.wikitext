@@ -110,11 +110,9 @@ The extension does '''not''' request the <code>tabs</code> permission (Chrome’
 Mods can be written in JavaScript and have access to the game's state and a powerful API for interacting with the game. See the [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mod_development_guide.md Mod Development Guide] for detailed information on creating mods.
 
 === Adding a mod that ships inside the extension ===
-Bundled mods must be registered in more than one place (browser limits: the popup and background worker cannot always share the same module graph as the content scripts). When you add or rename an official, super, OT, or database script under <code>mods/</code> or <code>database/</code>:
-# Update [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/content/mod-registry.js <code>content/mod-registry.js</code>] — add the filename to <code>DATABASE_MODS</code>, <code>OFFICIAL_MODS</code>, <code>SUPER_MODS</code>, or <code>OT_MODS</code> as appropriate (see the file header for the full checklist).
-# Update [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/background.js <code>background.js</code>] — add to default-enabled lists and, in the <code>getModCounts</code> message handler, adjust the hardcoded <code>modCounts</code> object (comment: keep in sync with <code>content/mod-registry.js</code>) so category totals stay correct on Chromium.
-# Update [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/popup/popup.js <code>popup/popup.js</code>] — keep the static name lists in sync with <code>mod-registry.js</code> where the popup enumerates mods.
-# Update [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/content/local-mods.js <code>content/local-mods.js</code>] — keep <code>FALLBACK_*</code> arrays in sync (Orion iOS and other environments where <code>mod-registry.js</code> import fails).
+When you add or rename an official, super, OT, or database script under <code>mods/</code> or <code>database/</code>:
+# Update [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/content/mod-registry.js <code>content/mod-registry.js</code>]: add the filename to <code>DATABASE_MODS</code>, <code>OFFICIAL_MODS</code>, <code>SUPER_MODS</code>, or <code>OT_MODS</code>. This is the only copy of the lists.
+# Unless the mod is hidden, add its one-line description under <code>popup.modDescriptions</code> in both locale files.
 # For database scripts, add the path to [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/manifest_firefox.json <code>manifest_firefox.json</code>] <code>web_accessible_resources</code> if the file must load in page context.
 
 For a longer explanation with examples, see [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension Adding a New Built-in Mod to the Extension] in the Mod Development Guide.
@@ -151,7 +149,6 @@ Mods have access to the game's state through <code>globalThis.state</code>, whic
 == Project Structure ==
 * <code>assets/</code> - Extension-bundled static assets (see <code>assets/README.md</code>). Do not confuse with game-site <code>/assets/</code> URLs on bestiaryarena.com.
 ** <code>icons/</code> - Extension toolbar icons and language flags
-** <code>js/</code> - Shared scripts (<code>localization.js</code>, <code>ui_components.js</code>)
 ** <code>locales/</code> - Internationalization JSON
 ** <code>ot/</code> - Guilds / Depot / equipment / skill images for OT mods
 ** <code>quests/</code> - Quest mod JSON data and item/NPC images
@@ -162,24 +159,17 @@ Mods have access to the game's state through <code>globalThis.state</code>, whic
 ** <code>injector.js</code> - Main content script: injects <code>platform.js</code>, then page context scripts (client, mods, databases) at <code>document_start</code>; collects loader errors for the popup Error Log
 ** <code>mod-coordination.mjs</code> - Global mod coordination system for managing mod states, priorities, and resource control
 ** <code>local-mods.js</code> - Manages local mods
-** <code>mod-registry.js</code> - Central lists of database, official, super, and OT mod filenames (must stay in sync with <code>background.js</code> and <code>popup/popup.js</code>)
+** <code>mod-registry.js</code> - Central lists of database, official, super, and OT mod filenames (loaded by the background, popup and game page)
 ** <code>custom-battles.js</code> - Custom battle runtime (<code>CustomBattle</code>) for configurable fights (used by mods such as Challenges)
 ** <code>event-competition.js</code> - Config-driven community event leaderboard framework (<code>window.EventCompetition</code>) for Firebase-backed floor/rank competitions (used by Better Highscores for Tibia Ball League)
 ** <code>ba-sandbox-utils.mjs</code> - Sandbox utility functions
-** <code>utility-injector.js</code> - Utility injection system (<code>ba-sandbox-utils.mjs</code>, <code>custom-battles.js</code>, <code>event-competition.js</code>)
 * <code>docs/</code> - Mod developer guides, API references (game state, client, UI, raids, mod databases), the [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/release.md release procedure], the best-runs fetch tool, and [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/patch-notes.json <code>patch-notes.json</code>] (version metadata used by the extension popup patch notes UI)
 * <code>database/</code> - Static game data and lookup helpers exposed to mods as <code>window.*</code> globals (see "Mod Databases" in [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_state_api.md <code>docs/game_state_api.md</code>])
 ** <code>welcome.js</code> - Welcome screen data
 ** <code>inventory-database.js</code> - Inventory tooltip data
 ** <code>creature-database.js</code> - Creature reference data (lists, map boss stats, shiny/gazer helpers)
-** <code>equipment-database.js</code> - Equipment reference data (boosted-map overrides shared with Cyclopedia)
+** <code>equipment-database.js</code> - Equipment reference data (slot grouping, boosted-map overrides shared with Cyclopedia)
 ** <code>maps-database.js</code> - Maps reference data
-** <code>wiki-export-loader.js</code> - Defines the wiki export helper names as stubs; the four <code>*-lua-export.js</code> files below load on first call, not at startup
-** <code>equipment-lua-export.js</code> - Console helpers to export equipment wiki Lua (<code>dumpEquipmentWikiLua()</code>)
-** <code>creature-lua-export.js</code> - Console helpers to export creature stats wiki Lua (<code>dumpCreatureWikiLua()</code>)
-** <code>maps-lua-export.js</code> - Console helpers to export maps wiki Lua (<code>dumpMapsWikiLua()</code>)
-** <code>regions-lua-export.js</code> - Console helpers to export regions wiki Lua (<code>dumpRegionsWikiLua()</code>) and region page bodies (<code>dumpRegionPageBody()</code>)
-** <code>player-equipment-database.js</code> - Player equipment helpers (slot types, dynamic equipment lists)
 ** <code>firebase-admins.js</code> - Firebase admin allowlist for privileged mod features
 * <code>mods/</code> - Local mod files, organized as follows:
 ** <code>Official_Mods/</code> - Core mods that provide essential gameplay enhancements and are included by default.
@@ -199,54 +189,15 @@ Mods have access to the game's state through <code>globalThis.state</code>, whic
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_state_api.md Game State API Documentation] - Game state, mod databases, utility functions (<code>serializeBoard</code>, <code>replay</code>, name/ID maps)
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/custom_board_setups.md Custom Board Setups] - Examples for board placement and game events
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/fast_simulation.md Fast Simulation] - Board Analyzer's headless simulation mode, how it is verified, and what to do after a game update
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/ability_scenes.md Ability Scenes] - Maintaining the Cyclopedia ability previews after a game update
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/scene_audit.md Ability Scene Audit] - Generated report from <code>tools/audit-scenes.mjs</code>
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/creature_combat_snapshot.md Creature Combat Snapshot] - Maintaining the Cyclopedia combat details data
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/raid_system_api.md Raid System API] - Raid state machine reference for automation mods
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/firebase_runs_api.md Firebase Best Runs API] - Fetch and decrypt Mod Settings best-runs uploads
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/fetch-best-runs.html Fetch Best Runs (HTML tool)] - Browser UI for fetching and decrypting uploaded runs
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/chat_documentation.md VIP List Chat] - Private and All Chat via Firebase
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/assets/quests/README.md Quest mod data] - Layout of the Quests mod's JSON assets
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/patch-notes.json Patch notes (JSON)] - Machine-readable changelog consumed by the in-loader patch notes feature
-
-=== Wiki Lua export helpers ===
-Hidden database scripts (enabled by default) help wiki maintainers generate Lua modules from live game data. Open DevTools on Bestiary Arena with the loader injected, then run:
-
-'''Equipment''' (<code>equipment-lua-export.js</code>):
-<syntaxhighlight lang="javascript">
-dumpEquipmentWikiLua();                              // downloads equipment-wiki-YYYY-MM-DD.lua
-dumpEquipmentWikiLua({ download: false, copy: true });
-diffEquipmentLuaExclusionSets();                     // sync check vs Better Exaltation Chest / Better Boosted Maps
-</syntaxhighlight>
-Raid/Map columns use room actors; BoostedMap uses <code>equipment-database.js</code> <code>HARDCODED_BOOSTED_MAP</code> or today's daily boost. See the file header for exclusion-list sync (<code>EXALTATION_CHEST_EXCLUDED</code>, <code>BOOST_MAP_EXCLUDED</code>).
-
-'''Creatures''' (<code>creature-lua-export.js</code>):
-<syntaxhighlight lang="javascript">
-dumpCreatureWikiLua();                               // downloads creature-wiki-YYYY-MM-DD.lua
-dumpCreatureWikiLua({ download: false, copy: true });
-getCreatureExportSections();                       // inspect regular / event / unobtainable / gazer lists
-</syntaxhighlight>
-Live stats (hitpoints, attack, ability_power, armor, magic_resist, movement_speed, <code>roles</code>, <code>is_poisonous</code>) come from <code>getMonster</code> and <code>creature-database.js</code> <code>getMapMonsterBaseStats</code> (computed from each unobtainable creature's room level). Wiki-only fields (<code>attack_speed</code>, <code>scales_ad</code>, <code>scales_ap</code>, specials) are in <code>WIKI_CREATURE_EXTRA_FIELDS</code> inside the exporter — update there when wiki rules change.
-
-'''Maps''' (<code>maps-lua-export.js</code>):
-<syntaxhighlight lang="javascript">
-dumpMapsWikiLua();                                    // downloads maps-wiki-YYYY-MM-DD.lua
-dumpMapsWikiLua({ download: false, copy: true });
-buildMapsExportData();                                // inspect the structured data
-</syntaxhighlight>
-Same shape as the equipment/creature exporters: a <code>Module:MapsData/data</code>-style Lua table (<code>region</code>, <code>difficulty</code>, <code>stamina</code>, <code>max_rank_points</code>, <code>type</code>), grouped into region sections. <code>Template:Maps</code> currently reads raw params, not a module (confirmed via <code>action=raw</code>) — pair this data page with a <code>Module:MapsData</code> logic module (mirroring <code>Module:EquipmentData</code>'s <code>getItemData</code>) as a one-time wiki-side change. <code>type</code> is "raid", "event", or false — matches the wiki's own Raids/Events split (same logic <code>regions-lua-export.js</code> already uses); no infobox slot consumes it yet, it's there for future use. No <code>drops</code> field here on purpose — <code>Module:EquipmentData/data</code> already knows which Map/Raid/BoostedMap each item comes from; <code>Template:Maps</code>' drops field should reverse-query that module live instead of duplicating it.
-
-'''Regions''' (<code>regions-lua-export.js</code>):
-<syntaxhighlight lang="javascript">
-dumpRegionsWikiLua();                                 // downloads regions-wiki-YYYY-MM-DD.lua
-dumpRegionsWikiLua({ download: false, copy: true });
-buildRegionsExportData();                             // inspect the structured data
-</syntaxhighlight>
-Same idea, a <code>Module:RegionsData/data</code>-style table (<code>order</code>, <code>unlock_starting</code>, <code>unlock_map</code>, <code>unlock_region</code>, <code>rune</code>, <code>expansion</code>, <code>regular_map_count</code>, <code>expansion_map_count</code>, <code>raid_count</code>, <code>event_count</code>, <code>raids</code>, <code>events</code>). <code>expansion</code> auto-resolves from <code>maps-database.js</code>'s <code>MAP_EXPANSIONS</code>, and <code>rune</code> auto-resolves from <code>inventory-database.js</code>'s per-item <code>obtain</code> field (via <code>maps-database.js</code> <code>getRegionRune()</code>) — neither duplicated here. Only <code>unlock_map</code>/<code>unlock_region</code> (always a map, despite the name) has no source at all, pre-filled by hand in <code>REGION_UNLOCK_INFO</code> for all 7 current regions. Yasir prices have no static source at all (read live from the DOM by Better Yasir) and aren't part of this table.
-
-<code>{{tl|Infobox Region}}</code> only renders the small infobox box — not the intro paragraph or the Maps/Expansion/Raids/Events tables below it. For the whole page:
-<syntaxhighlight lang="javascript">
-dumpRegionPageBody('ankrahmun');                      // downloads ankrahmun-page-YYYY-MM-DD.wiki
-dumpAllRegionPageBodies();                            // one file, every region
-</syntaxhighlight>
-Builds the whole page: infobox call, intro prose (real counts/ordinal), and one <code>{{#invoke:MapsData|makeRegionTable|...}}</code> line per Maps/Expansion/Raids/Events section — those tables render live from <code>Module:MapsData/data</code>, so they never go stale without re-running this. Only the unlock sentence and the Yasir section stay as stubs (no source for either).
 
 == Mods ==
 The extension comes with several powerful mods that demonstrate different features:

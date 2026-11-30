@@ -4,7 +4,7 @@
  *
  * The database files get their data from the live game wherever they can (state.utils), but some
  * lists are still hand-maintained: which creatures are event-only or unobtainable, which equipment is
- * excluded from the Exaltation Chest, which maps belong to which expansion. A creature, item or map
+ * tied to a boosted map. A creature, item or map
  * the game renamed or removed stays in those lists with no error. This tool reads the lists out of
  * the database files themselves (nothing is duplicated here) and flags names the game no longer has:
  *
@@ -15,8 +15,7 @@
  *
  * The comparison itself is mapsDatabase.diffHardcodedNames, shared with the in-game admin check in
  * Mod_Settings.js (runAdminNameListCheck). That one reads the live registries (state.utils) and is the
- * stricter of the two; this tool exists for the terminal and for the Lua-export lists, which the page
- * does not expose.
+ * stricter of the two; this tool exists for the terminal.
  *
  * What counts as "in the game":
  *   creatures   the game's creature table (playable names plus every metadata entry)
@@ -104,8 +103,8 @@ export function extractEquipmentNames(chunks) {
  * Reads the hand-written lists out of the database source files and hands them, with the game's
  * names, to mapsDatabase.diffHardcodedNames (the same comparison the in-game admin check runs).
  */
-export function checkNames(game, files = { creature: readDb('creature-database.js'), creatureLua: readDb('creature-lua-export.js'),
-  equipment: readDb('equipment-database.js'), equipmentLua: readDb('equipment-lua-export.js'), maps: readDb('maps-database.js') }) {
+export function checkNames(game, files = { creature: readDb('creature-database.js'),
+  equipment: readDb('equipment-database.js'), maps: readDb('maps-database.js') }) {
   const lists = [];
   const add = (source, list, kind, names) => lists.push({ source, list, kind, names: nonEmpty(list, names) });
   const listed = (source, text, declaration, list, kind) => add(source, list, kind, stringsIn(literalAfter(text, declaration)));
@@ -114,23 +113,17 @@ export function checkNames(game, files = { creature: readDb('creature-database.j
   listed('creature-database.js', files.creature, 'const NON_SCROLL_CREATURES =', 'NON_SCROLL_CREATURES', 'creature');
   listed('creature-database.js', files.creature, 'const CYCLOPEDIA_HIDDEN_CREATURES =', 'CYCLOPEDIA_HIDDEN_CREATURES', 'creature');
   listed('creature-database.js', files.creature, 'const hardcodedUnobtainable =', 'hardcodedUnobtainable', 'creature');
-  listed('creature-lua-export.js', files.creatureLua, 'const WIKI_EXTRA_UNOBTAINABLE =', 'WIKI_EXTRA_UNOBTAINABLE', 'creature');
   for (const alias of ['SHINY_ALIAS_CREATURES', 'BOSS_ALIAS_CREATURES']) {
     const species = [...literalAfter(files.creature, `const ${alias} =`).matchAll(/baseSpecies:\s*(['"])(.*?)\1/g)].map((m) => m[2]);
     add('creature-database.js', `${alias}.baseSpecies`, 'creature', species);
   }
 
   listed('equipment-database.js', files.equipment, 'const EVENT_EQUIPMENT =', 'EVENT_EQUIPMENT', 'equipment');
-  listed('equipment-lua-export.js', files.equipmentLua, 'const EXALTATION_CHEST_EXCLUDED =', 'EXALTATION_CHEST_EXCLUDED', 'equipment');
-  listed('equipment-lua-export.js', files.equipmentLua, 'const BOOST_MAP_EXCLUDED =', 'BOOST_MAP_EXCLUDED', 'equipment');
-  listed('equipment-lua-export.js', files.equipmentLua, 'const RAID_FORCE_FALSE =', 'RAID_FORCE_FALSE', 'equipment');
   const boosted = nonEmpty('HARDCODED_BOOSTED_MAP', pairsIn(literalAfter(files.equipment, 'const HARDCODED_BOOSTED_MAP =')));
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP', 'equipment', boosted.map(([item]) => item));
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP maps', 'map', boosted.flatMap(([, maps]) => maps.split(/,\s*/).filter(Boolean)));
 
   const eventRooms = nonEmpty('EVENT_TO_ROOM_MAPPING', pairsIn(literalAfter(files.maps, 'const EVENT_TO_ROOM_MAPPING =')));
-  const expansions = literalAfter(files.maps, 'const MAP_EXPANSIONS =');
-  add('maps-database.js', 'MAP_EXPANSIONS', 'map', [...expansions.matchAll(/mapNames:\s*\[([^\]]*)\]/g)].flatMap((m) => stringsIn(m[1])));
 
   const roomNames = new Set(Object.values(game.rooms));
   return loadMapsDatabase().diffHardcodedNames(lists, {

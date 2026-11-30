@@ -691,40 +691,6 @@ function processSetupInterface() {
   return true;
 }
 
-// Function to inject edit buttons into setup interface
-function injectSetupButtons() {
-  console.log('[Better Setups] injectSetupButtons() called');
-  
-  // Try to process immediately
-  if (processSetupInterface()) {
-    console.log('[Better Setups] Setup interface found and processed immediately');
-    return;
-  }
-  
-  // If not found, try with aggressive polling for faster detection
-  console.log('[Better Setups] Setup interface not found, using fast polling...');
-  
-  let attempts = 0;
-  const maxAttempts = 20; // Try for up to 2 seconds with 100ms intervals
-  
-  const fastPoll = () => {
-    attempts++;
-    
-    if (processSetupInterface()) {
-      console.log(`[Better Setups] Setup interface found after ${attempts} fast polling attempts`);
-      return;
-    }
-    
-    if (attempts < maxAttempts) {
-      setTimeout(fastPoll, 100); // Check every 100ms
-    } else {
-      console.log('[Better Setups] Fast polling completed, MutationObserver will handle future changes');
-    }
-  };
-  
-  fastPoll();
-}
-
 // Function to start MutationObserver for automatic button injection
 function startSetupInterfaceObserver() {
   if (setupInterfaceObserver) {
@@ -1240,14 +1206,6 @@ function executeSetupScript(commandText) {
   const parsed = parseInventoryAutoSetupScript(commandText);
   if (parsed) {
     return applyInventoryAutoSetup(parsed, { allowEquipmentFallback: true });
-  }
-
-  if (typeof window.executeCommand === 'function') {
-    const result = window.executeCommand(commandText);
-    if (isMeaninglessCommandResult(result)) {
-      rejectInvalidSetupInput();
-    }
-    return;
   }
 
   const result = eval(commandText);
@@ -3070,13 +3028,6 @@ function getSetupPreviewEquipmentSpriteId(gameId) {
   }
 }
 
-function hasBestiaryUIComponents() {
-  return !!(
-    window.BestiaryUIComponents?.createMonsterPortrait
-    && window.BestiaryUIComponents?.createItemPortrait
-  );
-}
-
 function isSetupPreviewMaxGenes(monster, level) {
   const parsedLevel = Number(level);
   if (parsedLevel !== 99) return false;
@@ -3206,7 +3157,9 @@ function finalizeSetupPreviewMonsterSlot(slot, monsterInfo) {
   return slot;
 }
 
-function createSetupPreviewMonsterPortraitFallback(monsterInfo) {
+function createSetupPreviewMonsterPortrait(monsterInfo) {
+  if (!monsterInfo?.gameId) return null;
+
   const slot = document.createElement('div');
   slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden shrink-0';
   slot.style.position = 'relative';
@@ -3218,49 +3171,6 @@ function createSetupPreviewMonsterPortraitFallback(monsterInfo) {
   slot.appendChild(monsterImg);
 
   return finalizeSetupPreviewMonsterSlot(slot, monsterInfo);
-}
-
-function createSetupPreviewMonsterPortrait(monsterInfo) {
-  if (!monsterInfo?.gameId) return null;
-
-  if (hasBestiaryUIComponents()) {
-    try {
-      const portrait = window.BestiaryUIComponents.createMonsterPortrait({
-        monsterId: monsterInfo.gameId,
-        level: monsterInfo.level || 1,
-        tier: monsterInfo.tier || 1
-      });
-      const slot = portrait.querySelector('.container-slot');
-      if (slot) {
-        return finalizeSetupPreviewMonsterSlot(slot, monsterInfo);
-      }
-      finalizeSetupPreviewMonsterSlot(portrait, monsterInfo);
-      return portrait;
-    } catch (error) {
-      // Fall through to silent fallback.
-    }
-  }
-
-  return createSetupPreviewMonsterPortraitFallback(monsterInfo);
-}
-
-function applySetupPreviewEquipmentPortraitSize(element, size = SETUP_PREVIEW_PORTRAIT_SIZE) {
-  if (!element) return element;
-
-  const sizePx = `${size}px`;
-  const portrait = element.classList?.contains('equipment-portrait')
-    ? element
-    : element.querySelector('.equipment-portrait');
-  const target = portrait || element;
-
-  target.style.width = sizePx;
-  target.style.height = sizePx;
-  target.style.maxWidth = sizePx;
-  target.style.maxHeight = sizePx;
-  target.style.flexShrink = '0';
-
-  normalizeSetupPreviewEquipmentStatIcon(target);
-  return target;
 }
 
 function normalizeSetupPreviewEquipmentStatIcon(portrait) {
@@ -3300,21 +3210,6 @@ function normalizeSetupPreviewEquipmentStatIcon(portrait) {
   });
 }
 
-function extractSetupPreviewEquipmentPortrait(itemPortrait) {
-  if (!itemPortrait) return null;
-
-  let portrait = itemPortrait;
-  if (itemPortrait.tagName === 'BUTTON') {
-    portrait = itemPortrait.querySelector('.equipment-portrait')
-      || Array.from(itemPortrait.children).find((child) => child.tagName === 'DIV');
-    if (!portrait) return null;
-    portrait = portrait.cloneNode(true);
-  }
-
-  portrait.classList.add('frame-pressed-1', 'pointer-events-none');
-  return applySetupPreviewEquipmentPortraitSize(portrait);
-}
-
 function getSetupPreviewStatIconSrc(stat) {
   const statType = String(stat || 'ad').toLowerCase();
   if (statType === 'ap' || statType === 'abilitypower') return '/assets/icons/abilitypower.png';
@@ -3324,7 +3219,7 @@ function getSetupPreviewStatIconSrc(stat) {
   return '/assets/icons/attackdamage.png';
 }
 
-function createSetupPreviewEquipmentPortraitFallback(spriteId, stat, tier) {
+function buildSetupPreviewEquipmentPortrait(spriteId, stat, tier) {
   if (!spriteId) return null;
 
   const portrait = document.createElement('div');
@@ -3366,20 +3261,7 @@ function createSetupPreviewEquipmentPortraitFromData(gameId, stat, tier) {
   const spriteId = getSetupPreviewEquipmentSpriteId(gameId);
   if (!spriteId) return null;
 
-  if (hasBestiaryUIComponents()) {
-    try {
-      const itemPortrait = window.BestiaryUIComponents.createItemPortrait({
-        itemId: spriteId,
-        stat: stat || 'ad',
-        tier: tier || 1
-      });
-      return extractSetupPreviewEquipmentPortrait(itemPortrait);
-    } catch (error) {
-      // Fall through to silent fallback.
-    }
-  }
-
-  return createSetupPreviewEquipmentPortraitFallback(spriteId, stat, tier);
+  return buildSetupPreviewEquipmentPortrait(spriteId, stat, tier);
 }
 
 function createSetupPreviewEquipmentPortrait(equipId) {
@@ -3661,24 +3543,6 @@ function getCurrentMapId() {
   } catch (error) {
     console.warn('[Better Setups] Error getting current map ID:', error);
     return 'unknown';
-  }
-}
-
-// Helper function to get current map name
-function getCurrentMapName() {
-  try {
-    const mapId = getCurrentMapId();
-    if (mapId === 'unknown') return 'Unknown Map';
-    
-    // Try to get map name from utils
-    if (globalThis.state.utils && globalThis.state.utils.ROOM_NAME) {
-      return globalThis.state.utils.ROOM_NAME[mapId] || mapId;
-    }
-    
-    return mapId;
-  } catch (error) {
-    console.warn('[Better Setups] Error getting current map name:', error);
-    return 'Unknown Map';
   }
 }
 

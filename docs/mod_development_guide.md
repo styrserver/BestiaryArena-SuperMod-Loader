@@ -83,14 +83,12 @@ Community mods are not reviewed by the extension team, and players are warned in
 
 ### Adding a New Built-in Mod to the Extension
 
-If you're developing a mod to be included with the extension (not a user-generated mod), register it in **four places**. The same checklist appears in the repository README under **Adding a mod that ships inside the extension** ([`README.md`](../README.md#adding-a-mod-that-ships-inside-the-extension)).
+If you're developing a mod to be included with the extension (not a user-generated mod):
 
-**1. `content/mod-registry.js`** — Add the filename to `DATABASE_MODS`, `OFFICIAL_MODS`, `SUPER_MODS`, or `OT_MODS` (see the file header for the full checklist).
-
-Example for a Super Mod:
+**1. `content/mod-registry.js`**: add the filename to `DATABASE_MODS`, `OFFICIAL_MODS`, `SUPER_MODS`, or `OT_MODS`. This is the only copy of the lists; the background worker, popup and game page all load it.
 
 ```javascript
-export const SUPER_MODS = [
+const SUPER_MODS = [
   'Autoseller.js',
   'Mod Settings.js',
   'Your New Mod.js',  // ← Add here
@@ -98,31 +96,11 @@ export const SUPER_MODS = [
 ];
 ```
 
-**2. `background.js`** — In the `getModCounts` message handler, update the hardcoded `HARDCODED_MOD_COUNTS` constant so `database`, `official`, `super`, and `ot` match the lengths in `mod-registry.js`. Chromium uses this fallback because the service worker cannot dynamically import the registry. Search for `HARDCODED_MOD_COUNTS`.
+**2. Locales**: unless the mod is in `HIDDEN_MODS`, add its one-line description to **both** `assets/locales/en-US.json` and `assets/locales/pt-BR.json` under `popup.modDescriptions`, keyed by the mod's display name.
 
-**3. `popup/popup.js`** — Update the static name arrays so the popup lists match `mod-registry.js` (search for *kept in sync with mod-registry.js*). Add the mod's one-line description to **both** `assets/locales/en-US.json` and `assets/locales/pt-BR.json` under `popup.modDescriptions`, keyed by the mod's display name (the locale is the only place descriptions live; there is no copy in `popup.js`).
-
-```javascript
-const superModNames = [
-  'Autoseller.js',
-  'Mod Settings.js',
-  'Your New Mod.js',  // ← Add here
-  // ...
-];
-```
-
-**4. `content/local-mods.js`** — Add the filename to the matching `FALLBACK_*` array (search for *Keep in sync with content/mod-registry.js*). This list is used when the page cannot dynamically import `mod-registry.js` (for example Orion iOS).
-
-**Then run** `node tools/check-mod-lists.mjs` (also part of `node tools/check-all.mjs`). It fails when the popup, `background.js` (including `HARDCODED_MOD_COUNTS`) or the `local-mods.js` fallbacks disagree with `mod-registry.js`, or when a listed mod has no file.
+**Then run** `node tools/check-mod-lists.mjs` (also part of `node tools/check-all.mjs`). It fails when a listed mod has no file or no description.
 
 **After updating:** reload the extension in your browser (`chrome://extensions` → Reload). The popup reads bundled mods from extension storage; `background.js` merges any new registry entries into storage when you open the popup. If a mod still does not appear, refresh a Bestiary Arena tab once so the content script re-registers mods, or use the popup’s **Reset local mods** button and refresh the game tab.
-
-**Why four places?**
-
-- `mod-registry.js` is the source of truth for content scripts (ES modules).
-- The popup keeps its own copy of the filenames for categorization (it does not import the registry; an import could not be verified on every supported browser, Orion/iOS included). Descriptions come from the locale files.
-- `local-mods.js` embeds the same lists for environments where dynamic import fails.
-- On Chrome, the background service worker cannot use `import()` for the registry in all code paths, so category totals use the hardcoded `modCounts` object until that limitation changes.
 
 ### Logging & Error Log (popup Debug)
 
@@ -339,9 +317,6 @@ api.service.updateScriptConfig(context.hash, {
   someValue: 10
 });
 
-// Toggle a script's enabled state
-api.service.toggleScript('otherModHash', true);
-
 // Get saved configuration
 api.service.getScriptConfig(context.hash).then(config => {
   console.log('Current config:', config);
@@ -397,25 +372,21 @@ api.ui.hideAllConfigPanels();
 The UI Components API provides access to pre-built UI components that match the game's style. All UI components follow a consistent styling approach to ensure UI consistency.
 
 ```javascript
-// Create a modal with game-styled UI
-const modal = api.ui.components.createModal({
+// Create a modal with game-styled UI. The result closes it, and has close() and element.
+const closeModal = api.ui.components.createModal({
   title: 'Game-styled Modal',
   width: 300,
   content: 'This looks just like the game!',
   buttons: [
     {
       text: 'OK',
-      primary: true,
-      onClick: (e, modal) => {
-        // Button clicked, modal is a reference to the modal object
-        console.log('OK clicked');
-      }
+      onClick: () => console.log('OK clicked')
     }
   ]
 });
 
 // Close the modal programmatically
-modal.close();
+closeModal();
 
 // Create a scrollable container
 const scrollContainer = api.ui.components.createScrollContainer({
@@ -426,8 +397,8 @@ const scrollContainer = api.ui.components.createScrollContainer({
 
 // Add content to scroll container
 scrollContainer.addContent('<p>More content</p>');
-scrollContainer.clearContent();
-scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+scrollContainer.clear();
+scrollContainer.scrollView.scrollTo({ top: 0, behavior: 'smooth' });
 
 // Create a monster portrait
 const monsterPortrait = api.ui.components.createMonsterPortrait({
@@ -450,7 +421,7 @@ const fullMonster = api.ui.components.createFullMonster({
 // Create an item portrait
 const itemPortrait = api.ui.components.createItemPortrait({
   itemId: 3079, // Example item ID
-  stat: 'ad',   // 'ad', 'ap', or 'hp'
+  stat: 'ad',   // 'ad', 'ap', 'hp', 'armor' or 'mr'
   tier: 3,
   onClick: () => console.log('Item clicked')
 });
@@ -459,9 +430,6 @@ const itemPortrait = api.ui.components.createItemPortrait({
 const roomItem = api.ui.components.createRoomListItem({
   roomId: 'rkswrs',
   name: 'Sewers',
-  rank: { grade: 'S+', points: 10 },
-  personalTime: { display: '0:08', ticks: 130 },
-  worldTime: { display: '0:08', ticks: 130 },
   onClick: () => console.log('Room clicked')
 });
 
@@ -563,31 +531,21 @@ The UI Components system provides a set of pre-built components that match the g
 The modal component creates a dialog that matches the game's modal style:
 
 ```javascript
-const modal = api.ui.components.createModal({
+const closeModal = api.ui.components.createModal({
   title: 'Modal Title',
-  width: 300, // Optional, defaults to 300
+  width: 300, // Optional
   content: 'Modal content goes here', // Can be string or HTMLElement
   buttons: [
-    {
-      text: 'OK',
-      primary: true,
-      onClick: (e, modal) => {
-        console.log('OK clicked');
-      }
-    },
-    {
-      text: 'Cancel',
-      primary: false,
-      onClick: (e, modal) => {
-        console.log('Cancel clicked');
-      }
-    }
+    { text: 'OK', onClick: () => console.log('OK clicked') },
+    { text: 'Cancel', onClick: () => console.log('Cancel clicked') }
   ]
 });
 
 // Close the modal programmatically
-modal.close();
+closeModal();
 ```
+
+Clicking outside the modal or pressing Escape closes it. Opening a modal closes any other mod modal. See [UI Components](ui_components.md#createmodaloptions) for every option.
 
 ### Responsive modals
 
@@ -631,8 +589,8 @@ function openModal(api, { title, width, height, content, buttons }) {
   return null;
 }
 
-function setupModalResponsiveLayout(modalRef, contentRoot) {
-  const apply = () => applyModalLayout(modalRef, contentRoot, getModalDimensions());
+function setupModalResponsiveLayout(contentRoot) {
+  const apply = () => applyModalLayout(contentRoot.closest('div[role="dialog"]'), contentRoot, getModalDimensions());
   requestAnimationFrame(() => apply());
   const onResize = () => apply();
   window.addEventListener('resize', onResize);
@@ -640,14 +598,14 @@ function setupModalResponsiveLayout(modalRef, contentRoot) {
 }
 
 // After building content:
-const modalRef = openModal(api, {
+const closeModal = openModal(api, {
   title: 'My Mod',
   width: dims.width,
   height: dims.height,
   content: wrapper,
   buttons: [{ text: 'Close', primary: true }]
 });
-const stopLayout = setupModalResponsiveLayout(modalRef, wrapper);
+const stopLayout = setupModalResponsiveLayout(wrapper);
 // Call stopLayout when the modal closes.
 ```
 
@@ -657,18 +615,18 @@ For **settings panels**, prefer `api.ui.createConfigPanel()` — defaults to **3
 
 ### Custom Modal Size Example
 
-Pass explicit clamped `width` / `height`; the component applies `95vw` / `95vh` caps and flex-fills the body when `height` is numeric:
+Pass explicit clamped `width` / `height`; the component applies them as is and flex-fills the body when `height` is numeric:
 
 ```javascript
 const { width, height } = getModalDimensions();
-const modal = api.ui.components.createModal({
+const closeModal = api.ui.components.createModal({
   title: 'Custom Modal',
   width,
   height,
   content: contentDiv,
   buttons: [{ text: 'Close', primary: true }]
 });
-setupModalResponsiveLayout(modal, contentDiv);
+const stopLayout = setupModalResponsiveLayout(contentDiv);
 ```
 
 **Deprecated** — do not use post-open `setTimeout` to force dialog size (causes a visible “opens small then expands” flash):
@@ -722,7 +680,7 @@ The item portrait component creates a portrait of an item that matches the game'
 ```javascript
 const itemPortrait = api.ui.components.createItemPortrait({
   itemId: 3079, // The sprite ID of the item
-  stat: 'ad', // The stat type: 'ad', 'ap', or 'hp'
+  stat: 'ad', // The stat icon: 'ad', 'ap', 'hp', 'armor' or 'mr'
   tier: 3, // The tier (1-5) affects background color
   onClick: () => {
     console.log('Item clicked');
@@ -732,24 +690,12 @@ const itemPortrait = api.ui.components.createItemPortrait({
 
 ### Room List Item
 
-The room list item component creates a list item for a room that matches the game's style:
+The room list item component shows a room's thumbnail and name; it reads only `roomId`, `name` and `onClick`:
 
 ```javascript
 const roomItem = api.ui.components.createRoomListItem({
   roomId: 'rkswrs', // The ID of the room
   name: 'Sewers', // The name of the room
-  rank: { // Optional rank information
-    grade: 'S+',
-    points: 10
-  },
-  personalTime: { // Optional personal record
-    display: '0:08',
-    ticks: 130
-  },
-  worldTime: { // Optional world record
-    display: '0:08',
-    ticks: 130
-  },
   onClick: () => {
     console.log('Room clicked');
   }
@@ -1305,13 +1251,13 @@ User scripts stored in localStorage are automatically integrated:
 
 0. **`content/ba-logger.js`** — first script in the page (MAIN) world; installs the `console` proxy (see [Logging & Error Log](#logging--error-log-popup-debug))
 1. **`content/extension-url.js`** — encodes extension URLs and maps logical mod paths (e.g. `Official Mods/`) to on-disk paths
-2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`
+2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`; `window.BAAutomation` holds the helpers the stamina and automation mods share
 3. **`content/platform.js`** — sets `window.BestiaryPlatform` (desktop strict vs mobile relaxed loader)
 4. **`content/client.js`** — `BestiaryModAPI`, UI components
 5. **`content/mod-coordination.mjs`** — loaded as `text/javascript` (IIFE, not `type="module"`)
 6. **`content/local-mods.js`** — mod discovery, batch execution, completion signal
 
-`utility-injector.js` (at `document_idle`) loads `ba-sandbox-utils.mjs` (same IIFE / non-module rule).
+`injector.js` also loads `ba-sandbox-utils.mjs` once the DOM is ready (same IIFE / non-module rule), and `mod-registry.js` right before `local-mods.js`.
 
 **On-demand scripts.** `custom-battles.js` (327 KB, `window.CustomBattles`) and `event-competition.js` (213 KB, `window.EventCompetition`) are not part of the startup chain. `local-mods.js` injects one right before it runs a mod that needs it (`MOD_SCRIPT_DEPENDENCIES`: Quests, Challenges and Map Editor need `custom-battles.js`; Better Highscores needs `event-competition.js`). It asks `injector.js` with the `injectContentScript` message, waits for the global, then runs the mod, also when the mod is enabled later from the popup. `injector.js` only accepts the files in `ON_DEMAND_CONTENT_SCRIPTS`. To make a new mod depend on one of them, add it to `MOD_SCRIPT_DEPENDENCIES`; to add a new on-demand script, add it to both lists (and to `web_accessible_resources` in both manifests).
 
@@ -1441,23 +1387,8 @@ Entries are sent to the content script via `postMessage` and merged into the sam
 
 - **Dynamic Imports**: Chrome service workers cannot use `import()` or `new Function()` (HTML spec restriction)
 - **Firefox Support**: Firefox background scripts can use dynamic imports normally
-- **Fallback Strategy**: Chrome uses hardcoded lists that must be kept in sync with `mod-registry.js`
 
-#### Registry Loading Strategy
-
-The system uses different approaches for each browser:
-
-1. **Firefox**: Dynamically imports `mod-registry.js` to get `DEFAULT_ENABLED_MODS`
-2. **Chrome**: Uses hardcoded fallback list in `loadDefaultEnabledMods()` function
-3. **Error Handling**: Multiple fallback layers ensure the system works even if registry loading fails
-
-#### Maintenance Requirements
-
-When adding new mods to `DEFAULT_ENABLED_MODS`:
-
-- **Firefox**: Automatically uses updated `mod-registry.js`
-- **Chrome**: Must manually update hardcoded list in `background.js` `loadDefaultEnabledMods()` function
-- **Documentation**: The limitation is clearly documented in the code for future maintainers
+`mod-registry.js` is therefore a classic script that sets `globalThis.BestiaryModRegistry`: Chrome loads it with `importScripts`, Firefox through `background.scripts` in `manifest_firefox.json`.
 
 ### User-Generated Scripts Support
 
@@ -1565,14 +1496,6 @@ function showMapAnalysis() {
         const roomItem = api.ui.components.createRoomListItem({
           roomId: roomId,
           name: roomName,
-          rank: {
-            grade: getRankGrade(data.rank),
-            points: data.rank
-          },
-          personalTime: {
-            display: formatTicks(data.ticks),
-            ticks: data.ticks
-          },
           onClick: () => showRoomDetails(roomId, roomName, data)
         });
         

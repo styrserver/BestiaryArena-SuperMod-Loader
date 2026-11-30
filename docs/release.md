@@ -30,7 +30,7 @@ you are building.
 
 1. **`tools/release.mjs`** (your PC), stops at the first failure and pushes nothing:
    - on `main`, not behind `origin/main`
-   - [`tools/check-syntax.mjs`](../tools/check-syntax.mjs): `node --check` on every shipped script (a syntax error would break the extension in the store)
+   - [`tools/check-syntax.mjs`](../tools/check-syntax.mjs): `node --check` on every shipped script (a syntax error would break the extension in the store), plus an undefined-name check when ESLint is installed
    - [`tools/check-patch-notes.mjs`](../tools/check-patch-notes.mjs): both manifests and the newest patch note agree
    - optional `--full`: [`tools/check-all.mjs`](../tools/check-all.mjs) (creature combat, inventory, names, room scripts, outfits, fast simulation)
      The live-game checks share one download cache (`tools/lib.mjs`, 2 min in the OS temp folder; `BA_TOOLS_NO_CACHE=1` forces fresh fetches).
@@ -75,7 +75,7 @@ check only proves an entry exists, not that it is complete.
 | Where | When | What |
 |---|---|---|
 | `tools/release.mjs` | your release | git state, `check-syntax`, `check-patch-notes --release`, zip build, optional `--full` |
-| `.github/workflows/pr-check.yml` | every pull request into `main` | `check-syntax`, `check-patch-notes`, and **fails if the PR changes `version`** in either manifest |
+| `.github/workflows/pr-check.yml` | every pull request into `main` | `check-syntax` (with undefined names), `check-mod-lists`, `check-scene-data`, `check-toasts`, `check-patch-notes`, and **fails if the PR changes `version`** in either manifest |
 | `.github/workflows/release.yml` | a push to `main` that changes `manifest.json`'s version | rebuilds the zips (runs `check-patch-notes`), then uploads to both stores |
 
 `check-patch-notes.mjs` also prints a NOTE (never a failure) when mods under `mods/` changed since `origin/main`
@@ -101,13 +101,11 @@ extension unpacked and spend ~15 minutes on the shared and risky parts:
   `custom-battles.js` or `event-competition.js` injection. Then enable Quests, Challenges and Map Editor (separately, from the popup and by
   reload) and Better Highscores: each must work (Quests NPC and battle toasts, Challenges modal, Map Editor panel, Better Highscores leaderboards).
   Do it in Chrome and Firefox.
-- **Wiki export helpers**: on a fresh page, run `dumpCreatureWikiLua()` and `dumpMapsWikiLua()` in DevTools. Each must load its file and
-  produce the Lua (and the console must show no `*-lua-export.js` execution before the first call).
 - **After a dead-code pass**: open each touched mod and use its main feature once (Quests, Cyclopedia, Better Analytics battle log and export,
   Guilds, VIP List, Map Editor, Better Teleporter, Mod Settings performance debugger). A removed function only fails when it is called.
-- **Undefined names**: `node --check` cannot see a deleted function that is still called. Run ESLint `no-undef` on `mods/*/*.js` against the
-  last release (`git archive <tag> mods`) and compare: any new undefined name is a break. The removal heuristic "name appears once in the repo"
-  misses spread calls (`...fn()`) and `obj.fn()`, so never trust it alone.
+- **Undefined names**: `node --check` cannot see a deleted function that is still called. `tools/check-syntax.mjs` reports these when
+  ESLint is installed (`npm install --no-save --no-package-lock eslint@10 globals`), and the PR workflow requires it. The removal heuristic
+  "name appears once in the repo" misses spread calls (`...fn()`) and `obj.fn()`, so never trust it alone.
 
 ## Rollback and recovery
 

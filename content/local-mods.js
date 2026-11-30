@@ -33,27 +33,6 @@ let initExecutionFallbackTimer = null;
 // Get the base URL for mods from a message from the injector
 let modBaseUrl = '';
 
-// Embedded fallback when dynamic import of mod-registry.js fails (e.g. Orion iOS).
-// Keep in sync with content/mod-registry.js
-const FALLBACK_DATABASE_MODS = [
-  'welcome.js', 'inventory-database.js', 'creature-database.js', 'equipment-database.js', 'tool-runs.js',
-  'wiki-export-loader.js', 'maps-database.js', 'equipment-lua-export.js', 'creature-lua-export.js',
-  'maps-lua-export.js', 'regions-lua-export.js', 'player-equipment-database.js', 'firebase-admins.js'
-];
-const FALLBACK_OFFICIAL_MODS = [
-  'Bestiary_Automator.js', 'Board Analyzer.js', 'Custom_Display.js', 'Hero_Editor.js',
-  'Highscore_Improvements.js', 'Setup_Manager.js',
-  'Team_Copier.js', 'Tick_Tracker.js', 'Turbo Mode.js', 'Usage_List.js'
-];
-const FALLBACK_SUPER_MODS = [
-  'Autoseller.js', 'Autoscroller.js', 'Battle_Helper.js', 'Better Analytics.js', 'Better Bestiary.js', 'Better Boosted Maps.js',
-  'Better Cauldron.js', 'Better Codex.js', 'Better Daycare.js', 'Better Exaltation Chest.js', 'Better Forge.js', 'Better Highscores.js',
-  'Better Hy\'genie.js', 'Better Rune Recycler.js', 'Better Setups.js', 'Better Tasker.js',
-  'Better Teleporter.js', 'Better Yasir.js', 'Cyclopedia.js', 'Dice_Roller.js', 'Depot Manager.js', 'Hunt Analyzer.js',
-  'Mod Settings.js', 'Outfiter.js', 'Raid_Hunter.js', 'Manual Runner.js',
-  'RunTracker.js', 'Stamina Optimizer.js', 'Awaken Tracker.js'
-];
-const FALLBACK_OT_MODS = ['Challenges.js', 'Quests.js', 'Guilds.js', 'VIP List.js', 'Map_Editor.js'];
 const WELCOME_MOD_PATH = 'database/welcome.js';
 const LEGACY_WELCOME_MOD_PATH = 'database/Welcome.js';
 
@@ -75,75 +54,12 @@ function ensureWelcomeModAlwaysEnabled(mods) {
   }
 }
 
-const FALLBACK_DEFAULT_ENABLED_MODS = [
-  'database/welcome.js', 'database/inventory-database.js', 'database/creature-database.js',
-  'database/equipment-database.js', 'database/tool-runs.js', 'database/wiki-export-loader.js', 'database/maps-database.js',
-  'database/player-equipment-database.js', 'database/firebase-admins.js',
-  'Official Mods/Bestiary_Automator.js', 'Official Mods/Board Analyzer.js',
-  'Official Mods/Highscore_Improvements.js',
-  'Official Mods/Setup_Manager.js', 'Official Mods/Usage_List.js',
-  'Super Mods/Autoseller.js', 'Super Mods/Cyclopedia.js', 'Super Mods/Hunt Analyzer.js',
-  'Super Mods/Mod Settings.js', 'Super Mods/RunTracker.js', 'Super Mods/Outfiter.js'
-];
-
-function getFallbackAllMods() {
-  return [
-    ...FALLBACK_DATABASE_MODS.map(name => `database/${name}`),
-    ...FALLBACK_OFFICIAL_MODS.map(name => `Official Mods/${name}`),
-    ...FALLBACK_SUPER_MODS.map(name => `Super Mods/${name}`),
-    ...FALLBACK_OT_MODS.map(name => `OT Mods/${name}`)
-  ];
-}
-
-let fallbackBundledModPaths = null;
-function getFallbackBundledModPathSet() {
-  if (!fallbackBundledModPaths) {
-    fallbackBundledModPaths = new Set(getFallbackAllMods());
-  }
-  return fallbackBundledModPaths;
-}
-
+let bundledModPaths = null;
 function isKnownBundledModPath(modName) {
-  return getFallbackBundledModPathSet().has(modName);
-}
-
-// Flag 4 guard: the Orion/iOS fallback arrays above are hand-copied from
-// content/mod-registry.js. When the real registry DOES load, assert the copies
-// still match it — a console.error always prints and lands in the popup Error Log,
-// so a forgotten fallback update (which only breaks browsers that can't import the
-// module) surfaces the first time any developer runs the extension.
-function assertFallbackMatchesRegistry(registry) {
-  if (!registry) return;
-  const pairs = [
-    ['FALLBACK_DATABASE_MODS', 'DATABASE_MODS', FALLBACK_DATABASE_MODS],
-    ['FALLBACK_OFFICIAL_MODS', 'OFFICIAL_MODS', FALLBACK_OFFICIAL_MODS],
-    ['FALLBACK_SUPER_MODS', 'SUPER_MODS', FALLBACK_SUPER_MODS],
-    ['FALLBACK_OT_MODS', 'OT_MODS', FALLBACK_OT_MODS],
-    ['FALLBACK_DEFAULT_ENABLED_MODS', 'DEFAULT_ENABLED_MODS', FALLBACK_DEFAULT_ENABLED_MODS],
-    ['defaultEnabledMods', 'DEFAULT_ENABLED_MODS', defaultEnabledMods]
-  ];
-  for (const [localName, key, fallback] of pairs) {
-    const authoritative = registry[key];
-    if (!Array.isArray(authoritative) || !Array.isArray(fallback)) continue;
-    const mismatch =
-      authoritative.length !== fallback.length ||
-      authoritative.some((v, i) => v !== fallback[i]);
-    if (mismatch) {
-      console.error(
-        `[Mod Registry] ${localName} in content/local-mods.js is out of sync with ` +
-        `content/mod-registry.js ${key}. Update the local array to match (these copies are ` +
-        `used on browsers that cannot import the registry module, e.g. Orion/iOS).`,
-        { registry: authoritative, local: fallback }
-      );
-    }
+  if (!bundledModPaths) {
+    bundledModPaths = new Set(window.BestiaryModRegistry.getAllMods());
   }
-}
-
-function createFallbackRegistry() {
-  return {
-    getAllMods: getFallbackAllMods,
-    DEFAULT_ENABLED_MODS: FALLBACK_DEFAULT_ENABLED_MODS
-  };
+  return bundledModPaths.has(modName);
 }
 
 function clearInitExecutionFallbackTimer() {
@@ -681,101 +597,6 @@ async function checkFileExists(modName) {
   }
 }
 
-// Import mod registry
-let MOD_REGISTRY = null;
-
-// Load mod registry dynamically
-async function loadModRegistry() {
-  if (MOD_REGISTRY) return MOD_REGISTRY;
-  
-  try {
-    // This script runs in PAGE CONTEXT (injected), not as a content script
-    // So we need to use getModUrl() which constructs URLs from modBaseUrl
-    // The modBaseUrl is set by the injector before this script loads
-    
-    let registryUrl = getBrowserExtensionApi()?.runtime?.getURL?.('content/mod-registry.js') || null;
-
-    if (!registryUrl && modBaseUrl) {
-      const baseUrl = modBaseUrl.replace(/mods\/$/, '');
-      const extUrl = getExtensionUrlApi();
-      registryUrl = extUrl
-        ? extUrl.joinExtensionBaseUrl(baseUrl, 'content/mod-registry.js')
-        : baseUrl + 'content/mod-registry.js';
-      console.log('[Mod Registry] Using modBaseUrl to construct registry path');
-    }
-
-    if (!registryUrl) {
-      throw new Error('Extension base URL not available for mod registry');
-    }
-
-    const extUrl = getExtensionUrlApi();
-    if (extUrl) {
-      registryUrl = extUrl.normalizeExtensionResourceUrl(registryUrl);
-    }
-    
-    console.log('[Mod Registry] Attempting to load from:', registryUrl);
-    
-    // Try to import the registry module
-    const module = await import(registryUrl);
-    MOD_REGISTRY = module;
-    console.log('[Mod Registry] Successfully loaded mod registry');
-    assertFallbackMatchesRegistry(module);
-    return module;
-  } catch (error) {
-    console.warn('[Mod Registry] Dynamic import failed, using embedded fallback:', error);
-    console.warn('[Mod Registry] modBaseUrl was:', modBaseUrl);
-    MOD_REGISTRY = createFallbackRegistry();
-    return MOD_REGISTRY;
-  }
-}
-
-async function listAllModFiles() {
-  // Only include .js files from Official Mods, Super Mods, and OT Mods
-  // User-generated scripts are handled separately via localStorage
-  const registry = await loadModRegistry();
-  return registry.getAllMods();
-}
-
-// List of mods to enable by default - can be overridden by registry
-let defaultEnabledMods = [
-  'database/welcome.js',
-  'database/inventory-database.js',
-  'database/creature-database.js',
-  'database/equipment-database.js',
-  'database/tool-runs.js',
-  'database/wiki-export-loader.js',
-  'database/maps-database.js',
-  'database/player-equipment-database.js',
-  'database/firebase-admins.js',
-  'Official Mods/Bestiary_Automator.js',
-  'Official Mods/Board Analyzer.js',
-  'Official Mods/Highscore_Improvements.js',
-  'Official Mods/Setup_Manager.js',
-  'Official Mods/Usage_List.js',
-  // Super Mods enabled by default (user-toggleable in popup)
-  'Super Mods/Autoseller.js',
-  'Super Mods/Cyclopedia.js',
-  'Super Mods/Hunt Analyzer.js',
-  // Hidden Super Mods - enabled by default since users can't toggle them in popup
-  'Super Mods/Mod Settings.js',
-  'Super Mods/RunTracker.js',
-  'Super Mods/Outfiter.js'
-  // All other mods are disabled by default - users must manually enable them
-];
-
-// Update defaultEnabledMods from registry if available
-async function getDefaultEnabledMods() {
-  try {
-    const registry = await loadModRegistry();
-    if (registry && registry.DEFAULT_ENABLED_MODS) {
-      return registry.DEFAULT_ENABLED_MODS;
-    }
-  } catch (error) {
-    console.warn('[Mod Registry] Could not load default enabled mods from registry:', error);
-  }
-  return defaultEnabledMods;
-}
-
 // Key for localStorage user-generated scripts
 const MANUAL_MODS_KEY = 'manualMods';
 
@@ -861,8 +682,8 @@ async function initLocalMods() {
       
 
       
-      const modFiles = await listAllModFiles();
-      const enabledByDefault = await getDefaultEnabledMods();
+      const modFiles = window.BestiaryModRegistry.getAllMods();
+      const enabledByDefault = window.BestiaryModRegistry.DEFAULT_ENABLED_MODS;
       
       // Get saved mod states from storage to preserve user toggles
       let savedModStates = {};

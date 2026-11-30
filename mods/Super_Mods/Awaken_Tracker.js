@@ -77,7 +77,7 @@
     /** Above Better Boosted Maps (30), below Better Tasker (90): outranks boosted-map farming. */
     const FARMER_PRIORITY = 40;
     const FARMER_YIELD_MODS = [
-        'Manual Runner', 'Board Analyzer',
+        'Manual Runner', 'Board Analyzer', 'Battle Helper',
         'Raid Hunter', 'Better Tasker', 'Autoscroller'
     ];
     const FARMER_DEFAULTS = {
@@ -284,7 +284,7 @@
     let lastSeenRoomId = null;
     let lastSeenFloor = null;
 
-    const AWAKEN_ANALYSIS_BLOCKING_MODS = ['Board Analyzer'];
+    const AWAKEN_ANALYSIS_BLOCKING_MODS = ['Board Analyzer', 'Battle Helper'];
     const AWAKEN_ANALYSIS_HIDDEN_ATTR = 'data-ba-analysis-panel-hidden';
     let awakenPausedForAnalysis = false;
     let awakenAnalysisCoordinationUnsubscribe = null;
