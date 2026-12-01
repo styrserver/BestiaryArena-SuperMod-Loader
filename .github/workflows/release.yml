@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0 # main before the push can be any number of commits back
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,10 +43,15 @@ jobs:
         id: ver
         run: |
           NEW=$(node -p "require('./manifest.json').version")
-          OLD=$(git show HEAD^:manifest.json 2>/dev/null | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version" 2>/dev/null || echo none)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then RELEASE=${{ inputs.publish }}
-          elif [ "$NEW" != "$OLD" ]; then RELEASE=true
-          else RELEASE=false; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            OLD=manual
+            RELEASE=${{ inputs.publish }}
+          else
+            # Compare with main before the push, not HEAD^: the bump may not be in the last commit pushed.
+            # An unreadable commit fails the job instead of guessing.
+            OLD=$(git show "${{ github.event.before }}:manifest.json" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+            if [ "$NEW" != "$OLD" ]; then RELEASE=true; else RELEASE=false; fi
+          fi
           echo "version=$NEW" >> "$GITHUB_OUTPUT"
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
           echo "version $OLD -> $NEW, release=$RELEASE"

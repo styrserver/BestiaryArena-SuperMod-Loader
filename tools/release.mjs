@@ -148,5 +148,8 @@ if (!runId) fail('the workflow did not start: check the Actions tab (a version c
 const watched = run(gh, ['run', 'watch', runId, '--exit-status'], { allowFail: true, inherit: true }).ok;
 console.log(run(gh, ['run', 'view', runId], { allowFail: true }).out.split('\n').slice(0, 8).join('\n'));
 if (!watched) fail(`the release run failed: gh run view ${runId} --log-failed   (one store can succeed while the other fails)`);
+// A green run can still have uploaded nothing: the Firefox job is skipped when the workflow saw no release.
+const firefox = run(gh, ['run', 'view', runId, '--json', 'jobs', '-q', '.jobs[] | select(.name=="firefox") | .conclusion']).out;
+if (firefox !== 'success') fail(`the run uploaded nothing (firefox job: ${firefox || 'missing'}). To publish ${version}: gh workflow run release.yml -f publish=true`);
 console.log(`\nSubmitted ${version}. Chrome now reviews it (pending until Google approves); AMO lists it as soon as it is approved.`);
 startNextVersion();

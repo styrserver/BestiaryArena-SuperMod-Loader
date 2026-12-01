@@ -255,7 +255,7 @@
     "betterCodex": {
       "autoAccept": "Auto-accept",
       "accept": "Auto-accept incoming offers",
-      "stopAccept": "Stop auto-accepting", "confirmYes": "Confirm", "confirmNo": "Cancel", "decline": "Decline offers that fail these rules (not foil)","declinedToast": "Declined offers ({count}): {players}", "autoTag": "(Auto)", "confirmAccept": "Turn on auto-accept? Offers that pass your rules will be *accepted automatically*, *starting now*. An accepted trade *cannot be undone*.",
+      "stopAccept": "Stop auto-accepting", "confirmYes": "Confirm", "confirmNo": "Cancel", "decline": "Decline offers that fail these rules, or want a foil for no foil","declinedToast": "Declined offers ({count}): {players}", "autoTag": "(Auto)", "confirmAccept": "Turn on auto-accept? Offers that pass your rules will be *accepted automatically*, *starting now*. An accepted trade *cannot be undone*.",
       "foilRule": "Your foil cards are never given away.",
       "missingOnly": "Only receive cards I am missing",
       "sameRarity": "Receive the same rarity or better",

@@ -19122,14 +19122,14 @@ const OLD_OUTFITS_STYLE_ID = 'mod-settings-old-outfits-style';
 // Re-scope the game's old-outfits CSS to the whole page (shinies too: no old shiny sheets
 // exist). `:root:root` outranks the game's `.spritesheet[data-shiny=true]` rules. The
 // Cyclopedia modal is excluded: only its own Old button changes sprites there. The Quest Log
-// list (its scroll viewport is tagged by Quests.js) keeps the current art too.
+// list (its scroll viewport is tagged by Quests.js) and the Codex keep the current art too.
 function applyOldOutfits(attempt = 0) {
   if (document.getElementById(OLD_OUTFITS_STYLE_ID)) return;
   const cssText = window.creatureDatabase?.buildOldOutfitsCss?.(
     ':root:root',
     // The Bestiary keeps the current art too: its details portrait is positioned for the current sprites (an inline `translate`), so old
     // sheets sit off-centre there. The dialog is recognised by its enhanced mark, or by its own 246px details layout (Better Bestiary off).
-    ':is([data-cyclopedia-dialog="1"], [data-quests-scroll-bound], [data-better-bestiary-enhanced], [role="dialog"]:has([class*="246px_1fr"]), [role="dialog"]:has(img[alt="Creature"][src$="/icons/enemy.png"]))'
+    ':is([data-cyclopedia-dialog="1"], [data-quests-scroll-bound], [data-better-bestiary-enhanced], [role="dialog"]:has([class*="246px_1fr"]), [role="dialog"]:has(img[alt="Creature"][src$="/icons/enemy.png"]), [role="dialog"]:has(#codex-search))'
     // Last selector: Victory/reward dialog, recognised by its "Creature drop" header icon.
   );
   if (!cssText) {

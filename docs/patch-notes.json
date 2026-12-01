@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.6.1",
+      "changes": [
+        {
+          "mod": "Better Codex",
+          "type": "fixed",
+          "text": "The Codex keeps current creature art while old outfits are on."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "changed",
+          "text": "Totals count exclusive cards, Extras lists its categories, auto-decline covers foil-for-nothing offers."
+        }
+      ]
+    },
+    {
       "version": "5.6.0",
       "changes": [
         {

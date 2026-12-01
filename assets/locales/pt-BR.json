@@ -255,7 +255,7 @@
     "betterCodex": {
       "autoAccept": "Aceitar auto.",
       "accept": "Aceitar ofertas recebidas automaticamente",
-      "stopAccept": "Parar o aceite automático", "confirmYes": "Confirmar", "confirmNo": "Cancelar", "decline": "Recusar ofertas que não passam nas regras (exceto foil)","declinedToast": "Ofertas recusadas ({count}): {players}", "autoTag": "(Auto)", "confirmAccept": "Ligar o aceite automático? Ofertas que passarem nas regras serão *aceitas automaticamente*, *a partir de agora*. Uma troca aceita *não pode ser desfeita*.",
+      "stopAccept": "Parar o aceite automático", "confirmYes": "Confirmar", "confirmNo": "Cancelar", "decline": "Recusar ofertas que não passam nas regras ou pedem foil sem dar foil","declinedToast": "Ofertas recusadas ({count}): {players}", "autoTag": "(Auto)", "confirmAccept": "Ligar o aceite automático? Ofertas que passarem nas regras serão *aceitas automaticamente*, *a partir de agora*. Uma troca aceita *não pode ser desfeita*.",
       "foilRule": "Suas cartas foil nunca são entregues.",
       "missingOnly": "Só receber cartas que me faltam",
       "sameRarity": "Receber a mesma raridade ou melhor",

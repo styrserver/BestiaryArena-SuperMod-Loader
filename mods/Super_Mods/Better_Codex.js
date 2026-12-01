@@ -16,9 +16,9 @@
   const TRACK_GAP = 1000;
   // The first check runs as soon as the game has loaded your data, waiting at most this many seconds.
   const LOAD_WAIT_SECONDS = 60;
-  // The only verdicts that may decline an offer: a rule it definitely breaks. An offer with a foil on
-  // either side is left for you to decide, and so is anything that could not be read.
-  const DECLINE_REASONS = new Set(['uneven', 'notOwned', 'lastCopy', 'alreadyOwned', 'lowerRarity']);
+  // The only verdicts that may decline an offer: a rule it definitely breaks. Any other offer with a
+  // foil on either side is left for you to decide, and so is anything that could not be read.
+  const DECLINE_REASONS = new Set(['foilForPlain', 'uneven', 'notOwned', 'lastCopy', 'alreadyOwned', 'lowerRarity']);
   // Ids of the trades auto-accept made, for the "Auto" tag in History. Only the newest are kept.
   const AUTO_TRADES_KEY = 'better-codex-auto-trades';
   const AUTO_TRADES_KEPT = 200;
@@ -64,6 +64,8 @@
   let extrasOpen = false;
   // The hidden cards, read once per opened Codex, as the sidebar counter needs them on every change.
   let hiddenCache = null;
+  // { totals, groups } of the catalog, exclusive cards included.
+  let totalsCache = null;
   // { context, resolve }: the game's progress resolver for that player state.
   let progressCache = null;
   // The player state the Extras counter was last counted for.
@@ -703,6 +705,8 @@
     if (metadata?.lookType !== 'outfit') return itemSprite(spriteId);
     const sprite = element('div', `sprite outfit pointer-events-none id-${spriteId} idle south`);
     sprite.style.translate = metadata.portraitTranslate || '';
+    // Keeps the current art while Mod Settings' old outfits are on, also outside the Codex window.
+    sprite.dataset.baSprite = 'current';
     const viewport = element('div', 'viewport');
     const sheet = element('img', 'actor spritesheet');
     sheet.alt = '';
@@ -1473,6 +1477,7 @@
     const owned = cards.filter(ownsExtra).length;
     const header = element('div', 'grid gap-1.5 pt-1');
     header.style.paddingInline = '8px';
+    header.dataset.betterCodexHeader = category;
     const row = element('div', 'flex items-center gap-1.5');
     const image = icon(`/assets/icons/${CATEGORY_ICONS[category]}.png`, '');
     image.className = 'pixelated shrink-0';
@@ -1580,6 +1585,43 @@
       .filter((node) => !resultNodes.includes(node)).forEach(hide);
   }
 
+  // The open Extras button lists its categories below it, as the game's categories list their groups.
+  // A click scrolls the Extras list there. The buttons carry no data-section, which closeExtras reads.
+  function syncExtrasMenu(wrapper) {
+    let menu = wrapper.querySelector('[data-better-codex-extras-menu]');
+    if (!extrasOpen) return menu?.remove();
+    const context = globalThis.state?.player?.getSnapshot?.()?.context;
+    if (menu && menu.betterCodexContext === context) return;
+    const found = getHiddenCards();
+    const categories = EXTRA_CATEGORIES.filter((category) => found[category].length);
+    if (!menu) {
+      menu = element('div', 'grid gap-px p-1.5 pb-[3px] pt-0.5 animate-in fade-in slide-in-from-top-1');
+      menu.setAttribute('data-better-codex-extras-menu', '');
+      menu.append(...categories.map((category, index) => {
+        const button = element('button', "focus-style-visible pixel-font-14 flex items-center gap-1 text-left text-whiteDark hover:text-whiteRegular data-[active='true']:text-whiteBrightest lg:py-px");
+        button.type = 'button';
+        button.dataset.active = String(index === 0);
+        button.append(element('span', 'truncate', t(category)), element('span', 'ml-auto shrink-0'));
+        button.addEventListener('click', () => {
+          const header = resultNodes[0]?.querySelector(`[data-better-codex-header="${category}"]`);
+          const viewport = header?.closest('[data-radix-scroll-area-viewport]');
+          if (!viewport) return;
+          viewport.scrollTop += header.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+          [...menu.children].forEach((other) => { other.dataset.active = String(other === button); });
+        });
+        return button;
+      }));
+      wrapper.appendChild(menu);
+    }
+    menu.betterCodexContext = context;
+    categories.forEach((category, index) => {
+      const count = menu.children[index].lastElementChild;
+      const owned = found[category].filter(ownsExtra).length;
+      count.textContent = `${owned}/${found[category].length}`;
+      count.style.color = owned >= found[category].length ? MAXED_COLOR : '';
+    });
+  }
+
   // One wrapper at the end of the sidebar, shaped like the ones around the game's category buttons.
   // Narrow layouts have no sidebar, only a row of category icons, so there it is one more icon.
   // Offered only with an empty search box: hidden cards are not searched.
@@ -1621,6 +1663,7 @@
     if (button.dataset.active !== active) button.dataset.active = active;
     if (!sidebar) return;
 
+    syncExtrasMenu(button.parentElement);
     const count = button.lastElementChild;
     // Counted again only when your data changed or the button is new.
     const context = globalThis.state?.player?.getSnapshot?.()?.context;
@@ -2055,6 +2098,8 @@
     // You never give a foil; receiving one is allowed. No setting changes this.
     const give = resolveSide(offer.give, rows, false);
     const get = resolveSide(offer.get, rows, true);
+    // Asking for your foil with no foil in return, once their whole side has been read.
+    if (give.reason === 'foil' && !get.reason && !get.holdsFoil) return { reason: 'foilForPlain' };
     const reason = give.reason || get.reason;
     if (reason) return { reason };
     const sides = { give: give.cards, get: get.cards, holdsFoil: get.holdsFoil };
@@ -2441,6 +2486,67 @@
     }, 0);
   }
 
+  // The game's totals leave exclusive cards out, so a count can read 16/13. Its totals are replaced by
+  // the number of cards in the catalog, per category, group ('outfit:mage') and card ('outfit:145').
+  function catalogTotals() {
+    if (totalsCache) return totalsCache;
+    const rows = getCatalogRows();
+    if (!rows) return null;
+    const totals = new Map();
+    const groups = new Map();
+    const idFields = { ...CARD_ID_FIELDS, equip: 'gameId', room: 'roomId' };
+    Object.entries(idFields).forEach(([category, idField]) => {
+      if (!rows[category]) return;
+      totals.set(category, rows[category].length);
+      rows[category].forEach((row) => {
+        const group = `${category}:${row.group}`;
+        totals.set(group, (totals.get(group) || 0) + 1);
+        groups.set(`${category}:${row.card?.[idField]}`, group);
+      });
+    });
+    totalsCache = { totals, groups };
+    return totalsCache;
+  }
+
+  // Only the digits of React's own text node change. Returns whether the count is complete.
+  function setTotal(count, total) {
+    const node = count?.lastChild;
+    if (!total || node?.nodeType !== Node.TEXT_NODE || !/^\d+\/\d+$/.test(count.textContent)) return null;
+    const text = node.nodeValue.replace(/\d+$/, total);
+    if (node.nodeValue !== text) node.nodeValue = text;
+    const owned = Number(count.textContent.split('/')[0]);
+    return { owned, complete: owned >= total };
+  }
+
+  function showFullTotals(dialog) {
+    const catalog = catalogTotals();
+    if (!catalog) return;
+    const { totals, groups } = catalog;
+    dialog.querySelectorAll('nav button[data-category], nav button[data-section]').forEach((button) => {
+      setTotal(button.querySelector(':scope > span.ml-auto'), totals.get(button.dataset.section || button.dataset.category));
+    });
+    // The rows of the game's virtual list: category titles and group lines.
+    dialog.querySelectorAll('[data-radix-scroll-area-viewport] div.absolute.left-0.top-0.w-full').forEach((row) => {
+      const line = row.querySelector(':scope > div > span[data-complete]');
+      if (line) {
+        // A group line carries no key: the first card of the row below names the group.
+        const key = row.nextElementSibling?.querySelector('[data-entry-key^="codex:"]')?.dataset.entryKey;
+        const result = key && setTotal(line, totals.get(groups.get(key.slice('codex:'.length))));
+        if (result && line.dataset.complete !== String(result.complete)) line.dataset.complete = String(result.complete);
+        return;
+      }
+      const title = row.querySelector(':scope > div > div.flex');
+      const source = title?.querySelector(':scope > img')?.getAttribute('src');
+      const category = Object.keys(CATEGORY_ICONS).find((key) => source === `/assets/icons/${CATEGORY_ICONS[key]}.png`);
+      const total = totals.get(category);
+      const result = category && setTotal(title.querySelector(':scope > span.ml-auto'), total);
+      const fill = result && title.nextElementSibling?.firstElementChild?.firstElementChild;
+      if (!fill) return;
+      fill.style.width = `${Math.min(100, (result.owned / total) * 100)}%`;
+      fill.style.background = result.complete ? 'rgb(248, 200, 16)' : 'rgb(96, 192, 96)';
+    });
+  }
+
   // Sidebar counts of categories and groups, yours or a searched player's.
   const SIDEBAR_COUNTS = 'nav button[data-category] > span.ml-auto, nav button[data-section] > span.ml-auto';
 
@@ -2485,6 +2591,7 @@
     syncExtrasButton(dialog, search.value.trim());
     syncResult(dialog, search.value.trim());
     syncSpares(dialog);
+    showFullTotals(dialog);
     colorComplete(dialog);
     markTracked(dialog);
     markTradesButton(dialog);
@@ -2513,6 +2620,7 @@
       extrasOpen = false;
       hiddenCache = null;
       progressCache = null;
+      totalsCache = null;
       countedFor = null;
       window.removeEventListener('storage', handleStorage);
       trackedCache = null;
