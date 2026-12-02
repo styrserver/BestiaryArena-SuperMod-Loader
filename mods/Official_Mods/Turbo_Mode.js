@@ -1,5 +1,4 @@
 // DOM Turbo with Ticks mod for Bestiary Arena
-console.log('Turbo Mod initializing...');
 
 // Use shared translation system via API
 const t = (key) => api.i18n.t(key);
@@ -318,7 +317,6 @@ function setupMutationObserver() {
   });
   
   turboState.observer.observe(document.body, { childList: true, subtree: true });
-      console.log('Set up mutation observer for tick display');
 }
 
 // Add a function to detect game reset by watching for play button
@@ -380,7 +378,6 @@ function watchForGameControls() {
       childList: true, 
       subtree: false
     });
-          console.log('Game area not found, watching body for changes');
     
     // Try again later to find the game area
     setTimeout(() => {
@@ -439,8 +436,6 @@ function updateSpeedupFactor(newFactor) {
 
 // Create the Turbo button using the API
 if (api) {
-  console.log('BestiaryModAPI available in Turbo Mod');
-  console.log('Loaded Turbo config:', savedTurboConfig);
 
   // Always start disabled on init (speed factor still restores from saved config)
   if (turboState.active) {
@@ -455,7 +450,6 @@ if (api) {
     onClick: toggleTurbo
   });
 
-  console.log('Turbo button added');
 } else {
   console.error('BestiaryModAPI not available in Turbo Mod');
 }
@@ -477,7 +471,6 @@ if (turboState.active) {
 // Always set up game controls watcher so we're ready when turbo is enabled
 setTimeout(watchForGameControls, 1000);
 
-  console.log('Turbo Mod initialization complete');
 
 // Export control functions
 exports = {

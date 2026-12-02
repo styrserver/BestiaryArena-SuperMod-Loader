@@ -2,7 +2,6 @@
 // Code by MathiasBynens and TheMegafuji
 // Edited for SuperMod Loader
 
-console.log('[Bestiary Automator] initializing...');
 
 // Register with mod coordination system
 if (window.ModCoordination) {
@@ -180,7 +179,6 @@ const setState = (newState) => {
   const oldState = currentState;
   currentState = newState;
   if (newState) {
-    console.log(`[Bestiary Automator] State changed: ${oldState || 'none'} → ${newState}`);
   } else {
     console.log(`[Bestiary Automator] State cleared: ${oldState} → none`);
   }
@@ -679,7 +677,6 @@ const getCurrentStaminaFromGameStateAPI = () => {
         playerContext.staminaExcessMs
       );
       if (currentStamina !== null) {
-        console.debug(`[Bestiary Automator] Current stamina from timestamp: ${currentStamina}`);
         return currentStamina;
       }
     }
@@ -761,7 +758,6 @@ const findLowestTierPotion = (inventory) => {
     
     // This potion is available, enabled, and meets threshold
     const thresholdInfo = config.thresholdsEnabled ? `threshold: ${threshold}` : 'thresholds disabled';
-    console.debug(`[Bestiary Automator] Found usable tier ${tier} (${potionName}) potion: ${potionCount} available (${thresholdInfo})`);
     return tier;
   }
   
@@ -1560,7 +1556,6 @@ const openCubesIfEnabled = async () => {
     if (lastCubesSkipReasonLogged !== reason) {
       lastCubesSkipReasonLogged = reason;
       if (reason === 'disabled') {
-        console.log('[Bestiary Automator] [cubes] Skipping trigger: autoOpenCubes disabled');
       } else {
         console.log('[Bestiary Automator] [cubes] Skipping trigger: already ran cube batch this session', {
           stacks: getSurpriseCubeStackSnapshot(getPlayerInventory())
@@ -1572,7 +1567,6 @@ const openCubesIfEnabled = async () => {
   if (cubesOpenInProgress) {
     if (lastCubesSkipReasonLogged !== 'in-progress') {
       lastCubesSkipReasonLogged = 'in-progress';
-      console.log('[Bestiary Automator] [cubes] Skipping trigger: cube batch already in progress');
     }
     return;
   }
@@ -1739,7 +1733,6 @@ const refillStaminaViaAPIUnguarded = async () => {
       return false;
     }
     
-    console.log('[Bestiary Automator] Potions available, starting refill process...');
     
     if (!isGameStateAPIAvailable()) {
       clearRefillingFlag();
@@ -1768,7 +1761,6 @@ const refillStaminaViaAPIUnguarded = async () => {
         break;
       }
       
-      console.log(`[Bestiary Automator] Using potion tier ${potionTier} for refill`);
       
       const potionKey = `stamina${potionTier}`;
       const potionCountAvailable = inventory[potionKey] || 0;
@@ -2056,7 +2048,6 @@ const hasStaminaPotions = () => {
           : 0;
         
         if (potionCount > threshold) {
-          console.debug(`[Bestiary Automator] Found usable potion: ${potionName} (${potionCount} available, threshold: ${threshold})`);
           foundPotion = true;
           break;
         } else {
@@ -2064,7 +2055,6 @@ const hasStaminaPotions = () => {
         }
       } else {
         // If thresholds are disabled, any potion count > 0 is valid
-        console.debug(`[Bestiary Automator] Found usable potion: ${potionName} (${potionCount} available, thresholds disabled)`);
         foundPotion = true;
         break;
       }
@@ -3079,7 +3069,6 @@ const subscribeToGameState = () => {
       subtree: true
     });
     
-    console.log('[Bestiary Automator] MutationObserver set up for real-time defeat toast detection');
   } catch (error) {
     console.error('[Bestiary Automator] Error subscribing to game state:', error);
   }
@@ -3093,7 +3082,6 @@ const unsubscribeFromGameState = () => {
     gameStateObserver.disconnect();
     gameStateObserver = null;
     
-    console.log('[Bestiary Automator] MutationObserver disconnected');
   }
 };
 
@@ -3420,7 +3408,6 @@ const handleFasterAutoplay = async () => {
     });
 
     fasterAutoplayExecutedThisSession = true;
-    console.log(`[Bestiary Automator] Faster Autoplay enabled - autoplay delay set to ${getFasterAutoplayDelayMs()}ms`);
   } catch (error) {
     console.warn('[Bestiary Automator] Could not set autoplay delay:', error);
   }
@@ -4246,10 +4233,7 @@ const createButtons = () => {
   // Apply custom styling based on priority
   setTimeout(() => {
     const btn = document.getElementById(CONFIG_BUTTON_ID);
-    console.log('[Bestiary Automator] Button creation timeout - looking for button:', CONFIG_BUTTON_ID);
-    console.log('[Bestiary Automator] Button found:', !!btn);
     if (btn) {
-      console.log('[Bestiary Automator] Applying initial button styling...');
       applyButtonStyling(btn);
     } else {
       console.log('[Bestiary Automator] Button not found during initial styling');
@@ -4270,7 +4254,6 @@ const preloadBackgroundImages = () => {
     img.src = url;
   });
   
-  console.log('[Bestiary Automator] Background images preloaded');
 };
 
 // Apply button styling - simple and direct
@@ -4284,14 +4267,7 @@ const applyButtonStyling = (btn) => {
   const regularBgUrl = window.BAAssets.url('background-regular');
   
   {
-    console.debug('[Bestiary Automator] Applying button styling:');
-    console.debug('  - autoRefillStamina:', config.autoRefillStamina);
-    console.debug('  - autoCollectSeashell:', config.autoCollectSeashell);
-    console.debug('  - autoCollectLevelUpRewards:', config.autoCollectLevelUpRewards);
-    console.debug('  - autoOpenCubes:', config.autoOpenCubes);
-    console.debug('  - autoPlayAfterDefeat:', config.autoPlayAfterDefeat);
-    console.debug('  - fasterAutoplay:', config.fasterAutoplay);
-    console.debug('  - fasterAutoplayRunning:', fasterAutoplayRunning);
+    console.debug(`[Bestiary Automator] button styling: refill=${config.autoRefillStamina} seashell=${config.autoCollectSeashell} levelUp=${config.autoCollectLevelUpRewards} cubes=${config.autoOpenCubes} autoplay=${config.autoPlayAfterDefeat} faster=${config.fasterAutoplay}/${fasterAutoplayRunning}`);
   }
   
   const baseText = t('mods.automator.buttonText');
@@ -4313,29 +4289,24 @@ const applyButtonStyling = (btn) => {
   
   if (config.autoRefillStamina) {
     // Priority 1: Green background for auto refill stamina (highest priority - most critical)
-    console.debug('[Bestiary Automator] Applying GREEN background for autoRefillStamina');
     btn.style.background = `url('${greenBgUrl}') repeat`;
     btn.style.backgroundSize = "auto";
   } else if (fasterAutoplayRunning) {
     // Priority 2: Special styling when Faster Autoplay is actively running (danger state)
-    console.debug('[Bestiary Automator] Applying BLUE background for fasterAutoplayRunning');
     btn.style.background = `url('${blueBgUrl}') repeat`;
     btn.style.backgroundSize = "auto";
   } else if (config.autoCollectSeashell || config.autoCollectLevelUpRewards || config.autoOpenCubes || config.autoPlayAfterDefeat) {
     // Priority 3: Blue background for other auto features
-    console.debug('[Bestiary Automator] Applying BLUE background for other features');
     btn.style.background = `url('${blueBgUrl}') repeat`;
     btn.style.backgroundSize = "auto";
   } else {
     // Default: No features enabled
-    console.debug('[Bestiary Automator] Applying DEFAULT background');
     btn.style.background = `url('${regularBgUrl}') repeat`;
   }
 };
 
 // Initialize the mod
 function init() {
-  console.log('[Bestiary Automator] Initializing UI...');
   
   // Preload background images
   preloadBackgroundImages();
@@ -4423,15 +4394,10 @@ function updateAutomatorButton() {
   // Only update button styling if state has changed
   const stateChanged = JSON.stringify(currentButtonState) !== JSON.stringify(lastButtonState);
   
-  console.debug('[Bestiary Automator] updateAutomatorButton called:');
-  console.debug('  - Current state:', currentButtonState);
-  console.debug('  - Last state:', lastButtonState);
-  console.debug('  - State changed:', stateChanged);
   
   if (stateChanged) {
     const btn = document.getElementById(CONFIG_BUTTON_ID);
     if (btn) {
-      console.debug('[Bestiary Automator] Updating button styling...');
       applyButtonStyling(btn);
     } else {
       console.log('[Bestiary Automator] Button not found for styling update');
@@ -4440,22 +4406,18 @@ function updateAutomatorButton() {
     // Update last known state
     lastButtonState = currentButtonState;
   } else {
-    console.debug('[Bestiary Automator] No state change detected, skipping button update');
   }
 }
 
 // Update UI elements in the settings modal if it's open
 function updateSettingsModalUI() {
   try {
-    console.debug('[Bestiary Automator] Attempting to update settings modal UI...');
-    console.debug('[Bestiary Automator] Current config.autoRefillStamina:', config.autoRefillStamina);
     
     // Try multiple ways to find the modal
     let modal = document.querySelector(`#${CONFIG_PANEL_ID}`);
     if (!modal) {
       // Try alternative selectors
       modal = document.querySelector('[data-radix-dialog-content]');
-      console.log('[Bestiary Automator] Modal found via alternative selector:', !!modal);
     }
     
     if (!modal) {
@@ -4465,15 +4427,12 @@ function updateSettingsModalUI() {
     
     // Check if modal is visible
     const isVisible = modal.offsetParent !== null;
-    console.debug('[Bestiary Automator] Modal visible:', isVisible);
     
     // Always update UI elements if they exist, regardless of modal visibility
     // This ensures UI stays in sync when config is changed programmatically (e.g., by Raid Hunter)
     if (!isVisible) {
-      console.debug('[Bestiary Automator] Settings modal not visible, but updating UI elements anyway for programmatic changes');
     }
     
-    console.debug('[Bestiary Automator] Updating settings modal UI with current config values');
     
     // Update checkboxes - try multiple selectors for each
     const refillCheckbox = document.getElementById('auto-refill-checkbox') || 
@@ -4495,21 +4454,12 @@ function updateSettingsModalUI() {
     const staminaInput = document.getElementById('min-stamina-input') || 
                         document.querySelector('input[type="number"][id*="stamina"]');
     
-    console.debug('[Bestiary Automator] Found elements:');
-    console.debug('  - refillCheckbox:', !!refillCheckbox);
-    console.debug('  - autoCollectSeashellCheckbox:', !!autoCollectSeashellCheckbox);
-    console.debug('  - autoCollectLevelUpRewardsCheckbox:', !!autoCollectLevelUpRewardsCheckbox);
-    console.debug('  - autoOpenCubesCheckbox:', !!document.getElementById('auto-open-cubes-checkbox'));
-    console.debug('  - autoPlayCheckbox:', !!autoPlayCheckbox);
-    console.debug('  - fasterAutoplayCheckbox:', !!fasterAutoplayCheckbox);
-    console.debug('  - staminaInput:', !!staminaInput);
     
     if (refillCheckbox) {
       const oldValue = refillCheckbox.checked;
       const newValue = config.autoRefillStamina;
       if (oldValue !== newValue) {
         refillCheckbox.checked = newValue;
-        console.log('[Bestiary Automator] Updated autorefill stamina checkbox from', oldValue, 'to', newValue);
       }
       
       // Add event listener to auto-save when checkbox changes (if not already added)
@@ -4680,16 +4630,13 @@ context.exports = {
   // Read-only snapshot for other mods (they must change settings through updateConfig)
   getConfig: () => ({ ...config }),
   updateConfig: (newConfig) => {
-    console.debug('[Bestiary Automator] updateConfig called with:', newConfig);
     if (globalThis.BestiaryLogger?.isEnabled('log')) {
-      console.debug('[Bestiary Automator] Current config before update:', JSON.parse(JSON.stringify(config)));
     }
 
     const oldEnabled = config.enabled;
     Object.assign(config, newConfig);
 
     if (globalThis.BestiaryLogger?.isEnabled('log')) {
-      console.debug('[Bestiary Automator] Config after update:', JSON.parse(JSON.stringify(config)));
     }
     
     // Only start or stop automation if the enabled state actually changed
@@ -4703,7 +4650,6 @@ context.exports = {
     
     // Force button update if autoRefillStamina was explicitly set to true
     if (newConfig.hasOwnProperty('autoRefillStamina') && newConfig.autoRefillStamina === true) {
-      console.log('[Bestiary Automator] autoRefillStamina set to true - forcing button update');
       const btn = document.getElementById(CONFIG_BUTTON_ID);
       if (btn) {
         applyButtonStyling(btn);
@@ -4712,7 +4658,6 @@ context.exports = {
       }
     } else {
       // Update button styling normally
-      console.debug('[Bestiary Automator] Calling updateAutomatorButton...');
       updateAutomatorButton();
     }
     

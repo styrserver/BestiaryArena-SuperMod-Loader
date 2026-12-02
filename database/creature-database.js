@@ -1,4 +1,3 @@
-console.log('[creature-database.js] Loading creature database...');
 
 /**
  * Gazer species: only Mystic Gazer has a shiny portrait; shiny displays as Albino Gazer in Cyclopedia.
@@ -4427,10 +4426,7 @@ waitForGameState(() => {
     globalWindow.creatureDatabase.findMonsterByName = findMonsterByName;
     globalWindow.creatureDatabase.getAllMonstersWithPortraits = getAllMonsters;
     
-    console.log(`[creature-database.js] Loaded ${creatureDatabase.ALL_CREATURES.length} creatures dynamically (cached for all mods)`);
-    console.log('[creature-database.js] ALL_CREATURES length:', creatureDatabase.ALL_CREATURES?.length);
-    console.log('[creature-database.js] UNOBTAINABLE_CREATURES length:', creatureDatabase.UNOBTAINABLE_CREATURES?.length);
-    console.log('[creature-database.js] Portrait utilities added for shiny creature support');
+    console.log(`[creature-database] ${creatureDatabase.ALL_CREATURES.length} creatures (${creatureDatabase.UNOBTAINABLE_CREATURES?.length} unobtainable)`);
   }
   if (typeof module !== 'undefined') {
     module.exports = creatureDatabase;

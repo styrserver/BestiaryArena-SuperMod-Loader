@@ -699,7 +699,6 @@
     betterRuneRecyclerButton.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      console.log('[Better Rune Recycler] Button clicked');
       openRuneRecyclerModal();
     });
     
@@ -712,7 +711,6 @@
     
     failedAttempts = 0;
     hasLoggedInventoryNotFound = false;
-    console.log('[Better Rune Recycler] Button added to inventory grid');
   }
   
   function observeInventory() {
@@ -1015,7 +1013,6 @@
               if (recycleInProgress) {
                 stopRecycling();
               }
-              console.log('[Better Rune Recycler] Modal closed');
             }
           });
 

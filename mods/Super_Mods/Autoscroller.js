@@ -256,10 +256,6 @@
         ALL_CREATURES_CACHE = (db?.ALL_CREATURES || []).filter((name) => !isExcludedFromAutoscrollPicker(name));
       }
 
-      console.log('[Autoscroller] Creature database integration:', {
-        hasDatabase: !!db,
-        pickerCreatures: ALL_CREATURES_CACHE?.length || 0
-      });
     }
     return ALL_CREATURES_CACHE;
   }

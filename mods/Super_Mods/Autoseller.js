@@ -6,7 +6,6 @@
     if (window.__autosellerLoaded) return;
     window.__autosellerLoaded = true;
     
-    console.log('[Autoseller] Script initialized');
 
     // =======================
     // 1. Configuration & Constants

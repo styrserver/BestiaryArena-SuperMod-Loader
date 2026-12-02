@@ -498,6 +498,7 @@ const CYCLOPEDIA_UI = {
   progress: 'Progress',
   codex: 'Codex',
   codexAllTitle: 'Exclusive cards are not counted',
+  codexExclusiveTitle: 'Exclusive cards owned (not counted in the total)',
   codexSparesTitle: 'Duplicate pack cards that can be sharded or traded',
   rankings: 'Rankings',
   rankingsSeason: (n) => `Rankings - Season ${n}`,
@@ -6584,7 +6585,6 @@ function hydrateMapRecords() {
         cache.set(roomId, { data: entry.data ?? null, timestamp: entry.timestamp, failed: false, syncAt: entry.syncAt });
       }
     }
-    console.log(`[Cyclopedia] Map records hydrated from storage: ${cache.size} of ${rows.length} rows`, { keyPresent: raw !== null });
   } catch (error) {
     console.log('[Cyclopedia] Map records hydrate failed (starting empty):', error);
   }
@@ -6759,8 +6759,6 @@ async function loadMapRecordLeader(roomId, signal) {
     }
     console.log(`[Cyclopedia] Map record ${roomId}: cache STALE, refetching`, { syncAt, cachedSyncAt: cached.syncAt, ageSec: Math.round(age / 1000) });
     recordCache.delete(roomId);
-  } else {
-    console.log(`[Cyclopedia] Map record ${roomId}: cache MISS, fetching`, { syncAt });
   }
   const store = (data, failed = false) => {
     recordCache.delete(roomId);
@@ -15162,27 +15160,36 @@ function getCyclopediaCodexProgress(profileData) {
 
   let allOwned = 0;
   let allTotal = 0;
+  let allExclusive = 0;
   const rows = [];
   for (const { key, category, icon } of CYCLOPEDIA_CODEX_ROWS) {
     let owned = null;
+    let exclusive = 0;
     if (resolve) {
       owned = 0;
       for (const row of catalog.rows[category]) {
         if (resolve(row.card).count > 0) {
-          owned++;
-          if (row.codexAvailability !== 'exclusive') allOwned++;
+          if (row.codexAvailability === 'exclusive') exclusive++;
+          else { owned++; allOwned++; }
         }
       }
     } else if (category === 'outfit' || category === 'mount') {
       const have = new Set(Object.keys(ctx.codex[category] ?? {}).map(Number));
-      owned = catalog.ids[category].filter((id) => have.has(id)).length;
+      owned = 0;
+      for (const row of catalog.rows[category]) {
+        const id = Number(row.card?.[CYCLOPEDIA_CODEX_STORED[category]]);
+        if (!have.has(id)) continue;
+        if (row.codexAvailability === 'exclusive') exclusive++;
+        else owned++;
+      }
     }
     if (owned === null) continue;
+    allExclusive += exclusive;
     allTotal += total(category);
-    rows.push({ key, icon, owned, total: total(category) });
+    rows.push({ key, icon, owned, total: total(category), exclusive });
   }
   if (rows.length === 0) return null;
-  const all = resolve ? { key: 'codexAll', icon: '/assets/icons/codex.png', owned: allOwned, total: allTotal } : null;
+  const all = resolve ? { key: 'codexAll', icon: '/assets/icons/codex.png', owned: allOwned, total: allTotal, exclusive: allExclusive } : null;
   // Spares: copies above the first of each pack card (what can be sharded or traded), from the same codex counts.
   const heldCodex = own ? ctx.codex : profileData?.codexData?.codex;
   let spares = null;
@@ -15574,6 +15581,7 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
         label: CYCLOPEDIA_UI.stats[row.key],
         icon: row.icon,
         value: `${FormatUtils.number(row.owned)}/${FormatUtils.number(row.total)}`,
+        valueSuffix: row.exclusive > 0 ? { text: ` (+${FormatUtils.number(row.exclusive)})`, title: CYCLOPEDIA_UI.codexExclusiveTitle } : undefined,
         title: row.key === 'codexAll' ? CYCLOPEDIA_UI.codexAllTitle : undefined,
         valueClass: row.owned >= row.total ? 'stat-maxed' : undefined
       });

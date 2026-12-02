@@ -406,7 +406,6 @@ function loadSortPreference() {
   if (saved && saved.column && ['name', 'level', 'status', 'rankPoints', 'timeSum'].includes(saved.column) &&
       saved.direction && ['asc', 'desc'].includes(saved.direction)) {
     currentSortState = saved;
-    console.log('[VIP List] Loaded sort preference from localStorage:', currentSortState);
     return currentSortState;
   }
   // Default: sort by name ascending
@@ -807,7 +806,6 @@ function isValidTabName(tabName) {
 function loadChatPanelSettings() {
   const saved = storage.get(STORAGE_KEYS.CHAT_PANEL_SETTINGS);
   if (saved) {
-    console.log('[VIP List] Chat panel settings loaded:', saved);
     
     // Clean up invalid tab names (encrypted values that couldn't be decrypted)
     let cleaned = false;
@@ -1837,9 +1835,16 @@ async function syncGuildChatTab() {
   const displayName = playerGuild.abbreviation;
   
   // Find All Chat tab to insert after it
-  const allChatTab = tabsContainer.querySelector('[data-player-name="all-chat"]');
   const guildChatTab = await createAllChatTab(tabName, displayName, 0, false);
-  
+
+  // Two syncs can run at once (panel open + guild change); both pass the clean-up above before either
+  // inserts. Drop any guild tab the other run added while we awaited so only one remains.
+  tabsContainer.querySelectorAll('[data-player-name^="guild-"]').forEach((el) => el.remove());
+  for (const name of Array.from(allChatTabs.keys())) {
+    if (isGuildChatTab(name)) allChatTabs.delete(name);
+  }
+
+  const allChatTab = tabsContainer.querySelector('[data-player-name="all-chat"]');
   if (allChatTab && allChatTab.nextSibling) {
     // Insert after All Chat tab
     tabsContainer.insertBefore(guildChatTab, allChatTab.nextSibling);
@@ -2540,7 +2545,6 @@ async function syncChatEnabledStatus(enabled) {
     });
     
     if (response.ok) {
-      console.log('[VIP List] Chat enabled status synced to Firebase:', enabled);
     } else if (response.status === 401) {
       // Firebase security rules prevent write access - this is expected if rules aren't configured
       console.warn('[VIP List] Cannot sync chat enabled status: Firebase write access denied (401). Chat will still work, but recipient verification may be limited.');
@@ -6315,7 +6319,6 @@ function setupPolling(interval = MESSAGING_CONFIG.checkInterval) {
     messageCheckInterval = null;
   }
   
-  console.log('[VIP List] Using polling for messages (interval:', interval, 'ms)');
   
   // Initial load
   checkForMessages().then(messages => {
@@ -11824,7 +11827,6 @@ function savePanelSettings(panel, isOpen = true, closedManually = false) {
 function loadPanelSettings() {
   const saved = storage.get(STORAGE_KEYS.PANEL_SETTINGS);
   if (saved) {
-    console.log('[VIP List] Panel settings loaded:', saved);
     return saved;
   }
   
@@ -11969,11 +11971,6 @@ function shouldReopenVIPListPanel() {
   }
   
   const savedSettings = loadPanelSettings();
-  console.log('[VIP List] Checking auto-reopen conditions:', {
-    savedSettings,
-    interfaceType: interfaceType
-  });
-  
   // Auto-reopen if panel was open and not manually closed
   return savedSettings.isOpen && !savedSettings.closedManually;
 }
@@ -11987,11 +11984,6 @@ function autoReopenVIPListPanel() {
       openVIPListPanel();
     }, TIMEOUTS.INITIAL_CHECK); // Wait for page to fully load
     trackTimeout(timeoutId);
-  } else {
-    console.log('[VIP List] Not auto-reopening panel:', {
-      interfaceType: getVIPListInterfaceType(),
-      savedSettings: loadPanelSettings()
-    });
   }
 }
 
@@ -12464,14 +12456,12 @@ function startAccountMenuObserver() {
   }, TIMEOUTS.INITIAL_CHECK);
   trackTimeout(timeoutId);
   
-  console.log('[VIP List] Account menu observer started');
 }
 
 function stopAccountMenuObserver() {
   if (accountMenuObserver) {
     accountMenuObserver.disconnect();
     accountMenuObserver = null;
-    console.log('[VIP List] Account menu observer stopped');
   }
 }
 
@@ -12603,7 +12593,6 @@ function createChatHeaderButton() {
     // desync React's insert anchors on its next commit -> "Node.insertBefore"
     // client-side crash. See .claude/CLAUDE.md.
     headerUl.appendChild(li);
-    console.log('[VIP List] Chat header button appended to nav.');
   };
   tryInsert();
 }
@@ -12792,6 +12781,8 @@ exports = {
       });
       
       // Clear processed menus set (WeakSet doesn't have clear, so we just reset the reference)
+      // Mod Settings calls these; a disabled mod must not answer (it would restart message polling).
+      delete window.VIPList;
       console.log('[VIP List] Cleaned up successfully');
       return true;
     } catch (error) {

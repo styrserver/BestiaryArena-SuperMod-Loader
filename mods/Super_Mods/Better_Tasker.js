@@ -11,7 +11,6 @@ const {
   isElementVisible
 } = window.BAAutomation;
 
-console.log('[Better Tasker] initializing...');
 
 // ============================================================================
 // 1. CONSTANTS
@@ -2301,7 +2300,6 @@ function resetState(resetType = 'full') {
             // Stop quest button validation and restore appearance when task hunting stops
             stopQuestButtonValidation();
             restoreQuestButtonAppearance();
-            console.log('[Better Tasker] Task hunting flag cleared - no longer actively hunting');
         };
         
         const resetNavigation = () => {
@@ -2327,14 +2325,12 @@ function resetState(resetType = 'full') {
                     console.log('[Better Tasker] Session reset during task hunting - reset quest button modification flag but preserving tasking map ID');
                 }
                 // Don't reset taskHuntingOngoing during session reset - it should persist until task completion
-                console.log('[Better Tasker] Session state reset (preserving task hunting flag)');
                 break;
                 
             case 'automation':
                 resetSessionFlags();
                 resetTaskHunting();
                 resetCommonFlags();
-                console.log('[Better Tasker] Automation state reset');
                 break;
                 
             case 'navigation':
@@ -2960,7 +2956,6 @@ function setupPageVisibilityMonitoring() {
     // Add event listener
     document.addEventListener('visibilitychange', pageVisibilityHandler);
     
-    console.log('[Better Tasker] Page visibility monitoring set up');
 }
 
 function clearPendingAutomationTimeouts() {
@@ -3439,7 +3434,6 @@ function loadTaskerState() {
     if (saved !== null) {
         try {
             taskerState = saved;
-            console.log('[Better Tasker] Loaded tasker state from localStorage:', taskerState);
         } catch (error) {
             console.error('[Better Tasker] Error parsing tasker state:', error);
             taskerState = TASKER_STATES.DISABLED;
@@ -3820,7 +3814,6 @@ function applyQuestButtonRestoreDom() {
 
         questButton.style.color = state.buttonColor || '';
     } else {
-        console.log('[Better Tasker] No stored original state — resetting quest button to default Quests appearance');
         if (img) {
             img.style.display = '';
             img.src = DEFAULT_QUEST_ICON_SRC;
@@ -3838,7 +3831,6 @@ function applyQuestButtonRestoreDom() {
         questButton.style.color = '';
     }
 
-    console.log('[Better Tasker] Quest button appearance restored');
     return true;
 }
 
@@ -4141,12 +4133,10 @@ function monitorQuestLogVisibility() {
         subtree: true
     });
     
-    console.log('[Better Tasker] MutationObserver set up for quest log and Paw and Fur Society detection');
 }
 
 // Starts UI monitoring (always runs to insert buttons)
 function startUIMonitoring() {
-    console.log('[Better Tasker] Starting UI monitoring...');
     
     // Clear any existing UI monitoring first
     
@@ -5799,7 +5789,6 @@ async function waitForGameToEnd() {
         }
     }
     
-    console.log('[Better Tasker] Game state monitoring timeout after 2 minutes - proceeding anyway...');
     return false;
 }
 
@@ -7713,7 +7702,6 @@ function subscribeToGameState() {
             }
         }
         
-        console.log('[Better Tasker] Game state monitoring set up');
     } catch (error) {
         console.error('[Better Tasker] Error subscribing to game state:', error);
     }
@@ -7733,14 +7721,12 @@ function unsubscribeFromGameState() {
     });
     gameStateUnsubscribers = [];
     
-    console.log('[Better Tasker] Game state monitoring disconnected');
 }
 
 // Main automation loop
 function startAutomation() {
     if (automationInterval) return;
     
-    console.log('[Better Tasker] Starting automation loop');
     updateExposedState();
     
     // Reset session flags when starting automation
@@ -8696,7 +8682,6 @@ async function openQuestLogAndAcceptTask() {
 // ============================================================================
 
 function init() {
-    console.log('[Better Tasker] Better Tasker initializing');
     
     // Register with mod coordination system
     if (window.ModCoordination) {
@@ -8772,7 +8757,6 @@ function init() {
         onBootReady();
     }
 
-    console.log('[Better Tasker] Better Tasker Mod initialized - waiting for shared boot-ready signal');
 }
 
 let bootReadyUnsubscribe = null;

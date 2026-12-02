@@ -80,6 +80,29 @@ function findUndefinedNames() {
   return found;
 }
 
+
+/**
+ * Console hygiene (see .claude/CLAUDE.md "Logging goes through content/ba-logger.js"): no console re-wrapping,
+ * no bespoke `...args` debug wrappers around console.*, no empty BESTIARY_DEBUG blocks. Pick a log level instead.
+ */
+function findLogHygieneIssues() {
+  const rules = [
+    [/console\.(log|warn|info|debug|error)\s*=[^=]/, 're-assigns a console method'],
+    [/function\s+\w*[Dd]ebug\w*\s*\(\s*\.\.\.args\s*\)\s*\{[^}]*?if \(\s*!?\s*(?:window\.|globalThis\.)?(?:BESTIARY_DEBUG|[A-Z_]*DEBUG)\b[^}]*console\./, 'bespoke DEBUG-flag wrapper around console (pick a log level)'],
+    [/if \([^)\r\n]*BESTIARY_DEBUG[^)\r\n]*\) \{\s*\}/, 'empty BESTIARY_DEBUG block']
+  ];
+  const found = [];
+  for (const file of files) {
+    if (!/^(content|mods|database)\//.test(file) || file === 'content/ba-logger.js') continue;
+    const code = readFileSync(join(ROOT, file), 'utf8');
+    for (const [re, what] of rules) {
+      const m = re.exec(code);
+      if (m) found.push({ file, line: code.slice(0, m.index).split('\n').length, what });
+    }
+  }
+  return found;
+}
+
 const broken = files.filter((f) => spawnSync(process.execPath, ['--check', f], { cwd: ROOT, stdio: 'pipe' }).status !== 0);
 
 if (broken.length) {
@@ -98,5 +121,13 @@ if (broken.length) {
     process.exitCode = 1;
   } else {
     console.log('OK: no new undefined names.');
+  }
+  const hygiene = findLogHygieneIssues();
+  if (hygiene.length) {
+    console.log(`DRIFT: ${hygiene.length} console hygiene issue(s):`);
+    hygiene.forEach((h) => console.log(`  - ${h.file}:${h.line}  ${h.what}`));
+    process.exitCode = 1;
+  } else {
+    console.log('OK: no console re-wrapping or bespoke debug wrappers.');
   }
 }

@@ -2678,8 +2678,49 @@ function applySessionCapToState() {
     return prunedCount;
 }
 
+// Routine saves rewrite only the newest rows. Row ids ascend in array order after a full replace, so
+// the last N rows are the last N sessions. Anything that breaks that assumption (other array, prune,
+// load, import) drops `ref` and the next save is a full replace.
+const IDB_TAIL_REWRITE = 25;
+const IDB_FULL_REWRITE_EVERY = 40;
+let _idbSync = { ref: null, count: 0, tailSaves: 0 };
+
+async function idbRewriteSessionTail(sessions, syncedCount, endIndex) {
+    const from = Math.max(0, syncedCount - IDB_TAIL_REWRITE);
+    const toDelete = syncedCount - from;
+    const rows = cleanSessionData(sessions.slice(from, endIndex));
+    const db = await openHuntAnalyzerIndexedDb();
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(HUNT_ANALYZER_IDB_STORE, 'readwrite');
+        const store = tx.objectStore(HUNT_ANALYZER_IDB_STORE);
+        const addRows = () => {
+            for (const session of rows) {
+                const row = { ...session };
+                delete row.id;
+                store.add(row);
+            }
+        };
+        let remaining = toDelete;
+        const req = store.openCursor(null, 'prev');
+        req.onsuccess = (event) => {
+            const cursor = event.target.result;
+            if (cursor && remaining > 0) {
+                remaining--;
+                cursor.delete();
+                cursor.continue();
+            } else {
+                addRows(); // after the deletes, so the cursor never sees the new rows
+            }
+        };
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB write failed')); };
+        tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB transaction aborted')); };
+    });
+}
+
 async function idbReplaceAllSessions(sessions) {
     if (!_idbAvailable) return;
+    _idbSync = { ref: null, count: 0, tailSaves: 0 };
     const limited = limitSessionsNewestFirst(sessions);
     const db = await openHuntAnalyzerIndexedDb();
     await new Promise((resolve, reject) => {
@@ -2757,14 +2798,29 @@ async function saveHuntAnalyzerDataAsync() {
         const beforePrune = HuntAnalyzerState.data.sessions.length;
         const prunedInMemory = applySessionCapToState();
 
-        const cleanSessions = cleanSessionData(HuntAnalyzerState.data.sessions);
+        const sessionsRef = HuntAnalyzerState.data.sessions;
         const manifest = buildHuntAnalyzerManifestPayload();
 
         localStorage.setItem(HUNT_ANALYZER_STORAGE_KEY, JSON.stringify(manifest));
 
         if (_idbAvailable) {
             try {
-                await idbReplaceAllSessions(cleanSessions);
+                const sync = _idbSync;
+                const savedLength = sessionsRef.length; // sessions pushed mid-write are not saved yet
+                const canTail = prunedInMemory === 0
+                    && sync.ref === sessionsRef
+                    && sync.count > 0
+                    && sessionsRef.length >= sync.count
+                    && sync.tailSaves < IDB_FULL_REWRITE_EVERY;
+                if (canTail) {
+                    const syncedCount = sync.count;
+                    _idbSync = { ref: null, count: 0, tailSaves: 0 }; // stays invalid if the write fails
+                    await idbRewriteSessionTail(sessionsRef, syncedCount, savedLength);
+                    _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: sync.tailSaves + 1 };
+                } else {
+                    await idbReplaceAllSessions(cleanSessionData(sessionsRef));
+                    _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: 0 };
+                }
                 if (prunedInMemory > 0) {
                     showSaveWarning(getStoragePrunedWarning(
                         HuntAnalyzerState.data.sessions.length,
@@ -3156,7 +3212,6 @@ function shouldReopenHuntAnalyzer() {
 // Auto-reopen Hunt Analyzer after page refresh
 function autoReopenHuntAnalyzer() {
     if (shouldReopenHuntAnalyzer()) {
-        console.log('[Hunt Analyzer] Auto-reopening panel after page refresh');
         scheduleTrackedTimeout(createAutoplayAnalyzerPanel, 2000); // Wait 2 seconds for page to fully load
     }
 }

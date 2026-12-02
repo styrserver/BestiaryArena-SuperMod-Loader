@@ -1,5 +1,4 @@
 // Custom Display Mod for Bestiary Arena
-console.log('Custom Display Mod initializing...');
 
 // Configuration with defaults
 const defaultConfig = {
@@ -988,7 +987,6 @@ function createConfigPanel() {
 
 // Initialize UI
 function init() {
-      console.log('Custom Display initializing UI...');
 
   // Add the performance mode toggle button
   api.ui.addButton({
@@ -1042,7 +1040,6 @@ function init() {
     setPowerSavingSuppressed(true);
   }
   
-      console.log('Custom Display UI initialized');
 }
 
 // Initialize the mod

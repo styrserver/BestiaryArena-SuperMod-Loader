@@ -469,12 +469,9 @@ function injectScript(file) {
   script.setAttribute('type', scriptType);
   script.setAttribute('src', scriptUrl);
 
-  console.log(`[Injector] Injecting: ${file}`);
-  console.log(`[Injector] Script URL: ${scriptUrl}`);
-  console.log(`[Injector] Script type: ${scriptType}`);
+  console.debug(`[Injector] +${file}`);
 
   script.onload = function() {
-    console.log(`Script loaded successfully: ${file}`);
     this.remove();
   };
   script.onerror = function(error) {
@@ -518,8 +515,6 @@ function injectOnDemandScript(file) {
 
 // Directly inject important extension URLs into the page
 function injectExtensionURLs() {
-  console.log('Injecting extension URLs into page');
-  
   // Instead of using inline scripts (which violate CSP), use postMessage
   const extensionBaseUrl = browserAPI.runtime.getURL('');
   const modsBaseUrl = browserAPI.runtime.getURL('mods/');
@@ -531,14 +526,10 @@ function injectExtensionURLs() {
     extensionBaseUrl: extensionBaseUrl,
     action: 'setExtensionURLs'
   }, '*');
-  
-  console.log('Extension URLs sent via postMessage');
 }
 
 let clientInjected = false;
 let localModsInjected = false;
-
-console.log('Starting script injection sequence...');
 
 // First inject extension URLs directly
 if (IS_TOP_FRAME) {
@@ -553,8 +544,6 @@ function startInjectionChain() {
 const clientScript = injectScript('content/client.js');
 clientScript.onload = function() {
   clientInjected = true;
-  console.log('Client script loaded, waiting briefly for API initialization...');
-  
   // Inject again to ensure URLs are available
   injectExtensionURLs();
 
@@ -580,17 +569,14 @@ clientScript.onload = function() {
   
   function loadModCoordination() {
     // Load mod coordination system BEFORE local-mods.js
-    console.log('[Injector] Loading mod-coordination.mjs');
     const modCoordinationScript = injectScript('content/mod-coordination.mjs');
     modCoordinationScript.onload = function() {
-      console.log('[Injector] mod-coordination.mjs script element loaded');
 
       // IIFE scripts may execute asynchronously; poll briefly for window.ModCoordination
       let retries = 0;
       const checkModCoordination = setInterval(() => {
         retries++;
         if (window.ModCoordination) {
-          console.log('[Injector] ModCoordination verified and ready');
           clearInterval(checkModCoordination);
           // custom-battles.js and event-competition.js are no longer part of the startup chain: local-mods.js asks for
           // them (injectContentScript) right before it runs a mod that needs them.
@@ -635,15 +621,11 @@ clientScript.onload = function() {
       const localModsScript = injectScript('content/local-mods.js');
       localModsScript.onload = function() {
         localModsInjected = true;
-        console.log('Local mods script loaded');
-        
         // Inject URLs once more after both scripts are loaded
         injectExtensionURLs();
         
         // Let the background script know we're ready for mods
-        browserAPI.runtime.sendMessage({ action: 'contentScriptReady' }, function(response) {
-          console.log('Background script notified that content script is ready');
-        });
+        browserAPI.runtime.sendMessage({ action: 'contentScriptReady' }, function() {});
       };
     }
   }
@@ -699,7 +681,6 @@ pageLoggerScript.onerror = function(error) {
 
 } // IS_TOP_FRAME (injection chain)
 
-console.log('Bestiary Arena Mod Loader - Injection sequence initiated');
 
 // What a script on the game page may ask the extension to do: only what the loader and the bundled mods send.
 // Anything else is refused, so a page script cannot register, enable or remove remote scripts. Add an action
@@ -727,7 +708,6 @@ window.addEventListener('message', function(event) {
   
   // debug (not .log): fires once per mod per page load (~50+ times) as routine
   // protocol chatter — Verbose-only so Info level stays readable.
-  console.debug('Injector received message from client:', event.data);
   const message = event.data.message;
   
   if (message.action) {
@@ -782,7 +762,6 @@ window.addEventListener('message', function(event) {
 
     if (message.action === 'registerLocalMods') {
       browserAPI.runtime.sendMessage(message, function(response) {
-        console.debug('Received response from background script:', response);
 
         if (browserAPI.runtime.lastError) {
           console.error('Background script error:', browserAPI.runtime.lastError);
@@ -811,7 +790,7 @@ window.addEventListener('message', function(event) {
     }
 
     browserAPI.runtime.sendMessage(message, function(response) {
-      console.debug('Received response from background script:', response);
+      if (!response || response.success === false) console.debug('[Injector] bg → failed:', message.action, response);
 
       // Check for Chrome runtime errors
       if (browserAPI.runtime.lastError) {
@@ -834,11 +813,8 @@ window.addEventListener('message', function(event) {
 });
 
 browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  console.debug('Injector received message from extension:', message);
-  
+
   if (message.action === 'checkAPI') {
-    console.log('Checking if BestiaryModAPI is available...');
-    
     // Use postMessage instead of inline script to work around CSP
     window.postMessage({
       from: 'BESTIARY_EXTENSION_API_CHECK',
@@ -854,7 +830,6 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (event.source !== window) return;
       if (!event.data || event.data.from !== 'BESTIARY_API_CHECK') return;
 
-      console.log('API check result:', event.data.result);
       clearTimeout(apiCheckTimeout);
       window.removeEventListener('message', listener);
       sendResponse(event.data.result);
@@ -939,7 +914,7 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'loadScripts') {
-    console.log('Loading scripts:', message.scripts);
+    console.debug('[Injector] loadScripts:', message.scripts?.length || 0);
     window.postMessage({
       from: 'BESTIARY_EXTENSION',
       message: {
@@ -1122,7 +1097,7 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   
   if (message.action === 'registerLocalMods') {
-    console.log('Registering local mods:', message.mods);
+    console.debug('[Injector] registering local mods:', message.mods?.length);
     window.postMessage({
       from: 'BESTIARY_EXTENSION',
       message: {
@@ -1156,10 +1131,6 @@ window.addEventListener('message', function(event) {
     } else {
       console.error('localModsAPI not available for reloading mods');
     }
-  }
-  
-  if (message && message.action === 'registerLocalMods') {
-    console.log('Received registerLocalMods in injector');
   }
 });
 

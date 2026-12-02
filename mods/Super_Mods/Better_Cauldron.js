@@ -28,20 +28,12 @@
     let closeObserver = null;
     let eventListeners = new Map();
     
-    // Utility functions
-    function log(message, ...args) {
-        if (CONFIG.DEBUG) {
-            console.log(`[${CONFIG.MOD_NAME}]`, message, ...args);
-        }
-    }
-    
     // Main functionality
     function initializeCauldronUpgrade() {
         if (cauldronState.isInitialized) {
             return;
         }
         
-        log('Initializing Better Cauldron mod...');
         
         // Set up mutation observer to watch for cauldron modal opening
         mainObserver = new MutationObserver((mutations) => {
@@ -50,7 +42,7 @@
                     if (node.nodeType === Node.ELEMENT_NODE) {
                         // Check if this is a cauldron modal
                         if (isCauldronModal(node)) {
-                            log('Cauldron modal detected, adding controls...');
+                            console.debug('[Better Cauldron] Cauldron modal detected, adding controls...');
                             setTimeout(() => enhanceCauldronTable(node), 200);
                         }
                     }
@@ -64,7 +56,6 @@
         });
         
         cauldronState.isInitialized = true;
-        log('Better Cauldron mod initialized successfully');
     }
     
     // Titles/descriptions as the game renders them (EN + PT), plus the cauldron's sprite ids,
@@ -95,19 +86,19 @@
         try {
             // Prevent duplicate enhancement
             if (cauldronState.controlsAdded) {
-                log('Controls already added, skipping...');
+                console.debug('[Better Cauldron] Controls already added, skipping...');
                 return;
             }
             
             const contentContainer = modalElement.querySelector('.widget-bottom');
             if (!contentContainer) {
-                log('Content container not found');
+                console.debug('[Better Cauldron] Content container not found');
                 return;
             }
             
             // Check if controls already exist (equipment controls indicate both tabs were enhanced)
             if (contentContainer.querySelector('#cauldron-search-equip')) {
-                log('Controls already exist in this modal');
+                console.debug('[Better Cauldron] Controls already exist in this modal');
                 return;
             }
             
@@ -148,7 +139,7 @@
             }
             
             if (creaturesTable) {
-                log('Adding controls to Creatures tab...');
+                console.debug('[Better Cauldron] Adding controls to Creatures tab...');
                 const tbody = creaturesTable.querySelector('tbody');
                 if (tbody) {
                     cauldronState.originalRows = Array.from(tbody.querySelectorAll('tr'));
@@ -168,7 +159,7 @@
             }
             
             if (equipTable && equipTabPanel) {
-                log('Adding controls to Equipments tab...');
+                console.debug('[Better Cauldron] Adding controls to Equipments tab...');
                 const equipControls = createControls('equipment');
                 equipTabPanel.insertBefore(equipControls, equipTabPanel.firstElementChild);
                 setupTabEventListeners('equipment', equipControls, equipTable, equipTabPanel);
@@ -180,7 +171,7 @@
                         const table = otherPanel.querySelector('table');
                         if (!table || !table.querySelector('.equipment-portrait')) return false;
                         if (otherPanel.querySelector('#cauldron-search-equip')) return true;
-                        log('Adding controls to Equipments tab...');
+                        console.debug('[Better Cauldron] Adding controls to Equipments tab...');
                         const equipControls = createControls('equipment');
                         otherPanel.insertBefore(equipControls, otherPanel.firstElementChild);
                         setupTabEventListeners('equipment', equipControls, table, otherPanel);
@@ -200,10 +191,10 @@
             }
             
             cauldronState.controlsAdded = true;
-            log('Cauldron table(s) enhanced successfully');
+            console.debug('[Better Cauldron] Cauldron table(s) enhanced successfully');
             
         } catch (error) {
-            log('Error enhancing cauldron table:', error);
+            console.debug('[Better Cauldron] Error enhancing cauldron table:', error);
         }
     }
     
@@ -455,7 +446,7 @@
             row.style.display = show ? 'table-row' : 'none';
         });
 
-        log('Applied ' + type + ' filtering:', { searchValue, filterValue, visibleRows: rows.filter(r => r.style.display !== 'none').length });
+        console.debug('[Better Cauldron] Applied ' + type + ' filtering:', { searchValue, filterValue, visibleRows: rows.filter(r => r.style.display !== 'none').length });
     }
     
     function cleanupEventListeners() {
@@ -468,7 +459,7 @@
                     listener.element.removeEventListener(listener.event, listener.handler);
                 }
             } catch (error) {
-                log('Error removing event listener:', error);
+                console.debug('[Better Cauldron] Error removing event listener:', error);
             }
         });
         eventListeners.clear();
@@ -479,12 +470,12 @@
         cauldronState.controlsAdded = false;
         cauldronState.originalRows = [];
         cleanupEventListeners();
-        log('State reset');
+        console.debug('[Better Cauldron] State reset');
     }
 
     // Complete cleanup function
     function cleanup() {
-        log('Cleaning up Better Cauldron mod...');
+        console.debug('[Better Cauldron] Cleaning up Better Cauldron mod...');
         if (mainObserver) {
             mainObserver.disconnect();
             mainObserver = null;
@@ -500,7 +491,7 @@
         if (window.CauldronUpgrade) {
             delete window.CauldronUpgrade;
         }
-        log('Better Cauldron mod cleaned up successfully');
+        console.debug('[Better Cauldron] Better Cauldron mod cleaned up successfully');
     }
     
     // Watch for modal closing
@@ -508,7 +499,7 @@
         mutations.forEach((mutation) => {
             mutation.removedNodes.forEach((node) => {
                 if (node.nodeType === Node.ELEMENT_NODE && isCauldronModal(node)) {
-                    log('Cauldron modal closed, resetting state');
+                    console.debug('[Better Cauldron] Cauldron modal closed, resetting state');
                     resetState();
                 }
             });
@@ -543,7 +534,6 @@
         initialize: initializeCauldronUpgrade
     };
     
-    log('Better Cauldron mod loaded successfully');
     
 })();
 

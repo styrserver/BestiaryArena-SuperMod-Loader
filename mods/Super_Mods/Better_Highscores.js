@@ -1498,7 +1498,6 @@
   // Shape: { highscores: { tick, rank, floor }, leaderboards: { tick, rank, floor } }
   // Always fresh; the shared API helper collapses calls within its 2s cooldown into one request.
   async function fetchTrophyRoomData(force = false) {
-    console.log('[Better Highscores] 🌐 API REQUEST: game.getFullTrophyRoomData');
     return window.BestiaryModAPI.util.fetchTrophyRoomData(force ? { force: true } : undefined);
   }
 
@@ -1564,20 +1563,16 @@
   // Function to fetch leaderboard data (always fresh — no per-map cache)
   async function fetchLeaderboardData(mapCode, force = false) {
     try {
-      console.log('[Better Highscores] Fetching leaderboard data for map:', mapCode);
 
       const trophyData = await fetchTrophyRoomData(force);
       const highscores = trophyData?.highscores || {};
       
-      console.log('[Better Highscores] Leaderboard response:', highscores);
       
       const tickData = highscores.tick?.[mapCode] ? [highscores.tick[mapCode]] : [];
       const rankData = highscores.rank?.[mapCode] ? [highscores.rank[mapCode]] : [];
       const floorData = highscores.floor?.[mapCode] ? [highscores.floor[mapCode]] : [];
       
-      console.log('[Better Highscores] Extracted tick data for map', mapCode, ':', tickData);
-      console.log('[Better Highscores] Extracted rank data for map', mapCode, ':', rankData);
-      console.log('[Better Highscores] Extracted floor data for map', mapCode, ':', floorData);
+      console.log('[Better Highscores] leaderboards', mapCode, { tick: tickData.length, rank: rankData.length, floor: floorData.length });
       
       lastFetchedSignature = { mapCode, sig: JSON.stringify([tickData, rankData, floorData]) };
       return {
@@ -1781,7 +1776,6 @@
         return;
       }
 
-      console.log(`[Better Highscores] Map changed from ${currentMapCode} to ${targetMap}`);
       resetTrackedUserScores(targetMap);
       updateLeaderboards();
     }, DELAYS.MAP_CHANGE_DEBOUNCE);
@@ -3012,7 +3006,6 @@
       return;
     }
 
-    console.log('[Better Highscores] updateLeaderboards called');
 
     if (isBetterHighscoresHidden()) {
       if (leaderboardContainer) {
@@ -3060,7 +3053,6 @@
       normalizeLeaderboardContainerReference();
       
       const mapCode = getCurrentMapCode();
-      console.log('[Better Highscores] Detected map code:', mapCode);
       
       if (!mapCode) {
         console.log('[Better Highscores] No current map code found');
@@ -3076,7 +3068,6 @@
           isLeaderboardContainerMounted() && 
           !shouldForceRefresh &&
           shouldThrottle(BetterHighscoresState.lastUpdateTime, DELAYS.UPDATE_THROTTLE)) {
-        console.log('[Better Highscores] Skipping update - same map and recent data');
         return;
       }
       
@@ -3135,9 +3126,7 @@
       
       // Create new container
       leaderboardContainer = createLeaderboardDisplay(tickData, rankData, floorData, mapName);
-      console.log('[Better Highscores] Created leaderboard container:', leaderboardContainer);
       mountOverlay(leaderboardContainer);
-      console.log('[Better Highscores] Leaderboard overlay mounted on document.body');
       
       console.log(`[Better Highscores] Updated leaderboards for map: ${mapName} (${mapCode})`);
       
@@ -3266,7 +3255,6 @@
 
   // Function to initialize the mod
   function initBetterHighscores() {
-    console.log('[Better Highscores] Initializing version 1.0.0');
     scheduleTimeout(() => applyNavButtonVisibility(), 1500);
     window.addEventListener('ba-power-saving-mode-changed', onPowerSavingModeChanged);
     if (window.baPowerSavingMode?.areOverlaysSuppressed?.() ?? window.baPowerSavingMode?.isEnabled?.()) {
@@ -3397,7 +3385,6 @@
 
         ensureOverlayPositionListener();
 
-        console.log('[Better Highscores] Initialization complete');
         initTblFloorLeague();
       } else {
         // Retry after a short delay
@@ -3519,7 +3506,6 @@
   // MODULE INITIALIZATION
   // =======================
   function initializeBetterHighscores() {
-    console.log('[Better Highscores] Starting initialization...');
     
     if (config.enabled) {
       initBetterHighscores();

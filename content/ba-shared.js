@@ -142,6 +142,36 @@
 })();
 
 /**
+ * `window.BAClip`: one-line text that ends in an ellipsis without cutting off its first letter.
+ *
+ * `overflow: hidden` clips at the element's own edge, and the pixel font's first glyph overhangs to the left of
+ * where the text starts, so that letter loses its left side. The fix is a little padding inside the clipped
+ * element. Padding on a parent button does not help: the clip is on the inner span.
+ *
+ *   el.className = 'ba-clip';                      // DOM elements
+ *   `<span style="${BAClip.css}">…</span>`          // inline-style strings
+ *   `<span style="flex:1;${BAClip.css}">…</span>`  // add your own rules before or after
+ *
+ * Mods should use this instead of writing `overflow:hidden;text-overflow:ellipsis;white-space:nowrap` by hand.
+ * Centered or right-aligned labels shift by the padding, so override `padding-left` there if it shows.
+ */
+(function () {
+  if (window.BAClip) return;
+  var PAD = '3px';
+  var CSS = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:' + PAD + ';';
+  window.BAClip = { css: CSS, className: 'ba-clip', padding: PAD };
+
+  function inject() {
+    if (document.getElementById('ba-clip-style')) return;
+    var style = document.createElement('style');
+    style.id = 'ba-clip-style';
+    style.textContent = '.ba-clip{' + CSS + 'min-width:0;}';
+    (document.head || document.documentElement).appendChild(style);
+  }
+  inject();
+})();
+
+/**
  * One shared toast stack for every mod, in the game's own toast markup
  * (widget-top / widget-bottom, pixel-font-16, same enter animation). Mods can call it directly:
  *

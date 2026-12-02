@@ -515,7 +515,6 @@ function getMonsterNameFromDatabaseId(databaseId) {
           const monsterData = globalThis.state.utils.getMonster(monster.gameId);
           const name = monsterData && monsterData.metadata ? monsterData.metadata.name : null;
           if (name) {
-            console.log(`[RunTracker] Resolved monster: ${name} (databaseId: ${databaseId}, gameId: ${monster.gameId})`);
           }
           return name;
         } catch (utilsError) {
@@ -544,7 +543,6 @@ function getMonsterNameFromId(monsterId) {
     const monsterData = globalThis.state.utils.getMonster(monsterId);
     const name = monsterData && monsterData.metadata ? monsterData.metadata.name : null;
     if (name) {
-      console.log(`[RunTracker] Resolved monster: ${name} (monsterId: ${monsterId})`);
     }
     return name;
   } catch (e) {
@@ -565,7 +563,6 @@ function getEquipmentNameFromId(equipId) {
           const equipmentData = globalThis.state.utils.getEquipment(equip.gameId);
           const name = equipmentData && equipmentData.metadata ? equipmentData.metadata.name : null;
           if (name) {
-            console.log(`[RunTracker] Resolved equipment: ${name} (equipId: ${equipId}, gameId: ${equip.gameId}, tier: ${equip.tier}, stat: ${equip.stat})`);
           }
           return name;
         } catch (utilsError) {
@@ -1088,7 +1085,6 @@ function getCurrentBoardSetup() {
         const equipName = boardPiece.equipmentName || 'none';
         const tier = boardPiece.equipmentTier || '?';
         const stat = boardPiece.equipmentStat || '?';
-        console.log(`[RunTracker] Board piece [tile ${boardPiece.tile}]: ${monName} (lvl ${boardPiece.level}) + ${equipName} (T${tier} ${stat.toUpperCase()})`);
         return boardPiece;
       })
       .sort((a, b) => a.tile - b.tile); // Sort by tile position for consistency
@@ -1100,7 +1096,6 @@ function getCurrentBoardSetup() {
       timestamp: Date.now()
     };
     
-    console.log('[RunTracker] Final board setup:', result);
     return result;
   } catch (error) {
     console.warn('[RunTracker] Error getting current board setup:', error);
@@ -1133,7 +1128,6 @@ function parseServerResults(serverResults) {
       const resolvedMapName = resolveMapName(serverResults.rewardScreen.roomId);
       runData.mapName = resolvedMapName;
       runData.mapKey = `map_${resolvedMapName.toLowerCase().replace(/\s+/g, '_')}`;
-      console.log(`[RunTracker] Resolved map ID "${serverResults.rewardScreen.roomId}" to name "${resolvedMapName}"`);
     } else if (serverResults.mapName) {
       runData.mapName = serverResults.mapName;
       runData.mapKey = `map_${serverResults.mapName.toLowerCase().replace(/\s+/g, '_')}`;
@@ -1262,10 +1256,8 @@ function parseServerResults(serverResults) {
     // Extract floor data from rewardScreen
     if (serverResults.rewardScreen.floor !== undefined && serverResults.rewardScreen.floor !== null) {
       runData.floor = serverResults.rewardScreen.floor;
-      console.log(`[RunTracker] Extracted floor from rewardScreen.floor: ${runData.floor}`);
     } else if (serverResults.floor !== undefined && serverResults.floor !== null) {
       runData.floor = serverResults.floor;
-      console.log(`[RunTracker] Extracted floor from serverResults.floor: ${runData.floor}`);
     } else {
       // Fallback: set floor to 0 if not present
       runData.floor = 0;
@@ -1521,9 +1513,7 @@ async function addRun(runData) {
       }
 
       if (updateReason.length > 0) {
-        console.log(`[RunTracker] Found existing run with same setup, will attempt to update: ${updateReason.join(', ')}`);
       } else {
-        console.log('[RunTracker] Found existing run with same setup, not better in checked categories, but will check each category independently');
       }
     }
 
@@ -1532,7 +1522,6 @@ async function addRun(runData) {
       if (qualifiesForSpeedrunCategory(runData)) {
         speedrunUpdated = await checkAndUpdateSpeedruns(runData);
       } else {
-        console.log(`[RunTracker] Skipping speedrun category for ${runData.mapName} (floor: ${runData.floor}, only floor 0 qualifies)`);
       }
     }
     
@@ -1541,10 +1530,8 @@ async function addRun(runData) {
       if (qualifiesForSpeedrunCategory(runData)) {
         rankUpdated = await checkAndUpdateRankRuns(runData);
       } else {
-        console.log(`[RunTracker] Skipping rank category for ${runData.mapName} (floor: ${runData.floor}, only floor 0 qualifies)`);
       }
     } else if (runData.points === 0) {
-      console.log(`[RunTracker] Skipping rank category for ${runData.mapName} (rank points: 0)`);
     }
     
     // Check floor category independently - tracks highest floor reached (wins only; non-wins return early above)
@@ -1646,7 +1633,6 @@ async function checkAndUpdateRankRuns(runData) {
     return false;
   }
   if (runData.points === 0) {
-    console.log(`[RunTracker] Skipping rank category for ${runData.mapName} (rank points: 0)`);
     return false;
   }
   
@@ -2186,7 +2172,6 @@ function setupNetworkListener() {
             // Debounce this network request
             Utils.debouncer.debounce(requestKey, NETWORK_DEBOUNCE_TIME, () => {});
             
-            console.log('[RunTracker] Detected server results via network request');
             const runData = parseServerResults(data);
             if (runData) {
               addRun(runData);
@@ -2210,7 +2195,6 @@ function setupNetworkListener() {
     // RunTrackerAPI.parseReplayData / addReplayData / getReplays stay exported for
     // any external caller that wants to feed the replay-snapshot store manually.
 
-    console.log('[RunTracker] Network listener set up');
   } catch (error) {
     console.error('[RunTracker] Error setting up network listener:', error);
   }
@@ -2234,7 +2218,6 @@ async function initialize() {
     // Periodic cleanup disabled - keeping runs forever
     // setInterval(cleanupRuns, 60 * 60 * 1000); // Clean up every hour
     
-    console.log('[RunTracker] Mod initialized successfully');
   } catch (error) {
     console.error('[RunTracker] Error initializing mod:', error);
   }
@@ -2254,7 +2237,6 @@ function initializeMod() {
   isInitializing = true;
   initializationPromise = (async () => {
     try {
-      console.log('[RunTracker] Initializing...');
       await initialize();
       hasInitialized = true;
     } catch (error) {
@@ -2668,7 +2650,6 @@ if (!window.RunTrackerAPI) {
   };
 }
 
-  console.log('[RunTracker] API loaded immediately');
 
 // Start initialization only if enabled
 if (isRunTrackerEnabled()) {

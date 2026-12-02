@@ -1,4 +1,3 @@
-console.log('[maps-database.js] Loading maps database...');
 
 /**
  * Maps Database
@@ -981,9 +980,7 @@ function diffHardcodedNames(lists, live) {
 const globalWindow =globalThis.window || window || (typeof window !== 'undefined' ? window : null);
 if (globalWindow) {
   globalWindow.mapsDatabase = mapsDatabase;
-  console.log(`[maps-database.js] Loaded ${mapsDatabase.ALL_MAPS.length} maps dynamically (cached for all mods)`);
-  console.log(`[maps-database.js] Raid maps: ${mapsDatabase.RAID_MAPS.length}, Non-raid maps: ${mapsDatabase.NON_RAID_MAPS.length}`);
-  console.log('[maps-database.js] Maps by difficulty:', Object.keys(mapsDatabase.MAPS_BY_DIFFICULTY).map(d => `D${d}: ${mapsDatabase.MAPS_BY_DIFFICULTY[d].length}`).join(', '));
+  console.log(`[maps-database] ${mapsDatabase.ALL_MAPS.length} maps (${mapsDatabase.RAID_MAPS.length} raid)`);
 }
 if (typeof module !== 'undefined') {
   module.exports = mapsDatabase;

@@ -159,12 +159,6 @@ const t = (key) => api.i18n.t(key);
 // 2. Logging & Debug
 // =======================
 
-function depotDebug(...args) {
-  if (typeof window !== 'undefined' && window.BESTIARY_DEBUG === true) {
-    console.log('[Depot Manager]', ...args);
-  }
-}
-
 // =======================
 // 3. Migration & Storage
 // =======================
@@ -1089,12 +1083,6 @@ function applyEquipmentDepotLayout() {
   const stillPending = Array.from(idCounts.values()).reduce((sum, n) => sum + (n > 0 ? n : 0), 0);
   const removeKey = `${buttons.length}|${hiddenCount}|${stillPending}|${idCounts.size}`;
   if (hiddenCount > 0 || removeKey !== lastRemoveSummaryKey) {
-    depotDebug('arsenal remove', {
-      buttons: buttons.length,
-      removed: hiddenCount,
-      pending: stillPending,
-      ids: idCounts.size
-    });
     lastRemoveSummaryKey = removeKey;
   }
 }
@@ -1261,14 +1249,6 @@ function logArsenalDiagnosisSnapshot(reason = 'unknown') {
     .slice(0, 5)
     .map(([signature, delta]) => ({ signature, delta }));
 
-  depotDebug('arsenal snapshot', {
-    reason,
-    depotEquipmentIds: depotEquipmentState.ids.length,
-    buttons: buttons.length,
-    expectedTop5: getTopSignatureEntries(expected, 5),
-    visibleTop5: getTopSignatureEntries(visible, 5),
-    diffTop5: topDiff
-  });
 }
 
 function applyEquipmentRowToArsenalButton(btn, row, fallbackTier, fallbackStat) {
@@ -1406,13 +1386,6 @@ function assignEquipmentIdsToArsenalButtons() {
 
   const assignKey = `${buttons.length}|${equipmentRows.length}|${matchedCount}|${unmatchedCount}|${depotEquipmentState.ids.length}`;
   if (assignKey !== lastAssignSummaryKey) {
-    depotDebug('arsenal assign', {
-      buttons: buttons.length,
-      rows: equipmentRows.length,
-      matched: matchedCount,
-      unmatched: unmatchedCount,
-      depotEquipment: depotEquipmentState.ids.length
-    });
     lastAssignSummaryKey = assignKey;
   }
 }
@@ -1425,16 +1398,13 @@ function attachArsenalObservation() {
     if (refs.grid) {
       depotArsenalObserveTarget = refs.grid;
       depotObservers.arsenalGrid.observe(refs.grid, { childList: true, subtree: true });
-      depotDebug('arsenal observe:grid', { children: refs.grid.childElementCount });
       return;
     }
     depotArsenalObserveTarget = refs.equipScroll;
     depotObservers.arsenalGrid.observe(refs.equipScroll, { childList: true, subtree: true });
-    depotDebug('arsenal observe:scroll');
     return;
   }
   depotArsenalObserveTarget = null;
-  depotDebug('arsenal observe:none');
 }
 
 function startArsenalGridObserver() {
@@ -1452,11 +1422,6 @@ function startArsenalGridObserver() {
     const runStateKey = `${target}|${buttons.length}|${depotEquipmentState.ids.length}`;
     const shouldLogNoButtonsHeartbeat = buttons.length === 0 && (now - lastArsenalNoButtonsLogAt > 4000);
     if (runStateKey !== lastArsenalObserverStateKey || shouldLogNoButtonsHeartbeat) {
-      depotDebug('arsenal tick', {
-        target,
-        buttons: buttons.length,
-        depot: depotEquipmentState.ids.length
-      });
       lastArsenalObserverStateKey = runStateKey;
       if (buttons.length === 0) lastArsenalNoButtonsLogAt = now;
     }
@@ -2409,8 +2374,11 @@ function startDepotInventoryObserver() {
     const container = getInventoryContainerElement();
     return Boolean(container && container.contains(node));
   };
+  // Battle sprites/effects churn the board constantly; they never affect the depot.
+  const BOARD_CHURN_SELECTOR = '#aoe, #missiles, .size-scaled-sprite';
   depotObservers.inventory = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
+      if (mutation.type === 'childList' && mutation.target?.closest?.(BOARD_CHURN_SELECTOR)) continue;
       if (mutation.type === 'attributes') {
         const target = mutation.target;
         if (
@@ -2471,9 +2439,13 @@ function resetDepotCreatureIds() {
   depotCreatureState.ids = [];
   depotCreatureState.metaById.clear();
   depotEquipmentState.ids = [];
+  depotInventoryItemState.keys = [];
+  depotInventoryItemState.metaByKey = new Map();
   saveDepotCreatureIds();
   saveDepotCreatureMeta();
   saveDepotEquipmentIds();
+  saveDepotInventoryItems();
+  applyInventoryItemDepotLayout();
   const grid = getMonsterGridFlexContainer();
   if (grid) {
     grid.querySelectorAll(`[${DATA_DEPOT_SLOT_ID}]`).forEach((slot) => slot.removeAttribute(DATA_DEPOT_SLOT_ID));
@@ -3141,18 +3113,6 @@ function applyDepotLayout() {
 
         slotElements.forEach((slot) => slot.removeAttribute(DATA_DEPOT_SLOT_ID));
 
-        depotDebug('applyDepotLayout: visual-match assignment', {
-          slotCount: slotElements.length,
-          assignedHideCount: hidePairs.length,
-          depotListLength: depotCreatureState.ids.length,
-          depotIds: [...depotCreatureState.ids]
-        });
-        if (hidePairs.length < depotCreatureState.ids.length) {
-          depotDebug('applyDepotLayout: unmatched depot entries (no grid cell matched visuals)', {
-            unmatched: depotCreatureState.ids.length - hidePairs.length
-          });
-        }
-
         let hiddenSlots = 0;
         for (const { slot, id } of hidePairs) {
           slot.setAttribute(DATA_DEPOT_SLOT_ID, String(id));
@@ -3162,12 +3122,6 @@ function applyDepotLayout() {
         }
 
         grid.querySelectorAll('[data-depot-separator]').forEach((el) => el.remove());
-        depotDebug('applyDepotLayout done', {
-          hiddenSlots,
-          depotIds: [...depotCreatureState.ids]
-        });
-      } else {
-        depotDebug('applyDepotLayout: skip (no creature slots in grid)');
       }
     }
 
@@ -3252,21 +3206,9 @@ function injectDepotMenuItems(menuElem) {
       return false;
     }
     // Keep only actionable validation diagnostics.
-    depotDebug('injectDepotMenuItems: validate failed', {
-      enableCreatureDepot: depotConfig.enableCreatureDepot,
-      scrollLocked: isScrollLocked(),
-      alreadyProcessed,
-      creatureName
-    });
     return false;
   }
   if (!currentRightClickedCreature?.creatureImg || !isCreatureInventoryGridImg(currentRightClickedCreature.creatureImg)) {
-    depotDebug('injectDepotMenuItems: no inventory creature context', {
-      hasImg: !!currentRightClickedCreature?.creatureImg,
-      inGrid: currentRightClickedCreature?.creatureImg
-        ? isCreatureInventoryGridImg(currentRightClickedCreature.creatureImg)
-        : false
-    });
     return false;
   }
 
@@ -3280,11 +3222,6 @@ function injectDepotMenuItems(menuElem) {
     getResolvedUniqueIdForCreatureImg(rightClickedImg) ||
     null;
   if (!uniqueId) {
-    depotDebug('injectDepotMenuItems: failed to resolve uniqueId', {
-      fromReact: currentRightClickedCreature?.resolvedUniqueId || null,
-      fromMenu: creatureData?.uniqueId || null,
-      hasRightClickedImg: !!rightClickedImg
-    });
     return false;
   }
 
@@ -3329,13 +3266,6 @@ function injectDepotMenuItems(menuElem) {
     saveDepotCreatureIds();
     saveDepotCreatureMeta();
     updateDepotInventoryButtonCount();
-    depotDebug('depot menu action', {
-      sid: liveSid,
-      creatureName: resolvedCreatureName,
-      inDepot: liveInDepot,
-      idsAfter: [...depotCreatureState.ids],
-      totalDepotIds: depotCreatureState.ids.length
-    });
     console.info(
       '[Depot Manager] Send to depot:',
       liveInDepot ? 'moved to bestiary' : 'hidden from grid',
@@ -3355,7 +3285,6 @@ function injectDepotMenuItems(menuElem) {
   item.setAttribute('data-depot-menu-item', 'true');
 
   moveDepotMenuItemToBottom(menuElem, item);
-  depotDebug('injectDepotMenuItems: row added', { sid, creatureName: menuCreatureName || creatureData?.creatureName || null, inDepot, label: item.textContent });
   return true;
 }
 
@@ -3450,18 +3379,12 @@ function injectEquipmentDepotMenuItems(menuElem) {
     // For "send to depot", avoid immediate global reapply in the same click because
     // duplicate signatures can remove an extra slot; observer/tab reapply will reconcile.
     if (wasInDepot) applyEquipmentDepotLayout();
-    depotDebug('equipment depot menu action', {
-      equipmentId: sid,
-      inDepotBefore: wasInDepot,
-      totalDepotEquipmentIds: depotEquipmentState.ids.length
-    });
     console.info('[Depot Manager] Equipment depot:', wasInDepot ? 'moved to arsenal' : 'removed from arsenal DOM', { equipmentId: sid });
     scheduleTimeout(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
     }, TIMEOUT_DELAYS.MENU_CLOSE);
   });
   moveDepotMenuItemToBottom(menuElem, item);
-  depotDebug('injectEquipmentDepotMenuItems: row added', { equipmentId, inDepot, label });
   return true;
 }
 
@@ -3871,14 +3794,6 @@ function injectFavoriteButton(menuElem) {
       : uniqueIdFromVisual
         ? 'visual'
         : 'none';
-  depotDebug('injectFavoriteButton: resolved uniqueId', {
-    creatureName: menuCreatureName || creatureData?.creatureName || null,
-    uniqueId,
-    source: resolvedSource,
-    fromReact: uniqueIdFromReact,
-    fromMenu: uniqueIdFromMenu,
-    fromVisual: uniqueIdFromVisual
-  });
   const currentSymbol = uniqueId ? favoritesState.creatures.get(uniqueId) : null;
 
   const favoriteMainItem = createFavoriteMainMenuItem();
@@ -4520,7 +4435,6 @@ function depotDebugLogMonsterGridCreatureIdsFromDom(reason) {
 
   const grid = getMonsterGridFlexContainer();
   if (!grid) {
-    depotDebug('bestiary DOM creature ids', { reason, uniqueIds: [], gameIds: [], slotCount: 0, note: 'no monster grid' });
     return;
   }
 
@@ -4589,20 +4503,6 @@ function depotDebugLogMonsterGridCreatureIdsFromDom(reason) {
 
   const attrMismatchCount = bySlot.filter((r) => r && r.attrMatchesResolved === false).length;
 
-  depotDebug('bestiary DOM creature ids', {
-    reason,
-    note:
-      'bySlot[] order = DOM under flex grid (includes hidden depot slots). Compare portraitFile to img src. resolvedUniqueId uses data-depot-creature-id when present, else heuristic (same as layout).',
-    slotCount: slotElements.length,
-    mappedCount: uniqueIds.length,
-    unmapped,
-    attrMismatchCount,
-    visibleSlotCount: visibleResolvedUniqueIds.length,
-    visibleOnly: { uniqueIds: visibleResolvedUniqueIds, gameIds: visibleGameIds },
-    uniqueIds,
-    gameIds,
-    bySlot
-  });
 }
 
 // =======================
@@ -4722,11 +4622,6 @@ function tabReapplyDelayedCreatureAndEquipmentPass(delayMs) {
   attachArsenalObservation();
   loadDepotCreatureIds();
   loadDepotEquipmentIds();
-  depotDebug('handleTabSwitchReapply: delayed pass', {
-    delay: delayMs,
-    depotCreatureIds: depotCreatureState.ids.length,
-    depotEquipmentIds: depotEquipmentState.ids.length
-  });
   assignEquipmentIdsToArsenalButtons();
   logArsenalDiagnosisSnapshot(`tab-reapply-delay-${delayMs}-before-remove`);
   applyEquipmentDepotLayout();
@@ -4736,14 +4631,9 @@ function tabReapplyDelayedCreatureAndEquipmentPass(delayMs) {
 function handleTabSwitchReapply() {
   if (isDepotWorkSuspended()) return;
   // Keep depot/favorites in sync with persisted storage after tab-driven rerenders.
-  depotDebug('handleTabSwitchReapply: start');
   attachArsenalObservation();
   loadDepotCreatureIds();
   loadDepotEquipmentIds();
-  depotDebug('handleTabSwitchReapply: loaded storage', {
-    depotCreatureIds: depotCreatureState.ids.length,
-    depotEquipmentIds: depotEquipmentState.ids.length
-  });
   assignEquipmentIdsToArsenalButtons();
   logArsenalDiagnosisSnapshot('tab-reapply-immediate-before-remove');
   applyEquipmentDepotLayout();
@@ -4758,7 +4648,6 @@ function scheduleTabSwitchReapply(trigger, tabInfo = null) {
   if (isDepotWorkSuspended()) return;
   const now = Date.now();
   if (now - lastTabReapplyScheduleAt < 140) {
-    depotDebug('tab reapply: deduped trigger', { trigger, tabInfo });
     return;
   }
   lastTabReapplyScheduleAt = now;
@@ -4789,10 +4678,6 @@ function startTabButtonObserver() {
         mutation.target.getAttribute('aria-selected') === 'true' &&
         !isTabInsideDialog(mutation.target)
       ) {
-        depotDebug('tab observer: tab selected', {
-          tabId: mutation.target?.id || null,
-          tabLabel: (mutation.target?.textContent || '').trim()
-        });
         scheduleTabSwitchReapply('observer', {
           tabId: mutation.target?.id || null,
           tabLabel: (mutation.target?.textContent || '').trim()
@@ -4813,10 +4698,6 @@ function startTabButtonObserver() {
   depotTabClickListener = (event) => {
     const tab = event.target?.closest?.('[role="tab"]');
     if (!tab || isTabInsideDialog(tab)) return;
-    depotDebug('tab click listener: tab clicked', {
-      tabId: tab.id || null,
-      tabLabel: (tab.textContent || '').trim()
-    });
     scheduleTabSwitchReapply('click', {
       tabId: tab.id || null,
       tabLabel: (tab.textContent || '').trim()

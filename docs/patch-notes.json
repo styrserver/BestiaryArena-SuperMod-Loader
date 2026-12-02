@@ -4,6 +4,51 @@
   },
   "notes": [
     {
+      "version": "5.6.2",
+      "changes": [
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "Codex rows show exclusive cards separately, like shiny: 221/221 (+15)."
+        },
+        {
+          "mod": "Depot Manager",
+          "type": "fixed",
+          "text": "Resetting the depot now also clears depot items. Less lag during battles."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Fewer game stutters after each battle on long hunts."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "added",
+          "text": "Hotkey to open the Codex (default: 1)."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "Settings menu now looks like the game's own sidebar, with click sounds, and a search bar finds any setting.Creatures tab: color pickers sit under their toggles, and changes no longer apply twice. Mod Coordination shows Idle instead of Disabled for loaded mods that are switched off. Confirmations and warnings, like turning off Hunt Analyzer persistence, now appear inside the settings window instead of browser pop-ups; VIP List chat toggle explains what it shares; resetting quests and the depot asks in the settings window."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Wiki and Discord links return when player count is off; background reset asks first; upload, depot reset and refresh-minutes problems now show; hotkey moved notices use translated setup names; deleting uploaded runs asks first and shows errors if it fails; Mod Coordination resets work after a reload and keep their last valid value; Backup buttons work when Run Tracker is off, and exports skip saved passwords and unchecked run data."
+        },
+        {
+          "mod": "Quests",
+          "type": "fixed",
+          "text": "Reset All Quests is no longer available after Quests is disabled."
+        },
+        {
+          "mod": "VIP List",
+          "type": "fixed",
+          "text": "Guild chat tab no longer shows twice; turning chat on while VIP List is disabled no longer restarts chat."
+        }
+      ]
+    },
+    {
       "version": "5.6.1",
       "changes": [
         {

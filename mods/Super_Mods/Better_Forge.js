@@ -4738,7 +4738,6 @@
          }
          hideSelectedEquipmentFromArsenal();
          reapplyHighlighting();
-         console.log(`[Better Forge] Arsenal render: in place, ${wantedItems.length}/${full.length} visible, ${Math.round(performance.now() - startedAt)}ms`);
          return;
        }
 
@@ -4879,7 +4878,6 @@
          resetForgeConfirmationModeIfActive();
 
                  // Clear equipment highlights when switching to disenchant tab (but preserve search)
-        console.log('[Better Forge] 🔄 Switching to disenchant tab - calling clearAutoUpgradeVisualSelection');
         clearAutoUpgradeVisualSelection();
         highlightEquipmentForForging(null, null, null);
          

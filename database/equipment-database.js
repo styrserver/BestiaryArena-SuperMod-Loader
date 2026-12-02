@@ -1,4 +1,3 @@
-console.log('[equipment-database.js] Loading equipment database...');
 
 /**
  * Wiki / infobox: comma-separated boosted map names per equipment (string).
@@ -440,18 +439,7 @@ waitForGameState(() => {
     globalWindow.equipmentDatabase.getEquipmentTierColorLabel = getEquipmentTierColorLabel;
     globalWindow.equipmentDatabase.mountEquipmentEffectComponent = mountEquipmentEffectComponent;
 
-    console.log(`[equipment-database.js] Loaded ${equipmentDatabase.ALL_EQUIPMENT.length} equipment items dynamically (cached for all mods)`);
-    console.log('[equipment-database.js] ALL_EQUIPMENT length:', equipmentDatabase.ALL_EQUIPMENT?.length);
-    // Catalog items have no fixed AD/AP/HP/… — that lives on owned equips (player.context.equips[].stat)
-    const byStatCounts = Object.keys(equipmentDatabase.EQUIPMENT_BY_STAT).map(stat => `${stat}: ${equipmentDatabase.EQUIPMENT_BY_STAT[stat].length}`).join(', ');
-    const catalogStatTotal = Object.values(equipmentDatabase.EQUIPMENT_BY_STAT).reduce((n, arr) => n + arr.length, 0);
-    if (catalogStatTotal === 0) {
-      console.log('[equipment-database.js] Equipment by stat: none on catalog (expected — stat is per owned instance)');
-    } else {
-      console.log('[equipment-database.js] Equipment by stat:', byStatCounts);
-    }
-    console.log('[equipment-database.js] Equipment by slot:', Object.entries(equipmentDatabase.EQUIPMENT_BY_SLOT).map(([slot, names]) => `${slot}: ${names.length}`).join(', '));
-    console.log('[equipment-database.js] HARDCODED_BOOSTED_MAP entries:', Object.keys(equipmentDatabase.HARDCODED_BOOSTED_MAP || {}).length);
+    console.log(`[equipment-database] ${equipmentDatabase.ALL_EQUIPMENT.length} items`);
   }
   if (typeof module !== 'undefined') {
     module.exports = equipmentDatabase;

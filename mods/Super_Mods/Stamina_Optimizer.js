@@ -24,7 +24,6 @@ if (window.__staminaOptimizerLoaded) {
 }
 
 window.__staminaOptimizerLoaded = true;
-console.log('[Stamina Optimizer] Initializing...');
 
 // ============================================================================
 // 1. CONSTANTS

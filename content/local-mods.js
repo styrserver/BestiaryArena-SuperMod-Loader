@@ -13,7 +13,6 @@ if (typeof window !== 'undefined' && typeof window.BESTIARY_DEBUG === 'undefined
     || (localStorage.getItem('bestiary-debug') === 'true' && !localStorage.getItem('ba-log-level'));
 }
 
-console.log('[Local Mods] Loader initializing');
 
 // Console verbosity and uncaught-error capture are handled globally by
 // content/ba-logger.js (injected into this MAIN world before this file).
@@ -247,14 +246,12 @@ function waitForLoadReady(maxWaitMs = GAME_STATE_MAX_WAIT_MS) {
 
       if (gameReady && gameStateSeenAt === null) {
         gameStateSeenAt = Date.now();
-        console.log('[Local Mods] Game state became ready, waiting for page settle...');
       }
 
       const settleMs = gameStateSeenAt ? Date.now() - gameStateSeenAt : 0;
       const settled = gameReady && docReady && gameStateSeenAt !== null && settleMs >= requiredSettleMs;
 
       if (settled) {
-        console.log(`[Local Mods] Page load ready after ${elapsed}ms (game state + document complete + ${requiredSettleMs}ms settle)`);
         resolve(true);
         return;
       }
@@ -283,7 +280,6 @@ function waitForLoadReady(maxWaitMs = GAME_STATE_MAX_WAIT_MS) {
       setTimeout(tick, GAME_STATE_POLL_INTERVAL_MS);
     };
 
-    console.log('[Local Mods] Waiting for page ready (game state + document complete + settle)...');
     setTimeout(tick, GAME_STATE_POLL_INTERVAL_MS);
   });
 }
@@ -361,21 +357,18 @@ function triggerModExecution(mods, source) {
   }
   if (isBatchExecuting) {
     console.log(`[Local Mods] Skipping execution from ${source} — batch already in progress`);
-    return;
   }
 
   const toRun = mods.filter(mod => mod.enabled && !executedMods[mod.name]);
   if (toRun.length === 0) {
     markExecutionTriggered();
     console.log(`[Local Mods] Skipping execution from ${source} — nothing left to run`);
-    setTimeout(() => sendCompletionSignal([]), 500);
     return;
   }
 
   whenModApiReady(() => {
     if (isBatchExecuting) {
       console.log(`[Local Mods] Skipping execution from ${source} — batch started while waiting for API`);
-      return;
     }
     const pending = toRun.filter(mod => !executedMods[mod.name]);
     if (pending.length === 0) {
@@ -605,7 +598,6 @@ const MANUAL_MODS_KEY = 'manualMods';
 // Helper function to get user-generated scripts from localStorage
 async function getManualMods() {
   return new Promise(resolve => {
-    console.log('getManualMods: Requesting manual mods from background script...');
     
     // Use message passing to get manual mods from background script
     const messageId = 'manual_mods_' + Date.now() + '_' + Math.random();
@@ -617,7 +609,6 @@ async function getManualMods() {
         clearTimeout(timeoutId);
         window.removeEventListener('message', responseHandler);
         const mods = event.data.response?.mods || [];
-        console.log(`getManualMods: Received ${mods.length} manual mods from background script:`, mods.map(m => m.name));
         resolve(mods);
       }
     };
@@ -631,13 +622,11 @@ async function getManualMods() {
       if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         chrome.storage.local.get(['manualMods'], result => {
           const mods = result.manualMods || [];
-          console.log(`getManualMods: Fallback - Found ${mods.length} manual mods in direct storage access:`, mods.map(m => m.name));
           resolve(mods);
         });
       } else if (typeof browser !== 'undefined' && browser.storage && browser.storage.local) {
         browser.storage.local.get(['manualMods'], result => {
           const mods = result.manualMods || [];
-          console.log(`getManualMods: Fallback - Found ${mods.length} manual mods in direct storage access:`, mods.map(m => m.name));
           resolve(mods);
         });
       } else {
@@ -674,7 +663,6 @@ async function initLocalMods() {
   isInitializing = true;
   initializationPromise = (async () => {
     try {
-      console.log('Initializing local mods...');
       if (!modBaseUrl) {
         console.warn('Mod base URL not set, waiting for extension communication');
         return;
@@ -759,7 +747,6 @@ async function initLocalMods() {
       if (validMods.length === 0) {
         console.warn('No valid local mods found!');
       } else {
-        console.log(`[Local Mods] Found ${validMods.length} mods (${validMods.filter(m => m.type === 'file').length} file, ${validMods.filter(m => m.type === 'manual').length} manual; ${validMods.filter(m => m.enabled).length} enabled by page defaults/saved state)`);
       }
       
       window.localMods = validMods.map(mod => ({
@@ -805,7 +792,6 @@ async function initLocalMods() {
       }, '*');
       
       // Prefer background-driven execution (preserves stored enable/disable states)
-      console.log('[Local Mods] Init complete — waiting for background registerLocalMods before execution');
       scheduleInitExecutionFallback();
       
       return window.localMods;
@@ -1243,7 +1229,6 @@ async function executeModsInOrder(mods, forceExecution = false) {
   }
   
   isBatchExecuting = true;
-  console.log(`[Local Mods] Executing ${mods.length} mods in order...`);
 
   window.postMessage({
     from: 'LOCAL_MODS_LOADER',
@@ -1262,13 +1247,10 @@ async function executeModsInOrder(mods, forceExecution = false) {
       if (hasReactHydrationError() && useStrictLoaderCompletion()) {
         console.warn('[Local Mods] Skipping game-dependent mods — React hydration error already detected');
       } else {
-        console.log(`[Local Mods] Waiting for page ready before ${gameMods.length} game-dependent mod(s)...`);
         const maxWait = prefersRelaxedLoader() ? 5000 : GAME_STATE_MAX_WAIT_MS;
         const ready = await waitForLoadReady(maxWait);
         if (!ready) {
           console.warn('[Local Mods] Page not ready after max wait — executing game mods anyway (Welcome may refresh)');
-        } else {
-          console.log('[Local Mods] Page ready — executing game-dependent mods');
         }
         if (!hasReactHydrationError() || !useStrictLoaderCompletion()) {
           await runModBatch(gameMods, forceExecution, results);
@@ -1557,11 +1539,11 @@ window.addEventListener('message', function(event) {
         
         // Execute all enabled mods from stored states in correct order
         const enabledMods = window.localMods.filter(mod => mod.enabled);
-        console.log(`[Local Mods] registerLocalMods: ${enabledMods.length}/${window.localMods.length} enabled`);
         if (enabledMods.length > 0 && !isBatchExecuting) {
+          console.log(`[Local Mods] ${enabledMods.length}/${window.localMods.length} enabled`);
           triggerModExecution(enabledMods, 'background-registerLocalMods');
         } else if (isBatchExecuting) {
-          console.log('[Local Mods] Skipping execution — batch already in progress');
+          // duplicate registration while a batch runs: expected, silent
         } else {
           console.log('[Local Mods] No enabled mods found in stored states');
           setTimeout(() => sendCompletionSignal([]), 500);
@@ -1628,5 +1610,4 @@ window.addEventListener('message', function(event) {
   }
 });
 
-console.log('[Local Mods] Loader setup complete — waiting for mod base URL');
 

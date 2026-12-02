@@ -188,7 +188,6 @@ const BETTER_SETUPS_WARNING_TOAST_DURATION = 10000;
 function waitForGameAndActivate() {
   // Check if the game state is available and the game is fully loaded
   if (typeof globalThis !== 'undefined' && globalThis.state && globalThis.state.player) {
-    console.log('[Better Setups] Game state detected, starting immediate initialization...');
     
     // Start the MutationObserver immediately for faster detection
     startSetupInterfaceObserver();
@@ -220,7 +219,6 @@ function waitForGameAndActivate() {
       
       tryInjection();
     } else {
-      console.log('[Better Setups] Setup interface found immediately!');
     }
   } else {
     console.log('[Better Setups] Game state not ready, waiting...');
@@ -241,11 +239,9 @@ if (!window.__betterSetupsShortcutsHoverListenerAdded) {
   window.addEventListener('betterUISetupShortcutsAndHoverChanged', onShortcutsHoverChanged);
 }
 
-console.log('[Better Setups] Starting early initialization attempts...');
 
 // Try immediate initialization first
 if (processSetupInterface()) {
-  console.log('[Better Setups] Setup interface found immediately on startup!');
   // Start observer for future changes
   startSetupInterfaceObserver();
 } else {
@@ -285,7 +281,6 @@ waitForGameAndActivate();
 
 // Main mod functionality
 function activateSetups() {
-  console.log('[Better Setups] activateSetups() called');
   
   try {
     // Check if stored setups are already enabled
@@ -293,17 +288,12 @@ function activateSetups() {
     const existingLabels = window.localStorage.getItem(STORAGE_KEYS.SETUP_LABELS);
     const defaultLabels = getDefaultLabels();
     
-    console.log('[Better Setups] Checking stored-setups flag:', storedSetupsEnabled);
-    console.log('[Better Setups] Checking existing labels:', existingLabels);
-    console.log('[Better Setups] Default labels to set:', defaultLabels);
     
     const labelsToSet = defaultLabels;
     
     if (storedSetupsEnabled === 'true' && existingLabels) {
       try {
         const parsedLabels = JSON.parse(existingLabels);
-        console.log('[Better Setups] Found existing labels:', parsedLabels);
-        console.log('[Better Setups] Stored setups already enabled, exiting silently');
         return; // Exit silently if already enabled
       } catch (parseError) {
         console.warn('[Better Setups] Failed to parse existing labels, proceeding with setup:', parseError);
@@ -540,7 +530,6 @@ function injectEditButton(setupButton) {
       parent.appendChild(editButton);
     }
     
-    console.log(`[Better Setups] Injected edit button for: ${buttonText}`);
     return true;
   }
   return false;
@@ -557,7 +546,6 @@ function injectEditLabelsButton(setupContainer) {
   }
   if (existingUtilityContainer) {
     existingUtilityContainer.remove();
-    console.log('[Better Setups] Removed existing utility buttons for reordering');
   }
   
   const loadSetupButton = createSetupButton(t('mods.betterSetups.loadSetup'), 'edit', () => {
@@ -580,7 +568,6 @@ function injectEditLabelsButton(setupContainer) {
   
   setupContainer.appendChild(utilityContainer);
   
-  console.log('[Better Setups] Injected Load Setup and Settings buttons at the end');
   return true;
 }
 
@@ -654,8 +641,6 @@ function processSetupInterface() {
 
   ensureSetupPreviewDelegation();
   
-  console.log('[Better Setups] Processing setup interface...');
-  
   // First, add confirmation handlers to all existing trash buttons
   const allTrashButtons = setupContainer.querySelectorAll(`button ${TRASH_ICON}`);
   allTrashButtons.forEach(trashIcon => {
@@ -684,21 +669,17 @@ function processSetupInterface() {
   injectEditLabelsButton(setupContainer);
   
   if (injectedCount > 0) {
-    console.log(`[Better Setups] Successfully injected ${injectedCount} edit buttons`);
   }
   
-  console.log('[Better Setups] Utility buttons positioned at the end');
   return true;
 }
 
 // Function to start MutationObserver for automatic button injection
 function startSetupInterfaceObserver() {
   if (setupInterfaceObserver) {
-    console.log('[Better Setups] Observer already running');
     return;
   }
   
-  console.log('[Better Setups] Starting MutationObserver for setup interface...');
   
   setupInterfaceObserver = new MutationObserver((mutations) => {
     let shouldProcess = false;
@@ -769,7 +750,6 @@ function startSetupInterfaceObserver() {
     });
     
     if (shouldProcess) {
-      console.log('[Better Setups] Setup interface change detected, processing immediately...');
       // Process immediately for faster response, with fallback
       processSetupInterface();
       
@@ -788,7 +768,6 @@ function startSetupInterfaceObserver() {
     attributes: false // We don't need to watch attribute changes
   });
   
-  console.log('[Better Setups] MutationObserver started successfully');
 }
 
 // Function to stop the MutationObserver

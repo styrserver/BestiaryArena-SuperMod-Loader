@@ -373,7 +373,6 @@
       const stored = localStorage.getItem(key);
       if (stored !== null) {
         const value = JSON.parse(stored);
-        console.log(`[Better Exaltation Chest] Loaded setting ${key}:`, value);
         return value;
       }
     } catch (error) {
@@ -3920,11 +3919,9 @@
   }
   
   function initializeBetterExaltationChest() {
-    console.log('initializeBetterExaltationChest called, config.enabled:', config.enabled);
     if (!config.enabled) return;
     
     // Set up observer for dynamic content - only process when modals appear
-    console.log('Initializing observer');
     initializeObserver();
     
     // Cleanup on page unload

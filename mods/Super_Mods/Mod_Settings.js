@@ -3,7 +3,6 @@
 // =======================
 'use strict';
 
-console.log('[Mod Settings] initializing...');
 
 // Default configuration
 const defaultConfig = {
@@ -79,6 +78,7 @@ const defaultConfig = {
   hotkeyOpenTrophyRoom: 't',
   hotkeyOpenDaycare: 'd',
   hotkeyOpenBestiary: 'b',
+  hotkeyOpenCodex: '1', // every letter already has a default, so Codex uses a digit
   hotkeyOpenDrMephistopheles: 'e',
   hotkeyOpenForge: 'f',
   hotkeyOpenHygenie: 'h',
@@ -134,7 +134,6 @@ try {
   if (savedConfig) {
     rawSavedConfig = JSON.parse(savedConfig) || {};
     config = Object.assign({}, defaultConfig, rawSavedConfig);
-    console.log('[Mod Settings] Config loaded from localStorage:', redactedConfigForLog(config));
   } else {
     config = Object.assign({}, defaultConfig);
     console.log('[Mod Settings] No saved config, using defaults:', config);
@@ -474,11 +473,108 @@ const MODAL_CONFIG = {
   width: 650,
   maxWidth: 650,
   height: 550,
-  leftColumnWidth: 140,
-  rightColumnWidth: 450,
+  leftColumnWidth: 150,
+  rightColumnWidth: 440,
   viewportPadding: 16,
   minWidth: 280,
   minHeight: 280
+};
+
+// Settings search index. Per tab: entries of [label key, ...extra keys that are also searched].
+// The first key is the text shown in the result and located in the tab when clicked.
+// Admin-only rows are left out on purpose. tools/check-mod-lists.mjs checks every key exists.
+const SB = 'mods.betterUI.';
+const SETTINGS_SEARCH_INDEX = {
+  ui: [
+    [SB + 'interfaceSectionModBar', SB + 'modButtonDisplay'],
+    [SB + 'inventoryBorderStyle'],
+    [SB + 'inventoryItemsPerColumn'],
+    [SB + 'interfaceSectionNavigation'],
+    [SB + 'interfaceSectionSetup'],
+    [SB + 'hideStopAfterDefeat', SB + 'interfaceSectionAutoplaySession'],
+    [SB + 'hidePowerSavingMode', SB + 'hidePowerSavingModeWarning'],
+    [SB + 'interfaceSectionPageLayout'],
+    [SB + 'customBackgroundTitle', SB + 'customBackgroundPresetsLabel', SB + 'customBackgroundUploadLabel', SB + 'customBackgroundFitLabel', SB + 'customBackgroundResetButton'],
+    [SB + 'outfiterLabel', SB + 'outfiterDescription']
+  ],
+  creatures: [
+    [SB + 'enableMaxCreatures'],
+    [SB + 'enableSealed'],
+    [SB + 'enableShinies'],
+    [SB + 'shinyEnemies', SB + 'shinyEnemiesWarning'],
+    [SB + 'useOldOutfits', SB + 'useOldOutfitsWarning'],
+    [SB + 'autoHideNonShinyNonAwakenedMonsters', SB + 'autoHideNonShinyNonAwakenedMonstersWarning'],
+    [SB + 'showAdvancedStatsOnHover'],
+    [SB + 'showAbilityOnHover']
+  ],
+  'depot-manager': [
+    [SB + 'enableFavorites'],
+    ['mods.depot.defaultFavoriteSymbol'],
+    [SB + 'resetDepotManager']
+  ],
+  hotkeys: [
+    [SB + 'enableHotkeys'],
+    [SB + 'hotkeysSectionGeneral'],
+    [SB + 'sectionBattle'],
+    [SB + 'hotkeysSectionMods'],
+    [SB + 'hotkeysSectionSetups'],
+    [SB + 'hotkeySetupSource']
+  ],
+  gameplay: [
+    [SB + 'persistPowerSavingMode', SB + 'persistPowerSavingModeWarning'],
+    [SB + 'useApiForStaminaRefill', SB + 'useApiForStaminaRefillWarning'],
+    [SB + 'autoRefreshTitle', SB + 'autoRefreshEvery', SB + 'autoplayRefreshWarning'],
+    [SB + 'lagRefreshLabel', SB + 'lagRefreshWarning'],
+    [SB + 'persistAutomatorAutoRefill', SB + 'persistAutomatorAutoRefillWarning'],
+    [SB + 'disableAutoReload', SB + 'disableAutoReloadWarning'],
+    [SB + 'muteAllGameSoundsLabel', SB + 'muteAllGameSoundsTooltip'],
+    [SB + 'disableRunTracker', SB + 'disableRunTrackerWarning'],
+    [SB + 'alwaysNavigateMaxFloor', SB + 'alwaysNavigateMaxFloorWarning'],
+    [SB + 'enableEasterEggs', SB + 'enableEasterEggsWarning'],
+    ['mods.turbo.configTitle', 'mods.turbo.speedFactor']
+  ],
+  advanced: [
+    [SB + 'showPerfOverlay'],
+    [SB + 'firebaseBestRunsUploadTitle', SB + 'firebaseBestRunsUploadLabel', SB + 'firebaseBestRunsUploadTooltip', SB + 'firebaseRunsPasswordLabel', SB + 'firebaseUploadRegionsLabel'],
+    [SB + 'firebaseAutoUploadRunsLabel']
+  ],
+  'hunt-analyzer': [
+    [SB + 'huntPersistLabel', SB + 'huntPersistTooltip'],
+    [SB + 'huntIncludeCreatureSellLabel', SB + 'huntIncludeCreatureSellTooltip'],
+    [SB + 'huntIncludeDragonPlantCollectLabel', SB + 'huntIncludeDragonPlantCollectTooltip'],
+    [SB + 'huntIncludeDisenchantedEquipmentsLabel', SB + 'huntIncludeDisenchantedEquipmentsTooltip'],
+    [SB + 'huntShowRatesLabel', SB + 'huntShowRatesTooltip'],
+    [SB + 'huntSortLabel'],
+    [SB + 'huntThemeLabel'],
+    [SB + 'huntVisibilityTitle', SB + 'huntVisibilityDesc']
+  ],
+  'vip-list': [
+    [SB + 'vipListInterface'],
+    [SB + 'enableVipListChat', SB + 'vipListChatPrivacyNote'],
+    [SB + 'vipListMessageFilter']
+  ],
+  'ot-mods': [
+    [SB + 'disableQuestHelpers', SB + 'disableQuestHelpersWarning'],
+    [SB + 'resetAllQuests', SB + 'resetAllQuestsWarning']
+  ],
+  'mod-coordination': [
+    [SB + 'modCoordinationDescription', SB + 'modCoordinationWarning']
+  ],
+  toasts: [
+    [SB + 'toastsDescription']
+  ],
+  backup: [
+    [SB + 'backupExportOptions', SB + 'backupIncludeRunData', SB + 'backupIncludeHuntData'],
+    [SB + 'backupExportButton'],
+    [SB + 'backupImportButton'],
+    [SB + 'resetAllSettings']
+  ]
+};
+
+// Labels that continue after a number input ("Refresh when laggy, for [5] minutes"): the result adds the tail
+const SETTINGS_SEARCH_TAIL = {
+  [SB + 'lagRefreshLabel']: SB + 'autoplayRefreshMinutesText',
+  [SB + 'autoRefreshEvery']: SB + 'autoplayRefreshMinutesText'
 };
 
 function getModSettingsModalDimensions() {
@@ -617,12 +713,127 @@ function clearModSettingsModalLayoutCleanup() {
 }
 
 function clearModSettingsModalWatchers() {
+  dismissSettingsInlinePrompt();
   for (const cleanup of modSettingsModalWatchCleanups) {
     try {
       cleanup();
     } catch (_) { /* ignore */ }
   }
   modSettingsModalWatchCleanups = [];
+}
+
+// In-modal confirmation / text prompt. Replaces native confirm()/prompt()/alert(): the panel appears
+// under the control that asked, and goes away when answered, on tab switch, or when the modal closes.
+let settingsInlinePrompt = null;
+const SETTINGS_PROMPT_TONES = {
+  danger: 'background: #8b1e1e; border: 1px solid #c0392b; color: #fff;',
+  primary: 'background: #2d5a8a; border: 1px solid #4a9eff; color: #fff;',
+  neutral: 'background: #333; border: 1px solid #555; color: #ccc;'
+};
+
+function dismissSettingsInlinePrompt() {
+  const active = settingsInlinePrompt;
+  if (!active) return;
+  settingsInlinePrompt = null;
+  active.panel.remove();
+  active.resolve({ choice: null, text: '' });
+}
+
+/**
+ * Show a panel under `anchor` and resolve `{ choice, text }` (choice is null on cancel or dismissal).
+ * options: { html | text, buttons: [{ value, label, tone, needsInput }], input: { placeholder, match } }
+ * `html` is inserted as markup, so callers must escape any data in it. A `needsInput` button stays
+ * disabled until the field is non-empty (and equals `input.match` when given).
+ */
+function askInSettingsModal(anchor, options) {
+  dismissSettingsInlinePrompt();
+  const host = anchor?.closest?.('div') || anchor?.parentElement;
+  if (!host) return Promise.resolve({ choice: null, text: '' });
+
+  const panel = document.createElement('div');
+  panel.setAttribute('role', 'alertdialog');
+  panel.style.cssText = 'width: 100%; box-sizing: border-box; margin: 8px 0; padding: 12px; border-radius: 8px; background: rgba(255,0,0,0.1); border: 1px solid rgba(255,0,0,0.3);';
+
+  const message = document.createElement('div');
+  message.style.cssText = 'color: #e78284; font-size: 14px; white-space: pre-line; margin-bottom: 10px;';
+  if (options.html) message.innerHTML = options.html;
+  else message.textContent = options.text || '';
+  panel.appendChild(message);
+
+  let input = null;
+  if (options.input) {
+    input = document.createElement('input');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.placeholder = options.input.placeholder || '';
+    input.style.cssText = 'display: block; width: 100%; box-sizing: border-box; margin-bottom: 10px; background: #222; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 6px 8px; pointer-events: auto;';
+    panel.appendChild(input);
+  }
+
+  const row = document.createElement('div');
+  row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 8px;';
+  panel.appendChild(row);
+
+  return new Promise((resolve) => {
+    const settle = (choice) => {
+      if (settingsInlinePrompt?.panel === panel) settingsInlinePrompt = null;
+      const text = input ? input.value : '';
+      panel.remove();
+      resolve({ choice, text });
+    };
+    const makeButton = (label, tone) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.style.cssText = `${SETTINGS_PROMPT_TONES[tone] || SETTINGS_PROMPT_TONES.neutral} border-radius: 4px; padding: 5px 12px; cursor: pointer; pointer-events: auto;`;
+      row.appendChild(button);
+      return button;
+    };
+    const gated = [];
+    for (const def of options.buttons || []) {
+      const button = makeButton(def.label, def.tone || 'primary');
+      button.addEventListener('click', () => settle(def.value));
+      if (def.needsInput && input) gated.push(button);
+    }
+    const cancelButton = makeButton(options.cancelLabel || t('common.cancel'), 'neutral');
+    cancelButton.addEventListener('click', () => settle(null));
+
+    const refresh = () => {
+      if (!input) return;
+      const typed = input.value;
+      const ok = typed.trim() !== '' && (!options.input.match || typed === options.input.match);
+      for (const button of gated) {
+        button.disabled = !ok;
+        button.style.opacity = ok ? '1' : '0.5';
+        button.style.cursor = ok ? 'pointer' : 'not-allowed';
+      }
+    };
+    if (input) {
+      input.addEventListener('input', refresh);
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') settle(null);
+        else if (e.key === 'Enter') gated.find((b) => !b.disabled)?.click();
+      });
+      refresh();
+    }
+
+    settingsInlinePrompt = { panel, resolve };
+    host.insertAdjacentElement('afterend', panel);
+    (input || cancelButton).focus();
+    panel.scrollIntoView?.({ block: 'nearest' });
+  });
+}
+
+/** Yes/no version of askInSettingsModal. Resolves true only when the confirm button is pressed. */
+async function confirmInSettingsModal(anchor, { html, text, confirmLabel, tone = 'danger', input } = {}) {
+  const { choice } = await askInSettingsModal(anchor, {
+    html,
+    text,
+    input,
+    buttons: [{ value: true, label: confirmLabel, tone, needsInput: !!input }]
+  });
+  return choice === true;
 }
 
 function clearModSettingsModalCoordinationSubs() {
@@ -1411,6 +1622,20 @@ function openBestiaryFromHotkey() {
   );
 }
 
+/** Codex tab inside Inventory: codex icon (img[src*="/icons/codex.png"] or alt "codex"). */
+function findCodexInventoryTabButton() {
+  return findInventorySubtabButton('img[src*="/icons/codex.png"], img[alt="codex"]', [
+    'img[alt="codex"]'
+  ]);
+}
+
+function openCodexFromHotkey() {
+  openInventorySubtabFromHotkey(
+    findCodexInventoryTabButton,
+    '[Mod Settings] Codex hotkey: Codex tab button not found after opening inventory'
+  );
+}
+
 /** Forge tab inside Inventory: forge-mini icon (img[src*="forge-mini"] or alt "the forge"). */
 function findForgeInventoryTabButton() {
   return findInventorySubtabButton('img[src*="forge-mini"], img[alt="the forge"]', [
@@ -2071,6 +2296,8 @@ function updateModSettingsMenuVisibility() {
     const requiresMod = menuItem.dataset.requiresMod === 'true';
     const available = !requiresMod || modAvailabilityByCategory[categoryId] === true;
     menuItem.hidden = !available;
+    // the native `flex` class outranks the [hidden] attribute, so hide explicitly
+    menuItem.style.display = available ? '' : 'none';
     if (!available && categoryId === selectedCategory) {
       needsReselect = true;
     }
@@ -2447,6 +2674,14 @@ const NAV_HOTKEY_ENTRIES = [
     labelKey: 'mods.betterUI.hotkeyLabelBestiary',
     initialDisplay: 'B',
     open: openBestiaryFromHotkey
+  },
+  {
+    configKey: 'hotkeyOpenCodex',
+    captureId: 'hotkey-open-codex-capture-btn',
+    resetId: 'hotkey-open-codex-reset-btn',
+    labelKey: 'mods.betterUI.hotkeyLabelCodex',
+    initialDisplay: '1',
+    open: openCodexFromHotkey
   },
   {
     configKey: 'hotkeyOpenDaycare',
@@ -3068,7 +3303,7 @@ function getHotkeyRowLabelText(configKey) {
   const labelKey = row?.labelKey || HOTKEY_ROW_LABEL_KEYS[configKey];
   if (labelKey) return t(labelKey);
   const slot = /^hotkeySetupSlot(\d+)$/.exec(configKey);
-  return slot ? `Setup ${slot[1]}` : configKey;
+  return slot ? t('mods.betterUI.hotkeySetupLabel').replace('{n}', slot[1]) : configKey;
 }
 
 /** Toast telling the player which hotkey rows lost their key to a new binding. */
@@ -3219,17 +3454,13 @@ function updateCyclopediaHotkeyAvailability() {
 
 function updateBetterTeleporterHotkeyAvailability() {
   const row = document.getElementById('hotkey-open-better-teleporter-row');
-  const nameEl = document.getElementById('hotkey-open-better-teleporter-name');
-  const label = document.getElementById('hotkey-open-better-teleporter-label');
-  const warning = document.getElementById('hotkey-open-better-teleporter-unavailable-warning');
-  const captureButton = document.getElementById('hotkey-open-better-teleporter-capture-btn');
-  const resetButton = document.getElementById('hotkey-open-better-teleporter-reset-btn');
   if (!row) {
     return;
   }
 
   const betterEnabled = isBetterTeleporterModEnabled();
 
+  const nameEl = document.getElementById('hotkey-open-better-teleporter-name');
   if (nameEl) {
     nameEl.textContent = betterEnabled
       ? t('mods.betterUI.hotkeyLabelBetterTeleporter')
@@ -3237,28 +3468,14 @@ function updateBetterTeleporterHotkeyAvailability() {
   }
 
   // Usable in both modes: Better Teleporter (Mods) or native Gnomish Teleport (General).
-  if (warning) {
-    warning.hidden = true;
-    warning.style.display = 'none';
-  }
-  if (label) {
-    label.style.color = '#ccc';
-    label.title = '';
-  }
-  if (captureButton) {
-    captureButton.disabled = false;
-    captureButton.setAttribute('aria-disabled', 'false');
-    captureButton.title = t('mods.betterUI.hotkeyCaptureTitle');
-    captureButton.style.cursor = '';
-    captureButton.style.opacity = '';
-  }
-  if (resetButton) {
-    resetButton.disabled = false;
-    resetButton.setAttribute('aria-disabled', 'false');
-    resetButton.title = '';
-    resetButton.style.cursor = '';
-    resetButton.style.opacity = '';
-  }
+  updateHotkeyRowAvailability({
+    labelId: 'hotkey-open-better-teleporter-label',
+    warningId: 'hotkey-open-better-teleporter-unavailable-warning',
+    captureId: 'hotkey-open-better-teleporter-capture-btn',
+    resetId: 'hotkey-open-better-teleporter-reset-btn',
+    disabled: false,
+    disabledTitle: ''
+  });
 
   if (betterEnabled) {
     const modsSection = document.getElementById('hotkeys-mods-section');
@@ -3339,7 +3556,9 @@ function bindHotkeyConfigRowInModal(captureButton, resetButton, configKey, defau
     captureButton.textContent = '…';
     applyCaptureLook('capture');
 
+    let captureEnded = false;
     const detachHotkeyCapture = () => {
+      captureEnded = true;
       window.removeEventListener('keydown', onCaptureKeydown, true);
       document.removeEventListener('pointerdown', onCapturePointerDown, true);
       hotkeysState.hotkeyCaptureMode = null;
@@ -3387,6 +3606,8 @@ function bindHotkeyConfigRowInModal(captureButton, resetButton, configKey, defau
     hotkeysState.detachHotkeyCapture = detachHotkeyCapture;
     window.addEventListener('keydown', onCaptureKeydown, true);
     scheduleTimeout(() => {
+      // The capture may already have ended (key pressed right away): do not leave a stale listener behind.
+      if (captureEnded) return;
       document.addEventListener('pointerdown', onCapturePointerDown, true);
     }, 0);
   });
@@ -3534,7 +3755,7 @@ function perfIcon(name) {
   return `<img src="/assets/icons/${name}.png" alt="" class="pixelated" ` +
     `style="display:inline-block;vertical-align:-1px;image-rendering:pixelated;">`;
 }
-const PERF_LINE_CSS = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+const PERF_LINE_CSS = window.BAClip.css; // ellipsis one-liner that keeps the first letter (content/ba-shared.js)
 // Details list columns, shared by the title row and the rows so they always line up.
 const PERF_COL_SCRIPT = 'flex:0 0 50px;text-align:right;';
 const PERF_COL_REQ = 'flex:0 0 34px;text-align:right;';
@@ -5674,7 +5895,6 @@ function calculateStaminaReadyTime(current, max) {
 function shouldThrottleUpdate() {
   const now = Date.now();
   if (now - timerState.lastUpdateTime < THROTTLE_SETTINGS.UPDATE) {
-    console.log('[Mod Settings] Update throttled (less than 10s since last update)');
     return true;
   }
   timerState.lastUpdateTime = now;
@@ -5859,14 +6079,6 @@ const RUNS_REPO_ADMIN_RECHECK_MS = 30 * 1000;
 const RUNS_SITE_MAX_PER_CATEGORY = 3; // runs listed per category in Highscore Improvements
 const RUNS_SITE_BEST_MAX_TRIES = 8; // credited candidates whose boards are checked per automatic pick
 const RUNS_SITE_MAX_LOADS = 24; // board files downloaded per pick or goal while looking for credited runs
-
-// TEMP while testing private runs (admin-only feature): print its debug lines whatever the Log Level is,
-// through the real console. Set to false (or delete) before release.
-const RUNS_SITE_DEBUG = false;
-function runsSiteDebug(...args) {
-  if (!RUNS_SITE_DEBUG) return;
-  (globalThis.BestiaryLogger?.native?.log || console.log).call(globalThis.BestiaryLogger?.native || console, '[Private runs]', ...args);
-}
 
 let runsSiteAdmin = false;
 let runsSiteAdminKnown = false; // Firebase answered; a definite answer is never asked for again
@@ -6210,7 +6422,6 @@ async function runsSiteSuggest(roomCode, yours) {
   if (!map) return null;
   const picked = {};
   const wrs = await runsSiteWorldRecords(roomCode);
-  runsSiteDebug(`suggest ${roomCode}: you=${JSON.stringify(runsSiteMyName())} yours=${JSON.stringify(yours)} worldRecords=${JSON.stringify(wrs)} ownRuns=${map.solutions.filter((s) => s.own).length}`);
   await Promise.all(Object.entries(RUNS_SITE_GOALS).map(async ([goal, rule]) => {
     const candidates = map.solutions
       .map((summary) => runsSiteEntryAt(summary, runsSiteGoalFloor(goal, summary)))
@@ -6229,7 +6440,6 @@ async function runsSiteSuggest(roomCode, yours) {
         .map(({ run }) => run));
     }
     picked[goal] = kept.slice(0, RUNS_SITE_MAX_PER_CATEGORY);
-    runsSiteDebug(`suggest ${roomCode} ${goal}: ${candidates.length} beat yours, shown ${picked[goal].map((r) => r.path).join(', ') || 'none'}`);
   }));
   return picked;
 }
@@ -6249,7 +6459,6 @@ async function runsSitePickFor(roomCode, solutions, goal, rule, floor, wrs) {
     // Would break the world record but the player is not in its credits: skip to the next best run
     // (does not use up a try).
     const mayOffer = runsSiteMayOffer(goal, summary, floor, run.credit, wrs);
-    if (RUNS_SITE_DEBUG) runsSiteDebug(`${roomCode} ${goal} floor ${floor}: ${summary.path} ticks=${summary.minTicks} rank=${summary.rankPoints} credit=${JSON.stringify(run.credit)} -> ${mayOffer ? 'offer' : 'SKIP (beats the world record, not in credits)'}`);
     if (!mayOffer) { uncredited++; continue; }
     tried++;
     const check = runsSiteApplyRun({ roomCode, floor, board: run.board, apply: false });
@@ -6280,7 +6489,6 @@ function runsSiteLogPick(tag, message) {
   if (runsSiteLastLog.get(tag) === message) return;
   runsSiteLastLog.set(tag, message);
   console.log(tag, message);
-  runsSiteDebug(tag, message);
 }
 
 async function runsSiteBestFor(roomCode, goal, currentFloor = 0) {
@@ -6291,7 +6499,6 @@ async function runsSiteBestFor(roomCode, goal, currentFloor = 0) {
   const map = runsSiteMapFor(index, roomCode);
   if (!map) {
     console.log(tag, 'map not in the repository');
-    runsSiteDebug(tag, 'map not in the repository');
     return null;
   }
   const set = map.floorSets.find((s) => currentFloor >= s.from && currentFloor <= s.to) || map.floorSets[0];
@@ -6313,7 +6520,6 @@ async function runsSiteBestFor(roomCode, goal, currentFloor = 0) {
   }
   let last = null;
   const wrs = await runsSiteWorldRecords(roomCode);
-  runsSiteDebug(`${tag} you=${JSON.stringify(runsSiteMyName())} worldRecords=${JSON.stringify(wrs)} ownRuns=${solutions.filter((s) => s.own).length} floors=${floors.join(',')}`);
   for (const floor of floors) {
     const result = await runsSitePickFor(roomCode, solutions, goal, rule, floor, wrs);
     if (!result.none) {
@@ -7164,7 +7370,6 @@ async function runAutoHideNonShinyAndNonAwakenedMonsters(source = 'manual') {
   autoHideMonstersInProgress = true;
   try {
     const result = await hideNonShinyAndNonAwakenedMonsters();
-    console.log('[Mod Settings] Auto-hide finished:', { source, result });
 
     if (result && result.totalToHide > 0) {
       createToast({
@@ -7588,7 +7793,7 @@ function initRunsSiteSettings(content) {
 
   runsSiteApi.isAdmin().then((allowed) => {
     section.style.display = allowed ? 'block' : 'none';
-  });
+  }).catch(() => {});
 
   toggle.checked = !!config.runsSiteEnabled;
   repoInput.value = config.runsSiteRepo || '';
@@ -9022,52 +9227,7 @@ async function exportConfiguration(modal) {
       }, '*');
     });
     
-    // Get all storage data in one batch operation
-    const storageData = await new Promise(resolve => {
-      if (window.browserAPI && window.browserAPI.storage && window.browserAPI.storage.local) {
-        window.browserAPI.storage.local.get([
-          'manualMods',
-          'localModsConfig', 
-          'locale',
-          'ba_local_runs'
-        ], result => {
-          resolve(result || {});
-        });
-      } else {
-        resolve({});
-      }
-    });
-    
-    // Extract individual values from batch result
-    const manualModsData = storageData.manualMods || [];
-    const localModsConfigData = storageData.localModsConfig || {};
-    const localeData = storageData.locale || 'en-US';
-     
-    // Get run data if checkbox is checked
-    let runData = null;
-    const runDataCheckbox = document.getElementById('export-run-data');
-    
-    if (runDataCheckbox && runDataCheckbox.checked) {
-      try {
-        if (window.RunTrackerAPI) {
-          runData = window.RunTrackerAPI.getAllRuns();
-        } else if (window.browserAPI && window.browserAPI.storage && window.browserAPI.storage.local) {
-          const runDataResult = await new Promise(resolve => {
-            window.browserAPI.storage.local.get('ba_local_runs', result => {
-              resolve(result?.ba_local_runs || null);
-            });
-          });
-          runData = runDataResult;
-        }
-        if (runData) {
-          console.log('[Mod Settings] Including Run Tracker data in export');
-        }
-      } catch (error) {
-        console.warn('[Mod Settings] Could not read Run Tracker data:', error);
-      }
-    }
-    
-    // Get all script caches from storage
+    // One read of extension storage; everything below picks what it needs from it
     const allStorageData = await new Promise(resolve => {
       if (window.browserAPI && window.browserAPI.storage && window.browserAPI.storage.local) {
         window.browserAPI.storage.local.get(null, result => {
@@ -9077,13 +9237,39 @@ async function exportConfiguration(modal) {
         resolve({});
       }
     });
+    const manualModsData = allStorageData.manualMods || [];
+    const localModsConfigData = allStorageData.localModsConfig || {};
+    const localeData = allStorageData.locale || 'en-US';
      
+    // Get run data if checkbox is checked
+    let runData = null;
+    const runDataCheckbox = document.getElementById('export-run-data');
+    const includeRunData = !!(runDataCheckbox && runDataCheckbox.checked);
+    
+    if (includeRunData) {
+      try {
+        if (window.RunTrackerAPI) {
+          runData = window.RunTrackerAPI.getAllRuns();
+        } else {
+          runData = allStorageData.ba_local_runs || null;
+        }
+        if (runData) {
+          console.log('[Mod Settings] Including Run Tracker data in export');
+        }
+      } catch (error) {
+        console.warn('[Mod Settings] Could not read Run Tracker data:', error);
+      }
+    }
+    
+    // Script caches go to scriptCaches; the rest goes to modLocalStorage, minus internal snapshots and opted-out run data
     const scriptCaches = {};
     const modLocalStorage = {};
      
     Object.keys(allStorageData).forEach(key => {
       if (key.startsWith('script_')) {
         scriptCaches[key] = allStorageData[key];
+      } else if (key.startsWith('__ba_') || (key === 'ba_local_runs' && !includeRunData)) {
+        // the pre-import safety snapshot would nest inside every export; run data only goes out when asked for
       } else {
         modLocalStorage[key] = allStorageData[key];
       }
@@ -9112,6 +9298,18 @@ async function exportConfiguration(modal) {
       console.log(`[Mod Settings] Captured ${Object.keys(gameLocalStorage).length} localStorage items from game`);
     } catch (error) {
       console.log('[Mod Settings] Could not access game localStorage:', error);
+    }
+    
+    // The Mod Settings config holds credentials; a backup that gets shared must not carry them.
+    try {
+      if (gameLocalStorage[STORAGE_KEY]) {
+        const exportedConfig = JSON.parse(gameLocalStorage[STORAGE_KEY]);
+        delete exportedConfig.firebaseRunsPassword;
+        delete exportedConfig.runsSiteToken;
+        gameLocalStorage[STORAGE_KEY] = JSON.stringify(exportedConfig);
+      }
+    } catch (_) {
+      delete gameLocalStorage[STORAGE_KEY];
     }
     
     // Get Hunt Analyzer data if checkbox is checked
@@ -9281,44 +9479,11 @@ async function importConfiguration(modal) {
           ? `${t('mods.betterUI.backupImportConfirm')}\n\n📦 ${t('mods.betterUI.backupWhatWillBeImported')}\n• ${confirmInfo.join('\n• ')}`
           : `${t('mods.betterUI.backupImportConfirm')}\n\n📦 ${t('mods.betterUI.backupBasicConfigImported')}`;
         
-        // Show confirmation modal
-        const confirmed = await new Promise(resolve => {
-          api.ui.components.createModal({
-            title: t('mods.betterUI.backupConfirmImportTitle'),
-            width: 450,
-            content: `
-              <div style="padding: 20px;">
-                <p style="color: #a6adc8; margin-bottom: 20px; white-space: pre-line;">${confirmMessage}</p>
-                <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid rgba(255, 0, 0, 0.3); border-radius: 8px; padding: 12px; margin-top: 15px;">
-                  <p style="color: #e78284; margin: 0; font-size: 14px;">
-                    <strong>⚠️ ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.backupImportOverwriteWarning')}
-                  </p>
-                </div>
-              </div>
-            `,
-            buttons: [
-              {
-                text: t('common.cancel'),
-                primary: false,
-                onClick: () => {
-                  document.querySelectorAll('.modal-bg, .modal-content, .modal-overlay, [role="dialog"]').forEach(el => {
-                    safeRemoveElement(el);
-                  });
-                  resolve(false);
-                }
-              },
-              {
-                text: t('mods.betterUI.backupImportButton'),
-                primary: true,
-                onClick: () => {
-                  document.querySelectorAll('.modal-bg, .modal-content, .modal-overlay, [role="dialog"]').forEach(el => {
-                    safeRemoveElement(el);
-                  });
-                  resolve(true);
-                }
-              }
-            ]
-          });
+        // Ask inside the settings modal, under the Import button.
+        const confirmed = await confirmInSettingsModal(document.getElementById('import-config-btn'), {
+          html: `<div style="white-space: pre-line; color: #a6adc8; margin-bottom: 10px;">${escapeHtmlForToast(confirmMessage)}</div>
+            <strong>⚠️ ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.backupImportOverwriteWarning')}`,
+          confirmLabel: t('mods.betterUI.backupImportButton')
         });
         
         if (!confirmed) return;
@@ -9485,7 +9650,13 @@ async function importConfiguration(modal) {
             console.log(`[Mod Settings] Merged ${importedKeys.length} game localStorage item(s) (kept ${orphanKeys.length} existing local-only key(s))`);
           } catch (error) {
             console.log('[Mod Settings] Could not merge game localStorage:', error);
-            alert(tReplace('mods.betterUI.backupGameDataImportWarning', { error: error.message }));
+            // The settings modal closes and the page reloads right after import, so warn with a toast.
+            // Type 'error' because muted mods still show those: a partly failed import must not be silenceable.
+            createToast({
+              message: `<span class="text-invalid">⚠️ ${escapeHtmlForToast(tReplace('mods.betterUI.backupGameDataImportWarning', { error: error.message }))}</span>`,
+              type: 'error',
+              duration: 10000
+            });
           }
         }
         
@@ -9528,7 +9699,6 @@ async function importConfiguration(modal) {
           });
         } catch (toastError) {
           console.error('[Mod Settings] Could not show import success toast:', toastError);
-          alert(`✅ ${t('mods.betterUI.backupImportSuccess')}\n\n📦 ${t('mods.betterUI.backupWhatWasRestored')}\n• ${importSummary.join('\n• ')}\n\n🔄 ${t('mods.betterUI.backupRefreshingSoon')}`);
         }
        
         // Close the configurator modal
@@ -9568,7 +9738,6 @@ async function importConfiguration(modal) {
           });
         } catch (toastError) {
           console.error('[Mod Settings] Could not show error toast:', toastError);
-          alert(tReplace('mods.betterUI.backupImportFailed', { error: error.message }));
         }
       }
      
@@ -9590,7 +9759,6 @@ async function importConfiguration(modal) {
       });
     } catch (toastError) {
       console.error('[Mod Settings] Could not show setup error toast:', toastError);
-      alert(tReplace('mods.betterUI.backupImportSetupFailed', { error: error.message }));
     }
   }
 }
@@ -9598,56 +9766,13 @@ async function importConfiguration(modal) {
 // Reset all settings function
 async function resetAllSettings(modal) {
   try {
-    // Show confirmation modal
-    const confirmed = await new Promise(resolve => {
-      api.ui.components.createModal({
-        title: t('mods.betterUI.resetAllSettings'),
-        width: 450,
-        content: `
-          <div style="padding: 20px;">
-            <p style="color: #a6adc8; margin-bottom: 20px;">
-              ${t('mods.betterUI.resetAllIntro')}
-            </p>
-            <div style="background: rgba(0, 123, 255, 0.1); border: 1px solid rgba(0, 123, 255, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 15px;">
-              <p style="color: #4dabf7; margin: 0; font-size: 14px;">
-                <strong>💾 ${t('mods.betterUI.resetAllRecommendationLabel')}</strong> ${t('mods.betterUI.resetAllRecommendation')}
-              </p>
-            </div>
-            <div style="background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 15px;">
-              <p style="color: #ffc107; margin: 0; font-size: 14px;">
-                <strong>⚠️ ${t('mods.betterUI.resetAllNoteLabel')}</strong> ${t('mods.betterUI.resetAllNote')}
-              </p>
-            </div>
-            <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid rgba(255, 0, 0, 0.3); border-radius: 8px; padding: 12px;">
-              <p style="color: #e78284; margin: 0; font-size: 14px;">
-                <strong>⚠️ ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.resetAllWarning')}
-              </p>
-            </div>
-          </div>
-        `,
-        buttons: [
-          {
-            text: t('common.cancel'),
-            primary: false,
-            onClick: () => {
-              document.querySelectorAll('.modal-bg, .modal-content, .modal-overlay, [role="dialog"]').forEach(el => {
-                safeRemoveElement(el);
-              });
-              resolve(false);
-            }
-          },
-          {
-            text: t('mods.betterUI.resetAllSettings'),
-            primary: true,
-            onClick: () => {
-              document.querySelectorAll('.modal-bg, .modal-content, .modal-overlay, [role="dialog"]').forEach(el => {
-                safeRemoveElement(el);
-              });
-              resolve(true);
-            }
-          }
-        ]
-      });
+    // Ask inside the settings modal, under the Reset button.
+    const confirmed = await confirmInSettingsModal(document.getElementById('reset-all-settings-btn'), {
+      html: `<div style="color: #a6adc8; margin-bottom: 10px;">${t('mods.betterUI.resetAllIntro')}</div>
+        <div style="color: #4dabf7; margin-bottom: 10px;"><strong>💾 ${t('mods.betterUI.resetAllRecommendationLabel')}</strong> ${t('mods.betterUI.resetAllRecommendation')}</div>
+        <div style="color: #ffc107; margin-bottom: 10px;"><strong>⚠️ ${t('mods.betterUI.resetAllNoteLabel')}</strong> ${t('mods.betterUI.resetAllNote')}</div>
+        <div><strong>⚠️ ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.resetAllWarning')}</div>`,
+      confirmLabel: t('mods.betterUI.resetAllSettings')
     });
     
     if (!confirmed) return;
@@ -9735,7 +9860,6 @@ async function resetAllSettings(modal) {
       });
     } catch (toastError) {
       console.error('[Mod Settings] Could not show reset success toast:', toastError);
-      alert(`✅ ${t('mods.betterUI.resetAllSuccess')}\n\n${t('mods.betterUI.resetAllSuccessDetail')}\n\n⚠️ ${tReplace('mods.betterUI.resetAllModsPreserved', { count: preservedManualMods.length + preservedLocalMods.length })}\n\n🔄 ${t('mods.betterUI.backupRefreshingSoon')}`);
     }
     
     // Close the configurator modal
@@ -9775,7 +9899,6 @@ async function resetAllSettings(modal) {
       });
     } catch (toastError) {
       console.error('[Mod Settings] Could not show reset error toast:', toastError);
-      alert(tReplace('mods.betterUI.resetAllFailed', { error: error.message }));
     }
   }
 }
@@ -9821,6 +9944,19 @@ function writeAutomatorConfigToStorage(nextConfig) {
   });
 }
 
+/** Save one Bestiary Automator setting to its stored config and, if the Automator is loaded, to its runtime config. */
+function setAutomatorConfigValue(key, value) {
+  const automatorConfig = getAutomatorConfigFromStorage();
+  automatorConfig[key] = value;
+  if (writeAutomatorConfigToStorage(automatorConfig)) {
+    console.log(`[Mod Settings] Updated Bestiary Automator localStorage ${key}:`, value);
+  }
+  if (typeof window.bestiaryAutomator?.updateConfig === 'function') {
+    window.bestiaryAutomator.updateConfig({ [key]: value });
+    console.log('[Mod Settings] Updated Bestiary Automator runtime config');
+  }
+}
+
 function readHuntAnalyzerSettings() {
   return readJSONFromStorage('huntAnalyzerSettings', {}, {
     onError: (e) => console.error('[Mod Settings] Error reading Hunt Analyzer settings:', e)
@@ -9845,17 +9981,59 @@ function syncHuntAnalyzerRuntimeSetting(key, value) {
   }
 }
 
+const HUNT_ANALYZER_VISIBILITY_SECTIONS = [
+  ['huntVisInfoSection', [['sessions', 'huntVisSessions'], ['playtime', 'huntVisPlaytime'], ['stamina', 'huntVisStamina'], ['winLoss', 'huntVisWinLoss']]],
+  ['huntVisRatesSection', [['goldRate', 'huntVisGoldRate'], ['creatureRate', 'huntVisCreatureRate'], ['equipmentRate', 'huntVisEquipmentRate'], ['runeRate', 'huntVisRuneRate'], ['expRate', 'huntVisExpRate'], ['staminaRate', 'huntVisStaminaRate']]],
+  ['huntVisTotalsSection', [['goldTotal', 'huntVisGoldTotal'], ['dustTotal', 'huntVisDustTotal'], ['shinyTotal', 'huntVisShinyTotal'], ['sealedTotal', 'huntVisSealedTotal'], ['runesTotal', 'huntVisRunesTotal']]]
+];
+
+function huntAnalyzerVisibilitySectionsHtml() {
+  return HUNT_ANALYZER_VISIBILITY_SECTIONS.map(([sectionKey, rows]) => `
+            <div style="margin-bottom: 10px;">
+              <span style="color: #aaa; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">${t('mods.betterUI.' + sectionKey)}</span>
+              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">${rows.map(([visKey, labelKey]) => `
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="${visKey}" style="cursor: pointer;">
+                  <span style="font-size: 13px;">${t('mods.betterUI.' + labelKey)}</span>
+                </label>`).join('')}
+              </div>
+            </div>`).join('');
+}
+
+function setHuntAnalyzerVisibility(visKey, visible) {
+  updateHuntAnalyzerSettings((s) => {
+    if (!s.visibility) s.visibility = {};
+    s.visibility[visKey] = visible;
+  });
+  const runtime = window.HuntAnalyzerState?.settings;
+  if (runtime) {
+    if (!runtime.visibility) runtime.visibility = {};
+    runtime.visibility[visKey] = visible;
+  }
+  window.applyHuntAnalyzerVisibility?.();
+  console.log('[Mod Settings] Updated Hunt Analyzer visibility', visKey + ':', visible);
+}
+
 function bindHuntAnalyzerCheckbox(checkbox, {
   settingsKey,
   defaultChecked = false,
+  confirmChange,
   onAfterWrite
 }) {
   if (!checkbox) return;
   const settings = readHuntAnalyzerSettings();
   const stored = settings[settingsKey];
   checkbox.checked = stored === undefined ? defaultChecked : !!stored;
-  checkbox.addEventListener('change', () => {
+  checkbox.addEventListener('change', async () => {
     const newValue = checkbox.checked;
+    // confirmChange returns true (no question) or a promise of the user's answer; the box
+    // stays at its old value until they confirm.
+    const answer = confirmChange ? confirmChange(newValue, checkbox) : true;
+    if (answer !== true) {
+      checkbox.checked = !newValue;
+      if (!(await answer)) return;
+      checkbox.checked = newValue;
+    }
     updateHuntAnalyzerSettings((s) => { s[settingsKey] = newValue; });
     syncHuntAnalyzerRuntimeSetting(settingsKey, newValue);
     onAfterWrite?.(newValue);
@@ -10057,9 +10235,12 @@ function bindExclusiveSettingsCheckbox({
 // Create settings event handler for dropdowns
 function createSettingsDropdownHandler(configKey, onChangeCallback) {
   return (dropdown) => {
-    // Set initial state from config
+    // Set initial state from config; an unknown stored value falls back to the first option
     dropdown.value = config[configKey];
-    
+    if (dropdown.selectedIndex < 0 && dropdown.options.length) dropdown.selectedIndex = 0;
+    if (dropdown.dataset.modSettingsBound === 'true') return;
+    dropdown.dataset.modSettingsBound = 'true';
+
     dropdown.addEventListener('change', () => {
       config[configKey] = dropdown.value;
       saveConfig();
@@ -10129,21 +10310,26 @@ function showSettingsModal() {
     const leftColumn = document.createElement('div');
     leftColumn.id = 'mod-settings-left-menu';
     leftColumn.dataset.selectedCategory = 'creatures';
+    // Native Codex sidebar look: inset dark panel, buttons inside a padded grid
+    leftColumn.className = 'frame-pressed-1 surface-dark';
     Object.assign(leftColumn.style, {
       width: `${columnWidths.leftWidth}px`,
       minWidth: `${columnWidths.leftWidth}px`,
       maxWidth: `${columnWidths.leftWidth}px`,
       height: '100%',
       flex: `0 0 ${columnWidths.leftWidth}px`,
-      display: 'flex',
-      flexDirection: 'column',
+      display: 'block',
       padding: '0px',
-      margin: '0px 10px 0px 0px',
-      borderRight: '6px solid transparent',
-      borderImage: 'url("' + window.BAAssets.url('3-frame') + '") 6 fill',
+      margin: '0px',
       overflowY: 'auto',
-      minHeight: '0px'
+      overflowX: 'hidden',
+      scrollbarWidth: 'none',
+      minHeight: '0px',
+      boxSizing: 'border-box'
     });
+    const leftNav = document.createElement('nav');
+    leftNav.className = 'grid gap-1 p-1';
+    leftColumn.appendChild(leftNav);
     
     // Right column - Checkboxes
     const rightColumn = document.createElement('div');
@@ -10158,21 +10344,15 @@ function showSettingsModal() {
       gap: '8px',
       overflowY: 'auto',
       overflowX: 'hidden',
-      padding: '2px 12px 2px 2px',
+      padding: '2px 12px 2px 6px', // left room so the search highlight box fits before the column edge
       boxSizing: 'border-box'
     });
     
     // Helper function to apply menu item styling
+    // Frame and text colour come from native classes keyed on data-active
     function applyMenuItemStyle(element, selected) {
-      if (selected) {
-        element.style.border = '6px solid transparent';
-        element.style.borderImage = 'url("' + window.BAAssets.url('1-frame-pressed') + '") 6 fill';
-        element.style.backgroundColor = 'transparent';
-      } else {
-        element.style.border = '6px solid transparent';
-        element.style.borderImage = 'url("' + window.BAAssets.url('1-frame') + '") 6 fill';
-        element.style.backgroundColor = 'transparent';
-      }
+      element.dataset.active = selected ? 'true' : 'false';
+      element.setAttribute('aria-current', selected ? 'true' : 'false');
     }
 
     function applyAdvancedActionButtonStyle(button, options = {}) {
@@ -10253,7 +10433,41 @@ function showSettingsModal() {
       { id: 'backup', label: t('mods.betterUI.menuBackup'), selected: false }
     ];
 
+    // Global settings search. Declared before selectModSettingsCategory: the menu-visibility
+    // update can call it while the modal is still being built (temporal dead zone otherwise).
+    const searchBar = document.createElement('div');
+    searchBar.className = 'flex gap-1.5';
+    Object.assign(searchBar.style, { flex: '0 0 auto', marginBottom: '8px' });
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'frame-pressed-1 flex h-[21px] rounded-sm focus-within:ring-2 focus-within:ring-messageOut w-full';
+    const searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.autocomplete = 'off';
+    searchInput.className = 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular selection:bg-whiteDarker selection:text-whiteExp placeholder:text-whiteDark/60 w-full !ring-transparent';
+    searchInput.placeholder = t('mods.betterUI.settingsSearchPlaceholder');
+    searchInput.style.paddingLeft = '9px'; // the pressed frame border covers the first glyph otherwise
+    const searchClear = document.createElement('button');
+    searchClear.type = 'button';
+    searchClear.disabled = true;
+    searchClear.title = t('mods.betterUI.settingsSearchClear');
+    searchClear.dataset.cuelumePress = 'true';
+    searchClear.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
+    searchClear.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="stroke-1" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>';
+    searchWrap.appendChild(searchInput);
+    searchWrap.appendChild(searchClear);
+    searchBar.appendChild(searchWrap);
+    // too short a window: the bar would squeeze the settings, so leave it out
+    if (modalDimensions.height < 380) searchBar.style.display = 'none';
+    let searchActive = false;
+
+    const resetSettingsSearchState = () => {
+      searchActive = false;
+      searchInput.value = '';
+      searchClear.disabled = true;
+    };
+
     const selectModSettingsCategory = (categoryId) => {
+      resetSettingsSearchState();
       leftColumn.dataset.selectedCategory = categoryId;
       menuItems.forEach((mi) => {
         const miElement = leftColumn.querySelector(`[data-mod-settings-category="${mi.id}"]`);
@@ -10267,35 +10481,24 @@ function showSettingsModal() {
     modSettingsSelectCategoryHandler = selectModSettingsCategory;
     
     menuItems.forEach(item => {
-      const menuItem = document.createElement('div');
-      menuItem.className = 'menu-item pixel-font-16';
+      const menuItem = document.createElement('button');
+      menuItem.type = 'button';
+      menuItem.className = 'focus-style-visible frame-1 surface-regular flex items-center gap-1.5 px-1.5 py-[3px] text-left active:frame-pressed-1 data-[active=\'true\']:frame-pressed-1 data-[active=\'true\']:text-whiteBrightest';
+      menuItem.dataset.cuelumePress = 'true';
       menuItem.dataset.modSettingsCategory = item.id;
       if (item.requiresMod) {
         menuItem.dataset.requiresMod = 'true';
       }
-      Object.assign(menuItem.style, {
-        cursor: 'pointer',
-        padding: '2px 4px',
-        borderRadius: '2px',
-        textAlign: 'left',
-        color: 'rgb(255, 255, 255)',
-        background: 'none',
-        filter: 'none'
-      });
-      
-      // Create inner flex container
-      const innerDiv = document.createElement('div');
-      Object.assign(innerDiv.style, {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '4px'
-      });
-      
+      menuItem.style.cursor = 'pointer';
+      // extra left room so the first glyph is not clipped by the frame border
+      menuItem.style.paddingLeft = '8px';
+      menuItem.style.minWidth = '0';
+
       const span = document.createElement('span');
+      span.className = 'ba-clip'; // ellipsis that keeps the first letter (see BAClip in content/ba-shared.js)
       span.textContent = item.label;
-      innerDiv.appendChild(span);
-      menuItem.appendChild(innerDiv);
-      
+      menuItem.appendChild(span);
+
       applyMenuItemStyle(menuItem, item.selected);
       
       menuItem.addEventListener('click', () => {
@@ -10311,21 +10514,7 @@ function showSettingsModal() {
         selectModSettingsCategory(item.id);
       });
       
-      // Add hover effect
-      menuItem.addEventListener('mouseenter', () => {
-        const isSelected = menuItem.style.borderImage && menuItem.style.borderImage.includes('pressed');
-        if (!isSelected) {
-          menuItem.style.background = 'rgba(255,255,255,0.08)';
-        }
-      });
-      menuItem.addEventListener('mouseleave', () => {
-        const isSelected = menuItem.style.borderImage && menuItem.style.borderImage.includes('pressed');
-        if (!isSelected) {
-          menuItem.style.background = 'none';
-        }
-      });
-      
-      leftColumn.appendChild(menuItem);
+      leftNav.appendChild(menuItem);
     });
 
     updateModSettingsMenuVisibility();
@@ -10335,6 +10524,7 @@ function showSettingsModal() {
       clearModSettingsModalWatchers();
       clearModSettingsModalCoordinationSubs();
       rightColumn.innerHTML = '';
+      const settingsSelectStyle = 'width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;';
       
       if (categoryId === 'ui') {
         const uiContent = document.createElement('div');
@@ -10343,6 +10533,13 @@ function showSettingsModal() {
         const uiSectionTitleStyle =
           'margin: 0 0 12px 0; color: #e8e8e8; font-size: 16px; font-weight: 600; text-align: left; padding-left: 8px;';
         const uiOptionStyle = 'margin-bottom: 15px;';
+        const uiCheckboxRowHtml = (id, labelKey) => `
+            <div style="${uiOptionStyle}">
+              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                <input type="checkbox" id="${id}" style="transform: scale(1.2);">
+                <span>${t(labelKey)}</span>
+              </label>
+            </div>`;
         const hideStopLocked = isAutomatorSeamlessAutoplayEnabled();
         const hideStopUi = getExclusiveCheckboxHtmlState({
           locked: hideStopLocked,
@@ -10354,14 +10551,14 @@ function showSettingsModal() {
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionModBar')}</h4>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.modButtonDisplay')}</span>
-              <select id="mod-button-display-selector" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
+              <select id="mod-button-display-selector" style="${settingsSelectStyle}">
                 <option value="text">${t('mods.betterUI.modButtonDisplayText')}</option>
                 <option value="icon">${t('mods.betterUI.modButtonDisplayIcon')}</option>
               </select>
             </div>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.inventoryBorderStyle')}</span>
-              <select id="inventory-border-style-selector" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
+              <select id="inventory-border-style-selector" style="${settingsSelectStyle}">
                 <option value="Original">${t('common.themeOriginal')}</option>
                 <option value="Demonic">${t('common.themeDemonic')}</option>
                 <option value="Frosty">${t('common.themeFrosty')}</option>
@@ -10373,60 +10570,25 @@ function showSettingsModal() {
             </div>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.inventoryItemsPerColumn')}</span>
-              <select id="inventory-items-per-column-selector" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
+              <select id="inventory-items-per-column-selector" style="${settingsSelectStyle}">
                 <option value="4">4</option>
                 <option value="2">2</option>
                 <option value="1">1</option>
               </select>
             </div>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="persistent-inventory-toggle" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.persistentInventory')}</span>
-              </label>
-            </div>
+            ${uiCheckboxRowHtml('persistent-inventory-toggle', 'mods.betterUI.persistentInventory')}
           </div>
           <div style="${uiSectionWrapperStyle}">
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionNavigation')}</h4>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="compact-nav-bar-toggle" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.compactNavBar')}</span>
-              </label>
-            </div>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="last-visited-map-toggle" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.showReturnToMapButton')}</span>
-              </label>
-            </div>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="stamina-timer-toggle" checked="" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.showStaminaTimer')}</span>
-              </label>
-            </div>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="playercount-toggle" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.showPlayersOnline')}</span>
-              </label>
-            </div>
+            ${uiCheckboxRowHtml('compact-nav-bar-toggle', 'mods.betterUI.compactNavBar')}
+            ${uiCheckboxRowHtml('last-visited-map-toggle', 'mods.betterUI.showReturnToMapButton')}
+            ${uiCheckboxRowHtml('stamina-timer-toggle', 'mods.betterUI.showStaminaTimer')}
+            ${uiCheckboxRowHtml('playercount-toggle', 'mods.betterUI.showPlayersOnline')}
           </div>
           <div style="${uiSectionWrapperStyle}">
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionSetup')}</h4>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="setup-labels-toggle" checked="" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.showSetupLabels')}</span>
-              </label>
-            </div>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="setup-shortcuts-hover-toggle" checked="" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.enableSetupShortcutsAndHover')}</span>
-              </label>
-            </div>
+            ${uiCheckboxRowHtml('setup-labels-toggle', 'mods.betterUI.showSetupLabels')}
+            ${uiCheckboxRowHtml('setup-shortcuts-hover-toggle', 'mods.betterUI.enableSetupShortcutsAndHover')}
           </div>
           <div style="${uiSectionWrapperStyle}">
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionAutoplaySession')}</h4>
@@ -10439,18 +10601,13 @@ function showSettingsModal() {
             <div style="${uiOptionStyle}">
               <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
                 <input type="checkbox" id="hide-power-saving-mode-toggle" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.hidePowerSavingMode')}</span>
+                ${warningLabelSpanHtml(t('mods.betterUI.hidePowerSavingMode'), { title: t('mods.betterUI.hidePowerSavingModeWarning') })}
               </label>
             </div>
           </div>
           <div style="${uiSectionWrapperStyle}">
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionPageLayout')}</h4>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="remove-footer-toggle" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.hideWebsiteFooter')}</span>
-              </label>
-            </div>
+            ${uiCheckboxRowHtml('remove-footer-toggle', 'mods.betterUI.hideWebsiteFooter')}
           </div>
           <div style="${uiSectionWrapperStyle}">
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.customBackgroundTitle')}</h4>
@@ -10471,7 +10628,7 @@ function showSettingsModal() {
             </div>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.customBackgroundFitLabel')}</span>
-              <select id="custom-background-fit-selector" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
+              <select id="custom-background-fit-selector" style="${settingsSelectStyle}">
                 <option value="repeat">${t('mods.betterUI.customBackgroundFitRepeat')}</option>
                 <option value="cover">${t('mods.betterUI.customBackgroundFitCover')}</option>
                 <option value="contain">${t('mods.betterUI.customBackgroundFitContain')}</option>
@@ -10494,72 +10651,47 @@ function showSettingsModal() {
                 <span id="outfiter-refresh-warning" hidden title="${t('mods.betterUI.outfiterNeedsRefresh')}" style="cursor: help;">⚠️</span>
               </label>
             </div>
-            <div style="${uiOptionStyle}">
-              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="welcome-page-toggle" style="transform: scale(1.2);">
-                <span>${t('mods.betterUI.welcomePageLabel')}</span>
-              </label>
-            </div>
+            ${uiCheckboxRowHtml('welcome-page-toggle', 'mods.betterUI.welcomePageLabel')}
           </div>
         `;
         rightColumn.appendChild(uiContent);
       } else if (categoryId === 'creatures') {
         const creaturesContent = document.createElement('div');
+        const colorOptionsHtml = [
+          ['prismatic', 'themePrismatic'], ['demon', 'themeDemonic'], ['ice', 'themeFrosty'],
+          ['poison', 'themeVenomous'], ['gold', 'themeDivine'], ['undead', 'themeUndead']
+        ].map(([value, key]) => `<option value="${value}">${t(`common.${key}`)}</option>`).join('');
+        // Color rows sit indented under the toggle they belong to.
+        const colorRowHtml = (selectId) => `
+          <div style="margin: 0 0 15px 28px; display: flex; align-items: center; gap: 10px;">
+            <span style="color: #ccc;">${t('common.color')}</span>
+            <select id="${selectId}" style="${settingsSelectStyle}">${colorOptionsHtml}</select>
+          </div>`;
         creaturesContent.innerHTML = `
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-              <input type="checkbox" id="rainbow-tiers-toggle" checked="" style="transform: scale(1.2);">
+              <input type="checkbox" id="rainbow-tiers-toggle" style="transform: scale(1.2);">
               <span>${t('mods.betterUI.enableMaxCreatures')}</span>
             </label>
           </div>
-          <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
-            <span style="color: #ccc;">${t('common.color')}</span>
-            <select id="color-picker" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
-              <option value="prismatic">${t('common.themePrismatic')}</option>
-              <option value="demon" selected="">${t('common.themeDemonic')}</option>
-              <option value="ice">${t('common.themeFrosty')}</option>
-              <option value="poison">${t('common.themeVenomous')}</option>
-              <option value="gold">${t('common.themeDivine')}</option>
-              <option value="undead">${t('common.themeUndead')}</option>
-            </select>
-          </div>
+          ${colorRowHtml('color-picker')}
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="sealed-toggle" style="transform: scale(1.2);">
               <span>${t('mods.betterUI.enableSealed')}</span>
             </label>
           </div>
-          <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
-            <span style="color: #ccc;">${t('common.color')}</span>
-            <select id="sealed-color-picker" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
-              <option value="prismatic">${t('common.themePrismatic')}</option>
-              <option value="demon">${t('common.themeDemonic')}</option>
-              <option value="ice">${t('common.themeFrosty')}</option>
-              <option value="poison">${t('common.themeVenomous')}</option>
-              <option value="gold">${t('common.themeDivine')}</option>
-              <option value="undead">${t('common.themeUndead')}</option>
-            </select>
-          </div>
+          ${colorRowHtml('sealed-color-picker')}
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-              <input type="checkbox" id="shinies-toggle" checked="" style="transform: scale(1.2);">
+              <input type="checkbox" id="shinies-toggle" style="transform: scale(1.2);">
               <span>${t('mods.betterUI.enableShinies')}</span>
             </label>
           </div>
-          <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
-            <span style="color: #ccc;">${t('common.color')}</span>
-            <select id="shiny-color-picker" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
-              <option value="prismatic">${t('common.themePrismatic')}</option>
-              <option value="demon">${t('common.themeDemonic')}</option>
-              <option value="ice">${t('common.themeFrosty')}</option>
-              <option value="poison">${t('common.themeVenomous')}</option>
-              <option value="gold" selected="">${t('common.themeDivine')}</option>
-              <option value="undead">${t('common.themeUndead')}</option>
-            </select>
-          </div>
+          ${colorRowHtml('shiny-color-picker')}
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-              <input type="checkbox" id="shiny-enemies-toggle" checked="" style="transform: scale(1.2);">
+              <input type="checkbox" id="shiny-enemies-toggle" style="transform: scale(1.2);">
               ${warningLabelSpanHtml(t('mods.betterUI.shinyEnemies'), { title: t('mods.betterUI.shinyEnemiesWarning') })}
             </label>
           </div>
@@ -10613,7 +10745,7 @@ function showSettingsModal() {
             </select>
           </div>
           <div style="margin-top: 14px;">
-            <button id="depot-reset-manager-btn" class="btn btn-secondary" style="color: #dc3545;">
+            <button id="depot-reset-manager-btn" class="btn btn-secondary">
               ${t('mods.betterUI.resetDepotManager')}
             </button>
           </div>
@@ -10623,30 +10755,21 @@ function showSettingsModal() {
         const hotkeyRowStyle =
           'display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; width: 100%; min-width: 0; box-sizing: border-box;';
         const hotkeyLabelStyle =
-          'color: #ccc; flex: 1 1 auto; min-width: 0; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
-        const autoSetupHotkeyRowHtml = `
-            <div class="hotkey-setup-row" style="${hotkeyRowStyle}">
-              <span style="${hotkeyLabelStyle}">${t('mods.betterUI.hotkeyLabelAutoSetup')}</span>
-              <button type="button" id="hotkey-auto-setup-capture-btn" title="${t('mods.betterUI.hotkeyCaptureTitle')}" style="pointer-events: auto;">
-                U
-              </button>
-              <button type="button" id="hotkey-auto-setup-reset-btn" style="pointer-events: auto;">
-                ${t('mods.betterUI.hotkeyResetBinding')}
-              </button>
-            </div>`;
-        const setupHotkeyRowsHtml = [1, 2, 3, 4, 5, 6, 7, 8]
-          .map(
-            (i) => `
-            <div class="hotkey-setup-row" style="${hotkeyRowStyle} margin-top: ${i === 1 ? '0' : '12px'};">
-              <span style="${hotkeyLabelStyle}">${t('mods.betterUI.hotkeySetupLabel').replace('{n}', String(i))}</span>
-              <button type="button" id="hotkey-setup-slot-${i}-capture-btn" title="${t('mods.betterUI.hotkeyCaptureTitle')}" style="pointer-events: auto;">
-                F${i}
-              </button>
-              <button type="button" id="hotkey-setup-slot-${i}-reset-btn" style="pointer-events: auto;">
-                ${t('mods.betterUI.hotkeyResetBinding')}
-              </button>
-            </div>`
-          )
+          'color: #ccc; flex: 1 1 auto; min-width: 0; max-width: 200px; ' + window.BAClip.css;
+        // Setup rows come from SETUP_HOTKEY_UI_ROWS (auto-setup first, then slots 1-8), the same table the binder uses.
+        const setupHotkeyRowHtml = (row, marginTop) => hotkeyConfigRowHtml({
+          captureId: row.captureId,
+          resetId: row.resetId,
+          labelHtml: getHotkeyRowLabelText(row.configKey),
+          initialDisplay: formatHotkeyForDisplay(config[row.configKey], row.displayFallback),
+          rowClass: 'hotkey-setup-row',
+          rowStyle: hotkeyRowStyle,
+          labelStyle: hotkeyLabelStyle,
+          marginTop
+        });
+        const autoSetupHotkeyRowHtml = setupHotkeyRowHtml(SETUP_HOTKEY_UI_ROWS[0], false);
+        const setupHotkeyRowsHtml = SETUP_HOTKEY_UI_ROWS.slice(1)
+          .map((row, index) => setupHotkeyRowHtml(row, index > 0))
           .join('');
         const generalHotkeyRowsHtml = NAV_HOTKEY_ENTRIES.map((entry, index) =>
           hotkeyConfigRowHtml({
@@ -10751,13 +10874,13 @@ function showSettingsModal() {
             <label style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; cursor: pointer; margin-bottom: 6px;">
               <input type="checkbox" id="autoplay-refresh-toggle" style="transform: scale(1.2);">
               ${warningLabelSpanHtml(t('mods.betterUI.autoRefreshEvery'), { title: t('mods.betterUI.autoplayRefreshWarning') })}
-              <input type="number" id="autoplay-refresh-minutes" value="30" min="1" max="120" style="width: 50px; padding: 4px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; pointer-events: auto;" onclick="event.stopPropagation();">
+              <input type="number" id="autoplay-refresh-minutes" min="1" max="120" style="width: 50px; padding: 4px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; pointer-events: auto;" onclick="event.stopPropagation();">
               <span style="color: #ccc;">${t('mods.betterUI.autoplayRefreshMinutesText')}</span>
             </label>
             <label style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; cursor: pointer;">
               <input type="checkbox" id="lag-refresh-toggle" style="transform: scale(1.2);">
               ${warningLabelSpanHtml(t('mods.betterUI.lagRefreshLabel'), { title: t('mods.betterUI.lagRefreshWarning') })}
-              <input type="number" id="lag-refresh-minutes" value="2" min="1" max="30" style="width: 50px; padding: 4px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; pointer-events: auto;" onclick="event.stopPropagation();">
+              <input type="number" id="lag-refresh-minutes" min="1" max="30" style="width: 50px; padding: 4px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; pointer-events: auto;" onclick="event.stopPropagation();">
               <span style="color: #ccc;">${t('mods.betterUI.autoplayRefreshMinutesText')}</span>
             </label>
           </div>
@@ -10938,31 +11061,31 @@ function showSettingsModal() {
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="hunt-analyzer-persist-toggle" style="transform: scale(1.2);">
-              ${warningLabelSpanHtml(t('mods.betterUI.huntPersistLabel'), { title: t('mods.betterUI.huntPersistTooltip') })}
+              ${warningLabelSpanHtml(t('mods.betterUI.huntPersistLabel'), { title: escapeHtmlForToast(t('mods.betterUI.huntPersistTooltip')) })}
             </label>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="hunt-analyzer-creature-sell-value-toggle" style="transform: scale(1.2);">
-              <span style="cursor: help; font-size: 16px; color: #fff;" title="${t('mods.betterUI.huntIncludeCreatureSellTooltip')}">${t('mods.betterUI.huntIncludeCreatureSellLabel')}</span>
+              <span style="cursor: help; font-size: 16px; color: #fff;" title="${escapeHtmlForToast(t('mods.betterUI.huntIncludeCreatureSellTooltip'))}">${t('mods.betterUI.huntIncludeCreatureSellLabel')}</span>
             </label>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="hunt-analyzer-dragon-plant-collect-toggle" style="transform: scale(1.2);">
-              <span style="cursor: help; font-size: 16px; color: #fff;" title="${t('mods.betterUI.huntIncludeDragonPlantCollectTooltip')}">${t('mods.betterUI.huntIncludeDragonPlantCollectLabel')}</span>
+              <span style="cursor: help; font-size: 16px; color: #fff;" title="${escapeHtmlForToast(t('mods.betterUI.huntIncludeDragonPlantCollectTooltip'))}">${t('mods.betterUI.huntIncludeDragonPlantCollectLabel')}</span>
             </label>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="hunt-analyzer-disenchant-value-toggle" style="transform: scale(1.2);">
-              <span style="cursor: help; font-size: 16px; color: #fff;" title="${t('mods.betterUI.huntIncludeDisenchantedEquipmentsTooltip')}">${t('mods.betterUI.huntIncludeDisenchantedEquipmentsLabel')}</span>
+              <span style="cursor: help; font-size: 16px; color: #fff;" title="${escapeHtmlForToast(t('mods.betterUI.huntIncludeDisenchantedEquipmentsTooltip'))}">${t('mods.betterUI.huntIncludeDisenchantedEquipmentsLabel')}</span>
             </label>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="hunt-analyzer-show-rates-toggle" style="transform: scale(1.2);">
-              <span style="cursor: help; font-size: 16px; color: #fff;" title="${t('mods.betterUI.huntShowRatesTooltip')}">${t('mods.betterUI.huntShowRatesLabel')}</span>
+              <span style="cursor: help; font-size: 16px; color: #fff;" title="${escapeHtmlForToast(t('mods.betterUI.huntShowRatesTooltip'))}">${t('mods.betterUI.huntShowRatesLabel')}</span>
             </label>
           </div>
           <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
@@ -10976,102 +11099,14 @@ function showSettingsModal() {
           <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
             <span style="color: #ccc;">${t('mods.betterUI.huntThemeLabel')}</span>
             <select id="hunt-analyzer-theme-selector" style="width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;">
-              ${(() => {
-                // Dynamically get available themes from Hunt Analyzer if available
-                let themeOptions = `<option value="original" selected="">${t('common.themeOriginal')}</option>`;
-                try {
-                  // Try to access HUNT_ANALYZER_THEMES from window if exposed, or use default
-                  if (window.HuntAnalyzerState && window.HuntAnalyzerState.settings) {
-                    // Themes are defined in Hunt Analyzer.js - if we can access them, list all
-                    // For now, we'll dynamically populate when the selector is initialized
-                  }
-                } catch (e) {}
-                return themeOptions;
-              })()}
+              <option value="original" selected="">${t('common.themeOriginal')}</option>
             </select>
           </div>
 
           <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; margin-top: 5px;">
             <span style="color: #fff; font-size: 14px; font-weight: bold;">${t('mods.betterUI.huntVisibilityTitle')}</span>
             <p style="color: #7f8fa4; font-size: 12px; margin: 4px 0 10px 0;">${t('mods.betterUI.huntVisibilityDesc')}</p>
-            
-            <div style="margin-bottom: 10px;">
-              <span style="color: #aaa; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">${t('mods.betterUI.huntVisInfoSection')}</span>
-              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="sessions" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisSessions')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="playtime" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisPlaytime')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="stamina" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisStamina')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="winLoss" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisWinLoss')}</span>
-                </label>
-              </div>
-            </div>
-
-            <div style="margin-bottom: 10px;">
-              <span style="color: #aaa; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">${t('mods.betterUI.huntVisRatesSection')}</span>
-              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="goldRate" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisGoldRate')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="creatureRate" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisCreatureRate')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="equipmentRate" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisEquipmentRate')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="runeRate" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisRuneRate')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="expRate" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisExpRate')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="staminaRate" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisStaminaRate')}</span>
-                </label>
-              </div>
-            </div>
-
-            <div style="margin-bottom: 10px;">
-              <span style="color: #aaa; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">${t('mods.betterUI.huntVisTotalsSection')}</span>
-              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="goldTotal" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisGoldTotal')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="dustTotal" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisDustTotal')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="shinyTotal" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisShinyTotal')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="sealedTotal" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisSealedTotal')}</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="runesTotal" checked style="cursor: pointer;">
-                  <span style="font-size: 13px;">${t('mods.betterUI.huntVisRunesTotal')}</span>
-                </label>
-              </div>
-            </div>
+${huntAnalyzerVisibilitySectionsHtml()}
           </div>
         `;
         rightColumn.appendChild(huntAnalyzerContent);
@@ -11090,6 +11125,7 @@ function showSettingsModal() {
               <input type="checkbox" id="enable-vip-list-chat-toggle" style="transform: scale(1.2);">
               <span>${t('mods.betterUI.enableVipListChat')}</span>
             </label>
+            <p style="color: #7f8fa4; font-size: 12px; margin: 4px 0 0 32px;">${t('mods.betterUI.vipListChatPrivacyNote')}</p>
           </div>
           <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
             <span style="color: #ccc;">${t('mods.betterUI.vipListMessageFilter')}</span>
@@ -11154,40 +11190,15 @@ function showSettingsModal() {
         
         // Load and display mod priorities
         scheduleTimeout(() => {
-          const statusMap = loadAndDisplayModPriorities(modCoordinationContent);
+          const { refreshRow } = loadAndDisplayModPriorities(modCoordinationContent);
           
-          // Subscribe to mod state changes to update status dynamically
+          // Keep the status column live while the tab is open; cleared on category leave / modal close.
           if (window.ModCoordination) {
-            // Listen for enabled state changes
-            const unsubscribeEnabled = window.ModCoordination.on('modEnabledChanged', (data) => {
-              const statusSpan = statusMap[data.modName];
-              if (statusSpan) {
-                // Get current mod state
-                const modState = window.ModCoordination.getModState(data.modName);
-                if (modState) {
-                  const priorityInput = statusSpan.parentElement.querySelector('input[data-mod-name="' + data.modName + '"]');
-                  const currentPriority = priorityInput ? parseInt(priorityInput.value) : modState.priority;
-                  updatePriorityStatus(statusSpan, modState, currentPriority);
-                }
-              }
-            });
-            
-            // Listen for active state changes
-            const unsubscribeActive = window.ModCoordination.on('modActiveChanged', (data) => {
-              const statusSpan = statusMap[data.modName];
-              if (statusSpan) {
-                // Get current mod state
-                const modState = window.ModCoordination.getModState(data.modName);
-                if (modState) {
-                  const priorityInput = statusSpan.parentElement.querySelector('input[data-mod-name="' + data.modName + '"]');
-                  const currentPriority = priorityInput ? parseInt(priorityInput.value) : modState.priority;
-                  updatePriorityStatus(statusSpan, modState, currentPriority);
-                }
-              }
-            });
-            
-            // Store unsubscribe functions for cleanup on category leave / modal close
-            modSettingsModalCoordinationUnsubscribers = [unsubscribeEnabled, unsubscribeActive];
+            const onStateChanged = (data) => refreshRow(data.modName);
+            modSettingsModalCoordinationUnsubscribers = [
+              window.ModCoordination.on('modEnabledChanged', onStateChanged),
+              window.ModCoordination.on('modActiveChanged', onStateChanged)
+            ];
           }
         }, 0);
       } else if (categoryId === 'toasts') {
@@ -11210,6 +11221,7 @@ function showSettingsModal() {
           // a mod just switched off loses the toasts it still has on screen
           muted.filter((id) => !before.has(id)).forEach((id) => window.BAToast?.clearMod(toastSourceName(id)));
         };
+        const mutedToastIds = new Set(readMutedToastIds());
         TOAST_SOURCES.filter(([, , registryName]) => !registryName || isLocalModEnabledInRegistry(registryName))
           .map(([ns]) => ({ id: ns, name: toastSourceName(ns) }))
           .sort((a, b) => a.name.localeCompare(b.name))
@@ -11220,7 +11232,7 @@ function showSettingsModal() {
             box.type = 'checkbox';
             box.dataset.toastSource = id;
             box.style.transform = 'scale(1.2)';
-            box.checked = !readMutedToastIds().includes(id);
+            box.checked = !mutedToastIds.has(id);
             box.addEventListener('change', saveToastChoices);
             const text = document.createElement('span');
             text.textContent = name;
@@ -11295,8 +11307,140 @@ function showSettingsModal() {
     // Add columns to main content
     mainContent.appendChild(leftColumn);
     mainContent.appendChild(rightColumn);
-    
-    // Add main content to content
+
+    // ---- Settings search behaviour ----
+    const normSearch = (s) => String(s || '').toLowerCase();
+    const searchLabel = (key) => {
+      const v = t(key);
+      return !v || v === key ? '' : String(v).replace(/:\s*$/, '');
+    };
+    const isSearchTabAvailable = (id) => {
+      const byTab = {
+        'depot-manager': isDepotManagerModEnabled,
+        'hunt-analyzer': isHuntAnalyzerModEnabled,
+        'vip-list': isVipListModEnabled,
+        'ot-mods': isAnyOtModEnabled
+      };
+      return !byTab[id] || byTab[id]() === true;
+    };
+
+    // Find the rendered row for a setting and flash it
+    function highlightSetting(text) {
+      const needle = normSearch(text);
+      if (!needle) return;
+      let best = null;
+      rightColumn.querySelectorAll('label, span, p, h3, h4, div, button').forEach((el) => {
+        if (!normSearch(el.textContent).includes(needle)) return;
+        if (!best || best.contains(el)) best = el; // keep the deepest match
+      });
+      if (!best) return;
+      const target = best.closest('label') || best;
+      // scroll vertically only: scrollIntoView also shifts the column sideways and pushes the row's left edge out of view
+      const rowBox = target.getBoundingClientRect();
+      const colBox = rightColumn.getBoundingClientRect();
+      rightColumn.scrollTo({
+        top: rightColumn.scrollTop + (rowBox.top - colBox.top) - (colBox.height - rowBox.height) / 2,
+        left: 0,
+        behavior: 'smooth'
+      });
+      // Overlay box in the column's content coordinates: nothing in the row moves, and the box can be
+      // larger than the row without being clipped (left edge clamped to the column's own edge).
+      if (getComputedStyle(rightColumn).position === 'static') rightColumn.style.position = 'relative';
+      const left = Math.max(0, rowBox.left - colBox.left + rightColumn.scrollLeft - 4);
+      const right = Math.min(rightColumn.scrollWidth, rowBox.right - colBox.left + rightColumn.scrollLeft + 4);
+      const overlay = document.createElement('div');
+      Object.assign(overlay.style, {
+        position: 'absolute',
+        left: `${left}px`,
+        top: `${rowBox.top - colBox.top + rightColumn.scrollTop - 4}px`,
+        width: `${right - left}px`,
+        height: `${rowBox.height + 8}px`,
+        boxSizing: 'border-box',
+        border: '2px solid #f8c810',
+        pointerEvents: 'none',
+        zIndex: '5'
+      });
+      rightColumn.appendChild(overlay);
+      scheduleTimeout(() => overlay.remove(), 1600);
+    }
+
+    function openSearchResult(result) {
+      selectModSettingsCategory(result.tabId); // also clears the search state
+      if (!result.tabOnly) scheduleTimeout(() => highlightSetting(result.label), 80);
+    }
+
+    function runSettingsSearch(query) {
+      const tokens = normSearch(query).split(/\s+/).filter(Boolean);
+      searchClear.disabled = tokens.length === 0;
+      if (!tokens.length) {
+        if (searchActive) selectModSettingsCategory(leftColumn.dataset.selectedCategory || 'creatures');
+        return;
+      }
+      const matches = (hay) => tokens.every((tk) => hay.includes(tk));
+      const results = [];
+      menuItems.forEach((mi) => {
+        if (!isSearchTabAvailable(mi.id)) return;
+        // tab names are not listed as results; typing one still finds that tab's settings (see hay below)
+        (SETTINGS_SEARCH_INDEX[mi.id] || []).forEach((entry) => {
+          const label = searchLabel(entry[0]);
+          if (!label) return;
+          const hay = normSearch(entry.map(searchLabel).join(' ') + ' ' + mi.label);
+          const tail = SETTINGS_SEARCH_TAIL[entry[0]] ? searchLabel(SETTINGS_SEARCH_TAIL[entry[0]]) : '';
+          if (matches(hay)) results.push({ tabId: mi.id, tabLabel: mi.label, label, display: tail ? `${label} … ${tail}` : label, tabOnly: false });
+        });
+      });
+
+      searchActive = true;
+      clearModSettingsModalWatchers();
+      clearModSettingsModalCoordinationSubs();
+      rightColumn.innerHTML = '';
+      if (!results.length) {
+        const empty = document.createElement('div');
+        empty.className = 'pixel-font-14 text-whiteDark';
+        empty.style.padding = '6px';
+        empty.textContent = t('mods.betterUI.settingsSearchNoResults');
+        rightColumn.appendChild(empty);
+        return;
+      }
+      const list = document.createElement('div');
+      list.className = 'grid gap-1';
+      list.style.gridTemplateColumns = 'minmax(0, 1fr)'; // lets long labels shrink to an ellipsis
+      results.slice(0, 60).forEach((result) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.dataset.cuelumePress = 'true';
+        row.className = 'focus-style-visible frame-1 surface-regular flex items-center gap-1.5 px-1.5 py-[3px] text-left active:frame-pressed-1';
+        row.style.paddingLeft = '8px';
+        row.style.minWidth = '0';
+        row.title = result.display || result.label;
+        // one line: the label gets an ellipsis, the tab name stays visible on the right
+        const name = document.createElement('span');
+        name.className = 'ba-clip';
+        Object.assign(name.style, { minWidth: '0', flex: '1 1 auto' });
+        name.textContent = result.display || result.label;
+        row.appendChild(name);
+        row.addEventListener('click', () => openSearchResult(result));
+        list.appendChild(row);
+      });
+      rightColumn.appendChild(list);
+    }
+
+    searchInput.addEventListener('input', () => runSettingsSearch(searchInput.value));
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && searchInput.value) {
+        e.stopPropagation();
+        searchInput.value = '';
+        runSettingsSearch('');
+      }
+    });
+    searchClear.addEventListener('click', () => {
+      searchInput.value = '';
+      runSettingsSearch('');
+      searchInput.focus();
+    });
+
+    // Add search bar and main content to content
+    content.appendChild(searchBar);
     content.appendChild(mainContent);
     
     // Function to attach event handlers to dynamically loaded content
@@ -11329,52 +11473,29 @@ function showSettingsModal() {
         depotSymbolSelect.value = depotSymbolSelect.querySelector(`option[value="${sym}"]`) ? sym : 'heart';
         depotFavoritesToggle.addEventListener('change', () => {
           const d = readDepotConfigFromStorage();
-          d.enableCreatureDepot = true;
           d.enableFavorites = depotFavoritesToggle.checked;
           writeDepotConfigToStorage(d);
         });
         depotSymbolSelect.addEventListener('change', () => {
           const d = readDepotConfigFromStorage();
-          d.enableCreatureDepot = true;
           d.favoriteSymbol = depotSymbolSelect.value;
           writeDepotConfigToStorage(d);
         });
       }
       if (depotResetButton) {
-        let depotResetConfirmArmed = false;
-        let depotResetConfirmTimeout = null;
-        depotResetButton.addEventListener('click', () => {
-          if (!depotResetConfirmArmed) {
-            depotResetConfirmArmed = true;
-            depotResetButton.textContent = t('mods.betterUI.depotResetConfirmClick');
-            depotResetButton.style.borderColor = '#dc3545';
-            depotResetButton.style.background = 'rgba(220, 53, 69, 0.2)';
-            if (depotResetConfirmTimeout) clearTimeout(depotResetConfirmTimeout);
-            depotResetConfirmTimeout = setTimeout(() => {
-              depotResetConfirmArmed = false;
-              depotResetButton.textContent = t('mods.betterUI.resetDepotManager');
-              depotResetButton.style.borderColor = '';
-              depotResetButton.style.background = '';
-              depotResetConfirmTimeout = null;
-            }, 5000);
-            return;
-          }
-
-          depotResetConfirmArmed = false;
-          if (depotResetConfirmTimeout) {
-            clearTimeout(depotResetConfirmTimeout);
-            depotResetConfirmTimeout = null;
-          }
-          depotResetButton.textContent = t('mods.betterUI.resetDepotManager');
-          depotResetButton.style.borderColor = '';
-          depotResetButton.style.background = '';
+        applyAdvancedActionButtonStyle(depotResetButton, { variant: 'red' });
+        depotResetButton.addEventListener('click', async () => {
+          const confirmed = await confirmInSettingsModal(depotResetButton, {
+            text: t('mods.betterUI.depotResetWarning'),
+            confirmLabel: t('mods.betterUI.resetDepotManager')
+          });
+          if (!confirmed) return;
           try {
-            if (window.depotManager?.resetDepotCreatureIds) {
-              window.depotManager.resetDepotCreatureIds();
-            } else {
-              localStorage.removeItem('depot-manager-depot-creature-ids');
-              localStorage.removeItem('depot-manager-depot-equipment-ids-v1');
+            // Only the Depot Manager's own reset clears creature meta and the live layout too.
+            if (typeof window.depotManager?.resetDepotCreatureIds !== 'function') {
+              throw new Error('Depot Manager is not loaded');
             }
+            window.depotManager.resetDepotCreatureIds();
             createToast({
               message: `<span class="text-valid">✅ ${t('mods.betterUI.depotResetToastSuccess')}</span>`,
               type: 'success',
@@ -11382,6 +11503,11 @@ function showSettingsModal() {
             });
           } catch (error) {
             console.error('[Mod Settings] Failed to reset Depot Manager:', error);
+            createToast({
+              message: `<span class="text-invalid">❌ ${t('mods.betterUI.depotResetToastFailed')}</span>`,
+              type: 'error',
+              duration: 2500
+            });
           }
         });
       }
@@ -11398,18 +11524,12 @@ function showSettingsModal() {
 
       const sealedColorPicker = content.querySelector('#sealed-color-picker');
       if (sealedColorPicker) {
-        createSettingsDropdownHandler('sealedCreaturesColor', () => {
-          if (config.enableSealed) applySealedCreatures();
-          notifyBetterUICreatureCosmeticsChanged();
-        })(sealedColorPicker);
+        createSettingsDropdownHandler('sealedCreaturesColor', reapplyCreatureCosmeticPriority)(sealedColorPicker);
       }
       
       const colorPicker = content.querySelector('#color-picker');
       if (colorPicker) {
-        createSettingsDropdownHandler('maxCreaturesColor', () => {
-          if (config.enableMaxCreatures) applyMaxCreatures();
-          notifyBetterUICreatureCosmeticsChanged();
-        })(colorPicker);
+        createSettingsDropdownHandler('maxCreaturesColor', reapplyCreatureCosmeticPriority)(colorPicker);
       }
       
       const shiniesCheckbox = content.querySelector('#shinies-toggle');
@@ -11419,10 +11539,7 @@ function showSettingsModal() {
       
       const shinyColorPicker = content.querySelector('#shiny-color-picker');
       if (shinyColorPicker) {
-        createSettingsDropdownHandler('maxShiniesColor', () => {
-          if (config.enableMaxShinies) applyMaxShinies();
-          notifyBetterUICreatureCosmeticsChanged();
-        })(shinyColorPicker);
+        createSettingsDropdownHandler('maxShiniesColor', reapplyCreatureCosmeticPriority)(shinyColorPicker);
       }
       
       const setupLabelsCheckbox = content.querySelector('#setup-labels-toggle');
@@ -11460,39 +11577,25 @@ function showSettingsModal() {
 
       const advancedStatsHoverCheckbox = content.querySelector('#advanced-stats-hover-toggle');
       if (advancedStatsHoverCheckbox) {
-        createSettingsCheckboxHandler(
-          'showAdvancedStatsOnHover',
-          applyAdvancedStatsOnHover,
-          () => {
-            if (isCreatureHoverTooltipEnabled()) {
-              removeAdvancedStatsOnHover();
-              applyAdvancedStatsOnHover();
-            } else {
-              removeAdvancedStatsOnHover();
-            }
-          }
-        )(advancedStatsHoverCheckbox);
+        createSettingsCheckboxHandler('showAdvancedStatsOnHover', applyAdvancedStatsOnHover, resyncCreatureHoverTooltips)(advancedStatsHoverCheckbox);
       }
 
       const abilityHoverCheckbox = content.querySelector('#ability-hover-toggle');
       if (abilityHoverCheckbox) {
-        createSettingsCheckboxHandler(
-          'showAbilityOnHover',
-          applyAdvancedStatsOnHover,
-          () => {
-            if (isCreatureHoverTooltipEnabled()) {
-              removeAdvancedStatsOnHover();
-              applyAdvancedStatsOnHover();
-            } else {
-              removeAdvancedStatsOnHover();
-            }
-          }
-        )(abilityHoverCheckbox);
+        createSettingsCheckboxHandler('showAbilityOnHover', applyAdvancedStatsOnHover, resyncCreatureHoverTooltips)(abilityHoverCheckbox);
       }
 
       const oldOutfitsCheckbox = content.querySelector('#old-outfits-toggle');
       if (oldOutfitsCheckbox) {
         createSettingsCheckboxHandler('useOldOutfits', () => applyOldOutfits(), removeOldOutfits)(oldOutfitsCheckbox);
+      }
+
+      const autoHideMonstersCheckbox = content.querySelector('#auto-hide-non-shiny-awakened-monsters-toggle');
+      if (autoHideMonstersCheckbox) {
+        createSettingsCheckboxHandler(
+          'autoHideNonShinyNonAwakenedMonsters',
+          () => runAutoHideNonShinyAndNonAwakenedMonsters('settings-toggle')
+        )(autoHideMonstersCheckbox);
       }
 
       const lastVisitedMapCheckbox = content.querySelector('#last-visited-map-toggle');
@@ -11524,6 +11627,26 @@ function showSettingsModal() {
         )(compactNavBarCheckbox);
       }
       
+      const playercountCheckbox = content.querySelector('#playercount-toggle');
+      if (playercountCheckbox) {
+        createSettingsCheckboxHandler('enablePlayercount',
+          () => {
+            removeHeaderLinks();
+            addPlayercountHeaderButton();
+          },
+          () => {
+            clearPlayerCountIntervals();
+            stopPlayercountNavOrderObserver();
+            // Hide in place — never removeChild from the React-rendered nav <ul>
+            // (see .claude/CLAUDE.md). addPlayercountHeaderButton() re-shows it.
+            const btn = document.querySelector('.playercount-header-btn');
+            const li = btn && btn.closest('li');
+            if (li) li.style.display = 'none';
+            restoreHeaderLinks();
+          }
+        )(playercountCheckbox);
+      }
+
       const removeFooterCheckbox = content.querySelector('#remove-footer-toggle');
       if (removeFooterCheckbox) {
         createSettingsCheckboxHandler('removeWebsiteFooter',
@@ -11657,6 +11780,16 @@ function showSettingsModal() {
             saveConfig();
             setCustomBackgroundUploadInDb(dataUrl).catch((error) => {
               console.error('[Mod Settings] Failed to save uploaded background to IndexedDB:', error);
+              // The bytes were not stored: drop the marker so a reload does not point at nothing.
+              customBackgroundUploadedImageCache = null;
+              config.customBackgroundImageUrl = '';
+              config.customBackgroundFit = 'repeat';
+              saveConfig();
+              if (customBackgroundFitSelector) customBackgroundFitSelector.value = 'repeat';
+              ensureCustomBackgroundUploadSwatch();
+              clearCustomBackgroundStyle();
+              updateCustomBackgroundPresetHighlight();
+              setCustomBackgroundStatus(t('mods.betterUI.customBackgroundSaveFailed'), true);
             });
             setCustomBackgroundStatus('');
             if (customBackgroundFitSelector) customBackgroundFitSelector.value = config.customBackgroundFit;
@@ -11684,8 +11817,25 @@ function showSettingsModal() {
       content.querySelectorAll('.custom-background-preset-swatch').forEach(bindCustomBackgroundPresetSwatch);
 
       if (customBackgroundResetBtn) {
+        // Reset deletes the uploaded image for good, so the first click only arms the button.
+        const resetLabel = customBackgroundResetBtn.textContent;
+        let resetArmed = false;
+        let resetArmTimeout = null;
+        const disarmReset = () => {
+          resetArmed = false;
+          if (resetArmTimeout) clearTimeout(resetArmTimeout);
+          resetArmTimeout = null;
+          customBackgroundResetBtn.textContent = resetLabel;
+        };
         customBackgroundResetBtn.addEventListener('click', (event) => {
           event.stopPropagation();
+          if (customBackgroundUploadedImageCache && !resetArmed) {
+            resetArmed = true;
+            customBackgroundResetBtn.textContent = t('mods.betterUI.customBackgroundResetConfirm');
+            resetArmTimeout = scheduleTimeout(disarmReset, 5000);
+            return;
+          }
+          disarmReset();
           config.customBackgroundImageUrl = '';
           config.customBackgroundFit = 'repeat';
           config.customBackgroundFitByKey = {};
@@ -11757,7 +11907,6 @@ function showSettingsModal() {
 
       const inventoryItemsPerColumnSelector = content.querySelector('#inventory-items-per-column-selector');
       if (inventoryItemsPerColumnSelector) {
-        inventoryItemsPerColumnSelector.value = String(getInventoryItemsPerColumn());
         createSettingsDropdownHandler('inventoryItemsPerColumn', () => {
           config.inventoryItemsPerColumn = getInventoryItemsPerColumn();
           saveConfig();
@@ -11823,153 +11972,114 @@ function showSettingsModal() {
       
       const enableVipListChatCheckbox = content.querySelector('#enable-vip-list-chat-toggle');
       if (enableVipListChatCheckbox) {
-        enableVipListChatCheckbox.checked = config.enableVipListChat;
-        
-        enableVipListChatCheckbox.addEventListener('change', () => {
-          config.enableVipListChat = enableVipListChatCheckbox.checked;
-          saveConfig();
-          
-          // Update VIP List mod's messaging config if available
-          if (window.VIPList && window.VIPList.updateMessagingConfig) {
-            window.VIPList.updateMessagingConfig({ enabled: enableVipListChatCheckbox.checked });
-          } else if (window.VIPList && window.VIPList.test) {
-            // Fallback: try to access MESSAGING_CONFIG directly if exposed
-            console.log('[Mod Settings] VIP List mod messaging config update attempted');
+        // Config write and save come from the shared handler; this part tells a running VIP List mod.
+        const applyVipListChat = () => {
+          const enabled = config.enableVipListChat === true;
+          window.VIPList?.updateMessagingConfig?.({ enabled });
+          window.VIPList?.updateGlobalChatState?.(enabled);
+        };
+        createSettingsCheckboxHandler('enableVipListChat', applyVipListChat, applyVipListChat)(enableVipListChatCheckbox);
+      }
+
+      const turboSpeedSlider = content.querySelector('#turbo-speed-slider');
+      const turboSpeedValue = content.querySelector('#turbo-speed-value');
+      if (turboSpeedSlider) {
+        const initialTurboSpeed = getTurboSpeedupFactor();
+        turboSpeedSlider.value = String(initialTurboSpeed);
+        if (turboSpeedValue) {
+          turboSpeedValue.textContent = `${initialTurboSpeed}x`;
+        }
+        turboSpeedSlider.addEventListener('input', () => {
+          const value = parseInt(turboSpeedSlider.value, 10);
+          setTurboSpeedupFactor(value);
+          if (turboSpeedValue) {
+            turboSpeedValue.textContent = `${value}x`;
           }
-          
-          // Update VIP List mod's Global Chat state (now controlled by enableVipListChat)
-          if (window.VIPList && typeof window.VIPList.updateGlobalChatState === 'function') {
-            window.VIPList.updateGlobalChatState(enableVipListChatCheckbox.checked);
-          }
-          
-          console.log('[Mod Settings] Chat', enableVipListChatCheckbox.checked ? 'enabled' : 'disabled');
         });
       }
 
-    const turboSpeedSlider = content.querySelector('#turbo-speed-slider');
-    const turboSpeedValue = content.querySelector('#turbo-speed-value');
-    if (turboSpeedSlider) {
-      const initialTurboSpeed = getTurboSpeedupFactor();
-      turboSpeedSlider.value = String(initialTurboSpeed);
-      if (turboSpeedValue) {
-        turboSpeedValue.textContent = `${initialTurboSpeed}x`;
-      }
-      turboSpeedSlider.addEventListener('input', () => {
-        const value = parseInt(turboSpeedSlider.value, 10);
-        setTurboSpeedupFactor(value);
-        if (turboSpeedValue) {
-          turboSpeedValue.textContent = `${value}x`;
-        }
-      });
-    }
-
-    const autoplayRefreshCheckbox = content.querySelector('#autoplay-refresh-toggle');
-    if (autoplayRefreshCheckbox) {
-      autoplayRefreshCheckbox.checked = config.enableAutoplayRefresh;
-      
-      autoplayRefreshCheckbox.addEventListener('change', () => {
-        config.enableAutoplayRefresh = autoplayRefreshCheckbox.checked;
-        saveConfig();
-        
-        if (autoplayRefreshCheckbox.checked) {
-          console.log('[Mod Settings] Autoplay refresh enabled via settings');
-          startAutoplayRefreshMonitor();
-        } else {
-          console.log('[Mod Settings] Autoplay refresh disabled via settings');
-          stopAutoplayRefreshMonitor();
-          if (!config.enableLagRefresh) cancelSafeReload();
-        }
-      });
-    }
-    
-    const autoplayRefreshMinutesInput = content.querySelector('#autoplay-refresh-minutes');
-    if (autoplayRefreshMinutesInput) {
-      autoplayRefreshMinutesInput.value = config.autoplayRefreshMinutes;
-      
-      autoplayRefreshMinutesInput.addEventListener('input', () => {
-        const minutes = parseInt(autoplayRefreshMinutesInput.value) || 30;
-        config.autoplayRefreshMinutes = Math.max(1, Math.min(120, minutes));
-        saveConfig();
-        if (config.enableAutoplayRefresh) {
-          stopAutoplayRefreshMonitor();
-          startAutoplayRefreshMonitor();
-        }
-      });
-    }
-    
-    const lagRefreshCheckbox = content.querySelector('#lag-refresh-toggle');
-    if (lagRefreshCheckbox) {
-      lagRefreshCheckbox.checked = config.enableLagRefresh;
-      lagRefreshCheckbox.addEventListener('change', () => {
-        config.enableLagRefresh = lagRefreshCheckbox.checked;
-        saveConfig();
-        if (config.enableLagRefresh) startLagRefreshMonitor();
-        else stopLagRefreshMonitor();
-        if (!config.enableLagRefresh && !config.enableAutoplayRefresh) cancelSafeReload();
-      });
-    }
-    const lagRefreshMinutesInput = content.querySelector('#lag-refresh-minutes');
-    if (lagRefreshMinutesInput) {
-      lagRefreshMinutesInput.value = config.lagRefreshMinutes;
-      // The monitor reads config on every sample, so no restart is needed.
-      lagRefreshMinutesInput.addEventListener('input', () => {
-        config.lagRefreshMinutes = Math.max(1, Math.min(30, parseInt(lagRefreshMinutesInput.value, 10) || 2));
-        saveConfig();
-      });
-    }
-
-    const persistAutomatorAutoRefillCheckbox = content.querySelector('#persist-automator-autorefill-toggle');
-    if (persistAutomatorAutoRefillCheckbox) {
-      // Set initial state from Bestiary Automator's config
-      try {
-        persistAutomatorAutoRefillCheckbox.checked = getAutomatorConfigFromStorage().persistAutoRefillOnRefresh || false;
-      } catch (error) {
-        console.error('[Mod Settings] Error reading Bestiary Automator config:', error);
-      }
-
-      persistAutomatorAutoRefillCheckbox.addEventListener('change', () => {
-        const newValue = persistAutomatorAutoRefillCheckbox.checked;
-
-        // Write directly to Bestiary Automator's localStorage
-        const automatorConfig = getAutomatorConfigFromStorage();
-        automatorConfig.persistAutoRefillOnRefresh = newValue;
-        if (writeAutomatorConfigToStorage(automatorConfig)) {
-          console.log('[Mod Settings] Updated Bestiary Automator localStorage persistAutoRefillOnRefresh:', newValue);
-        }
-        
-        // Also update runtime if Bestiary Automator is loaded
-        if (window.bestiaryAutomator && typeof window.bestiaryAutomator.updateConfig === 'function') {
-          window.bestiaryAutomator.updateConfig({
-            persistAutoRefillOnRefresh: newValue
-          });
-          console.log('[Mod Settings] Updated Bestiary Automator runtime config');
-        }
-      });
-      }
-
-    const persistPowerSavingModeCheckbox = content.querySelector('#persist-power-saving-mode-toggle');
-    if (persistPowerSavingModeCheckbox) {
-      bindExclusiveSettingsCheckbox({
-        checkbox: persistPowerSavingModeCheckbox,
-        content,
-        isLocked: () => !!config.hidePowerSavingMode,
-        getLockedChecked: () => false,
-        getUnlockedChecked: () => !!config.persistPowerSavingMode,
-        getLockMessage: () => t('mods.betterUI.persistPowerSavingModeHideLock'),
-        getUnlockedTitle: () => t('mods.betterUI.persistPowerSavingModeWarning'),
-        onUnlockedChange: (checked) => {
-          config.persistPowerSavingMode = checked;
-          if (config.persistPowerSavingMode) {
-            // Session gating keeps the live box off while idle — enabling Persistent
-            // Powersaver means the user wants it on during fights, not "remember unchecked".
-            config.powerSavingModeEnabled = true;
+      const autoplayRefreshCheckbox = content.querySelector('#autoplay-refresh-toggle');
+      if (autoplayRefreshCheckbox) {
+        createSettingsCheckboxHandler('enableAutoplayRefresh',
+          startAutoplayRefreshMonitor,
+          () => {
+            stopAutoplayRefreshMonitor();
+            if (!config.enableLagRefresh) cancelSafeReload();
           }
+        )(autoplayRefreshCheckbox);
+      }
+
+      const autoplayRefreshMinutesInput = content.querySelector('#autoplay-refresh-minutes');
+      if (autoplayRefreshMinutesInput) {
+        autoplayRefreshMinutesInput.value = config.autoplayRefreshMinutes;
+
+        // 'change' (not 'input'): commit once typing is done, and show the clamped value.
+        autoplayRefreshMinutesInput.addEventListener('change', () => {
+          const minutes = Math.max(1, Math.min(120, parseInt(autoplayRefreshMinutesInput.value, 10) || 30));
+          autoplayRefreshMinutesInput.value = minutes;
+          config.autoplayRefreshMinutes = minutes;
           saveConfig();
-          applyAutoplaySessionCheckboxFeatures();
-        },
-      });
-    }
-      
+          if (config.enableAutoplayRefresh) {
+            stopAutoplayRefreshMonitor();
+            startAutoplayRefreshMonitor();
+          }
+        });
+      }
+
+      const lagRefreshCheckbox = content.querySelector('#lag-refresh-toggle');
+      if (lagRefreshCheckbox) {
+        createSettingsCheckboxHandler('enableLagRefresh',
+          startLagRefreshMonitor,
+          () => {
+            stopLagRefreshMonitor();
+            if (!config.enableAutoplayRefresh) cancelSafeReload();
+          }
+        )(lagRefreshCheckbox);
+      }
+      const lagRefreshMinutesInput = content.querySelector('#lag-refresh-minutes');
+      if (lagRefreshMinutesInput) {
+        lagRefreshMinutesInput.value = config.lagRefreshMinutes;
+        // The monitor reads config on every sample, so no restart is needed.
+        lagRefreshMinutesInput.addEventListener('change', () => {
+          const minutes = Math.max(1, Math.min(30, parseInt(lagRefreshMinutesInput.value, 10) || 2));
+          lagRefreshMinutesInput.value = minutes;
+          config.lagRefreshMinutes = minutes;
+          saveConfig();
+        });
+      }
+
+      const persistAutomatorAutoRefillCheckbox = content.querySelector('#persist-automator-autorefill-toggle');
+      if (persistAutomatorAutoRefillCheckbox) {
+        // State lives in Bestiary Automator's own config, not ours.
+        persistAutomatorAutoRefillCheckbox.checked = !!getAutomatorConfigFromStorage().persistAutoRefillOnRefresh;
+        persistAutomatorAutoRefillCheckbox.addEventListener('change', () => {
+          setAutomatorConfigValue('persistAutoRefillOnRefresh', persistAutomatorAutoRefillCheckbox.checked);
+        });
+      }
+
+      const persistPowerSavingModeCheckbox = content.querySelector('#persist-power-saving-mode-toggle');
+      if (persistPowerSavingModeCheckbox) {
+        bindExclusiveSettingsCheckbox({
+          checkbox: persistPowerSavingModeCheckbox,
+          content,
+          isLocked: () => !!config.hidePowerSavingMode,
+          getLockedChecked: () => false,
+          getUnlockedChecked: () => !!config.persistPowerSavingMode,
+          getLockMessage: () => t('mods.betterUI.persistPowerSavingModeHideLock'),
+          getUnlockedTitle: () => t('mods.betterUI.persistPowerSavingModeWarning'),
+          onUnlockedChange: (checked) => {
+            config.persistPowerSavingMode = checked;
+            if (config.persistPowerSavingMode) {
+              // Session gating keeps the live box off while idle — enabling Persistent
+              // Powersaver means the user wants it on during fights, not "remember unchecked".
+              config.powerSavingModeEnabled = true;
+            }
+            saveConfig();
+            applyAutoplaySessionCheckboxFeatures();
+          },
+        });
+      }
+
       const automatorApiStaminaRefillCheckbox = content.querySelector('#automator-api-stamina-refill-toggle');
       if (automatorApiStaminaRefillCheckbox) {
         bindExclusiveSettingsCheckbox({
@@ -11980,69 +12090,30 @@ function showSettingsModal() {
           getUnlockedChecked: () => !!getAutomatorConfigFromStorage().useApiForStaminaRefill,
           getLockMessage: () => t('mods.betterUI.useApiForStaminaRefillThresholdsLock'),
           getUnlockedTitle: () => t('mods.betterUI.useApiForStaminaRefillWarning'),
-          onUnlockedChange: (newValue) => {
-            const automatorConfig = getAutomatorConfigFromStorage();
-            automatorConfig.useApiForStaminaRefill = newValue;
-            if (writeAutomatorConfigToStorage(automatorConfig)) {
-              console.log('[Mod Settings] Updated Bestiary Automator localStorage useApiForStaminaRefill:', newValue);
-            }
-
-            if (window.bestiaryAutomator && typeof window.bestiaryAutomator.updateConfig === 'function') {
-              window.bestiaryAutomator.updateConfig({
-                useApiForStaminaRefill: newValue
-              });
-              console.log('[Mod Settings] Updated Bestiary Automator runtime config');
-            }
-          },
+          onUnlockedChange: (newValue) => setAutomatorConfigValue('useApiForStaminaRefill', newValue),
         });
       }
       
       const disableAutoReloadCheckbox = content.querySelector('#disable-auto-reload-toggle');
       if (disableAutoReloadCheckbox) {
-        disableAutoReloadCheckbox.checked = config.disableAutoReload;
-        
-        disableAutoReloadCheckbox.addEventListener('change', () => {
-          config.disableAutoReload = disableAutoReloadCheckbox.checked;
-          saveConfig();
-          console.log('[Mod Settings] Auto-reload disabled:', config.disableAutoReload);
-        });
+        createSettingsCheckboxHandler('disableAutoReload')(disableAutoReloadCheckbox);
       }
       
       const muteAllGameSoundsCheckbox = content.querySelector('#mute-all-game-sounds-toggle');
       if (muteAllGameSoundsCheckbox) {
-        muteAllGameSoundsCheckbox.checked = config.muteAllGameSounds;
-
-        muteAllGameSoundsCheckbox.addEventListener('change', () => {
-          config.muteAllGameSounds = muteAllGameSoundsCheckbox.checked;
-          saveConfig();
-
-          if (muteAllGameSoundsCheckbox.checked) {
-            enableMuteAllGameSounds();
-          } else {
-            disableMuteAllGameSounds();
-          }
-        });
+        createSettingsCheckboxHandler('muteAllGameSounds', enableMuteAllGameSounds, disableMuteAllGameSounds)(muteAllGameSoundsCheckbox);
       }
 
       const disableQuestHelpersCheckbox = content.querySelector('#disable-quest-helpers-toggle');
       if (disableQuestHelpersCheckbox) {
-        disableQuestHelpersCheckbox.checked = config.disableQuestHelpers;
-
-        disableQuestHelpersCheckbox.addEventListener('change', () => {
-          config.disableQuestHelpers = disableQuestHelpersCheckbox.checked;
-          saveConfig();
-          notifyQuestHelpersChanged(config.disableQuestHelpers);
-          console.log('[Mod Settings] Quest helpers disabled:', config.disableQuestHelpers);
-        });
+        const notifyQuestHelpers = () => notifyQuestHelpersChanged(config.disableQuestHelpers);
+        createSettingsCheckboxHandler('disableQuestHelpers', notifyQuestHelpers, notifyQuestHelpers)(disableQuestHelpersCheckbox);
       }
 
       const resetAllQuestsBtn = content.querySelector('#reset-all-quests-btn');
       const resetAllQuestsStatus = content.querySelector('#reset-all-quests-status');
       if (resetAllQuestsBtn) {
         applyAdvancedActionButtonStyle(resetAllQuestsBtn, { variant: 'red' });
-        let resetAllQuestsConfirmArmed = false;
-        let resetAllQuestsConfirmTimeout = null;
-        const defaultResetAllQuestsLabel = t('mods.betterUI.resetAllQuests');
 
         resetAllQuestsBtn.addEventListener('click', async () => {
           if (!isQuestsModEnabled() || typeof window.resetAllQuests !== 'function') {
@@ -12052,32 +12123,12 @@ function showSettingsModal() {
             return;
           }
 
-          if (!resetAllQuestsConfirmArmed) {
-            resetAllQuestsConfirmArmed = true;
-            resetAllQuestsBtn.textContent = t('mods.betterUI.resetAllQuestsConfirmClick');
-            if (resetAllQuestsStatus) {
-              resetAllQuestsStatus.textContent = t('mods.betterUI.resetAllQuestsWarning');
-              resetAllQuestsStatus.style.color = '#f0c36d';
-            }
-            if (resetAllQuestsConfirmTimeout) clearTimeout(resetAllQuestsConfirmTimeout);
-            resetAllQuestsConfirmTimeout = setTimeout(() => {
-              resetAllQuestsConfirmArmed = false;
-              resetAllQuestsBtn.textContent = defaultResetAllQuestsLabel;
-              if (resetAllQuestsStatus) {
-                resetAllQuestsStatus.textContent = '';
-                resetAllQuestsStatus.style.color = '#9aa5b5';
-              }
-              resetAllQuestsConfirmTimeout = null;
-            }, 5000);
-            return;
-          }
+          const confirmed = await confirmInSettingsModal(resetAllQuestsBtn, {
+            text: t('mods.betterUI.resetAllQuestsWarning'),
+            confirmLabel: t('mods.betterUI.resetAllQuests')
+          });
+          if (!confirmed) return;
 
-          resetAllQuestsConfirmArmed = false;
-          if (resetAllQuestsConfirmTimeout) {
-            clearTimeout(resetAllQuestsConfirmTimeout);
-            resetAllQuestsConfirmTimeout = null;
-          }
-          resetAllQuestsBtn.textContent = defaultResetAllQuestsLabel;
           resetAllQuestsBtn.disabled = true;
           if (resetAllQuestsStatus) {
             resetAllQuestsStatus.textContent = t('mods.betterUI.resetAllQuestsRunning');
@@ -12101,6 +12152,11 @@ function showSettingsModal() {
               resetAllQuestsStatus.textContent = t('mods.betterUI.resetAllQuestsFailed');
               resetAllQuestsStatus.style.color = '#dc3545';
             }
+            createToast({
+              message: `<span class="text-invalid">❌ ${t('mods.betterUI.resetAllQuestsFailed')}</span>`,
+              type: 'error',
+              duration: 3000
+            });
           } finally {
             resetAllQuestsBtn.disabled = false;
             updateOtModsSettingsAvailability();
@@ -12117,109 +12173,65 @@ function showSettingsModal() {
         
         runTrackerCheckbox.addEventListener('change', async () => {
           // Checked means disabled, so enableRunTracker should be false
-          config.enableRunTracker = !runTrackerCheckbox.checked;
+          const disabled = runTrackerCheckbox.checked;
+          config.enableRunTracker = !disabled;
           saveConfig();
-          
-          if (window.RunTrackerAPI) {
-            if (runTrackerCheckbox.checked) {
-              // Checkbox is checked = disabled
-              await window.RunTrackerAPI.disable();
-              console.log('[Mod Settings] Run Tracker disabled');
-            } else {
-              // Checkbox is unchecked = enabled
-              await window.RunTrackerAPI.enable();
-              console.log('[Mod Settings] Run Tracker enabled');
-            }
-          } else {
+
+          if (!window.RunTrackerAPI) {
             console.warn('[Mod Settings] RunTracker API not available');
+            return;
+          }
+          try {
+            if (disabled) {
+              await window.RunTrackerAPI.disable();
+            } else {
+              await window.RunTrackerAPI.enable();
+            }
+            console.log(`[Mod Settings] Run Tracker ${disabled ? 'disabled' : 'enabled'}`);
+          } catch (error) {
+            // The tracker did not change state: put the checkbox and saved setting back.
+            console.error('[Mod Settings] Run Tracker toggle failed:', error);
+            runTrackerCheckbox.checked = !disabled;
+            config.enableRunTracker = disabled;
+            saveConfig();
           }
         });
       }
 
       const alwaysNavigateMaxFloorCheckbox = content.querySelector('#always-navigate-max-floor-toggle');
       if (alwaysNavigateMaxFloorCheckbox) {
-        alwaysNavigateMaxFloorCheckbox.checked = !!config.alwaysNavigateMaxFloor;
-
-        alwaysNavigateMaxFloorCheckbox.addEventListener('change', () => {
-          config.alwaysNavigateMaxFloor = alwaysNavigateMaxFloorCheckbox.checked;
-          saveConfig();
-
+        const syncMaxFloorNavigation = () => {
           if (config.alwaysNavigateMaxFloor || config.showLastVisitedMapButton) {
             installReplayFloorGuardHook();
             subscribeToMapChanges();
           } else {
             unsubscribeFromMapChanges();
           }
-
           if (config.alwaysNavigateMaxFloor) {
             applyBestCompletedFloorForCurrentMap('settings-toggle');
           }
-        });
+        };
+        createSettingsCheckboxHandler('alwaysNavigateMaxFloor', syncMaxFloorNavigation, syncMaxFloorNavigation)(alwaysNavigateMaxFloorCheckbox);
       }
 
       const enableEasterEggsCheckbox = content.querySelector('#enable-easter-eggs-toggle');
       if (enableEasterEggsCheckbox) {
-        enableEasterEggsCheckbox.checked = !!config.enableEasterEggs;
-
-        enableEasterEggsCheckbox.addEventListener('change', () => {
-          config.enableEasterEggs = enableEasterEggsCheckbox.checked;
-          saveConfig();
-
-          if (config.enableEasterEggs) {
-            startEasterEggWatcher();
-          } else {
-            stopEasterEggWatcher();
-          }
-        });
+        createSettingsCheckboxHandler('enableEasterEggs', startEasterEggWatcher, stopEasterEggWatcher)(enableEasterEggsCheckbox);
       }
 
-      const autoHideMonstersCheckbox = content.querySelector('#auto-hide-non-shiny-awakened-monsters-toggle');
-      if (autoHideMonstersCheckbox) {
-        autoHideMonstersCheckbox.checked = !!config.autoHideNonShinyNonAwakenedMonsters;
-        autoHideMonstersCheckbox.addEventListener('change', () => {
-          config.autoHideNonShinyNonAwakenedMonsters = autoHideMonstersCheckbox.checked;
-          saveConfig();
-          if (config.autoHideNonShinyNonAwakenedMonsters) {
-            runAutoHideNonShinyAndNonAwakenedMonsters('settings-toggle');
-          }
-        });
-      }
       
       // Firebase Best Runs Upload handlers
+      const syncAutoUploadMonitor = () => {
+        if (config.enableFirebaseRunsUpload && config.autoUploadRuns) startAutoUploadMonitor();
+        else stopAutoUploadMonitor();
+      };
       const firebaseRunsUploadToggle = content.querySelector('#firebase-runs-upload-toggle');
       if (firebaseRunsUploadToggle) {
-        firebaseRunsUploadToggle.checked = config.enableFirebaseRunsUpload || false;
-        
-        firebaseRunsUploadToggle.addEventListener('change', () => {
-          config.enableFirebaseRunsUpload = firebaseRunsUploadToggle.checked;
-          saveConfig();
-          console.log('[Mod Settings] Firebase runs upload:', firebaseRunsUploadToggle.checked ? 'enabled' : 'disabled');
-          
-          // Start/stop auto-upload monitor
-          if (firebaseRunsUploadToggle.checked && config.autoUploadRuns) {
-            startAutoUploadMonitor();
-          } else {
-            stopAutoUploadMonitor();
-          }
-        });
+        createSettingsCheckboxHandler('enableFirebaseRunsUpload', syncAutoUploadMonitor, syncAutoUploadMonitor)(firebaseRunsUploadToggle);
       }
-      
       const autoUploadRunsToggle = content.querySelector('#auto-upload-runs-toggle');
       if (autoUploadRunsToggle) {
-        autoUploadRunsToggle.checked = config.autoUploadRuns || false;
-        
-        autoUploadRunsToggle.addEventListener('change', () => {
-          config.autoUploadRuns = autoUploadRunsToggle.checked;
-          saveConfig();
-          console.log('[Mod Settings] Auto-upload runs:', autoUploadRunsToggle.checked ? 'enabled' : 'disabled');
-          
-          // Start/stop auto-upload monitor
-          if (autoUploadRunsToggle.checked && config.enableFirebaseRunsUpload) {
-            startAutoUploadMonitor();
-          } else {
-            stopAutoUploadMonitor();
-          }
-        });
+        createSettingsCheckboxHandler('autoUploadRuns', syncAutoUploadMonitor, syncAutoUploadMonitor)(autoUploadRunsToggle);
       }
 
       initFirebaseUploadRegionToggles(content);
@@ -12253,36 +12265,22 @@ function showSettingsModal() {
           uploadRunsBtn.title = hasPassword ? '' : t('mods.betterUI.firebaseRunsPasswordRequiredTooltip');
         }
         
-        // Update checkbox states
-        if (firebaseRunsUploadToggle) {
-          firebaseRunsUploadToggle.disabled = !hasPassword;
-          const label = firebaseRunsUploadToggle.closest('label');
+        // Both toggles need a saved password; drop them back to off when it is gone
+        [[firebaseRunsUploadToggle, 'enableFirebaseRunsUpload'], [autoUploadRunsToggle, 'autoUploadRuns']].forEach(([toggle, configKey]) => {
+          if (!toggle) return;
+          toggle.disabled = !hasPassword;
+          const label = toggle.closest('label');
           if (label) {
             label.style.opacity = hasPassword ? '1' : '0.5';
             label.style.cursor = hasPassword ? 'pointer' : 'not-allowed';
           }
-          if (!hasPassword && firebaseRunsUploadToggle.checked) {
-            firebaseRunsUploadToggle.checked = false;
-            config.enableFirebaseRunsUpload = false;
+          if (!hasPassword && toggle.checked) {
+            toggle.checked = false;
+            config[configKey] = false;
             saveConfig();
             stopAutoUploadMonitor();
           }
-        }
-        
-        if (autoUploadRunsToggle) {
-          autoUploadRunsToggle.disabled = !hasPassword;
-          const label = autoUploadRunsToggle.closest('label');
-          if (label) {
-            label.style.opacity = hasPassword ? '1' : '0.5';
-            label.style.cursor = hasPassword ? 'pointer' : 'not-allowed';
-          }
-          if (!hasPassword && autoUploadRunsToggle.checked) {
-            autoUploadRunsToggle.checked = false;
-            config.autoUploadRuns = false;
-            saveConfig();
-            stopAutoUploadMonitor();
-          }
-        }
+        });
 
         const regionSection = content.querySelector('#firebase-upload-regions-section');
         const regionPanel = content.querySelector('#firebase-upload-regions-panel');
@@ -12374,7 +12372,7 @@ function showSettingsModal() {
           } else {
             // Clear status or show success
             updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsPasswordSaved'), '#4ade80');
-            setTimeout(() => {
+            scheduleTimeout(() => {
               if (statusDiv && statusDiv.textContent === t('mods.betterUI.firebaseRunsPasswordSaved')) {
                 statusDiv.textContent = '';
               }
@@ -12415,12 +12413,17 @@ function showSettingsModal() {
           
           updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsUploading'), '#7f8fa4');
           
-          const result = await uploadBestRuns({ forceFull: true });
-          if (result.success) {
-            const date = formatEUDateTime(config.lastFirebaseRunsUpload);
-            updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsLastUploaded', { date }), '#4ade80');
-          } else {
-            updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsUploadError', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
+          try {
+            const result = await uploadBestRuns({ forceFull: true });
+            if (result.success) {
+              const date = formatEUDateTime(config.lastFirebaseRunsUpload);
+              updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsLastUploaded', { date }), '#4ade80');
+            } else {
+              updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsUploadError', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
+            }
+          } catch (error) {
+            console.error('[Mod Settings] Firebase runs upload failed:', error);
+            updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsUploadError', { error: error?.message || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
           }
         });
       }
@@ -12431,50 +12434,50 @@ function showSettingsModal() {
           e.preventDefault();
           e.stopPropagation();
           
-          // Ask user for source
-          const source = confirm(t('mods.betterUI.firebaseRunsDownloadFromFirebase')) ? 'firebase' : 'local';
-          
-          if (source === 'firebase') {
-            // Single prompt for both username and password
-            const input = prompt(t('mods.betterUI.firebaseRunsEnterPlayerPassword'));
-            
-            if (!input) {
-              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadCancelled'), '#7f8fa4');
-              return;
+          // Ask for the source; the Firebase choice needs "PlayerName:Password" in the field first.
+          const { choice: source, text: input } = await askInSettingsModal(downloadRunsBtn, {
+            text: t('mods.betterUI.firebaseRunsDownloadFromFirebase'),
+            input: { placeholder: t('mods.betterUI.firebaseRunsEnterPlayerPassword') },
+            buttons: [
+              { value: 'firebase', label: t('mods.betterUI.firebaseRunsDownloadFirebaseButton'), tone: 'primary', needsInput: true },
+              { value: 'local', label: t('mods.betterUI.firebaseRunsDownloadLocalButton'), tone: 'primary' }
+            ]
+          });
+          if (!source) {
+            updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadCancelled'), '#7f8fa4');
+            return;
+          }
+
+          try {
+            let playerName = null;
+            let password = null;
+            if (source === 'firebase') {
+              // Parse input (format: PlayerName:Password)
+              const parts = input.split(':');
+              if (parts.length !== 2) {
+                updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsInvalidFormat'), '#dc3545');
+                return;
+              }
+              playerName = parts[0].trim();
+              password = parts[1].trim();
+              if (!playerName || !password) {
+                updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsPlayerPasswordRequired'), '#dc3545');
+                return;
+              }
+              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadingFromFirebase'), '#7f8fa4');
+            } else {
+              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadingLocal'), '#7f8fa4');
             }
             
-            // Parse input (format: PlayerName:Password)
-            const parts = input.split(':');
-            if (parts.length !== 2) {
-              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsInvalidFormat'), '#dc3545');
-              return;
-            }
-            
-            const playerName = parts[0].trim();
-            const password = parts[1].trim();
-            
-            if (!playerName || !password) {
-              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsPlayerPasswordRequired'), '#dc3545');
-              return;
-            }
-            
-            updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadingFromFirebase'), '#7f8fa4');
-            
-            const result = await downloadRunsAsTxt(playerName, password, 'firebase');
+            const result = await downloadRunsAsTxt(playerName, password, source);
             if (result.success) {
               updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadedSuccessfully'), '#4ade80');
             } else {
               updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsDownloadError', { error: result.error || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
             }
-          } else {
-            updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadingLocal'), '#7f8fa4');
-            
-            const result = await downloadRunsAsTxt(null, null, 'local');
-            if (result.success) {
-              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadedSuccessfully'), '#4ade80');
-            } else {
-              updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsDownloadError', { error: result.error || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
-            }
+          } catch (error) {
+            console.error('[Mod Settings] Firebase runs download failed:', error);
+            updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsDownloadError', { error: error?.message || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
           }
         });
       }
@@ -12491,39 +12494,39 @@ function showSettingsModal() {
             return;
           }
           
+          const confirmed = await confirmInSettingsModal(deleteRunsBtn, {
+            text: t('mods.betterUI.firebaseRunsDeleteConfirm'),
+            confirmLabel: t('mods.betterUI.firebaseRunsDeleteButton')
+          });
+          if (!confirmed) return;
+          
           updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDeleting'), '#7f8fa4');
           
-          const success = await deleteRunsFromFirebase(playerName);
-          if (success) {
-            // Clear last upload time
+          try {
+            const success = await deleteRunsFromFirebase(playerName);
+            if (!success) {
+              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDeleteFailed'), '#dc3545');
+              return;
+            }
+            // Clear last upload time, switch uploads off and forget the password
             config.lastFirebaseRunsUpload = null;
-            
-            // Disable checkboxes and clear password
             config.enableFirebaseRunsUpload = false;
             config.autoUploadRuns = false;
             config.firebaseRunsPassword = '';
             saveConfig();
-            
-            // Stop auto-upload monitor
             stopAutoUploadMonitor();
             
-            // Update UI elements
-            if (firebaseRunsUploadToggle) {
-              firebaseRunsUploadToggle.checked = false;
-            }
-            if (autoUploadRunsToggle) {
-              autoUploadRunsToggle.checked = false;
-            }
+            if (firebaseRunsUploadToggle) firebaseRunsUploadToggle.checked = false;
+            if (autoUploadRunsToggle) autoUploadRunsToggle.checked = false;
             if (firebaseRunsPasswordInput) {
               firebaseRunsPasswordInput.placeholder = t('mods.betterUI.firebaseRunsPasswordPlaceholder');
               firebaseRunsPasswordInput.value = '';
             }
-            
-            // Update button states
             updateUploadButtonState();
             
             updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDeletedSuccessfully'), '#4ade80');
-          } else {
+          } catch (error) {
+            console.error('[Mod Settings] Firebase runs delete failed:', error);
             updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDeleteFailed'), '#dc3545');
           }
         });
@@ -12548,7 +12551,7 @@ function showSettingsModal() {
         }
         guildSkillAdminSection.style.display = allowed ? 'block' : 'none';
       };
-      showGuildSkillAdminTools();
+      showGuildSkillAdminTools().catch(() => {});
       if (guildSkillResetBtn) applyAdvancedActionButtonStyle(guildSkillResetBtn, { variant: 'red' });
       if (guildSkillResetBtn) {
         guildSkillResetBtn.addEventListener('click', async (e) => {
@@ -12559,9 +12562,12 @@ function showSettingsModal() {
             return;
           }
           const label = 'DELETE player-skills and player-equipment for ALL players';
-          if (!confirm(`${label}?\n\nThis cannot be undone.`)) return;
-          const typed = prompt('Type RESET to confirm:');
-          if (typed !== 'RESET') {
+          const confirmed = await confirmInSettingsModal(guildSkillResetBtn, {
+            text: `${label}?\n\nThis cannot be undone. Type RESET to confirm.`,
+            confirmLabel: 'Delete',
+            input: { placeholder: 'RESET', match: 'RESET' }
+          });
+          if (!confirmed) {
             if (guildSkillResetStatus) guildSkillResetStatus.textContent = 'Cancelled.';
             return;
           }
@@ -12596,7 +12602,7 @@ function showSettingsModal() {
         }
         challengesAdminSection.style.display = allowed ? 'block' : 'none';
       };
-      showChallengesAdminTools();
+      showChallengesAdminTools().catch(() => {});
       if (challengesClearSoloBtn) applyAdvancedActionButtonStyle(challengesClearSoloBtn, { variant: 'red' });
       if (challengesClearMultiplayerBtn) applyAdvancedActionButtonStyle(challengesClearMultiplayerBtn, { variant: 'red' });
       const runChallengesAdminClear = async (btn, label, runFn, successTotal) => {
@@ -12604,9 +12610,12 @@ function showSettingsModal() {
           if (challengesAdminStatus) challengesAdminStatus.textContent = 'Challenges mod not loaded.';
           return;
         }
-        if (!confirm(`${label}?\n\nThis cannot be undone.`)) return;
-        const typed = prompt('Type RESET to confirm:');
-        if (typed !== 'RESET') {
+        const confirmed = await confirmInSettingsModal(btn, {
+          text: `${label}?\n\nThis cannot be undone. Type RESET to confirm.`,
+          confirmLabel: 'Delete',
+          input: { placeholder: 'RESET', match: 'RESET' }
+        });
+        if (!confirmed) {
           if (challengesAdminStatus) challengesAdminStatus.textContent = 'Cancelled.';
           return;
         }
@@ -12667,7 +12676,10 @@ function showSettingsModal() {
         bestRunsCleanupBtn.addEventListener('click', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (!confirm('Migrate and clean up best-runs data for ALL players?\n\nLegacy records are moved into their season and season metadata is rewritten. Maps are not deleted.')) return;
+          if (!await confirmInSettingsModal(bestRunsCleanupBtn, {
+            text: 'Migrate and clean up best-runs data for ALL players?\n\nLegacy records are moved into their season and season metadata is rewritten. Maps are not deleted.',
+            confirmLabel: 'Run cleanup'
+          })) return;
           bestRunsCleanupBtn.disabled = true;
           if (bestRunsAdminStatus) bestRunsAdminStatus.textContent = 'Running cleanup...';
           try {
@@ -12687,29 +12699,6 @@ function showSettingsModal() {
         });
       }
 
-      const playercountCheckbox = content.querySelector('#playercount-toggle');
-      if (playercountCheckbox) {
-        playercountCheckbox.checked = config.enablePlayercount;
-        
-        playercountCheckbox.addEventListener('change', () => {
-          config.enablePlayercount = playercountCheckbox.checked;
-          saveConfig();
-          
-          if (playercountCheckbox.checked) {
-            removeHeaderLinks();
-            addPlayercountHeaderButton();
-          } else {
-            clearPlayerCountIntervals();
-            stopPlayercountNavOrderObserver();
-            // Hide in place — never removeChild from the React-rendered nav <ul>
-            // (see .claude/CLAUDE.md). addPlayercountHeaderButton() re-shows it.
-            const btn = document.querySelector('.playercount-header-btn');
-            const li = btn && btn.closest('li');
-            if (li) li.style.display = 'none';
-          }
-        });
-      }
-      
       const perfOverlayCheckbox = content.querySelector('#perf-overlay-toggle');
       if (perfOverlayCheckbox) {
         createSettingsCheckboxHandler('showPerfOverlay', startPerfOverlay, stopPerfOverlay)(perfOverlayCheckbox);
@@ -12717,7 +12706,7 @@ function showSettingsModal() {
 
       // Extras (moved from the popup): these write the same page-side flags the
       // popup used to inject, so they work regardless of which tab is focused.
-      const bindPageFlagCheckbox = (selector, storageKey, windowKey, action, isEnabled) => {
+      const bindPageFlagCheckbox = (selector, storageKey, windowKey, action, isEnabled, onChange) => {
         const checkbox = content.querySelector(selector);
         if (!checkbox) return;
         try {
@@ -12730,25 +12719,22 @@ function showSettingsModal() {
           } catch (_) {}
           window[windowKey] = enabled;
           window.postMessage({ from: 'BESTIARY_EXTENSION', action, enabled }, '*');
+          onChange?.(enabled);
         });
       };
-      bindPageFlagCheckbox('#outfiter-toggle', 'outfiter-enabled', 'OUTFITER_ENABLED', 'updateOutfiterMode', (v) => v === 'true');
       // Apply Outfiter live and verify it; if that cannot be confirmed, show the refresh warning.
-      const outfiterCheckbox = content.querySelector('#outfiter-toggle');
       const outfiterWarning = content.querySelector('#outfiter-refresh-warning');
-      if (outfiterCheckbox && outfiterWarning) {
-        outfiterCheckbox.addEventListener('change', () => {
-          const enabled = outfiterCheckbox.checked;
-          let applied = false;
-          try {
-            applied = window.Outfiter?.setEnabled?.(enabled) === true;
-          } catch (error) {
-            console.error('[Mod Settings] Outfiter live toggle failed:', error);
-          }
-          console.log('[Mod Settings] Outfiter live toggle:', { enabled, applied, outfiterLoaded: !!window.Outfiter?.setEnabled });
-          outfiterWarning.hidden = applied;
-        });
-      }
+      bindPageFlagCheckbox('#outfiter-toggle', 'outfiter-enabled', 'OUTFITER_ENABLED', 'updateOutfiterMode', (v) => v === 'true', (enabled) => {
+        if (!outfiterWarning) return;
+        let applied = false;
+        try {
+          applied = window.Outfiter?.setEnabled?.(enabled) === true;
+        } catch (error) {
+          console.error('[Mod Settings] Outfiter live toggle failed:', error);
+        }
+        console.log('[Mod Settings] Outfiter live toggle:', { enabled, applied, outfiterLoaded: !!window.Outfiter?.setEnabled });
+        outfiterWarning.hidden = applied;
+      });
       // The welcome page is on unless explicitly disabled.
       bindPageFlagCheckbox('#welcome-page-toggle', 'welcome-enabled', 'WELCOME_ENABLED', 'updateWelcomeMode', (v) => v !== 'false');
 
@@ -12756,15 +12742,18 @@ function showSettingsModal() {
       bindHuntAnalyzerCheckbox(content.querySelector('#hunt-analyzer-persist-toggle'), {
         settingsKey: 'persistData',
         defaultChecked: false,
+        // Turning persistence off deletes every saved session: ask first, restore the box on cancel.
+        confirmChange: (newValue, checkbox) => newValue || confirmInSettingsModal(checkbox, {
+          text: t('mods.betterUI.huntPersistOffConfirm'),
+          confirmLabel: t('mods.betterUI.huntPersistOffConfirmButton')
+        }),
         onAfterWrite: (newValue) => {
-          if (!newValue) {
-            localStorage.removeItem('huntAnalyzerData');
-            if (typeof window.HuntAnalyzerAPI?.clearPersistedStorage === 'function') {
-              window.HuntAnalyzerAPI.clearPersistedStorage().catch((err) => {
-                console.warn('[Mod Settings] Could not clear Hunt Analyzer IndexedDB:', err);
-              });
-            }
-          }
+          if (newValue) return;
+          // Direct removal covers the case where Hunt Analyzer has not loaded yet; the API call also clears IndexedDB.
+          localStorage.removeItem('huntAnalyzerData');
+          window.HuntAnalyzerAPI?.clearPersistedStorage?.().catch((err) => {
+            console.warn('[Mod Settings] Could not clear Hunt Analyzer IndexedDB:', err);
+          });
         }
       });
 
@@ -12799,6 +12788,7 @@ function showSettingsModal() {
           updateHuntAnalyzerSettings((s) => { s.gridSortBy = newSort; });
           syncHuntAnalyzerRuntimeSetting('gridSortBy', newSort);
           window.refreshHuntAnalyzerGrids?.();
+          console.log('[Mod Settings] Updated Hunt Analyzer gridSortBy:', newSort);
         });
       }
 
@@ -12833,60 +12823,27 @@ function showSettingsModal() {
         
         huntAnalyzerThemeSelector.addEventListener('change', () => {
           const newTheme = huntAnalyzerThemeSelector.value;
-          
           updateHuntAnalyzerSettings((s) => { s.theme = newTheme; });
+          syncHuntAnalyzerRuntimeSetting('theme', newTheme);
+          window.applyHuntAnalyzerTheme?.(newTheme, true);
           console.log('[Mod Settings] Updated Hunt Analyzer theme:', newTheme);
-          
-          // Also update runtime if Hunt Analyzer is loaded
-          if (window.HuntAnalyzerState && window.HuntAnalyzerState.settings) {
-            syncHuntAnalyzerRuntimeSetting('theme', newTheme);
-            console.log('[Mod Settings] Updated Hunt Analyzer runtime theme');
-            
-            // Call applyTheme function if available for immediate update
-            if (window.applyHuntAnalyzerTheme && typeof window.applyHuntAnalyzerTheme === 'function') {
-              window.applyHuntAnalyzerTheme(newTheme, true);
-              console.log('[Mod Settings] Applied Hunt Analyzer theme immediately');
-            }
-          }
         });
       }
-      
+
       // Hunt Analyzer visibility toggles
-      const visibilityToggles = content.querySelectorAll('.ha-visibility-toggle');
-      if (visibilityToggles.length > 0) {
-        // Load current visibility settings from localStorage
-        const currentVisibility = readHuntAnalyzerSettings().visibility || {};
+      const currentVisibility = readHuntAnalyzerSettings().visibility || {};
+      content.querySelectorAll('.ha-visibility-toggle').forEach((toggle) => {
+        const visKey = toggle.dataset.visKey;
+        if (!visKey) return;
+        toggle.checked = currentVisibility[visKey] !== false;
+        toggle.addEventListener('change', () => setHuntAnalyzerVisibility(visKey, toggle.checked));
+      });
 
-        visibilityToggles.forEach(toggle => {
-          const visKey = toggle.getAttribute('data-vis-key');
-          if (!visKey) return;
-
-          // Set initial checked state (default true if not explicitly set to false)
-          toggle.checked = currentVisibility[visKey] !== false;
-
-          toggle.addEventListener('change', () => {
-            updateHuntAnalyzerSettings((s) => {
-              if (!s.visibility) s.visibility = {};
-              s.visibility[visKey] = toggle.checked;
-            });
-
-            // Update runtime state if Hunt Analyzer is loaded
-            if (window.HuntAnalyzerState && window.HuntAnalyzerState.settings) {
-              if (!window.HuntAnalyzerState.settings.visibility) {
-                window.HuntAnalyzerState.settings.visibility = {};
-              }
-              window.HuntAnalyzerState.settings.visibility[visKey] = toggle.checked;
-            }
-
-            // Apply immediately if the function is exposed
-            if (typeof window.applyHuntAnalyzerVisibility === 'function') {
-              window.applyHuntAnalyzerVisibility();
-            }
-          });
-        });
-      }
-      
       // Backup settings
+      const showBackupInfo = (infoEl, text) => {
+        infoEl.style.display = 'block';
+        infoEl.textContent = text;
+      };
       const exportRunDataCheckbox = content.querySelector('#export-run-data');
       const runDataInfo = content.querySelector('#run-data-info');
       if (exportRunDataCheckbox && runDataInfo) {
@@ -12899,59 +12856,30 @@ function showSettingsModal() {
           saveConfig();
         });
         
-        // Check for Run Data and update info
-        try {
-          let runData = null;
-          let hasData = false;
-          if (window.RunTrackerAPI) {
-            runData = window.RunTrackerAPI.getAllRuns();
-            if (runData && runData.metadata) {
-              const runStats = runData.metadata;
-              if (runStats.totalRuns > 0) {
-                const estimatedSizeKB = Math.round((runStats.totalRuns * 1115) / 1024);
-                runDataInfo.style.display = 'block';
-                runDataInfo.textContent = tReplace('mods.betterUI.backupFoundRuns', {
-                  runs: runStats.totalRuns,
-                  maps: runStats.totalMaps,
-                  size: formatStorageSize(estimatedSizeKB)
-                });
-                hasData = true;
-              }
-            }
-          } else if (window.browserAPI && window.browserAPI.storage && window.browserAPI.storage.local) {
-            window.browserAPI.storage.local.get('ba_local_runs', result => {
-              const storedRunData = result?.ba_local_runs || null;
-              if (storedRunData && storedRunData.metadata) {
-                const runStats = storedRunData.metadata;
-                if (runStats.totalRuns > 0) {
-                  const estimatedSizeKB = Math.round((runStats.totalRuns * 1115) / 1024);
-                  runDataInfo.style.display = 'block';
-                  runDataInfo.textContent = tReplace('mods.betterUI.backupFoundRuns', {
-                    runs: runStats.totalRuns,
-                    maps: runStats.totalMaps,
-                    size: formatStorageSize(estimatedSizeKB)
-                  });
-                } else {
-                  runDataInfo.style.display = 'block';
-                  runDataInfo.textContent = t('mods.betterUI.backupNoDataFound');
-                }
-              } else {
-                runDataInfo.style.display = 'block';
-                runDataInfo.textContent = t('mods.betterUI.backupNoDataFound');
-              }
-            });
-            return; // Early return for async case
+        const showRunDataInfo = (runData) => {
+          const runStats = runData?.metadata;
+          if (runStats?.totalRuns > 0) {
+            const estimatedSizeKB = Math.round((runStats.totalRuns * 1115) / 1024);
+            showBackupInfo(runDataInfo, tReplace('mods.betterUI.backupFoundRuns', {
+              runs: runStats.totalRuns,
+              maps: runStats.totalMaps,
+              size: formatStorageSize(estimatedSizeKB)
+            }));
+          } else {
+            showBackupInfo(runDataInfo, t('mods.betterUI.backupNoDataFound'));
           }
-          
-          // Show "No data found" if no data was found
-          if (!hasData) {
-            runDataInfo.style.display = 'block';
-            runDataInfo.textContent = t('mods.betterUI.backupNoDataFound');
+        };
+        try {
+          if (window.RunTrackerAPI) {
+            showRunDataInfo(window.RunTrackerAPI.getAllRuns());
+          } else if (window.browserAPI?.storage?.local) {
+            window.browserAPI.storage.local.get('ba_local_runs', (result) => showRunDataInfo(result?.ba_local_runs));
+          } else {
+            showRunDataInfo(null);
           }
         } catch (e) {
           console.log('[Mod Settings] Could not check for Run Data:', e);
-          runDataInfo.style.display = 'block';
-          runDataInfo.textContent = t('mods.betterUI.backupNoDataFound');
+          showRunDataInfo(null);
         }
       }
       
@@ -12970,43 +12898,33 @@ function showSettingsModal() {
         // Check for Hunt Analyzer data and update info
         try {
           const huntData = localStorage.getItem('huntAnalyzerData');
-          if (huntData) {
-            try {
-              const parsed = JSON.parse(huntData);
-              const storedSessions = parsed.sessions ? parsed.sessions.length : 0;
-              const lifetimeBattles = Math.max(
-                storedSessions,
-                parsed.session?.count || 0,
-                (parsed.totals?.wins || 0) + (parsed.totals?.losses || 0)
-              );
-              const hasTotals = parsed.totals && (
-                parsed.totals.gold > 0 || parsed.totals.experience > 0 || parsed.totals.staminaSpent > 0
-              );
-              const hasTime = parsed.timeTracking?.accumulatedTimeMs > 0;
-              if (lifetimeBattles > 0 || hasTotals || hasTime) {
-                const estimatedSizeKB = Math.round(huntData.length / 1024);
-                huntAnalyzerInfo.style.display = 'block';
-                huntAnalyzerInfo.textContent = tReplace('mods.betterUI.backupFoundSessions', {
-                  sessions: lifetimeBattles,
-                  size: formatStorageSize(estimatedSizeKB)
-                });
-              } else {
-                huntAnalyzerInfo.style.display = 'block';
-                huntAnalyzerInfo.textContent = t('mods.betterUI.backupNoSessionsFound');
-              }
-            } catch (e) {
-              console.log('[Mod Settings] Could not parse Hunt Analyzer data:', e);
-              huntAnalyzerInfo.style.display = 'block';
-              huntAnalyzerInfo.textContent = t('mods.betterUI.backupNoDataFound');
-            }
+          if (!huntData) {
+            showBackupInfo(huntAnalyzerInfo, t('mods.betterUI.backupNoDataFound'));
           } else {
-            huntAnalyzerInfo.style.display = 'block';
-            huntAnalyzerInfo.textContent = t('mods.betterUI.backupNoDataFound');
+            const parsed = JSON.parse(huntData);
+            const storedSessions = parsed.sessions ? parsed.sessions.length : 0;
+            const lifetimeBattles = Math.max(
+              storedSessions,
+              parsed.session?.count || 0,
+              (parsed.totals?.wins || 0) + (parsed.totals?.losses || 0)
+            );
+            const hasTotals = parsed.totals && (
+              parsed.totals.gold > 0 || parsed.totals.experience > 0 || parsed.totals.staminaSpent > 0
+            );
+            const hasTime = parsed.timeTracking?.accumulatedTimeMs > 0;
+            if (lifetimeBattles > 0 || hasTotals || hasTime) {
+              const estimatedSizeKB = Math.round(huntData.length / 1024);
+              showBackupInfo(huntAnalyzerInfo, tReplace('mods.betterUI.backupFoundSessions', {
+                sessions: lifetimeBattles,
+                size: formatStorageSize(estimatedSizeKB)
+              }));
+            } else {
+              showBackupInfo(huntAnalyzerInfo, t('mods.betterUI.backupNoSessionsFound'));
+            }
           }
         } catch (e) {
           console.log('[Mod Settings] Could not check for Hunt Analyzer data:', e);
-          huntAnalyzerInfo.style.display = 'block';
-          huntAnalyzerInfo.textContent = t('mods.betterUI.backupNoDataFound');
+          showBackupInfo(huntAnalyzerInfo, t('mods.betterUI.backupNoDataFound'));
         }
       }
       
@@ -15413,6 +15331,12 @@ function teardownAdvancedHoverDelegation() {
   advancedHoverState.delegatedBound = false;
 }
 
+/** After either hover toggle is switched off: rebuild if the other is still on, else tear down. */
+function resyncCreatureHoverTooltips() {
+  removeAdvancedStatsOnHover();
+  if (isCreatureHoverTooltipEnabled()) applyAdvancedStatsOnHover();
+}
+
 function applyAdvancedStatsOnHover() {
   if (isCreatureHoverTooltipEnabled()) {
     rebuildAdvancedHoverResolvedMap();
@@ -15865,7 +15789,6 @@ function startEasterEggWatcher() {
   }, 150);
   easterEggDemonObserver.observe(document.body, { childList: true, subtree: true });
 
-  console.log('[Mod Settings] Easter Egg watcher started');
 }
 
 function stopEasterEggWatcher() {
@@ -16012,7 +15935,6 @@ function applyShinyEnemies() {
     if (appliedCount > 0) {
       const currentResult = `${appliedCount}-${skippedCount}`;
       if (lastShinyEnemiesLogResult !== currentResult) {
-        console.log(`[Mod Settings] Shiny enemies applied to ${appliedCount} creatures (skipped ${skippedCount} unobtainable)`);
         lastShinyEnemiesLogResult = currentResult;
       }
     }
@@ -16048,13 +15970,11 @@ function applySetupLabelsVisibility(show) {
   const setupContainer = document.querySelector('.mb-2.flex.items-center.gap-2');
   if (setupContainer) {
     setupContainer.style.display = show ? '' : 'none';
-    console.log('[Mod Settings] Setup labels container visibility:', show ? 'visible' : 'hidden');
   }
 }
 
 // Start observer for setup labels container
 function startSetupLabelsObserver() {
-  console.log('[Mod Settings] Starting setup labels observer');
   
   const observer = new MutationObserver(() => {
     // Reapply visibility whenever DOM changes
@@ -17453,7 +17373,6 @@ function scheduleAutoplaySessionCheckboxFeatures() {
 }
 
 function startAutoplaySessionCheckboxObserver() {
-  console.log('[Mod Settings] Starting autoplay session checkbox observer');
 
   const observer = new MutationObserver(() => {
     scheduleAutoplaySessionCheckboxFeatures();
@@ -17476,7 +17395,6 @@ function hideWebsiteFooter() {
   const footer = document.querySelector('footer.mt-5');
   if (footer) {
     footer.style.display = 'none';
-    console.log('[Mod Settings] Website footer hidden');
   }
 }
 
@@ -17729,7 +17647,7 @@ function buildInventoryColumnsStyleCss() {
     `grid-template-columns:repeat(${cols},${colWidth}px)!important;` +
     `width:max-content!important;max-width:100%!important;}` +
     `.${INVENTORY_TITLE_CLASS}{` +
-    `min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;` +
+    `min-width:0;${window.BAClip.css}` +
     `flex:1 1 0%;line-height:1;}`;
 
   // Narrower than default 4-col: shrink widget to the grid and ellipsis the title.
@@ -19145,7 +19063,6 @@ function applyOldOutfits(attempt = 0) {
   style.id = OLD_OUTFITS_STYLE_ID;
   style.textContent = cssText;
   document.head.appendChild(style);
-  console.log('[Mod Settings] Old outfits applied:', style.sheet?.cssRules.length ?? 0, 'rules');
 }
 
 function removeOldOutfits() {
@@ -19163,7 +19080,6 @@ function removeCompactNavBar() {
 
 // Start observer for compact nav bar
 function startCompactNavBarObserver() {
-  console.log('[Mod Settings] Starting compact nav bar observer');
 
   const observer = new MutationObserver(() => {
     if (!config.compactNavBar) return;
@@ -19234,7 +19150,6 @@ function updateStaminaTimer() {
       
       // Calculate ready time
       const readyTime = calculateStaminaReadyTime(currentStamina, maxStamina);
-      console.log(`[Mod Settings] Stamina: ${oldValue || 'init'}→${currentStamina}/${maxStamina}, Status: ${readyTime}`);
       
       // Update timer only if stamina changed
       updateTimerDisplay(readyTime);
@@ -19254,7 +19169,6 @@ function updateTimerDisplay(readyTime) {
   
   // Find or create timer element
   if (!timerState.element) {
-    console.log('[Mod Settings] Creating stamina timer element');
     
     // Create timer element with styles
     timerState.element = document.createElement('span');
@@ -19288,7 +19202,6 @@ function updateTimerDisplay(readyTime) {
 
 // Initialize stamina timer with retry logic
 function initStaminaTimer() {
-  console.log('[Mod Settings] Initializing stamina timer');
   
   const tryInit = () => {
     const staminaDiv = document.querySelector(SELECTORS.STAMINA_DIV);
@@ -19301,13 +19214,11 @@ function initStaminaTimer() {
     // Fix Chrome flexbox wrapping
     applyChromeFlex();
     
-    console.log('[Mod Settings] Stamina button found, setting up timer');
     
     // Initial update
     updateStaminaTimer();
     
     // Also update when stamina changes (observe only the stamina values span)
-    console.log('[Mod Settings] Setting up MutationObserver for stamina changes');
     const staminaSpan = staminaDiv.querySelector(SELECTORS.STAMINA_PARENT_SPAN);
     if (staminaSpan) {
       observers.stamina = new MutationObserver((mutations) => {
@@ -19328,7 +19239,6 @@ function initStaminaTimer() {
       });
     }
     
-    console.log('[Mod Settings] Stamina timer initialization complete');
   };
   
   tryInit();
@@ -19412,7 +19322,6 @@ function initTabObserver() {
       });
     });
     
-    console.log(`[Mod Settings] Tab observer initialized, watching ${tabButtons.length} tabs`);
   } catch (error) {
     console.error('[Mod Settings] Error initializing tab observer:', error);
   }
@@ -19536,7 +19445,6 @@ function startCreatureContainerObserver(options = {}) {
   });
   
   if (!quiet) {
-    console.log('[Mod Settings] Creature container observer started');
   }
 }
 
@@ -19648,7 +19556,6 @@ function initScrollLockObserver(options = {}) {
   });
   
   if (!quiet) {
-    console.log('[Mod Settings] Scroll lock observer started');
   }
 }
 
@@ -19662,7 +19569,6 @@ function startBattleBoardObserver(options = {}) {
   if (isPausedForAnalysis) return;
   
   if (!quiet) {
-    console.log('[Mod Settings] Starting battle board observer...');
   }
   
   // Disconnect existing observer if any
@@ -19877,7 +19783,6 @@ function startBattleBoardObserver(options = {}) {
   });
   
   if (!quiet) {
-    console.log('[Mod Settings] Battle board observer started');
   }
   
   // Variables to store unsubscribe functions
@@ -19913,7 +19818,6 @@ function startBattleBoardObserver(options = {}) {
       });
       
       if (!quiet) {
-        console.log('[Mod Settings] Board state listeners added');
       }
     } catch (error) {
       console.error('[Mod Settings] Error setting up board state listeners:', error);
@@ -19945,7 +19849,6 @@ function startBattleBoardObserver(options = {}) {
       });
       
       if (!quiet) {
-        console.log('[Mod Settings] Board config subscription added for summoned enemies');
       }
     } catch (error) {
       console.error('[Mod Settings] Error setting up board config subscription:', error);
@@ -20034,7 +19937,6 @@ function resetBoardActivityTimer() {
 // Reset internal timer when a new game starts
 function resetInternalTimer() {
   internalTimerStartTime = Date.now();
-  console.log('[Mod Settings] Internal timer reset');
 }
 
 // Get the autoplay session timer from the DOM
@@ -20071,7 +19973,6 @@ function startAutoplayRefreshMonitor(options = {}) {
   const quiet = options.quiet === true;
   try {
     if (!quiet) {
-      console.log('[Mod Settings] Starting autoplay refresh monitor');
     }
     
     // Clear any existing monitoring
@@ -20086,9 +19987,6 @@ function startAutoplayRefreshMonitor(options = {}) {
     }
     
     if (!quiet) {
-      console.log('[Mod Settings] Game state available:', !!globalThis.state);
-      console.log('[Mod Settings] Board state available:', !!globalThis.state.board);
-      console.log('[Mod Settings] Game timer available:', !!globalThis.state.gameTimer);
     }
     
     // Listen for new game events to start monitoring autoplay session
@@ -20097,7 +19995,6 @@ function startAutoplayRefreshMonitor(options = {}) {
       subscriptions.autoplayRefreshGame = globalThis.state.board.on('newGame', (event) => {
         if (isBlockedByAnalysisMods()) return;
 
-        console.log('[Mod Settings] New game event:', event);
         
         // Reset board activity timer on new game
         resetBoardActivityTimer();
@@ -20137,7 +20034,6 @@ function startAutoplayRefreshMonitor(options = {}) {
       });
       
       if (!quiet) {
-        console.log('[Mod Settings] Game event listeners set up for newGame, setPlayMode, and board state changes');
       }
     }
     
@@ -20145,7 +20041,6 @@ function startAutoplayRefreshMonitor(options = {}) {
     if (globalThis.state.gameTimer) {
       const gameTimerState = globalThis.state.gameTimer.getSnapshot();
       if (!quiet) {
-        console.log('[Mod Settings] Current game timer state:', gameTimerState.context.state);
       }
       if (gameTimerState.context.state === 'playing') {
         if (!quiet) {
@@ -20170,9 +20065,7 @@ function startAutoplayRefreshMonitor(options = {}) {
     }, 10000); // Check every 10 seconds
     
     if (!quiet) {
-      console.log('[Mod Settings] Autoplay refresh monitor started - waiting for new game or monitoring current game');
       const testTime = getAutoplaySessionTime();
-      console.log(`[Mod Settings] Test autoplay session time: ${testTime.toFixed(1)} minutes`);
     }
   } catch (error) {
     console.error('[Mod Settings] Error starting autoplay refresh monitor:', error);
@@ -20537,7 +20430,6 @@ function enableMuteAllGameSounds() {
   requestTabMuted(true)
     .then((response) => {
       if (response && response.success) {
-        console.log('[Mod Settings] Mute all game sounds enabled (browser tab muted)');
       } else {
         console.warn('[Mod Settings] Failed to mute tab:', response?.error || response);
       }
@@ -20831,7 +20723,6 @@ async function fetchLivePlayerCount() {
 
     playercountState.currentPlayerCount = count;
     playercountState.lastUpdateTime = new Date();
-    console.log(`[Mod Settings] Player count updated: ${count}`);
     return count;
   } catch (error) {
     reportFetchError('[Mod Settings] Error fetching player count:', error);
@@ -21042,7 +20933,6 @@ function addOrShowHeaderNavItem({ selector, buildLi, onReady, label }) {
       li = buildLi();
       // Always append at the end — never splice between the game's own <li>s.
       headerUl.appendChild(li);
-      if (label) console.log(`[Mod Settings] ${label} appended to nav.`);
     }
     try {
       onReady?.(li, created);
@@ -21104,7 +20994,6 @@ function removeHeaderLinks() {
       if (!li || li.dataset.modSettingsHidden === 'true') return;
       li.style.display = 'none';
       li.dataset.modSettingsHidden = 'true';
-      console.log(`[Mod Settings] ${label} link hidden in header`);
     };
 
     // Hide Wiki link
@@ -21120,6 +21009,14 @@ function removeHeaderLinks() {
     hideLi(discordLi, 'Discord');
   };
   tryRemove();
+}
+
+/** Undo removeHeaderLinks(): show the Wiki/Discord links again (hidden in place, never removed). */
+function restoreHeaderLinks() {
+  document.querySelectorAll('header ul li[data-mod-settings-hidden="true"]').forEach((li) => {
+    li.style.display = '';
+    delete li.dataset.modSettingsHidden;
+  });
 }
 
 // Add Playercount button to the header (kept pinned to the far right).
@@ -21164,10 +21061,11 @@ function saveModPriorities(priorities) {
   if (ok) console.log('[Mod Settings] Mod priorities saved:', priorities);
 }
 
-// Load and display mod priorities in the UI
+// Load and display mod priorities in the UI. Returns { refreshRow(modName) } for live status updates.
 function loadAndDisplayModPriorities(container) {
+  const noRows = { refreshRow() {} };
   const listContainer = container.querySelector('#mod-coordination-list');
-  if (!listContainer) return {};
+  if (!listContainer) return noRows;
   
   // Clear existing content (the description paragraph lives outside this container)
   listContainer.innerHTML = '';
@@ -21175,132 +21073,94 @@ function loadAndDisplayModPriorities(container) {
   // Get all registered mods from ModCoordination
   if (!window.ModCoordination) {
     listContainer.innerHTML = `<p style="color: #888; font-size: 13px;">${t('mods.betterUI.modCoordinationNotAvailable')}</p>`;
-    return {};
+    return noRows;
   }
   
   const allMods = window.ModCoordination.getAllMods();
   if (allMods.length === 0) {
     listContainer.innerHTML = `<p style="color: #888; font-size: 13px;">${t('mods.betterUI.modCoordinationNoMods')}</p>`;
-    return {};
+    return noRows;
   }
   
-  // Load saved priorities
-  const savedPriorities = loadModPriorities();
+  // modName -> { input, statusSpan, resetBtn, defaultPriority, accepted }
+  // accepted is the last value ModCoordination took, so a refused edit can go back to it.
+  const rows = new Map();
   
-  // Map to store status spans for dynamic updates (modName -> statusSpan)
-  const statusMap = {};
+  const refreshRow = (modName) => {
+    const row = rows.get(modName);
+    const state = window.ModCoordination?.getModState(modName);
+    if (!row || !state) return;
+    const current = Number(row.input.value);
+    updatePriorityStatus(row.statusSpan, state, row.defaultPriority, current);
+    row.resetBtn.style.display = current === row.defaultPriority ? 'none' : 'block';
+  };
   
-  // Create input for each mod
+  // The one place a priority changes: apply it, keep the saved overrides in step, refresh the row.
+  const setPriority = (modName, requested) => {
+    const row = rows.get(modName);
+    if (!row || !window.ModCoordination) return false;
+    const value = Math.max(0, Math.min(255, Math.round(requested)));
+    const previous = row.accepted;
+    if (!window.ModCoordination.updateModPriority(modName, value)) {
+      console.error(`[Mod Settings] Failed to update priority for ${modName}`);
+      row.input.value = previous;
+      return false;
+    }
+    row.accepted = value;
+    row.input.value = value;
+    const saved = loadModPriorities();
+    if (value === row.defaultPriority) delete saved[modName];
+    else saved[modName] = value;
+    saveModPriorities(saved);
+    refreshRow(modName);
+    console.log(`[Mod Settings] Updated priority for ${modName}: ${previous} → ${value}`);
+    return true;
+  };
+  
   allMods.forEach(mod => {
+    const defaultPriority = mod.defaultPriority ?? mod.priority;
+    
     const modRow = document.createElement('div');
     modRow.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.1);';
     
-    // Mod name label
     const nameLabel = document.createElement('span');
     nameLabel.textContent = mod.name;
-    nameLabel.style.cssText = 'flex: 1; color: #ccc; font-size: 12px; min-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;';
+    nameLabel.style.cssText = 'flex: 1; color: #ccc; font-size: 12px; min-width: 100px; ' + window.BAClip.css;
     
-    // Priority input
     const priorityInput = document.createElement('input');
     priorityInput.type = 'number';
     priorityInput.min = '0';
     priorityInput.max = '255';
     priorityInput.step = '1';
-    const currentPriority = savedPriorities[mod.name] !== undefined ? savedPriorities[mod.name] : mod.priority;
-    priorityInput.value = currentPriority;
+    priorityInput.value = mod.priority;
     priorityInput.style.cssText = 'width: 50px; padding: 3px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; font-size: 12px;';
-    priorityInput.setAttribute('data-mod-name', mod.name);
-    priorityInput.setAttribute('data-original-priority', mod.priority);
-    priorityInput.setAttribute('data-current-priority', currentPriority);
     
-    // Status indicator
     const statusSpan = document.createElement('span');
     statusSpan.style.cssText = 'font-size: 10px; color: #888; min-width: 70px; text-align: right;';
-    updatePriorityStatus(statusSpan, mod, parseInt(priorityInput.value));
     
-    // Store status span in map for dynamic updates
-    statusMap[mod.name] = statusSpan;
-    
-    // Reset button (only show if priority is modified)
     const resetBtn = document.createElement('button');
     resetBtn.textContent = t('mods.betterUI.modCoordinationReset');
     resetBtn.style.cssText = 'padding: 2px 6px; font-size: 10px; background: #333; color: #ccc; border: 1px solid #555; border-radius: 3px; cursor: pointer; opacity: 0.7;';
     resetBtn.title = t('mods.betterUI.modCoordinationResetTooltip');
-    if (currentPriority === mod.priority) {
-      resetBtn.style.display = 'none';
-    }
     
-    // Handle input change
+    rows.set(mod.name, { input: priorityInput, statusSpan, resetBtn, defaultPriority, accepted: mod.priority });
+    
     priorityInput.addEventListener('change', () => {
-      const newPriority = Math.max(0, Math.min(255, parseInt(priorityInput.value) || 0));
-      priorityInput.value = newPriority;
-      
-      // Update ModCoordination
-      if (window.ModCoordination) {
-        const oldPriority = parseInt(priorityInput.getAttribute('data-current-priority') || currentPriority);
-        const success = window.ModCoordination.updateModPriority(mod.name, newPriority);
-        if (success) {
-          console.log(`[Mod Settings] Updated priority for ${mod.name}: ${oldPriority} → ${newPriority}`);
-          
-          // Update the current priority attribute
-          priorityInput.setAttribute('data-current-priority', newPriority);
-          
-          // Save to localStorage
-          const updatedPriorities = loadModPriorities();
-          const originalPriority = parseInt(priorityInput.getAttribute('data-original-priority'));
-          if (newPriority === originalPriority) {
-            delete updatedPriorities[mod.name];
-          } else {
-            updatedPriorities[mod.name] = newPriority;
-          }
-          saveModPriorities(updatedPriorities);
-          
-          // Update status and reset button visibility
-          updatePriorityStatus(statusSpan, mod, newPriority);
-          resetBtn.style.display = newPriority === originalPriority ? 'none' : 'block';
-        } else {
-          console.error(`[Mod Settings] Failed to update priority for ${mod.name}`);
-          priorityInput.value = currentPriority; // Revert to current value
-        }
+      const typed = parseInt(priorityInput.value, 10);
+      if (!Number.isFinite(typed)) {
+        priorityInput.value = rows.get(mod.name).accepted; // empty or invalid: keep the old value
+        return;
       }
+      setPriority(mod.name, typed);
     });
-    
-    // Handle reset button
-    resetBtn.addEventListener('click', () => {
-      // Get the original priority from the mod's default (stored in data attribute)
-      const originalPriority = parseInt(priorityInput.getAttribute('data-original-priority'));
-      priorityInput.value = originalPriority;
-      
-      // Update ModCoordination
-      if (window.ModCoordination) {
-        const currentPriority = parseInt(priorityInput.getAttribute('data-current-priority') || priorityInput.value);
-        const success = window.ModCoordination.updateModPriority(mod.name, originalPriority);
-        if (success) {
-          // Update the current priority attribute
-          priorityInput.setAttribute('data-current-priority', originalPriority);
-          
-          // Remove from saved priorities
-          const updatedPriorities = loadModPriorities();
-          delete updatedPriorities[mod.name];
-          saveModPriorities(updatedPriorities);
-          
-          // Update status and hide reset button
-          updatePriorityStatus(statusSpan, mod, originalPriority);
-          resetBtn.style.display = 'none';
-          
-          console.log(`[Mod Settings] Reset priority for ${mod.name}: ${currentPriority} → ${originalPriority}`);
-        } else {
-          console.error(`[Mod Settings] Failed to reset priority for ${mod.name}`);
-        }
-      }
-    });
+    resetBtn.addEventListener('click', () => setPriority(mod.name, defaultPriority));
     
     modRow.appendChild(nameLabel);
     modRow.appendChild(priorityInput);
     modRow.appendChild(statusSpan);
     modRow.appendChild(resetBtn);
-    
     listContainer.appendChild(modRow);
+    refreshRow(mod.name);
   });
   
   // Add info text at bottom
@@ -21314,9 +21174,9 @@ function loadAndDisplayModPriorities(container) {
   resetAllContainer.style.cssText = 'margin-top: 15px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1);';
   
   const resetAllBtn = document.createElement('button');
-  resetAllBtn.textContent = t('mods.betterUI.modCoordinationResetAll') || 'Reset All';
+  resetAllBtn.textContent = t('mods.betterUI.modCoordinationResetAll');
   resetAllBtn.style.cssText = 'padding: 6px 12px; font-size: 12px; background: #333; color: #ccc; border: 1px solid #555; border-radius: 4px; cursor: pointer; width: 100%; transition: transform 120ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;';
-  resetAllBtn.title = t('mods.betterUI.modCoordinationResetAllTooltip') || 'Reset all mod priorities to their default values';
+  resetAllBtn.title = t('mods.betterUI.modCoordinationResetAllTooltip');
   const resetAllDefaultText = resetAllBtn.textContent;
   const resetAllDefaultStyle = {
     background: '#333',
@@ -21328,57 +21188,23 @@ function loadAndDisplayModPriorities(container) {
   let resetAllFeedbackTimeout = null;
   
   resetAllBtn.addEventListener('click', () => {
-    if (!window.ModCoordination) return;
-    
-    const allMods = window.ModCoordination.getAllMods();
     let resetCount = 0;
+    for (const [modName, row] of rows) {
+      if (row.accepted !== row.defaultPriority && setPriority(modName, row.defaultPriority)) resetCount++;
+    }
     
-    // Reset each mod to its original priority
-    allMods.forEach(mod => {
-      const priorityInput = listContainer.querySelector(`input[data-mod-name="${mod.name}"]`);
-      if (!priorityInput) return;
-      
-      const originalPriority = parseInt(priorityInput.getAttribute('data-original-priority'));
-      const currentPriority = parseInt(priorityInput.getAttribute('data-current-priority') || priorityInput.value);
-      
-      // Only reset if it's been modified
-      if (currentPriority !== originalPriority) {
-        priorityInput.value = originalPriority;
-        priorityInput.setAttribute('data-current-priority', originalPriority);
-        
-        // Update ModCoordination
-        const success = window.ModCoordination.updateModPriority(mod.name, originalPriority);
-        if (success) {
-          resetCount++;
-          
-          // Update status and reset button visibility
-          const statusSpan = statusMap[mod.name];
-          if (statusSpan) {
-            updatePriorityStatus(statusSpan, mod, originalPriority);
-          }
-          
-          const resetBtn = priorityInput.parentElement.querySelector('button');
-          if (resetBtn && resetBtn !== resetAllBtn) {
-            resetBtn.style.display = 'none';
-          }
-        }
-      }
-    });
-    
-    // Clear saved priorities from localStorage
     if (resetCount > 0) {
-      saveModPriorities({});
       console.log(`[Mod Settings] Reset ${resetCount} mod priority(ies) to default`);
       
       // Visual success feedback so users know their click worked.
-      resetAllBtn.textContent = `\u2713 ${t('mods.betterUI.modCoordinationResetAll') || 'Reset All'} (${resetCount})`;
+      resetAllBtn.textContent = `\u2713 ${resetAllDefaultText} (${resetCount})`;
       resetAllBtn.style.background = '#14532d';
       resetAllBtn.style.color = '#dcfce7';
       resetAllBtn.style.borderColor = '#22c55e';
       resetAllBtn.style.boxShadow = '0 0 0 1px rgba(34,197,94,0.35), 0 0 10px rgba(34,197,94,0.25)';
     } else {
       console.log('[Mod Settings] No mod priorities to reset');
-      resetAllBtn.textContent = t('mods.betterUI.modCoordinationNoChanges') || 'No changes';
+      resetAllBtn.textContent = t('mods.betterUI.modCoordinationNoChanges');
       resetAllBtn.style.background = '#374151';
       resetAllBtn.style.color = '#e5e7eb';
       resetAllBtn.style.borderColor = '#6b7280';
@@ -21409,15 +21235,11 @@ function loadAndDisplayModPriorities(container) {
   resetAllContainer.appendChild(resetAllBtn);
   listContainer.appendChild(resetAllContainer);
   
-  // Return status map for dynamic updates
-  return statusMap;
+  return { refreshRow };
 }
 
-// Update priority status indicator
-function updatePriorityStatus(statusSpan, mod, currentPriority) {
-  const originalPriority = mod.priority;
-  const isModified = currentPriority !== originalPriority;
-  
+// Update priority status indicator. defaultPriority is the mod's own default, not a saved override.
+function updatePriorityStatus(statusSpan, mod, defaultPriority, currentPriority) {
   if (mod.active) {
     statusSpan.textContent = t('mods.betterUI.modCoordinationStatusActive');
     statusSpan.style.color = '#4ade80';
@@ -21429,7 +21251,7 @@ function updatePriorityStatus(statusSpan, mod, currentPriority) {
     statusSpan.style.color = '#888';
   }
   
-  if (isModified) {
+  if (currentPriority !== defaultPriority) {
     statusSpan.textContent += t('mods.betterUI.modCoordinationStatusModified');
     statusSpan.style.color = '#fbbf24';
   }
@@ -21615,7 +21437,6 @@ function initBetterUI() {
 
   initState.inProgress = true;
   try {
-    console.log('[Mod Settings] Starting initialization');
     writeMutedToastIds(readMutedToastIds()); // re-resolve the muted display names in the current language
     
     const features = [
@@ -21625,7 +21446,6 @@ function initBetterUI() {
     
     features.forEach(feature => {
       if (feature.enabled) {
-        console.log(`[Mod Settings] Initializing ${feature.name}`);
         feature.init();
       } else {
         console.log(`[Mod Settings] ${feature.name} disabled in config`);
@@ -21638,18 +21458,15 @@ function initBetterUI() {
     }
     
     if (config.enableShinyEnemies) {
-      console.log('[Mod Settings] Applying shiny enemies');
       startBattleBoardObserver();
       applyShinyEnemies();
     }
 
     if (config.enableEasterEggs) {
-      console.log('[Mod Settings] Starting Easter Egg watcher');
       startEasterEggWatcher();
     }
 
     if (isCreatureHoverTooltipEnabled()) {
-      console.log('[Mod Settings] Applying creature hover tooltip');
       applyAdvancedStatsOnHover();
     }
     
@@ -21657,14 +21474,12 @@ function initBetterUI() {
     initTitleTooltips();
 
     if (config.enableAutoplayRefresh) {
-      console.log('[Mod Settings] Autoplay refresh enabled in config, starting monitor');
       startAutoplayRefreshMonitor();
     } else {
       console.log('[Mod Settings] Autoplay refresh disabled in config');
     }
     
     if (config.muteAllGameSounds) {
-      console.log('[Mod Settings] Mute all game sounds enabled in config, muting tab');
       enableMuteAllGameSounds();
     } else {
       console.log('[Mod Settings] Mute all game sounds disabled in config');
@@ -21677,7 +21492,6 @@ function initBetterUI() {
     }
     
     if (config.enablePlayercount) {
-      console.log('[Mod Settings] Playercount enabled in config, initializing');
       removeHeaderLinks();
       addPlayercountHeaderButton();
     } else {
@@ -21693,7 +21507,6 @@ function initBetterUI() {
     scheduleTimeout(() => {
       applySetupLabelsVisibility(config.showSetupLabels);
       observers.setupLabels = startSetupLabelsObserver();
-      console.log('[Mod Settings] Setup labels visibility applied:', config.showSetupLabels);
     }, 1000); // Delay to ensure DOM is ready
 
     if (config.showPerfOverlay) startPerfOverlay();
@@ -21880,7 +21693,6 @@ function cleanupBetterUI() {
     if (boardStateUnsubscribe) {
       try {
         boardStateUnsubscribe();
-        console.log('[Mod Settings] Board state listeners unsubscribed');
       } catch (error) {
         console.warn('[Mod Settings] Error unsubscribing board state listeners:', error);
       }

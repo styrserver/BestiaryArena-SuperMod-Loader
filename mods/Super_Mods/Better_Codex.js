@@ -515,10 +515,6 @@
     try {
       catalogRows = Object.values(gameModule('Unknown codex availability')).find((value) => value &&
         typeof value === 'object' && CATEGORIES.every((category) => Array.isArray(value[category]))) || null;
-      if (catalogRows) {
-        console.log('[Better Codex] Foil cards known:', CATEGORIES.map((category) =>
-          `${category} ${catalogRows[category].filter((row) => row.card?.foil === true).length}`).join(', '));
-      }
     } catch (error) {
       console.warn('[Better Codex] Card catalog unavailable:', error);
     }
@@ -1052,8 +1048,6 @@
     });
     add('room', () => globalThis.state.utils.REGIONS.flatMap((region) => region.rooms).filter(isHidden)
       .map((room) => ({ category: 'room', id: room.id, data: { ...room, name: globalThis.state.utils.ROOM_NAME[room.id] } })));
-    console.log('[Better Codex] Hidden cards:',
-      EXTRA_CATEGORIES.map((category) => `${category} ${found[category].length}`).join(', '));
     return found;
   }
 
@@ -1864,7 +1858,6 @@
 
   function checkWhenLoaded(secondsLeft) {
     if (globalThis.state?.player?.getSnapshot?.()?.context?.loaded || secondsLeft <= 0) {
-      console.log('[Better Codex] First check,', secondsLeft > 0 ? 'game data loaded' : 'game data still not loaded');
       return scheduleTracked(0);
     }
     trackTimer = setTimeout(() => checkWhenLoaded(secondsLeft - 1), 1000);
@@ -2252,7 +2245,7 @@
   function announceOffers(received, done) {
     if (done) return tradeToast(done.type, done.message);
     const fresh = received.filter((offer) => !offer.proposedByPlayer && !announced.has(offerKey(offer)));
-    if (!fresh.length) return console.log('[Better Codex] No new offer to announce');
+    if (!fresh.length) return;
     fresh.forEach((offer) => announced.add(offerKey(offer)));
     const names = [...new Set(fresh.map((offer) => offer.partner?.name || '?'))].slice(0, 3).join(', ');
     tradeToast('info', t('pendingToast').replace('{count}', fresh.length).replace('{players}', names));
@@ -2282,7 +2275,6 @@
       }
       const { received, trades } = await fetchOffers(context.lastTradeId);
       if (disposed) return;
-      console.log('[Better Codex] Offer check:', received.length, 'received,', trades.length, 'trades not applied yet');
       let done = null;
       const declined = [];
       const judged = readAuto().accept && !trades.length ? received : [];

@@ -2192,10 +2192,8 @@ async function showImprovementsModal() {
 // 14. Entry Point & Exports
 // =======================
 
-console.log('Highscores mod initializing...');
 
 if (api) {
-  console.log('BestiaryModAPI available in Highscores mod');
 
   window.highscoreButton = api.ui.addButton({
     id: HIGHSCORE_BUTTON_ID,
@@ -2205,12 +2203,10 @@ if (api) {
     onClick: showImprovementsModal
   });
 
-  console.log('Highscores button added');
 } else {
   console.error('BestiaryModAPI not available in Highscores mod');
 }
 
-console.log('Highscores mod initialization complete');
 
 exports = {
   showImprovements: showImprovementsModal

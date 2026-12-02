@@ -467,7 +467,6 @@ function watchStaminaDepletion(onDepleted) {
         return;
     }
 
-    console.log('[Better Boosted Maps] Watching for stamina depletion...');
     let depleted = false;
     const cost = staminaCheck.cost || DEFAULT_STAMINA_COST;
     const isCurrentWatch = () => watchGen === staminaDepletionWatchGen;
@@ -530,7 +529,6 @@ function startStaminaTooltipMonitoring(onRecovered, requiredStamina) {
 
     const staminaCheck = hasInsufficientStamina();
     if (!staminaCheck.insufficient) {
-        console.log('[Better Boosted Maps] Stamina sufficient - skipping recovery monitoring');
         return;
     }
 
@@ -990,7 +988,6 @@ function getAvailableSetupOptions() {
             const labels = JSON.parse(window.localStorage.getItem('stored-setup-labels') || '[]');
             if (Array.isArray(labels) && labels.length > 0) {
                 options.push(...labels);
-                console.log('[Better Boosted Maps] Better Setups labels found:', labels);
             }
         } catch (error) {
             console.error('[Better Boosted Maps] Error parsing Better Setups labels:', error);
@@ -1031,11 +1028,9 @@ function findSetupButton(option) {
     });
     
     if (setupButton) {
-        console.log(`[Better Boosted Maps] Found Better Setups button: ${setupButton.textContent.trim()}`);
         
         // Check if this button has a saved setup
         if (hasSavedSetup(setupButton)) {
-            console.log(`[Better Boosted Maps] Button has saved setup (green) - using it`);
             return setupButton;
         } else {
             console.log(`[Better Boosted Maps] Button has no saved setup (grey) - falling back to Auto-setup`);
@@ -1189,7 +1184,6 @@ function getBoostedMapData() {
         }
         
         const boostedMap = dailyContext.boostedMap;
-        console.log('[Better Boosted Maps] Boosted map data:', boostedMap);
         
         return {
             roomId: boostedMap.roomId,
@@ -1428,7 +1422,6 @@ function shouldFarmBoostedMap() {
         const isMapEnabled = settings.maps?.[boostedData.roomId] !== false;
 
         if (!isMapEnabled) {
-            console.log(`[Better Boosted Maps] Map "${roomName}" is not enabled`);
             return bbmResolveFallbackFarmCheck(`Map "${roomName}" not enabled`, settings);
         }
 
@@ -1520,7 +1513,6 @@ function canRunBoostedMaps() {
 
     // Pending/live raids with Raid Hunter enabled must win even before RH marks itself active.
     if (isAnyRaidBlockingBoostedMaps()) {
-        console.log('[Better Boosted Maps] Cannot run - Raid Hunter is active or has live raids');
         return false;
     }
     
@@ -1592,7 +1584,6 @@ function setupDailyStateMonitoring() {
             equipId: initialData.equipId,
             equipStat: initialData.equipStat
         };
-        console.log('[Better Boosted Maps] Initial boosted map tracked:', modState.lastBoostedMap);
     }
     
     // Subscribe to daily state changes
@@ -1626,7 +1617,6 @@ function setupDailyStateMonitoring() {
         }
     });
     
-    console.log('[Better Boosted Maps] Daily state monitoring enabled');
 }
 
 function handleBoostedMapChange() {
@@ -1946,7 +1936,6 @@ function loadBoostedMapsState() {
     if (saved !== null) {
         try {
             modState.enabled = JSON.parse(saved);
-            console.log('[Better Boosted Maps] Loaded state:', modState.enabled);
         } catch (error) {
             console.error('[Better Boosted Maps] Error parsing state:', error);
             modState.enabled = false;
@@ -2198,6 +2187,7 @@ function bbmGetFallbackConfig(settings) {
     };
 }
 
+let bbmLastFallbackLog = '';
 /** Boost not farmable for `reason` — return a fallback farmCheck when configured, else the plain "no". */
 function bbmResolveFallbackFarmCheck(reason, settings) {
     const fb = bbmGetFallbackConfig(settings);
@@ -2205,7 +2195,11 @@ function bbmResolveFallbackFarmCheck(reason, settings) {
         return { shouldFarm: false, reason };
     }
     const roomName = getRoomName(fb.roomId);
-    console.log(`[Better Boosted Maps] Boosted map not farmable (${reason}) — using fallback map "${roomName}"`);
+    const fallbackLogKey = `${reason}|${roomName}`;
+    if (bbmLastFallbackLog !== fallbackLogKey) {
+        bbmLastFallbackLog = fallbackLogKey;
+        console.log(`[Better Boosted Maps] Boosted map not farmable (${reason}) — using fallback map "${roomName}"`);
+    }
     return {
         shouldFarm: true,
         isFallback: true,
@@ -5086,7 +5080,6 @@ async function startBoostedMapFarming(force = false) {
         } catch (error) { /* optional */ }
 
         // Close any open modals (3 ESC presses for consistency)
-        console.log('[Better Boosted Maps] Clearing modals before navigation...');
         clearModalsWithEsc(3);
         await new Promise(resolve => setTimeout(resolve, 100));
         
@@ -5104,7 +5097,6 @@ async function startBoostedMapFarming(force = false) {
         }
         
         // Navigate to boosted map
-        console.log('[Better Boosted Maps] Navigating to map...');
         try {
             window.ModCoordination?.markProgrammaticNavigation('better-boosted-maps');
             globalThis.state.board.send({
@@ -5124,11 +5116,9 @@ async function startBoostedMapFarming(force = false) {
                 throw new Error(`No automation settings resolved for room ${farmCheck.roomId}`);
             }
             const { floor } = navAutomation;
-            console.log(`[Better Boosted Maps] Setting floor to ${floor} for map ${farmCheck.roomId}`);
             globalThis.state.board.send({ type: 'setFloor', floor }); // native: also rebuilds the floor's enemy layout
             await sleep(100);
             
-            console.log('[Better Boosted Maps] Navigation completed');
         } catch (error) {
             console.error('[Better Boosted Maps] Error navigating to map:', error);
             cancelBoostedMapFarming('Failed to navigate to map');
@@ -5178,7 +5168,6 @@ async function startBoostedMapFarming(force = false) {
         }
         
         // Enable autoplay mode
-        console.log('[Better Boosted Maps] Enabling autoplay mode...');
         globalThis.state.board.send({ type: "setPlayMode", mode: "autoplay" });
         await new Promise(resolve => setTimeout(resolve, AUTOPLAY_SETUP_DELAY));
         
@@ -5187,30 +5176,24 @@ async function startBoostedMapFarming(force = false) {
         
         // Enable integration features with retry logic
         if (effectiveAutoRefill) {
-            console.log('[Better Boosted Maps] Auto-refill stamina enabled - enabling Bestiary Automator...');
             enableIntegrationWithRetry(enableBestiaryAutomatorStaminaRefill, 'Stamina refill');
         }
         
         if (settings.fasterAutoplay) {
-            console.log('[Better Boosted Maps] Faster autoplay enabled - enabling Bestiary Automator...');
             enableIntegrationWithRetry(enableBestiaryAutomatorFasterAutoplay, 'Faster autoplay');
         }
         
         if (settings.enableAutoplant) {
-            console.log('[Better Boosted Maps] Autoplant enabled - enabling via Autoseller...');
             enableAutosellerDragonPlant();
         }
         
         // CRITICAL FIX: Wait for Bestiary Automator to initialize (standardized timing)
-        console.log('[Better Boosted Maps] Waiting for Bestiary Automator to initialize...');
         await new Promise(resolve => setTimeout(resolve, BESTIARY_INIT_WAIT));
         
         // Post-navigation settings validation
-        console.log('[Better Boosted Maps] Validating settings after navigation...');
         validateSettingsAfterNavigation();
         
         // Check stamina before attempting to start
-        console.log('[Better Boosted Maps] Checking stamina status...');
         const staminaCheck = hasInsufficientStamina();
         
         if (staminaCheck.insufficient) {
@@ -5227,13 +5210,11 @@ async function startBoostedMapFarming(force = false) {
             return; // Exit - monitoring will handle the rest
         }
         
-        console.log('[Better Boosted Maps] Stamina sufficient - checking automation status...');
         
         // Check automation status before clicking Start button
         if (!checkAutomationEnabled('before clicking Start')) return;
         
         // Find and click Start button
-        console.log('[Better Boosted Maps] Looking for Start button...');
         const startButton = await findButtonWithRetries(
             () => findButtonByText('Start'),
             'Start button'
@@ -5244,7 +5225,6 @@ async function startBoostedMapFarming(force = false) {
             return;
         }
         
-        console.log('[Better Boosted Maps] Clicking Start button...');
         startButton.click();
         await sleep(AUTOMATION_CHECK_DELAY);
         
@@ -5350,7 +5330,6 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
                 return;
             }
             
-            console.log('[Better Boosted Maps] Clicking Start button after stamina recovery...');
             startButton.click();
             
             // Set up stamina depletion monitoring for the new autoplay session
@@ -5407,7 +5386,6 @@ function enableBestiaryAutomatorStaminaRefill() {
         if (automator?.updateConfig) {
             rememberAutomatorBaseline('autoRefillStamina');
             automator.updateConfig({ autoRefillStamina: true });
-            console.log('[Better Boosted Maps] Bestiary Automator stamina refill enabled');
             return true;
         }
         console.log('[Better Boosted Maps] Bestiary Automator not available for stamina refill');
@@ -5424,7 +5402,6 @@ function enableBestiaryAutomatorFasterAutoplay() {
         if (automator?.updateConfig) {
             rememberAutomatorBaseline('fasterAutoplay');
             automator.updateConfig({ fasterAutoplay: true });
-            console.log('[Better Boosted Maps] Bestiary Automator faster autoplay enabled');
             return true;
         }
         console.log('[Better Boosted Maps] Bestiary Automator not available for faster autoplay');
@@ -5440,7 +5417,6 @@ function enableAutosellerDragonPlant() {
         const autoseller = findMod('autoseller');
         if (autoseller?.enableDragonPlant) {
             autoseller.enableDragonPlant();
-            console.log('[Better Boosted Maps] Dragon Plant enabled');
             return true;
         }
         console.log('[Better Boosted Maps] Autoseller not available');
@@ -5542,7 +5518,6 @@ function validateSettingsAfterNavigation() {
                 }
             }
         } else {
-            console.log('[Better Boosted Maps] Settings validation passed');
         }
         
         return validationIssues.length === 0;
@@ -5614,7 +5589,6 @@ function monitorQuestLog() {
         subtree: true
     });
     
-    console.log('[Better Boosted Maps] Quest log monitoring started');
 }
 
 // =======================
@@ -5622,7 +5596,6 @@ function monitorQuestLog() {
 // =======================
 
 function init() {
-    console.log('[Better Boosted Maps] Initializing...');
     
     // Register with mod coordination system
     if (window.ModCoordination) {
@@ -5682,7 +5655,6 @@ function init() {
     
     // Setup daily state monitoring if enabled
     if (modState.enabled) {
-        console.log('[Better Boosted Maps] Mod is enabled - setting up daily state monitoring');
         setupDailyStateMonitoring();
         setupPageVisibilityMonitoring();
     }
@@ -5700,7 +5672,6 @@ function init() {
         onBootReady();
     }
 
-    console.log('[Better Boosted Maps] Initialized - waiting for shared boot-ready signal');
 }
 
 let bootReadyUnsubscribe = null;
@@ -5799,7 +5770,6 @@ function setupPageVisibilityMonitoring() {
     }
     pageVisibilityHandler = handlePageVisibilityChange;
     document.addEventListener('visibilitychange', pageVisibilityHandler);
-    console.log('[Better Boosted Maps] Page visibility monitoring set up');
 }
 
 // Initial state exposure

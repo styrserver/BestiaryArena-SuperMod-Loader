@@ -6,19 +6,11 @@
 'use strict';
 
 // Top-level log to verify script is being parsed/executed (only in debug mode)
-if (window.BESTIARY_DEBUG) {
-    console.log('[Mod Coordination] Script loaded');
-}
-
 try {
     (function() {
         'use strict';
         
         // Log initialization (only in debug mode)
-        if (window.BESTIARY_DEBUG) {
-            console.log('[Mod Coordination] Initializing...');
-        }
-    
     // Prevent multiple initializations
     if (window.ModCoordination) {
         console.warn('[Mod Coordination] Already initialized - instance exists:', window.ModCoordination);
@@ -49,7 +41,6 @@ try {
         requestControl(modName) {
             if (this.currentOwner === null || this.currentOwner === modName) {
                 this.currentOwner = modName;
-                console.log(`[${this.name}] Control granted to ${modName}`);
                 return true;
             }
             console.log(`[${this.name}] Control denied to ${modName} (currently owned by ${this.currentOwner})`);
@@ -64,7 +55,6 @@ try {
         releaseControl(modName) {
             if (this.currentOwner === modName) {
                 this.currentOwner = null;
-                console.log(`[${this.name}] Control released by ${modName}`);
                 return true;
             }
             return false;
@@ -130,15 +120,9 @@ try {
 
     function bootBeginGrace() {
         if (bootReady || bootGraceTimer) return;
-        if (window.BESTIARY_DEBUG) {
-            console.log(`[Mod Coordination] Boot grace started — waiting ${BOOT_GRACE_PERIOD_MS / 1000}s`);
-        }
         bootGraceTimer = setTimeout(() => {
             bootGraceTimer = null;
             bootReady = true;
-            if (window.BESTIARY_DEBUG) {
-                console.log('[Mod Coordination] Boot grace ended — mods ready');
-            }
             bootRunCallbacks(bootReadyCallbacks);
         }, BOOT_GRACE_PERIOD_MS);
     }
@@ -149,9 +133,6 @@ try {
         if (bootFallbackTimer) {
             clearTimeout(bootFallbackTimer);
             bootFallbackTimer = null;
-        }
-        if (window.BESTIARY_DEBUG) {
-            console.log('[Mod Coordination] Received allModsLoaded signal');
         }
         bootRunCallbacks(bootModsLoadedCallbacks);
         bootBeginGrace();
@@ -199,7 +180,6 @@ try {
             // Initialize default control managers
             this.initializeDefaultManagers();
             
-            console.log('[Mod Coordination] System initialized');
         }
         
         /**
@@ -261,14 +241,14 @@ try {
             }
             
             // Check for saved priority override
-            let priority = config.priority !== undefined ? config.priority : 1;
+            const defaultPriority = config.priority !== undefined ? config.priority : 1;
+            let priority = defaultPriority;
             try {
                 const savedPriorities = localStorage.getItem('mod-coordination-priorities');
                 if (savedPriorities) {
                     const parsed = JSON.parse(savedPriorities);
                     if (parsed[modName] !== undefined) {
                         priority = parsed[modName];
-                        console.log(`[Mod Coordination] Using saved priority for ${modName}: ${priority}`);
                     }
                 }
             } catch (error) {
@@ -280,6 +260,7 @@ try {
                 enabled: false,
                 active: false,
                 priority: priority,
+                defaultPriority, // before any saved override, so Mod Settings can offer a real reset
                 resources: new Set(), // Resources this mod controls
                 lastUpdate: Date.now(),
                 metadata: config.metadata || {}
@@ -291,9 +272,6 @@ try {
             // Setup cleanup on page unload
             this.setupCleanup(modName);
             
-            if (window.BESTIARY_DEBUG) {
-                console.log(`[Mod Coordination] Mod registered: ${modName} (priority: ${modState.priority})`);
-            }
             this.emit('modRegistered', { modName, config });
             
             return modState;
@@ -392,6 +370,7 @@ try {
                 .map(state => ({
                     name: state.name,
                     priority: state.priority,
+                    defaultPriority: state.defaultPriority,
                     enabled: state.enabled,
                     active: state.active,
                     metadata: state.metadata
@@ -639,7 +618,6 @@ try {
          */
         markProgrammaticNavigation(source) {
             programmaticNavigationUntil = Date.now() + PROGRAMMATIC_NAV_GUARD_MS;
-            console.log(`[Mod Coordination] Programmatic navigation (${source})`);
         }
 
         /**
@@ -758,9 +736,6 @@ try {
     // Create global instance
     try {
         window.ModCoordination = new ModCoordination();
-        if (window.BESTIARY_DEBUG) {
-            console.log('[Mod Coordination] System initialized');
-        }
     } catch (error) {
         console.error('[Mod Coordination] ✗ ERROR in constructor:', error);
         console.error('[Mod Coordination] Error stack:', error?.stack);

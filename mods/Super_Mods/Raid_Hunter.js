@@ -12,7 +12,6 @@ const {
   isElementVisible
 } = window.BAAutomation;
 
-console.log('[Raid Hunter] Initializing...');
 
 // ============================================================================
 // 1. CONSTANTS
@@ -1819,7 +1818,6 @@ function setupPageVisibilityMonitoring() {
     pageVisibilityHandler = handlePageVisibilityChange;
     document.addEventListener('visibilitychange', pageVisibilityHandler);
     
-    console.log('[Raid Hunter] Page visibility monitoring set up');
 }
 
 // Safe execution wrapper to prevent race conditions
@@ -2684,7 +2682,6 @@ function handleQuestLogDetection(mutations) {
         
         // Handle quest log detection / panel sync
         if (shouldSyncRaidClock) {
-            console.log('[Raid Hunter] Quest log content change detected — syncing Raid Monitor');
             
             // Clear any existing timeout
             if (questLogObserverTimeout) {
@@ -2780,12 +2777,10 @@ function monitorQuestLogVisibility() {
         subtree: true
     });
     
-    console.log('[Raid Hunter] Consolidated MutationObserver set up for quest log and fight toast detection');
 }
 
 // Starts quest log monitoring (simplified like Better Yasir)
 function startQuestLogMonitoring() {
-    console.log('[Raid Hunter] startQuestLogMonitoring: Starting quest log monitoring...');
     
     // Clear any existing monitoring first
     if (questLogMonitorInterval) {
@@ -3226,7 +3221,6 @@ function loadAutomationState() {
     if (saved !== null) {
         try {
             isAutomationEnabled = JSON.parse(saved);
-            console.log('[Raid Hunter] Loaded automation state from localStorage:', isAutomationEnabled);
         } catch (error) {
             console.error('[Raid Hunter] Error parsing automation state:', error);
             isAutomationEnabled = AUTOMATION_DISABLED;
@@ -3725,7 +3719,6 @@ function startRaidEndChecking() {
                 
                 // If not in autoplay mode or not currently raiding, stop checking
                 if (boardContext.mode !== 'autoplay' || !isCurrentlyRaiding) {
-                    console.log('[Raid Hunter] Not in autoplay mode or not currently raiding - stopping raid end checks');
                     stopRaidEndChecking();
                     return;
                 }
@@ -3814,7 +3807,6 @@ function stopRaidEndChecking() {
     if (raidEndCheckInterval) {
         clearInterval(raidEndCheckInterval);
         raidEndCheckInterval = null;
-        console.log('[Raid Hunter] Raid end checking stopped');
     }
 }
 
@@ -4479,7 +4471,6 @@ async function checkForExistingRaids() {
         }
         
         console.log('[Raid Hunter] Found existing raids:', currentRaidList.length);
-        console.log('[Raid Hunter] Active raid details:', currentRaidList);
         
         // Check if we're already in autoplay mode and on a raid map
         const boardContext = globalThis.state.board.getSnapshot().context;
@@ -4601,7 +4592,6 @@ function setupRaidMonitoring() {
 
 // Set up fight toast monitoring (now consolidated with quest log monitoring)
 function setupFightToastMonitoring() {
-    console.log('[Raid Hunter] Fight toast monitoring is now handled by the consolidated observer');
     // Fight toast monitoring is now handled by the consolidated questLogObserver
     // No need for a separate bodyObserver
 }

@@ -64,6 +64,47 @@ const API_ONLY_ACTIONS = new Set(['registerScript', 'toggleScript', 'removeScrip
   }
 }
 
+// every bundled mod that shows BAToast toasts must be in Mod Settings > Toasts (TOAST_SOURCES), or it can never be muted
+{
+  const settings = readFileSync(join(ROOT, 'mods/Super_Mods/Mod_Settings.js'), 'utf8');
+  const block = settings.match(/const TOAST_SOURCES = \[([\s\S]*?)\n\];/)?.[1] || '';
+  const listed = new Set([...block.matchAll(/'([^']+\.js)'\]/g)].map((m) => m[1]));
+  const logical = (file) => file.replace(/^mods\//, '').replace(/_Mods\//, ' Mods/').replaceAll('_', ' ');
+  const users = new Set();
+  for (const file of listScripts('mods')) {
+    if (file.endsWith('Mod_Settings.js') || !/BAToast/.test(readFileSync(join(ROOT, file), 'utf8'))) continue;
+    users.add(logical(file));
+    if (!listed.has(logical(file))) problems.push(`${file} shows BAToast toasts but "${logical(file)}" is missing from TOAST_SOURCES in Mod_Settings.js`);
+  }
+  for (const name of listed) {
+    if (!users.has(name)) problems.push(`TOAST_SOURCES lists "${name}", which no longer uses BAToast`);
+  }
+}
+
+// every key in the Mod Settings search index (SETTINGS_SEARCH_INDEX) must exist in both locales, or its result shows blank
+{
+  const settings = readFileSync(join(ROOT, 'mods/Super_Mods/Mod_Settings.js'), 'utf8');
+  const block = settings.match(/const SETTINGS_SEARCH_INDEX = \{([\s\S]*?)\n\};/)?.[1] || '';
+  const keys = [...block.matchAll(/(?:SB \+ '(\w+)'|'(mods\.[\w.]+)')/g)].map((m) => (m[1] ? `mods.betterUI.${m[1]}` : m[2]));
+  if (!keys.length) problems.push('Mod_Settings.js SETTINGS_SEARCH_INDEX not found or empty');
+  for (const loc of ['en-US', 'pt-BR']) {
+    const data = JSON.parse(readFileSync(join(ROOT, `assets/locales/${loc}.json`), 'utf8'));
+    for (const key of keys) {
+      if (typeof key.split('.').reduce((o, p) => o?.[p], data) !== 'string') problems.push(`SETTINGS_SEARCH_INDEX key "${key}" is missing from assets/locales/${loc}.json`);
+    }
+  }
+}
+
+// Mod Settings must clip text through window.BAClip (content/ba-shared.js): a hand-written ellipsis clip cuts off the first letter
+{
+  const settings = readFileSync(join(ROOT, 'mods/Super_Mods/Mod_Settings.js'), 'utf8').split('\n');
+  settings.forEach((line, i) => {
+    if (/text-overflow\s*:|\btruncate\b/.test(line) && !/^\s*\/\//.test(line)) {
+      problems.push(`mods/Super_Mods/Mod_Settings.js:${i + 1} clips text by hand; use window.BAClip.css or the ba-clip class instead`);
+    }
+  });
+}
+
 // every listed mod needs a file
 const FOLDERS = { official: 'Official_Mods', super: 'Super_Mods', ot: 'OT_Mods' };
 const onDisk = (name) => name.replaceAll(' ', '_');

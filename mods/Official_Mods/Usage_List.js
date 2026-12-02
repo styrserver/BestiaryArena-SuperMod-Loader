@@ -910,7 +910,6 @@ function showUsageListModal() {
 // 9. Entry Point & Exports
 // =======================
 
-console.log('Usage List mod initializing...');
 
 if (api) {
   console.log('BestiaryModAPI available in Usage List mod');

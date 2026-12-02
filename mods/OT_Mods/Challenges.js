@@ -1507,7 +1507,6 @@ if (typeof window !== 'undefined') {
 var multiplayerSlateClearedForCurrentPlayer = false;
 function clearMultiplayerSlateForCurrentPlayer() {
   if (multiplayerSlateClearedForCurrentPlayer) return;
-  console.log('[Challenges MP]','clearMultiplayerSlateForCurrentPlayer');
   clearMultiplayerStateFields(challengesMultiplayerPersisted);
   var name = (getCurrentPlayerName() || '').trim();
   if (!name || name === 'Unknown') {
@@ -1522,7 +1521,6 @@ function clearMultiplayerSlateForCurrentPlayer() {
   var queuePath = getMultiplayerQueuePath() + '/' + key;
   var playerMatchPath = getMultiplayerPlayerMatchesPath() + '/' + key;
   var matchesPath = CHALLENGE_MULTIPLAYER_BASE + '/matches';
-  console.log('[Challenges MP]','clearSlate: clearing queue + playerMatch + match (if any) for', name, 'key=', key);
   if (typeof console !== 'undefined' && console.log) {
     console.log('[Challenges Mod] Multiplayer slate: clearing Firebase for', name, '(queue + playerMatch + match).');
   }
@@ -2531,8 +2529,6 @@ function openChallengesModal(initialTabIndex) {
       challengeMpRollStartedForMatchId = null;
       challengeMpRollWriteStartedForMatchId = null;
       handleMultiplayerMatchReady(state.matchId, state.myKey);
-    } else {
-      console.log('[Challenges MP]','panel open: state', { inQueue: state.inQueue, myKey: state.myKey, matchedOpponent: state.matchedOpponent, matchId: state.matchId, bothAccepted: state.bothAccepted });
     }
     return box;
   }

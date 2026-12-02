@@ -3,7 +3,6 @@
 // =======================
 'use strict';
 
-console.log('[Board Analyzer] initializing...');
 
 // Configuration with defaults
 const defaultConfig = {
@@ -4972,7 +4971,6 @@ async function runAnalysis() {
 
 // Initialize UI
 function init() {
-  console.log('Board Analyzer initializing UI...');
   
   // Register with mod coordination system
   if (window.ModCoordination) {
@@ -5008,7 +5006,6 @@ function init() {
   
   installXpDebugFetchHook();
 
-  console.log('Board Analyzer UI initialized');
 }
 
 // Initialize the mod

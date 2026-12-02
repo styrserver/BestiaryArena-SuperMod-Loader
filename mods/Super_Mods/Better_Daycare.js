@@ -3,7 +3,6 @@
   if (window.__betterDaycareLoaded) return;
   window.__betterDaycareLoaded = true;
 
-  console.log('[Better Daycare] initializing...');
 
   const MOD_NAME = 'Better Daycare';
   const SETTINGS_BUTTON_ID = 'better-daycare-settings-button';
@@ -1171,7 +1170,6 @@
     scanForDaycareDialog();
     dialogObserver = new MutationObserver(() => scanForDaycareDialog());
     dialogObserver.observe(document.body, { childList: true, subtree: true });
-    console.log('[Better Daycare] Dialog watcher started');
   }
 
   function stopDialogWatcher() {

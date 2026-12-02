@@ -226,7 +226,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
       };
       
       if (window.BestiaryModAPI) {
-        console.log('BestiaryModAPI found in window object');
         result.success = true;
         result.methods = Object.keys(window.BestiaryModAPI);
       } else {
@@ -389,7 +388,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
     // Listen for extension base URL from injector.js
     if (event.data && event.data.from === 'BESTIARY_EXTENSION' && event.data.extensionBaseUrl) {
       window.BESTIARY_EXTENSION_BASE_URL = event.data.extensionBaseUrl;
-      console.debug('[BestiaryModAPI] Set BESTIARY_EXTENSION_BASE_URL:', window.BESTIARY_EXTENSION_BASE_URL);
     }
   });
   
@@ -1034,7 +1032,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
     if (e.key !== 'Escape') return;
     while (modSimpleModals.length && !modSimpleModals[modSimpleModals.length - 1].element.isConnected) modSimpleModals.pop();
     const top = modSimpleModals[modSimpleModals.length - 1];
-    console.log('[BestiaryModAPI] Escape: ' + (top ? 'closing the top mod modal' : 'no open mod modal') + ' (defaultPrevented=' + e.defaultPrevented + ')');
     if (!top) return;
     modSimpleModals.pop();
     top.close();
@@ -1234,7 +1231,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
       // Escape closes the top-most mod modal, like the game's own dialogs
       modSimpleModals.push({ element: modalEl, close: handle });
       document.addEventListener('keydown', onSimpleModalEscape, true);
-      console.log('[BestiaryModAPI] showModal "' + (title || '') + '": Escape handler armed (' + modSimpleModals.length + ' open)');
 
       return handle;
     },
@@ -2676,7 +2672,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
         
         // If we have the utility functions directly, use them
         if (hasSerializeBoard && hasReplay && hasForceSeed && hasRemoveSeed && hasConfigureBoard) {
-          console.log('Utility functions found directly in window object');
           
           // Get the maps from window
           const maps = {
@@ -2700,7 +2695,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
             maps: maps
           };
           
-          console.log('Utility functions exposed to BestiaryModAPI');
           
           // Dispatch an event to notify mods that utility functions are ready
           document.dispatchEvent(new CustomEvent('utility-api-ready'));
@@ -2715,7 +2709,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
         // If not loaded yet, wait for either signal. Both listeners remove
         // themselves (and each other) as soon as the functions are exposed, so
         // they don't linger firing exposeUtilityFunctions() on every page message.
-        console.log('Waiting for utility functions to load...');
 
         const onUtilityFunctionsLoaded = () => {
           setTimeout(tryExposeAndCleanup, 100);
@@ -2738,7 +2731,6 @@ window.BAProfileApi = window.BAProfileApi || (() => {
       
       // Signal that the API is ready
       document.dispatchEvent(new CustomEvent('bestiary-mod-api-ready'));
-      console.log('Bestiary Mod API initialized');
     } catch (error) {
       console.error('Error initializing API:', error);
     }

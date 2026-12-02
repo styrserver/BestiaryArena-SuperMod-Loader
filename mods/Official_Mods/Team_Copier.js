@@ -1,5 +1,4 @@
 // Team Copier Mod for Bestiary Arena
-console.log('Team Copier initializing...');
 
 // Configuration with defaults
 const defaultConfig = {
@@ -942,7 +941,6 @@ function createButton() {
 
 // Initialize the mod
 function init() {
-  console.log('Team Copier Mod initializing UI...');
   
   // Create the button
   createButton();

@@ -7,7 +7,6 @@
     if (window.__awakenTrackerLoaded) return;
     window.__awakenTrackerLoaded = true;
 
-    console.log('[Awaken Tracker] Script initialized');
 
     // =======================
     // 1. Constants
@@ -1495,11 +1494,6 @@
         return loadFarmerSettings().autoRefillStamina === true;
     }
 
-    /** Always-on trace of Awaken Farmer target collection (helps diagnose stale gene reads). */
-    function farmerDebugLog(...args) {
-        console.log('[Awaken Farmer]', ...args);
-    }
-
     /** Species with at least one awaken that is not fully gene-capped (20×5). */
     function collectAwakenedNotCappedTargets() {
         const monsters = globalThis.state?.player?.getSnapshot?.()?.context?.monsters || [];
@@ -1523,7 +1517,7 @@
             else {
                 const sum = STATS.reduce((a, k) => a + (Number(stats[k]) || 0), 0);
                 // Log only the interesting rows (creatures that still need farming).
-                farmerDebugLog('incomplete', { id: m.id, gameId, name, stats, sum });
+                console.debug('[Awaken Farmer] incomplete', { id: m.id, gameId, name, stats, sum });
                 if (!g.bestUncapped || sum > g.bestUncapped.sum) {
                     g.bestUncapped = { stats, sum, cappedCount: STATS.filter(k => Number(stats[k]) >= CAP_VALUE).length };
                 }
@@ -1539,10 +1533,6 @@
         }
         targets.sort((a, b) => (b.bestUncapped?.sum || 0) - (a.bestUncapped?.sum || 0) || a.name.localeCompare(b.name));
         const progressById = new Map(targets.map(t => [t.gameId, t.bestUncapped.sum]));
-        farmerDebugLog(
-            `scan: ${awakenedSeen} awakened, ${targets.length} species queued`,
-            targets.map(t => `${t.name} ${t.bestUncapped.cappedCount}/5 (sum ${t.bestUncapped.sum})`)
-        );
         return { targets, wantedIds: new Set(targets.map(t => t.gameId)), namesById, progressById };
     }
 
@@ -2642,7 +2632,6 @@
         const onBootReady = () => {
             farmerBootReadyUnsubscribe = null;
             farmerBootGraceDone = true;
-            console.log('[Awaken Farmer] Boot ready — shared boot-grace ended');
             if (loadFarmerSettings().enabled) startFarmerLoop();
         };
 
@@ -2971,7 +2960,6 @@
         // Automator refill is applied per map in farmerRunTick, only once there is something to farm.
         farmerRuntime.status = 'starting';
         farmerRuntime.lastBlockReason = null;
-        console.log('[Awaken Farmer] Starting farm loop');
         if (typeof farmerRuntime.uiRefresh === 'function') farmerRuntime.uiRefresh();
         // Start delay is applied once inside farmerRunTick before each navigate
         farmerRunTick();
@@ -4674,7 +4662,6 @@
                 onClick: togglePanel
             });
             setTimeout(() => updateAwakenTrackerButton(), 100);
-            console.log('[Awaken Tracker] Toolbar button created');
         } else {
             console.warn('[Awaken Tracker] api.ui.addButton not available');
         }
@@ -4765,7 +4752,6 @@
         const panelSettings = loadPanelSettings();
         if (panelSettings.isOpen) openPanel();
 
-        console.log('[Awaken Tracker] Initialized. Baseline entries:', state.baselineStats.size);
     } catch (e) {
         console.error('[Awaken Tracker] Init failed:', e);
     }

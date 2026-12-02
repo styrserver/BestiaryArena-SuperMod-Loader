@@ -1,5 +1,4 @@
 // Tick Tracker Mod for Bestiary Arena
-console.log('[Tick Tracker]', 'Mod initializing...');
 
 // Configuration with defaults
 const defaultConfig = {
@@ -699,7 +698,6 @@ function setupWidgetObserver() {
 
 // Initialize the mod
 function init() {
-  console.log(LOG_PREFIX, 'Initializing...');
   
   // Load saved tick history
   loadTickHistory();

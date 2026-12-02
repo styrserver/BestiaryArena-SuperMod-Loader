@@ -3,7 +3,6 @@
 
 // Wrap everything in an IIFE to protect variables
 (() => {
-	console.log('Loading BA Sandbox Utils...');
 
 	try {
 		// Region mappings — populated from state.utils.REGIONS once game state is
@@ -100,7 +99,6 @@
 
 		// Initialize all maps that depend on game state
 		const initializeMaps = () => {
-			console.log('BA Sandbox Utils: Initializing maps...');
 			
 			// Initialize mapNamesToIds
 			try {
@@ -119,15 +117,10 @@
 					for (const [name, id] of mapNamesToIds) {
 						mapIdsToNames.set(id, name);
 					}
-					console.log('Maps initialized successfully:', { 
-						mapNamesToIdsSize: mapNamesToIds.size,
-						mapIdsToNamesSize: mapIdsToNames.size
-					});
 				} else {
 					// Expected on the very first call of every page load, before game state
 					// hydrates — setupMapInitialization() retries and recovers within ~1s.
 					// console.log (not .warn): this isn't exceptional, it fires every time.
-					console.log('state.utils.ROOM_NAME not available yet');
 				}
 			} catch (error) {
 				console.error('Error initializing map name maps:', error);
@@ -173,12 +166,7 @@
 					for (const [name, id] of monsterNamesToGameIds) {
 						monsterGameIdsToNames.set(id, name);
 					}
-					console.log('Monster maps initialized successfully:', { 
-						monsterNamesToGameIdsSize: monsterNamesToGameIds.size,
-						monsterGameIdsToNamesSize: monsterGameIdsToNames.size
-					});
 				} else {
-					console.log('state.utils.getMonster not available yet');
 				}
 			} catch (error) {
 				console.error('Error initializing monster maps:', error);
@@ -208,12 +196,7 @@
 					for (const [name, id] of equipmentNamesToGameIds) {
 						equipmentGameIdsToNames.set(id, name);
 					}
-					console.log('Equipment maps initialized successfully:', { 
-						equipmentNamesToGameIdsSize: equipmentNamesToGameIds.size,
-						equipmentGameIdsToNamesSize: equipmentGameIdsToNames.size
-					});
 				} else {
-					console.log('state.utils.getEquipment not available yet');
 				}
 			} catch (error) {
 				console.error('Error initializing equipment maps:', error);
@@ -795,16 +778,13 @@
 			const initialResult = initializeMaps();
 			
 			if (!initialResult.mapsInitialized) {
-				console.log('Maps not fully initialized on load, setting up retry mechanism');
 				
 				// Set up a MutationObserver to detect DOM changes that might indicate game state is loaded
 				let checkInterval;
 				const observer = new MutationObserver((mutations) => {
 					if (isStateReady()) {
-						console.log('Game state detected as ready, initializing maps');
 						const result = initializeMaps();
 						if (result.mapsInitialized) {
-							console.log('Maps successfully initialized after state became ready');
 							observer.disconnect();
 							// The setInterval fallback below is redundant once the observer
 							// succeeds — without this it keeps ticking and re-runs the full

@@ -1,5 +1,4 @@
 // Setup Manager Mod for Bestiary Arena
-console.log('Setup Manager Mod initializing...');
 
 // Configuration with defaults
 const defaultConfig = {
@@ -3233,7 +3232,6 @@ function createSetupManagerButton() {
 
 // Update the init function to load configurations from localStorage
 function init() {
-  console.log('Setup Manager initializing...');
   
   // Load saved configurations
   loadConfigFromStorage();

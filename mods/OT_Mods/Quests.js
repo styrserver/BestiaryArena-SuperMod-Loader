@@ -1,7 +1,6 @@
 // =======================
 // Quests Mod for Bestiary Arena
 // =======================
-console.log('[Quests Mod] Initializing...');
 
 // =======================
 // 1. Constants & Config
@@ -1652,7 +1651,6 @@ async function loadQuestDialogueAssets() {
       if (typeof patchBoardNpcChatFromDialogue === 'function') {
         patchBoardNpcChatFromDialogue();
       }
-      console.log('[Quests Mod] Loaded quest config, dialogue, battles, items, toasts, and rooms from assets/quests');
       return {
         missions: missionsData,
         npcs: npcsData,
@@ -6788,7 +6786,6 @@ function createNPCCooldownManager() {
         update(boardContext);
       });
       update(globalThis.state?.board?.getSnapshot()?.context);
-      console.log(`[Quests Mod][${id}] Board observer set up for ${resolveRoomName() || '(room pending)'}`);
     }
 
     function cleanup() {
@@ -7026,7 +7023,6 @@ function createNPCCooldownManager() {
   // This function is kept for cleanup purposes but doesn't actively monitor board state
   function setupEquipmentSlotObserver() {
     // Observer disabled - text bubble only appears after server results confirm key award
-    console.log('[Quests Mod][Copper Key] Text bubble observer set up (disabled - only shows after server results)');
   }
 
   // Helper to create count overlay
@@ -9620,7 +9616,6 @@ function createNPCCooldownManager() {
   function clearQuestItemsCache() {
     cachedQuestItems = null;
     cachedQuestItemsTime = 0;
-    console.log('[Quests Mod] Quest items cache cleared');
   }
 
   function refreshBoardNpcsAfterQuestItemsChange() {
@@ -9640,7 +9635,6 @@ function createNPCCooldownManager() {
     clearQuestItemsCache();
     const products = await getQuestItems(false);
     refreshBoardNpcsAfterQuestItemsChange();
-    console.log('[Quests Mod] Quest items loaded:', products);
     return products;
   }
 
@@ -9652,7 +9646,6 @@ function createNPCCooldownManager() {
     if (questItemsInitPromise) return questItemsInitPromise;
     questItemsInitPromise = (async () => {
       try {
-        console.log('[Quests Mod] Loading quest items from Firebase on initialization...');
         const playerName = await waitForCurrentPlayerName();
         if (!playerName) {
           console.warn('[Quests Mod] Player name not available yet — quest items will load after mission progress sync');
@@ -9758,7 +9751,6 @@ function createNPCCooldownManager() {
 
       if (gameId) {
         gameIds.push(gameId);
-        console.log(`[Quests Mod][Al Dee Fishing] Found ${name} gameId: ${gameId}`);
       } else {
         console.warn(`[Quests Mod][Al Dee Fishing] Could not find gameId for ${name}`);
       }
@@ -10451,7 +10443,6 @@ function createNPCCooldownManager() {
     }
     
     if (typeof globalThis !== 'undefined' && globalThis.state && globalThis.state.board && globalThis.state.board.subscribe) {
-      console.log('[Quests Mod] Setting up quest items drop system...');
       questItemsBoardSubscription = globalThis.state.board.subscribe(({ context }) => {
         const serverResults = context.serverResults;
         if (!serverResults || !serverResults.rewardScreen || typeof serverResults.seed === 'undefined') {
@@ -10539,7 +10530,6 @@ function createNPCCooldownManager() {
               }
             }
           } else {
-            console.log(`[Quests Mod][Quest Items] No creature-specific drops configured for ${creatureName}`);
           }
 
           // Process Al Dee fishing Iron Ore drops from dwarves
@@ -15180,7 +15170,6 @@ function createNPCCooldownManager() {
   // Migration function to convert old Dwarven Pickaxe to Light Shovel
   async function migrateDwarvenPickaxeToLightShovel() {
     try {
-      console.log('[Quests Mod] Checking for Dwarven Pickaxe migration...');
       const items = await getQuestItems(false);
 
       if (items && items['Dwarven Pickaxe'] > 0) {
@@ -15194,7 +15183,6 @@ function createNPCCooldownManager() {
 
         console.log('[Quests Mod] Successfully migrated', items['Dwarven Pickaxe'], 'Dwarven Pickaxe to Light Shovel');
       } else {
-        console.log('[Quests Mod] No Dwarven Pickaxe found, no migration needed');
       }
     } catch (error) {
       console.error('[Quests Mod] Error during Dwarven Pickaxe migration:', error);
@@ -21061,11 +21049,9 @@ function createNPCCooldownManager() {
       subtree: true
     });
     
-    console.log('[Quests Mod] MutationObserver set up for quest log detection');
   }
 
   function startQuestLogMonitoring() {
-    console.log('[Quests Mod] startQuestLogMonitoring: Starting quest log monitoring...');
     
     // Clear any existing monitoring first
     if (questLogMonitorInterval) {
@@ -22614,7 +22600,6 @@ function createNPCCooldownManager() {
       }
     });
 
-    console.log('[Quests Mod][Creature Placement] Placement tracking set up (Mornenion area + sandbox mode)');
   }
 
 
@@ -23561,7 +23546,6 @@ function createNPCCooldownManager() {
     questBattleStartBoardHandler = handleQuestBattleStartFromBoardEvent;
     questBattleStartBoardUnsub = globalThis.state.board.on('before-game-start', questBattleStartBoardHandler);
     questBattleStartHookRegistered = true;
-    console.log('[Quests Mod] before-game-start hitbox safety net installed');
   }
   registerQuestBattleStartHitboxSafetyNet();
 
@@ -23962,7 +23946,6 @@ function createNPCCooldownManager() {
         tile79Element.style.pointerEvents = 'auto';
 
         tile79RightClickEnabled = true;
-        console.log('[Quests Mod][Tile 79] Right-click enabled - document listener added and pointer events enabled');
       } else if (shouldBeEnabled && !tile79Element) {
         // In Sewers with correct mission but tile not found yet, retry after a short delay
         setTimeout(() => updateTile79RightClickState(boardContext), 200);
@@ -23976,7 +23959,6 @@ function createNPCCooldownManager() {
         }
 
         tile79RightClickEnabled = false;
-        console.log('[Quests Mod][Tile 79] Right-click disabled - document listener removed and pointer events restored');
       }
 
       refreshQuestTileHighlights(boardContext);
@@ -24646,7 +24628,6 @@ function createNPCCooldownManager() {
       if (canEnable && !fishingState.enabled) {
         waterFishingRightClickSystem.update(globalThis.state?.board?.getSnapshot?.()?.context);
         fishingState.enabled = true;
-        console.log('[Quests Mod][Water Fishing] Fishing enabled - document listener added and pointer events enabled');
       } else if (canEnable && fishingState.enabled) {
         // Staying enabled (e.g. room switch): refresh tracked tiles for the new board.
         waterFishingRightClickSystem.update(globalThis.state?.board?.getSnapshot?.()?.context);
@@ -24659,7 +24640,6 @@ function createNPCCooldownManager() {
         if (!shouldBeEnabled) {
           fishingState.manuallyDisabled = false;
         }
-        console.log('[Quests Mod][Water Fishing] Fishing disabled - document listener removed and pointer events restored');
       }
     } catch (error) {
       console.error('[Quests Mod][Water Fishing] Error updating water fishing state:', error);
@@ -25190,13 +25170,11 @@ function createNPCCooldownManager() {
       if (shouldBeEnabled && tile84Element && !honeyflowerTileRightClickEnabled) {
         document.addEventListener('contextmenu', handleHoneyflowerTileRightClickDocument, true);
         honeyflowerTileRightClickEnabled = true;
-        console.log('[Quests Mod][Honeyflower] Right-click enabled on tile 84');
       } else if (shouldBeEnabled && !tile84Element) {
         setTimeout(() => updateHoneyflowerTileRightClickState(boardContext), 200);
       } else if (!shouldBeEnabled && honeyflowerTileRightClickEnabled) {
         document.removeEventListener('contextmenu', handleHoneyflowerTileRightClickDocument, true);
         honeyflowerTileRightClickEnabled = false;
-        console.log('[Quests Mod][Honeyflower] Right-click disabled on tile 84');
       }
 
       if (shouldBeEnabled) {
@@ -28124,7 +28102,6 @@ function createNPCCooldownManager() {
       }
     `;
     document.head.appendChild(style);
-    console.log('[Quests Mod][Fastest Bishop] success visual styles injected (build=2026-07-26c)');
   }
 
   function removeQuestTileSuccessEffects(effectClass = QUEST_TILE_SUCCESS_EFFECT_CLASS) {
@@ -28450,7 +28427,6 @@ function createNPCCooldownManager() {
         }
       }
     });
-    console.log('[Quests Mod][Queen Banshees] Seven seals room observer set up');
   }
 
   function cleanupSevenSealsRoomObserver() {
@@ -28588,7 +28564,6 @@ function createNPCCooldownManager() {
       showSealCompletedToast('First', '[Quests Mod][First Seal]');
       setTimeout(() => playFirstSealTileCelebration(), 100);
     });
-    console.log(`[Quests Mod][First Seal] Board observer set up for ${FIRST_SEAL_GHOSTLANDS_SURFACE_ROOM || '(room pending)'} (poison tiles)`);
   }
 
   function cleanupFirstSealBoardObserver() {
@@ -28640,7 +28615,6 @@ function createNPCCooldownManager() {
       console.log('[Quests Mod][Fourth Seal] Completed: victory on Demon Skeleton Hell with', gameTicks, 'ticks (< ' + FOURTH_SEAL_MAX_TICKS + ')');
       showSealCompletedToast('Fourth', '[Quests Mod][Fourth Seal]');
     });
-    console.log('[Quests Mod][Fourth Seal] Board observer set up for ' + (FOURTH_SEAL_ROOM || '(room pending)') + ' (victory with ticks < ' + FOURTH_SEAL_MAX_TICKS + ')');
   }
 
   function cleanupFourthSealBoardObserver() {
@@ -28980,7 +28954,6 @@ function createNPCCooldownManager() {
         const el = getTileElement(SECLUDED_HERB_TILE_77);
         if (el) el.style.pointerEvents = '';
         tile77SpiderLairRightClickEnabled = false;
-        console.log('[Quests Mod][Tile 77 Spider Lair] Right-click disabled');
         return;
       }
       if (pointerEventsShouldBeOn && tile77El) {
@@ -29001,7 +28974,6 @@ function createNPCCooldownManager() {
       updateTile77SpiderLairState(boardContext);
     });
     updateTile77SpiderLairState(globalThis.state?.board?.getSnapshot()?.context);
-    console.log(`[Quests Mod][Tile 77 Spider Lair] Board observer set up for ${SECLUDED_HERB_ROOM_NAME || '(room pending)'}`);
   }
 
   function cleanupTile77SpiderLairObserver() {
@@ -29242,7 +29214,6 @@ function createNPCCooldownManager() {
       if (pointerEventsShouldBeOn && tile76El) {
         tile76El.style.pointerEvents = 'auto';
         if (retryCount === 0) {
-          console.log('[Quests Mod][Jakundaf Desert] Right-click enabled on Wyda house tile', JAKUNDAF_DESERT_TILE_INDEX);
         }
       } else if (pointerEventsShouldBeOn && !tile76El && retryCount < 5) {
         setTimeout(() => updateTile76JakundafState(boardContext || globalThis.state?.board?.getSnapshot?.()?.context, retryCount + 1), 200);
@@ -29260,7 +29231,6 @@ function createNPCCooldownManager() {
       updateTile76JakundafState(boardContext);
     });
     updateTile76JakundafState(globalThis.state?.board?.getSnapshot()?.context);
-    console.log('[Quests Mod][Jakundaf Desert] Board observer set up for Wyda house entry tile');
   }
 
   function cleanupTile76JakundafObserver() {
@@ -30039,7 +30009,6 @@ function createNPCCooldownManager() {
         if (el) el.style.pointerEvents = '';
         tile47LonesomeDragonRightClickEnabled = false;
         closeTile47LonesomeDragonContextMenu();
-        console.log('[Quests Mod][Tile 47 Lonesome Dragon] Right-click disabled');
         return;
       }
       if (pointerEventsShouldBeOn && tile47El) {
@@ -30062,7 +30031,6 @@ function createNPCCooldownManager() {
       updateTile47LonesomeDragonState(boardContext);
     });
     updateTile47LonesomeDragonState(globalThis.state?.board?.getSnapshot()?.context);
-    console.log(`[Quests Mod][Tile 47 Lonesome Dragon] Board observer set up for ${DRAGON_LAIR_ROOM_NAME || '(room pending)'}`);
   }
 
   function cleanupTile47LonesomeDragonObserver() {
@@ -30514,7 +30482,6 @@ function createNPCCooldownManager() {
       updateSewersPortalState(boardContext);
     });
     updateSewersPortalState(globalThis.state?.board?.getSnapshot()?.context);
-    console.log(`${getRookieGuardLogPrefix()} Board observer set up for ${KATANA_QUEST_ROOM_NAME || '(room pending)'}`);
   }
 
   function cleanupSewersPortalObserver() {
@@ -35779,7 +35746,6 @@ function createNPCCooldownManager() {
   function playWorldRaidToastSequence(startedAt) {
     clearWorldRaidToastTimers();
     if (isQuestsVerboseLogging()) {
-      console.log(`[Quests Mod][World Raid][debug] Starting local toast buildup for raid startedAt=${startedAt} (${WORLD_RAID_TOAST_GAP_MS * 2 + WORLD_RAID_TOAST_DURATION_MS}ms total until Bubble reveals)`);
     }
     const show = (message) => showToast({
       message,
@@ -35852,13 +35818,11 @@ function createNPCCooldownManager() {
       }
       if (isWorldRaidStateLive(worldRaidState) || isWorldRaidOnCooldown(worldRaidState)) {
         if (isQuestsVerboseLogging()) {
-          console.log(`[Quests Mod][World Raid][debug] Edron victory — roll skipped (${isWorldRaidStateLive(worldRaidState) ? 'raid live' : 'on cooldown'})`);
         }
         return;
       }
       const roll = Math.random();
       if (isQuestsVerboseLogging()) {
-        console.log(`[Quests Mod][World Raid][debug] Edron victory roll: ${(roll * 100).toFixed(3)}% (need < ${(WORLD_RAID_TRIGGER_CHANCE * 100).toFixed(3)}%) — ${roll < WORLD_RAID_TRIGGER_CHANCE ? 'HIT' : 'miss'}${worldRaidStateFetched ? '' : ' [raid state not fetched yet]'}`);
       }
       if (roll >= WORLD_RAID_TRIGGER_CHANCE) return;
       // Re-check fresh right before writing — narrows (does not eliminate) the race against
@@ -37324,7 +37288,6 @@ function createNPCCooldownManager() {
     setTimeout(replaceSeventhSealTile127SpriteIfNeeded, 400);
     revertSeventhSealTile127WhenCompleted();
     setTimeout(revertSeventhSealTile127WhenCompleted, 400);
-    console.log(`[Quests Mod][Sixth Seal] Board observer set up for ${SIXTH_SEAL_ROOM || '(room pending)'}`);
   }
 
   function cleanupSixthSealLeverSystem() {
@@ -38654,7 +38617,6 @@ function createNPCCooldownManager() {
     if (typeof updateTeshaArrowState === 'function') {
       updateTeshaArrowState(globalThis.state?.board?.getSnapshot()?.context);
     }
-    console.log('[Quests Mod][Tile Highlight] Observer set up for quest access tiles');
   }
 
   function cleanupTileHighlightObserver() {
@@ -38797,7 +38759,6 @@ function createNPCCooldownManager() {
     }
 
     updateTeshaArrowState(globalThis.state?.board?.getSnapshot()?.context);
-    console.log(`[Quests Mod][Tesha] Arrow observer set up for Darama Oasis tile ${TESHA_TILE_INDEX ?? '(pending)'}`);
   }
 
   function cleanupTeshaArrowObserver() {
@@ -45239,7 +45200,6 @@ function createNPCCooldownManager() {
     }
 
     updateAllBoardNpcStates(globalThis.state?.board?.getSnapshot()?.context);
-    console.log('[Quests Mod][Board NPC] Overlay observer set up');
   }
 
   function cleanupApprenticeShengNpcSystem() {
@@ -46196,7 +46156,6 @@ function createNPCCooldownManager() {
         await hydrateMissionProgressFromFirebase(playerName);
         finishMissionProgressHydration();
         await loadQuestItemsOnInit();
-        console.log('[Quests Mod] Mission progress loaded from Firebase after player became ready');
       } catch (error) {
         console.error('[Quests Mod] Error loading mission progress after player became ready:', error);
         missionProgressLoadPromise = null;
@@ -46382,7 +46341,6 @@ function createNPCCooldownManager() {
           completed: fishingState.ironOreQuestCompleted
         };
       }
-      console.log('[Quests Mod] Mission progress loaded from Firebase:', loggedProgress);
     }
 
     if (progress) {
@@ -46657,6 +46615,8 @@ function createNPCCooldownManager() {
     context.exports.cleanup = function() {
       window.BAToast?.clearMod(t('mods.quests.modName'));
       cleanup();
+      // Mod Settings treats this global as "Quests is running"; leaving it makes a disabled mod look enabled.
+      delete window.resetAllQuests;
       if (originalCleanup) originalCleanup();
     };
   }

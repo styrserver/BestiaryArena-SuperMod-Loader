@@ -3,7 +3,6 @@
 // =======================
 'use strict';
 
-console.log('[Manual Runner] initializing...');
 
 // Configuration with defaults
 const defaultConfig = {
@@ -31,7 +30,6 @@ function loadConfig(options = {}) {
     if (saved !== null) {
       const parsed = JSON.parse(saved);
       if (!silent) {
-        console.log('[Manual Runner] Loaded config from localStorage:', parsed);
       }
       const merged = Object.assign({}, defaultConfig, parsed);
       const validStopConditions = new Set(['any', 'max', 'maxFloor', 'rounds']);
@@ -5583,7 +5581,6 @@ async function runAnalysis() {
 
 // Initialize UI
 function init() {
-  console.log('[Manual Runner] Initializing UI...');
   
   // Register with mod coordination system
   if (window.ModCoordination) {
@@ -5614,7 +5611,6 @@ function init() {
   }
   mainButtonWarningInterval = setInterval(updateMainButtonSealedWarning, 1000);
   
-  console.log('[Manual Runner] UI initialized');
 }
 
 // =======================

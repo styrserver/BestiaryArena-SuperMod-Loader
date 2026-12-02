@@ -3,7 +3,6 @@
 // =======================
 'use strict';
 
-console.log('[Guilds] initializing...');
 
 // =======================
 // Configuration & Constants
@@ -540,18 +539,15 @@ async function getGlobalEquipmentBonus() {
 async function processSkillIncreases() {
   try {
     const playerName = getCurrentPlayerName();
-    console.log('[Guilds] processSkillIncreases called for player:', playerName);
     if (!playerName) {
       console.log('[Guilds] No player name found, skipping skill increases');
       return;
     }
 
     const skillEquipment = await getSkillAffectingEquipment();
-    console.log('[Guilds] Skill affecting equipment found:', skillEquipment.length, 'items');
 
     const globalBonus = await getGlobalEquipmentBonus();
     if (globalBonus > 0) {
-      console.log(`[Guilds] Global equipment bonus available: ${(globalBonus * 100).toFixed(1)}%`);
     }
 
     const skillBonuses = new Map();
@@ -702,7 +698,6 @@ async function initializeSkillBattleTracking() {
   // Set up battle detection using serverResults (same as Hunt Analyzer)
   // This is more reliable than game timer events
   if (typeof globalThis !== 'undefined' && globalThis.state && globalThis.state.board && globalThis.state.board.subscribe) {
-    console.log('[Guilds] Setting up battle detection using board subscription...');
 
     skillBattleSubscription = globalThis.state.board.subscribe(({ context }) => {
       const serverResults = context.serverResults;
@@ -734,12 +729,10 @@ async function initializeSkillBattleTracking() {
       }
     });
 
-    console.log('[Guilds] Battle detection subscription registered');
   } else {
     console.warn('[Guilds] Board subscription not available, skill progression disabled');
   }
 
-    console.log('[Guilds] Skill battle tracking initialized');
 
   // Debug function for fishing skill tracking
   window.debugFishingSkill = async function() {
@@ -789,7 +782,6 @@ async function initializeSkillBattleTracking() {
         console.warn('[Guilds] Fishing action event received but missing playerName:', data);
       }
     });
-    console.log('[Guilds] Fishing action listener registered');
   } else {
     console.warn('[Guilds] Mod coordination not available, fishing sync disabled');
   }
@@ -2433,7 +2425,6 @@ async function addGuildCoins(amount) {
     const encrypted = await encryptCoinCount(newCoins, currentPlayer);
     const hashedPlayer = await hashUsername(currentPlayer);
     
-    console.log('[Guilds][Coins] Saving coins to Firebase', { hashedPlayer, amount, newCoins });
     await firebaseRequest(
       `${getGuildCoinsApiUrl()}/${hashedPlayer}`,
       'PUT',
@@ -2441,7 +2432,6 @@ async function addGuildCoins(amount) {
       'save guild coins'
     );
     
-    console.log(`[Guilds][Coins] Added ${amount} guild coins. New total: ${newCoins}`);
     return newCoins;
   } catch (error) {
     console.error('[Guilds][Coins] Error adding guild coins:', error);
@@ -2552,7 +2542,6 @@ function setupGuildCoinsDropSystem() {
   }
   
   if (typeof globalThis !== 'undefined' && globalThis.state && globalThis.state.board && globalThis.state.board.subscribe) {
-    console.log('[Guilds] Setting up guild coins drop system...');
     guildCoinsBoardSubscription = globalThis.state.board.subscribe(({ context }) => {
       const serverResults = context.serverResults;
       if (!serverResults || !serverResults.rewardScreen || typeof serverResults.seed === 'undefined') {
@@ -2576,18 +2565,15 @@ function setupGuildCoinsDropSystem() {
       // Roll 10% drop chance using deterministic calculation
       const dropChance = 0.10;
       const roll = deterministicRandom(seed, 0);
-      console.log('[Guilds][Coins] Victory detected, seed:', seed, 'roll:', roll.toFixed(4), 'chance:', dropChance);
       if (roll <= dropChance) {
         addGuildCoins(1).then((newTotal) => {
           showGuildCoinNotification(1);
           // Update display if guild panel is open
           updateGuildCoinsDisplay();
-          console.log('[Guilds][Coins] Drop awarded. Total coins:', newTotal);
         }).catch((error) => {
           console.error('[Guilds][Coins] Error adding guild coin:', error);
         });
       } else {
-        console.log('[Guilds][Coins] No drop this victory (roll >= 0.10)');
       }
     });
   }
@@ -10994,7 +10980,6 @@ async function pushCurrentPlayerDataToFirebase() {
     // that can overwrite fresher XP/equipment from another browser.
     // Ensure skill doc exists (initialize defaults once if missing).
     await getPlayerSkillsFromFirebase(currentPlayer);
-    console.log(`[Guilds] Background skill sync OK (${currentPlayer})`);
   } catch (error) {
     console.error('[Guilds] Background player data sync failed:', error);
   }

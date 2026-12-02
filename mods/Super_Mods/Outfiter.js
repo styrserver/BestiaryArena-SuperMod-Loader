@@ -807,7 +807,6 @@ function installCustomOutfits() {
         for (const [key] of own) delete nativeOutfitTable[key];
         Object.assign(nativeOutfitTable, added, Object.fromEntries(own));
       }
-      console.log('[Outfiter] Custom outfits registered in the game outfit table:', customOutfitIds().join(', '));
       if (localStorage.getItem('outfiter-enabled') === 'true') mergeOutfitsIntoPlayer(); // re-run the dialog's owned-outfit filter
       return;
     }
@@ -1148,7 +1147,6 @@ function startOutfitGuard() {
       if (localStorage.getItem('outfiter-enabled') !== 'true') return;
       const ctx = globalThis.state.player.getSnapshot().context;
       if (ctx.outfitId !== lastSeenOutfitId) {
-        console.log('[Outfiter] Player outfitId changed:', lastSeenOutfitId, '->', ctx.outfitId);
         lastSeenOutfitId = ctx.outfitId;
       }
       const have = ownedIdsOf(ctx.outfits, ctx.codex?.outfit);
@@ -1216,7 +1214,6 @@ function applyGameTables(tables, source) {
     mergeOutfitsIntoPlayer();
     mergeMountsIntoPlayer();
   }
-  console.log('[Outfiter] Loaded live game tables ('+ source + '):', OUTFIT_IDS.length, 'outfits,', Object.keys(MOUNTS).length, 'mounts');
 }
 
 function refreshGameTables() {
@@ -1287,7 +1284,6 @@ function loadOutfitFromStorage() {
     const saved = localStorage.getItem('outfiter-current-outfit');
     if (saved) {
       const outfitData = JSON.parse(saved);
-      console.log('[Outfiter] Loaded outfit from localStorage:', outfitData);
       return outfitData;
     }
   } catch (error) {
@@ -1343,7 +1339,6 @@ function restoreSavedOutfit() {
   try {
     const savedOutfit = loadOutfitFromStorage();
     if (savedOutfit && savedOutfit.outfitId) {
-      console.log('[Outfiter] Restoring saved outfit:', savedOutfit.outfitId);
       
       // Apply the saved outfit
       globalThis.state.player.trigger.setState({
@@ -1361,7 +1356,6 @@ function restoreSavedOutfit() {
         }),
       });
       
-      console.log('[Outfiter] Successfully restored saved outfit');
       return true;
     }
   } catch (error) {
@@ -1545,7 +1539,6 @@ function interceptOutfitChangeErrors() {
     };
     window.fetch = outfiterFetchWrapper;
 
-    console.log('[Outfiter] Successfully set up outfit change error interception');
     return true;
   } catch (error) {
     console.error('[Outfiter] Error setting up error interception:', error);
@@ -1664,7 +1657,6 @@ function executeOutfiter() {
       return false;
     }
     
-    console.log('[Outfiter] Enabled - executing outfit operations');
 
     // Check if player state is available
     if (!globalThis.state?.player) {
@@ -1688,7 +1680,6 @@ function executeOutfiter() {
       restoreSavedOutfit();
     }, 1000);
     
-    console.log('[Outfiter] Successfully executed outfit operations');
     return true;
   } catch (error) {
     console.error('[Outfiter] Error executing outfit operations:', error);
