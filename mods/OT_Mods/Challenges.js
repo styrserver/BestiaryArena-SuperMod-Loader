@@ -6593,14 +6593,9 @@ function observeHeader() {
     addChallengesHeaderButton();
   }, HEADER_BUTTON_CHECK_INTERVAL);
 
+  // No throttle: addChallengesHeaderButton() returns early once the button exists, and a
+  // throttled/debounced add made the header button appear late after a header re-render.
   headerObserver = new MutationObserver(function() {
-    var now = Date.now();
-    if (now - lastHeaderObserverCheck < OBSERVER_MIN_INTERVAL) {
-      if (headerObserverDebounceTimeout) clearTimeout(headerObserverDebounceTimeout);
-      headerObserverDebounceTimeout = setTimeout(processHeaderMutations, OBSERVER_DEBOUNCE_DELAY);
-      return;
-    }
-    lastHeaderObserverCheck = now;
     processHeaderMutations();
   });
 

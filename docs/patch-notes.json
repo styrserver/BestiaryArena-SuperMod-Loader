@@ -4,6 +4,56 @@
   },
   "notes": [
     {
+      "version": "5.6.3",
+      "changes": [
+        {
+          "mod": "Autoscroller",
+          "type": "fixed",
+          "text": "Its inventory button now appears right away."
+        },
+        {
+          "mod": "Better Cauldron",
+          "type": "fixed",
+          "text": "Search and filter controls now appear as soon as the cauldron opens."
+        },
+        {
+          "mod": "Better Exaltation Chest",
+          "type": "fixed",
+          "text": "Its controls now appear as soon as the chest opens."
+        },
+        {
+          "mod": "Better Hy'genie",
+          "type": "fixed",
+          "text": "Its quantity inputs now appear as soon as the Hy'genie opens."
+        },
+        {
+          "mod": "Better Yasir",
+          "type": "fixed",
+          "text": "Its controls now appear as soon as Yasir opens."
+        },
+        {
+          "mod": "Challenges",
+          "type": "fixed",
+          "text": "The header button now appears right away."
+        },
+        {
+          "mod": "Depot Manager",
+          "type": "fixed",
+          "text": "Depot items now vanish from the inventory instantly when it opens, with no flash."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "Firebase upload now highlights the password field and tells you to enter a password to unlock uploads."
+        },
+        {
+          "mod": "Quests",
+          "type": "fixed",
+          "text": "The quest backpack now appears in the inventory right away."
+        }
+      ]
+    },
+    {
       "version": "5.6.2",
       "changes": [
         {
@@ -165,7 +215,10 @@
           "mod": "Cyclopedia",
           "type": "added",
           "text": "Bestiary and Arsenal lists have one button to sort and to show or hide owned, shiny, perfect, awakened, T5 and event entries.",
-          "credit": { "name": "Orw", "url": "https://bestiaryarena.com/profile/orw" }
+          "credit": {
+            "name": "Orw",
+            "url": "https://bestiaryarena.com/profile/orw"
+          }
         },
         {
           "mod": "Guilds",

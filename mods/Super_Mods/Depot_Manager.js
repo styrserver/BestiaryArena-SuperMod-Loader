@@ -2376,6 +2376,12 @@ function startDepotInventoryObserver() {
   };
   // Battle sprites/effects churn the board constantly; they never affect the depot.
   const BOARD_CHURN_SELECTOR = '#aoe, #missiles, .size-scaled-sprite';
+  // Hide depot items right away (observer callbacks run before paint, so no flash);
+  // the debounced pass still handles the button, pruning and late renders.
+  const hideNow = () => {
+    run();
+    applyInventoryItemDepotLayout();
+  };
   depotObservers.inventory = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
       if (mutation.type === 'childList' && mutation.target?.closest?.(BOARD_CHURN_SELECTOR)) continue;
@@ -2386,13 +2392,13 @@ function startDepotInventoryObserver() {
           mutation.attributeName === 'aria-selected' &&
           target.getAttribute('aria-selected') === 'true'
         ) {
-          run();
+          hideNow();
           return;
         }
       }
       for (const node of mutation.addedNodes) {
         if (shouldRunForNode(node)) {
-          run();
+          hideNow();
           return;
         }
       }

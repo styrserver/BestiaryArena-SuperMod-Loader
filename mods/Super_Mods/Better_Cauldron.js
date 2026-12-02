@@ -43,7 +43,13 @@
                         // Check if this is a cauldron modal
                         if (isCauldronModal(node)) {
                             console.debug('[Better Cauldron] Cauldron modal detected, adding controls...');
-                            setTimeout(() => enhanceCauldronTable(node), 200);
+                            // Enhance right away (before paint) when the table is already rendered;
+                            // otherwise wait briefly for the modal content.
+                            if (node.querySelector('.widget-bottom table')) {
+                                enhanceCauldronTable(node);
+                            } else {
+                                setTimeout(() => enhanceCauldronTable(node), 50);
+                            }
                         }
                     }
                 });

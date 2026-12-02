@@ -8,9 +8,9 @@
 
   "timing": {
     "buttonCheckInterval": 1000,
-    "buttonRetryMax": 8,
-    "buttonRetryDelay": 200,
-    "observerDebounceDelay": 100,
+    "buttonRetryMax": 20,
+    "buttonRetryDelay": 50,
+    "observerDebounceDelay": 30,
     "npcChatResponseDelayMs": 1000,
     "npcChatMultiLineDelayMs": 2000,
     "npcModalCloseDelayMs": 1000,

@@ -10997,6 +10997,7 @@ function showSettingsModal() {
                 <span style="color: #ccc; font-size: 13px;">${t('mods.betterUI.firebaseRunsPasswordLabel')}</span>
                 <input type="password" id="firebase-runs-password" placeholder="${t('mods.betterUI.firebaseRunsPasswordPlaceholder')}" maxlength="20" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
               </label>
+              <div id="firebase-runs-password-hint" style="display: none; margin-top: 6px; font-size: 12px; font-weight: 600; color: #ffaa00;">${t('mods.betterUI.firebaseRunsPasswordHint')}</div>
             </div>
             <div style="margin-bottom: 15px; display: flex; gap: 8px; flex-wrap: nowrap;">
               <button id="upload-runs-btn" class="btn btn-primary" style="flex: 1; min-width: 0; pointer-events: auto; opacity: 0.5; cursor: not-allowed;" disabled onclick="event.stopPropagation();">
@@ -12256,7 +12257,15 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         }
 
         const hasPassword = config.firebaseRunsPassword && config.firebaseRunsPassword.length >= 5;
-        
+
+        // Make the missing password obvious: amber input + hint until one is saved
+        const passwordHint = content.querySelector('#firebase-runs-password-hint');
+        if (passwordHint) passwordHint.style.display = hasPassword ? 'none' : 'block';
+        if (firebaseRunsPasswordInput) {
+          firebaseRunsPasswordInput.style.border = hasPassword ? '1px solid #555' : '2px solid #ffaa00';
+          firebaseRunsPasswordInput.style.boxShadow = hasPassword ? 'none' : '0 0 6px rgba(255, 170, 0, 0.5)';
+        }
+
         if (uploadRunsBtn) {
           uploadRunsBtn.disabled = !hasPassword;
           uploadRunsBtn.style.opacity = hasPassword ? '1' : '0.5';

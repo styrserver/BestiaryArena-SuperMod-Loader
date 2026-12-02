@@ -6047,7 +6047,9 @@
           clearTimeout(observerTimeout);
         }
         
-        observerTimeout = setTimeout(() => {
+        // Run the pass right away (before paint), then once more after the debounce for content
+        // that renders a moment later. Both passes are idempotent.
+        const runYasirPass = () => {
           // Always attempt tooltip transform
           transformYasirTooltip();
           scheduleEnsureYasirTooltipStructure();
@@ -6079,7 +6081,9 @@
               addQuantityInputsToFlexContainers();
             }
           }
-        }, CONSTANTS.DEBOUNCE_DELAY);
+        };
+        runYasirPass();
+        observerTimeout = setTimeout(runYasirPass, CONSTANTS.DEBOUNCE_DELAY);
       }
       
       function setupYasirIntroSyncObserver() {

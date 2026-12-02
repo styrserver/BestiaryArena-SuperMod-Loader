@@ -18,7 +18,7 @@
   const CONSTANTS = {
     DEBOUNCE_DELAY: 50,
     RETRY_MAX_ATTEMPTS: 5,
-    RETRY_BASE_DELAY: 100,
+    RETRY_BASE_DELAY: 50,
     STATE_UPDATE_DELAY: 200,
     CAPACITY_UPDATE_DELAY: 200,
     EQUIPMENT_CHECK_DELAY: 100,
@@ -3799,8 +3799,8 @@
     };
     
     // Add a small initial delay to ensure modal is fully rendered
-    console.log('Starting retry mechanism with initial 50ms delay');
-    createTrackedTimeout(tryEnhance, 50);
+    console.log('Starting retry mechanism');
+    createTrackedTimeout(tryEnhance, 0);
   }
   
   // =======================
@@ -3811,7 +3811,7 @@
   let observerTimeout = null;
   let beforeUnloadListener = null;
   let domContentLoadedListener = null;
-  const DEBOUNCE_DELAY = 50;
+  const DEBOUNCE_DELAY = 20;
   
   function initializeObserver() {
     if (observer) {
@@ -3834,6 +3834,9 @@
       
       // Skip processing if no relevant content
       if (!hasExaltationChestContent) return;
+
+      // Enhance right away (before paint); the debounced retry below covers a modal that is still rendering.
+      if (findExaltationChestModal() && enhanceExaltationChestModal()) return;
       
       // Debounce processing
       if (observerTimeout) {

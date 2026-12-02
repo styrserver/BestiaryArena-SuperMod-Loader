@@ -3703,16 +3703,13 @@
   let failedAttempts = 0;
   let hasLoggedInventoryNotFound = false;
   let observerDebounceTimeout = null;
-  let lastObserverCheck = 0;
   let buttonRetryTimeout = null;
   let reinjectEventHandler = null;
-  const BUTTON_RETRY_MAX = 3;
-  const BUTTON_RETRY_DELAY = 250;
+  const BUTTON_RETRY_MAX = 10;
+  const BUTTON_RETRY_DELAY = 50;
   const BUTTON_CHECK_INTERVAL = 1000;
   const BUTTON_CHECK_TIMEOUT = 10000;
   const LOG_AFTER_ATTEMPTS = 3;
-  const OBSERVER_DEBOUNCE_DELAY = 250; // Debounce observer calls
-  const OBSERVER_MIN_INTERVAL = 100; // Minimum time between observer checks
 
   function observeInventory() {
     if (inventoryObserver) {
@@ -3748,21 +3745,9 @@
       clearCachesAndAddButton();
     }, BUTTON_CHECK_INTERVAL);
     
+    // No throttle: the filter is a cheap added-node scan, and a throttled/debounced add
+    // made the backpack button appear noticeably after the inventory opened.
     inventoryObserver = new MutationObserver((mutations) => {
-      const now = Date.now();
-      
-      // Debounce observer calls
-      if (now - lastObserverCheck < OBSERVER_MIN_INTERVAL) {
-        if (observerDebounceTimeout) {
-          clearTimeout(observerDebounceTimeout);
-        }
-        observerDebounceTimeout = setTimeout(() => {
-          processInventoryMutations(mutations);
-        }, OBSERVER_DEBOUNCE_DELAY);
-        return;
-      }
-      
-      lastObserverCheck = now;
       processInventoryMutations(mutations);
     });
     

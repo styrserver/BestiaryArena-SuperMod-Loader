@@ -12050,6 +12050,10 @@ function createNPCCooldownManager() {
 
       if (!shouldCheck) return;
 
+      // Add the backpack right away (runs before paint); the debounced pass below is the fallback
+      // for when the equipment button it anchors to has not rendered yet.
+      if (addQuestItemsButton()) return;
+
       if (observerDebounceTimeout) {
         clearTimeout(observerDebounceTimeout);
       }

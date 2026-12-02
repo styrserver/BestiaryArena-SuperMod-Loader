@@ -16,7 +16,7 @@
   const config = Object.assign({}, defaultConfig, context?.config);
   
   const CONSTANTS = {
-    DEBOUNCE_DELAY: 100,
+    DEBOUNCE_DELAY: 50,
     RETRY_MAX_ATTEMPTS: 5,
     RETRY_BASE_DELAY: 100,
     RETRY_DELAY: 500,
@@ -931,8 +931,6 @@
   
   let observer = null;
   let observerTimeout = null;
-  let lastProcessTime = 0;
-  const MIN_PROCESS_INTERVAL = 500; // Minimum 500ms between processing attempts
   
      function transformHygenieTooltip() {
      try {
@@ -986,45 +984,36 @@
       return;
     }
     
-    // Clear existing timeout
+    // Enhance right away (observer callbacks run before paint); if the modal content has not
+    // rendered yet, retry after a short debounce.
     if (observerTimeout) {
       clearTimeout(observerTimeout);
+      observerTimeout = null;
     }
-    
-    // Set new timeout with longer delay for better performance
+    if (processHygenieModal()) return;
     observerTimeout = setTimeout(() => {
-      // Throttle processing to prevent excessive calls
-      const now = Date.now();
-      if (now - lastProcessTime < MIN_PROCESS_INTERVAL) {
-        return;
-      }
-      lastProcessTime = now;
-      
-      // Double-check that no modal was enhanced during the delay
-      const currentModal = document.querySelector(`${SELECTORS.HYGENIE_MODAL}[data-better-hygenie-enhanced]`);
-      if (currentModal) {
-        return;
-      }
-      
-      console.log('[Better Hy\'genie] Processing mutations after debounce delay');
-      transformHygenieTooltip();
-      
-      const widgetBottoms = document.querySelectorAll(SELECTORS.HYGENIE_MODAL);
-      
-      for (const widget of widgetBottoms) {
-        if (widget.querySelector(SELECTORS.RARITY_ELEMENT) && 
-            !widget.dataset.betterHygenieProcessing && 
-            !widget.dataset.betterHygenieEnhanced) {
-          
-          widget.dataset.betterHygenieProcessing = 'true';
-          enhanceHygenieModal();
-          if (widget.dataset.betterHygenieProcessing) {
-            delete widget.dataset.betterHygenieProcessing;
-          }
-          break;
+      observerTimeout = null;
+      processHygenieModal();
+    }, CONSTANTS.DEBOUNCE_DELAY);
+  }
+
+  /** @returns {boolean} true when a modal is enhanced (or already was). */
+  function processHygenieModal() {
+    if (document.querySelector(`${SELECTORS.HYGENIE_MODAL}[data-better-hygenie-enhanced]`)) return true;
+    transformHygenieTooltip();
+    for (const widget of document.querySelectorAll(SELECTORS.HYGENIE_MODAL)) {
+      if (widget.querySelector(SELECTORS.RARITY_ELEMENT) &&
+          !widget.dataset.betterHygenieProcessing &&
+          !widget.dataset.betterHygenieEnhanced) {
+        widget.dataset.betterHygenieProcessing = 'true';
+        enhanceHygenieModal();
+        if (widget.dataset.betterHygenieProcessing) {
+          delete widget.dataset.betterHygenieProcessing;
         }
+        return Boolean(widget.dataset.betterHygenieEnhanced);
       }
-    }, CONSTANTS.DEBOUNCE_DELAY); // Reduced delay for faster input box creation
+    }
+    return false;
   }
   
   
