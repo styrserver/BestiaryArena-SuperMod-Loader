@@ -16,20 +16,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ORIGIN, ROOT, fetchText, listScripts } from './lib.mjs';
+import { ROOT, listScripts, loadCss } from './lib.mjs';
 
 const MEDIA = /\/_next\/static\/media\/([a-z0-9-]+)\.([0-9a-f]{8})\.(png|webp)/g;
 
 try {
-  const html = await fetchText(`${ORIGIN}/`);
-  const sheets = [...new Set([...html.matchAll(/\/_next\/static\/css\/[a-z0-9]+\.css/g)].map((m) => m[0]))];
-  if (!sheets.length) throw new Error('no stylesheet found on the home page');
-
   const live = new Map(); // name -> `<name>.<hash>.<ext>`
-  for (const sheet of sheets) {
-    const css = await fetchText(`${ORIGIN}${sheet}`);
-    for (const m of css.matchAll(MEDIA)) live.set(m[1], m[0].slice('/_next/static/media/'.length));
-  }
+  for (const m of (await loadCss()).matchAll(MEDIA)) live.set(m[1], m[0].slice('/_next/static/media/'.length));
   if (live.size < 20) throw new Error(`only ${live.size} media images found in the game stylesheets`);
 
   const problems = [];

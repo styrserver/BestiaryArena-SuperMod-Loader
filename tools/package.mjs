@@ -15,13 +15,13 @@
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, posix } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
+import { ROOT } from './lib.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 // Runtime files only. docs/patch-notes.json is read by the popup; the rest of docs/ is not shipped.
+// Markdown inside these folders is developer notes and is skipped.
 const INCLUDE = ['assets', 'content', 'database', 'mods', 'popup', 'background.js', 'docs/patch-notes.json'];
 
 const check = spawnSync(process.execPath, [join(ROOT, 'tools', 'check-patch-notes.mjs')], { stdio: 'inherit' });
@@ -34,7 +34,7 @@ function walk(rel, out) {
   const abs = join(ROOT, rel);
   if (statSync(abs).isDirectory()) {
     for (const name of readdirSync(abs).sort()) walk(posix.join(rel.replaceAll('\\', '/'), name), out);
-  } else {
+  } else if (!rel.endsWith('.md')) {
     out.push(rel.replaceAll('\\', '/'));
   }
 }

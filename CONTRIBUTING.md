@@ -12,6 +12,7 @@ Thank you for your interest in contributing to the Bestiary Arena SuperMod Loade
     - [Prerequisites](#prerequisites)
     - [Setting Up the Development Environment](#setting-up-the-development-environment)
     - [Workflow](#workflow)
+  - [Project Structure](#project-structure)
   - [Contribution Guidelines](#contribution-guidelines)
     - [Creating Issues](#creating-issues)
     - [Pull Requests](#pull-requests)
@@ -21,6 +22,7 @@ Thank you for your interest in contributing to the Bestiary Arena SuperMod Loade
   - [Documentation](#documentation)
   - [Creating Mods](#creating-mods)
     - [Bundled mods that ship with the extension](#bundled-mods-that-ship-with-the-extension)
+    - [Adding a mod that ships inside the extension](#adding-a-mod-that-ships-inside-the-extension)
     - [Best Practices for Mod Development](#best-practices-for-mod-development)
   - [Submitting Mods](#submitting-mods)
 
@@ -74,6 +76,64 @@ If you're new to the project, we recommend starting with:
    git push origin feature/your-feature-name
    ```
 6. Create a Pull Request on GitHub
+
+## Project Structure
+
+- `assets/` - Extension-bundled static assets (see [Extension `assets/`](#extension-assets)). Do not confuse with game-site `/assets/` URLs on bestiaryarena.com.
+  - `icons/` - Extension toolbar icons and language flags
+  - `locales/` - Internationalization JSON
+  - `ot/` - Guilds / Depot / equipment / skill images for OT mods
+  - `quests/` - Quest mod JSON data and item/NPC images
+- `content/` - Content scripts that are injected into the game page
+  - `ba-logger.js` - Global console controller and Error Log capture; loaded first in every context
+  - `ba-shared.js` - Shared page helpers (`window.BAAssets`, `BAWait`, `BAToast` and others)
+  - `ba-combat.js` - Creature ability-constant parser and live overrides
+  - `extension-url.js` - Encodes extension resource URLs and maps logical mod paths to on-disk paths (Orion iOS / WebKit); injected into page context first
+  - `platform.js` - Desktop vs mobile loader detection (`window.BestiaryPlatform`); injected into page context before `client.js`
+  - `client.js` - Main client-side API and functionality
+  - `injector.js` - Main content script: injects `platform.js`, then page context scripts (client, mods, databases) at `document_start`; collects loader errors for the popup Error Log
+  - `mod-coordination.mjs` - Global mod coordination system for managing mod states, priorities, and resource control
+  - `local-mods.js` - Manages local mods
+  - `mod-registry.js` - Central lists of database, official, super, and OT mod filenames (loaded by the background, popup and game page)
+  - `custom-battles.js` - Custom battle runtime (`CustomBattle`) for configurable fights (used by mods such as Challenges)
+  - `event-competition.js` - Config-driven community event leaderboard framework (`window.EventCompetition`) for Firebase-backed floor/rank competitions (used by Better Highscores for Tibia Ball League)
+  - `ba-sandbox-utils.mjs` - Sandbox utility functions
+- `docs/` - Mod developer guides, API references (game state, client, UI, raids, mod databases), the [release procedure](docs/release.md), the best-runs fetch tool, and [`patch-notes.json`](docs/patch-notes.json) (version metadata used by the extension popup patch notes UI)
+- `database/` - Static game data and lookup helpers exposed to mods as `window.*` globals (see [`docs/game_internals.md`](docs/game_internals.md#game-mechanics-and-mod-databases))
+  - `welcome.js` - Welcome screen data
+  - `inventory-database.js` - Inventory tooltip data
+  - `creature-database.js` - Creature reference data (lists, map boss stats, shiny/gazer helpers)
+  - `equipment-database.js` - Equipment reference data (slot grouping, boosted-map overrides shared with Cyclopedia)
+  - `maps-database.js` - Maps reference data
+  - `firebase-admins.js` - Firebase admin allowlist for privileged mod features
+  - `tool-runs.js` - When each drift check last ran (written by `tools/`)
+- `mods/` - Local mod files, organized as follows:
+  - `Official_Mods/` - Core mods that provide essential gameplay enhancements and are included by default.
+  - `Super_Mods/` - Advanced mods with comprehensive features, included by default (see below for details).
+  - `OT_Mods/` - Community and social mods, included by default (see below for details).
+- `popup/` - Extension popup UI
+- `tools/` - Node scripts for checks, packaging and releases
+- `background.js` - Background script for the extension
+- `manifest.json` - Extension manifest (Chromium store / unpacked load)
+- `manifest_firefox.json` - Firefox manifest for sideloading via `about:debugging`
+- [`privacy_policy.md`](privacy_policy.md) - Privacy policy text used for store listings and compliance
+
+### Extension `assets/`
+
+Static files shipped with the SuperMod Loader extension and listed in `web_accessible_resources`.
+
+**Do not confuse** this folder with game-site paths such as `https://bestiaryarena.com/assets/...` or page-relative `/assets/icons/...` used by mods when injected into the game page. Those resolve on the live site and are not files in this repo.
+
+| Path | Purpose |
+|------|---------|
+| `icons/` | Extension toolbar icons (`icon-16` … `icon-128`) and popup language flags |
+| `locales/` | `en-US.json`, `pt-BR.json` |
+| `ot/` | OT-mod art: `Depot_Chest.gif`, `Guild_Coin.png`, `equipment/`, `skills/` |
+| `quests/` | Quest mod JSON (`missions`, `items`, …) plus flat item/NPC media |
+
+- Prefer game CDN / hashed `_next/static/media/` frames for UI chrome; do not re-copy game frames into this tree.
+- Quest media filenames are referenced from `quests/*.json` (and some Quests.js hardcodes). Keep extensions lowercase (`.png`, `.gif`).
+- After adding or moving files, update `manifest.json` and `manifest_firefox.json` `web_accessible_resources` as needed.
 
 ## Contribution Guidelines
 
@@ -131,7 +191,7 @@ maintainer adds the [`docs/patch-notes.json`](docs/patch-notes.json) entry. Proc
 
 If you're adding new features or changing existing ones, please update the documentation:
 
-1. Update relevant `.md` files in the `docs/` directory
+1. Update the relevant file in `docs/` (index: [README](README.md#documentation)); prefer extending a file over adding one
 2. Keep code examples up-to-date
 3. Add screenshots if they help explain the feature
 4. Follow the existing documentation style
@@ -150,7 +210,17 @@ If you want to contribute by creating mods:
 
 ### Bundled mods that ship with the extension
 
-If you add or rename an official, Super, OT, or database script under `mods/` or `database/` so it ships inside the extension, keep several places in sync (browser limits on modules and service workers). Follow the checklist in [README.md — Adding a mod that ships inside the extension](README.md#adding-a-mod-that-ships-inside-the-extension) and the walkthrough [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
+If you add or rename an official, Super, OT, or database script under `mods/` or `database/` so it ships inside the extension, keep several places in sync (browser limits on modules and service workers). Follow the checklist in [Adding a mod that ships inside the extension](#adding-a-mod-that-ships-inside-the-extension) and the walkthrough [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
+
+### Adding a mod that ships inside the extension
+
+For a longer explanation with examples, see [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
+
+When you add or rename an official, super, OT, or database script under `mods/` or `database/`:
+
+1. Update [`content/mod-registry.js`](content/mod-registry.js): add the filename to `DATABASE_MODS`, `OFFICIAL_MODS`, `SUPER_MODS`, or `OT_MODS`. This is the only copy of the lists.
+2. Unless the mod is hidden, add its one-line description under `popup.modDescriptions` in both `assets/locales/en-US.json` and `pt-BR.json`. `node tools/check-mod-lists.mjs` checks files and descriptions.
+3. For database scripts, add the path to [`manifest_firefox.json`](manifest_firefox.json) `web_accessible_resources` if the file must load in page context.
 
 ### Best Practices for Mod Development
 

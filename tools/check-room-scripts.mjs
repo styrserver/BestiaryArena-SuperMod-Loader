@@ -2,7 +2,7 @@
 /**
  * Checks the live game's room scripts against database/maps-database.js ROOM_SCRIPT_NOTES.
  *
- * The game runs `scripts[floorFile.name]` when a room is set up (see docs/game_state_api.md,
+ * The game runs `scripts[floorFile.name]` when a room is set up (see docs/game_internals.md,
  * "Villain / room-script creature mechanics"). Those scripts are code in a minified bundle, so
  * their effects can't be read at runtime; the notes are written by hand. This tool flags when
  * the game and the notes drift apart (the extraction and comparison live in maps-database.js,
@@ -23,12 +23,11 @@
  * scanned (lazily loaded chunks are not).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { recordRun } from './tool-runs.mjs';
-import { loadChunks, loadMapsDatabase } from './lib.mjs';
+import { ROOT, loadChunks, loadMapsDatabase } from './lib.mjs';
 
-const MAPS_DB_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'database', 'maps-database.js');
+const MAPS_DB_PATH = join(ROOT, 'database', 'maps-database.js');
 const FINGERPRINT_BLOCK = /(\/\/ BEGIN ROOM_SCRIPT_FINGERPRINTS\r?\n)[\s\S]*?(\/\/ END ROOM_SCRIPT_FINGERPRINTS)/;
 
 function writeFingerprints(game) {

@@ -16,25 +16,13 @@ This guide provides comprehensive documentation on creating mods for Bestiary Ar
     - [Context](#context)
     - [Lifecycle](#lifecycle)
   - [The API](#the-api)
-    - [Core Features](#core-features)
     - [Error Handling](#error-handling)
-    - [Service API](#service-api)
-    - [UI API](#ui-api)
-    - [UI Components API](#ui-components-api)
-    - [Utility API](#utility-api)
   - [UI Components](#ui-components)
-    - [Modal](#modal)
-    - [Scroll Container](#scroll-container)
-    - [Monster Portrait](#monster-portrait)
-    - [Item Portrait](#item-portrait)
-    - [Room List Item](#room-list-item)
-    - [Navigation Breadcrumb](#navigation-breadcrumb)
+    - [Responsive modals](#responsive-modals)
   - [Game State](#game-state)
   - [Best Practices](#best-practices)
-    - [Performance](#performance)
-    - [User Experience](#user-experience)
-    - [Code Quality](#code-quality)
     - [Compatibility](#compatibility)
+    - [Game integration gotchas](#game-integration-gotchas)
   - [Mod Coordination System](#mod-coordination-system)
     - [Overview](#overview)
     - [Registering Your Mod](#registering-your-mod)
@@ -48,8 +36,8 @@ This guide provides comprehensive documentation on creating mods for Bestiary Ar
   - [Examples](#examples)
     - [Simple Mod: Show Current Monster Count](#simple-mod-show-current-monster-count)
     - [Advanced Mod: Map Analysis Tool](#advanced-mod-map-analysis-tool)
+    - [Advanced Mod: Custom Room Creator](#advanced-mod-custom-room-creator)
   - [Further Resources](#further-resources)
-    - [Quest mod data (`assets/quests`)](#quest-mod-data-assetsquests)
 
 ## Introduction
 
@@ -168,7 +156,7 @@ if (api) {
   console.error('BestiaryModAPI not available');
 }
 
-// Mod bar buttons need both text and icon — see docs/ui_components.md#ui-management
+// Mod bar buttons need both text and icon — see docs/mod_api.md#ui-management
 
 // Main mod functionality
 function activateMod() {
@@ -228,33 +216,9 @@ See [Best Practices → Cleanup & memory leaks](#cleanup--memory-leaks) for the 
 
 ## The API
 
-The BestiaryModAPI provides access to game functionality and UI components. Here are the main sections:
-
-### Core Features
-
-```javascript
-// Show a modal dialog
-api.showModal({
-  title: 'My Modal',
-  content: 'Hello World',
-  buttons: [
-    {
-      text: 'OK',
-      primary: true,
-      onClick: () => console.log('OK clicked')
-    }
-  ]
-});
-
-// Interface with the game's DOM
-api.queryGame('.game-element'); // Find elements
-api.clickGame('#some-button');  // Click on elements
-
-// Display helpers
-api.showGrid({ rows: 10, cols: 10 }); // Show grid overlay
-api.hideGrid();                       // Hide grid overlay
-api.skipAnimations(true);             // Speed up the game by skipping animations
-```
+`context.api` provides modals, buttons, config panels, game-styled components, utilities, hooks and script
+configuration. Reference: [Client API](mod_api.md#client-api); UI details: [UI Components](mod_api.md#ui-components-and-management);
+board and name utilities: [Utility Functions](game_state.md#utility-functions).
 
 ### Error Handling
 
@@ -301,251 +265,9 @@ async function myAsyncFunction() {
 }
 ```
 
-### Service API
-
-The service API allows interaction with the mod loader itself:
-
-```javascript
-// Get a list of active scripts
-api.service.getActiveScripts().then(scripts => {
-  console.log('Active scripts:', scripts);
-});
-
-// Update the mod's configuration
-api.service.updateScriptConfig(context.hash, {
-  enabled: true,
-  someValue: 10
-});
-
-// Get saved configuration
-api.service.getScriptConfig(context.hash).then(config => {
-  console.log('Current config:', config);
-});
-```
-
-### UI API
-
-The UI API allows creating and managing UI elements:
-
-```javascript
-// Add a button
-const button = api.ui.addButton({
-  id: 'my-button',
-  text: 'Click Me',
-  tooltip: 'A helpful tooltip',
-  primary: false,
-  onClick: () => console.log('Button clicked')
-});
-
-// Update a button
-api.ui.updateButton('my-button', {
-  text: 'New Text',
-  primary: true
-});
-
-// Remove a button
-api.ui.removeButton('my-button');
-
-// Create a config panel
-const panel = api.ui.createConfigPanel({
-  id: 'my-config',
-  title: 'Configuration',
-  modId: context.hash,
-  content: '<p>Configure your mod here</p>',
-  // width: 350, height: 800 — optional desktop max (defaults shown)
-  buttons: [
-    {
-      text: 'Save',
-      primary: true,
-      onClick: () => console.log('Save clicked')
-    }
-  ]
-});
-
-// Show/hide config panel
-api.ui.toggleConfigPanel('my-config');
-api.ui.hideAllConfigPanels();
-```
-
-### UI Components API
-
-The UI Components API provides access to pre-built UI components that match the game's style. All UI components follow a consistent styling approach to ensure UI consistency.
-
-```javascript
-// Create a modal with game-styled UI. The result closes it, and has close() and element.
-const closeModal = api.ui.components.createModal({
-  title: 'Game-styled Modal',
-  width: 300,
-  content: 'This looks just like the game!',
-  buttons: [
-    {
-      text: 'OK',
-      onClick: () => console.log('OK clicked')
-    }
-  ]
-});
-
-// Close the modal programmatically
-closeModal();
-
-// Create a scrollable container
-const scrollContainer = api.ui.components.createScrollContainer({
-  height: 300,
-  padding: true,
-  content: 'A lot of scrollable content here'
-});
-
-// Add content to scroll container
-scrollContainer.addContent('<p>More content</p>');
-scrollContainer.clear();
-scrollContainer.scrollView.scrollTo({ top: 0, behavior: 'smooth' });
-
-// Create a monster portrait
-const monsterPortrait = api.ui.components.createMonsterPortrait({
-  monsterId: 21, // Example monster ID
-  level: 50,
-  tier: 4,
-  onClick: () => console.log('Monster clicked')
-});
-
-// Create a full monster display with stats
-const fullMonster = api.ui.components.createFullMonster({
-  monsterId: 21,
-  tier: 3,
-  starTier: 2,
-  level: 50,
-  size: 'small', // 'small', 'medium', or 'large'
-  spriteId: 21    // Optional custom sprite ID
-});
-
-// Create an item portrait
-const itemPortrait = api.ui.components.createItemPortrait({
-  itemId: 3079, // Example item ID
-  stat: 'ad',   // 'ad', 'ap', 'hp', 'armor' or 'mr'
-  tier: 3,
-  onClick: () => console.log('Item clicked')
-});
-
-// Create a room list item
-const roomItem = api.ui.components.createRoomListItem({
-  roomId: 'rkswrs',
-  name: 'Sewers',
-  onClick: () => console.log('Room clicked')
-});
-
-// Create navigation breadcrumb
-const breadcrumb = api.ui.components.createNavBreadcrumb({
-  paths: ['Home', 'Rookgaard', 'Sewers'],
-  onBack: () => console.log('Back clicked')
-});
-```
-
-### Utility API
-
-The Utility API, made by [Mathias Bynens](https://github.com/mathiasbynens), provides standardized functions for working with game data and state, including functions to convert between IDs and names, and to manipulate board configurations:
-
-```javascript
-// Wait for the utility API to be ready
-document.addEventListener('utility-api-ready', () => {
-  console.log('Utility API is ready');
-  
-  // Serialize the current board
-  const boardData = JSON.parse(api.utility.serializeBoard());
-  console.log('Current board:', boardData);
-  
-  // Replay a board configuration
-  api.utility.replay({
-    region: 'Rookgaard',
-    map: 'Goblin Camp',
-    seed: 12345,
-    board: [/* piece configurations */]
-  });
-  
-  // Force a specific seed for the game
-  api.utility.forceSeed(12345);
-  
-  // Remove a forced seed
-  api.utility.removeSeed();
-  
-  // Access mapping objects
-  const trollId = api.utility.maps.monsterNamesToGameIds.get('troll');
-  console.log('Troll ID:', trollId);
-});
-```
-
-#### `api.util.unsubscribe(sub)`
-
-The game's stores are inconsistent about what `.subscribe()` returns:
-`globalThis.state.{board,player,game,gameTimer,daily}.subscribe()` returns an
-`{ unsubscribe }` **object**, while `state.X.select(fn).subscribe()` and the world event
-emitters (`world.onGameEnd.subscribe`, `world.grid.onActor*.subscribe`) return a bare
-**function**. A teardown that only handles one shape silently leaks the other. In your
-`cleanup()`, always:
-
-```javascript
-const sub = globalThis.state.board.select(s => s.context.floor).subscribe(onFloor);
-// …later, in cleanup():
-api.util.unsubscribe(sub);   // handles both shapes, null-safe
-```
-
-#### `api.util.sleep(ms)`, `api.util.escapeHtml(text)`, `api.util.debounce(fn, ms)`
-
-Shared one-liners every mod used to define for itself. `sleep` resolves after `ms`; `escapeHtml` escapes `& < > "`
-for HTML text and double-quoted attributes; `debounce` returns `fn` delayed until `ms` (default 250) after its last
-call, with `.cancel()` for `cleanup()`. Use them in new code and swap a mod's own copy for them when you touch it.
-
-#### `api.util.formatItemCount(count)`
-
-Formats an item count exactly like the game's inventory badges: below 1000 as-is,
-1000–9999 rounded to one decimal with a comma (`4561` → `4,6K`), 10000+ floored to whole
-thousands (`11972` → `11K`). Use it for any badge that sits next to a native item count
-instead of hand-rolling `toFixed`/`Math.floor` — the rounding differs by size, and
-getting it wrong makes the mod's number disagree with the game's.
-
-### Hook API
-
-The hook API allows you to intercept and modify game functionality:
-
-```javascript
-// Hook into a game method
-api.hook.method(someObject, 'methodName', ({ args, callOriginal, originalMethod, thisValue }) => {
-  console.log('Method called with args:', args);
-  
-  // Modify args if needed
-  args[0] = 'modified value';
-  
-  // Call the original method with modified args
-  return callOriginal();
-});
-
-// Remove a hook
-api.hook.unhook(someObject, 'methodName');
-```
-
 ## UI Components
 
-The UI Components system provides a set of pre-built components that match the game's style. These components are designed to be easy to use and provide a consistent look and feel across all mods.
-
-### Modal
-
-The modal component creates a dialog that matches the game's modal style:
-
-```javascript
-const closeModal = api.ui.components.createModal({
-  title: 'Modal Title',
-  width: 300, // Optional
-  content: 'Modal content goes here', // Can be string or HTMLElement
-  buttons: [
-    { text: 'OK', onClick: () => console.log('OK clicked') },
-    { text: 'Cancel', onClick: () => console.log('Cancel clicked') }
-  ]
-});
-
-// Close the modal programmatically
-closeModal();
-```
-
-Clicking outside the modal or pressing Escape closes it. Opening a modal closes any other mod modal. See [UI Components](ui_components.md#createmodaloptions) for every option.
+Component reference: [UI Components](mod_api.md#ui-components-and-management). This section covers only sizing modals for small screens.
 
 ### Responsive modals
 
@@ -611,7 +333,7 @@ const stopLayout = setupModalResponsiveLayout(wrapper);
 
 Call `setupModalResponsiveLayout` **immediately** after `createModal` — do not wrap it in `setTimeout`. Use `requestAnimationFrame` only inside the helper for the first paint. Reserve `setTimeout` for non-layout work (footer injection, observers).
 
-For **settings panels**, prefer `api.ui.createConfigPanel()` — defaults to **350×800** max, viewport clamping, scroll, and resize cleanup are built in (see [UI Management](ui_components.md#configuration-panel-management)).
+For **settings panels**, prefer `api.ui.createConfigPanel()` — defaults to **350×800** max, viewport clamping, scroll, and resize cleanup are built in (see [UI Management](mod_api.md#configuration-panel-management)).
 
 ### Custom Modal Size Example
 
@@ -637,82 +359,6 @@ setTimeout(() => {
   const dialog = document.querySelector('div[role="dialog"][data-state="open"]')
   if (dialog) { /* manual width/height overrides */ }
 }, 100)
-```
-
-### Scroll Container
-
-The scroll container provides a scrollable area with a custom scrollbar that matches the game's style:
-
-```javascript
-const scrollContainer = api.ui.components.createScrollContainer({
-  height: 300, // Height in pixels or 'auto'
-  padding: true, // Whether to add padding
-  content: 'Initial content' // String, HTMLElement, or array of either
-});
-
-// Add content to the container
-scrollContainer.addContent('<p>More content</p>');
-scrollContainer.addContent(someHtmlElement);
-
-// Clear the container
-scrollContainer.clear();
-```
-
-### Monster Portrait
-
-The monster portrait component creates a portrait of a monster that matches the game's style:
-
-```javascript
-const monsterPortrait = api.ui.components.createMonsterPortrait({
-  monsterId: 21, // The game ID of the monster
-  level: 50, // The level to display
-  tier: 4, // The tier (1-5) affects background color
-  onClick: () => {
-    console.log('Monster clicked');
-  }
-});
-```
-
-### Item Portrait
-
-The item portrait component creates a portrait of an item that matches the game's style:
-
-```javascript
-const itemPortrait = api.ui.components.createItemPortrait({
-  itemId: 3079, // The sprite ID of the item
-  stat: 'ad', // The stat icon: 'ad', 'ap', 'hp', 'armor' or 'mr'
-  tier: 3, // The tier (1-5) affects background color
-  onClick: () => {
-    console.log('Item clicked');
-  }
-});
-```
-
-### Room List Item
-
-The room list item component shows a room's thumbnail and name; it reads only `roomId`, `name` and `onClick`:
-
-```javascript
-const roomItem = api.ui.components.createRoomListItem({
-  roomId: 'rkswrs', // The ID of the room
-  name: 'Sewers', // The name of the room
-  onClick: () => {
-    console.log('Room clicked');
-  }
-});
-```
-
-### Navigation Breadcrumb
-
-The navigation breadcrumb component creates a breadcrumb trail that matches the game's style:
-
-```javascript
-const breadcrumb = api.ui.components.createNavBreadcrumb({
-  paths: ['Home', 'Rookgaard', 'Sewers'], // The path segments
-  onBack: () => {
-    console.log('Back button clicked');
-  }
-});
 ```
 
 ## Game State
@@ -744,7 +390,7 @@ const regionLabel = globalThis.mapsDatabase.getRegionDisplayName(regionId);
 const regionLabelFromObject = globalThis.mapsDatabase.getRegionDisplayNameFromRegion(region);
 // Order follows the game client:
 const regionsInOrder = globalThis.mapsDatabase.getRegionsInOrder();
-// All database globals: see "Mod Databases" in game_state_api.md
+// All database globals: see game_internals.md
 
 // Get board configuration for a specific room
 const roomSetup = globalThis.state.utils.getBoardMonstersFromRoomId('abbane');
@@ -794,12 +440,12 @@ const currentFloor = globalThis.state.board.get().context.floor;
 globalThis.state.board.send({ type: 'setFloor', floor: 10 });
 
 // Subscribe to game state changes
-const unsubscribe = globalThis.state.board.subscribe((state) => {
+const sub = globalThis.state.board.subscribe((state) => {
   console.log('Board state changed:', state);
 });
 
 // Unsubscribe when no longer needed
-unsubscribe();
+api.util.unsubscribe(sub);
 ```
 
 ### Reading allies (creatures alive) at battle end
@@ -825,7 +471,7 @@ function getCreaturesAliveFromBoardState() {
 
 Use this when your victory/defeat handler needs to compute grade or score from how many allies survived. If the result is `null` or unavailable, fall back to assuming full survival (e.g. `creaturesAlive = currentTeamSize`). See the Challenges mod and `content/custom-battles.js` (`countPlayerAllyCreatures`) for reference.
 
-For more details on the game state API, see the [Game State API Documentation](game_state_api.md).
+For more details on the game state API, see the [Game State API Documentation](game_state.md#state-api).
 
 ### Community event competitions
 
@@ -853,15 +499,9 @@ window.BAToast?.show({ mod: 'Raid Hunter', message: 'Starting raid', type: 'info
 - Messages are one whole translatable string with `{placeholders}`, sentence case, no trailing punctuation, about 60 characters or fewer. Never build one from concatenated fragments.
 - Call `window.BAToast?.clearMod('<Mod Name>')` from `exports.cleanup()` to drop that mod's toasts and timers.
 - Players can switch a mod's toasts off in Mod Settings → Toasts. `BAToast.show()` drops non-error toasts whose `mod` is in the muted list (localStorage `ba-toast-muted`) and returns an inert handle, so keep using the returned handle without a null check. Errors always show. A new mod with toasts needs its entry in `TOAST_SOURCES` in `Mod_Settings.js` (locale namespace + name key, the same string you pass as `mod`).
-- `tools/check-toasts.mjs` (part of `check-all.mjs`) fails if a new file defines its own toast container; its `LEGACY` list is the set of mods still to migrate.
+- `tools/check-mod-lists.mjs` (part of `check-all.mjs`) fails if a file defines its own toast container or passes a literal mod name to `BAToast.show`.
 
 ## Best Practices
-
-### Performance
-
-- Avoid unnecessary DOM operations
-- Use event delegation where possible
-- Use `setTimeout` and `requestAnimationFrame` for animations instead of loops
 
 ### Creature lookups
 
@@ -880,7 +520,7 @@ out of it:
 
 - **`.subscribe()` return shape.** `globalThis.state.X.subscribe()` → `{ unsubscribe }`
   object; `X.select(fn).subscribe()` and world emitters → bare function. Use
-  [`api.util.unsubscribe(sub)`](#apiutilunsubscribesub) — it handles both. A one-shape check
+  [`api.util.unsubscribe(sub)`](mod_api.md#apiutilunsubscribesub) — it handles both. A one-shape check
   silently leaks the other (this was ~⅓ of the audit's findings).
 - **No inline-arrow `document`/`window` listeners** that outlive one interaction — you can't
   `removeEventListener` an anonymous function. Store a named handler in a module var and
@@ -900,26 +540,92 @@ out of it:
   on top of you.
 - **`cleanup()` must be idempotent** and must reset any `window.__myModLoaded` guard.
 
-### User Experience
-
-- Match the game's style using the UI Components
-- Position UI elements in a way that doesn't interfere with the game
-- Provide clear feedback for user actions
-- Make your mod's purpose and functionality clear
-
-### Code Quality
-
-- Use descriptive variable and function names
-- Comment your code, especially complex parts
-- Structure your code into logical sections
-- Handle errors gracefully
-- **Use `console.log()` directly** - no need for debug wrappers since the popup controls all console output globally
-
 ### Compatibility
 
 - Test your mod with different game versions
 - Use the Mod Coordination System to prevent conflicts with other mods (see [Mod Coordination System](#mod-coordination-system))
 - **Mobile WebExtensions (Orion iOS, etc.):** The loader injects [`content/platform.js`](../content/platform.js) before other page scripts. It exposes `window.BestiaryPlatform` (`prefersRelaxedLoader()`, `useStrictLoaderCompletion()`). Mod authors normally need no changes; bundled mods still run in the same order. To test the relaxed path on desktop: `sessionStorage.setItem('ba-relaxed-loader', '1')` and reload the game tab. See [Loader Internals](#desktop-vs-mobile-relaxed-loader) and [Orion iOS Compatibility](mobile.md).
+
+### Game integration gotchas
+
+Crash and data-loss traps found when a mod touches the game's React DOM, room data or `state.utils`.
+
+#### Never remove or reorder native DOM nodes inside a React-managed container
+
+The game is Next.js/React. Containers like the top nav (`header ul.pixel-font-16.flex.items-center`)
+are React-rendered. If a mod **deletes** or **moves** a native child of such a container, React's
+next commit calls `parent.insertBefore(newNode, anchor)` with an `anchor` that is no longer a child
+→ `NotFoundError: Node.insertBefore: Child to insert before is not a child of this node` → the whole
+app crashes to the Next.js "client-side exception" screen (confirmed against
+`framework-*.js` `insertOrAppendPlacementNode`).
+
+- To visually drop a native element, set `style.display = 'none'` — never `removeChild` / `.remove()`.
+  Hiding keeps the child-node list React tracks intact. `removeHeaderLinks()` in `Mod_Settings.js`
+  does this; do not "optimise" it back to removal.
+- Mod-added nodes in a React container should go in **one wrapper node appended at the end**, not
+  spliced between React's own children, so React only ever sees a single trailing foreign node.
+- This crash is only *reported* since 4.9.4 (ba-logger's uncaught/`componentDidCatch` capture); the
+  underlying rule is old.
+
+#### Tile-indexed room layers must be sparse, never dense-with-null
+
+The game's room data (`room.file.data`) has several parallel arrays keyed by tile index: `tiles`, `actors`, `hitboxes`, `floorBelowTiles`, `blocked`. Some of these — `actors` and `floorBelowTiles` in particular — are arrays of *objects* (`{ tileIndex, ... }`), and the native game's own React rendering code iterates them like:
+
+```text
+someLayer.map(entry => { ... entry.tileIndex ... })
+```
+
+**with no null guard.** If `someLayer` is a dense array padded with literal `null` for "no entry at this tile" (e.g. `new Array(tileCount).fill(null)`), that `.map()` crashes with `TypeError: Cannot read properties of null (reading 'tileIndex')` — a hard client-side crash, not a caught error.
+
+The fix is to always convert these layers to genuinely **sparse** arrays (holes, not `null`) before they reach `room.file.data` or `globalThis.state.board`. `Array.prototype.map`/`forEach` skip holes; they do not skip `null`.
+
+- `serializeIndexedLayerForGameRuntime()` in `Map_Editor.js` does this conversion — reuse it (or its `actors`-named alias `serializeActorsForGameRuntime`) for any indexed layer before writing to a live room ref or game state.
+- `sanitizeRoomFileDataForRuntime()` is the central gate that applies this to `actors`, `floorBelowTiles`, and `blocked`. If you add a new tile-indexed layer (object-shaped, not boolean-shaped like `hitboxes`), add the same treatment there.
+- Don't assume "it worked when I tested it once" is enough — this bug only manifested on a specific restore path (leaving a loaded workshop map), not on initial load, because that path was the one still building a dense-null array and handing it straight to the live room ref without going through the sanitizer.
+
+#### ...and those same layers must never be fully deleted, either
+
+The flip side of the above: some native code reads these same layers with a bare `for (const e of room.file.data.actors)` — a `for...of`, which needs the property to merely *exist* as an iterable, empty or not. If a room has zero actors and something responds by doing `delete data.actors` (a pattern used throughout this file — `grep -n "delete.*\.actors\b\|delete.*floorBelowTiles\|delete.*\.blocked\b" mods/OT_Mods/Map_Editor.js` finds every instance), any native component that unconditionally iterates `.actors` throws `TypeError: ... is not iterable` the instant it renders for that room — e.g. the loot-drop-rate tooltip.
+
+**This has no single gate function — audit all of them.** The first fix only touched `sanitizeRoomFileDataForRuntime()` and the crash kept happening, because the actual path exercised (starting an edit session / toggling the allow-spawn overlay for a room with zero native actors) goes through `applySparseActorsToRoomData()` instead — a *more* central function, called on every board sync, that early-returned and did nothing whenever `data.actors` was already `null`/missing. Fixed functions so far: `sanitizeRoomFileDataForRuntime()`, `applySparseActorsToRoomData()`, `applyDomTilesToLiveRefs()`, `clearAllActorsFromMap()` — all now always assign `[]` instead of deleting or no-op'ing. Only the export/compact helpers (building portable JSON, not live state — e.g. `compactRoomFileDataForExport`, `buildNativeRoomExport`'s own patch step) are allowed to drop empty layers; anything that writes to a live room ref or game state must keep the property present.
+
+If a similar crash resurfaces: don't assume the first function you find with the bad pattern is the one actually running on that code path — re-trace the exact call chain from the logged action (e.g. `togglePlacementTile` → `syncMapEditorPlacementAllowSpawnMask` → Custom Battles' `applyPlacementHitboxMask`/`bumpSelectedRoomFileIdentity`, which just spreads whatever `room.file.data` currently has and doesn't fix missing keys) back to whichever normalization function last touched that room's live data, and check *that specific one*.
+
+#### Debugging native-code crashes from this extension
+
+When a crash's stack trace points into a minified `_next/static/chunks/*.js` file (native game code, not our mods), don't guess at what state it's reading — download the chunk directly (it's a public static asset, e.g. `curl https://bestiaryarena.com/_next/static/chunks/<name>.js`) and read the exact source around the crash's line:column offset. This is far more reliable than instrumenting our own write/read paths, especially since native React components can hold stable closures over store methods (`send`, `getSnapshot`) captured before any content script loads, making late monkey-patches invisible to what React actually reads.
+
+#### Modules that read `state.utils.*` at load time must retry, not build once
+
+`database/*.js` and a few `content/*.js` files (e.g. `ba-sandbox-utils.mjs`) build a cache —
+maps/monsters/equipment name↔ID tables, region/room lookups — by reading `globalThis.state.utils`
+the moment the script executes. That state isn't guaranteed ready yet: on a slow or cold page
+load, `state.utils.getEquipment`/`getMonster`/`ROOM_NAME` etc. can still be `undefined` when the
+script runs.
+
+- **Correct pattern**: call `window.BAWait.gameState(callback, { label, ready })` (`content/ba-shared.js`: 250ms interval, ~20 retries,
+  optional slow phase) with `ready` gated on the specific `state.utils.*` accessor the module needs,
+  assign a placeholder object to `window.*` immediately, then **mutate that same object** (e.g.
+  `Object.assign(window.foo, builtData)`) once the real data is ready — never reassign
+  `window.foo = builtData` to a new object. `database/equipment-database.js` and
+  `database/creature-database.js` are the reference implementations.
+- **Two real bugs shipped from skipping this**, both fixed in 5.0.4:
+  - `content/ba-sandbox-utils.mjs`'s `initializeMaps()` did `mapNamesToIds = new Map()` (reassigning
+    the module-level `let`) on every successful init, but `window.mapNamesToIds` (and 5 sibling
+    globals) had already captured a reference to the *original* empty `Map` before init ever ran.
+    Every retry repopulated the internal variable; `window.mapNamesToIds` stayed permanently empty
+    forever, and 7 files (`Setup_Manager.js`, `Hero_Editor.js`, `Better_Setups.js`, `Cyclopedia.js`,
+    `RunTracker.js`, `Mod_Settings.js`, `client.js`) read that stale reference directly. Fix: mutate
+    in place (`.clear()` + repopulate) instead of reassigning.
+  - `database/player-equipment-database.js` (since merged into `equipment-database.js`) built its whole database **synchronously at module load**, with
+    no retry at all (unlike its sibling `equipment-database.js`). On a slow load this silently
+    produced a permanently empty `window.playerEquipmentDatabase.EQUIPMENT_BY_SLOT`, which
+    `Guilds.js` reads directly for equip-slot filtering — no error, just empty results.
+- If you add a new module-level cache derived from `state.utils`, match the retry + mutate-in-place
+  pattern from the start. `database/maps-database.js` builds synchronously too, but is lower-risk
+  only because every consumer calls its live getter functions (`getAllMaps()`, `getRaidMaps()`,
+  …) instead of reading its static snapshot properties — don't rely on that as an excuse; prefer
+  the full pattern for any new module.
 
 ## Mod Coordination System
 
@@ -1193,7 +899,6 @@ The coordination system uses priorities to automatically resolve conflicts:
 - Provide fallback behavior for backward compatibility with older mods
 - Update your mod's state accurately to help other mods coordinate properly
 - Release resource control promptly when done to avoid blocking other mods
-- The game uses XState v3, which may have breaking changes compared to previous versions
 - Ensure your mod works well with other mods
 - Use feature detection instead of assuming availability
 - Handle API changes gracefully by checking for the existence of methods before using them
@@ -1210,38 +915,8 @@ The coordination system uses priorities to automatically resolve conflicts:
 How the extension loads and runs mods (for loader maintainers; mod authors can skip).
 
 ### Loader Overview
-The mod loading system is optimized to eliminate duplicate executions, ensure proper loading order, and provide better dependency management. **User-generated scripts from localStorage are automatically loaded.**
 
-### Current Architecture
-
-#### 1. **Unified Execution Path**
-The system uses a coordinated execution approach to prevent duplicate executions and race conditions:
-
-- Content script handles all mod execution through `executeLocalMod()` and `executeModsInOrder()`
-- Background script registers mods and can trigger execution via messages
-- Content script manages execution state and prevents duplicates
-
-#### 2. **Race Condition Prevention**
-The system prevents multiple initialization triggers with:
-
-- Initialization promise to prevent simultaneous initializations
-- Proper sequencing with `isInitializing` flag
-- Reset initialization promise on reload
-
-#### 3. **Sequential Loading Order**
-Mods execute in a specific order to ensure dependencies are resolved correctly:
-
-- `executeModsInOrder()` function handles proper sequential execution
-- Official Mods load before Super Mods
-- OT Mods load after Super Mods
-- User scripts load after all file-based mods
-
-#### 4. **User-Generated Scripts Integration**
-User scripts stored in localStorage are automatically integrated:
-
-- Automatic loading of user-generated scripts from localStorage
-- Integrated with existing mod loading sequence
-- Proper state management for user scripts
+The content script runs every mod through `executeLocalMod()` / `executeModsInOrder()`, so nothing executes twice. The background only registers mods and can ask for execution. Order is under Loading Order.
 
 ### Loading Order
 
@@ -1371,14 +1046,6 @@ window.BestiaryLoaderErrorLog?.report('My Mod', 'Short message', 'Optional detai
 
 Entries are sent to the content script via `postMessage` and merged into the same storage.
 
-### Benefits
-
-1. **Performance**: Eliminates duplicate executions and reduces overhead
-2. **Reliability**: Proper error handling and state management
-3. **Predictability**: Consistent loading order ensures dependencies are resolved correctly
-4. **Maintainability**: Cleaner separation of concerns between background and content scripts
-5. **User Experience**: Automatic loading of user-generated scripts
-
 ### Browser Compatibility & Limitations
 
 #### Chrome Service Worker Restrictions
@@ -1408,12 +1075,6 @@ The system automatically loads user-generated scripts stored in localStorage:
   enabled: true
 }
 ```
-
-#### Integration Points
-- User scripts are automatically detected during initialization
-- They appear in the mod list with type `manual`
-- Content is executed directly without file fetching
-- State changes are preserved in localStorage 
 
 ## Examples
 
@@ -1599,19 +1260,154 @@ exports = {
 
 For more examples, check out the existing mods in the `mods` directory.
 
+### Advanced Mod: Custom Room Creator
+
+Here's a complete example of a mod that creates custom room setups:
+
+```javascript
+// Custom Room Creator Mod
+console.log('Custom Room Creator initializing...');
+
+// Configuration
+const defaultConfig = {
+  customRooms: {
+    myRoom1: {
+      name: "Boss Rush",
+      entities: [
+        {
+          type: "custom",
+          nickname: "Boss 1",
+          equip: { stat: "ap", tier: 4, gameId: 8 },
+          gameId: 9,
+          tier: 5,
+          genes: { hp: 2, magicResist: 2, ad: 2, ap: 2, armor: 2 },
+          villain: true,
+          key: "boss-1",
+          level: 50,
+          direction: "south",
+          tileIndex: 10,
+        },
+        {
+          type: "custom",
+          nickname: "Boss 2",
+          equip: { stat: "ad", tier: 4, gameId: 3 },
+          gameId: 12,
+          tier: 5,
+          genes: { hp: 2, magicResist: 2, ad: 2, ap: 2, armor: 2 },
+          villain: true,
+          key: "boss-2",
+          level: 50,
+          direction: "south",
+          tileIndex: 13,
+        }
+      ]
+    }
+  }
+};
+
+// Initialize with saved config or defaults
+const config = Object.assign({}, defaultConfig, context.config);
+
+// Create UI button
+api.ui.addButton({
+  id: 'custom-room-creator-button',
+  text: 'Custom Rooms',
+  tooltip: 'Load custom room setups',
+  onClick: showCustomRoomList
+});
+
+function showCustomRoomList() {
+  const content = document.createElement('div');
+  
+  // Create a scrollable container
+  const scrollContainer = api.ui.components.createScrollContainer({
+    height: 300,
+    padding: true
+  });
+  
+  // Add custom rooms to the container
+  Object.entries(config.customRooms).forEach(([roomId, room]) => {
+    const roomItem = document.createElement('div');
+    roomItem.className = 'custom-room-item';
+    roomItem.style.cssText = 'padding: 10px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.2); cursor: pointer;';
+    roomItem.innerHTML = `<h3>${room.name}</h3><p>Entities: ${room.entities.length}</p>`;
+    
+    roomItem.addEventListener('click', () => {
+      loadCustomRoom(roomId);
+      api.ui.hideAllConfigPanels();
+    });
+    
+    scrollContainer.addContent(roomItem);
+  });
+  
+  content.appendChild(scrollContainer.element);
+  
+  // Create the modal
+  api.ui.components.createModal({
+    title: 'Custom Rooms',
+    content: content,
+    buttons: [
+      {
+        text: 'Close',
+        primary: true
+      }
+    ]
+  });
+}
+
+function loadCustomRoom(roomId) {
+  const room = config.customRooms[roomId];
+  
+  if (!room) {
+    console.error(`Room ${roomId} not found`);
+    return;
+  }
+  
+  // Set sandbox mode
+  globalThis.state.board.send({ type: "setPlayMode", mode: "sandbox" });
+  
+  // Set custom board configuration
+  globalThis.state.board.send({
+    type: "setState",
+    fn: (prev) => ({
+      ...prev,
+      boardConfig: room.entities
+    }),
+  });
+  
+  // Show a confirmation
+  api.showModal({
+    title: 'Room Loaded',
+    content: `${room.name} has been loaded!`,
+    buttons: [{ text: 'OK', primary: true }]
+  });
+}
+
+// Subscribe to new game events for analytics
+globalThis.state.board.on('newGame', (event) => {
+  console.log(`Custom room started with seed: ${event.world.RNG.seed}`);
+});
+
+// Export functionality
+context.exports = {
+  loadRoom: loadCustomRoom,
+  addCustomRoom: (roomId, name, entities) => {
+    config.customRooms[roomId] = {
+      name: name,
+      entities: entities
+    };
+    
+    // Save to configuration
+    api.service.updateScriptConfig(context.hash, config);
+    
+    return config.customRooms[roomId];
+  }
+};
+```
+
 ## Further Resources
 
-### Quest mod data (`assets/quests`)
-
-The bundled **Quests** mod (`mods/OT_Mods/Quests.js`) loads copy, items, battles, placements, and tuning from JSON under `assets/quests/`. See **[assets/quests/README.md](../assets/quests/README.md)** — the single source of truth for that mod's data — for the file map, reward field conventions (`rewardCoins`, `{coins}` in dialogue, `rewardProductId`), what stays in JavaScript, the Board NPC / teleport-battle-quest patterns, item-lifecycle reconciliation, and the checklist for adding a mission.
-
-- [Mobile](mobile.md) - WebKit/Orion platform constraints and extension resource loading
-- [UI Components and Management](ui_components.md) - Game-styled components plus the `api.ui` button and config-panel API
-- [Client API Documentation](client_api.md) - Complete reference for the game's Client API
-- [Game State API Documentation](game_state_api.md) - Game state, mod databases, and utility functions (`serializeBoard`, `replay`, name/ID maps)
-- [Custom Board Setups](custom_board_setups.md) - Board placement and game event examples
-- [Raid System API](raid_system_api.md) - Raid state machine reference for automation mods
-- [Firebase Best Runs API](firebase_runs_api.md) - Fetch and decrypt Mod Settings best-runs uploads
-- [Fetch Best Runs (HTML tool)](fetch-best-runs.html) - Browser UI for fetching and decrypting uploaded runs
-- [VIP List Chat](chat_documentation.md) - Private and All Chat via Firebase
-- [Bestiary Arena Wiki](https://bestiaryarena.wiki.gg/) - Information about the game mechanics 
+- [Mod API](mod_api.md), [Game State](game_state.md), [Game Internals](game_internals.md)
+- [Quest mod data](../assets/quests/README.md): the source of truth for the Quests mod's JSON
+- [Mobile](mobile.md): WebKit/Orion constraints and extension resource loading
+- [Bestiary Arena Wiki](https://bestiaryarena.wiki.gg/): game mechanics

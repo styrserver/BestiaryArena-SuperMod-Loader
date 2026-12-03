@@ -19,7 +19,7 @@ const SHINY_ALIAS_CREATURES = [
 ];
 /**
  * Named room bosses that are a native species under a `nickname`, but play by different rules
- * (see docs/game_state_api.md, "Villain / room-script creature mechanics"). Display-only: no player can own one, so they never match an
+ * (see docs/game_internals.md, "Villain / room-script creature mechanics"). Display-only: no player can own one, so they never match an
  * inventory monster, have no shiny, and count as event creatures (no awaken / scroll / shiny).
  */
 const BOSS_ALIAS_CREATURES = [
@@ -45,7 +45,7 @@ const BOSS_ALIAS_CREATURES = [
 /**
  * Special-ability text for species / boss aliases whose behaviour the game's own tooltip does not
  * cover. Keys are lowercase display names. Shown in the Cyclopedia "Special ability" panel
- * (docs/game_state_api.md, "Other hidden game mechanics").
+ * (docs/game_internals.md, "Other hidden game mechanics").
  */
 const CREATURE_ABILITY_NOTES = {
   tentugly: 'When Tentugly transforms, every enemy is brought down to 1 HP one after another (not on floor 0), and fallen enemies are revived with 1 HP. Enemies from the Monster Cauldron are not affected.\nThe transform also creates four special floor tiles and summons tentacles.'
@@ -57,7 +57,7 @@ const CREATURE_ABILITY_NOTES = {
  * auto-attack delay in ms (null = engine default), `c` constants (`*_MS` values are milliseconds).
  * Only plain numbers are kept; nested tables and fractions are skipped. Not readable at runtime,
  * so regenerate with `node tools/check-creature-combat.mjs --update` after a game update
- * (docs/game_state_api.md, "Combat engine rules").
+ * (docs/game_internals.md, "Combat engine rules").
  */
 // BEGIN CREATURE_COMBAT_DATA
 const CREATURE_COMBAT_DATA = {
@@ -194,7 +194,7 @@ const CREATURE_COMBAT_DATA = {
 // Numbers the game keeps in unnamed minified variables or lowercase-key objects (Wasp `nh/np/nm`, Bug `eo`, Tortoise `ns`),
 // so tools/check-creature-combat.mjs cannot extract them. Hand-written, same UPPER_SNAKE naming and units (ms) as the
 // snapshot. Shown in the Cyclopedia only: the Map Editor's constant overrides cannot change them, so it never lists them.
-// Re-read them from the game after an update (see docs/creature_combat_snapshot.md).
+// Re-read them from the game after an update (see docs/game_updates.md).
 const CREATURE_COMBAT_EXTRA = {
   1: { TRANSFORMED_ATTACK_DAMAGE: 7, TRANSFORMED_LIFESTEAL: 0.25, TRANSFORMED_ATTACK_SPEED: 0.3 },
   49: { FIRE_STAGE_DURATION_MS: 2000 },

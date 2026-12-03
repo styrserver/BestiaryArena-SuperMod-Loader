@@ -6,7 +6,7 @@
  * Every creature's ability tooltip reads a block of UPPER_SNAKE constants (cooldowns, durations,
  * damage bases, AP ratios, caps) from the game's minified creature bundle. They cannot be read at
  * runtime, so the Cyclopedia "Combat details" panel ships a snapshot. This tool re-extracts them
- * from the chunks and flags drift (docs/game_state_api.md, "Combat engine rules"):
+ * from the chunks and flags drift (docs/game_internals.md, "Combat engine rules"):
  *
  *   NEW      creature in the game with no snapshot entry
  *   CHANGED  a constant, or the attack delay, differs from the snapshot
@@ -20,21 +20,18 @@
  * lazily loaded chunks are included.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { recordRun } from './tool-runs.mjs';
-import { loadChunks } from './lib.mjs';
+import { ROOT, loadChunks } from './lib.mjs';
 
 const { isCreatureBundle, analyze, analyzeFull, parseNameToId } = createRequire(import.meta.url)('../content/ba-combat.js');
 
-const DB_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'database', 'creature-database.js');
+const DB_PATH = join(ROOT, 'database', 'creature-database.js');
 /** Snapshot fields read from the creature class, not from constants: range, ranged flag, first-cast delay (ms). */
 const OPTIONAL_FIELDS = ['r', 'rc', 'ic', 's', 'am', 'aa', 'cb', 'cv', 'v'];
 const DATA_BLOCK = /(\/\/ BEGIN CREATURE_COMBAT_DATA\r?\n)[\s\S]*?(\/\/ END CREATURE_COMBAT_DATA)/;
-
-// the other tools import loadChunks from here; it lives in lib.mjs
-export { loadChunks };
 
 function findCreatureBundle(chunks) {
   const src = chunks.find(isCreatureBundle);

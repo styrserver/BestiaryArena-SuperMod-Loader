@@ -2,9 +2,7 @@
 
 This is the **one** reference for the **Quests** mod (`mods/OT_Mods/Quests.js`): the JSON schema for
 every file in this folder, the reusable Board-NPC / teleport-battle-quest patterns, the item-lifecycle
-reconciliation system, and checklists for adding new content. It replaces the former
-`docs/quests_data.md` and `docs/quest_item_backpack_audit.md` (both retired/merged in here) — link here,
-not to those.
+reconciliation system, and checklists for adding new content.
 
 Runtime logic stays in JavaScript; copy, numbers, placements, and item definitions live here. Everything
 is loaded once at startup via `loadQuestDialogueAssets()` (parallel `fetch` of all JSON files, one
@@ -713,7 +711,7 @@ Quest Dev Tools picks up missions automatically from the registry (no separate m
    `{ unsubscribe }`, but `state.X.select(fn).subscribe(cb)` returns a bare function. Use
    `context.api.util.unsubscribe(sub)` in cleanup, or `typeof s === 'function' ? s() : s?.unsubscribe?.()`.
 4. **Tile-indexed layers (`actors`, `floorBelowTiles`, `blocked`) must stay sparse or empty-array, never
-   `null`/dense-with-`null`/deleted** — see the top-level project `CLAUDE.md` for the full explanation;
+   `null`/dense-with-`null`/deleted** — see [Game integration gotchas](../../docs/mod_development_guide.md#game-integration-gotchas);
    this bites any code that writes to `room.file.data` directly (not the `tileMutations` factory above,
    which already handles it).
 5. **A brand-new room name typed into `rooms.json`/Quests.js (e.g. an overworld arrow-tile entry point)
@@ -738,22 +736,7 @@ Quest Dev Tools picks up missions automatically from the registry (no separate m
 
 Each JSON file already documents itself with `_sections`. This file is the cross-file map.
 
-### Optional future cleanup (requires migration)
-
-If the image count grows significantly, consider:
-
-```
-assets/quests/
-├── data/           # *.json (update fetchQuestJsonAsset paths)
-├── icons/          # product & quest log gifs
-├── npcs/           # dialogue portraits & idle sheets
-└── effects/        # tile highlight, tutorial arrow, loot effect
-```
-
-Migration steps: update all `icon` values and hardcoded filenames in `Quests.js`, add optional `subpath` to
-`getQuestItemsAssetUrl`, verify `manifest.json` → `web_accessible_resources` includes `assets/quests/**`.
-
-**Not recommended now** — cost outweighs benefit at current size.
+### Sprite definitions kept in code
 
 **Custom creature/sprite definitions** (e.g. Weakened Ghazbaran, Kraknaknork's Demon) currently live in
 `content/custom-battles.js` → `CUSTOM_MAP_SPRITES`, not here — that array is pure data (sprite/animation
@@ -771,4 +754,4 @@ adding a small fetch/hydration path for what is currently only 3 entries. Revisi
 - [CONTRIBUTING.md](../../CONTRIBUTING.md) — Documentation section.
 - Mission registry comments in `Quests.js` (search for `HOW TO ADD A NEW MISSION`).
 - `manifest.json` → `web_accessible_resources` includes `assets/quests/*`.
-- Top-level `CLAUDE.md` — the sparse-array and React-DOM-safety rules referenced in "Gotchas" above.
+- [Game integration gotchas](../../docs/mod_development_guide.md#game-integration-gotchas) — the sparse-array and React-DOM-safety rules.

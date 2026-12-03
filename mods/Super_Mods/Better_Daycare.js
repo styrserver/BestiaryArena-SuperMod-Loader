@@ -93,7 +93,7 @@
 
   // Sealed creatures (tier 5) can't be placed in Daycare — the game rejects addToDaycare for them
   // outright — so they must be excluded everywhere gazers are (picker, queue cleanup, auto-fill).
-  // tier 5 is the canonical marker (see docs/game_state_api.md); the `sealed` flag is a belt-and-
+  // tier 5 is the canonical marker (see docs/game_state.md); the `sealed` flag is a belt-and-
   // braces fallback for payload variants, matching Autoscroller's isSealedCreature.
   function isSealed(monster) {
     if (!monster) return false;

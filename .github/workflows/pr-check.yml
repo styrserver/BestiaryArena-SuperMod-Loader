@@ -1,6 +1,6 @@
 # Checks every pull request into main. Local-only checks, no secrets, nothing is published.
 #   - every shipped script parses and uses no undefined name (node tools/check-syntax.mjs)
-#   - mod lists, ability-scene data and quest toasts are consistent (offline check tools)
+#   - mod lists, toasts and ability-scene data are consistent (offline check tools)
 #   - manifests and patch notes are consistent (node tools/check-patch-notes.mjs)
 #   - the PR does not change "version" in a manifest: a version change on main publishes to both stores,
 #     so only the maintainer's release (tools/release.mjs) may do that
@@ -27,12 +27,10 @@ jobs:
         run: npm install --no-save --no-package-lock eslint@10 globals
       - name: Syntax and undefined names of every shipped script
         run: node tools/check-syntax.mjs --require-lint
-      - name: Mod lists
+      - name: Mod lists and toasts
         run: node tools/check-mod-lists.mjs
       - name: Ability-scene data
         run: node tools/check-scene-data.mjs
-      - name: Quest toasts
-        run: node tools/check-toasts.mjs
       - name: Manifests and patch notes agree
         run: node tools/check-patch-notes.mjs
       - name: PR must not change the extension version

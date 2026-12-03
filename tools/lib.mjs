@@ -64,6 +64,39 @@ export function listScripts(dir, out = []) {
   return out;
 }
 
+/** The game's stylesheet text (every CSS file the home page links). */
+export async function loadCss() {
+  const html = await fetchText(`${ORIGIN}/`);
+  const sheets = [...new Set(html.match(/\/_next\/static\/css\/[^"'\\\s]+?\.css/g) || [])];
+  if (!sheets.length) throw new Error('no stylesheet found on the home page');
+  return (await Promise.all(sheets.map((s) => fetchText(ORIGIN + s)))).join('\n');
+}
+
+/** Index just past the `}` closing the object literal that opens at `start`. */
+export function objectEnd(src, start) {
+  let depth = 0;
+  for (let i = start; i < src.length; i++) {
+    const c = src[i];
+    if (c === '{' || c === '(' || c === '[') depth++;
+    else if (c === '}' || c === ')' || c === ']') {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  throw new Error('unterminated object literal');
+}
+
+/** database/creature-database.js is a browser script: run it with stubs and return window.creatureDatabase. */
+export function loadCreatureDatabase() {
+  const g = { console: { log() {}, warn() {}, error() {} } };
+  g.window = g; g.globalThis = g;
+  g.document = { createElement() { return { style: {}, appendChild() {} }; }, head: { appendChild() {} }, body: null, styleSheets: [] };
+  g.state = { utils: {} }; g.navigator = {}; g.setTimeout = () => 0; g.setInterval = () => 0; g.BestiaryLogger = { getLevel: () => 'silent' };
+  const source = readFileSync(join(ROOT, 'database', 'creature-database.js'), 'utf8');
+  new Function('window', 'globalThis', 'document', 'state', 'navigator', 'setTimeout', 'setInterval', 'console', source)(g, g, g.document, g.state, g.navigator, g.setTimeout, g.setInterval, g.console);
+  return g.creatureDatabase;
+}
+
 /** database/maps-database.js is a browser script: give it the globals it reads and mute its logging. */
 export function loadMapsDatabase() {
   globalThis.window = globalThis;

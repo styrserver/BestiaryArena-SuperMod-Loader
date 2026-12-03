@@ -49,6 +49,7 @@
     let dpsUpdateInterval = null;
     let boardSubscription = null;
     let gameTimerSubscription = null;
+    let boardEventSubscriptions = [];
     let autoOpenObserver = null;
     let serverResultsSubscription = null;
     let currentGameMode = null;
@@ -149,6 +150,9 @@
             }
 
             clearWorldEventSubscriptions();
+
+            unsubscribeAll(boardEventSubscriptions);
+            boardEventSubscriptions = [];
 
             cleanupAllDPSDisplays();
             damageTrackingData.clear();
@@ -558,20 +562,22 @@
             }
         });
         
-        globalThis.state.board.on('newGame', (event) => {
-            if (isProcessing) return;
-            resetTrackingSession();
-        });
+        unsubscribeAll(boardEventSubscriptions);
         
-        globalThis.state.board.on('emitNewGame', (event) => {
-            if (isProcessing) return;
-            resetTrackingSession();
-        });
-        
-        globalThis.state.board.on('emitEndGame', (event) => {
-            if (isProcessing) return;
-            stopDamageTracking();
-        });
+        boardEventSubscriptions = [
+            globalThis.state.board.on('newGame', (event) => {
+                if (isProcessing) return;
+                resetTrackingSession();
+            }),
+            globalThis.state.board.on('emitNewGame', (event) => {
+                if (isProcessing) return;
+                resetTrackingSession();
+            }),
+            globalThis.state.board.on('emitEndGame', (event) => {
+                if (isProcessing) return;
+                stopDamageTracking();
+            })
+        ];
     }
     
     function setupWorldEventTracking() {

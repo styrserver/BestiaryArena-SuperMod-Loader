@@ -4494,7 +4494,7 @@ function createNPCCooldownManager() {
   function stopOracleRageAbilityCooldownHooks() {
     clearOracleRageCooldownPatchTimers();
     if (oracleRageNewGameUnsub) {
-      try { oracleRageNewGameUnsub(); } catch (_) { /* ignore */ }
+      try { globalThis.BestiaryModAPI.util.unsubscribe(oracleRageNewGameUnsub); } catch (_) { /* ignore */ }
       oracleRageNewGameUnsub = null;
     }
     oracleRageBattleWorld = null;
@@ -23131,7 +23131,7 @@ function createNPCCooldownManager() {
   function stopDemodrasAbilityCooldownHooks() {
     clearDemodrasCooldownPatchTimers();
     if (demodrasNewGameUnsub) {
-      try { demodrasNewGameUnsub(); } catch (_) { /* ignore */ }
+      try { globalThis.BestiaryModAPI.util.unsubscribe(demodrasNewGameUnsub); } catch (_) { /* ignore */ }
       demodrasNewGameUnsub = null;
     }
     demodrasBattleWorld = null;

@@ -1,0 +1,748 @@
+# Game Internals
+
+`database/*` globals, game rules and server endpoints.
+
+- [Game mechanics and mod databases](#game-mechanics-and-mod-databases)
+- [Server API](#server-api)
+
+## Game mechanics and mod databases
+
+The `database/*` globals and the game rules they describe. Client state is documented in [Game State API](game_state.md#state-api).
+
+### Mod Databases (`database/*`)
+
+Scripts in `database/` run before game mods and expose `window.*` globals (static game data and lookup helpers) so mods do not hardcode creature, equipment or map lists.
+
+- `creatureDatabase` and `equipmentDatabase` poll `state.utils` and start as a **placeholder object**; real data is merged into that same object later. Caching the global early is safe, but arrays are empty and lookups return `null` / `[]` until init finishes. Never reassign these globals; mutate in place (see [Game integration gotchas](mod_development_guide.md#game-integration-gotchas)).
+- `mapsDatabase` and `inventoryDatabase` are ready at load. `mapsDatabase` getters scan `state.utils.ROOMS` live and may return empty results while room data loads, so call them at use time and prefer them over the static snapshots (`ALL_MAPS`, ...).
+- Use optional chaining (`window.creatureDatabase?.findMonsterByName?.(n)`) and handle empty results.
+- `window.FirebaseAdminsAPI` is documented in [chat_documentation.md](chat_documentation.md#firebase-admins-api).
+
+#### `window.creatureDatabase`
+
+Source: `database/creature-database.js`.
+
+Data:
+
+- `ALL_CREATURES` — obtainable creatures only (built from `state.utils`; map-only species are in `UNOBTAINABLE_CREATURES`). These arrays are reassigned when the database hydrates, so read them at use time, never into a load-time constant.
+- `UNOBTAINABLE_CREATURES`, `NON_AWAKENABLE_CREATURES`, `NON_SCROLL_CREATURES`, `EVENT_CREATURES`
+- `CYCLOPEDIA_EXTRA_CREATURES`, `CYCLOPEDIA_HIDDEN_CREATURES`, `SHINY_ALIAS_CREATURES`, `BOSS_ALIAS_CREATURES` (display-only room bosses, e.g. Hemorrhage = nicknamed Clot; see "Villain / room-script creature mechanics" below)
+- `ALL_GAZER_GAME_IDS`, `MYSTIC_GAZER_GAME_ID`
+- `getMapMonsterBaseStats(name, speciesBaseStats)` (map-only creature stats computed from the species `baseStats`; see "Map creature stats" below), `getCreatureCombatData(gameId)` (ability constants snapshot; see "Per-creature ability constants"), `MONSTER_STAT_DISPLAY_CONFIG`
+
+Lookups:
+
+- `getMonsterById(gameId)` → the raw game monster (no `gameId` merged in) or `null`. Use this instead of calling `state.utils.getMonster` in a mod.
+- `findMonsterByGameId(gameId)` → `{ gameId, ...monster }` or `undefined`.
+- `findMonsterByName(name)` → same shape (`undefined` on a miss); case-insensitive; resolves shiny alias and boss alias display names.
+- `getMonsterNameMap()` → cached lowercase name → `{ monster, gameId, index }`. All lookups share one cached scan of `state.utils.getMonster`; until the game's monster registry is ready they return an uncached empty result, so an early call is retried later.
+- `getAllMonstersWithPortraits()`, `getMonsterPortraitUrl(...)`, `getMonsterPortraitUrls(...)`
+
+Classification predicates (take a creature name unless stated):
+
+- `isEventCreatureName`, `isNonScrollCreatureName`, `isGazerCreatureName`,
+  `isCreatureAwakenableName`, `isShinyProgressCreatureName`, `isGazerMonster(monster)`
+
+Display / picker helpers:
+
+- `resolveCreatureDisplay(name)`, `creatureHasShinyVariant(name)`,
+  `filterMonstersForCreatureDisplay(...)`, `monsterMatchesCreatureDisplay(...)`,
+  `getDisplayNameForOwnedMonster(monster)`, `buildOldOutfitsCss(...)`
+- Name lists: `getCyclopediaCreatureNames()`, `getCreaturePickerNames()`,
+  `getAutoscrollAutosellerCreaturePickerNames()`, `getGazerCreatureNames()`,
+  `getShinyProgressCreatureNames()`
+
+**Used by**
+
+- `Autoseller` (`findMonsterByGameId`, `EVENT_CREATURES`)
+- `Awaken_Tracker` (`ALL_CREATURES`, `NON_AWAKENABLE_CREATURES`, `UNOBTAINABLE_CREATURES`, finders)
+- `Better_Tasker` (finders)
+- Also `Autoscroller`, `Better_Analytics`, `Better_Teleporter`, `Cyclopedia`, `Depot_Manager`, `Hunt_Analyzer`, `Manual_Runner`, `Mod_Settings`, `Challenges`, `Map_Editor`, `Quests`, `content/event-competition.js`
+
+##### Villain / room-script creature mechanics
+
+Findings from the native game chunks (`https://bestiaryarena.com/_next/static/chunks/*.js`).
+Nothing in the game keys off a creature's `nickname`; a creature behaves differently because of
+its **villain flag** plus a **per-room script variable**. Re-verify against the live chunks after
+a game update.
+
+World defaults (`979-*.js`):
+`_customRoomVariables = { halloweenSlimeMaxSpawn: 0, halloweenPaleCountAbilityDurationMs: null }`.
+Floor numbers below are the Cyclopedia / in-game 0-15 indices. Room scripts are keyed by the **room file name** (`setupGameMap` runs `scripts[file.name]`), and a
+room's `floorFiles` picks the file per floor. Scripts set the variables at world creation; creature
+code reads them only when `actor.villany.wasSpawnVillain` is true, so a player-owned copy is
+unaffected. Player-facing text for each script lives in `mapsDatabase.ROOM_SCRIPT_NOTES` (keyed by
+script name); `mapsDatabase.getRoomScriptNotes(room)` groups a room's floors by their live
+`floorFiles[i].name`, so floor ranges are never hardcoded. The Cyclopedia map stats panel and a
+boss alias's "Special ability" column (`BOSS_ALIAS_CREATURES[].roomScript`) both read from it. To
+document a new script, add one `ROOM_SCRIPT_NOTES` entry (plus a `roomScript` on a boss alias if it
+has a nicknamed creature).
+
+| Room (floors) | Script | Effect |
+| --- | --- | --- |
+| `crhw` Halloween Mansion (6-10) | `crhw2` | `halloweenSlimeMaxSpawn = 9`; on game start every villain gets `setAwaken(true)` |
+| `crhw` (11-15) | `crhw3` | `halloweenPaleCountAbilityDurationMs = maxDurationTicks` in ms (Pale Count bats last the whole fight, end on his death) |
+| `vcage` (0-5) | `vcage1` | villain Witches (`witch-perma-frog`): frog spell hits a fixed 18-tile set instead of a 5x5 diamond around the target, recast cooldown halved, AP -50% |
+| `vcage` (6-10) | `vcage2` | same as `vcage1` |
+| `vcage` (11-15) | `vcage3` | same `witch-perma-frog` behaviour, AP -80%; other villains AD -40% |
+| `vmama` (0-5 / 6-15) | `vmama1` / `vmama2` | villain spiders awakened, raised to at least 1002 max HP |
+| `edanni` (0) | `edanni1` | villains tagged `regular-spider-annihi`: ability cooldowns staggered evenly (`baseCooldown / n * i`) |
+| `edanni` (6) | `edanni7` | villains tagged `minotaur-mage-annihi` get an extra "closest enemy, range 999" target selection |
+| `edanni` (11 / 12 / 13) | `edanni12` / `13` / `14` | flat villain stat cuts: MR -30/-50/-25, armor -50/-50/-25, and AD -10 / AP -55 / AP -40 |
+| `edvamp` (6-10) | `edvamp2` | villains tagged `vampire-bride-bloody-crypt` get `vampire-bride-spawn-heart-at-pool`: heart spawns on tile 111/112 if free |
+
+These are all 13 room scripts in the game's main bundles (only the chunks the home page loads were
+checked; lazily loaded chunks could hold more). Every script has a `ROOM_SCRIPT_NOTES` entry.
+
+The note text is hand-written (the scripts are minified code), so drift is checked two ways, both
+using `mapsDatabase.extractRoomScripts` / `diffRoomScripts` and the `ROOM_SCRIPT_FINGERPRINTS`
+block in `maps-database.js`. They report `NEW` (script with no note), `CHANGED` (a script's
+numeric/string literals differ from the fingerprint stored when its note was reviewed) and
+`REMOVED`:
+
+- **Manual:** `node tools/check-room-scripts.mjs` downloads the game's chunks. Exit code 1 means
+  review the flagged scripts, fix `ROOM_SCRIPT_NOTES`, then run it with `--update` to rewrite the
+  fingerprint block; exit code 2 means the download or the extraction pattern failed (never read as
+  OK).
+- **Automatic, Firebase admins only:** `Mod_Settings.js` (`runAdminRoomScriptCheck`) runs the same
+  check about 20 s after load, at most once per 24 h (`localStorage` key
+  `ba-room-script-check-last`, stamped only after a completed check), and reports drift to the
+  popup Error Log as source "Room script check". For each new set of problems (signature kept in
+  `ba-room-script-check-reported`, so unchanged drift is not re-alerted daily) it also shows a toast
+  and auto-downloads `room-script-report-<date>.txt` (`mapsDatabase.buildRoomScriptReport`), written
+  as a self-contained task to paste to Claude: TASK, STEPS (which files to edit, the check/`--update`
+  commands, patch notes), NOTE STYLE, PROBLEMS with an ADD / REWRITE / DELETE action each, one
+  section per script (room usage, current note, fingerprints, the numbers and strings in the live
+  source, the minified source) and all existing notes as a style reference. If the browser blocks the download, the toast points to
+  the Error Log instead. Non-admins never run it or make the requests.
+
+**Clot / Hemorrhage.** Hemorrhage is a Clot (`gameId` 127) placed by room `crhw`
+(Halloween Mansion floors 6-10) as `{ id: 127, level: 125, nickname: "Hemorrhage" }`. Clone cap
+(`o$` component, `skill.src: "summonslime"`):
+
+```js
+cap = MAX_SPAWN_COUNT + 1 + (owner.awaken ? AWAKEN_EXTRA_SPAWN : 0);  // 2 + 1 (+1)
+if (owner.villany.wasSpawnVillain) cap += world._customRoomVariables.halloweenSlimeMaxSpawn;
+if (original.hp.isAlive + original.spawnList.length >= cap) return;   // else spawnSlime()
+```
+
+Player-owned or ordinary-room Clot: 3 (4 awakened). Villain Clot in a `crhw2` room: 12 (13
+awakened). Constants: `MAX_SPAWN_COUNT 2`, `AWAKEN_EXTRA_SPAWN 1`, `STARTING_HP 5`,
+`BASE_COOLDOWN_MS 12000`, `CDR_PER_AP 80`. When the cap variable is `> 0`, each clone gets a random
+T5 HP equipment piece instead of copying the mother's; clones killed under a villain mother bump
+`world.killedClot`; an awakened mother's death promotes a living clone.
+
+**Loader representation.** `BOSS_ALIAS_CREATURES` (`{ displayName, gameId: 127, baseSpecies:
+'Clot', bossOnly: true }`) gives Hemorrhage its own Cyclopedia / picker entry.
+`resolveCreatureDisplay()` reports `bossOnly: true`; boss entries never match owned monsters, have
+no shiny variant, and count as event creatures. Cyclopedia shows Clot's species stats; the room's
+level 125 and the cap rules are not modelled.
+
+##### Map creature stats
+
+An actor's stats are `scaledBaseStats[stat] = scaleStat({ stat: baseStats[stat], level, geneValue: genes[stat] })` (actor constructor, chunk 509; `state.utils.scaleStat`). Fitted constants: `ceil(stat*0.2 + stat*0.8*(level/50 + gene/20)/2)`. No map-only creature has stored stats: Map-only means a name in `UNOBTAINABLE_CREATURES`; there is no stored level list. The level is read at runtime from the highest-level room actor of that species (`getMapMonsterRoomLevel()`; no board, no scaling), and `getMapMonsterBaseStats()` scales the species `baseStats` at max genes (20) with no equipment, which is what Cyclopedia and the Lua export show.
+
+Genes and equipment are not read because room actors only carry them optionally and the room data is not in the chunks (it only exists at runtime). A room can give its own copy different numbers, so these are not always what a creature has in a fight. Checked 2026-10-31 against the old stored totals: seven matched exactly (Old Giant Spider, Willi Wasp, Dead Tree, Earth/Magma Crystal, Morguthis, Grynch Clan Mastermind). The old totals that differed, now replaced by the formula, were: Rahemos (fits genes of about 24 on every stat), Regeneration Tank (HP exactly 2x), the four Tibian Legends (about 1.86x on every stat, so not equipment alone), and Cobra Statue, Dharalion, Energy Crystal, Obelisk, Omruc and Monster Cauldron (unexplained or partly gear). Multi-floor quest rooms also scale monsters +20% per floor.
+
+##### Awakened ability availability
+
+The Cyclopedia awaken button is data-driven (`isCreatureAwakenableName` in `creature-database.js`). A creature's ability is `skill.TooltipContent`, either `() => ...` (takes no props, so no awakened text) or `t => ...` (reads `awaken`). The button shows when the tooltip takes props, so Orshabaal and Monster Cauldron (and therefore Tentugly) have none. A boss alias is judged by its base species (`findMonsterByName` resolves it by `gameId`), so Hemorrhage follows Clot, whose tooltip also takes no props. Gazers, `EVENT_CREATURES` (non-alias) and `NON_AWAKENABLE_CREATURES` are still excluded by name: they have awaken-aware tooltips, but the loader treats them as not awakenable, and the game chunks hold no rule for it.
+
+##### Other hidden game mechanics (chunk review, 2026-10-31)
+
+Found by downloading every chunk in the build manifest (`/_next/static/<buildId>/_buildManifest.js`,
+59 files including lazy page chunks) and searching the minified source. Re-verify after a game
+update. Nothing here is read by a mod yet unless stated.
+
+**Hidden pages.** The manifest lists these Next.js pages besides `/` and `/game`:
+
+| Page | What it is | Loader use |
+| --- | --- | --- |
+| `/abilities` | "Abilities viewer" | Ability script data is already used for the Units / ability-CD previews |
+| `/recolor` | "Color palette editor" with image import (drop zone, color filter) | none |
+| `/seasons` | Season / rank-badge info page ("Awakening system", "Phoenix Evoker", "Challenger") | referenced by `Cyclopedia.js`, `Mod_Settings.js` |
+| `/admin` | Server-gated admin tools (gift codes, create raid, highscore management, test accounts, revenue stats) | only the admin check in `Mod_Settings.js` / `firebase-admins.js`; do not call its endpoints |
+| `/background`, `/iframe`, `/iframe-obs-2`, `/iframe-obs-3`, `/iframe-obs-4`, `/promo-chest`, `/promo-scroll` | embed, stream-overlay and promo pages | none |
+| `/profile/[player]` | Public player profile (the README links to it) | none |
+
+Full page list from the live build manifest (build `G63aArHsrfaeZKknNhxai`, checked 2026-11-04): `/`, `/game`,
+`/profile/[player]`, `/abilities`, `/recolor`, `/seasons`, `/admin`, `/background`, `/iframe`, `/iframe-obs-2`,
+`/iframe-obs-3`, `/iframe-obs-4`, `/promo-chest`, `/promo-scroll` (plus Next.js internals `/_app`, `/_error`; every
+page also exists under the `/pt` locale prefix). No video or movie page exists. `manifest.json` injects content
+scripts only on `/game` and `/pt/game`; `host_permissions` covers the whole site, so the other pages are reachable
+but get no mods. To refresh the list: read `buildId` from the home page HTML, then
+`curl https://bestiaryarena.com/_next/static/<buildId>/_buildManifest.js`.
+
+The only non-tRPC `/api/` route found in the chunks is `/api/player-count`. The full tRPC procedure inventory (170 procedures) and the server-authoritative battle flow are in
+[game_internals.md](#server-api).
+
+**World state flags.** The world constructor (`979-*.js`) initializes, besides
+`_customRoomVariables`:
+
+```js
+this.roomId = "";
+this.killedGummy = 0;
+this.killedClot = 0;
+this.tentuglyTransformed = false;
+this.wcEventWin = false;
+this.grynchBAllyGoblinAchievement = false;
+this.calculateExtraRankPoints = () => 0;
+this.gameEndCondition = { villains: [], nonVillains: [] };
+```
+
+| Flag | Set by |
+| --- | --- |
+| `killedGummy` | `++` when a summoned Gummy dies |
+| `killedClot` | `++` when a villain Clot clone dies (`o$` skill, see Hemorrhage above) or a villain `o3` Clot dies |
+| `tentuglyTransformed` | `true` when Tentugly casts its transform |
+| `grynchBAllyGoblinAchievement` | `true` when Grynch's mind control hits an actor on the other side from Grynch |
+| `wcEventWin` | `true` when the World Cup event ends with the villain score at 0 |
+| `calculateExtraRankPoints` | Replaced by one creature type to return the count of living spawn-villains carrying its misc tag; the result is added to the win's rank points |
+
+No client code reads the five counters/booleans, so they are most likely checked server-side as
+achievement conditions. This is inferred from the source, not confirmed in the live game. The
+achievements UI exists (`trophyRoom` category `achievements`, text "Requires achievement").
+`calculateExtraRankPoints` is read by the end-of-game handler, which sends
+`rankPoints` and `readableGrade` in the `setState` victory/defeat event.
+
+**World Cup event room.** `isEvent()` is true when `world.roomId` equals one fixed room id. In it
+a scoreboard counts villain vs non-villain points, `buffTeam` is applied to the scoring side, and
+the game ends with a "Red wins!" / "Green wins!" text on tile 82. Creatures tagged
+`immuneToWcEventMindControl` ignore the event's mind control.
+
+**Creature tags.** Set with `tags.add("...")` in the creature constructors. Counts are uses in
+the bundle. None are referenced by the loader.
+
+| Tag | Uses | Meaning (from context) |
+| --- | --- | --- |
+| `cantChangeVillany` | 34 | `villany.canChangeVillany` is false, so `villany.setVillain` cannot flip the creature to the other side |
+| `shamanCantRevive` | 23 | verified: an Orc Shaman's revive on a kill skips a killed actor with this tag |
+| `disableSkullHelmet` | 22 | verified: the Skull Helmet health-pool passive is disabled on the owner |
+| `ghostCantRevive` | 17 | not verified: no `tags.has("ghostCantRevive")` reader found in the chunks; probably the ghost-revive equivalent of `shamanCantRevive` |
+| `noImpactAnalyser` | 15 | not verified: summons such as Gummy carry it |
+| `monsterCauldronShouldNotRevive` | 7 | verified: Tentugly's transform skips actors with this tag (no HP drain, no revive) |
+| `noXPDrop` | 3 | gives no XP |
+| `immuneToWcEventMindControl` | 3 | see World Cup event room |
+| `playerMonster` | 2 | marks player-owned monsters; used to count living player creatures for rank points |
+| `grynchObstacle`, `grynchBarrel`, `grynchGoblinGumslinger` | 1 each | Grynch encounter objects |
+| `hitByWaterElementalBall`, `regenerationTank`, `obelisk`, `hasPaladinArmor`, `witch`, `witchHat`, `vampSlippers`, `wasp` | 1 each | per-creature bookkeeping |
+
+**Tentugly floor effects.** When Tentugly transforms it creates four floor entities named
+`tentuglyFloorA` to `tentuglyFloorD` on tiles 125, 126, 140 and 141. Their effect is not modelled
+by the loader.
+
+Transform (from the `ll` class in the game chunk): every enemy without the
+`monsterCauldronShouldNotRevive` tag is, in turn, either dropped to 1 HP with true damage (only
+when `world.floor > 0`) or, if dead, revived with 1 HP. It then summons tentacles around tile 129.
+Tentugly is not a species: the game builds a Monster Cauldron (`gameId` 83, class `la` metadata)
+and renames it to "Tentugly" at transform. The loader therefore lists it as a `BOSS_ALIAS_CREATURES`
+entry (`baseSpecies: 'Monster Cauldron'`), so Cyclopedia shows the Cauldron's stats and abilities,
+and its Special ability text comes from `CREATURE_ABILITY_NOTES` in `database/creature-database.js`.
+Tentugly is no longer in `CYCLOPEDIA_HIDDEN_CREATURES`.
+
+**Room-script check coverage gap.** `tools/check-room-scripts.mjs` (`loadChunks()`) scans only
+chunk URLs found in the HTML of `/`. The build manifest lists more, including the large
+`pages/game` and numbered chunks. The 13-script count above may be a lower bound. To widen the
+scan, also read `_buildManifest.js` and rerun the tool.
+
+##### Combat engine rules (chunk review, 2026-10-31)
+
+Read from `509-*.js` (actor, HP, cooldown, movement, stun, modifier classes), `979-*.js` (world,
+tick engine) and the shared constants module (`88057`, in `_app-*.js`). Minified names in
+parentheses. Re-verify after a game update. Per-creature numbers are in
+`CREATURE_COMBAT_DATA` in `database/creature-database.js` (see "Per-creature ability constants" below).
+
+**Time.** 1 tick = 62.5 ms (`Qb`, 16 ticks/s). `ms -> ticks = round(0.016 * ms)` (`HX`),
+`ticks -> ms = round(62.5 * ticks)` (`aD`). A battle ends in a draw at `maxDurationTicks = 1440`
+(`V7`, 90 s). Win check (`getWinner`, run every tick): players win if every villain is dead (checked
+first, so a simultaneous wipe is a player win); villains win if every player unit is dead **or**
+`tick >= maxDurationTicks`. So timing out is a loss, not a separate draw result. The world also has
+`serverPlay()`, which loops `_advanceTick()` until a winner exists and returns
+`{ villainsWon, ticks, draw, crash }` (an exception counts as a villain win with `crash: true`).
+That is the same engine running headless, which is how the server reproduces a battle from its
+seed. Board Analyzer's Fast simulation runs it that way in the page: see `docs/game_updates.md`.
+Each tick the world pops scheduled actions,
+dispatches queued events, then calls `notifyTick` on every entity. If the timer runs late, the tick
+engine replays the missed ticks (`floor(lag / interval)`) before scheduling the next one, so
+results do not depend on frame rate. The RNG is `xoroshiro128plus(seed)`; helpers are `dice.d6/d10/d20`,
+`advantageRoll`, `shuffle`, `sampleFrom`.
+
+**Grid.** The world is 15 x 11 (`YO`); the playable area is 10 x 10 starting at x=2, y=0 (`t0`).
+Neighbours are 8-directional. Range distance is Chebyshev (`max(|dx|, |dy|)`). Pathfinding is A*
+with cost 1 for cardinal and sqrt 2 for diagonal steps and a Manhattan heuristic. A path counts as
+found once the goal is within the wanted range.
+
+**Tier enum** (`Vf`): `STARS_0..STARS_4` = 0-4, `SEALED_5` = 5, `AWAKEN_6` = 6. Level caps by tier:
+30 / 35 / 40 / 45 / 50 / 50 / 99. Genes range 1-20 per stat. Max level is 99. `hundo` = total
+genes >= 100 **and** tier `AWAKEN_6` **and** level >= 99.
+
+**Stat scaling** (`sn`), with `maxLevel = 50` even for levels above 50:
+
+```js
+scaled = ceil(stat * 0.2 + stat * 0.8 * (level / 50 + gene / 20) / 2)
+```
+
+So a level-99, gene-20 monster scales to about 1.99x the base stat. `speed` and `attackDelayTicks`
+are **not** scaled. A villain's `floorGeneMultiplier = genes.ap / 20`.
+
+**Stat modifiers** (`14973`, used by `ad`, `ap`, `attackDelay`, `armor`, `magicResist`, `speed`,
+`lifesteal`). Flat and percentage modifiers are kept separately:
+
+```text
+value = round(flat) + round(flat) * percent        // then clamped to min / max
+percent = r2(1 - prod(1 - p for p > 0)) - r2(1 - prod(1 - |p| for p < 0))   // r2 = round to 2 dp
+```
+
+Positive and negative percentages each combine multiplicatively (diminishing returns), then are
+subtracted. A percentage below -1 throws. Min values: `ad` 0, `ap` 0, `armor` 0, `magicResist` 0,
+**`attackDelay` 3 ticks (187.5 ms)**. Default attack delay is `mL = 2000 ms` (32 ticks) when a
+creature's metadata sets none. Because armor and MR are floored at 0, negative resist never
+amplifies damage.
+
+**Damage** (`HP.calculateAppliedDamage`):
+
+```js
+if (type !== "trueDamage") dmg *= 100 / (100 + (type === "physical" ? armor : magicResist));
+dmg = max(floor(dmg), 0)              // 0 damage is a no-op; HP floors at 0
+```
+
+Damage types are `physical`, `magic`, `trueDamage`. Each armor/MR point is worth `1/(1+x/100)`, so 100
+armor halves physical damage. Healing is `floor(abs(points))`, capped at `max - hp`, and runs
+through the before-healing hooks. Lifesteal is `lifesteal.currentValue / 100`.
+
+**Damage hooks.** `addOnBeforeApplyingDamage({ fn, priority })` handlers run highest priority first and
+each can rewrite the damage. The named priorities (`l` table) show the exact order the game resolves
+effects in:
+
+| Priority | Names |
+| --- | --- |
+| 100 | `RAHEMOS_PEACE`, `VLADRUKH_DMG_CAP` |
+| 90 | `GOLDEN_ARMOR_ZHONYA` |
+| 62 / 61 | `BEHEMOTH_DMG_REDUCTION` / `AMAZON_ARMOR_BLOCK` |
+| 60 | `BAT_INVULNERABILITY`, `DODGE` |
+| 50 | `NIGHTSTALKER_INVULNERABILITY`, `GRYNCH_REFLECT_IMMUNITY`, `GRYNCH_BARREL_AOE`, `WILLI_WASP`, `ECTOPLASMIC_SHIELD`, `YETI_AUTO_ATTACK_SNOW`, `GREEN_DJINN_JAR`, `GHOST_AWAKEN_CHANNEL` |
+| 10 | `AMAZON_HELMET_REDUCTION` |
+| 5 | `CORYM_VANGUARD_PASSIVE`, `DWARF_GUARD_PASSIVE`, `DEMON_ARMOR_REDUCTION` |
+| -99 | `ORC_BERSERKER_AWAKEN_IMMORTALITY` |
+| -100 / -101 | `AMULET_OF_LOSS` / `DEMON_NON_FATAL` |
+
+Before-healing hooks have one named priority: `50_REDUCE_HEAL`. Dodge runs before every other
+50-or-lower effect, and Amulet of Loss runs after everything else, so it sees the final damage.
+Kill credit (`participation`) lasts 8000 ms (128 ticks) after the last damaging hit.
+
+**Cooldowns** (`40159`). A cooldown counts down by 1 per tick and can only be refreshed to a
+higher value (`addNonStackingCooldown`). `setBaseCooldown(n)` keeps the same fraction of the cooldown
+remaining. Every actor has `cooldown.autoAttack`, whose base follows `attackDelay`. The ability
+cooldown is a separate `abilityCooldown`. Creatures built on the common pattern (seen in the Orc
+Leader-style classes; not checked for all 135) rebuild its base on every cooldown-reduction update
+as `max(COOLDOWN_MS_in_ticks * percentageBasis + flatTicks, MIN_COOLDOWN_TICKS)`. That is how
+equipment CDR and `CDR_PER_AP` apply.
+
+**Walking** (`61256`). Step time depends on the speed stat `s`:
+
+```js
+e = s > -261.29 ? max(floor(857.36 * ln(s / 2 + 261.29) - 4794.51), 1) : 1;
+stepMs = floor(100000 / e);            // walk cooldown = round(0.016 * stepMs) ticks
+```
+
+Example (computed from the formula): speed 100 -> 787 ms per step, about 1.27 steps/s. A diagonal step doubles the walk
+cooldown. Wander cooldown is `walk cooldown * 2`. Idle wandering picks a random cardinal neighbour.
+`Map_Editor.js` already has this formula (`nativeWalkCooldownTicksFromSpeed`).
+
+**Targeting and the attack loop.** Each tick a living, non-stunned actor runs its `onTick`: with
+a target, it attacks if the auto-attack cooldown is ready and the target is in range, otherwise it
+walks toward it; with no target it asks `targetSelection.tryFindTarget()`, and if that finds
+nothing and it can wander, it wanders. Default selection (`findByDistance`, criteria
+`"closest"`) takes enemies that are alive, **not invisible**, and reachable by path within range,
+sorted by **Euclidean** distance (nearest first). `"farthest"` takes the last. `findByHPPercent`
+(`"lowest"` / `"highest"`) sorts by HP fraction, then distance. Target selectors can be stacked with
+priorities (`ELVISH_BOW` 10, `CYC_DRONE_JUMP_TARGET` 1, `ANNI_MINO_MAGE` 1, `DEFAULT` 0).
+While mind-controlled, an actor runs the mind-control effect's `onTick` instead of its own.
+
+**Stun** (`40589`). A non-stacking cooldown: a new stun only matters if it is longer than what is
+left. A stunned actor skips `onTick` entirely, but its cooldowns and passives keep ticking
+(`notifyTick` still runs). `setIgnoreStun(fn)` registers immunities; an ignored stun fires
+`onStunIgnored` instead.
+
+**Other actor status components.** `invisibility` (counted stack; enemy targeting skips invisible
+actors), `silenced` (counted), `cantBeDisplaced` (stack), `mindControl` (immunity list; an actor
+cannot control itself), `setAwaken` / `setTempAwakenModifier` (stacked temporary awaken, so effects
+can wake a unit for part of a fight). The actor event list shows which status effects exist:
+`onSlow`, `onPoison`, `onBuff`, `onDebuff`, `onDisarmed`, `onHealReduction`, `onDisplaced`.
+
+**Per-creature ability constants.** The chunk holds 135 creature metadata entries (119 have a
+`gameId`; the rest are summons such as Larva or Bat), plus event variants written as
+`{...Base, queryTags:[..., "event"], skill:{...}}` (Football Elemental also lists spriteId / corpseId before queryTags) (Clot = Slime, Reindeer = Deer B, Dwarf
+Merrymancer, Gummy Raider). A variant inherits its base's numbers and overrides those its own
+tooltip reads; its id comes from its own `name` or the first creature name its tooltip prints.
+The snapshot has 127 creatures. Still missing: Chubby / Spiky / Psychic / Sturdy / Mystic Gazer
+(their metadata is not in either shape the tool reads). For each, the numbers its ability tooltip
+reads (cooldowns, durations, damage bases, AP ratios, caps) are stored in the `CREATURE_COMBAT_DATA`
+snapshot in `database/creature-database.js`, keyed by `gameId`. Only plain numbers are kept (nested
+tables such as `EXORI_CD_MS`, fractions and references are skipped). `*_TICKS` constants are stored
+in ms under a `*_MS` name. `ad: null` means the 2000 ms default attack delay. Numbers written inline in a
+creature's class instead of a constant object are stored beside `c`, each only when the class holds
+exactly one literal (a ranged/melee switch or a computed value is left out): `r` attack range
+(`rangeComponent ... range:4`; `99` is the game's own unlimited reach), `rc` whether it is a ranged
+creature (`rangedCreature`), `ic` first-cast delay in ms (`initialCooldownTicks`, skipped when the
+constants already hold an `INITIAL_*COOLDOWN*`). `getCreatureCombatData` returns them as `range`,
+`ranged`, `initialCooldownMs`. `s` lists the creature's summons (`[{ n, st: baseStats, r?, rc?, ic? }]`,
+returned as `summons`): summon metadata has no creature id, so each one is tied to its owner by
+`new <summonClass>(` inside the owner's class, else by the owner's tooltip reading `<summonVar>.baseStats`,
+else by sitting right after the owner's class with no other metadata between (the game's layout when another
+module spawns it; a heuristic). The tooltip rule matches a whole word (plural ok) inside a string literal and
+blanks longer creature names first ("Ancient Scarab" does not hold "Scarab"). The tool prints `WARN` for
+summons it cannot place (currently Trash and Ball, map objects) instead of dropping them silently.
+`describeSummonOwnerRows(gameId, summon, formatTicks)` picks the owner constants that feed a summon: keys with a
+word of the summon's name (`WOLF_BASE_HP` for War Wolf) or `USER` / `PARENT` / `SPAWN` (`HP_PER_USER_AP`). A second `Minotaur Archer` entry (the "Old
+Minotaur Archer" boss: lifesteal below 25% HP) is not the playable one; the tool uses the registry
+`34:{constructor:..,metadata:..}` to pick the entry the game builds per id.
+
+- Read it with `creatureDatabase.getCreatureCombatData(gameId)` ->
+  `{ name, attackDelayMs, constants }` or `null`.
+- The Cyclopedia creature page uses it for a title-bar toggle button (same style as the shiny / old
+  sprites buttons, green when on) beside the creature name, which swaps the stat bars for the combat
+  numbers (the choice is kept across creatures; the button is not shown when the snapshot has no
+  entry). The numbers are grouped into Basics / Ability / Timing / Awakened sections, and all times
+  show in seconds by default (a Seconds/Ticks button in the Basics heading switches; state is
+  `cyclopediaState.combatTimeUnit`, also used by the hover text). The stat bars also get
+  hover text: armor / magic resist show the share of damage taken, speed shows ticks per step, and
+  Attack Damage shows attack delay and DPS (damage per second). Those use the live
+  `metadata.baseStats` (including `attackDelayTicks`), not the snapshot.
+- Manual update steps: `docs/game_updates.md`.
+- The ability constants are **not** exposed by the game API, only by the chunk. After a game update
+  run `node tools/check-creature-combat.mjs` (exit 1 on `NEW` / `CHANGED` / `REMOVED`, exit 2 on a
+  download or parsing failure) and `--update` to rewrite the block. Unlike the room-script check,
+  it has no automatic admin run in `Mod_Settings.js`.
+
+**Reading the stats in a mod.** The stat half is available at runtime:
+`state.utils.getMonster(id).metadata.baseStats` (includes `speed` and `attackDelayTicks`).
+
+#### `window.equipmentDatabase`
+
+Source: `database/equipment-database.js`.
+
+Data:
+
+- `ALL_EQUIPMENT` — every equipment item (`{ gameId, ...item }`).
+- `EQUIPMENT_BY_STAT` — `{ ad, ap, hp, armor, magicResist }`. Catalog items carry no fixed stat
+  (stat lives on owned equips), so these are normally empty.
+- `HARDCODED_BOOSTED_MAP` — equipment name → comma-separated map display names where it can be
+  boosted. Used by `Better_Boosted_Maps`.
+- `EQUIPMENT_BY_SLOT`: equipment names grouped by slot, from the game's `group`. Read by `Guilds`.
+- `EVENT_EQUIPMENT`
+- `EQUIPMENT_TIER_COLOR_BY_NUMBER`, `DEFAULT_EQUIPMENT_EFFECT_TIER`
+
+Functions: `getAllEquipment()` (raw uncached scan), `getEquipmentNameMap()` (cached lowercase name →
+`{ gameId, item }`), `isEventEquipmentName(name)`, `getBisProgressEquipmentNames()`,
+`getEquipmentCdrPercentByGameIdMap()`, `getEquipmentCooldownReductionPercent(...)`,
+`clampEquipmentTier(tier)` (1–5), `getEquipmentTierColorLabel(...)`,
+`mountEquipmentEffectComponent(...)` (see [game_state.md](game_state.md#state-api)).
+
+**Used by**
+
+- `Better_Boosted_Maps` (`HARDCODED_BOOSTED_MAP`, `ALL_EQUIPMENT`)
+- `Autoseller` (`ALL_EQUIPMENT`)
+- `Guilds` (`EQUIPMENT_BY_SLOT`)
+- Also `Better_Analytics`, `Better_Exaltation_Chest`, `Better_Forge`, `Cyclopedia`, `Mod_Settings`, `Map_Editor`
+
+#### `window.mapsDatabase`
+
+Source: `database/maps-database.js`.
+
+Static snapshots (built at load; prefer the getters): `ALL_MAPS`, `RAID_MAPS`, `NON_RAID_MAPS`,
+`MAPS_BY_DIFFICULTY` (`{1,2,3}`), `EVENT_TO_ROOM_MAPPING`,
+`MAP_ORDER_UNKNOWN`.
+
+Rooms and filters:
+
+- `getAllMaps()`, `getMapById(id)`
+- `getMapsByDifficulty(d)`, `getMapsByMaxTeamSize(n)`, `getMapsByStaminaCost(n)`
+- `getRaidMaps()`, `getNonRaidMaps()`, `isRaid(mapId)`, `isMapRaidComprehensive(mapId)`,
+  `isDynamicEventMap(mapId)`
+- `getEventFlag(mapId)` → the seasonal quest-log flag an event raid unlocks on (`'halloween'`, `'xmas'`, `'wc'`, …),
+  `null` for a permanent raid, `undefined` while the game data is not ready. Read live from the room's own
+  `isUnlocked` source and cached. `isDynamicEventMap` uses it (the static `EVENT_TO_ROOM_MAPPING` is only the
+  fallback), so a new event or permanent raid needs no list edit.
+- `getEventRaidSetIds(mapId)` → the room ids released together with an event raid (same flag), including itself;
+  `[mapId]` for anything without a flag. Raid Hunter lists a whole set while any map of it is running.
+
+Board monsters (see [game_state.md](game_state.md#state-api) for the floor rules):
+
+- `getMultiFloorRoomIds()` → `string[]`, live scan of `state.utils.ROOMS`.
+- `getBoardMonstersForFloor(roomId, floorIndex = 0)` → board pieces (`villain: true`, `gameId`, `level`, ...).
+- `getFloorCreatureGameIds(roomId, floorIndex = 0)` → `Set<number>`: board villains on that floor plus
+  its drop-only creatures (`getExtraMonsterDropGameIds(roomId, floorIndex)`), deduplicated.
+- `getBoardMonsterGameIds({ includeRaids = false, includeDrops = false })` → `Set<number>`; empty
+  while room data is not loaded. `includeDrops` adds `extraMonsterDrops`.
+- `getExtraMonsterDropGameIds(roomOrId, floorIndex?)` → `number[]` of drop-only creatures (may
+  contain duplicates across floors). With `floorIndex`, the room's own drops plus that floor's
+  `floorRules[floorIndex]`; without it, the room's own drops plus every floor's.
+- `getExtraMonsterDropFloors(roomOrId, gameId)` → `null` when the room itself lists the creature
+  (every floor), else the 0-based `floorRules` indices that list it (`[]` = does not drop here).
+
+Regions and ordering:
+
+- `getRegionsInOrder()`, `getRegionDisplayName(regionId)`, `getRegionDisplayNameFromRegion(region)`
+- `getCanonicalTableRowOrder()`, `buildMapOrderIndex()`, `getMapOrderIndex(mapId)`,
+  `compareMapsByGameOrder(a, b)`
+
+**Used by**
+
+- `Autoseller` (`getBoardMonsterGameIds`, `getExtraMonsterDropGameIds`)
+- `Awaken_Tracker` (`isRaid`, `getFloorCreatureGameIds`, `getExtraMonsterDropGameIds`, `getBoardMonstersForFloor`)
+- `Better_Tasker` (`getBoardMonsterGameIds`, `getBoardMonstersForFloor`, `getMultiFloorRoomIds`, `getMapById`)
+- `Raid_Hunter` (`getRegionDisplayName*`, `EVENT_TO_ROOM_MAPPING`)
+- `Better_Boosted_Maps` (`getRegionDisplayName*`)
+- Also `Battle_Helper`, `Better_Setups`, `Better_Teleporter`, `Cyclopedia`, `Hunt_Analyzer`, `Mod_Settings`, `RunTracker`, `Stamina_Optimizer`, `Challenges`, `Map_Editor`, `Highscore_Improvements`, `Usage_List`
+
+#### `window.inventoryDatabase`
+
+Source: `database/inventory-database.js`.
+
+Currencies: the player context holds `gold`, `coin` (Beast Coins), `dust` and `shards`; Hunting Marks are
+`questLog.task.points`. The Cyclopedia lists the keys in `itemKeyGroups.currency` and reads their balances from
+`CURRENCY_SOURCES` in `Cyclopedia.js` (state path per key); name, icon and tier come from `tooltips`. A new
+currency needs a `tooltips` entry, a `variants` label, the `itemKeyGroups.currency` key and its state path.
+
+Data tables: `tooltips`, `categories`, `variants`, `staticItems`, `upgradeableItems`, `rarityText`,
+`rarityColors` (the game's own names and colours), `itemKeyGroups`, `itemKeyAliases`, `gameDisplayNames`,
+`nameAliases`, `tierLabels`, `miniIcons`, `customStyles`, `gazerVariants`, `runeKeysOrder`,
+`runeNonSacrificableKeys`.
+
+Functions: `resolveItemKey(...)`, `findItemKey(...)`, `findItemKeyByIcon(...)`,
+`getInventoryItemCount(...)`, `getRuneType(...)`, `getRuneTypes()`, `getRecyclableRuneTypes()`.
+
+`window.inventoryTooltips` is kept for backward compatibility (same data as `tooltips`).
+
+**Used by**
+
+- `Autoscroller`, `Better_Rune_Recycler`, `Cyclopedia`, `Depot_Manager`, `Hunt_Analyzer`, `Bestiary_Automator`
+
+## Server API
+
+The game's HTTP endpoints. Client state is documented in [Game State API](game_state.md#state-api).
+
+### Public Highscores API (Trophy Room)
+
+`game.getFullTrophyRoomData` returns every room's #1 tick, rank and floor record, plus the global top-20 boards, in **one public GET** (no login needed, ~43 KB). It returns the same records as the logged-in `game.getTickHighscores` + `game.getRoomsHighscores` pair (verified identical for all 100 rooms, 2026-09-23), so prefer it for new code. All bundled mods (Better Highscores, Highscore Improvements, Cyclopedia, Guilds, Mod Settings run-upload validation) now use it; only `game.getTickLeaderboards` (per-room top lists) is still fetched separately.
+
+In mods, fetch it through the shared helper rather than calling `fetch` yourself:
+
+```javascript
+const { highscores, leaderboards } = await window.BestiaryModAPI.util.fetchTrophyRoomData();
+
+highscores.tick.rkswrs;   // #1 speedrun on Sewers
+highscores.rank.rkswrs;   // #1 rank-points run
+highscores.floor.rkswrs;  // #1 floor run
+leaderboards.floor;       // global top 20 by total floors
+```
+
+`util.fetchTrophyRoomData()` (in `content/client.js`) always fetches fresh, but has a **2-second cooldown** shared by every mod: calls made within 2 s of the last request (or while it's in flight) get that request's result. The cooldown runs from when the last request finished. This way several mods reacting to the same map change or battle end cost one request. The game's rate limit is shared across its whole API (e.g. Guilds' profile bursts), so on a `429` the helper waits `Retry-After` (default 1 s, max 5 s) and retries once. If a fetch still fails, it returns the **last successful payload** instead of rejecting; it only rejects if nothing has loaded yet. Don't add a longer cache on top for one-off reads: consumers are expected to get the latest records. The exception is a **bulk operation that also spends the server's budget of 30 requests per 10 s** (e.g. Guilds' panel load, which sends up to 28 profile requests per 10 s). Take one snapshot for the whole operation and send it through the same rate limiter. Guilds' `getRoomsHighscoresCached()` does this (30 s snapshot via `withProfileRateLimit`); re-fetching every 2 s there caused profile 429s and 10 s back-offs.
+
+If you call the endpoint directly: it's a plain GET (`/api/trpc/game.getFullTrophyRoomData`), **not** the `?batch=1&input=…` form, so the payload is `json.result.data.json` (no `[0]`).
+
+Every entry also carries the holder's `userId`, `userName` and outfit (`outfitId`, `head`, `body`, `legs`, `feet`):
+
+| Path | Keyed by | Extra fields |
+|------|----------|--------------|
+| `highscores.tick[roomCode]` | room code | `ticks` |
+| `highscores.rank[roomCode]` | room code | `rank` (points), `ticks` |
+| `highscores.floor[roomCode]` | room code | `floor`, `ticks` (the old `getRoomsHighscores` could also say `floorTicks`) |
+| `leaderboards.tick[]` | top 20, sorted | `ticks` (sum over rooms) |
+| `leaderboards.rank[]` | top 20, sorted | `points`, `ticks` |
+| `leaderboards.floor[]` | top 20, sorted | `floors` (sum), `ticks` |
+
+### Game tRPC API (chunk review, 2026-10-31)
+
+Found by downloading every chunk in the build manifest (`/_next/static/<buildId>/_buildManifest.js`)
+plus the home-page chunks, and searching the minified source for `<router>.<procedure>.useMutation /
+useQuery / mutate`. Re-verify after a game update. `game.getFullTrophyRoomData` is covered under Public Highscores API above.
+
+**Do not call these from a mod unless a mod already does.** They are the game's own server API. Many
+spend gold, dust, coins or stamina, and the server is the authority. The mod-side request budget
+(25 `/api/` calls per 10 s across all mods, see `docs/mod_development_guide.md`) applies.
+
+#### Transport
+
+- Endpoint `POST /api/trpc/<router>.<procedure>`; reads are `GET` with `?batch=1&input=<json>`.
+- Batched body shape, as used by `Autoscroller.js` / `Autoseller.js`: `{ "0": { "json": <input> } }`.
+  The response is `[{ result: { data: { json: ... } } }]`.
+- Plain `GET /api/trpc/game.getFullTrophyRoomData` is unbatched: payload is `json.result.data.json`.
+- Two client objects exist in the bundle: a React hook client (`x.S.<router>.<proc>.useMutation`) and
+  a vanilla client (`ea.ID.` / `ea.iX.<router>.<proc>.mutate()`).
+- The only non-tRPC route is `GET /api/player-count`.
+
+#### Routers and procedure counts
+
+| Router | Procedures | Notes |
+| --- | --- | --- |
+| `game` | 16 | battle start/skip/log, selling, locking, equipping, leaderboards, player/daily/raid snapshots |
+| `inventory` | 31 | every consumable and rune, daycare, forge, nicknames |
+| `quest` | 32 | hunting tasks, Halloween (`hwQuest*`), achievement rewards, DLC expansions |
+| `store` | 42 | every `buy*`, plus Yasir stock/exchange |
+| `account` | 7 | outfit, coins, gift codes, level reward, Pix payments |
+| `trade` | 7 | card trading: offers, finished trades, history, card holders |
+| `admin` | 42 | server-gated; **never call** |
+| `serverSide` | 1+ | `serverSide.profilePageData` (used by `Guilds.js`) |
+
+`game.hideMonster` is also called by a mod (`/api/trpc/game.hideMonster`) but is not in the chunks'
+React hooks.
+
+#### `game` router
+
+| Procedure | Kind | What the client does |
+| --- | --- | --- |
+| `getFullPlayerData` | mutation | Called once at `/game` page load and cached (`ef`); fills `state.player` |
+| `getLatestDailyData` | mutation | Boosted map, Yasir stock, `msUntilNextEpochDay`, `willUpdateAt`; refetched by a timer set to `msUntilNextEpochDay` |
+| `getLatestRaids` | mutation | Raid list; refetched on the same kind of timer, gated on the `raids` flag in `flagsB` |
+| `gameServer` | mutation | **Starts a battle.** Server returns `serverResults`. Retried while `attempt < 2`, never when the error message contains `"Raid is over"` |
+| `logMatch` | mutation | Mismatch telemetry, see below |
+| `skipBattle` | mutation | Skips a pending/manual battle; response `{ nextStaminaWillBeFullAt, staminaExcessMsDiff }` |
+| `sellMonster` / `multisellMonster` | mutation | Single id / array of ids (`Autoseller.js` posts `{ "0": { json: id } }`) |
+| `equipToDust` / `equipsToDust` | mutation | Disenchant one / many equipment ids |
+| `lockMonster` | mutation | `{ locked, monsterId }` |
+| `setMonsterEquip` | mutation | `{ monsterId }` plus the equipment change |
+| `getRoomsHighscores`, `getTickLeaderboards`, `getRankLeaderboards`, `getFloorLeaderboards` | query | Leaderboard views |
+
+##### Server-authoritative battle flow
+
+The client simulates the battle, but the server decides the result:
+
+1. Start: `game.gameServer` returns `serverResults`, stored in the game-store context
+   (`setState({ serverResults, gameStarted: true, enableFreeSkip: serverResults.enableSkip, openRewards: false })`).
+2. `serverResults` carries `seed`, `next.staminaWillBeFullAt`, `next.staminaExcessMsDiff`,
+   `next.battleWillBeReadyAt`, and `rewardScreen` (`victory`, `roomId`, `floor`, `gameTicks`,
+   `rankPoints`, `readableGrade`; reward items not itemised here). The player store gets the `next.*` values
+   immediately (`staminaWillBeFullAt`, `staminaExcessMs += staminaExcessMsDiff`, `battleWillBeReadyAt`).
+3. The client replays the battle with that `seed`. On a winning rewardScreen with a `boardConfig`
+   it also saves `boardConfigs[roomKey(roomId, floor)]` locally.
+4. `onGameEnd`: if the local winner (`nonVillains` vs `villains`) disagrees with
+   `rewardScreen.victory` (and the client is not in the sandbox), the client sends
+   `game.logMatch` with a JSON **string**:
+
+```js
+{ type: "mismatch", userId, userName, userAgent /* + " / brave" */, timestamp,
+  clientResult,            // "nonVillains" | "villains"
+  ticks,                   // world.tickEngine.getCurrentTick()
+  roomId,
+  comp: { seed, setup /* non-villain gameMonsterData */, floor } }
+```
+
+   A mod that forces a seed or edits the board will make the client disagree with the server and
+   will **send this report with the user's id, name and user agent**. Sandbox mode (`Q`) returns
+   from `onGameEnd` before the comparison, so it never reports (verified). That sandbox also skips
+   `gameServer` is inferred, not confirmed. Keep custom/sandbox battles out of the real result path.
+5. If the server says a new game version exists, the client shows "A new update is available,
+   please refresh" with a `?v=<gameVersion>` link (the same `gameVersion` as `state.utils`).
+6. Power-saving mode (`powerSaving.mode` `on`/`turningOn`) records `gameStartedAt` and
+   `gameWillEndAt = now + ticksToMs(gameTicks) + 2000` so the UI can sleep through the replay.
+
+#### `inventory` router (31)
+
+`input` is what the client sends (only where the call site was readable).
+
+| Group | Procedures (input) |
+| --- | --- |
+| Chests/bags | `equipChest`, `surpriseCube`, `summonScroll` (rarity). `outfitBag` / `hunterOutfitBag` were removed in the Codex update (old bags became Standard packs) |
+| Fusion | `fuseSummonScrolls { rarity }`, `fuseDiceManipulators { rarity }`, `forgeEquips { equipA, equipB }` |
+| Stamina | `staminaPotion { rarity, amount }`, `staminaRefill` |
+| Monster upgrade | `monsterStatRune { rune, monsterId }`, `insightStone { rarity, monsterId }`, `upgradeMonsterTier`, `monsterSoup`, `equipSoup`, `monsterSqueezer`, `diceManipulator` |
+| Runes | `useBlankRune`, `useConversionRune { rune, equipId }`, `useDowngradeEquipRune { equipId }`, `useRecycleRune (list)`, `useRecycleMonsterRune (monster ids)`, `useShinyTransferRune { shinyId, recipientId }`, `useAvariceRune`, `useGenie`, `useDoctor` |
+| Daycare | `addToDaycare { slotId, monsterId }`, `removeFromDaycare { slotId }`, `levelUpAtDaycare { slotId }` |
+| Codex | `openPacks { amount, variant }` (`"pack"` \| `"premiumPack"`) |
+| Names | `nicknameMonster { monsterId, nickname? }` (omit `nickname` to remove it), `nicknameChange` |
+
+#### `quest` router (32)
+
+- Hunting tasks: `setNewHuntingTask`, `finishHuntingTask`, `removeHuntingTask`,
+  `refreshHuntingTaskCooldown`, `huntingTaskStore`.
+- Halloween event: `hwQuestA` … `hwQuestL`, `hwQuestAll`, `hwTokens`, `hwCashoutBank`,
+  `getHwStoreAchievementReward`. The "full bestiary" variants (`fullBestiary: t >= a`) are the ones
+  gated on the player's collection size.
+- Achievement rewards: `getBestiaryContainerFromAchievement`,
+  `getBestiaryContainerFromAllMapsAchievement`, `getAnnihilatorAchievementReward`,
+  `getBlackKnightReward`, `getAmazonReward`.
+- DLC/expansion claims: `getKazExpansion`, `getOrcFortressExpansion`.
+- Others: `tutorial`, `seashell`, `plantEat { monsterIds }`, `plantRedeem`.
+
+#### `store` router (42)
+
+All `buy*` mutations. Currency is chosen by input where a product has two prices:
+`buyBestiaryContainerSlots { currency: "coin" | "gold" }`. The gold / Beast Coin grouping below
+comes from the price icon next to each button (`goldpile.png` vs `beastcoin.png`); a few
+(`buyExtraStaminaPoints`, `buyGoldenOutfit`, DLC packs) were not checked individually. Products:
+
+- **Gold:** `buyAutosetup`, `buyBoostedMap`, `buyDaycareSlot`, `buyDoctor`, `buyFloors`, `buyForge`,
+  `buyGenie`, `buyGoto`, `buyMonsterSoup`, `buyMonsterSqueezer`, `buyNicknameChange`,
+  `buyNicknameMonster`, `buyNpcTask`, `buyRaids`, `buySandbox`, `buyYasir`, `buyExtraStaminaPoints`,
+  `buyAnkDlc`, `buyCarlinDlc`, `buyRookgaardDlc`, `buyVillainDlc`, `buyMountainFortress`,
+  `buyMountainFortressB`, `buyGoldenOutfit`.
+- **Beast Coin:** `buyPremium`, `buyEquipChest`,
+  `buyStamina5`, `buySummonScroll5`, `buySurpriseCube5`, `buyDiceManipulator5`, `buyGazerBundle`,
+  `buyStarterBundle`, `buyBestiaryContainerSlots`, `buyDoctor` (alt price).
+- **Event:** `buyHalloween`, `buyHalloweenPass`.
+- **Yasir (daily NPC):** `yasirDailyStock { amount, location }` (`"libertyBay"` | `"carlin"`),
+  `yasirDustExchange { amount, location }`, `buyRecycleRuneYasir { amount }`.
+- Pure UI redirects: `buyPlant`, `buyStaminaRefiller` just open the store to the `autoplay` item.
+
+Flag names in the product gating (`s.floors`, `s.forge`, `s.raids`, `s.yasir`, `s.boostedMap`,
+`s.monsterSqueezer`, `s.doctor`, `s.sandbox`…) are the same bit-flag set as `flagsB`
+(see [Player Flags](game_state.md#player-flags)).
+
+#### `account` router (7)
+
+`changeOutfit { outfitId, alt, mountId }` (outfit objects may also carry `head/body/legs/feet`
+colors), `getPlayerCoins`, `getCoinHistory { pageIndex, pageSize }`, `redeemPlayerLevelReward`,
+`redeemLoyaltyReward` (mount card, see Codex), `useGiftCode`, `createPix` / `pollPixStatus { pixPaymentId }` (Brazilian Pix payments).
+
+#### `trade` router (7)
+
+Used by `Better_Codex.js`. `trade.sync`, `findSpares` and `acceptOffer` follow what the mod runs; the
+rest, and every client behaviour noted here, was read from the game's chunks (2026-11-25), not called.
+Send the header `x-game-version: String(state.GAME_VERSION)`. Reads are batched `GET`s and writes
+batched `POST`s, as in Transport above.
+
+| Procedure | Input | Answer / effect |
+| --- | --- | --- |
+| `sync` (query) | `{ afterTradeId }` (the player's `lastTradeId`) | `{ received, sent, trades }`: open offers to you, open offers from you, finished trades newer than `afterTradeId` |
+| `findSpares` (query) | `{ card }` | players with a spare: `[{ id, name, look, sparesPlayerMisses }]` |
+| `getTradeWith` (mutation) | `{ partnerId }` | `status` (`ready`, `playerCantTrade`, `partnerCantTrade`); when ready also the open `offer`, `partnerCodex` and `codex` |
+| `saveOffer` (mutation) | `{ partnerId, give, get, revision }` | sends or changes an offer; `revision` is `null` for a new one |
+| `acceptOffer` (mutation) | `{ offerId, revision }` | makes the trade |
+| `removeOffer` (mutation) | `{ offerId }` | cancels your offer or declines theirs |
+| `getTradeHistory` (query) | none | list of past trades |
+
+- **Offer shape** (`received` / `sent`): `{ id, revision, partner: { id, name }, give, get, proposedByPlayer,
+  expiresAt }`. `give` is always your side.
+- **Items:** `{ type: 'card', amount, card }`. `card` is `{ category }` plus one id field: `outfitId`,
+  `mountId`, `gameId` (monster) or `spriteId` (backpack).
+- **Finished trades** (`trades`) have `id`, `give`, `get`. After parsing them the client also reads
+  `partnerName` and `proposedByPlayer`.
+- **Side rules** the game's editor checks: `EMPTY_SIDE`, `UNEVEN_SIDES`, `TOO_MANY_COPIES`,
+  `NOT_A_PACK_CARD`, `BANNED_CARD`, `REPEATED_CARD`.
+- **Game's own sync:** react-query key `[['trade','sync']]`, refetched every 5 minutes and on window
+  focus; it asks again until a page of `trades` is not full, then applies them to `state.player`. After
+  calling a write yourself, invalidate that key (the `QueryClient` is a `client` prop up the React fiber
+  tree) or the game shows old data until its next sync.
+
+#### `admin` router (42): listed, not for use
+
+Gift codes (`create/list/deleteGiftCode`), raids (`create/list/deleteRaid`), highscore moderation
+(`insert/list/promote/reset/hardDeleteHighscore`), player edits (`setPlayerGold/Dust/Flag`,
+`managePlayerCoins/Inventory`, `edit/deletePlayerMonster`, `togglePlayerMonsterLock`,
+`downgradePlayerFloors/Ranks`, `resetPlayerTicks`, `resetAccount`, `changeNickname`,
+`swapDiscordAccounts`, `toggleBanPlayer`, `setTestAccount`), data views (`getUserByName`,
+`getUserStats`, `listUsers`, `listGameLogs`, `listPurchaseLogs`, `getPlayerBestiary`,
+`getPlayerInventory`, `getPlayerGoldDust`, `getPlayerCoinHistory`, `generateCsv`), revenue
+(`getMtdRevenue`, `getRevenueStatsByTag`), and global ops (`nukeRoomData`, `resetHalloweenEvent`,
+`takeCurrentSeasonSnapshot`). The `/admin` page and these procedures are server-gated. Nothing in
+the loader should call them.
+
+#### Still not covered
+
+- `game.gameServer` **input** shape: the mutate call site is built through a wrapper that this
+  review did not resolve.
+- Exact `serverResults.rewardScreen` field list beyond the names above.
+- Server-side validation rules (the chunks hold only the client).
+- `serverSide.*` procedures other than `profilePageData`.

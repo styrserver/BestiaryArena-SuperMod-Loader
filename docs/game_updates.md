@@ -1,4 +1,12 @@
-# Ability scenes: manual update
+# After a game update
+
+Run `node tools/check-all.mjs`, then follow the part for whatever it reports.
+
+- [Ability scenes](#ability-scenes)
+- [Creature combat snapshot](#creature-combat-snapshot)
+- [Fast simulation](#fast-simulation)
+
+## Ability scenes
 
 Hovering a creature's ability icon in the Cyclopedia shows a small scene: numbered tiles, the creature's
 own sprite as caster, a projectile, the hit area flashing, and the game's effect animation. The scene
@@ -7,7 +15,7 @@ shows at once and starts playing after 0.5 seconds, from the beginning, every ho
 The game exposes none of this through its API. It lives in each creature's class in the minified creature
 bundle (area masks like `"\nOOXOO\nXX+XX\n..."`, `missile:"fire"`, `effect:"largeFireExplosion"`), and the
 effect sprite ids in a separate effect table (`{bleed:1,...,largeFireExplosion:7,...}`). So the mod ships a
-snapshot, same idea as `docs/creature_combat_snapshot.md`:
+snapshot, same idea as `docs/game_updates.md`:
 
 - **Live first.** The page-start hook (`BestiaryCombatOverrides.getLiveScenes()` in `content/ba-combat.js`) already
   holds the creature module; it parses the scenes and the effect / missile id tables from the running game, so a game
@@ -22,7 +30,7 @@ snapshot, same idea as `docs/creature_combat_snapshot.md`:
 - Parser: the `sc` field in `content/ba-combat.js` (`sceneFields`), shared with the combat snapshot parser.
 - Renderer: `createCyclopediaAbilityScene` in `mods/Super_Mods/Cyclopedia.js`.
 
-## Data shape
+### Data shape
 
 ```
 128: {"n":"Orshabaal","sc":{
@@ -49,7 +57,7 @@ snapshot, same idea as `docs/creature_combat_snapshot.md`:
 - `m.line: 1` (hand-written only): the hit tiles are the straight run from the caster to the target (electric chains,
   Dark Apprentice / Dark Magician); the mask only sizes the grid.
 
-## Hand-written overrides
+### Hand-written overrides
 
 `ABILITY_SCENE_OVERRIDES` in `database/creature-database.js` (between its own BEGIN / END markers) holds scenes for
 creatures the tool cannot read: abilities in shared components (Dragon's fireball), pulses on neighbouring tiles
@@ -60,7 +68,7 @@ caster), not its exact area. The tool prints a `COVERAGE` line and lists creatur
 override as `TODO` (information only, exit code unchanged); read the creature's class in the bundle, then add an
 entry.
 
-## Floor tiles
+### Floor tiles
 
 Each tile is the game's own ground sprite (`CYCLOPEDIA_SCENE_FLOOR` in Cyclopedia.js: sprite id 351, 4 x 4 crop variants),
 the same markup the Map Editor places (`.sprite.item.id-N > .viewport > img.spritesheet` with `--cropX` / `--cropY`).
@@ -68,7 +76,7 @@ The game's stylesheet paints it; the variant per tile is picked deterministicall
 stable. If the page cannot paint the sprite the tile keeps a dark fallback colour; the `floor sprite` debug line
 reports `painted`.
 
-## When to run it
+### When to run it
 
 After a game update, or when a scene looks wrong (wrong area, missing effect). `check-all.mjs` and the
 `/check-game-update` skill run the check automatically.
@@ -84,12 +92,12 @@ node tools/check-ability-scenes.mjs --update   # rewrite the data block
 | `NEW` / `CHANGED` / `REMOVED` (1) | Snapshot differs from the game; review, then `--update`. |
 | error message (2) | Download or parsing failed. Not "OK". |
 
-## Hint marker
+### Hint marker
 
 A creature with a scene gets a small play badge (▶) in the top-right corner of its ability icon (`data-ability-scene-hint`), so the
 player knows there is something to see on hover.
 
-## Several abilities, timing and placement
+### Several abilities, timing and placement
 
 - **Parts:** a creature with several abilities lists them under `sc.p` (hand-written rows only; Demon: energy beam +
   great fireball). `getAbilityScene` returns `{ name, parts }`, one part per ability with `label`, `masks`, `missiles`,
@@ -101,7 +109,7 @@ player knows there is something to see on hover.
   it, the same place for every creature, kept inside the window; it ignores the mouse so the hover stays stable. It is
   removed on mouse-leave, or when the creature view is replaced while hovering (a 300 ms guard interval).
 
-## Reading the game live
+### Reading the game live
 
 Prefer extracting over hand-writing, so a game update fixes scenes by itself:
 - The scene class is found through `super({...t,...<metaVar>})`, also for classes with fields before the constructor.
@@ -113,13 +121,13 @@ Prefer extracting over hand-writing, so a game update fixes scenes by itself:
   as a `WARN`.
 Add a hand-written override only when the class cannot be read (shared components, `tile.neighbors`, buffs).
 
-## Lifecycle
+### Lifecycle
 
 The scene is built on the first hover of the ability icon (not when the creature view renders) and reused for
 later hovers. Sprite sizes (floor, caster) are measured when it is first shown, inside the hover handler. Timing
 constants live in `CYCLOPEDIA_SCENE_TIMELINE`. Each asset URL is probed (size check) once per page.
 
-## Debugging
+### Debugging
 
 Set the popup **Log Level** to `verbose` and filter the console for `[Cyclopedia][ability-scene]`: it logs
 the scene build, each grid's size, every missile and effect (name, id, URL, size) and an `asset ok` / `SIZE MISMATCH` line per image (a failed load is a `console.error`), the caster sprite fit, and hover start,
@@ -128,7 +136,7 @@ play and end. A creature without scene data logs `hasSceneData: false`.
 If the parser stops finding masks, check the regexes in `sceneFields` against the live bundle first (the
 mask is `<var>=(0,<mod>.<fn>)("\n...")`, used as `<var>(t.position)` or `<var>(this.position)`).
 
-## Mechanic tags and templates
+### Mechanic tags and templates
 
 Some abilities have no area to draw (a push, a sleep then charge). The parser tags them by code shape (`sc.t`, in
 `content/ba-combat.js`): `push` = the auto attack calls `displaceTarget` (Ancient Scarab; the Wyvern's screech also
@@ -139,7 +147,7 @@ by the tag's template in `ABILITY_SCENE_TEMPLATES` (`database/creature-database.
 actors) a renderer mode; creatures that match nothing keep the generic area scene or are listed as TODO by the tool.
 Hand-written `ABILITY_SCENE_OVERRIDES` still win over tags.
 
-## Effect sheets: frame size and playback come from the game's stylesheet
+### Effect sheets: frame size and playback come from the game's stylesheet
 
 Every effect (`/assets/EFFECT/N.png`) has its frame size, frame order and timing in the game CSS (`.effect.id-N`,
 `@keyframes effect-N`): e.g. `floorSpike` (294) is 64x64 frames over 1.2s (frame jumps at 0/17/25/67/75/83/92%), `smoke` (242)
@@ -153,7 +161,7 @@ tile up and left). Nothing of this is hardcoded in the scenes:
 - The scene draws effects through `cyclopediaSceneEffectPlan` / `...Css` / `...Keyframes` in `Cyclopedia.js`.
   Only hand-sized bursts (`sz`, e.g. Blue Djinn) and the Elf/Geomancer rune and stone sprites use their own code.
 
-## Writing a hand-built scene (the `scene<Creature>()` functions)
+### Writing a hand-built scene (the `scene<Creature>()` functions)
 
 Most creatures from id 1 on have a function in `database/creature-database.js` (`sceneKnight()`, `sceneCyclopsSmith(awaken)`, ...) wired in `ABILITY_SCENE_OVERRIDES`, and a second entry in `ABILITY_SCENE_AWAKENED` when the awakened class differs. Build one from the creature's **class in the game bundle** (`loadChunks()` in `tools/check-creature-combat.mjs`), not from the tooltip: colours, sizes, timings and effect ids all come from the code.
 
@@ -172,7 +180,7 @@ Most creatures from id 1 on have a function in `database/creature-database.js` (
 - **Left out on purpose:** effects and missiles with no sprite sheet (`corymVanguardFx`, `thalasArrow`, `hunterTrap`), the Monster Cauldron head transformation, awakened-only buffs that change nothing visible. Say so in the function's comment.
 - **Always write the function comment first:** one paragraph with what the class does (numbers, timings, ids) and what the preview shows.
 
-### Checking a scene
+#### Checking a scene
 
 ```
 node tools/check-ability-scenes.mjs        # snapshot + effect sheets vs the live game
@@ -180,4 +188,204 @@ node tools/check-scene-data.mjs            # every scene is well formed (kinds, 
 node tools/audit-scenes.mjs --from 59 --md docs/scene_audit.md   # what each class does that its scene does not
 ```
 
-The seven `check-scene-data` warnings for Elf Scout, Magma Crystal and Cake Drake are intentional (the game schedules those hits just before or after the missile lands). The audit reads code, not pixels: a wrong position or timing still needs a look in the Cyclopedia. After a refactor of `creature-database.js`, run `node tools/dump-scenes.mjs before.json` and again after, then `node tools/dump-scenes.mjs --diff before.json after.json`: the scenes must be identical.
+The seven `check-scene-data` warnings for Elf Scout, Magma Crystal and Cake Drake are intentional (the game schedules those hits just before or after the missile lands). The audit reads code, not pixels: a wrong position or timing still needs a look in the Cyclopedia. After a refactor of `creature-database.js`, run `node tools/check-scene-data.mjs --dump before.json` and again with `--dump after.json`, then `node tools/check-scene-data.mjs --diff before.json after.json`: the scenes must be identical.
+
+## Creature combat snapshot
+
+The Cyclopedia "Combat details" panel (title-bar toggle beside the creature name) shows each
+creature's ability constants: cooldowns, durations, damage bases, AP ratios, caps. The game does not
+expose them through its API, only inside its minified creature bundle, so the mod ships a snapshot:
+
+- `CREATURE_COMBAT_DATA` in `database/creature-database.js`, between the
+  `// BEGIN CREATURE_COMBAT_DATA` and `// END CREATURE_COMBAT_DATA` markers.
+- Never edit that block by hand. It is generated by `tools/check-creature-combat.mjs`.
+
+Nothing refreshes it automatically. After a game update the snapshot stays at the old numbers until
+you run the steps below. Background on what the constants mean: `docs/game_internals.md`,
+"Per-creature ability constants".
+
+### When to run it
+
+- After the game ships an update (patch notes, new creatures, rebalanced abilities).
+- When a Cyclopedia combat panel looks wrong (for example constants that do not match the in-game
+  ability tooltip).
+
+### Steps
+
+Run from the project folder (the one that contains `tools/` and `database/`). Needs Node 18+ (global
+`fetch`) and an internet connection; it downloads the live game chunks from bestiaryarena.com.
+
+1. Check for drift (read-only, changes nothing):
+
+   ```bash
+   node tools/check-creature-combat.mjs
+   ```
+
+2. Read the result:
+
+   | Output / exit code | Meaning |
+   |---|---|
+   | `OK: N creatures match the snapshot.` (exit 0) | Snapshot is current. Stop here. |
+   | `NEW <id> <name>` (exit 1) | Creature in the game with no snapshot entry. |
+   | `CHANGED <id> <name>: KEY: old -> new` (exit 1) | A constant, or `attackDelayMs`, differs. |
+   | `REMOVED <id> <name>` (exit 1) | Snapshot entry for a creature the game no longer has. |
+| `EXTRA <id> <name>: KEY = value no longer appears ...` (exit 1) | A hand-written `CREATURE_COMBAT_EXTRA` number is gone from the game's code: the game changed it. Re-read it (see below) and fix the row by hand. |
+   | error message (exit 2) | Download or parsing failed. The result is not "OK": do not trust the snapshot as current. |
+
+3. Review the lines. Check that each change is plausible: a rebalance shows as a few `CHANGED`
+   constants; a whole creature gaining or losing its constants usually means the extractor picked the
+   wrong definition (see "Troubleshooting").
+
+4. Write the new snapshot:
+
+   ```bash
+   node tools/check-creature-combat.mjs --update
+   ```
+
+5. Re-run the check. It must now print `OK`:
+
+   ```bash
+   node tools/check-creature-combat.mjs
+   ```
+
+6. Open the Cyclopedia in the game, toggle the combat panel on a creature you changed, and compare
+   with the game's own ability tooltip. Commit `database/creature-database.js`.
+
+### Troubleshooting
+
+- **Exit 2, `creature bundle not found` / `only N creature entries found`.** The game's bundle
+  layout changed, so the extractor's anchors no longer match. Fix `tools/check-creature-combat.mjs`;
+  do not run `--update` until the check parses normally.
+- **A creature shows constants that belong to something else.** Two metadata objects can share a name.
+  Example: the "Old Minotaur Archer" boss (lifesteal below 25% HP) reuses the name "Minotaur Archer"
+  but the playable one (id 34) stocks bolts. The extractor resolves this with the game's registry
+  entry `34:{constructor:..,metadata:..}`; if a creature is still wrong, look for a second definition
+  of that name in the chunk and check which one the registry points to.
+- **Creatures missing from the snapshot.** Chubby / Spiky / Psychic / Sturdy / Mystic Gazer and
+  Football Elemental are known gaps: their metadata is not in either shape the tool reads.
+- **Attack delay.** `ad` is the base auto-attack delay in ms. `null` means the 2000 ms engine
+  default.
+
+### Values by variant (`v`)
+
+A constant that is a flat table of numbers by variant (Knight's `EXORI_CD_MS: { NONE, CLUB, SWORD, AXE }`, one cooldown per
+weapon) is extracted into the entry's `v` field, not `c`: there is no single number to override. The Cyclopedia and the Bestiary
+show each variant as its own row ("Exori cd axe"); the Map Editor does not list them.
+
+### Hand-written extras
+
+`CREATURE_COMBAT_EXTRA` (same file, below the generated block) holds numbers the game keeps in unnamed
+minified variables (Wasp poison, Bug stacks, Tortoise armor, Rat transform buffs, ...). The tool cannot
+extract them, so they are written by hand and shown in the Cyclopedia only (the Map Editor never lists
+them). The check confirms each number still appears in its creature's code; it cannot tell what the
+number means, so after an `EXTRA` line read the creature's class in the bundle and update the row.
+
+### Related
+
+- `database/creature-database.js`: the snapshot and `getCreatureCombatData(gameId)`.
+- `tools/check-creature-combat.mjs`: extractor, check and `--update`.
+- `docs/game_internals.md`: "Per-creature ability constants" and "Combat engine rules".
+
+### Constant overrides (experimental, Map Editor)
+
+The Map Editor creature panel lists every snapshot constant under "Native combat constants" as an
+editable number (times in ticks). Like Attack CD, the numbers are saved on the placed creature
+(`actor.combatConstants`, snapshot units) and apply only while the Map Editor test battle runs; leaving
+the test restores the originals.
+
+- `content/ba-combat.js`, part 1: shared parser. `tools/check-creature-combat.mjs` `require`s the same
+  file, so a drift check that passes means the instrumenter still finds the same constant objects.
+  (Part 2 is a no-op under Node.)
+- `content/ba-combat.js`, part 2: MAIN-world script (`world: "MAIN"`, `document_start` in
+  `manifest.json`). Wraps `webpackChunk_N_E.push` and instruments the creature module so each constant
+  object registers itself (`self.__baCT`); no value is changed at load. API:
+  `window.BestiaryCombatOverrides.applyLive(overrides)` / `restoreLive()` / `isReady()`.
+- Same-type creatures on a map share one constant table, so differing values on them: last one wins.
+  Event variants that share a constant object behave the same way.
+- Values the game copies elsewhere at module load (not read from the table at use time) are not affected.
+- Chrome build only. `manifest_firefox.json` (MV2) has no MAIN-world content scripts, so the panel
+  says so and the values are saved but not applied.
+- If a game update changes the module layout, the hook leaves the original module untouched and logs an
+  Error Log entry; run the check tool, fix `ba-combat.js`, then `--update`.
+
+## Fast simulation
+
+Optional mode of `mods/Official_Mods/Board_Analyzer.js` (setting `fastSimulation`, off by default,
+checkbox "Fast simulation" under Analysis). The engine code is adapted from Orw's Better Board
+Analyzer (https://bestiaryarena.com/profile/orw).
+
+### What it is
+
+The game's own `World` class (see "Combat engine rules" in `docs/game_internals.md`) run headless. It is
+not a second combat implementation: the rules, RNG (`xoroshiro128plus(seed)`) and tick loop are the
+game's. Fast mode only skips what real mode needs the board for.
+
+| | Real mode (default) | Fast mode |
+|---|---|---|
+| How a run is played | Sets `customSandboxSeed` and `gameStarted` on the board; the game plays it | `new World(...)`, then `tickEngine._advanceTick()` in a loop, like `serverPlay()` |
+| Board | Sandbox mode, hidden, turbo, restored afterwards | Never driven |
+| Speed | About 2 to 4 ms per tick at turbo | About 0.2 to 0.5 ms per tick (measured on one board: roughly 7 times faster) |
+
+### Where it lives in `Board_Analyzer.js`
+
+- `getNativeCombat()`: finds the game's minified modules by source shape (via `webpackChunk_N_E`) and
+  returns `capture()` (live board to plain setup data), `createWorld()` and `result()` (ticks, grade,
+  rank points). Uses the exports `aD` (rooms), `DG` (tiers), `yk` / `tE` (rank), and `Fc`, `B$`, `tt`,
+  `nb`, `js` (rules). Those names are minified and can change in any game build.
+- `createFastRunner()`: runs one seed, yielding to the page every `FAST_YIELD_BUDGET_MS`. An exception
+  counts as a villain win, like `serverPlay()`.
+- `prepareFastEngine()` / `finishFastEngine()`: build the engine, verify it, hand it to the run loop.
+
+`capture()` and `createWorld()` copy the game's own sandbox setup: pieces spawn villains first then by
+`tileIndex`, every piece is tagged `playerMonster`, `file` pieces get genes `Fc + B$ * floor`, and the
+rank counts survivors that are not spawned villains, alive and tagged. If the game changes any of that,
+fast results drift from real ones.
+
+### How it stays correct
+
+1. **Verification at run time (automatic).** The first fast run on a room and floor plays 3 seeds through
+   the real game and through the engine and compares `ticks`, win or loss, and `rankPoints` on wins.
+   Each comparison is logged (`Fast check 1/3 seed N: real ... | fast ... | match`). Any mismatch, or
+   any error building the engine, shows a toast and uses real simulation.
+2. **Remembered result.** A passing room/floor is kept in `localStorage`
+   (`board-analyzer-fast-verified`) for 24 hours, keyed by the game's build id
+   (`__NEXT_DATA__.buildId`), `FAST_ENGINE_REVISION` and the room/floor. A game update or a bumped
+   revision forces a new check. Without a build id only the current session is trusted.
+3. **Verified rooms leave the board alone.** When the board is in sandbox mode and the room/floor is
+   verified, the analysis skips sandbox switching, turbo and the board restore. It still hides the
+   board if "Hide game board during analysis" is on. If the board is not in sandbox mode, or the room
+   is not verified, the normal preparation runs, the board is captured again afterwards and
+   verification happens on that board.
+4. **Early warning after a game update:** `node tools/check-fast-simulation.mjs` (also run by
+   `tools/check-all.mjs`). It downloads the game chunks and checks that the module markers, export names
+   and the sandbox/rank setup above still exist. Exit 1 means review `getNativeCombat()` and
+   `createFastRunner()`, bump `FAST_ENGINE_REVISION`, and run it again. It stamps
+   `database/tool-runs.js` (key `fastSimulation`) like the other checks.
+
+The tool cannot prove results are identical. It also cannot check what only exists at run time: the
+`expToCurrentLevel` module match, the `ROOMS` match for the maps module, and the player-monster level
+conversion (`min(expToCurrentLevel(exp), maxByTier[tier])`). Only the run-time verification covers those.
+
+### Logging
+
+At the default log level only errors print. At Info or Verbose: the per-seed verification lines, `Fast
+simulation verified` or `already verified`, and one line per analysis with the average world setup and
+tick time (`Fast engine: N runs, world setup X ms/run, ticks Y ms/run`).
+
+### Limits
+
+- Experience is still an estimate (random), as in real mode.
+- Piece types other than `player`, `custom` and `file` throw `unsupportedPiece` and fall back to real mode.
+- Rooms changed by other mods are not covered unless the game's room lookup returns them.
+- Edits made while an analysis is running (for example in Hero Editor) are not picked up: the setup is
+  captured once at the start.
+- The 3-seed check can pass by luck on a rare divergence. Compare victory and S+ rates between the two
+  modes on a few rooms if in doubt.
+
+### After a game update
+
+1. `node tools/check-all.mjs`.
+2. If `check-fast-simulation.mjs` reports DRIFT: compare `getNativeCombat()` / `createFastRunner()` with
+   the game's chunks (the chunk-reading approach is in `.claude/CLAUDE.md`, "Debugging native-code
+   crashes"), update them, bump `FAST_ENGINE_REVISION`, re-run the tool.
+3. In the game, run Fast simulation once on a room. The log should show `Fast simulation verified: 3/3`.

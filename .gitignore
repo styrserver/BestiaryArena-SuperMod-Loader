@@ -6,6 +6,9 @@ web-ext-artifacts/
 .env.*
 .claude/settings.local.json
 
+# Generated report: node tools/audit-scenes.mjs --md docs/scene_audit.md
+docs/scene_audit.md
+
 # Private (admin-only) feature notes and test: keep local
 docs/private_runs.md
 tools/test-private-runs.mjs

@@ -695,6 +695,15 @@ if (window.CustomBattles) {
 
         document.addEventListener('contextmenu', blockAllyContextMenuDuringCustomBattle, true);
 
+        /** Board data of a room; multi-floor rooms keep it per floor in floorFiles. */
+        function getBoardRoomData(room) {
+            if (room?.type === 'multi') {
+                const floor = globalThis.state?.board?.getSnapshot?.()?.context?.floor ?? 0;
+                return room.floorFiles?.[floor]?.data;
+            }
+            return room?.file?.data;
+        }
+
         /**
          * CustomBattle class for managing custom battle configurations
          */
@@ -711,7 +720,6 @@ if (window.CustomBattles) {
                     victoryDefeat: null
                 };
                 this.setupUnsubscribe = null;
-                this.setupUnsubscribeHandler = null;
                 this.tileRestrictionActive = false;
                 this.preventVillainMovementActive = false;
                 this.lastVillainAddTime = 0;
@@ -1245,21 +1253,19 @@ if (window.CustomBattles) {
                             const utils = globalThis.state?.utils;
                             if (Array.isArray(utils?.ROOMS)) {
                                 const fromRooms = utils.ROOMS.find((room) => room?.id === roomId);
-                                if (fromRooms?.file?.data) {
-                                    if (!Array.isArray(fromRooms.file.data.hitboxes)) {
-                                        fromRooms.file.data.hitboxes = [];
-                                    }
-                                    return fromRooms.file.data.hitboxes;
+                                const roomData = getBoardRoomData(fromRooms);
+                                if (roomData) {
+                                    if (!Array.isArray(roomData.hitboxes)) roomData.hitboxes = [];
+                                    return roomData.hitboxes;
                                 }
                             }
                             if (Array.isArray(utils?.REGIONS)) {
                                 for (const region of utils.REGIONS) {
                                     const match = (region?.rooms || []).find((room) => room?.id === roomId);
-                                    if (match?.file?.data) {
-                                        if (!Array.isArray(match.file.data.hitboxes)) {
-                                            match.file.data.hitboxes = [];
-                                        }
-                                        return match.file.data.hitboxes;
+                                    const matchData = getBoardRoomData(match);
+                                    if (matchData) {
+                                        if (!Array.isArray(matchData.hitboxes)) matchData.hitboxes = [];
+                                        return matchData.hitboxes;
                                     }
                                 }
                             }
@@ -1268,7 +1274,7 @@ if (window.CustomBattles) {
                     const room = globalThis.state?.board?.getSnapshot?.()?.context?.selectedMap?.selectedRoom
                         || globalThis.state?.selectedMap?.selectedRoom;
                     if (roomId && room?.id && room.id !== roomId) return null;
-                    const data = room?.file?.data;
+                    const data = getBoardRoomData(room);
                     if (!data) return null;
                     if (!Array.isArray(data.hitboxes)) data.hitboxes = [];
                     return data.hitboxes;
@@ -1292,19 +1298,19 @@ if (window.CustomBattles) {
                 try {
                     const selected = globalThis.state?.board?.getSnapshot?.()?.context?.selectedMap?.selectedRoom
                         || globalThis.state?.selectedMap?.selectedRoom;
-                    if (selected?.id === this.config.roomId) visit(selected.file?.data);
+                    if (selected?.id === this.config.roomId) visit(getBoardRoomData(selected));
                 } catch (_) {}
                 try {
                     const utils = globalThis.state?.utils;
                     if (Array.isArray(utils?.ROOMS)) {
                         utils.ROOMS.forEach((room) => {
-                            if (room?.id === this.config.roomId) visit(room.file?.data);
+                            if (room?.id === this.config.roomId) visit(getBoardRoomData(room));
                         });
                     }
                     if (Array.isArray(utils?.REGIONS)) {
                         utils.REGIONS.forEach((region) => {
                             (region?.rooms || []).forEach((room) => {
-                                if (room?.id === this.config.roomId) visit(room.file?.data);
+                                if (room?.id === this.config.roomId) visit(getBoardRoomData(room));
                             });
                         });
                     }
@@ -1349,30 +1355,18 @@ if (window.CustomBattles) {
                 try {
                     const room = globalThis.state?.board?.getSnapshot?.()?.context?.selectedMap?.selectedRoom
                         || globalThis.state?.selectedMap?.selectedRoom;
-                    if (!room?.file?.data || room.id !== this.config?.roomId) return false;
-                    const data = room.file.data;
-                    room.file = { ...room.file, data: { ...data, hitboxes: data.hitboxes } };
+                    if (!getBoardRoomData(room) || room.id !== this.config?.roomId) return false;
+                    this.replaceRoomFileIdentity(room);
                     const board = globalThis.state?.board;
                     if (board?.trigger?.setState) {
                         board.trigger.setState({
                             fn: (prev) => {
                                 const selected = prev?.selectedMap?.selectedRoom;
                                 if (!selected || selected.id !== this.config.roomId) return prev;
-                                const fileData = selected.file?.data;
-                                if (!fileData) return prev;
-                                return {
-                                    ...prev,
-                                    selectedMap: {
-                                        ...prev.selectedMap,
-                                        selectedRoom: {
-                                            ...selected,
-                                            file: {
-                                                ...selected.file,
-                                                data: { ...fileData, hitboxes: fileData.hitboxes }
-                                            }
-                                        }
-                                    }
-                                };
+                                if (!getBoardRoomData(selected)) return prev;
+                                const selectedRoom = { ...selected };
+                                this.replaceRoomFileIdentity(selectedRoom);
+                                return { ...prev, selectedMap: { ...prev.selectedMap, selectedRoom } };
                             }
                         });
                     }
@@ -1380,6 +1374,22 @@ if (window.CustomBattles) {
                 } catch (_) {
                     return false;
                 }
+            }
+
+            /** Give the room's current board file a new identity, keeping the same hitboxes array. */
+            replaceRoomFileIdentity(room) {
+                const copy = (file) => ({ ...file, data: { ...file.data, hitboxes: file.data.hitboxes } });
+                if (room.type !== 'multi') {
+                    room.file = copy(room.file);
+                    return;
+                }
+                const floor = globalThis.state?.board?.getSnapshot?.()?.context?.floor ?? 0;
+                const previous = room.floorFiles[floor];
+                const next = copy(previous);
+                // Several floors can share one file object: replace it in every slot.
+                room.floorFiles.forEach((file, index) => {
+                    if (file === previous) room.floorFiles[index] = next;
+                });
             }
 
             /**
@@ -1685,7 +1695,7 @@ if (window.CustomBattles) {
                         globalThis.state.board.on('autoSetupBoard', () => {
                             if (this._spawnTileHighlightActive) this.showSpawnTileHighlights();
                         })
-                    ].filter((unsub) => typeof unsub === 'function');
+                    ].filter(Boolean);
                 } else {
                     const onBattleStart = () => {
                         if (this._placementHitboxMaskActive) {
@@ -1701,7 +1711,7 @@ if (window.CustomBattles) {
                         globalThis.state.board.on('before-game-start', onBattleStart),
                         globalThis.state.board.on('emitNewGame', onBattleStart),
                         globalThis.state.board.on('emitEndGame', onBattleEnd)
-                    ].filter((unsub) => typeof unsub === 'function');
+                    ].filter(Boolean);
                 }
 
                 // While dragging allies: hide villain tiles from walkable highlights (hitbox-mask
@@ -1759,7 +1769,7 @@ if (window.CustomBattles) {
             cleanupPlacementHitboxMaskHooks() {
                 if (this._placementHitboxHooks?.length) {
                     this._placementHitboxHooks.forEach((unsub) => {
-                        try { unsub(); } catch (_) {}
+                        try { globalThis.BestiaryModAPI.util.unsubscribe(unsub); } catch (_) {}
                     });
                 }
                 this._placementHitboxHooks = null;
@@ -4793,23 +4803,11 @@ if (window.CustomBattles) {
                 if (!this.config.tileRestrictions) return;
                 
                 // Clean up existing subscriptions
-                if (this.setupUnsubscribe) {
-                    try {
-                        if (typeof this.setupUnsubscribe === 'function') {
-                            this.setupUnsubscribe();
-                        } else if (globalThis.state.board && typeof globalThis.state.board.off === 'function') {
-                            globalThis.state.board.off('autoSetupBoard', this.setupUnsubscribe);
-                        }
-                    } catch (e) {
-                        console.error('[Custom Battles] Error unsubscribing from autoSetupBoard:', e);
-                    }
-                    this.setupUnsubscribe = null;
-                }
+                globalThis.BestiaryModAPI.util.unsubscribe(this.setupUnsubscribe);
+                this.setupUnsubscribe = null;
                 
                 if (this.subscriptions.tileRestriction) {
-                    if (typeof this.subscriptions.tileRestriction === 'function') {
-                        this.subscriptions.tileRestriction();
-                    }
+                    globalThis.BestiaryModAPI.util.unsubscribe(this.subscriptions.tileRestriction);
                     this.subscriptions.tileRestriction = null;
                 }
                 
@@ -4832,16 +4830,7 @@ if (window.CustomBattles) {
 
                     setTimeout(() => this.ensureForcedAlliesPresent(), 0);
                 };
-                
-                // Store the handler so we can remove it later
-                this.setupUnsubscribeHandler = autoSetupBoardHandler;
-                const unsubscribeResult = globalThis.state.board.on('autoSetupBoard', autoSetupBoardHandler);
-                if (typeof unsubscribeResult === 'function') {
-                    this.setupUnsubscribe = unsubscribeResult;
-                } else {
-                    // If no unsubscribe function returned, we'll need to use off() method
-                    this.setupUnsubscribe = null;
-                }
+                this.setupUnsubscribe = globalThis.state.board.on('autoSetupBoard', autoSetupBoardHandler);
 
                 // Listen for board state changes to activate/deactivate restrictions
                 this.subscriptions.tileRestriction = globalThis.state.board.subscribe((state) => {
@@ -5410,7 +5399,7 @@ if (window.CustomBattles) {
                 if (typeof board.on !== 'function') return;
 
                 if (this.genericNewGameUnsub) {
-                    try { this.genericNewGameUnsub(); } catch (e) {}
+                    try { globalThis.BestiaryModAPI.util.unsubscribe(this.genericNewGameUnsub); } catch (e) {}
                     this.genericNewGameUnsub = null;
                 }
                 this.genericNewGameUnsub = board.on('newGame', (event) => {
@@ -5442,7 +5431,7 @@ if (window.CustomBattles) {
                 const board = globalThis.state.board;
                 if (board && typeof board.on === 'function') {
                     if (this.newGameUnsub) {
-                        try { this.newGameUnsub(); } catch (e) {}
+                        try { globalThis.BestiaryModAPI.util.unsubscribe(this.newGameUnsub); } catch (e) {}
                         this.newGameUnsub = null;
                     }
                     this.newGameUnsub = board.on('newGame', (event) => {
@@ -6037,9 +6026,7 @@ if (window.CustomBattles) {
                 }
 
                 if (this.subscriptions.tileRestriction) {
-                    if (typeof this.subscriptions.tileRestriction === 'function') {
-                        this.subscriptions.tileRestriction();
-                    }
+                    globalThis.BestiaryModAPI.util.unsubscribe(this.subscriptions.tileRestriction);
                     this.subscriptions.tileRestriction = null;
                 }
 
@@ -6076,21 +6063,8 @@ if (window.CustomBattles) {
                 }
 
                 // Unsubscribe from autoSetupBoard event
-                if (this.setupUnsubscribeHandler) {
-                    try {
-                        if (this.setupUnsubscribe && typeof this.setupUnsubscribe === 'function') {
-                            // Use the unsubscribe function if available
-                            this.setupUnsubscribe();
-                        } else if (globalThis.state.board && typeof globalThis.state.board.off === 'function') {
-                            // Use off() method to remove the handler
-                            globalThis.state.board.off('autoSetupBoard', this.setupUnsubscribeHandler);
-                        }
-                    } catch (e) {
-                        console.error('[Custom Battles] Error unsubscribing from autoSetupBoard:', e);
-                    }
-                    this.setupUnsubscribe = null;
-                    this.setupUnsubscribeHandler = null;
-                }
+                globalThis.BestiaryModAPI.util.unsubscribe(this.setupUnsubscribe);
+                this.setupUnsubscribe = null;
 
                 // Cleanup victory/defeat subscription
                 if (this.subscriptions.victoryDefeat) {
@@ -6099,11 +6073,11 @@ if (window.CustomBattles) {
                 }
                 this.unsubscribeAllyDeathTracking();
                 if (this.newGameUnsub) {
-                    try { this.newGameUnsub(); } catch (e) {}
+                    try { globalThis.BestiaryModAPI.util.unsubscribe(this.newGameUnsub); } catch (e) {}
                     this.newGameUnsub = null;
                 }
                 if (this.genericNewGameUnsub) {
-                    try { this.genericNewGameUnsub(); } catch (e) {}
+                    try { globalThis.BestiaryModAPI.util.unsubscribe(this.genericNewGameUnsub); } catch (e) {}
                     this.genericNewGameUnsub = null;
                 }
 
@@ -6316,7 +6290,7 @@ if (window.CustomBattles) {
 
             if (!effectUrl || !effectClass) return false;
             const boardContext = globalThis.state?.board?.getSnapshot?.()?.context;
-            const hitboxes = boardContext?.selectedMap?.selectedRoom?.file?.data?.hitboxes;
+            const hitboxes = getBoardRoomData(boardContext?.selectedMap?.selectedRoom)?.hitboxes;
             const tileElements = document.querySelectorAll('[id^="tile-index-"]');
             if (!tileElements.length) return false;
 

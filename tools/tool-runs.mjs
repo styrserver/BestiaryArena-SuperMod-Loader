@@ -3,11 +3,10 @@
  * build, in the TOOL_RUNS block of database/tool-runs.js (the in-game admin reminder reads it).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { ORIGIN, fetchText } from './lib.mjs';
+import { join } from 'node:path';
+import { ORIGIN, ROOT, fetchText } from './lib.mjs';
 
-const STAMP_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'database', 'tool-runs.js');
+const STAMP_PATH = join(ROOT, 'database', 'tool-runs.js');
 const STAMP_BLOCK = /(\/\/ BEGIN TOOL_RUNS\r?\n)[\s\S]*?(\/\/ END TOOL_RUNS)/;
 
 /** Build id of the deployed game: the same value as `__NEXT_DATA__.buildId` in the page. */

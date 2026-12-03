@@ -363,7 +363,7 @@ let mapSelectorLockActive = false;
 let mapSelectorLockObserver = null;
 let domSessionLoadGeneration = 0;
 let sandboxTestReapplyTimer = null;
-let sandboxTestAutoSetupHandler = null;
+let sandboxTestAutoSetupUnsubscribe = null;
 let sandboxTestNewGameUnsubscribe = null;
 let sandboxTestEndGameUnsubscribe = null;
 let sandboxTestEmitNewGameUnsubscribe = null;
@@ -385,7 +385,7 @@ let editorSessionChangeCount = 0;
 const AUTO_SAVE_MIN_CHANGES = 5;
 let restoreMapInProgress = false;
 let restoreMapSettleUntil = 0;
-let restoreBoardGuardHandler = null;
+let restoreBoardGuardSub = null;
 const MAP_EDITOR_MANIPULATOR_COOLDOWN_MS = 500;
 let mapEditorManipulatorCooldownUntil = 0;
 
@@ -982,20 +982,17 @@ function logMapEditor(...args) {
 }
 
 function detachRestoreBoardGuard() {
-  if (restoreBoardGuardHandler && globalThis.state?.board?.off) {
-    try { globalThis.state.board.off('autoSetupBoard', restoreBoardGuardHandler); } catch (e) {}
-  }
-  restoreBoardGuardHandler = null;
+  globalThis.BestiaryModAPI.util.unsubscribe(restoreBoardGuardSub);
+  restoreBoardGuardSub = null;
 }
 
 function attachRestoreBoardGuard() {
   detachRestoreBoardGuard();
   if (!globalThis.state?.board?.on) return;
-  restoreBoardGuardHandler = () => {
+  restoreBoardGuardSub = globalThis.state.board.on('autoSetupBoard', () => {
     if (!restoreMapInProgress) return;
     scheduleBoardConfigSanitize();
-  };
-  globalThis.state.board.on('autoSetupBoard', restoreBoardGuardHandler);
+  });
 }
 
 function buildEditorRestorePlan() {
@@ -1055,8 +1052,47 @@ function getBoardContext() {
   }
 }
 
+// Floor each multi-floor room is edited on, captured by the floor lock.
+const mapEditorRoomFloors = new Map();
+
+function isMultiFloorRoom(room) {
+  return room?.type === 'multi' && Array.isArray(room.floorFiles);
+}
+
+/**
+ * Multi-floor rooms keep each floor's board in floorFiles[n] and its rules in floorRules[n].
+ * Present one floor with the single-room shape (file, maxTeamSize, staminaCost), so reads and
+ * writes land on the floor being edited. Other rooms are returned unchanged.
+ */
+function toFloorRoom(room) {
+  if (!isMultiFloorRoom(room)) return room || null;
+  const floor = mapEditorRoomFloors.get(room.id) ?? getBoardFloor();
+  const view = { ...room };
+  const accessor = (get, set) => ({ enumerable: true, configurable: true, get, set });
+  const rule = (key) => accessor(
+    () => room.floorRules?.[floor]?.[key],
+    (value) => { if (room.floorRules?.[floor]) room.floorRules[floor][key] = value; }
+  );
+  Object.defineProperties(view, {
+    file: accessor(
+      () => room.floorFiles[floor],
+      (next) => {
+        // Several floors can share one file object: replace it in every slot.
+        const previous = room.floorFiles[floor];
+        room.floorFiles.forEach((file, index) => {
+          if (file === previous) room.floorFiles[index] = next;
+        });
+      }
+    ),
+    maxTeamSize: rule('maxTeamSize'),
+    staminaCost: rule('staminaCost'),
+    difficulty: accessor(() => room.difficulty, (value) => { room.difficulty = value; })
+  });
+  return view;
+}
+
 function getCurrentRoom() {
-  return getBoardContext()?.selectedMap?.selectedRoom || null;
+  return toFloorRoom(getBoardContext()?.selectedMap?.selectedRoom);
 }
 
 function getBoardFloor() {
@@ -1911,9 +1947,13 @@ function refreshBoardFromRoomFile(options = {}) {
 
 function setBoardFloor(floor) {
   try {
-    globalThis.state?.board?.trigger?.setState?.({
-      fn: (prev) => ({ ...prev, floor })
-    });
+    const board = globalThis.state?.board;
+    // Only setFloor rebuilds a multi-floor room's board; setState changes just the number.
+    if (isMultiFloorRoom(getBoardContext()?.selectedMap?.selectedRoom)) {
+      board?.send?.({ type: 'setFloor', floor });
+    } else {
+      board?.trigger?.setState?.({ fn: (prev) => ({ ...prev, floor }) });
+    }
     return true;
   } catch (e) {
     return false;
@@ -1930,10 +1970,19 @@ function shouldKeepMapEditorFloorLocked() {
   return editorState.open === true || editorState.sandboxTestActive === true;
 }
 
-function forceMapEditorFloorZero() {
+/** Single rooms are edited on floor 0; multi-floor rooms on the floor they were on. */
+function getMapEditorLockedFloor() {
+  const room = getBoardContext()?.selectedMap?.selectedRoom;
+  if (!isMultiFloorRoom(room)) return 0;
+  if (!mapEditorRoomFloors.has(room.id)) mapEditorRoomFloors.set(room.id, getBoardFloor());
+  return mapEditorRoomFloors.get(room.id);
+}
+
+function applyMapEditorFloorLock() {
   if (!shouldKeepMapEditorFloorLocked()) return false;
-  if (getBoardFloor() === 0) return true;
-  return setBoardFloor(0);
+  const floor = getMapEditorLockedFloor();
+  if (getBoardFloor() === floor) return true;
+  return setBoardFloor(floor);
 }
 
 function findMapEditorFloorUiHosts() {
@@ -1975,7 +2024,7 @@ function scheduleMapEditorFloorUiHideRetries() {
       mapEditorFloorUiHideTimers = mapEditorFloorUiHideTimers.filter((timerId) => timerId !== id);
       if (!shouldKeepMapEditorFloorLocked()) return;
       hideMapEditorFloorUi();
-      forceMapEditorFloorZero();
+      applyMapEditorFloorLock();
     }, delay);
     mapEditorFloorUiHideTimers.push(id);
   });
@@ -1998,15 +2047,14 @@ function detachMapEditorFloorUiObserver() {
 
 function attachMapEditorFloorEnforceListener() {
   if (mapEditorFloorEnforceUnsubscribe || !globalThis.state?.board?.subscribe) return;
-  mapEditorFloorEnforceUnsubscribe = globalThis.state.board.subscribe((state) => {
-    if (!shouldKeepMapEditorFloorLocked()) return;
-    if (Number(state?.context?.floor) !== 0) setBoardFloor(0);
+  mapEditorFloorEnforceUnsubscribe = globalThis.state.board.subscribe(() => {
+    applyMapEditorFloorLock();
   });
 }
 
 function detachMapEditorFloorEnforceListener() {
   if (!mapEditorFloorEnforceUnsubscribe) return;
-  try { mapEditorFloorEnforceUnsubscribe(); } catch (_) {}
+  try { globalThis.BestiaryModAPI.util.unsubscribe(mapEditorFloorEnforceUnsubscribe); } catch (_) {}
   mapEditorFloorEnforceUnsubscribe = null;
 }
 
@@ -2014,18 +2062,20 @@ function enterMapEditorFloorLock() {
   // enableMapEditorBoardTools() calls this on every board-state notification while
   // the panel is open, and a single tile action can fire several in a row — the
   // enforce listener/UI observer already keep the lock correct reactively, so once
-  // attached, re-doing the force-zero/hide-UI/log work here is pure redundant cost.
+  // attached, re-doing the floor-set/hide-UI/log work here is pure redundant cost.
   const alreadyLocked = mapEditorFloorEnforceUnsubscribe != null;
   if (mapEditorSavedFloor == null) {
     mapEditorSavedFloor = getBoardFloor();
   }
+  // Cleared on entry, not on exit: close/restore flows still need the edited floor.
+  if (!alreadyLocked) mapEditorRoomFloors.clear();
   attachMapEditorFloorEnforceListener();
   attachMapEditorFloorUiObserver();
   if (alreadyLocked) return;
-  forceMapEditorFloorZero();
+  applyMapEditorFloorLock();
   hideMapEditorFloorUi();
   scheduleMapEditorFloorUiHideRetries();
-  logMapEditor('floorLocked', { savedFloor: mapEditorSavedFloor });
+  logMapEditor('floorLocked', { savedFloor: mapEditorSavedFloor, floor: getMapEditorLockedFloor() });
 }
 
 function exitMapEditorFloorLock() {
@@ -6868,7 +6918,9 @@ function domSessionPayloadFromQuestRoomExport(exportPayload) {
   if (!roomId) return null;
 
   const roomsList = globalThis.state?.utils?.ROOMS;
-  const nativeRoom = Array.isArray(roomsList) ? roomsList.find((r) => r?.id === roomId) : null;
+  const nativeRoom = Array.isArray(roomsList)
+    ? toFloorRoom(roomsList.find((r) => r?.id === roomId))
+    : null;
   const nativeTiles = nativeRoom?.file?.data?.tiles;
   if (!Array.isArray(nativeTiles)) return null;
 
@@ -9691,7 +9743,7 @@ function collectRoomReferences(roomId) {
   // above) any mutation here would silently miss it, making the two diverge.
   const selectedRoom = getBoardContext()?.selectedMap?.selectedRoom;
   if (selectedRoom?.id === roomId) refs.push(selectedRoom);
-  return [...new Set(refs)];
+  return [...new Set(refs)].map(toFloorRoom);
 }
 
 function snapshotRoomDataForTest(roomId) {
@@ -9881,25 +9933,23 @@ function clearEditorHiddenSpritesFromDom() {
 }
 
 function detachSandboxTestBoardHook() {
-  if (sandboxTestAutoSetupHandler && globalThis.state?.board?.off) {
-    try { globalThis.state.board.off('autoSetupBoard', sandboxTestAutoSetupHandler); } catch (e) {}
-    sandboxTestAutoSetupHandler = null;
-  }
+  globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestAutoSetupUnsubscribe);
+  sandboxTestAutoSetupUnsubscribe = null;
   if (sandboxTestNewGameUnsubscribe) {
     try {
-      if (typeof sandboxTestNewGameUnsubscribe === 'function') sandboxTestNewGameUnsubscribe();
+      globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestNewGameUnsubscribe);
     } catch (e) {}
     sandboxTestNewGameUnsubscribe = null;
   }
   if (sandboxTestEndGameUnsubscribe) {
     try {
-      if (typeof sandboxTestEndGameUnsubscribe === 'function') sandboxTestEndGameUnsubscribe();
+      globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestEndGameUnsubscribe);
     } catch (e) {}
     sandboxTestEndGameUnsubscribe = null;
   }
   if (sandboxTestEmitNewGameUnsubscribe) {
     try {
-      if (typeof sandboxTestEmitNewGameUnsubscribe === 'function') sandboxTestEmitNewGameUnsubscribe();
+      globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestEmitNewGameUnsubscribe);
     } catch (e) {}
     sandboxTestEmitNewGameUnsubscribe = null;
   }
@@ -10123,12 +10173,11 @@ function attachSandboxTestBoardHook() {
   attachMapEditorAllyDragHooks();
   startMapEditorStartButtonWatch();
 
-  sandboxTestAutoSetupHandler = () => {
+  sandboxTestAutoSetupUnsubscribe = globalThis.state.board.on('autoSetupBoard', () => {
     if (!editorState.sandboxTestActive) return;
     if (Date.now() < suppressSandboxAutoSetupReapplyUntil) return;
     scheduleSandboxTestReapply(250);
-  };
-  globalThis.state.board.on('autoSetupBoard', sandboxTestAutoSetupHandler);
+  });
 
   try {
     sandboxTestLastGameStarted = globalThis.state.board.getSnapshot()?.context?.gameStarted === true;
@@ -10136,29 +10185,20 @@ function attachSandboxTestBoardHook() {
     sandboxTestLastGameStarted = false;
   }
 
-  const newGameResult = globalThis.state.board.on('newGame', () => {
+  sandboxTestNewGameUnsubscribe = globalThis.state.board.on('newGame', () => {
     if (!editorState.sandboxTestActive) return;
     scheduleSandboxBattleRestoreBurst('newGame');
   });
-  if (typeof newGameResult === 'function') {
-    sandboxTestNewGameUnsubscribe = newGameResult;
-  }
 
-  const emitNewGameResult = globalThis.state.board.on('emitNewGame', () => {
+  sandboxTestEmitNewGameUnsubscribe = globalThis.state.board.on('emitNewGame', () => {
     if (!editorState.sandboxTestActive) return;
     scheduleSandboxBattleRestoreBurst('emitNewGame');
   });
-  if (typeof emitNewGameResult === 'function') {
-    sandboxTestEmitNewGameUnsubscribe = emitNewGameResult;
-  }
 
-  const endGameResult = globalThis.state.board.on('emitEndGame', () => {
+  sandboxTestEndGameUnsubscribe = globalThis.state.board.on('emitEndGame', () => {
     if (!editorState.sandboxTestActive) return;
     scheduleSandboxBattleRestoreBurst('emitEndGame');
   });
-  if (typeof endGameResult === 'function') {
-    sandboxTestEndGameUnsubscribe = endGameResult;
-  }
 
   sandboxTestBoardStateUnsubscribe = globalThis.state.board.subscribe((state) => {
     if (!editorState.sandboxTestActive) return;
@@ -16639,7 +16679,7 @@ function attachPlayModeEnforceListener() {
 
 function detachPlayModeEnforceListener() {
   if (!playModeEnforceUnsubscribe) return;
-  try { playModeEnforceUnsubscribe(); } catch (e) {}
+  try { globalThis.BestiaryModAPI.util.unsubscribe(playModeEnforceUnsubscribe); } catch (e) {}
   playModeEnforceUnsubscribe = null;
 }
 
@@ -16811,7 +16851,7 @@ function attachBoardListener() {
 
 function detachBoardListener() {
   if (boardUnsubscribe) {
-    try { boardUnsubscribe(); } catch (e) {}
+    try { globalThis.BestiaryModAPI.util.unsubscribe(boardUnsubscribe); } catch (e) {}
     boardUnsubscribe = null;
   }
 }

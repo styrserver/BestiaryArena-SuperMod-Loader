@@ -1934,8 +1934,8 @@ function stopStaminaMonitoring() {
 // Monitor autoplay state changes to detect when player manually stops/starts
 function startAutoplayStateMonitoring() {
     if (!isLifecycleActive) return;
-    if (boardStateUnsubscribe && typeof boardStateUnsubscribe === 'function') {
-        boardStateUnsubscribe();
+    if (boardStateUnsubscribe) {
+        globalThis.BestiaryModAPI.util.unsubscribe(boardStateUnsubscribe);
         boardStateUnsubscribe = null;
     }
     try {
@@ -2060,8 +2060,8 @@ function stopAutoplayStateMonitoring() {
         clearTimeout(autoplayStopCheckTimeout);
         autoplayStopCheckTimeout = null;
     }
-    if (boardStateUnsubscribe && typeof boardStateUnsubscribe === 'function') {
-        boardStateUnsubscribe();
+    if (boardStateUnsubscribe) {
+        globalThis.BestiaryModAPI.util.unsubscribe(boardStateUnsubscribe);
         boardStateUnsubscribe = null;
     }
 }

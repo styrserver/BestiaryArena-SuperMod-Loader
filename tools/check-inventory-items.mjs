@@ -19,26 +19,12 @@
  * Network and parsing failures exit 2, never "OK". Edit inventory-database.js by hand from the report.
  */
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadChunks } from './check-creature-combat.mjs';
+import { ROOT, loadChunks, objectEnd } from './lib.mjs';
 import { recordRun } from './tool-runs.mjs';
 
-const DB_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'database', 'inventory-database.js');
-
-/** Index just past the `}` closing the object literal that opens at `start`. */
-export function objectEnd(src, start) {
-  let depth = 0;
-  for (let i = start; i < src.length; i++) {
-    const c = src[i];
-    if (c === '{' || c === '(' || c === '[') depth++;
-    else if (c === '}' || c === ')' || c === ']') {
-      depth--;
-      if (depth === 0) return i + 1;
-    }
-  }
-  throw new Error('unterminated object literal');
-}
+const DB_PATH = join(ROOT, 'database', 'inventory-database.js');
 
 /** Item keys of the `{diceManipulator1:()=>jsx,...}` icon map. */
 export function extractItemKeys(chunks) {

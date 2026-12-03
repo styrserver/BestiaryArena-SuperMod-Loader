@@ -13,11 +13,9 @@
  *   node tools/compare-game-pt.mjs --all      # also list matches
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { ORIGIN, ROOT } from './lib.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = 'https://bestiaryarena.com';
 const showAll = process.argv.includes('--all');
 
 const unescapeJs = (s) => s
@@ -25,7 +23,7 @@ const unescapeJs = (s) => s
   .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
   .replace(/\\(["'\\])/g, '$1');
 
-const html = await (await fetch(`${BASE}/pt/game`)).text();
+const html = await (await fetch(`${ORIGIN}/pt/game`)).text();
 const chunkUrls = [...new Set([...html.matchAll(/\/_next\/static\/chunks\/[^"]+\.js/g)].map((m) => m[0]))];
 if (!chunkUrls.length) {
   console.error('FAILED: no chunks found on /pt/game');
@@ -35,7 +33,7 @@ if (!chunkUrls.length) {
 const pairRe = /[A-Za-z_$][\w$]*\("((?:[^"\\]|\\.)+)","((?:[^"\\]|\\.)+)"\)/g;
 const pairs = new Map();
 for (const url of chunkUrls) {
-  const src = await (await fetch(BASE + url)).text();
+  const src = await (await fetch(ORIGIN + url)).text();
   for (const m of src.matchAll(pairRe)) {
     const en = unescapeJs(m[1]);
     const pt = unescapeJs(m[2]);

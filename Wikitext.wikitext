@@ -83,7 +83,7 @@ The extension provides a modern, store-like popup interface for managing your mo
 
 === Loading Mods ===
 There are two ways to load mods:
-# '''Local Mods''': Place mod JavaScript files in the <code>mods/</code> directory and they will be available for loading.
+# '''Local Mods''': Mods bundled under <code>mods/</code>. A new file must also be registered (see "Adding a mod that ships inside the extension").
 # '''Gist Mods''': Enter a GitHub Gist hash ID in the mod loader interface to load a mod from GitHub.
 
 === Managing Mods ===
@@ -95,6 +95,7 @@ The extension requests only what it needs to run mods on Bestiary Arena. See [ht
 '''Required (install time):'''
 * <code>storage</code> / <code>unlimitedStorage</code> — settings, mod cache, and backups
 * <code>scripting</code> — inject mod code into the game
+* <code>alarms</code> — short retry timers, for example to reconnect to a game tab after the browser suspends the extension
 * <code>activeTab</code> — when you open the extension popup, access the current Bestiary Arena tab for toggles and messaging (not broad browsing-history access)
 * '''bestiaryarena.com''' — run mods and talk to open game tabs (automatic mod delivery uses <code>contentScriptReady</code>, not tab queries)
 * '''bestiary-arena-ranking.vercel.app''' — Cyclopedia Rankings API
@@ -118,24 +119,7 @@ When you add or rename an official, super, OT, or database script under <code>mo
 For a longer explanation with examples, see [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension Adding a New Built-in Mod to the Extension] in the Mod Development Guide.
 
 === Standardized UI Components ===
-The extension provides a set of UI components that match the game's style. These components ensure a consistent look and feel across all mods:
-* '''Modals''': Game-styled dialog windows
-* '''Scrollable Containers''': For content that exceeds the viewable area
-* '''Monster Portraits''': Display monsters with proper styling
-* '''Item Portraits''': Display items with proper styling
-* '''Room List Items''': Display rooms with proper styling
-* '''Navigation Breadcrumbs''': For hierarchical navigation
-
-Example of using UI components:
-<syntaxhighlight lang="javascript">
-// Create a monster portrait
-const monsterPortrait = api.ui.components.createMonsterPortrait({
-  monsterId: 21,  // Monster ID
-  level: 50,      // Monster level
-  tier: 4,        // Monster tier (1-5)
-  onClick: () => showMonsterDetails(21)
-});
-</syntaxhighlight>
+Game-styled modals, scroll containers, monster and item portraits, room list items and breadcrumbs are available through <code>api.ui.components</code>. See [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mod_api.md UI Components].
 
 === Access to Game State ===
 Mods have access to the game's state through <code>globalThis.state</code>, which provides information about:
@@ -147,7 +131,7 @@ Mods have access to the game's state through <code>globalThis.state</code>, whic
 * Game settings
 
 == Project Structure ==
-* <code>assets/</code> - Extension-bundled static assets (see <code>assets/README.md</code>). Do not confuse with game-site <code>/assets/</code> URLs on bestiaryarena.com.
+* <code>assets/</code> - Extension-bundled static assets (see "Extension assets" in [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/CONTRIBUTING.md#extension-assets CONTRIBUTING.md]). Do not confuse with game-site <code>/assets/</code> URLs on bestiaryarena.com.
 ** <code>icons/</code> - Extension toolbar icons and language flags
 ** <code>locales/</code> - Internationalization JSON
 ** <code>ot/</code> - Guilds / Depot / equipment / skill images for OT mods
@@ -157,6 +141,9 @@ Mods have access to the game's state through <code>globalThis.state</code>, whic
 ** <code>platform.js</code> - Desktop vs mobile loader detection (<code>window.BestiaryPlatform</code>); injected into page context before <code>client.js</code>
 ** <code>client.js</code> - Main client-side API and functionality
 ** <code>injector.js</code> - Main content script: injects <code>platform.js</code>, then page context scripts (client, mods, databases) at <code>document_start</code>; collects loader errors for the popup Error Log
+** <code>ba-logger.js</code> - Global console controller and Error Log capture; loaded first in every context
+** <code>ba-shared.js</code> - Shared page helpers (<code>window.BAAssets</code>, <code>BAWait</code>, <code>BAToast</code> and others)
+** <code>ba-combat.js</code> - Creature ability-constant parser and live overrides
 ** <code>mod-coordination.mjs</code> - Global mod coordination system for managing mod states, priorities, and resource control
 ** <code>local-mods.js</code> - Manages local mods
 ** <code>mod-registry.js</code> - Central lists of database, official, super, and OT mod filenames (loaded by the background, popup and game page)
@@ -164,46 +151,48 @@ Mods have access to the game's state through <code>globalThis.state</code>, whic
 ** <code>event-competition.js</code> - Config-driven community event leaderboard framework (<code>window.EventCompetition</code>) for Firebase-backed floor/rank competitions (used by Better Highscores for Tibia Ball League)
 ** <code>ba-sandbox-utils.mjs</code> - Sandbox utility functions
 * <code>docs/</code> - Mod developer guides, API references (game state, client, UI, raids, mod databases), the [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/release.md release procedure], the best-runs fetch tool, and [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/patch-notes.json <code>patch-notes.json</code>] (version metadata used by the extension popup patch notes UI)
-* <code>database/</code> - Static game data and lookup helpers exposed to mods as <code>window.*</code> globals (see "Mod Databases" in [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_state_api.md <code>docs/game_state_api.md</code>])
+* <code>database/</code> - Static game data and lookup helpers exposed to mods as <code>window.*</code> globals (see [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_internals.md <code>docs/game_internals.md</code>])
 ** <code>welcome.js</code> - Welcome screen data
 ** <code>inventory-database.js</code> - Inventory tooltip data
 ** <code>creature-database.js</code> - Creature reference data (lists, map boss stats, shiny/gazer helpers)
 ** <code>equipment-database.js</code> - Equipment reference data (slot grouping, boosted-map overrides shared with Cyclopedia)
 ** <code>maps-database.js</code> - Maps reference data
 ** <code>firebase-admins.js</code> - Firebase admin allowlist for privileged mod features
+** <code>tool-runs.js</code> - When each drift check last ran (written by <code>tools/</code>)
 * <code>mods/</code> - Local mod files, organized as follows:
 ** <code>Official_Mods/</code> - Core mods that provide essential gameplay enhancements and are included by default.
 ** <code>Super_Mods/</code> - Advanced mods with comprehensive features, included by default (see below for details).
 ** <code>OT_Mods/</code> - Community and social mods, included by default (see below for details).
 * <code>popup/</code> - Extension popup UI
+* <code>tools/</code> - Node scripts for checks, packaging and releases
 * <code>background.js</code> - Background script for the extension
 * <code>manifest.json</code> - Extension manifest (Chromium store / unpacked load)
 * <code>manifest_firefox.json</code> - Firefox manifest for sideloading via <code>about:debugging</code>
 * [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/privacy_policy.md <code>privacy_policy.md</code>] - Privacy policy text used for store listings and compliance
 
 == Documentation ==
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mod_development_guide.md Mod Development Guide] - Comprehensive guide for mod developers, including loader internals and the Error Log
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mobile.md Mobile] - Android Firefox and Orion iOS setup, WebKit/Orion platform constraints, loader resource-loading rules
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/ui_components.md UI Components and Management] - UI components plus the button and config-panel API
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/client_api.md Client API Documentation] - Complete reference for the game's Client API
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_state_api.md Game State API Documentation] - Game state, mod databases, utility functions (<code>serializeBoard</code>, <code>replay</code>, name/ID maps)
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/custom_board_setups.md Custom Board Setups] - Examples for board placement and game events
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/fast_simulation.md Fast Simulation] - Board Analyzer's headless simulation mode, how it is verified, and what to do after a game update
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/ability_scenes.md Ability Scenes] - Maintaining the Cyclopedia ability previews after a game update
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/scene_audit.md Ability Scene Audit] - Generated report from <code>tools/audit-scenes.mjs</code>
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/creature_combat_snapshot.md Creature Combat Snapshot] - Maintaining the Cyclopedia combat details data
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/raid_system_api.md Raid System API] - Raid state machine reference for automation mods
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/firebase_runs_api.md Firebase Best Runs API] - Fetch and decrypt Mod Settings best-runs uploads
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/fetch-best-runs.html Fetch Best Runs (HTML tool)] - Browser UI for fetching and decrypting uploaded runs
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/chat_documentation.md VIP List Chat] - Private and All Chat via Firebase
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/assets/quests/README.md Quest mod data] - Layout of the Quests mod's JSON assets
-* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/patch-notes.json Patch notes (JSON)] - Machine-readable changelog consumed by the in-loader patch notes feature
+'''Mod development'''
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mod_development_guide.md Mod Development Guide] - structure, lifecycle, best practices, integration gotchas, loader internals
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mod_api.md Mod API] - <code>context.api</code>, UI components, buttons and config panels
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_state.md Game State] - <code>globalThis.state</code>, board setup, utility functions, raids
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_internals.md Game Internals] - mod databases, combat rules, server endpoints
+'''Features'''
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/chat_documentation.md VIP List Chat] - private and All Chat via Firebase
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/firebase_runs_api.md Firebase Best Runs API] - fetch and decrypt best-runs uploads
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/fetch-best-runs.html Fetch Best Runs (HTML tool)] - browser UI for the above
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/mobile.md Mobile] - Android Firefox and Orion iOS
+'''Maintenance'''
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_updates.md After a game update] - ability scenes, creature combat snapshot, fast simulation
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/release.md Releasing] - release procedure and patch-note rules
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/patch-notes.json Patch notes] - changelog read by the popup
+'''Elsewhere'''
+* [https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/assets/quests/README.md Quest mod data]
 
 == Mods ==
 The extension comes with several powerful mods that demonstrate different features:
 
 === Super Mods ===
-These are advanced mods that provide comprehensive game enhancement features. All 28 Super Mods listed below are included by default in this loader:
+These are advanced mods that provide comprehensive game enhancement features. All 29 Super Mods listed below are included by default in this loader:
 
 ==== Autoscroller ====
 Automates summon scroll usage to collect specific creatures:
@@ -598,7 +587,6 @@ If you encounter any issues:
 * '''Autoseller session widget not updating?''' Ensure the mod is enabled and you have completed at least one battle for stats to appear.
 * '''Turbo Mode not working?''' Make sure you're in a game session and try refreshing the page.
 * '''Board Analyzer issues?''' Ensure you're in sandbox mode and have a valid board configuration.
-* '''Chrome still shows “Read your browsing history”?''' Reload or reinstall the extension once after updating to 4.1.6+ — that prompt came from the old <code>tabs</code> permission and should not appear on a clean install.
 * '''Gist import failed?''' Allow GitHub host access when the browser prompts (opening the popup or importing a Gist triggers the optional permission).
 
 == Credits ==

@@ -14,8 +14,8 @@
  * What it does, in order (any failure stops it before anything is pushed):
  *   1. on main, not behind origin/main
  *   2. optional version bump in manifest.json + manifest_firefox.json
- *   3. checks: tools/check-syntax.mjs (every shipped script), tools/check-patch-notes.mjs, (--full: check-all),
- *      store zips build (tools/package.mjs)
+ *   3. checks: tools/check-syntax.mjs (every shipped script), check-mod-lists, check-scene-data,
+ *      check-patch-notes, (--full: check-all), store zips build (tools/package.mjs)
  *   4. the version must differ from origin/main's, because a version change is what triggers the release
  *   5. commit everything pending as "Release X.Y.Z", push to main
  *   6. watch the GitHub Actions run (needs `gh`, logged in) and print the result per store
@@ -26,11 +26,11 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { ROOT } from './lib.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const wanted = args.find((a) => /^\d+\.\d+\.\d+$/.test(a));
@@ -54,6 +54,16 @@ const compare = (a, b) => {
   return 0;
 };
 
+/** Writes `version` into both manifests, keeping the rest of each file as it is. */
+function setVersion(version) {
+  for (const file of ['manifest.json', 'manifest_firefox.json']) {
+    const p = join(ROOT, file);
+    const text = readFileSync(p, 'utf8');
+    if (!/"version": "\d+\.\d+\.\d+"/.test(text)) fail(`no "version" line found in ${file}`);
+    writeFileSync(p, text.replace(/"version": "\d+\.\d+\.\d+"/, `"version": "${version}"`));
+  }
+}
+
 /** Bumps both manifests to the next patch and opens an empty top patch-notes entry. Local only. */
 function startNextVersion() {
   const current = readManifest('manifest.json').version;
@@ -64,10 +74,7 @@ function startNextVersion() {
   if (notes.includes(`"version": "${next}"`)) fail(`patch-notes.json already has ${next}`);
   const top = JSON.parse(notes).notes[0];
   if (!top.changes.length) fail(`${top.version} is already open with no changes yet: add to it instead of opening another version`);
-  for (const file of ['manifest.json', 'manifest_firefox.json']) {
-    const p = join(ROOT, file);
-    writeFileSync(p, readFileSync(p, 'utf8').replace(/"version": "\d+\.\d+\.\d+"/, `"version": "${next}"`));
-  }
+  setVersion(next);
   const open = /"notes": \[(\r?\n)/.exec(notes);
   if (!open) fail('could not find the "notes" array in patch-notes.json');
   const nl = open[1];
@@ -92,12 +99,7 @@ if (wanted) {
   if (compare(wanted, remoteVersion) <= 0) fail(`${wanted} is not newer than ${remoteVersion} on origin/main`);
   if (DRY) console.log(`(dry run) would bump ${version} -> ${wanted}`);
   else {
-    for (const file of ['manifest.json', 'manifest_firefox.json']) {
-      const p = join(ROOT, file);
-      const text = readFileSync(p, 'utf8');
-      if (!/"version": "\d+\.\d+\.\d+"/.test(text)) fail(`no "version" line found in ${file}`);
-      writeFileSync(p, text.replace(/"version": "\d+\.\d+\.\d+"/, `"version": "${wanted}"`));
-    }
+    setVersion(wanted);
     console.log(`bumped ${version} -> ${wanted}`);
   }
   version = wanted;
@@ -106,6 +108,9 @@ if (wanted) {
 // 3. checks
 step('Checks');
 if (!node('check-syntax.mjs')) fail('fix the syntax errors above: a broken shipped file breaks the extension for everyone');
+for (const check of ['check-mod-lists.mjs', 'check-scene-data.mjs']) {
+  if (!node(check)) fail(`fix the ${check} problems above`);
+}
 if (!DRY && wanted === undefined && compare(version, remoteVersion) === 0) fail(`version is still ${version} (same as origin/main): bump it, or run: node tools/release.mjs <new version>`);
 if (!node('check-patch-notes.mjs', '--release')) fail(`add the ${version} entry to docs/patch-notes.json first (it is player-facing copy, write it by hand)`);
 if (flag('--full') && !node('check-all.mjs')) fail('check-all found drift or a failure: fix it (see /check-game-update), then re-run');
@@ -142,7 +147,7 @@ step('GitHub Actions (Chrome + Firefox)');
 let runId = '';
 for (let i = 0; i < 12 && !runId; i++) {
   runId = run(gh, ['run', 'list', '--workflow', 'release.yml', '--commit', sha, '--json', 'databaseId', '-q', '.[0].databaseId'], { allowFail: true }).out;
-  if (!runId) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},5000)']);
+  if (!runId) await sleep(5000);
 }
 if (!runId) fail('the workflow did not start: check the Actions tab (a version change in manifest.json is what starts it)');
 const watched = run(gh, ['run', 'watch', runId, '--exit-status'], { allowFail: true, inherit: true }).ok;

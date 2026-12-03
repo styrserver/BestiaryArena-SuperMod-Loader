@@ -23,23 +23,7 @@ Chromium: https://chromewebstore.google.com/detail/bestiaryarena-supermod-lo/hlo
 
 ### Mobile Installation
 
-For full mobile steps, see [Mobile guide](docs/mobile.md#installation-android-firefox-and-orion-ios).
-
-#### Android (Firefox)
-1. Install Firefox for Android and open:
-   - https://addons.mozilla.org/en-US/firefox/addon/bestiaryarena-supermod-loader/
-2. Tap **Add to Firefox** and approve permissions.
-3. Open [Bestiary Arena](https://bestiaryarena.com/) and refresh once.
-4. Verify the extension is enabled in Firefox.
-
-#### iOS (Orion Browser)
-1. Install Orion Browser from the App Store.
-2. In Orion, open **Settings -> Extensions** and enable Firefox extension support.
-3. Open:
-   - https://addons.mozilla.org/en-US/firefox/addon/bestiaryarena-supermod-loader/
-4. Tap **Add to Firefox** in Orion and approve installation.
-5. Open [Bestiary Arena](https://bestiaryarena.com/) and refresh once.
-6. If mods fail to load, use popup **Debug -> Error Log**.
+Android (Firefox) and iOS (Orion): see the [Mobile guide](docs/mobile.md#installation-android-firefox-and-orion-ios).
 
 ## Alternative Installation
 
@@ -93,7 +77,7 @@ The extension provides a modern, store-like popup interface for managing your mo
 
 There are two ways to load mods:
 
-1. **Local Mods**: Place mod JavaScript files in the `mods/` directory and they will be available for loading.
+1. **Local Mods**: Mods bundled under `mods/`. A new file must also be registered (see [Adding a mod that ships inside the extension](CONTRIBUTING.md#adding-a-mod-that-ships-inside-the-extension)).
 2. **Gist Mods**: Enter a GitHub Gist hash ID in the mod loader interface to load a mod from GitHub.
 
 ### Managing Mods
@@ -107,6 +91,7 @@ The extension requests only what it needs to run mods on Bestiary Arena. See [`p
 **Required (install time):**
 - `storage` / `unlimitedStorage` — settings, mod cache, and backups
 - `scripting` — inject mod code into the game
+- `alarms` — short retry timers, for example to reconnect to a game tab after the browser suspends the extension
 - `activeTab` — when you open the extension popup, access the current Bestiary Arena tab for toggles and messaging (not broad browsing-history access)
 - **bestiaryarena.com** — run mods and talk to open game tabs (automatic mod delivery uses `contentScriptReady`, not tab queries)
 - **bestiary-arena-ranking.vercel.app** — Cyclopedia Rankings API
@@ -122,38 +107,11 @@ The extension does **not** request the `tabs` permission (Chrome’s “Read bro
 
 Mods can be written in JavaScript and have access to the game's state and a powerful API for interacting with the game. See the [Mod Development Guide](docs/mod_development_guide.md) for detailed information on creating mods.
 
-### Adding a mod that ships inside the extension
-
-For a longer explanation with examples, see [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
-
-When you add or rename an official, super, OT, or database script under `mods/` or `database/`:
-
-1. Update [`content/mod-registry.js`](content/mod-registry.js): add the filename to `DATABASE_MODS`, `OFFICIAL_MODS`, `SUPER_MODS`, or `OT_MODS`. This is the only copy of the lists.
-2. Unless the mod is hidden, add its one-line description under `popup.modDescriptions` in both `assets/locales/en-US.json` and `pt-BR.json`. `node tools/check-mod-lists.mjs` checks files and descriptions.
-3. For database scripts, add the path to [`manifest_firefox.json`](manifest_firefox.json) `web_accessible_resources` if the file must load in page context.
+To bundle a mod with the extension, see [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-mod-that-ships-inside-the-extension).
 
 ### Standardized UI Components
 
-The extension provides a set of UI components that match the game's style. These components ensure a consistent look and feel across all mods:
-
-- **Modals**: Game-styled dialog windows
-- **Scrollable Containers**: For content that exceeds the viewable area
-- **Monster Portraits**: Display monsters with proper styling
-- **Item Portraits**: Display items with proper styling
-- **Room List Items**: Display rooms with proper styling
-- **Navigation Breadcrumbs**: For hierarchical navigation
-
-Example of using UI components:
-
-```javascript
-// Create a monster portrait
-const monsterPortrait = api.ui.components.createMonsterPortrait({
-  monsterId: 21,  // Monster ID
-  level: 50,      // Monster level
-  tier: 4,        // Monster tier (1-5)
-  onClick: () => showMonsterDetails(21)
-});
-```
+Game-styled modals, scroll containers, monster and item portraits, room list items and breadcrumbs are available through `api.ui.components`. See [UI Components](docs/mod_api.md#ui-components-and-management).
 
 ### Access to Game State
 
@@ -166,60 +124,29 @@ Mods have access to the game's state through `globalThis.state`, which provides 
 - Room information
 - Game settings
 
-## Project Structure
-
-- `assets/` - Extension-bundled static assets (see `assets/README.md`). Do not confuse with game-site `/assets/` URLs on bestiaryarena.com.
-  - `icons/` - Extension toolbar icons and language flags
-  - `locales/` - Internationalization JSON
-  - `ot/` - Guilds / Depot / equipment / skill images for OT mods
-  - `quests/` - Quest mod JSON data and item/NPC images
-- `content/` - Content scripts that are injected into the game page
-  - `extension-url.js` - Encodes extension resource URLs and maps logical mod paths to on-disk paths (Orion iOS / WebKit); injected into page context first
-  - `platform.js` - Desktop vs mobile loader detection (`window.BestiaryPlatform`); injected into page context before `client.js`
-  - `client.js` - Main client-side API and functionality
-  - `injector.js` - Main content script: injects `platform.js`, then page context scripts (client, mods, databases) at `document_start`; collects loader errors for the popup Error Log
-  - `mod-coordination.mjs` - Global mod coordination system for managing mod states, priorities, and resource control
-  - `local-mods.js` - Manages local mods
-  - `mod-registry.js` - Central lists of database, official, super, and OT mod filenames (loaded by the background, popup and game page)
-  - `custom-battles.js` - Custom battle runtime (`CustomBattle`) for configurable fights (used by mods such as Challenges)
-  - `event-competition.js` - Config-driven community event leaderboard framework (`window.EventCompetition`) for Firebase-backed floor/rank competitions (used by Better Highscores for Tibia Ball League)
-  - `ba-sandbox-utils.mjs` - Sandbox utility functions
-- `docs/` - Mod developer guides, API references (game state, client, UI, raids, mod databases), the [release procedure](docs/release.md), the best-runs fetch tool, and [`patch-notes.json`](docs/patch-notes.json) (version metadata used by the extension popup patch notes UI)
-- `database/` - Static game data and lookup helpers exposed to mods as `window.*` globals (see "Mod Databases" in [`docs/game_state_api.md`](docs/game_state_api.md))
-  - `welcome.js` - Welcome screen data
-  - `inventory-database.js` - Inventory tooltip data
-  - `creature-database.js` - Creature reference data (lists, map boss stats, shiny/gazer helpers)
-  - `equipment-database.js` - Equipment reference data (slot grouping, boosted-map overrides shared with Cyclopedia)
-  - `maps-database.js` - Maps reference data
-  - `firebase-admins.js` - Firebase admin allowlist for privileged mod features
-- `mods/` - Local mod files, organized as follows:
-  - `Official_Mods/` - Core mods that provide essential gameplay enhancements and are included by default.
-  - `Super_Mods/` - Advanced mods with comprehensive features, included by default (see below for details).
-  - `OT_Mods/` - Community and social mods, included by default (see below for details).
-- `popup/` - Extension popup UI
-- `background.js` - Background script for the extension
-- `manifest.json` - Extension manifest (Chromium store / unpacked load)
-- `manifest_firefox.json` - Firefox manifest for sideloading via `about:debugging`
-- [`privacy_policy.md`](privacy_policy.md) - Privacy policy text used for store listings and compliance
-
 ## Documentation
 
-- [Mod Development Guide](docs/mod_development_guide.md) - Comprehensive guide for mod developers, including loader internals and the Error Log
-- [Mobile](docs/mobile.md) - Android Firefox and Orion iOS setup, WebKit/Orion platform constraints, loader resource-loading rules
-- [UI Components and Management](docs/ui_components.md) - UI components plus the button and config-panel API
-- [Client API Documentation](docs/client_api.md) - Complete reference for the game's Client API
-- [Game State API Documentation](docs/game_state_api.md) - Game state, mod databases, utility functions (`serializeBoard`, `replay`, name/ID maps)
-- [Custom Board Setups](docs/custom_board_setups.md) - Examples for board placement and game events
-- [Fast Simulation](docs/fast_simulation.md) - Board Analyzer's headless simulation mode, how it is verified, and what to do after a game update
-- [Ability Scenes](docs/ability_scenes.md) - Maintaining the Cyclopedia ability previews after a game update
-- [Ability Scene Audit](docs/scene_audit.md) - Generated report from `tools/audit-scenes.mjs`
-- [Creature Combat Snapshot](docs/creature_combat_snapshot.md) - Maintaining the Cyclopedia combat details data
-- [Raid System API](docs/raid_system_api.md) - Raid state machine reference for automation mods
-- [Firebase Best Runs API](docs/firebase_runs_api.md) - Fetch and decrypt Mod Settings best-runs uploads
-- [Fetch Best Runs (HTML tool)](docs/fetch-best-runs.html) - Browser UI for fetching and decrypting uploaded runs
-- [VIP List Chat](docs/chat_documentation.md) - Private and All Chat via Firebase
-- [Quest mod data](assets/quests/README.md) - Layout of the Quests mod's JSON assets
-- [Patch notes (JSON)](docs/patch-notes.json) - Machine-readable changelog consumed by the in-loader patch notes feature
+**Mod development**
+
+- [Mod Development Guide](docs/mod_development_guide.md) - structure, lifecycle, best practices, integration gotchas, loader internals
+- [Mod API](docs/mod_api.md) - `context.api`, UI components, buttons and config panels
+- [Game State](docs/game_state.md) - `globalThis.state`, board setup, utility functions, raids
+- [Game Internals](docs/game_internals.md) - mod databases, combat rules, server endpoints
+
+**Features**
+
+- [VIP List Chat](docs/chat_documentation.md) - private and All Chat via Firebase
+- [Firebase Best Runs API](docs/firebase_runs_api.md) - fetch and decrypt best-runs uploads
+- [Fetch Best Runs (HTML tool)](docs/fetch-best-runs.html) - browser UI for the above
+- [Mobile](docs/mobile.md) - Android Firefox and Orion iOS
+
+**Maintenance**
+
+- [After a game update](docs/game_updates.md) - ability scenes, creature combat snapshot, fast simulation
+- [Releasing](docs/release.md) - release procedure and patch-note rules
+- [Patch notes](docs/patch-notes.json) - changelog read by the popup
+
+**Elsewhere:** [Quest mod data](assets/quests/README.md), [project layout](CONTRIBUTING.md#project-structure), [privacy policy](privacy_policy.md).
 
 ## Mods
 
@@ -227,7 +154,7 @@ The extension comes with several powerful mods that demonstrate different featur
 
 ### Super Mods
 
-These are advanced mods that provide comprehensive game enhancement features. All 28 Super Mods listed below are included by default in this loader:
+These are advanced mods that provide comprehensive game enhancement features. All 29 Super Mods listed below are included by default in this loader:
 
 #### Autoscroller
 Automates summon scroll usage to collect specific creatures:
@@ -628,7 +555,6 @@ If you encounter any issues:
 - **Autoseller session widget not updating?** Ensure the mod is enabled and you have completed at least one battle for stats to appear.
 - **Turbo Mode not working?** Make sure you're in a game session and try refreshing the page.
 - **Board Analyzer issues?** Ensure you're in sandbox mode and have a valid board configuration.
-- **Chrome still shows “Read your browsing history”?** Reload or reinstall the extension once after updating to 4.1.6+ — that prompt came from the old `tabs` permission and should not appear on a clean install.
 - **Gist import failed?** Allow GitHub host access when the browser prompts (opening the popup or importing a Gist triggers the optional permission).
 
 ## Credits

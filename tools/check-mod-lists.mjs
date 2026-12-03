@@ -3,7 +3,8 @@
  * Checks content/mod-registry.js (the only copy of the bundled mod lists): every listed mod has a file on disk
  * (logical `Official Mods/Board Analyzer.js` -> `mods/Official_Mods/Board_Analyzer.js`; database mods live in
  * `database/`), defaults and hidden entries are known mods, and every visible mod has a popup description in
- * both locales. Local only, no network.
+ * both locales. Also guards toasts: every mod uses the shared stack in content/ba-shared.js
+ * (window.BAToast.show), with a translated mod name. Local only, no network.
  *
  * Usage:
  *   node tools/check-mod-lists.mjs
@@ -11,11 +12,8 @@
  * Exit code: 0 ok, 1 problems.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { listScripts } from './lib.mjs';
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+import { join } from 'node:path';
+import { ROOT, listScripts } from './lib.mjs';
 
 await import('../content/mod-registry.js');
 const registry = globalThis.BestiaryModRegistry;
@@ -105,6 +103,33 @@ const API_ONLY_ACTIONS = new Set(['registerScript', 'toggleScript', 'removeScrip
   });
 }
 
+// toasts go through the shared stack (content/ba-shared.js): no own container, no literal mod name,
+// every mods.<ns>.modName key a file references exists in both locales, and both manifests ship ba-shared.js
+{
+  const locales = ['en-US', 'pt-BR'].map((loc) => [loc, JSON.parse(readFileSync(join(ROOT, `assets/locales/${loc}.json`), 'utf8'))]);
+  for (const file of ['content', 'database', 'mods'].flatMap((d) => listScripts(d))) {
+    if (file === 'content/ba-shared.js') continue;
+    const src = readFileSync(join(ROOT, file), 'utf8');
+    if (/toast-container['"`]/.test(src)) problems.push(`${file}: defines its own toast container - use window.BAToast.show({ mod, message })`);
+    for (let i = src.indexOf('BAToast'); i !== -1; i = src.indexOf('BAToast', i + 7)) {
+      if (/^BAToast\??\.show\(\{[^}]{0,200}?\bmod:\s*['"`]/.test(src.slice(i, i + 260))) {
+        problems.push(`${file}: BAToast.show with a literal mod name - use t('mods.<ns>.modName')`);
+        break;
+      }
+    }
+    for (const [, ns] of src.matchAll(/mods\.(\w+)\.modName/g)) {
+      for (const [loc, data] of locales) {
+        if (typeof data.mods?.[ns]?.modName !== 'string') problems.push(`${file}: mods.${ns}.modName missing in ${loc}`);
+      }
+    }
+  }
+  for (const manifest of ['manifest.json', 'manifest_firefox.json']) {
+    if (!readFileSync(join(ROOT, manifest), 'utf8').includes('"content/ba-shared.js"')) {
+      problems.push(`${manifest}: content/ba-shared.js missing from web_accessible_resources`);
+    }
+  }
+}
+
 // every listed mod needs a file
 const FOLDERS = { official: 'Official_Mods', super: 'Super_Mods', ot: 'OT_Mods' };
 const onDisk = (name) => name.replaceAll(' ', '_');
@@ -130,7 +155,7 @@ for (const entry of registry.HIDDEN_MODS) {
 
 if (problems.length) {
   console.log(problems.join('\n'));
-  console.log(`FAIL: ${problems.length} mod list problem(s). Fix the file named above.`);
+  console.log(`FAIL: ${problems.length} mod list or toast problem(s). Fix the file named above.`);
   process.exit(1);
 }
-console.log(`OK: ${registry.getAllMods().length} listed mods have files, known defaults and popup descriptions.`);
+console.log(`OK: ${registry.getAllMods().length} listed mods have files, known defaults and popup descriptions; toasts use content/ba-shared.js.`);

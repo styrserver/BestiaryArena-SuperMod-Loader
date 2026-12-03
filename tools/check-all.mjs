@@ -22,6 +22,8 @@ const FIXES = {
   'check-ability-scenes.mjs': 'node tools/check-ability-scenes.mjs --update (ABILITY_SCENE_DATA in creature-database.js)',
   'check-scene-data.mjs': 'fix the scene rows named in the output (database/creature-database.js); offline, no game needed',
   'check-inventory-items.mjs': 'edit database/inventory-database.js by hand (see /check-game-update)',
+  'check-syntax.mjs': 'fix the file and line named in the output',
+  'check-mod-lists.mjs': 'fix the file named in the output',
   'check-better-codex.mjs': 'find the new name in the game chunk, update Better_Codex.js and this tool, test in game',
   'check-database-names.mjs': 'fix the STALE/RENAMED list entries in database/',
   'check-room-scripts.mjs': 'review ROOM_SCRIPT_NOTES, then node tools/check-room-scripts.mjs --update',
@@ -33,7 +35,7 @@ const FIXES = {
 const TOOLS = readdirSync(DIR)
   .filter((f) => /^check-.+\.mjs$/.test(f) && f !== 'check-all.mjs')
   .sort()
-  .map((file) => ({ file, fix: FIXES[file] ?? 'read the tool output; see its --help / --update' }));
+  .map((file) => ({ file, fix: FIXES[file] ?? 'read the tool output and the header of the tool' }));
 const VERDICT = { 0: 'OK', 1: 'DRIFT', 2: 'FAILED' };
 
 const results = TOOLS.map((tool) => {

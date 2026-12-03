@@ -155,9 +155,7 @@
     let lastProcessedServerResultsSeed = null;
     
     // Event handler references for cleanup
-    let emitNewGameHandler1 = null;
-    let emitEndGameHandler1 = null;
-    let emitNewGameHandler2 = null; // Separate handler for setupGameEndListener
+    let boardEventSubs = []; // state.board.on() subscriptions, released on cleanup
     
     // Global references for cleanup
     let originalFetch = null;
@@ -9260,7 +9258,7 @@
             });
             
             // Listen for game start/end events for additional widget updates
-            emitNewGameHandler1 = () => {
+            boardEventSubs.push(globalThis.state.board.on('emitNewGame', () => {
                 scheduleLootTableMirrorRefresh();
                 if (shouldShowAutosellerWidget()) {
                     const timeoutId = setTimeout(() => {
@@ -9269,10 +9267,9 @@
                     }, 100);
                     timeoutIds.push(timeoutId);
                 }
-            };
-            globalThis.state.board.on('emitNewGame', emitNewGameHandler1);
+            }));
             
-            emitEndGameHandler1 = () => {
+            boardEventSubs.push(globalThis.state.board.on('emitEndGame', () => {
                 const seed = globalThis.state?.board?.getSnapshot?.()?.context?.serverResults?.seed
                     ?? latestServerResults?.seed
                     ?? null;
@@ -9284,8 +9281,7 @@
                     }, 100);
                     timeoutIds.push(timeoutId);
                 }
-            };
-            globalThis.state.board.on('emitEndGame', emitEndGameHandler1);
+            }));
         } else {
             console.warn(`[${modName}][WARN] Game state API not available for widget management`);
         }
@@ -11416,7 +11412,7 @@
         // Set up front: in Power saving no `newGame` may ever fire, so the watcher needs it now.
         handleGameEndFired = onGameEndDetected;
         if (globalThis.state?.board?.on) {
-            emitNewGameHandler2 = (game) => {
+            boardEventSubs.push(globalThis.state.board.on('newGame', (game) => {
                 if (window.ModCoordination?.isModActive('Board Analyzer')) {
                     logAutosellerDebugThrottled('GameEnd', 'newGame: NOT subscribing to onGameEnd — Board Analyzer is active', 'ba-active', 5000);
                     return;
@@ -11443,8 +11439,7 @@
                 // the game has no sandbox world, so `newGame` / `world.onGameEnd` never fire.
                 game.world.onGameEnd.once(onGameEndDetected);
                 gameEndSubscription = game.world.onGameEnd;
-            };
-            globalThis.state.board.on('newGame', emitNewGameHandler2);
+            }));
             setupPowerSavingGameEndWatcher();
 
         } else {
@@ -12371,32 +12366,14 @@
                     checkboxListeners = [];
                     
                     // 5. Remove game state event listeners and filters
-                    if (globalThis.state?.board?.off) {
-                        try {
-                            if (emitNewGameHandler1) {
-                                globalThis.state.board.off('newGame', emitNewGameHandler1);
-                                emitNewGameHandler1 = null;
-                            }
-                            if (emitNewGameHandler2) {
-                                globalThis.state.board.off('newGame', emitNewGameHandler2);
-                                emitNewGameHandler2 = null;
-                            }
-                            if (powerSavingGameEndSub) {
-                                try {
-                                    typeof powerSavingGameEndSub === 'function'
-                                        ? powerSavingGameEndSub()
-                                        : powerSavingGameEndSub.unsubscribe?.();
-                                } catch (_) { /* ignore */ }
-                                powerSavingGameEndSub = null;
-                            }
-                            handleGameEndFired = null;
-                            if (emitEndGameHandler1) {
-                                globalThis.state.board.off('emitEndGame', emitEndGameHandler1);
-                                emitEndGameHandler1 = null;
-                            }
-                        } catch (error) {
-                            console.warn('[Autoseller] Error removing game state event listeners:', error);
-                        }
+                    try {
+                        boardEventSubs.forEach((sub) => globalThis.BestiaryModAPI.util.unsubscribe(sub));
+                        boardEventSubs = [];
+                        globalThis.BestiaryModAPI.util.unsubscribe(powerSavingGameEndSub);
+                        powerSavingGameEndSub = null;
+                        handleGameEndFired = null;
+                    } catch (error) {
+                        console.warn('[Autoseller] Error removing game state event listeners:', error);
                     }
                     
                     // Remove plant monster filter
@@ -12469,9 +12446,6 @@
                         autoBadgeVisualViewportHandler,
                         lootTableMirrorObserver,
                         lootTableMirrorRafId,
-                        emitNewGameHandler1,
-                        emitNewGameHandler2,
-                        emitEndGameHandler1,
                         menuColorObserver,
                         gameEndSubscription,
                         pendingGameEndInventorySubscription

@@ -2,7 +2,8 @@
  * ba-shared.js — Bestiary Arena SuperMod Loader
  *
  * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BAToast,
- * window.BAQuantityInput and window.BAAutomation, in that order (the later ones use BAAssets at load). Injected first by injector.js.
+ * window.BAQuantityInput, window.BAAutomation and window.BASetupBar, in that order (the later ones use BAAssets at load).
+ * Injected first by injector.js.
  */
 
 /**
@@ -724,4 +725,39 @@
     isDocumentHidden,
     isElementVisible
   };
+})();
+
+/**
+ * `window.BASetupBar.setVisible(show)`: shows or hides the game's stored-setups bar (Mod Settings, "show setup labels").
+ * Applied here at load from the saved setting, so the bar does not flash before the mods have run. A stylesheet rule
+ * also covers bars React renders later.
+ */
+(function () {
+  if (window.BASetupBar) return;
+
+  var STYLE_ID = 'ba-hide-setup-bar';
+
+  function setVisible(show) {
+    var style = document.getElementById(STYLE_ID);
+    if (show) {
+      if (style) style.remove();
+      return;
+    }
+    if (style) return;
+    style = document.createElement('style');
+    style.id = STYLE_ID;
+    // Exact class attribute: other game rows carry these four classes plus more.
+    style.textContent = 'div[class="mb-2 flex items-center gap-2"] { display: none !important; }';
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  window.BASetupBar = { setVisible: setVisible };
+
+  var saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem('better-ui-config'));
+  } catch (error) {
+    console.warn('[BASetupBar] Could not read the saved setting:', error);
+  }
+  setVisible(!!(saved && saved.showSetupLabels)); // Mod Settings hides the bar by default
 })();

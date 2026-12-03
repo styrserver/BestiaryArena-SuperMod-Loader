@@ -31,6 +31,7 @@ you are building.
 1. **`tools/release.mjs`** (your PC), stops at the first failure and pushes nothing:
    - on `main`, not behind `origin/main`
    - [`tools/check-syntax.mjs`](../tools/check-syntax.mjs): `node --check` on every shipped script (a syntax error would break the extension in the store), plus an undefined-name check when ESLint is installed
+   - [`tools/check-mod-lists.mjs`](../tools/check-mod-lists.mjs) and [`tools/check-scene-data.mjs`](../tools/check-scene-data.mjs): offline mod list, toast and ability-scene checks
    - [`tools/check-patch-notes.mjs`](../tools/check-patch-notes.mjs): both manifests and the newest patch note agree
    - optional `--full`: [`tools/check-all.mjs`](../tools/check-all.mjs) (creature combat, inventory, names, room scripts, outfits, fast simulation)
      The live-game checks share one download cache (`tools/lib.mjs`, 2 min in the OS temp folder; `BA_TOOLS_NO_CACHE=1` forces fresh fetches).
@@ -74,8 +75,8 @@ check only proves an entry exists, not that it is complete.
 
 | Where | When | What |
 |---|---|---|
-| `tools/release.mjs` | your release | git state, `check-syntax`, `check-patch-notes --release`, zip build, optional `--full` |
-| `.github/workflows/pr-check.yml` | every pull request into `main` | `check-syntax` (with undefined names), `check-mod-lists`, `check-scene-data`, `check-toasts`, `check-patch-notes`, and **fails if the PR changes `version`** in either manifest |
+| `tools/release.mjs` | your release | git state, `check-syntax`, `check-mod-lists`, `check-scene-data`, `check-patch-notes --release`, zip build, optional `--full` |
+| `.github/workflows/pr-check.yml` | every pull request into `main` | `check-syntax` (with undefined names), `check-mod-lists`, `check-scene-data`, `check-patch-notes`, and **fails if the PR changes `version`** in either manifest |
 | `.github/workflows/release.yml` | a push to `main` that changes `manifest.json`'s version | rebuilds the zips (runs `check-patch-notes`), then uploads to both stores |
 
 `check-patch-notes.mjs` also prints a NOTE (never a failure) when mods under `mods/` changed since `origin/main`

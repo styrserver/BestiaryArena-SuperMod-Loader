@@ -1200,7 +1200,6 @@ const observers = {
   stamina: null,
   tab: null,
   creature: null,
-  setupLabels: null,
   scrollLock: null,
   compactNavBar: null,
   autoplaySessionCheckboxes: null,
@@ -11547,11 +11546,11 @@ ${huntAnalyzerVisibilitySectionsHtml()}
       if (setupLabelsCheckbox) {
         createSettingsCheckboxHandler('showSetupLabels',
           () => {
-            applySetupLabelsVisibility(true);
+            window.BASetupBar.setVisible(true);
             console.log('[Mod Settings] Setup labels shown');
           },
           () => {
-            applySetupLabelsVisibility(false);
+            window.BASetupBar.setVisible(false);
             console.log('[Mod Settings] Setup labels hidden');
           }
         )(setupLabelsCheckbox);
@@ -15802,15 +15801,15 @@ function startEasterEggWatcher() {
 
 function stopEasterEggWatcher() {
   if (easterEggNewGameUnsub) {
-    try { easterEggNewGameUnsub(); } catch (_) { /* ignore */ }
+    try { unsubscribePowerSavingHandle(easterEggNewGameUnsub); } catch (_) { /* ignore */ }
     easterEggNewGameUnsub = null;
   }
   if (easterEggEmitNewGameUnsub) {
-    try { easterEggEmitNewGameUnsub(); } catch (_) { /* ignore */ }
+    try { unsubscribePowerSavingHandle(easterEggEmitNewGameUnsub); } catch (_) { /* ignore */ }
     easterEggEmitNewGameUnsub = null;
   }
   if (easterEggEndGameUnsub) {
-    try { easterEggEndGameUnsub(); } catch (_) { /* ignore */ }
+    try { unsubscribePowerSavingHandle(easterEggEndGameUnsub); } catch (_) { /* ignore */ }
     easterEggEndGameUnsub = null;
   }
   easterEggDemonObserver = disconnectObserver(easterEggDemonObserver, 'Easter Egg demon');
@@ -15968,42 +15967,6 @@ function removeShinyEnemies() {
   } catch (error) {
     console.error('[Mod Settings] Error removing shiny enemies:', error);
   }
-}
-
-// =======================
-// 10. Setup Labels Visibility Functions
-// =======================
-
-// Apply setup labels visibility
-function applySetupLabelsVisibility(show) {
-  const setupContainer = document.querySelector('.mb-2.flex.items-center.gap-2');
-  if (setupContainer) {
-    setupContainer.style.display = show ? '' : 'none';
-  }
-}
-
-// Start observer for setup labels container
-function startSetupLabelsObserver() {
-  
-  const observer = new MutationObserver(() => {
-    // Reapply visibility whenever DOM changes
-    const setupContainer = document.querySelector('.mb-2.flex.items-center.gap-2');
-    if (setupContainer) {
-      const shouldBeVisible = config.showSetupLabels;
-      const currentlyVisible = setupContainer.style.display !== 'none';
-      
-      if (shouldBeVisible !== currentlyVisible) {
-        applySetupLabelsVisibility(shouldBeVisible);
-      }
-    }
-  });
-  
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true
-  });
-  
-  return observer;
 }
 
 // =======================
@@ -16702,7 +16665,7 @@ function syncPowerSavingTrackedRoom(ctx) {
 /**
  * True only while a fight is actually running (not between fights, not paused).
  * Between-fight / pause gaps use OFF debounce instead of faking "still active".
- * @see docs/game_state_api.md board context (gameStarted, mode)
+ * @see docs/game_state.md board context (gameStarted, mode)
  */
 function isPowerSavingActiveSession() {
   try {
@@ -19866,12 +19829,9 @@ function startBattleBoardObserver(options = {}) {
   
   // Store all unsubscribe functions
   boardStateUnsubscribe = () => {
-    if (typeof newGameUnsubscribe === 'function') newGameUnsubscribe();
-    if (typeof endGameUnsubscribe === 'function') endGameUnsubscribe();
-    if (typeof autoSetupUnsubscribe === 'function') autoSetupUnsubscribe();
-    // boardConfigUnsubscribe comes from state.board.subscribe(), which returns an
-    // {unsubscribe} object, not a bare function (unlike the .on() handlers above) —
-    // needs the dual-shape unsubscriber or this never actually tears down.
+    unsubscribePowerSavingHandle(newGameUnsubscribe);
+    unsubscribePowerSavingHandle(endGameUnsubscribe);
+    unsubscribePowerSavingHandle(autoSetupUnsubscribe);
     unsubscribePowerSavingHandle(boardConfigUnsubscribe);
   };
 }
@@ -20000,7 +19960,7 @@ function startAutoplayRefreshMonitor(options = {}) {
     
     // Listen for new game events to start monitoring autoplay session
     if (globalThis.state.board) {
-      // Listen for newGame event as documented in game_state_api.md
+      // Listen for newGame event as documented in game_state.md
       subscriptions.autoplayRefreshGame = globalThis.state.board.on('newGame', (event) => {
         if (isBlockedByAnalysisMods()) return;
 
@@ -20355,16 +20315,16 @@ function removeTitleTooltips() {
 function stopAutoplayRefreshMonitor(options = {}) {
   const quiet = options.quiet === true;
   try {
-    if (subscriptions.autoplayRefreshGame && typeof subscriptions.autoplayRefreshGame === 'function') {
-      subscriptions.autoplayRefreshGame();
+    if (subscriptions.autoplayRefreshGame) {
+      unsubscribePowerSavingHandle(subscriptions.autoplayRefreshGame);
       subscriptions.autoplayRefreshGame = null;
       if (!quiet) {
         console.log('[Mod Settings] Autoplay refresh game subscription stopped');
       }
     }
     
-    if (subscriptions.autoplayRefreshSetPlayMode && typeof subscriptions.autoplayRefreshSetPlayMode === 'function') {
-      subscriptions.autoplayRefreshSetPlayMode();
+    if (subscriptions.autoplayRefreshSetPlayMode) {
+      unsubscribePowerSavingHandle(subscriptions.autoplayRefreshSetPlayMode);
       subscriptions.autoplayRefreshSetPlayMode = null;
       if (!quiet) {
         console.log('[Mod Settings] Autoplay refresh setPlayMode subscription stopped');
@@ -21512,11 +21472,7 @@ function initBetterUI() {
     startMonsterBestiarySearchCosmeticsListener();
     initScrollLockObserver();
     
-    // Apply initial setup labels visibility and start observer
-    scheduleTimeout(() => {
-      applySetupLabelsVisibility(config.showSetupLabels);
-      observers.setupLabels = startSetupLabelsObserver();
-    }, 1000); // Delay to ensure DOM is ready
+    window.BASetupBar.setVisible(config.showSetupLabels);
 
     if (config.showPerfOverlay) startPerfOverlay();
 
@@ -21678,7 +21634,6 @@ function cleanupBetterUI() {
     observers.stamina = disconnectObserver(observers.stamina, 'Stamina');
     observers.tab =disconnectObserver(observers.tab, 'Tab');
     observers.creature = disconnectObserver(observers.creature, 'Creature container');
-    observers.setupLabels = disconnectObserver(observers.setupLabels, 'Setup labels');
     observers.scrollLock = disconnectObserver(observers.scrollLock, 'Scroll lock');
     observers.compactNavBar = disconnectObserver(observers.compactNavBar, 'Compact nav bar');
     observers.autoplaySessionCheckboxes = disconnectObserver(

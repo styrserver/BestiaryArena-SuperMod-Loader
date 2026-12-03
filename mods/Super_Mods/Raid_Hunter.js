@@ -1427,14 +1427,14 @@ function resetState(resetType = 'full') {
             }
             
             // Clear board state subscription
-            if (boardStateUnsubscribe && typeof boardStateUnsubscribe === 'function') {
-                boardStateUnsubscribe();
+            if (boardStateUnsubscribe) {
+                globalThis.BestiaryModAPI.util.unsubscribe(boardStateUnsubscribe);
                 boardStateUnsubscribe = null;
             }
             
             // Unsubscribe from raid state subscriptions
-            if (raidUnsubscribe && typeof raidUnsubscribe === 'function') {
-                raidUnsubscribe();
+            if (raidUnsubscribe) {
+                globalThis.BestiaryModAPI.util.unsubscribe(raidUnsubscribe);
                 raidUnsubscribe = null;
             }
             
@@ -2055,8 +2055,8 @@ function cleanupAll() {
         }
         
         // Unsubscribe from state subscriptions
-        if (raidUnsubscribe && typeof raidUnsubscribe === 'function') {
-            raidUnsubscribe();
+        if (raidUnsubscribe) {
+            globalThis.BestiaryModAPI.util.unsubscribe(raidUnsubscribe);
             raidUnsubscribe = null;
         }
         
@@ -4569,8 +4569,8 @@ function setupBoardAnalyzerCoordination() {
 
 // Sets up raid monitoring.
 function setupRaidMonitoring() {
-    if (raidUnsubscribe && typeof raidUnsubscribe === 'function') {
-        raidUnsubscribe();
+    if (raidUnsubscribe) {
+        globalThis.BestiaryModAPI.util.unsubscribe(raidUnsubscribe);
         raidUnsubscribe = null;
     }
 
@@ -6939,8 +6939,8 @@ function restoreQuestButtonAppearance() {
 // Function to start monitoring autoplay state changes
 function startAutoplayStateMonitoring() {
     // Clear any existing subscription
-    if (boardStateUnsubscribe && typeof boardStateUnsubscribe === 'function') {
-        boardStateUnsubscribe();
+    if (boardStateUnsubscribe) {
+        globalThis.BestiaryModAPI.util.unsubscribe(boardStateUnsubscribe);
         boardStateUnsubscribe = null;
     }
     
@@ -7181,8 +7181,8 @@ function startQuestButtonValidation() {
 
 // Function to stop monitoring autoplay state changes
 function stopAutoplayStateMonitoring() {
-    if (boardStateUnsubscribe && typeof boardStateUnsubscribe === 'function') {
-        boardStateUnsubscribe();
+    if (boardStateUnsubscribe) {
+        globalThis.BestiaryModAPI.util.unsubscribe(boardStateUnsubscribe);
         boardStateUnsubscribe = null;
         console.log('[Raid Hunter] Autoplay state monitoring stopped');
     }
@@ -7409,8 +7409,8 @@ function stopAutoFloorGameEndMonitoring() {
         const wasActive = autoFloorBoardSubscription !== null || autoFloorGameEndHandler !== null;
         
         // Stop board subscription
-        if (autoFloorBoardSubscription && typeof autoFloorBoardSubscription === 'function') {
-            autoFloorBoardSubscription();
+        if (autoFloorBoardSubscription) {
+            globalThis.BestiaryModAPI.util.unsubscribe(autoFloorBoardSubscription);
             autoFloorBoardSubscription = null;
         }
         

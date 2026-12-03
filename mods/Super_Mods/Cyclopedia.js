@@ -6881,7 +6881,7 @@ const CyclopediaApi = {
 
   /**
    * A player's profile page data: `name` and `codexData` = `{ codex, rooms, completedRegionIds, highscoreRoomIds,
-   * raidsUnlocked }` (docs/game_state_api.md, "Codex"). The `x-nextjs-data` header makes the page route answer with its JSON
+   * raidsUnlocked }` (docs/game_state.md, "Codex"). The `x-nextjs-data` header makes the page route answer with its JSON
    * instead of the full HTML page.
    */
   async fetchProfilePage(playerName, signal = null) {
@@ -11758,7 +11758,7 @@ function createStartPage() {
 // 9. Shared Render Components
 // =======================
 
-// Combat formulas read from the game's engine (docs/game_state_api.md, "Combat engine rules").
+// Combat formulas read from the game's engine (docs/game_internals.md, "Combat engine rules").
 // Combat times are shown in seconds by default, or in game ticks (1 tick = 62.5 ms, the unit the engine runs on).
 const COMBAT_DEFAULT_ATTACK_DELAY_TICKS = 32;
 const COMBAT_MS_PER_TICK = 62.5;
@@ -15048,7 +15048,7 @@ function countUniqueEventShinyCreatureGameIds(monsters) {
 
 
 /**
- * The game's Codex card catalog (docs/game_state_api.md, "Codex"). Read from the game's webpack module found by
+ * The game's Codex card catalog (docs/game_state.md, "Codex"). Read from the game's webpack module found by
  * its source ("Unknown codex availability"); exports are matched by shape, not by minified name, so a rename
  * does not break it. Holds the Codex view rows per category (`{ group, card, codexAvailability }`), the game's
  * own progress resolver (`wM`) and its region-completion check (`Up` / `xY`). Only a hit is cached; null when the

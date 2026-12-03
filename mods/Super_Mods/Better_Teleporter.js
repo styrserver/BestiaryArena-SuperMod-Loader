@@ -1449,7 +1449,7 @@
         // Multi-floor quest rooms (type: 'multi', e.g. The Annihilator Quest, The
         // Behemoth Quest) have no top-level maxTeamSize/staminaCost — those vary per
         // floor in room.floorRules[floorIndex] instead, so reading room.staminaCost
-        // directly silently gives 0 (see docs/game_state_api.md). Use floor 0's rule,
+        // directly silently gives 0 (see docs/game_state.md). Use floor 0's rule,
         // same convention Better Highscores/Highscore Improvements use for rank.
         const floorRule = room.type === 'multi' ? room.floorRules?.[0] : null;
         const staminaCost = Number((floorRule ? floorRule.staminaCost : room.staminaCost) ?? 0);

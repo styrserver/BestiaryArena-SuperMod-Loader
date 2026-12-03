@@ -138,7 +138,7 @@ function getExtraMonsterDropFloors(roomOrId, gameId) {
 
 /**
  * Player-facing text for the native game's room scripts (`setupGameMap` runs `scripts[file.name]`
- * for each room/floor file; see docs/game_state_api.md, "Villain / room-script creature
+ * for each room/floor file; see docs/game_internals.md, "Villain / room-script creature
  * mechanics"). Keyed by the script (= room file) name, never by room id or floor number, so
  * floors that move or share a script stay correct without editing anything here. To document a
  * new script, add one entry. Separate distinct abilities within a note with a newline (`\n`);
@@ -282,7 +282,7 @@ function buildRoomScriptReport(problems, sources, gameScripts) {
     '## STEPS',
     '1. database/maps-database.js: edit ROOM_SCRIPT_NOTES. One `scriptName: \'text\',` line per script.',
     '   ADD / REWRITE / DELETE as given per script below. Never edit ROOM_SCRIPT_FINGERPRINTS by hand.',
-    '2. docs/game_state_api.md: update the matching rows of the room-script table',
+    '2. docs/game_internals.md: update the matching rows of the room-script table',
     '   (section "Villain / room-script creature mechanics").',
     '3. Run `node tools/check-room-scripts.mjs`: it should flag exactly the scripts listed here.',
     '   Then run `node tools/check-room-scripts.mjs --update` (rewrites ROOM_SCRIPT_FINGERPRINTS) and run the',
@@ -437,7 +437,7 @@ function getMultiFloorRoomIds() {
 /**
  * Board monsters for one floor. state.utils.getBoardMonstersFromRoomId(roomId) is floor-blind
  * (always floor 0), so multi-floor rooms (type: 'multi') are built from that floor's raw
- * floorFiles actors instead. See docs/game_state_api.md.
+ * floorFiles actors instead. See docs/game_state.md.
  * @param {string} roomId
  * @param {number} [floorIndex=0]
  * @returns {Array} board pieces (`villain: true`, `gameId`, `level`, ...)

@@ -29,12 +29,12 @@
  * Network and parsing failures exit 2, never "OK".
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadChunks } from './check-creature-combat.mjs';
+import { ROOT, loadChunks } from './lib.mjs';
 import { recordRun } from './tool-runs.mjs';
 
-const OUTFITER_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'mods', 'Super_Mods', 'Outfiter.js');
+const OUTFITER_PATH = join(ROOT, 'mods', 'Super_Mods', 'Outfiter.js');
 const DATA_BLOCK = /(\/\/ BEGIN OUTFIT_MOUNT_DATA\r?\n)([\s\S]*?)(\/\/ END OUTFIT_MOUNT_DATA)/;
 const PARSER_BLOCK = /\/\/ BEGIN OUTFIT_MOUNT_PARSER\r?\n([\s\S]*?)\/\/ END OUTFIT_MOUNT_PARSER/;
 

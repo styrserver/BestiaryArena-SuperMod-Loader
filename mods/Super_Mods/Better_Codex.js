@@ -489,7 +489,7 @@
   const CAN_GET = '#f8c810';
 
   // The game's own module whose source holds the marker, through webpack's require (read the same
-  // way by Cyclopedia, docs/game_state_api.md "Codex").
+  // way by Cyclopedia, docs/game_state.md "Codex").
   function getWebpackRequire() {
     if (!webpackRequire) {
       window.webpackChunk_N_E.push([[`better-codex-${Date.now()}`], {}, (req) => { webpackRequire = req; }]);

@@ -4946,16 +4946,7 @@ function scheduleChallengePlayerArsenalAfterNavigation() {
       var handler = function() {
         tryApply('autoSetupBoard');
       };
-      var unsub = state.board.on('autoSetupBoard', handler);
-      if (typeof unsub === 'function') {
-        challengePlayerArsenalNavigationUnsub = unsub;
-      } else {
-        challengePlayerArsenalNavigationUnsub = function() {
-          try {
-            if (state.board.off) state.board.off('autoSetupBoard', handler);
-          } catch (e) {}
-        };
-      }
+      challengePlayerArsenalNavigationUnsub = state.board.on('autoSetupBoard', handler);
     }
   } catch (e) {
     console.warn('[Challenges Mod] scheduleChallengePlayerArsenalAfterNavigation:', e);
@@ -5951,8 +5942,8 @@ function copyReplayToClipboard(text) {
 function cleanupChallengeBattle() {
   hasNavigatedWithCurrentRoll = false;
   clearChallengePlayerArsenalNavigationHook();
-  if (challengeBoardUnsubscribe && typeof challengeBoardUnsubscribe === 'function') {
-    try { challengeBoardUnsubscribe(); } catch (e) {}
+  if (challengeBoardUnsubscribe) {
+    try { globalThis.BestiaryModAPI.util.unsubscribe(challengeBoardUnsubscribe); } catch (e) {}
     challengeBoardUnsubscribe = null;
   }
   if (challengeBattle) {

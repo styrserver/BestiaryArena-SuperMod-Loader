@@ -16,43 +16,34 @@
  * It reads code, not pixels: a wrong position, size or timing still needs a look at the scene in the Cyclopedia.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { loadChunks } from './check-creature-combat.mjs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { ROOT, loadChunks, loadCreatureDatabase } from './lib.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const { isCreatureBundle } = createRequire(import.meta.url)('../content/ba-combat.js');
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : fallback; };
 const FROM = Number(arg('--from', 1));
 const TO = Number(arg('--to', 999));
 const MD = arg('--md', null);
 
-// the database, loaded with stubs
 const dbSource = readFileSync(join(ROOT, 'database/creature-database.js'), 'utf8');
-const g = { console: { log() {}, warn() {}, error() {} } };
-g.window = g; g.globalThis = g;
-g.document = { createElement() { return { style: {}, appendChild() {} }; }, head: { appendChild() {} }, body: null, styleSheets: [] };
-g.state = { utils: {} }; g.navigator = {}; g.setTimeout = () => 0; g.setInterval = () => 0; g.BestiaryLogger = { getLevel: () => 'silent' };
-new Function('window', 'globalThis', 'document', 'state', 'navigator', 'setTimeout', 'setInterval', 'console', dbSource)(g, g, g.document, g.state, g.navigator, g.setTimeout, g.setInterval, g.console);
-const db = g.creatureDatabase;
+const db = loadCreatureDatabase();
 const overrideBlock = dbSource.slice(dbSource.indexOf('// BEGIN ABILITY_SCENE_OVERRIDES'), dbSource.indexOf('// END ABILITY_SCENE_OVERRIDES'));
 const isNull = (id) => new RegExp(`^  ${id}: null`, 'm').test(overrideBlock); // a scene left out on purpose (a quote only, a creature that is not fought)
 const isHand = (id) => new RegExp(`^  ${id}: \\{`, 'm').test(overrideBlock);
 
-// the game's classes
-const chunks = await loadChunks();
-const big = chunks.find((s) => s.includes('cf={1:{constructor:'));
-const start = big.indexOf('cf={1:{constructor:');
+// the game's classes: the registry `{1:{constructor:X,metadata:Y},...}` names the class built for each id
+const bundle = (await loadChunks()).find(isCreatureBundle);
+if (!bundle) throw new Error('creature bundle not found in the downloaded chunks');
 const idClass = {};
-for (const m of big.slice(start, start + 12000).matchAll(/(\d+):\{constructor:([A-Za-z0-9_$]+),metadata:/g)) idClass[m[1]] = m[2];
+for (const m of bundle.matchAll(/[,{](\d+):\{constructor:([\w$]+),metadata:[\w$]+\}/g)) idClass[m[1]] = m[2];
+if (Object.keys(idClass).length < 100) throw new Error(`only ${Object.keys(idClass).length} creature classes found in the registry`);
 
 function classBody(cls) {
-  for (const s of chunks) {
-    const i = s.indexOf('class ' + cls + ' extends');
-    if (i < 0) continue;
-    const cuts = [s.indexOf('}class ', i + 10), s.indexOf('}function', i + 10), s.indexOf('}let ', i + 10)].filter((x) => x > 0);
-    return s.slice(i, Math.min(...cuts, i + 24000));
-  }
-  return null;
+  const i = bundle.indexOf(`class ${cls} extends`);
+  if (i < 0) return null;
+  const cuts = [bundle.indexOf('}class ', i + 10), bundle.indexOf('}function', i + 10), bundle.indexOf('}let ', i + 10)].filter((x) => x > 0);
+  return bundle.slice(i, Math.min(...cuts, i + 24000));
 }
 
 const FEATURES = [

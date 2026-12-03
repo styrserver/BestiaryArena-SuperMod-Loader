@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.6.4",
+      "changes": [
+        {
+          "mod": "Map Editor",
+          "type": "fixed",
+          "text": "Multi-floor maps are now edited and tested on the floor you have selected."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Hidden setup labels no longer flash on screen while the page loads."
+        },
+        {
+          "mod": "Multiple Mods",
+          "type": "fixed",
+          "text": "Mods no longer keep reacting to battles and raids after they are stopped or turned off."
+        }
+      ]
+    },
+    {
       "version": "5.6.3",
       "changes": [
         {

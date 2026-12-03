@@ -22,7 +22,7 @@
  * Network and parsing failures exit 2, never "OK". Chunks are read from the build manifest, so
  * lazily loaded chunks are included.
  */
-import { loadChunks } from './check-creature-combat.mjs';
+import { loadChunks } from './lib.mjs';
 import { recordRun } from './tool-runs.mjs';
 
 /** The module body (webpack `ID:function(...){...}`) that contains `index`, or null. */

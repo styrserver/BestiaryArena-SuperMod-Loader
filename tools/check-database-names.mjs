@@ -31,14 +31,13 @@
  * Fix the lists by hand from the report.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extractCreatureNames, loadChunks } from './check-creature-combat.mjs';
-import { objectEnd } from './check-inventory-items.mjs';
+import { extractCreatureNames } from './check-creature-combat.mjs';
 import { recordRun } from './tool-runs.mjs';
-import { loadMapsDatabase } from './lib.mjs';
+import { ROOT, loadChunks, loadMapsDatabase, objectEnd } from './lib.mjs';
 
-const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'database');
+const DB_DIR = join(ROOT, 'database');
 const readDb = (file) => readFileSync(join(DB_DIR, file), 'utf8');
 
 const STRING = String.raw`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`;

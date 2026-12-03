@@ -29,19 +29,17 @@
  * and mi.id is the /assets/MISSILE/{id}.png sheet (96x96: eight 32px direction frames in a 3x3 layout).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { recordRun } from './tool-runs.mjs';
-import { EFFECT_SHEET_BLOCK, fetchGameCss, fetchEffectSheets, serializeEffectSheets, readEffectSheetSnapshot } from './effect-sheets.mjs';
-import { loadChunks } from './check-creature-combat.mjs';
+import { EFFECT_SHEET_BLOCK, fetchEffectSheets, serializeEffectSheets, readEffectSheetSnapshot } from './effect-sheets.mjs';
+import { ORIGIN, ROOT, loadChunks, loadCss } from './lib.mjs';
 
-const { isCreatureBundle, analyze, sceneRowFrom } =createRequire(import.meta.url)('../content/ba-combat.js');
+const { isCreatureBundle, analyze, sceneRowFrom } = createRequire(import.meta.url)('../content/ba-combat.js');
 
-const ORIGIN = 'https://bestiaryarena.com';
-const DB_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'database', 'creature-database.js');
+const DB_PATH = join(ROOT, 'database', 'creature-database.js');
 const DATA_BLOCK = /(\/\/ BEGIN ABILITY_SCENE_DATA\r?\n)[\s\S]*?(\/\/ END ABILITY_SCENE_DATA)/;
-
 
 /** Effect name -> sprite id, from the game's effect table (`{bleed:1,drown:2,...}`). */
 export function extractEffectIds(chunks) {
@@ -210,7 +208,7 @@ async function main() {
   }
   const { text, data } = readSnapshot();
   // Frame size and playback of every effect the scenes draw, from the game's stylesheet (see tools/effect-sheets.mjs).
-  const css = await fetchGameCss(ORIGIN);
+  const css = await loadCss();
   const { data: sheets, unreadable } = await fetchEffectSheets(ORIGIN, usedEffectIds(game, text), css);
   if (unreadable.length) console.log(`WARN     effect sheets with no readable rule in the game stylesheet (drawn as square frames): ${unreadable.join(', ')}`);
   const oldSheets = readEffectSheetSnapshot(text) || {};
@@ -221,9 +219,9 @@ async function main() {
   }
   for (const id of Object.keys(oldSheets)) if (!sheets[id]) sheetDrift.push(`REMOVED  effect sheet ${id}`);
   sheetDrift.forEach((l) => console.log(l));
-  if (sheetDrift.length && process.argv.includes('--update')) {
+  if (sheetDrift.length && update) {
     const eol0 = text.includes('\r\n') ? '\r\n' : '\n';
-    writeFileSync(DB_PATH, readFileSync(DB_PATH, 'utf8').replace(EFFECT_SHEET_BLOCK, (_, x, y) => `${x}${serializeEffectSheets(sheets).replace(/\n/g, eol0)}${eol0}${y}`));
+    writeFileSync(DB_PATH, text.replace(EFFECT_SHEET_BLOCK, (_, x, y) => `${x}${serializeEffectSheets(sheets).replace(/\n/g, eol0)}${eol0}${y}`));
     console.log(`Updated EFFECT_SHEET_DATA (${Object.keys(sheets).length} effects).`);
   } else if (sheetDrift.length) process.exitCode = 1;
   const overrides = readOverrideIds(text);
@@ -234,13 +232,14 @@ async function main() {
   const lines = diff(game, data);
   if (!lines.length) {
     console.log(`OK: ${Object.keys(game).length} creatures with scenes match the snapshot.`);
-    await recordRun('abilityScenes', sheetDrift.length && !process.argv.includes('--update') ? 'drift' : 'ok');
+    await recordRun('abilityScenes', sheetDrift.length && !update ? 'drift' : 'ok');
     return;
   }
   console.log(lines.join('\n'));
   if (!update) { await recordRun('abilityScenes', 'drift'); process.exitCode = 1; return; }
   const eol = text.includes('\r\n') ? '\r\n' : '\n'; // keep the file's own line endings
-  writeFileSync(DB_PATH, text.replace(DATA_BLOCK, (_, a, b) => `${a}${serialize(game).replace(/\n/g, eol)}${eol}${b}`));
+  // Read again: `text` predates the effect sheet write above and would undo it.
+  writeFileSync(DB_PATH, readFileSync(DB_PATH, 'utf8').replace(DATA_BLOCK, (_, a, b) => `${a}${serialize(game).replace(/\n/g, eol)}${eol}${b}`));
   console.log(`Updated ABILITY_SCENE_DATA (${Object.keys(game).length} creatures).`);
   await recordRun('abilityScenes', 'ok');
 }

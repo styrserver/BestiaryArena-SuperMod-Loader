@@ -72,15 +72,6 @@ export function parseEffectSheetFromCss(css, id, png) {
   return null;
 }
 
-/** The game's stylesheet text (the CSS files the home page links). */
-export async function fetchGameCss(origin) {
-  const html = await (await fetch(`${origin}/`)).text();
-  const links = [...new Set([...html.matchAll(/\/_next\/static\/css\/[^"']+\.css/g)].map((m) => m[0]))];
-  let css = '';
-  for (const l of links) css += await (await fetch(`${origin}${l}`)).text();
-  return css;
-}
-
 /** { data: { id: meta }, unreadable: [id] } for the effect ids that are sprite sheets. */
 export async function fetchEffectSheets(origin, ids, css) {
   const data = {};

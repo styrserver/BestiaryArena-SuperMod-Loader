@@ -11390,9 +11390,7 @@ exports = {
       
       // Clean up guild coins board subscription
       if (guildCoinsBoardSubscription) {
-        if (typeof guildCoinsBoardSubscription === 'function') {
-          guildCoinsBoardSubscription();
-        }
+        globalThis.BestiaryModAPI.util.unsubscribe(guildCoinsBoardSubscription);
         guildCoinsBoardSubscription = null;
       }
 

@@ -10,19 +10,39 @@
  *   WARN   a damage / heal number 1 to 100ms away from where a flight lands (a hand-typed time that drifted off the 225ms flight)
  *
  * Usage:
- *   node tools/check-scene-data.mjs      exit code 1 on any ERROR (warnings are information only)
+ *   node tools/check-scene-data.mjs                              exit code 1 on any ERROR (warnings are information only)
+ *   node tools/check-scene-data.mjs --dump before.json           write every scene to JSON
+ *   node tools/check-scene-data.mjs --diff before.json after.json compare two dumps; exit code 1 on a difference
+ *
+ * Use --dump / --diff around a refactor of creature-database.js: the scenes should stay identical.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, loadCreatureDatabase } from './lib.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const g = { console: { log() {}, warn() {}, error() {} } };
-g.window = g; g.globalThis = g;
-g.document = { createElement() { return { style: {}, appendChild() {} }; }, head: { appendChild() {} }, body: null, styleSheets: [] };
-g.state = { utils: {} }; g.navigator = {}; g.setTimeout = () => 0; g.setInterval = () => 0; g.BestiaryLogger = { getLevel: () => 'silent' };
-new Function('window', 'globalThis', 'document', 'state', 'navigator', 'setTimeout', 'setInterval', 'console', readFileSync(join(ROOT, 'database/creature-database.js'), 'utf8'))(g, g, g.document, g.state, g.navigator, g.setTimeout, g.setInterval, g.console);
-const db = g.creatureDatabase;
+const MAX_ID = 300;
+const args = process.argv.slice(2);
+
+if (args[0] === '--diff') {
+  const [a, b] = [args[1], args[2]].map((file) => JSON.parse(readFileSync(file, 'utf8')));
+  const differ = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  console.log(differ.length ? `DIFFERENT: ${differ.join(', ')}` : `identical (${Object.keys(a).length} scenes)`);
+  process.exit(differ.length ? 1 : 0);
+}
+
+const db = loadCreatureDatabase();
+
+if (args[0] === '--dump') {
+  if (!args[1]) { console.error('usage: node tools/check-scene-data.mjs --dump <out.json>'); process.exit(2); }
+  const out = {};
+  for (let id = 1; id <= MAX_ID; id++) for (const awakened of [false, true]) {
+    const scene = db.getAbilityScene(id, awakened);
+    if (scene) out[id + (awakened ? 'a' : '')] = scene;
+  }
+  writeFileSync(args[1], JSON.stringify(out));
+  console.log(`${Object.keys(out).length} scenes written to ${args[1]}`);
+  process.exit(0);
+}
 
 // Reviewed as intended: one number for a volley of arrows, or a number timed to the cast or the area, not to
 // the missile. The times are part of each line, so a changed scene is reported again.
@@ -63,7 +83,7 @@ function checkTimes(where, obj, label) {
   }
 }
 
-for (let id = 1; id <= 300; id++) {
+for (let id = 1; id <= MAX_ID; id++) {
   for (const awakened of [false, true]) {
     const scene = db.getAbilityScene(id, awakened);
     if (!scene) continue;
