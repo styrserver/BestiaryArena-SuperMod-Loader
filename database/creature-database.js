@@ -873,7 +873,7 @@ function sceneGoblinScavenger(awaken) {
   const glow = (a) => `drop-shadow(0 0 3px rgba(151,201,219,${a}))`;
   return {
     numbers: [...attacks.map((at) => sceneDmg(at, 'target', 'physical')), sceneDmg(double, 'target', 'physical'), ...(awaken ? [] : [sceneDmg(tiHit, 'self', 'fire')])],
-    ...sceneTarget(), noBlood: 1,
+    ...sceneTarget(), noBlood: 1, noAutoAttack: true, // its attacks are listed above; added regular attacks would double them
     attacker: { ...SCENE_VILLAIN_TI, dx: 2, dy: -1, aim: [1, 0], at: tiHit - SCENE_MISSILE_MS }, // inside the 5 x 5 board (the caster stands one tile east of the target)
     bars: [{ at: T, until: double + 1200, on: 'self', levels: [[T, 1, '#999999'], ...(awaken ? [] : [[tiHit, 0.9, '#999999']])] }],
     overlays: [{ kind: 'drop', id: 5924, f: 1, loopMs: 1000, dx: 0, dy: 0, at: T, ms: 600, fadeDelay: 200, op: 0.5 }],
@@ -1136,7 +1136,11 @@ function sceneDwarfGuard(awaken) {
 // 10 + 0.5 AD physical damage (the `stamina-low` colour; `fallingStones` on it once per cast). With no hull left the ability recharges (8s, the mana-coloured bar) and 2s later the stones fade out
 // (700ms) and the Geomancer heals itself (15 + 1 AP, a crit). Awakened the stones also cancel an enemy's invisibility: here the villain Ti starts INVISIBLE (the game draws the looping `heal`
 // effect instead of it); the first stone next to it makes it `poof` and it fades back in. Here a 7x7 board, a villain Ti on its left side; the Geomancer does not run (the stones leave it no room).
-function sceneDwarfGeomancer(awaken) {
+// The Dwarf Merrymancer is the same creature class with `alt` sprites: presents (their own 18-frame falling sheet, fade in only) instead of stones, and its own
+// hit effect (`dwarfMerrymancerOnHit`) instead of `fallingStones`. Both are misc sheets of the game's CSS (`merrymancer-present-fall`, `effect-99000`).
+const MERRYMANCER_PRESENT = { w: 64, frameH: 64, sheetH: 1152, ms: 680, at: [0, 4, 9, 13, 18, 22, 31, 37, 44, 50, 54, 59, 63, 68, 72, 81, 87, 94] };
+const MERRYMANCER_HIT = { src: 'dwarf-merrymancer-on-hit', w: 128, frameH: 128, sheetH: 2432, ms: 1000, at: [0, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95] };
+function sceneDwarfGeomancer(awaken, presents = false) {
   const N = 7;
   const TICK = SCENE_TICK_MS;
   const CAST = 1000; // STONE_TOSS_MS
@@ -1171,16 +1175,21 @@ function sceneDwarfGeomancer(awaken) {
   let n = 0;
   const stones = casts.flatMap((c) => c.tiles.map((q, k) => ({ tile: q, at: c.at + (k + 1) * TICK, cast: c.at })));
   const hits = stones.filter((st) => near(st.tile, ti));
+  const firstHits = casts.map((c) => hits.find((h) => h.cast === c.at)).filter(Boolean); // the hit effect: once per cast
   const levels = [[0, 1, AP], ...casts.flatMap((c) => [[c.at, 1, AP], [c.at + 1, 0, AP], [c.at + CAST, 1, AP]]), [empty, 1, AP], [empty + 1, 0, MANA], [cleanup + 1700, Math.min(1, (cleanup + 1700 - empty) / 8000), MANA]];
   return {
     numbers: [...hits.map((h) => sceneDmg(h.at, off(ti), 'stamina-low', false, 'physical')), sceneHeal(cleanup, 'self', true)],
     ...sceneBoard(3), noCooldownBar: true,
     mates: [{ id: 119, dx: off(ti)[0], dy: off(ti)[1], facing: 'east', ...(awaken ? { at: hits[0].at } : {}) }], // awakened: invisible until the first stone
     bars: [{ at: 0, until: cleanup + 1700, on: 'self', y: -2, smooth: true, levels: levels.filter((k, i, all) => i === 0 || k[0] >= all[i - 1][0]) }],
-    overlays: stones.map((st) => ({ kind: 'rune', id: stoneIds[n++ % stoneIds.length], f: 1, w: 1, h: 1, dx: off(st.tile)[0], dy: off(st.tile)[1], at: st.at, ms: cleanup - st.at, op: 1, outMs: 700 })),
+    overlays: [
+      ...stones.map((st) => ({ kind: 'rune', dx: off(st.tile)[0], dy: off(st.tile)[1], at: st.at, ms: cleanup - st.at, op: 1, outMs: 700,
+        ...(presents ? { strip: { ...MERRYMANCER_PRESENT, src: 'merrymancer-presents-' + 'abcdefg'[n++ % 7] } } : { id: stoneIds[n++ % stoneIds.length], f: 1, w: 1, h: 1 }) })),
+      ...(presents ? firstHits.map((h) => ({ kind: 'rune', strip: MERRYMANCER_HIT, over: true, dx: off(ti)[0], dy: off(ti)[1], at: h.at, ms: MERRYMANCER_HIT.ms, op: 1, fadeMs: 1 })) : [])
+    ],
     holdMs: cleanup + 1700,
     flashes: stones.map((st) => ({ at: st.at, ms: 400, tiles: sceneArea(SCENE_RING).map(([x, y]) => [off(st.tile)[0] + x, off(st.tile)[1] + y]).filter(([x, y]) => Math.abs(x) <= 3 && Math.abs(y) <= 3) })), // the tiles next to each stone as it lands
-    fx: [...casts.map((c) => hits.find((h) => h.cast === c.at)).filter(Boolean).map((h) => ({ n: 'fallingStones', id: 45, f: 19, tiles: [off(ti)], at: h.at })), { ...SCENE_FX.heal, w: 'self', at: cleanup },
+    fx: [...(presents ? [] : firstHits).map((h) => ({ n: 'fallingStones', id: 45, f: 19, tiles: [off(ti)], at: h.at })), { ...SCENE_FX.heal, w: 'self', at: cleanup },
       ...(awaken ? [...Array.from({ length: Math.ceil(hits[0].at / 880) }, (_, i) => ({ ...SCENE_FX.heal, tiles: [off(ti)], at: i * 880 })).filter((e) => e.at < hits[0].at), { ...SCENE_FX.poof, tiles: [off(ti)], at: hits[0].at }] : [])]
   };
 }
@@ -2016,20 +2025,6 @@ function sceneCakeDrake() {
   };
 }
 
-// Clot (the slime; every 12s, less 80ms per AP): it CLONES itself onto a free tile beside it: `teleportBlue` on the tile and `heal` on the Clot; the Squidgy Clot has the same stats but 5 HP and the same gear, and
-// fights on; up to 2 clones at a time (3 awakened). If the main Clot dies a clone takes its place (`slimeParticlesGreen`, a pulse). Here two clones appear (the second after a wait shortened for the preview).
-function sceneClot() {
-  const T = 500;
-  const second = T + 3500; // the real wait is 12s less 80ms per AP (about 7s here); the preview shortens it so the loop is not mostly still
-  const spawns = [[1, 0], [-1, 1]];
-  return {
-    ...sceneBoard(2), cooldownCastAt: T, noAutoAttack: true,
-    mates: spawns.map(([dx, dy], i) => ({ id: 127, dx, dy, at: i ? second : T })),
-    holdMs: second + 1800,
-    fx: spawns.flatMap(([dx, dy], i) => [{ ...SCENE_FX.teleportBlue, tiles: [[dx, dy]], at: i ? second : T }, { ...SCENE_FX.heal, w: 'self', at: i ? second : T }])
-  };
-}
-
 // Amazon (the vicious knives; range 4; the ability is ready from the start, so the FIRST throw is the special one): while the ability is ready its next knife is thrown with a crimson glow
 // (`drop-shadow(0 0 5px #dc143c)`), starts the cooldown (3.5s; the bar is full until that throw, empty at it, then fills) and sticks a vicious knife in the target (the `vicious-knife` counter, up to 2),
 // besides its normal physical hit. A normal throw (cooldown running) or a special one at 2 knives PULLS the knives: magic damage of 1% of the target's max HP + 0.1% per AP per knife (a crit with 2),
@@ -2141,11 +2136,11 @@ function sceneDragon(awaken) {
   };
 }
 
-// Goblin Gumslinger (distance fighting; range 4): it throws a CANDY CANE (`candyCane`, the event variant of the Goblin's `smallStone`) at its target with every attack for its attack damage (physical). Each throw adds a
-// stone to the counter over it (the `earth` green bar): at the Nth throw (round(4 x 1.2^level): 5 at level 1, 6 at level 2, ...) it LEVELS UP: +3 attack damage, a pulse and `raiseStat` on it, the counter empties and
-// the `distancelevel` chip goes up one. Awakened every level up also gives all allied goblins +1% attack speed (the `frontsweep` chip). Here it throws five candy canes (a second apart) and levels up on the fifth. The
-// base class (the Goblin's) holds the attack, so the data parser could not read it.
-function sceneGoblinGumslinger(awaken) {
+// Goblin (distance fighting; range 4): it throws a stone (`smallStone`) at its target with every attack for its attack damage (physical). Each throw adds one
+// to the counter over it (the `earth` green bar): at the Nth throw (round(4 x 1.2^level): 5 at level 1, 6 at level 2, ...) it LEVELS UP: +3 attack damage, a pulse and `raiseStat` on it, the counter empties and
+// the `distancelevel` chip goes up one. Awakened every level up also gives all allied goblins +1% attack speed (the `frontsweep` chip). Here it throws five times (a second apart) and levels up on the fifth;
+// awakened a Goblin Assassin stands beside it. The Goblin Gumslinger (the event variant) is the same with a `candyCane` and a Goblin Saboteur.
+function sceneGoblin(awaken, shot = { n: 'smallStone', id: 10 }, allyId = 48) {
   const T = 500;
   const GAP = 1000;
   const throwsAt = Array.from({ length: 5 }, (_, i) => T + i * GAP);
@@ -2154,12 +2149,13 @@ function sceneGoblinGumslinger(awaken) {
   const EARTH = '#00ff00';
   return {
     numbers: land.map((at) => sceneDmg(at, 'target', 'physical')),
-    ...sceneTarget(), castRange: 4, noAutoAttack: true, noCooldownBar: true,
-    flights: throwsAt.map((at) => ({ shot: { n: 'candyCane', id: 61 }, from, to: [0, 0], at })),
+    ...sceneTarget(), castRange: 4, noAutoAttack: true, noCooldownBar: true, noBlood: 1,
+    flights: throwsAt.map((at) => ({ shot, from, to: [0, 0], at })),
+    ...(awaken ? { mates: [{ id: allyId, dx: -1, dy: 0 }] } : {}),
     bars: [{ at: 0, until: land[4] + 1500, on: 'self', y: -2, levels: [[0, 0, EARTH], ...land.slice(0, 4).map((at, i) => [at, (i + 1) / 5, EARTH]), [land[4], 0, EARTH]] }],
     passives: [{ src: 'distancelevel', counts: [{ at: 0, n: 1 }, { at: land[4], n: 2 }] }, ...(awaken ? [{ src: 'frontsweep', windows: [[land[4], null]], counts: [{ at: land[4], n: '1%' }] }] : [])],
     holdMs: land[4] + 1800,
-    fx: [{ ...SCENE_FX.raiseStat, w: 'self', at: land[4] }]
+    fx: [{ ...SCENE_FX.raiseStat, w: 'self', at: land[4] }, ...land.map((at) => ({ ...SCENE_FX.bleed, tiles: [[0, 0]], at }))]
   };
 }
 
@@ -2321,6 +2317,27 @@ function sceneSweatyCyclops() {
   };
 }
 
+// Slime (and the Clot, the same class with its own sprite): at 0.5s and 1.5s it teleports a copy of itself onto a diagonal tile and heals. Awakened a villain
+// Ti shoots it dead at 3.44s and it takes the third copy over, stinging a neighbour.
+function sceneSlime(awaken, id = 18) {
+  const at = awaken ? [500, 1500, 2500] : [500, 1500];
+  const spots = [[-1, -1], [1, 1], [1, -1]];
+  return {
+    m: [{ a: 'self', rows: ['+'] }], mi: [],
+    mates: at.map((t, i) => ({ id, dx: spots[i][0], dy: spots[i][1], at: t })),
+    fx: [
+      ...at.flatMap((t, i) => [{ ...SCENE_FX.teleportBlue, to: spots[i], at: t }, { ...SCENE_FX.heal, w: 'self', at: t }]),
+      ...(awaken ? [{ ...SCENE_FX.moe, to: [0, 0], at: 3440 }] : [])
+    ],
+    ...(awaken ? {
+      numbers: [sceneDmg(3440, 'self', 'fire')],
+      attacker: { ...SCENE_VILLAIN_TI, dx: -2, dy: 2, at: 3440 - SCENE_MISSILE_MS },
+      transform: { at: 3450 },
+      flights: [{ shot: { n: 'poisonSting', id: 15 }, from: [0, 0], to: [-1, -1], at: 3450 }]
+    } : {})
+  };
+}
+
 // Ti (the thief; cooldown 1s): every second, if it is not on cooldown, it looks at the tiles around it and its own for an enemy that wears equipment: it says "ss?" (the speech bubble), `smoothSlap` plays on that enemy, the
 // piece is TAKEN off it (its first one) and a copy goes on Ti (the chip appears on it), and the cooldown starts. Its attacks (a `burstArrow`, range 7, magic fire damage with a `moe` on the target and the tiles around it) and its
 // slow walk east are not drawn here. Here an enemy with an amulet stands next to Ti.
@@ -2413,6 +2430,7 @@ const ABILITY_SCENE_OVERRIDES = {
   57: { n: 'Energy Crystal', sc: sceneEnergyCrystal() },
   // Dwarf Geomancer: see sceneDwarfGeomancer.
   56: { n: 'Dwarf Geomancer', sc: sceneDwarfGeomancer(false) },
+  89: { n: 'Dwarf Merrymancer', sc: sceneDwarfGeomancer(false, true) },
   // Dwarf Guard: see sceneDwarfGuard.
   55: { n: 'Dwarf Guard', sc: sceneDwarfGuard(false) },
   // Dwarf Soldier: see sceneDwarfSoldier.
@@ -2575,15 +2593,7 @@ const ABILITY_SCENE_OVERRIDES = {
   // Goblin: throws `smallStone` at its target (physical, so blood on it); every so many throws its distance fighting levels up:
   // `raiseStat` on itself (and a 2-blink pulse, not drawn) for +3 attack damage. Range 4 (shown from 3). Awakened: each level
   // up also gives every allied goblin attack speed, with `raiseStat` on them too (see ABILITY_SCENE_AWAKENED).
-  12: { n: 'Goblin', sc: { numbers: [sceneDmg('land'), sceneDmg(2210)], castRange: 3, lead: 500, m: [{ a: 'target', rows: ['+'] }], mi: [{ n: 'smallStone', id: 10 }],
-    flights: [{ shot: { n: 'smallStone', id: 10 }, from: [3, 3], to: [0, 0], at: 2210 - SCENE_MISSILE_MS }],
-    // The passive chip (`distancelevel`): the level, 1 -> 2 at the level up.
-    passives: [{ src: 'distancelevel', counts: [{ at: 0, n: 1 }, { at: 2300, n: 2 }] }],
-    fx: [
-      { ...SCENE_FX.bleed, b: 1, land: 1 },
-      { ...SCENE_FX.bleed, b: 1, at: 2210 },
-      { ...SCENE_FX.raiseStat, w: 'self', at: 2300 }
-    ] } },
+  12: { n: 'Goblin', sc: sceneGoblin(false) },
   // Wolf: its attacks cut the ability's cooldown; when ready, the next attack is a bite: magic damage of the target's missing HP
   // (`bite` on the target, which flinches, and blood). Awakened, the cast also howls (`drown`, zoom 3, hue-rotated) and gives every
   // allied lupine AP (`raiseStat` hue-rotated) for 3s, with the `lupine-ap` chip counting the lupines (see ABILITY_SCENE_AWAKENED).
@@ -2619,14 +2629,8 @@ const ABILITY_SCENE_OVERRIDES = {
   // Slime: clones itself: a Squidgy Slime (the same sprite, 5 HP) appears on a free tile next to it with `teleportBlue`, and `heal` plays
   // on the Slime; up to 2 clones (the cooldown is 12s minus 0.08s per AP: 7.2s at 60 AP, shown shorter). Awakened: one more clone, and if
   // the main Slime dies a clone takes over (a `poisonSting` flies from the dead Slime to it): see ABILITY_SCENE_AWAKENED.
-  18: { n: 'Slime', sc: { m: [{ a: 'self', rows: ['+'] }], mi: [],
-    mates: [{ id: 18, dx: -1, dy: -1, at: 500 }, { id: 18, dx: 1, dy: 1, at: 1500 }],
-    fx: [
-      { ...SCENE_FX.teleportBlue, to: [-1, -1], at: 500 },
-      { ...SCENE_FX.heal, w: 'self', at: 500 },
-      { ...SCENE_FX.teleportBlue, to: [1, 1], at: 1500 },
-      { ...SCENE_FX.heal, w: 'self', at: 1500 }
-    ] } },
+  18: { n: 'Slime', sc: sceneSlime(false) },
+  127: { n: 'Clot', sc: sceneSlime(false, 127) },
   // Ghoul: a pulse aura every 2s: the Ghoul and every enemy on or around it take true damage (silent: no blood), the Ghoul heals 2% max HP
   // per enemy. The game draws a yellow ripple (a radial gradient, 52px, expanding to x2 and fading over 1s: `animate-ping`) at each pulse and
   // keeps four fireflies (item `firefly`, 5.35s loop, two mirrored, delays 0 / 2.7s / 1.35s / 4.05s) around it once it has pulsed. A villain
@@ -2728,12 +2732,11 @@ const ABILITY_SCENE_OVERRIDES = {
   37: { n: 'Deer', sc: sceneDeer(false) },
   // Amazon: see sceneAmazon.
   68: { n: 'Amazon', sc: sceneAmazon(false) },
-  // Paladin, Cake Drake, Clot: see their functions.
+  // Paladin, Cake Drake: see their functions.
   123: { n: 'Paladin', sc: scenePaladin(false) },
   115: { n: 'Cake Drake', sc: sceneCakeDrake() },
-  127: { n: 'Clot', sc: sceneClot() },
-  // Goblin Gumslinger: see sceneGoblinGumslinger.
-  85: { n: 'Goblin Gumslinger', sc: sceneGoblinGumslinger(false) },
+  // Goblin Gumslinger: see sceneGoblin.
+  85: { n: 'Goblin Gumslinger', sc: sceneGoblin(false, { n: 'candyCane', id: 61 }, 86) },
   // Nightstalker, Corym Skirmisher, Black Knight, Mateusz: see their functions.
   61: { n: 'Nightstalker', sc: sceneNightstalker(false) },
   72: { n: 'Corym Skirmisher', sc: sceneCorymSkirmisher(false) },
@@ -2871,18 +2874,23 @@ const SCENE_NO_AUTO_ATTACK = new Set([1, 4, 6, 9, 12, 13, 15, 16, 17, 23, 27, 28
 // Creatures whose scene draws its own bars or whose class only shows the cooldown bar in some states: no automatic cooldown bar (see `cooldownBarOf`).
 const SCENE_NO_COOLDOWN_BAR = new Set([38, 44, 47, 51, 52]); // 38 Polar Bear and 44 Orc Shaman draw the charge as their own bar
 /** The cooldown bar the game shows above a creature (the class's `renderCooldownBars`): { color, hideWhenReady } or null; the Cyclopedia fills it over the scene part's `cooldownMs` from its cast. */
-function cooldownBarOf(id) {
-  const d = CREATURE_COMBAT_DATA[Number(id)];
-  return d?.cb && !SCENE_NO_COOLDOWN_BAR.has(Number(id)) ? { color: d.cb, hideWhenReady: !!d.cv } : null;
+// Event creatures run their base creature's game class with their own sprites, so the snapshot has no attack / cooldown bar facts of their own.
+const EVENT_BASE_CREATURE = { 82: 62, 85: 12, 86: 48, 87: 47, 88: 37, 89: 56, 109: 33, 127: 18 };
+const baseCreatureId = (id) => EVENT_BASE_CREATURE[Number(id)] ?? Number(id);
+function cooldownBarOf(eventOrId) {
+  const id = baseCreatureId(eventOrId);
+  const d = CREATURE_COMBAT_DATA[id];
+  return d?.cb && !SCENE_NO_COOLDOWN_BAR.has(id) ? { color: d.cb, hideWhenReady: !!d.cv } : null;
 }
 // The previews play the normal attacks 100% faster than the real attack delay (delay / 2, rounded to the nearest 100 ms, never under 500 ms) to keep the loops lively. Only the GENERIC attacks (`autoAttackOf`) use it;
 // the explicit hit times of the hand-built scenes (a Knight's stun, the Amazon's 3s throws) are the real ones.
 const SCENE_ATTACK_SPEEDUP = 2;
 const SCENE_MIN_ATTACK_MS = 500;
 /** A creature's regular attack for the Cyclopedia scenes: { delayMs, missile } (missile null = melee or a shared helper), or null when it has none. */
-function autoAttackOf(id) {
-  const d = CREATURE_COMBAT_DATA[Number(id)];
-  if (!d || d.aa === false || SCENE_NO_AUTO_ATTACK.has(Number(id))) return null;
+function autoAttackOf(eventOrId) {
+  const id = baseCreatureId(eventOrId);
+  const d = CREATURE_COMBAT_DATA[id];
+  if (!d || d.aa === false || SCENE_NO_AUTO_ATTACK.has(id)) return null;
   const missile = d.am && MISSILE_IDS[d.am] ? { n: d.am, id: MISSILE_IDS[d.am] } : null;
   // An attack that scales with AP (Warlock's missile, Green Djinn's auto attack) is a magic hit, not the usual physical one.
   const type = Object.keys(d.c || {}).some((k) => /^(?:AUTO_ATTACK|MISSILE)w*PER_AP$/.test(k)) ? 'magic' : 'physical';
@@ -2971,13 +2979,6 @@ function sceneTemplateFx(name, w) {
   return { n: name, id, f, ...(w ? { w } : {}) };
 }
 const ABILITY_SCENE_TEMPLATES = {
-  // perimeter: stones (item sprites stone1..stone5) drop one per tick on the board rim, hit the enemies beside them, then fade and heal the creature (Dwarf Geomancer).
-  // Dwarf Merrymancer (89) is the same ability with presents (`merrymancerPresentsA..G`) that only fade in, and its own hit effect (no sheet).
-  perimeter: (c, r, gameId) => {
-    const alt = Number(gameId) === 89;
-    const names = alt ? ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((x) => 'merrymancerPresents' + x) : ['stone1', 'stone2', 'stone3', 'stone4', 'stone5'];
-    return { l: alt ? 'Presents' : 'Stone shower', push: { dummyId: SCENE_TEMPLATE_DUMMY_ID, mode: 'perimeter', cleanupMs: c.STONE_CLEANUP_DELAY_MS, alt, stoneIds: names.map((n) => globalThis.BestiaryCombatOverrides?.findSpriteId?.(n) ?? null) }, m: [], mi: [], fx: [...(alt ? [] : [sceneTemplateFx('fallingStones')]), sceneTemplateFx('heal', 'self')] };
-  },
   // barrel: the creature drops a barrel (item sprite `explodingBarrel`) next to its target and runs; the barrel explodes after BARREL_CHARGE_MS (Dwarf).
   barrel: (c) => ({ l: 'Barrel of beer', push: { dummyId: SCENE_TEMPLATE_DUMMY_ID, mode: 'barrel', chargeMs: c.BARREL_CHARGE_MS, fleeSpeedBoost: c.FLEE_SPEED_BOOST, barrelSpriteId: globalThis.BestiaryCombatOverrides?.findSpriteId?.('explodingBarrel') ?? null }, m: [], mi: [], fx: [sceneTemplateFx('splash'), sceneTemplateFx('soup')] }),
   // walls: runes (item sprite `wildGrowth`) drop on the free tiles around the enemy and root it for WALL_DURATION_MS (Elf).
@@ -3030,6 +3031,7 @@ const ABILITY_SCENE_AWAKENED = {
   54: { n: 'Dwarf Soldier', sc: sceneDwarfSoldier(true) }, // range 3
   55: { n: 'Dwarf Guard', sc: sceneDwarfGuard(true) },
   56: { n: 'Dwarf Geomancer', sc: sceneDwarfGeomancer(true) },
+  89: { n: 'Dwarf Merrymancer', sc: sceneDwarfGeomancer(true, true) },
   // Deer: awakened, the lamp reaches 3 tiles (the ally 3 tiles out is lit too).
   37: { n: 'Deer', sc: sceneDeer(true) },
   88: { n: 'Reindeer', sc: sceneDeer(true) },
@@ -3038,7 +3040,7 @@ const ABILITY_SCENE_AWAKENED = {
   112: { n: 'Cyclops Drone', sc: sceneCyclopsDrone(true) },
   123: { n: 'Paladin', sc: scenePaladin(true) },
   68: { n: 'Amazon', sc: sceneAmazon(true) },
-  85: { n: 'Goblin Gumslinger', sc: sceneGoblinGumslinger(true) },
+  85: { n: 'Goblin Gumslinger', sc: sceneGoblin(true, { n: 'candyCane', id: 61 }, 86) },
   110: { n: 'Werefox', sc: sceneWerefox(true) },
   65: { n: 'Dragon', sc: sceneDragon(true) },
   72: { n: 'Corym Skirmisher', sc: sceneCorymSkirmisher(true) },
@@ -3114,17 +3116,8 @@ const ABILITY_SCENE_AWAKENED = {
     fx: [{ ...SCENE_FX.moe, to: [0, 0], at: 3140 }] } },
   // Slime: awakened, a third clone (limit +1), then the villain Ti kills the main Slime: its clone takes over (`poisonSting` flies from the
   // dead Slime to it).
-  18: { n: 'Slime', sc: { ...ABILITY_SCENE_OVERRIDES[18].sc, numbers: [sceneDmg(3440, 'self', 'fire')],
-    mates: [...ABILITY_SCENE_OVERRIDES[18].sc.mates, { id: 18, dx: 1, dy: -1, at: 2500 }],
-    attacker: { ...SCENE_VILLAIN_TI, dx: -2, dy: 2, at: 3440 - SCENE_MISSILE_MS },
-    transform: { at: 3450 },
-    flights: [{ shot: { n: 'poisonSting', id: 15 }, from: [0, 0], to: [-1, -1], at: 3450 }],
-    fx: [
-      ...ABILITY_SCENE_OVERRIDES[18].sc.fx,
-      { ...SCENE_FX.teleportBlue, to: [1, -1], at: 2500 },
-      { ...SCENE_FX.heal, w: 'self', at: 2500 },
-      { ...SCENE_FX.moe, to: [0, 0], at: 3440 }
-    ] } },
+  18: { n: 'Slime', sc: sceneSlime(true) },
+  127: { n: 'Clot', sc: sceneSlime(true, 127) },
   // Poison Spider: awakened, each of the 3 bites heals 15% of the magic damage it deals, with `paralize` on the Spider each time.
   15: { n: 'Poison Spider', sc: { ...ABILITY_SCENE_OVERRIDES[15].sc, numbers: [sceneDmg(500, 'target', 'earth', true), sceneDmg(687, 'target', 'earth', true), sceneDmg(875, 'target', 'earth', true), sceneHeal(500, 'self'), sceneHeal(687, 'self'), sceneHeal(875, 'self')], fx: [
     ...ABILITY_SCENE_OVERRIDES[15].sc.fx,
@@ -3154,10 +3147,7 @@ const ABILITY_SCENE_AWAKENED = {
   7: { n: 'Skeleton', sc: { ...ABILITY_SCENE_OVERRIDES[7].sc, passives: [{ src: 'skeleton', windows: [[2600, null]], counts: [{ at: 2600, n: '+4' }] }] } },
   // Goblin: awakened, each distance level up also gives every ALLIED goblin attack speed and plays `raiseStat` on them: a Goblin Assassin
   // (game id 48, another goblin) stands next to it and gets the effect with it.
-  12: { n: 'Goblin', sc: { ...ABILITY_SCENE_OVERRIDES[12].sc, mates: [{ id: 48, dx: -1, dy: 0 }],
-    // ...and the awakened attack-speed buff chip (`frontsweep`, +1% per level) appears with the level up.
-    passives: [...ABILITY_SCENE_OVERRIDES[12].sc.passives, { src: 'frontsweep', windows: [[2300, null]], counts: [{ at: 2300, n: '1%' }] }],
-    fx: [...ABILITY_SCENE_OVERRIDES[12].sc.fx, { ...SCENE_FX.raiseStat, to: [-1, 0], at: 2300 }] } },
+  12: { n: 'Goblin', sc: sceneGoblin(true) },
   // Rotworm: awakened, when it dies its rot stacks are transferred to the nearest ally (another `rot` missile, from the Rotworm to
   // that ally). Continues the normal scene: after the first rot reaches it, the villain Ti shoots the Rotworm itself (a second
   // `burstArrow` + `moe`); it dies (corpse 4005) and its stacks fly to a second ally two tiles east, which is healed (`haste`).

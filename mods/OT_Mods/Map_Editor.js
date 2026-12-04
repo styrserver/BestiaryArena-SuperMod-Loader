@@ -3413,7 +3413,10 @@ function restoreAllNativeSpritePlacements() {
   });
 }
 
+// Sprite ids can come from shared Map Workshop data, which anyone can write: only digits may
+// reach innerHTML. Callers treat the empty result as "no sprite".
 function getSpriteInnerHTML(spriteId) {
+  if (!/^\d+$/.test(String(spriteId))) return '';
   return `<div class="sprite item relative id-${spriteId}"><div class="viewport"><img alt="${spriteId}" data-cropped="false" class="spritesheet" style="--cropX:0;--cropY:0"></div></div>`;
 }
 

@@ -697,6 +697,23 @@ const CUSTOM_OUTFITS = {
   90001: ["Wheelchair", 1,
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAAErklEQVR42u2cPW4UQRCFBwJERuaI3BISEolTAiDwJYDMEZwBcwciInwCXwCfgBtY4hJOCAe9kd/oubZ6/rz2ds3Us0o7u7Nj2X5fV1dXz7ppUqlUKpVKpVKpVCqVSqVSqVQqlUqlUqlUKpVKpVKpVCqVSqVSqYlqb+Oxr03VYP7R0VF7fHy8xMj7XJuqBYCTk5POyCUA3OPaVAKQqgIApPBnT5/ciZcvnrdTr40OQNs2rRebMB9mX1xctFdXV13oMc5JkecGAIhcA5TM3wQEMBhGX19fd0Hj9Tnec3p6OhhRp4Ex81cPAcyF0Tc3N10oBMwGiBIEZ2dnXRCAaBBMBWC1EFgAPBAIAEz2glMAa4FIECQAtwB4UwCPz8+/7RSIGhaGSH2BOQC0jR+rAAAmIz5/+tgfsxhkBsBrOj1YOAgBACAMtUOwDwDCgkDjYDCM//3jS/v38nsfeI3ms1gcmyYQAAD1Qe2ZoDNuIMXPBSAcCBz9b16/an99fd+Z/u/Pzx4AvAYI8IiegK4OaL4eM4OwYGQ9UCsEvWkD87uemwpAGAh0/gcEMBlZABDgEecJAs7bJaL2CzwInCaRF4cHYOLPMQeAEBBoDwDGwWQCoFmAGQLv0ZHPJaLWCjzGewEUzWc2sHFIEOYYNtf8EBDAIBZ2MA6/JyFg4PmHd2/7ekBHPJ5r4cjzhIR1gZptlogHXTZONWup+SEg0GmAGzswnQFzAYBtEOlzXRLCdJ0iuKfAmgBNI8fsKiB4CPNDAACTEQQAj5rWvdHvrQBgMszme/Eapw8cox4oANAcqi7wjLqP0WFrAZiEnx8mEgCOZtsX8ADQPQPdTeTKggBIFmhqgWCfo35JcVkVAByh3g4hi0A+6lzP85zz8X1wzKIyEgD7gCBkU0gB0OlBVwpDWYDLP53rtUuoS0ILgTwPD0HUrnBvjC7P7HYxTOaxLgu5GkDBSAi0uOOu4QQAmppuMl0EQNCNo94c3dvHse0CKgQc/TCeqwbWAnaZxyLQjPbGmRLaqBD0X5EBUOMAAAyFwUz3HOnsEbBPYFvB+j1t80enmkJNEAqAna/I04ACgVFLCJAJaDyDzSRtDOnOoAXKWe+PLQubmiEofkUF4NYgjsreNG4Ha3/A2yBiT0ALPpsFHAA8w6uaBgasXiUAd+ZpAmDN9gBQCCYAYB93slBYANaQBfQ1e+cQCz/WBrYo5GYQl5fexo8tBmsuBBcBEBQEN03bO4K47mddYJtGDLaY7fccWQY2q8gAK4CgsY0h2xkkBN7tYnrbmM0s4QDYGATFlG1rAY50bgLpbqCCUqgvmhEI6ruTaMtTAQ1SCHRFoJlAO4ScIsa2fQvdwPr+cIvM58pxBRBwj4BFIILrf4LArqDeLOIUhEMQ1HtH8ZjBxXNt/A6hZgF7S5je/aP1gr07qDTFOCO/4j9YqSk49XzMDmEfGOV2rrcAlM6Pfdg0xn8c2RYAOyBYg/VeAK9x5ABQhCvGx8q2CcAgEPaOXzaC9AMjuj8Q/x9KjJm7EfNLHxr1otpWb2oRAM2M+dwzPyFYQwaYmdKDzvmpZqBLN7Sps6/rUgEgaB/4ulTlU8FjXLc5/QcBDl68/COjdgAAAABJRU5ErkJggg=="],
 };
+// The cards in Better Codex's Extras view: `group` (one of the game's Codex group keys),
+// flavour text (own wording) and `offset`, the nudge that puts the creature's face in the 32px slot
+// (the sprites are larger than that; the game tunes its own the same way).
+const EXTRA_CARDS = {
+  90001: { group: 'citizen', offset: { x: 6, y: 5 }, quote: { en: 'No stairs have stopped its owner yet. They only take a little longer.',
+    pt: 'Nenhuma escada deteve seu dono ainda. Elas só demoram um pouco mais.' } },
+  1363: { group: 'aquatic', offset: { x: 0, y: 3 }, quote: { en: 'Born where the pirates fear to sail. It still reaches for passing ships.',
+    pt: 'Nascido onde os piratas temem navegar. Ainda tenta agarrar os navios que passam.' } },
+  1430: { group: 'scaled', offset: { x: 0, y: -6 }, quote: { en: 'Slow to start, impossible to stop. Its shell has outlived every rider so far.',
+    pt: 'Lento para começar, impossível de parar. Seu casco já sobreviveu a todos os cavaleiros.' } },
+  1599: { group: 'scaled', offset: { x: 3, y: -5 }, quote: { en: 'Something went wrong in a laboratory. It seems quite happy about it.',
+    pt: 'Algo deu errado em um laboratório. Ele parece bem feliz com isso.' } },
+  1724: { group: 'mythological', offset: { x: 6, y: -11 }, quote: { en: 'Many heads, one saddle. Do not look any of them in the eye.',
+    pt: 'Muitas cabeças, uma sela. Não olhe nenhuma delas nos olhos.' } },
+  1810: { group: 'scaled', offset: { x: 5, y: -9 }, quote: { en: 'Older than the oldest demon tales, and still in a foul mood.',
+    pt: 'Mais antigo que as mais antigas histórias de demônios, e ainda de mau humor.' } },
+};
 const NATIVE_OUTFIT_PATH = /^\/assets\/playerOutfit\/(\d+)\.png(?:[?#].*)?$/;
 const customOutfitIds = () => Object.keys(CUSTOM_OUTFITS).map(Number);
 
@@ -1719,8 +1736,13 @@ exports = {
           restoreTimer = null;
         }
         
-        stopOutfitGuard();
-        uninstallSleqqusMounts();
+        // Take the unlocked ids out of the player state too: a reloaded mod would count them as owned.
+        if (globalThis.state?.player && (addedOutfits.size || addedMounts.size)) {
+          revertOutfiter();
+        } else {
+          stopOutfitGuard();
+          uninstallSleqqusMounts();
+        }
         tablesSettled = false;
         gameWebpackRequire = null;
         if (tablesTimer) { clearTimeout(tablesTimer); tablesTimer = null; }
@@ -1778,6 +1800,17 @@ if (typeof window !== 'undefined') {
     isAdded: function(category, id) {
       if (category === 'outfit') return addedOutfits.has(Number(id));
       return category === 'mount' && addedMounts.has(Number(id));
+    },
+    // The outfits and mounts only this mod has, as Better Codex cards for its Extras view. Empty while the
+    // toggle is off: their sprites are only served while installed.
+    getExtraCards: function() {
+      if (!imageSrcPatch) return [];
+      const card = (category, id, [name, rarity]) =>
+        ({ category, id, data: { name, rarity, ...EXTRA_CARDS[id] } });
+      return [
+        ...customOutfitIds().map((id) => card('outfit', id, CUSTOM_OUTFITS[id])),
+        ...Object.keys(SLEQQUS_MOUNTS).map(Number).filter(isSleqqusMount).map((id) => card('mount', id, SLEQQUS_MOUNTS[id])),
+      ];
     },
     // Live-apply the "Unlock all outfits and mounts" toggle; true when verified in the player state.
     setEnabled: applyEnabled,

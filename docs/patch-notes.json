@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "5.6.5",
+      "changes": [
+        {
+          "mod": "Better Codex",
+          "type": "added",
+          "text": "Extras now lists Outfiter's own outfit and mounts, with flavor text."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Fixed ability previews for event creatures and Goblin Scavenger. Selected owned creatures look like in the game. Your Codex count skips Outfiter unlocks."
+        },
+        {
+          "mod": "Map Editor",
+          "type": "fixed",
+          "text": "Closed a security hole in loading shared Map Workshop maps."
+        },
+        {
+          "mod": "Outfiter",
+          "type": "fixed",
+          "text": "Turning the mod off now removes the outfits and mounts it unlocked."
+        }
+      ]
+    },
+    {
       "version": "5.6.4",
       "changes": [
         {

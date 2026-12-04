@@ -2164,6 +2164,24 @@ function createCyclopediaCorpseSprite(id) {
   return img;
 }
 
+/**
+ * A game misc sheet whose frames are stacked and timed by CSS keyframes (`at`: percent of `ms` per frame): a 64px sprite anchored on the bottom-right of its tile
+ * (2 x 2 tiles, clipped as the game's viewport clips it), played from `startMs` of every loop of `D`. `w` / `frameH` / `sheetH` are the sheet's own pixels.
+ */
+function createCyclopediaMiscStrip({ src, w, frameH, sheetH, ms, at }, D, startMs) {
+  const cell = CYCLOPEDIA_SCENE_LAYOUT.cell;
+  const k = cell / 32;
+  const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/misc/${src}.png`;
+  probeCyclopediaSceneAsset(`misc ${src}`, url, { ratio: sheetH / w });
+  const el = document.createElement('div');
+  el.style.cssText = `position:absolute;left:${-cell}px;top:${-cell}px;width:${2 * cell}px;height:${2 * cell}px;`
+    + `background:url(${url}) 0 0 / ${w * k}px ${sheetH * k}px no-repeat;image-rendering:pixelated;`;
+  const frame = (n, offset) => ({ offset, backgroundPositionY: `${-n * frameH * k}px`, easing: 'step-end' });
+  const q = (t) => Math.min(0.999, t / D);
+  el.animate([frame(0, 0), ...at.map((pc, n) => frame(n, q(startMs + (pc / 100) * ms))), frame(at.length - 1, 1)], { duration: D, iterations: Infinity });
+  return el;
+}
+
 function createCyclopediaItemSheet(id, frames = 1, loopMs = 1000, wTiles = 1, keys = null, delay = 0, hTiles = 1) {
   const L = CYCLOPEDIA_SCENE_LAYOUT;
   const n = Math.max(1, frames);
@@ -2202,11 +2220,11 @@ function buildCyclopediaSceneOverlays(geo, timeline, overlays) {
     const tile = placeCyclopediaSceneEl(document.createElement('div'), baseCol + (ov.dx || 0), baseRow + (ov.dy || 0));
     tile.style.pointerEvents = 'none';
     tile.style.opacity = '0';
-    tile.style.zIndex = String(ov.kind === 'aura' || ov.kind === 'timed' || ov.kind === 'glow' || ov.kind === 'circle' || ov.kind === 'trap' || ov.kind === 'rune' || ov.kind === 'fade' || ov.ground ? CYCLOPEDIA_SCENE_Z.ground : ov.kind === 'fall' ? CYCLOPEDIA_SCENE_Z.creature : CYCLOPEDIA_SCENE_Z.effect);
+    tile.style.zIndex = String(ov.over ? CYCLOPEDIA_SCENE_Z.effect : ov.kind === 'aura' || ov.kind === 'timed' || ov.kind === 'glow' || ov.kind === 'circle' || ov.kind === 'trap' || ov.kind === 'rune' || ov.kind === 'fade' || ov.ground ? CYCLOPEDIA_SCENE_Z.ground : ov.kind === 'fall' ? CYCLOPEDIA_SCENE_Z.creature : CYCLOPEDIA_SCENE_Z.effect);
     if (ov.kind === 'rune') {
       // Elf's Wild Growth rune (the game's `wildGrowth` item, a 64px sprite at 60% opacity): it fades in over 300ms while it drops in from above (`translateFromTopElastic`,
       // 500ms, linear: it falls, overshoots and settles), stays and is removed at once after `ms` (no fade-out); `ms` is how long it lasts from `at`.
-      const sheet = createCyclopediaItemSheet(ov.id, ov.f ?? 1, ov.loopMs ?? 1000, ov.w || 2, null, 0, ov.h || 2); // `f` frames per `loopMs` for an animated one (the Dwarf's barrel: 4 per 200ms)
+      const sheet = ov.strip ? createCyclopediaMiscStrip(ov.strip, D, ov.at) : createCyclopediaItemSheet(ov.id, ov.f ?? 1, ov.loopMs ?? 1000, ov.w || 2, null, 0, ov.h || 2); // `f` frames per `loopMs` for an animated one (the Dwarf's barrel: 4 per 200ms)
       tile.appendChild(sheet);
       tile.style.opacity = '1';
       const op = ov.op ?? 0.6;
@@ -2220,6 +2238,7 @@ function buildCyclopediaSceneOverlays(geo, timeline, overlays) {
           ? [{ offset: f(ov.at + ov.ms), opacity: op, easing: 'ease-out' }, { offset: f(ov.at + ov.ms + ov.outMs), opacity: 0 }, { offset: 1, opacity: 0 }] // `outMs`: it fades out (the Geomancer's stones, 700ms)
           : [{ offset: f(ov.at + ov.ms), opacity: op, ...CYCLOPEDIA_SCENE_HOLD }, { offset: Math.min(0.999, f(ov.at + ov.ms) + 0.0005), opacity: 0 }, { offset: 1, opacity: 0 }])], { duration: D, iterations: Infinity, easing: 'linear' });
       if (ov.dx === -1 && ov.dy === -1) { cyclopediaSceneLog('rune', () => ({ atMs: ov.at, lastsMs: ov.ms, removedAtMs: ov.at + ov.ms, loopMs: D })); }
+      if (ov.strip) return tile; // its fall is in its own sheet
       const first = ov.drop === 'soft' ? -50 : -100;
       const drop = [[0, first], [0.4, first], [0.6, 11.75], [0.62, 9.27], [0.7, -2.39], [0.72, -2.35], [0.8, 0.39], [0.82, 0.52], [0.9, -0.1], [0.92, -0.08], [1, 0]];
       sheet.animate([{ offset: 0, translate: `0 ${first}%`, ...CYCLOPEDIA_SCENE_HOLD }, ...drop.map(([p, y]) => ({ offset: f(ov.at + p * dropMs), translate: `0 ${y}%` })), { offset: 1, translate: '0 0' }],
@@ -3406,150 +3425,6 @@ function setCyclopediaSceneFacing(el, direction) {
 }
 
 /**
- * Perimeter scene (Dwarf Geomancer): the game drops one stone per tick on every tile of the convex hull of the free
- * board tiles (the board's rim); each stone hits the enemies on the tiles next to it, then after STONE_CLEANUP_DELAY the
- * stones fade and the Geomancer heals. The preview board is a small 7x5 one: the Geomancer in the middle, a dummy
- * beside the rim. `part.push = { mode: 'perimeter', dummyId, cleanupMs, stoneIds }`; `part.effects`: `fallingStones`
- * (on the hit dummy) and `heal` (w: 'self', on the creature). Without stone sprite ids the stones are grey tiles.
- */
-function createCyclopediaPerimeterGrid(part, createCaster) {
-  const L = CYCLOPEDIA_SCENE_LAYOUT;
-  const TM = CYCLOPEDIA_SCENE_TIMING;
-  const TICK = 62.5; // the game's stagger: one stone per tick
-  const cols = 7;
-  const rowsN = 7;
-  const cleanupMs = Math.min(1200, part.push.cleanupMs || 1200); // the game waits 2s; a preview needs less
-  const START = 400;
-  const FADE_IN = 300;
-  const FADE_OUT = 700;
-  const geo = { cols, rowsN, midCol: 3, midRow: 3 };
-  const dummyAt = [1, 3];
-  const stoneIds = (part.push.stoneIds || []).filter(Boolean);
-  const fall = (part.effects || []).find((e) => e.w !== 'self');
-  const heal = (part.effects || []).find((e) => e.w === 'self');
-
-  // The game casts again every STONE_TOSS_MS while free tiles remain, each cast filling the outermost ring of free tiles.
-  // Here: ring after ring from radius 3 inward, one stone per tick clockwise from the top, until the circle is full
-  // (the creature's and the dummy's tiles stay free of stones).
-  const RING_GAP = 800; // the game waits 1s between casts
-  const taken = new Set([`${geo.midCol},${geo.midRow}`, `${dummyAt[0]},${dummyAt[1]}`]);
-  const angleOf = ([c, r]) => (Math.atan2(c - geo.midCol, geo.midRow - r) + 2 * Math.PI) % (2 * Math.PI);
-  const rim = [];
-  for (let ring = 0, radius = 3; radius >= 1; radius--, ring++) {
-    const tiles = [];
-    for (let r = 0; r < rowsN; r++) {
-      for (let c = 0; c < cols; c++) {
-        if (Math.round(Math.hypot(c - geo.midCol, r - geo.midRow)) === radius && !taken.has(`${c},${r}`)) tiles.push([c, r]);
-      }
-    }
-    tiles.sort((a, b) => angleOf(a) - angleOf(b));
-    tiles.forEach((tile, k) => rim.push([tile[0], tile[1], START + ring * RING_GAP + k * TICK]));
-  }
-  const lastDrop = Math.max(...rim.map((x) => x[2]));
-  const fadeStart = lastDrop + FADE_IN + cleanupMs;
-  const D = fadeStart + FADE_OUT + 500;
-  const f = (ms) => ms / D;
-  cyclopediaSceneLog('perimeter grid', () => ({ stones: rim.length, cleanupMs, durationMs: D, stoneSprites: stoneIds.length }));
-
-  const grid = document.createElement('div');
-  grid.style.cssText = `position:relative;width:${cols * L.cell}px;height:${rowsN * L.cell}px;overflow:visible;`;
-  const floor = buildCyclopediaSceneFloor(geo);
-  grid.appendChild(floor.layer);
-
-  const sprites = [];
-  let dummyHitAt = null;
-  rim.forEach(([col, row, at], i) => {
-    const tile = placeCyclopediaSceneEl(document.createElement('div'), col, row);
-    tile.style.opacity = '0';
-    tile.style.zIndex = String(CYCLOPEDIA_SCENE_Z.creature);
-    if (stoneIds.length) {
-      const sprite = document.createElement('div');
-      sprite.className = `sprite item relative id-${stoneIds[i % stoneIds.length]}`;
-      sprite.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;transform:scale(var(--scene-tile-scale,1));';
-      const viewport = document.createElement('div');
-      viewport.className = 'viewport';
-      viewport.style.overflow = 'hidden';
-      const img = document.createElement('img');
-      img.alt = String(stoneIds[i % stoneIds.length]);
-      img.className = 'spritesheet';
-      viewport.appendChild(img);
-      sprite.appendChild(viewport);
-      tile.appendChild(sprite);
-      sprites.push(sprite);
-    } else {
-      tile.style.background = 'rgba(130,130,130,0.8)';
-    }
-    // Drops from above while fading in, stays, fades out together at the cleanup.
-    tile.animate(
-      [{ offset: 0, opacity: 0, transform: 'translateY(0)' },
-        { offset: f(at), opacity: 0, transform: `translateY(${part.push.alt ? 0 : -L.cell * 0.6}px)` }, // presents only fade in
-        { offset: f(at + FADE_IN), opacity: 1, transform: 'translateY(0)' },
-        { offset: f(fadeStart), opacity: 1, transform: 'translateY(0)' },
-        { offset: f(fadeStart + FADE_OUT), opacity: 0, transform: 'translateY(0)' },
-        { offset: 1, opacity: 0, transform: 'translateY(0)' }],
-      { duration: D, iterations: Infinity }
-    );
-    grid.appendChild(tile);
-    // The dummy is hit by the first stone that lands on a tile next to it.
-    if (Math.abs(col - dummyAt[0]) <= 1 && Math.abs(row - dummyAt[1]) <= 1 && dummyHitAt == null) dummyHitAt = at + FADE_IN;
-  });
-
-  const caster = buildCyclopediaSceneCaster({ casterCol: geo.midCol, casterRow: geo.midRow }, () => createCaster());
-  idleCyclopediaSceneCreature(caster.tile); // the creature stands while it casts
-  const dummy = buildCyclopediaSceneCaster({ casterCol: dummyAt[0], casterRow: dummyAt[1] }, () => createCaster(part.push.dummyId));
-  grid.appendChild(dummy.tile);
-  grid.appendChild(caster.tile);
-  setCyclopediaSceneFacing(caster.tile, 'west');
-  setCyclopediaSceneFacing(dummy.tile, 'east');
-  idleCyclopediaSceneCreature(dummy.tile); // a stunned / rooted / pushed creature stands: it does not walk in place
-
-  // One-shot sprite-sheet effect on a tile (or the creature) at `atMs`.
-  const playEffect = (eff, col, row, atMs, sizeTiles) => {
-    const frames = eff.f || 1;
-    const E = L.cell * sizeTiles;
-    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${eff.id}.png`;
-    probeCyclopediaSceneAsset(`effect ${eff.n}`, url, { ratio: frames });
-    const start = f(atMs);
-    const end = Math.min(0.999, start + (frames * TM.msPerFrame) / D);
-    const el = document.createElement('div');
-    el.style.cssText = cyclopediaCentredBoxCss(col, row, E, L.cell)
-      + `background:url(${url}) 0 0 / ${E}px ${E * frames}px no-repeat;image-rendering:pixelated;opacity:0;pointer-events:none;z-index:${CYCLOPEDIA_SCENE_Z.missile};`;
-    el.animate(
-      [{ offset: 0, opacity: 0, backgroundPositionY: '0px' },
-        { offset: start, opacity: 1, backgroundPositionY: '0px', easing: `steps(${frames},end)` },
-        { offset: end - 0.001, opacity: 1, backgroundPositionY: `${-E * frames}px` },
-        { offset: end, opacity: 0, backgroundPositionY: `${-E * frames}px` },
-        { offset: 1, opacity: 0, backgroundPositionY: '0px' }],
-      { duration: D, iterations: Infinity }
-    );
-    grid.appendChild(el);
-  };
-  if (dummyHitAt != null) {
-    if (fall) playEffect(fall, dummyAt[0], dummyAt[1], dummyHitAt, 1);
-    dummy.tile.animate(
-      [{ offset: 0, transform: 'translateX(0)' }, { offset: f(dummyHitAt), transform: 'translateX(0)' },
-        { offset: f(dummyHitAt + 80), transform: `translateX(${L.cell * 0.12}px)` }, { offset: f(dummyHitAt + 250), transform: 'translateX(0)' }, { offset: 1, transform: 'translateX(0)' }],
-      { duration: D, iterations: Infinity }
-    );
-  }
-  if (heal) playEffect(heal, geo.midCol, geo.midRow, fadeStart, 1);
-
-  let fitted = false;
-  const fitStones = () => {
-    if (fitted || !sprites.length) return;
-    const w = sprites[0].offsetWidth;
-    if (!w) return;
-    fitted = true;
-    sprites.forEach((s) => s.style.setProperty('--scene-tile-scale', String(L.cell / w)));
-    cyclopediaSceneLog('perimeter stone sprite', () => ({ ids: stoneIds, nativePx: w }));
-  };
-  // A stone that lands beside the dummy hurts it: physical damage (STONE_BASE_DMG + STONE_DMG_PER_AD x AD), a number each time.
-  rim.filter(([c, r]) => Math.max(Math.abs(c - dummyAt[0]), Math.abs(r - dummyAt[1])) <= 1)
-    .forEach(([, , at]) => grid.appendChild(createCyclopediaNumber(dummyAt[0], dummyAt[1], D, { at: at + FADE_IN, kind: 'damage', type: 'physical', dtype: 'physical' })));
-  return { grid, fit: () => { floor.fit(); fitStones(); caster.fit(); dummy.fit(); }, preview: [], duration: D };
-}
-
-/**
  * Barrel scene (Dwarf): the dwarf drops a barrel of beer on a free tile next to its target, runs away from it, and
  * when the barrel's charge (BARREL_CHARGE_MS, the game's 3s) ends the BARREL explodes (a blue `splash` on it, `soup` on
  * its 3x3 area) and hits the target. `part.push = { mode: 'barrel', dummyId, chargeMs, barrelSpriteId? }`;
@@ -4162,7 +4037,7 @@ function createCyclopediaAbilityScene(scene, createCaster) {
       groups.get(key).push(mask);
     });
     if (part.push) {
-      const makeGrid = { arena: createCyclopediaArenaGrid, walls: createCyclopediaWallsGrid, barrel: createCyclopediaBarrelGrid, perimeter: createCyclopediaPerimeterGrid }[part.push.mode] || createCyclopediaPushGrid;
+      const makeGrid = { arena: createCyclopediaArenaGrid, walls: createCyclopediaWallsGrid, barrel: createCyclopediaBarrelGrid }[part.push.mode] || createCyclopediaPushGrid;
       const built = makeGrid(part, createCaster);
       row.appendChild(built.grid);
       fits.push(built.fit);
@@ -11959,11 +11834,13 @@ function createOwnedCreatureTile(monster, status, selected, onClick) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'focus-style-visible relative';
-  button.style.cssText = 'width: 34px; height: 34px; padding: 0; border: none; background: none; cursor: pointer;'
-    + (selected ? ' outline: 2px solid #ffe066; outline-offset: 1px;' : '');
+  button.style.cssText = 'width: 34px; height: 34px; padding: 0; border: none; background: none; cursor: pointer;';
 
   const slot = document.createElement('div');
-  slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden pointer-events-none';
+  slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden pointer-events-none'
+    + (selected ? " data-[highlighted='true']:unset-border-image data-[multiselected='true']:border-villain" : ' dithered');
+  // The game's own selected-slot look (its inventory grid).
+  slot.dataset.highlighted = slot.dataset.multiselected = String(selected);
   button.appendChild(slot);
 
   const rarityBg = document.createElement('div');
@@ -13299,7 +13176,6 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
           awakenTooltipComponent = tooltipComponent;
         } else {
           normalTooltipComponent = tooltipComponent; // Store normal reference for toggling
-          normalRootElement = rootElement; // Store normal root element for toggling
         }
         
         if (tooltipComponent && typeof tooltipComponent.mount === 'function') {
@@ -15119,7 +14995,7 @@ const CYCLOPEDIA_CODEX_ROWS = [
  * Codex progress for the Home profile column, counted like the game's own Codex dialog: per category, `total`
  * leaves out exclusive cards while `owned` includes the exclusives you hold (so it can exceed `total`), and the
  * headline `all` counts non-exclusive cards only. Every category goes through the game's resolver. Your own
- * profile reads the live state; another player's comes from `profileData.codexData` (their profile page data, see
+ * profile reads the live state (minus what Outfiter unlocked locally); another player's comes from `profileData.codexData` (their profile page data, see
  * CyclopediaApi.fetchProfilePage) plus their profile monsters and equips. Without the resolver or that data it falls
  * back to your own outfit and mount cards, or null for other players. Returns null when the catalog is unreadable.
  */
@@ -15129,6 +15005,12 @@ function getCyclopediaCodexProgress(profileData) {
   const ctx = globalThis.state?.player?.getSnapshot?.()?.context;
   const own = !!(ctx?.codex && profileData?.name && ctx.name === profileData.name);
   const total = (category) => catalog.rows[category].filter((row) => row.codexAvailability !== 'exclusive').length;
+  // Outfiter's "unlock all" writes outfits and mounts you lack into your live Codex: leave those out.
+  const ownCodex = own ? { ...ctx.codex } : null;
+  for (const category of own ? ['outfit', 'mount'] : []) {
+    ownCodex[category] = Object.fromEntries(Object.entries(ctx.codex[category] ?? {})
+      .filter(([id]) => !window.Outfiter?.isAdded?.(category, id)));
+  }
 
   // The empty right-hand profile card (before a search) shows the same rows at zero.
   if (profileData?.placeholder) {
@@ -15141,7 +15023,7 @@ function getCyclopediaCodexProgress(profileData) {
   try {
     if (catalog.resolver && own && catalog.regions) {
       const completedRegions = new Set(catalog.regions.Up.map((region) => region.id).filter((id) => catalog.regions.xY(id, ctx)));
-      resolve = catalog.resolver({ codex: ctx.codex, monsters: ctx.monsters, equips: ctx.equips, rooms: ctx.rooms, completedRegions, highscoreRoomIds: new Set() });
+      resolve = catalog.resolver({ codex: ownCodex, monsters: ctx.monsters, equips: ctx.equips, rooms: ctx.rooms, completedRegions, highscoreRoomIds: new Set() });
     } else if (catalog.resolver && !own && profileData?.codexData?.codex) {
       const data = profileData.codexData;
       resolve = catalog.resolver({
@@ -15174,7 +15056,7 @@ function getCyclopediaCodexProgress(profileData) {
         }
       }
     } else if (category === 'outfit' || category === 'mount') {
-      const have = new Set(Object.keys(ctx.codex[category] ?? {}).map(Number));
+      const have = new Set(Object.keys(ownCodex[category] ?? {}).map(Number));
       owned = 0;
       for (const row of catalog.rows[category]) {
         const id = Number(row.card?.[CYCLOPEDIA_CODEX_STORED[category]]);
@@ -15191,7 +15073,7 @@ function getCyclopediaCodexProgress(profileData) {
   if (rows.length === 0) return null;
   const all = resolve ? { key: 'codexAll', icon: '/assets/icons/codex.png', owned: allOwned, total: allTotal, exclusive: allExclusive } : null;
   // Spares: copies above the first of each pack card (what can be sharded or traded), from the same codex counts.
-  const heldCodex = own ? ctx.codex : profileData?.codexData?.codex;
+  const heldCodex = own ? ownCodex : profileData?.codexData?.codex;
   let spares = null;
   if (heldCodex) {
     spares = 0;

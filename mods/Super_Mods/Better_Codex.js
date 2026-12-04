@@ -291,13 +291,14 @@
 
   // As the game fills a Codex slot: unscaled, the art centred in its frame, then moved by the
   // card's own nudge from the game's table.
-  function drawSlot(canvas, frame, category, id) {
+  function drawSlot(canvas, frame, category, id, offset) {
     const bounds = opaqueBounds(frame);
     if (!bounds) return;
     const [left, top, right, bottom] = bounds;
-    let nudge;
+    // Outfiter's cards bring their own offset; the game has one per id for the rest.
+    let nudge = offset;
     try {
-      nudge = getGameLookups().slotOffset[category]?.(id);
+      nudge ||= getGameLookups().slotOffset[category]?.(id);
     } catch (error) {
       console.warn('[Better Codex] Offset failed for', category, id, error);
     }
@@ -731,7 +732,7 @@
     if (category === 'monster') return creatureSprite(data.metadata, id);
     // Drawn only once scrolled into view, inside the wrapper drawSlot moves.
     const canvas = sizedCanvas();
-    const paint = (target, frame) => drawSlot(target, frame, category, Number(id));
+    const paint = (target, frame) => drawSlot(target, frame, category, Number(id), data.offset);
     canvas.betterCodexDraw = category === 'outfit'
       ? () => drawOutfit(canvas, { ...player, outfitId: Number(id), mountId: null }, paint)
       : () => loadFrame(`/assets/playerMount/${id}.png`, (frame) => paint(canvas, frame));
@@ -999,7 +1000,7 @@
   }
 
   // =======================
-  // Extras: what the game hides from its Codex
+  // Extras: what the game hides from its Codex, plus Outfiter's own outfits and mounts
   // =======================
 
   const EXTRA_CATEGORIES = [...CATEGORIES, 'equip', 'room'];
@@ -1021,6 +1022,7 @@
     ['outfit', 'mount', 'backpack'].forEach((category) => add(category, () => sources()[category]
       .filter(isHidden)
       .map((row) => ({ category, id: row.card[CARD_ID_FIELDS[category]], data: { ...row.card, group: row.group } }))));
+    (window.Outfiter?.getExtraCards?.() || []).forEach((card) => found[card.category].push(card));
     // Creatures come from two tables keyed by id: the monster dictionary, whose entries hold their
     // metadata, and a smaller one holding the metadata itself.
     add('monster', () => {
@@ -1357,7 +1359,9 @@
     if (!foil) flavor.dataset.rarity = rarity;
     line.append(element('span', 'truncate text-whiteDark', group?.name?.[language] || metadata.group || ''), flavor);
     const quote = element('div', 'tooltip-prose pixel-font-14 frame-pressed-1 surface-dark px-1.5 py-1 text-left');
-    if (group?.quote) quote.appendChild(element('blockquote', '', `"${group.quote[language]}"`));
+    // The game quotes a card's group; Outfiter's cards bring their own text.
+    const text = (card.data.quote || group?.quote)?.[language];
+    if (text) quote.appendChild(element('blockquote', '', `"${text}"`));
     const footer = element('div', 'pixel-font-14 flex items-center justify-between text-whiteDarker');
     footer.append(element('span', '', words?.type[language] || t(card.category)),
       element('span', '', `#${String(position.number).padStart(2, '0')}/${position.total}`));
