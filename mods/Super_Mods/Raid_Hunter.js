@@ -415,6 +415,8 @@ function cancelCurrentRaid(reason = 'unknown') {
 
 // Helper function to perform standard raid cleanup (quest button, monitoring stops)
 function performRaidCleanup() {
+    releaseRaidResources();
+    
     // Hand autoplay + quest button back, or Better Tasker / Automator / Awaken Farmer stay locked
     // out until a page reload (which is skipped when auto-reload is off or a game is running).
     try {
@@ -455,26 +457,6 @@ function performRaidCleanup() {
     
     // Stop auto floor monitoring if we're not on a raid map or not in auto floor mode
     stopAutoFloorGameEndMonitoring();
-}
-
-// Helper function to disable Bestiary Automator settings if not blocked by Better Tasker
-function disableBestiaryAutomatorSettingsIfSafe() {
-    // Check if Better Tasker is active before disabling Bestiary Automator settings
-    if (window.betterTaskerState && window.betterTaskerState.isTaskerEnabled) {
-        console.log('[Raid Hunter] Better Tasker is active - skipping Bestiary Automator settings reset to avoid conflicts');
-        return;
-    }
-    
-    // Disable Bestiary Automator's autorefill stamina when raid ends
-    const settings = loadSettings();
-    if (settings.autoRefillStamina) {
-        console.log('[Raid Hunter] Raid ended - disabling Bestiary Automator autorefill stamina...');
-        disableBestiaryAutomatorStaminaRefill();
-    }
-    if (settings.fasterAutoplay) {
-        console.log('[Raid Hunter] Raid ended - disabling Bestiary Automator faster autoplay...');
-        disableBestiaryAutomatorFasterAutoplay();
-    }
 }
 
 // Helper function to sort raid queue by priority and expiration time
@@ -1697,6 +1679,7 @@ function handlePageVisibilityChange() {
                             priority: getRaidPriority(raidName),
                             expiresAt: raid?.expiresAt || Infinity
                         };
+                        applyRaidAutomatorSettings(currentRaidInfo.name);
                     }
                     
                     // Reclaim quest button control if needed
@@ -1727,6 +1710,7 @@ function handlePageVisibilityChange() {
                     return; // Don't process new raids
                 } else {
                     console.log('[Raid Hunter] Was raiding but state changed - resetting raid state');
+                    releaseRaidResources();
                     isCurrentlyRaiding = false;
                     currentRaidInfo = null;
                 }
@@ -1756,6 +1740,7 @@ function handlePageVisibilityChange() {
                             priority: getRaidPriority(raidName),
                             expiresAt: raid?.expiresAt || Infinity
                         };
+                        applyRaidAutomatorSettings(currentRaidInfo.name);
                         
                         // Reclaim quest button control
                         modifyQuestButtonForRaiding();
@@ -2974,6 +2959,7 @@ function updateBestiaryAutomatorConfig(configUpdate, settingName, verifyProperty
         console.log(`[Raid Hunter] Bestiary Automator not available for ${settingName}`);
         // Retry in 2 seconds
         setTimeout(() => {
+            if (!isCurrentlyRaiding) return;
             const retryAutomator = findBestiaryAutomator();
             if (retryAutomator) {
                 console.log(`[Raid Hunter] Retrying Bestiary Automator ${settingName}...`);
@@ -2995,6 +2981,7 @@ function updateBestiaryAutomatorConfig(configUpdate, settingName, verifyProperty
 
 // Enable Bestiary Automator's autorefill stamina setting
 function enableBestiaryAutomatorStaminaRefill() {
+    if (!isCurrentlyRaiding) return false; // delayed call after the raid ended
     return withControl(window.BestiaryAutomatorSettingsManager, 'Raid Hunter', () => {
         return updateBestiaryAutomatorConfig(
             { autoRefillStamina: true },
@@ -3004,24 +2991,9 @@ function enableBestiaryAutomatorStaminaRefill() {
     }, 'enable Bestiary Automator autorefill stamina');
 }
 
-// Disable Bestiary Automator's autorefill stamina setting
-function disableBestiaryAutomatorStaminaRefill() {
-    return withControlCheck(window.BestiaryAutomatorSettingsManager, 'Raid Hunter', () => {
-        const automator = findBestiaryAutomator();
-        if (automator) {
-            console.log('[Raid Hunter] Restoring Bestiary Automator autorefill stamina...');
-            restoreAutomatorSetting(automator, 'autoRefillStamina');
-            console.log('[Raid Hunter] Bestiary Automator autorefill stamina restored');
-            return true;
-        } else {
-            console.log('[Raid Hunter] Bestiary Automator not available for autorefill stamina');
-            return false;
-        }
-    }, 'disable Bestiary Automator autorefill stamina');
-}
-
 // Enable Bestiary Automator's faster autoplay setting
 function enableBestiaryAutomatorFasterAutoplay() {
+    if (!isCurrentlyRaiding) return false; // delayed call after the raid ended
     return withControl(window.BestiaryAutomatorSettingsManager, 'Raid Hunter', () => {
         return updateBestiaryAutomatorConfig(
             { fasterAutoplay: true },
@@ -3031,20 +3003,39 @@ function enableBestiaryAutomatorFasterAutoplay() {
     }, 'enable Bestiary Automator faster autoplay');
 }
 
-// Disable Bestiary Automator's faster autoplay setting
-function disableBestiaryAutomatorFasterAutoplay() {
-    return withControlCheck(window.BestiaryAutomatorSettingsManager, 'Raid Hunter', () => {
-        const automator = findBestiaryAutomator();
-        if (automator) {
-            console.log('[Raid Hunter] Restoring Bestiary Automator faster autoplay...');
-            restoreAutomatorSetting(automator, 'fasterAutoplay');
-            console.log('[Raid Hunter] Bestiary Automator faster autoplay restored');
-            return true;
-        } else {
-            console.log('[Raid Hunter] Bestiary Automator not available for faster autoplay');
-            return false;
-        }
-    }, 'disable Bestiary Automator faster autoplay');
+// Put back whatever Raid Hunter changed. Does nothing without a baseline, and waits while another mod holds
+// the settings control. Safe to call from any raid exit.
+function restoreBestiaryAutomatorSettings() {
+    const keys = Object.keys(automatorBaseline);
+    if (keys.length === 0) return;
+    const automator = findBestiaryAutomator();
+    if (!automator) {
+        console.log('[Raid Hunter] Bestiary Automator not available - cannot restore settings');
+        return;
+    }
+    withControl(window.BestiaryAutomatorSettingsManager, 'Raid Hunter', () => {
+        keys.forEach((key) => restoreAutomatorSetting(automator, key));
+        console.log(`[Raid Hunter] Restored Bestiary Automator settings: ${keys.join(', ')}`);
+    }, 'restore Bestiary Automator settings');
+}
+
+// Turn on the Bestiary Automator settings an enabled raid wants, for new and resumed raids alike.
+// restoreBestiaryAutomatorSettings() undoes it.
+function applyRaidAutomatorSettings(raidName) {
+    const settings = loadSettings();
+    if (!(settings.enabledRaidMaps || []).includes(raidName)) return;
+
+    const wanted = [];
+    if (getRaidAutoRefillStamina(raidName)) wanted.push(['autorefill stamina', enableBestiaryAutomatorStaminaRefill]);
+    if (settings.fasterAutoplay) wanted.push(['faster autoplay', enableBestiaryAutomatorFasterAutoplay]);
+
+    wanted.forEach(([label, enable]) => {
+        console.log(`[Raid Hunter] Enabling Bestiary Automator ${label} for ${raidName}...`);
+        // Delay so Bestiary Automator is initialized (Chrome), then retry once
+        setTimeout(() => {
+            if (!enable()) setTimeout(enable, 2000);
+        }, 500);
+    });
 }
 
 // Post-navigation settings validation
@@ -3262,16 +3253,7 @@ function toggleAutomation() {
         // Stop stamina tooltip monitoring
         stopStaminaTooltipMonitoring();
         
-        // Disable Bestiary Automator's autorefill stamina when Raid Hunter is disabled
-        const settings = loadSettings();
-        if (settings.autoRefillStamina) {
-            console.log('[Raid Hunter] Automation disabled - disabling Bestiary Automator autorefill stamina...');
-            disableBestiaryAutomatorStaminaRefill();
-        }
-        if (settings.fasterAutoplay) {
-            console.log('[Raid Hunter] Automation disabled - disabling Bestiary Automator faster autoplay...');
-            disableBestiaryAutomatorFasterAutoplay();
-        }
+        releaseRaidResources();
         
         // Stop any ongoing raid monitoring
         if (raidEndCheckInterval) {
@@ -3361,6 +3343,7 @@ function isSafeToReload() {
 // Interrupts current raid for higher priority raid
 function interruptCurrentRaid(callback) {
     console.log(`[Raid Hunter] Interrupting current raid: ${currentRaidInfo?.name} for higher priority raid`);
+    releaseRaidResources();
     
     // Manually reset raid state WITHOUT clearing the queue (we need it for the next raid)
     isCurrentlyRaiding = false;
@@ -3516,8 +3499,7 @@ async function stopAutoplayOnRaidEnd() {
                 // Stop raid end checking
                 stopRaidEndChecking();
                 
-                // Disable Bestiary Automator settings if safe to do so
-                disableBestiaryAutomatorSettingsIfSafe();
+                releaseRaidResources();
                 
                 // Navigate to next raid after cleanup delay (reduced from 2000ms for faster processing)
                 setTimeout(() => {
@@ -3574,9 +3556,6 @@ function handleNoMoreRaids() {
         
         // Perform standard raid cleanup
         performRaidCleanup();
-        
-        // Disable Bestiary Automator settings if safe to do so
-        disableBestiaryAutomatorSettingsIfSafe();
         
         // Reload page after cleanup to reset cache, DOM, and check for more raids
         setTimeout(() => {
@@ -3990,36 +3969,7 @@ async function handleEventOrRaid(roomId) {
         console.error('[Raid Hunter] Error calculating sleep duration:', error);
     }
 
-    // Enable Bestiary Automator's autorefill stamina if per-raid or global setting is enabled
-    const autoRefillStamina = getRaidAutoRefillStamina(raidName);
-    if (autoRefillStamina) {
-        console.log(`[Raid Hunter] Auto-refill stamina enabled for ${raidName} - enabling Bestiary Automator autorefill...`);
-        // Add a small delay to ensure Bestiary Automator is fully initialized in Chrome
-        setTimeout(() => {
-            const success = enableBestiaryAutomatorStaminaRefill();
-            if (!success) {
-                // If first attempt failed, try again with longer delay for Chrome
-                console.log('[Raid Hunter] First attempt failed, retrying with longer delay for Chrome...');
-                setTimeout(() => {
-                    enableBestiaryAutomatorStaminaRefill();
-                }, 2000);
-            }
-        }, 500);
-    }
-    if (settings.fasterAutoplay) {
-        console.log('[Raid Hunter] Faster autoplay enabled - enabling Bestiary Automator faster autoplay...');
-        // Add a small delay to ensure Bestiary Automator is fully initialized in Chrome
-        setTimeout(() => {
-            const success = enableBestiaryAutomatorFasterAutoplay();
-            if (!success) {
-                // If first attempt failed, try again with longer delay for Chrome
-                console.log('[Raid Hunter] First attempt failed, retrying with longer delay for Chrome...');
-                setTimeout(() => {
-                    enableBestiaryAutomatorFasterAutoplay();
-                }, 2000);
-            }
-        }, 500);
-    }
+    applyRaidAutomatorSettings(raidName);
     if (settings.enableDragonPlant) {
         console.log('[Raid Hunter] Dragon Plant enabled - enabling via Autoseller...');
         enableAutosellerDragonPlant();
@@ -4201,6 +4151,23 @@ function verifyRaidStarted() {
     }
 }
 
+// Only the running raid has a sleep timer
+let raidSleepTimeout = null;
+let raidSleepStatusInterval = null;
+
+function clearRaidSleepTimer() {
+    clearTimeout(raidSleepTimeout);
+    clearInterval(raidSleepStatusInterval);
+    raidSleepTimeout = null;
+    raidSleepStatusInterval = null;
+}
+
+// Every raid exit goes through here
+function releaseRaidResources() {
+    clearRaidSleepTimer();
+    restoreBestiaryAutomatorSettings();
+}
+
 // Start the actual sleep timer for raid duration
 function startRaidSleepTimer(roomId) {
     try {
@@ -4242,8 +4209,10 @@ function startRaidSleepTimer(roomId) {
                 // NOTE: We intentionally keep autoplay state monitoring AND stamina tooltip monitoring running
                 
                 // Set up the sleep timer
-                setTimeout(() => {
+                clearRaidSleepTimer();
+                raidSleepTimeout = setTimeout(() => {
                     console.log(`[Raid Hunter] Raid sleep timer expired - checking for new raids`);
+                    releaseRaidResources();
                     isCurrentlyRaiding = false;
                     currentRaidInfo = null;
                     
@@ -4257,12 +4226,12 @@ function startRaidSleepTimer(roomId) {
                 }, sleepDuration);
                 
                 // Optional: Status updates every 10 minutes (less frequent)
-                const statusInterval = setInterval(() => {
+                raidSleepStatusInterval = setInterval(() => {
                     const remaining = Math.round((currentRaid.expiresAt - Date.now()) / 1000 / 60);
                     if (remaining > 0) {
                         console.log(`[Raid Hunter] Raid in progress - ${remaining} minutes remaining`);
                     } else {
-                        clearInterval(statusInterval);
+                        clearInterval(raidSleepStatusInterval);
                     }
                 }, 10 * 60 * 1000); // Every 10 minutes
                 
@@ -4281,6 +4250,7 @@ function startRaidSleepTimer(roomId) {
 // Handle raid failure with retry logic
 function handleRaidFailure(reason) {
     console.log(`[Raid Hunter] Raid failed: ${reason}`);
+    releaseRaidResources();
     
     raidRetryCount++;
     
@@ -4514,6 +4484,7 @@ async function checkForExistingRaids() {
                     priority: priority,
                     expiresAt: matchingRaid.expiresAt || Infinity
                 };
+                applyRaidAutomatorSettings(currentRaidInfo.name);
                 
                 // Modify quest button to show raiding state
                 modifyQuestButtonForRaiding();
@@ -4554,6 +4525,8 @@ async function checkForExistingRaids() {
         }
     } catch (error) {
         console.error("[Raid Hunter] Error checking for existing raids:", error);
+    } finally {
+        isCheckingExistingRaids = false;
     }
 }
 
@@ -7029,6 +7002,7 @@ function startAutoplayStateMonitoring() {
                 } else if (isAutoplay && !isOnCorrectRaidMap()) {
                     // Autoplay on wrong map - restore quest button
                     console.log('[Raid Hunter] Autoplay on wrong map - restoring quest button');
+                    releaseRaidResources();
                     isCurrentlyRaiding = false;
                     currentRaidInfo = null;
                     
@@ -7074,6 +7048,7 @@ function startQuestButtonValidation() {
             // Check if we're on the correct raid map first
             if (!isOnCorrectRaidMap()) {
                 console.log('[Raid Hunter] User switched to different map - quest button restored');
+                releaseRaidResources();
                 isCurrentlyRaiding = false;
                 currentRaidInfo = null;
                 restoreQuestButtonAppearance();
@@ -7106,6 +7081,7 @@ function startQuestButtonValidation() {
                 
                 // Autoplay paused but raid still active - restore quest button
                 console.log('[Raid Hunter] Autoplay paused - quest button restored');
+                releaseRaidResources();
                 isCurrentlyRaiding = false;
                 currentRaidInfo = null;
                 restoreQuestButtonAppearance();
@@ -7119,6 +7095,7 @@ function startQuestButtonValidation() {
             if (!hasActiveRaids) {
                 console.log('[Raid Hunter] Quest button restored');
                 isCurrentlyRaiding = false;
+                releaseRaidResources();
                 currentRaidInfo = null;
                 restoreQuestButtonAppearance();
                 stopQuestButtonValidation();
@@ -7278,6 +7255,7 @@ function setupAutoFloorGameEndMonitoring() {
                         if (restoredRaidName && restoredRaidName === raidName) {
                             currentRaidInfo = { name: restoredRaidName, roomId: currentRoomIdCheck };
                             isCurrentlyRaiding = true;
+                            applyRaidAutomatorSettings(currentRaidInfo.name);
                             // Only log restoration once per session
                             if (!window.__raidHunterStateRestored) {
                                 console.log('[Raid Hunter] Restored raid state for auto floor monitoring');
@@ -7511,6 +7489,8 @@ function cleanupRaidHunter() {
         if (window.ModCoordination) {
             window.ModCoordination.unregisterMod('Raid Hunter');
         }
+        
+        releaseRaidResources();
         
         // 13. Reset all state using centralized function
         resetState('full');

@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.6.6",
+      "changes": [
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "Autorefill stamina and faster autoplay now apply to resumed raids and switch back afterwards. Toggling it off and on resumes raiding."
+        }
+      ]
+    },
+    {
       "version": "5.6.5",
       "changes": [
         {
