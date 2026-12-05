@@ -2,7 +2,8 @@
  * ba-shared.js — Bestiary Arena SuperMod Loader
  *
  * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BAToast,
- * window.BAQuantityInput, window.BAAutomation and window.BASetupBar, in that order (the later ones use BAAssets at load).
+ * window.BAQuantityInput, window.BAAutomation, window.BASetupBar and window.BAPanel, in that order (some of the later
+ * ones use BAAssets at load).
  * Injected first by injector.js.
  */
 
@@ -760,4 +761,191 @@
     console.warn('[BASetupBar] Could not read the saved setting:', error);
   }
   setVisible(!!(saved && saved.showSetupLabels)); // Mod Settings hides the bar by default
+})();
+
+/**
+ * `window.BAPanel.attach(panel, options)`: drag, edge/corner resize and keep-in-viewport for a fixed-position mod
+ * panel. Pointer capture keeps move/up events on the pressed element, so mouse and touch work and there are no
+ * document listeners to leak.
+ *
+ *   dragHandle   element that moves the panel (presses on its buttons and form fields are ignored)
+ *   dragIgnore   selector for other parts of the drag handle that must not move the panel
+ *   limits       () => ({ minWidth, maxWidth, minHeight, maxHeight }), read on each resize; omit for no resizing
+ *   resizeLabel  accessible name of the resize grips
+ *   onSave       ({ left, top, width?, height? }) after a drag, a resize or a viewport correction
+ *
+ * Returns { clamp, destroy }: clamp() pulls a visible panel back into the viewport (also runs on window resize);
+ * destroy() removes the grips and the window listener.
+ */
+(function () {
+  if (window.BAPanel) return;
+
+  var DIRECTIONS = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
+  var NOT_DRAGGABLE = 'button, input, select, textarea, a, label, [data-dir]';
+
+  function between(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  // `edge` pulls the grips out over the panel's own border, where players grab.
+  function gripCss(dir, edge) {
+    var css = 'position:absolute;z-index:10001;background:transparent;user-select:none;touch-action:none;cursor:' + dir + '-resize;';
+    var out = -edge + 'px;';
+    var vertical = (dir.indexOf('n') >= 0 ? 'top:' : 'bottom:') + out;
+    var horizontal = (dir.indexOf('w') >= 0 ? 'left:' : 'right:') + out;
+    if (dir === 'n' || dir === 's') return css + 'height:8px;width:100%;left:0;' + vertical;
+    if (dir === 'e' || dir === 'w') return css + 'width:8px;height:100%;top:0;' + horizontal;
+    return css + 'width:12px;height:12px;' + vertical + horizontal;
+  }
+
+  /** Calls onMove(dx, dy) while the primary pointer is held on `el`, then onEnd() if it moved. */
+  function trackPointer(el, accepts, onStart, onMove, onEnd) {
+    var origin = null;
+    var moved = false;
+    function down(e) {
+      if (e.button !== 0 || !accepts(e)) return;
+      origin = { x: e.clientX, y: e.clientY };
+      moved = false;
+      el.setPointerCapture(e.pointerId);
+      // Not preventDefault: that would also swallow the mousedown that closes open menus and confirm buttons.
+      document.body.style.userSelect = 'none';
+      onStart();
+    }
+    function move(e) {
+      if (!origin) return;
+      moved = true;
+      onMove(e.clientX - origin.x, e.clientY - origin.y);
+    }
+    function end() {
+      if (!origin) return;
+      origin = null;
+      document.body.style.userSelect = '';
+      onEnd(moved);
+    }
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+    return function () {
+      end();
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', end);
+      el.removeEventListener('pointercancel', end);
+      el.removeEventListener('lostpointercapture', end);
+    };
+  }
+
+  function attach(panel, options) {
+    var onSave = options.onSave;
+    var start = null;
+    var detach = [];
+    var grips = [];
+
+    function position() {
+      return { left: Math.round(parseFloat(panel.style.left) || 0), top: Math.round(parseFloat(panel.style.top) || 0) };
+    }
+
+    // A panel anchored by `right` would stretch once `left` is set, so release it.
+    function place(left, top) {
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+      panel.style.right = 'auto';
+    }
+
+    function moveTo(left, top) {
+      place(between(left, 0, window.innerWidth - panel.offsetWidth), between(top, 0, window.innerHeight - panel.offsetHeight));
+    }
+
+    function remember() {
+      start = panel.getBoundingClientRect();
+    }
+
+    var dragHandle = options.dragHandle;
+    var ignored = options.dragIgnore ? NOT_DRAGGABLE + ', ' + options.dragIgnore : NOT_DRAGGABLE;
+    var previousTouchAction = dragHandle.style.touchAction;
+    dragHandle.style.touchAction = 'none';
+    detach.push(trackPointer(
+      dragHandle,
+      function (e) { return !e.target.closest(ignored); },
+      remember,
+      function (dx, dy) { moveTo(start.left + dx, start.top + dy); },
+      function (moved) { if (moved && panel.isConnected) onSave(position()); }
+    ));
+
+    if (options.limits) {
+      DIRECTIONS.forEach(function (dir) {
+        var grip = document.createElement('div');
+        grip.className = 'resize-handle resize-handle-' + dir;
+        grip.setAttribute('data-dir', dir);
+        grip.setAttribute('aria-label', (options.resizeLabel || 'Resize') + ' ' + dir);
+        grip.style.cssText = gripCss(dir, parseFloat(panel.style.borderTopWidth) || 0);
+        panel.appendChild(grip);
+        grips.push(grip);
+        detach.push(trackPointer(
+          grip,
+          function () { return true; },
+          function () {
+            remember();
+            panel.classList.add('resizing');
+          },
+          function (dx, dy) {
+            var limit = options.limits();
+            var width = start.width;
+            var height = start.height;
+            var left = start.left;
+            var top = start.top;
+            if (dir.indexOf('e') >= 0) width = between(start.width + dx, limit.minWidth, limit.maxWidth);
+            if (dir.indexOf('s') >= 0) height = between(start.height + dy, limit.minHeight, limit.maxHeight);
+            // Left and top edges keep the opposite edge fixed, also once the size hits a limit.
+            if (dir.indexOf('w') >= 0) {
+              width = between(start.width - dx, limit.minWidth, limit.maxWidth);
+              left = start.left + start.width - width;
+            }
+            if (dir.indexOf('n') >= 0) {
+              height = between(start.height - dy, limit.minHeight, limit.maxHeight);
+              top = start.top + start.height - height;
+            }
+            panel.style.width = width + 'px';
+            panel.style.height = height + 'px';
+            place(left, top);
+          },
+          function (moved) {
+            panel.classList.remove('resizing');
+            if (!moved || !panel.isConnected) return;
+            var saved = position();
+            saved.width = Math.round(parseFloat(panel.style.width) || panel.offsetWidth);
+            saved.height = Math.round(parseFloat(panel.style.height) || panel.offsetHeight);
+            onSave(saved);
+          }
+        ));
+      });
+    }
+
+    function clamp() {
+      if (!panel.isConnected || panel.style.display === 'none') return;
+      var rect = panel.getBoundingClientRect();
+      var left = between(rect.left, 0, Math.max(0, window.innerWidth - panel.offsetWidth));
+      var top = between(rect.top, 0, Math.max(0, window.innerHeight - panel.offsetHeight));
+      if (left === rect.left && top === rect.top) return;
+      place(left, top);
+      onSave(position());
+    }
+    window.addEventListener('resize', clamp);
+
+    return {
+      clamp: clamp,
+      destroy: function () {
+        window.removeEventListener('resize', clamp);
+        detach.forEach(function (remove) { remove(); });
+        detach = [];
+        grips.forEach(function (grip) { grip.remove(); });
+        grips = [];
+        dragHandle.style.touchAction = previousTouchAction;
+      }
+    };
+  }
+
+  window.BAPanel = { attach: attach };
 })();

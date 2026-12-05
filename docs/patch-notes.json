@@ -4,6 +4,56 @@
   },
   "notes": [
     {
+      "version": "5.6.7",
+      "changes": [
+        {
+          "mod": "Awaken Tracker",
+          "type": "changed",
+          "text": "The panel can now be moved and resized by touch."
+        },
+        {
+          "mod": "Better Analytics",
+          "type": "changed",
+          "text": "The panel can now be moved by touch."
+        },
+        {
+          "mod": "Better Analytics",
+          "type": "fixed",
+          "text": "The Battle Log title is no longer covered by its buttons on a narrow panel."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "changed",
+          "text": "Names of players with a card you need now open their profile. The mark on a tracked card animates when someone has it."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "fixed",
+          "text": "Counts, Missing, card search and trades now ignore Outfiter unlocks. Category totals count only exclusives you own."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "The panel can now be moved by touch."
+        },
+        {
+          "mod": "Map Editor",
+          "type": "changed",
+          "text": "The panel can now be moved by touch."
+        },
+        {
+          "mod": "Outfiter",
+          "type": "fixed",
+          "text": "Turning \"unlock all\" off now puts your own outfit and mount back."
+        },
+        {
+          "mod": "VIP List",
+          "type": "fixed",
+          "text": "The list opens right away and only once. Panels resize correctly, stay on screen and work by touch."
+        }
+      ]
+    },
+    {
       "version": "5.6.6",
       "changes": [
         {

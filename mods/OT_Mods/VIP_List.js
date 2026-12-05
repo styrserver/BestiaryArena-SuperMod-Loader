@@ -223,13 +223,9 @@ const processedMenus = new WeakSet();
 let vipListModalInstance = null;
 let vipListPanelInstance = null;
 let vipListRefreshInterval = null;
-let panelResizeMouseMoveHandler = null;
-let panelResizeMouseUpHandler = null;
-let panelDragMouseMoveHandler = null;
-let panelDragMouseUpHandler = null;
-let vipListPanelTitleRowMousedownHandler = null;
-let vipListPanelMousemoveHandler = null;
-let vipListPanelMousedownHandler = null;
+// window.BAPanel handles (drag, resize, keep-in-viewport) of the two floating panels
+let vipListPanelControls = null;
+let chatPanelControls = null;
 
 // Messaging state
 let messageCheckInterval = null;
@@ -930,239 +926,21 @@ async function autoReopenChatPanel() {
   }
 }
 
-// Make a panel resizable with edge-based resizing (same as VIP List panel)
-function makePanelResizable(panel, headerContainer, savePositionCallback, dimensions) {
-  const edgeSize = 8; // px, area near edge/corner to trigger resize
-  panel._isResizing = false;
-  panel._resizeDir = '';
-  panel._resizeStartX = 0;
-  panel._resizeStartY = 0;
-  panel._resizeStartWidth = 0;
-  panel._resizeStartHeight = 0;
-  panel._resizeStartLeft = 0;
-  panel._resizeStartTop = 0;
-  
-  function getResizeDirection(e) {
-    const rect = panel.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    let dir = '';
-    
-    if (y < edgeSize) dir += 'n';
-    else if (y > rect.height - edgeSize) dir += 's';
-    if (x < edgeSize) dir += 'w';
-    else if (x > rect.width - edgeSize) dir += 'e';
-    
-    return dir;
-  }
-  
-  // Remove old handlers if they exist
-  if (panel._allChatPanelMousemoveHandler) {
-    panel.removeEventListener('mousemove', panel._allChatPanelMousemoveHandler);
-  }
-  if (panel._allChatPanelMousedownHandler) {
-    panel.removeEventListener('mousedown', panel._allChatPanelMousedownHandler);
-  }
-  if (panel._resizeHandler) {
-    document.removeEventListener('mousemove', panel._resizeHandler);
-  }
-  if (panel._resizeUpHandler) {
-    document.removeEventListener('mouseup', panel._resizeUpHandler);
-  }
-  
-  const allChatPanelMousemoveHandler = function(e) {
-    if (panel._isResizing) return;
-    const dir = getResizeDirection(e);
-    let cursor = '';
-    switch (dir) {
-      case 'n': cursor = 'ns-resize'; break;
-      case 's': cursor = 'ns-resize'; break;
-      case 'e': cursor = 'ew-resize'; break;
-      case 'w': cursor = 'ew-resize'; break;
-      case 'ne': cursor = 'nesw-resize'; break;
-      case 'nw': cursor = 'nwse-resize'; break;
-      case 'se': cursor = 'nwse-resize'; break;
-      case 'sw': cursor = 'nesw-resize'; break;
-      default: cursor = '';
-    }
-    panel.style.cursor = cursor || '';
-  };
-  panel.addEventListener('mousemove', allChatPanelMousemoveHandler);
-  panel._allChatPanelMousemoveHandler = allChatPanelMousemoveHandler;
-  
-  const allChatPanelMousedownHandler = function(e) {
-    // Don't resize if clicking on tabs, close button, or buttons
-    if (e.target.tagName === 'BUTTON' || 
-        e.target.closest('.all-chat-tab') || 
-        e.target.closest('button[title="Close"]') ||
-        (headerContainer && headerContainer.contains(e.target) && e.target !== headerContainer)) return;
-    const dir = getResizeDirection(e);
-    if (!dir) return;
-    panel._isResizing = true;
-    panel._resizeDir = dir;
-    panel._resizeStartX = e.clientX;
-    panel._resizeStartY = e.clientY;
-    const rect = panel.getBoundingClientRect();
-    panel._resizeStartWidth = rect.width;
-    panel._resizeStartHeight = rect.height;
-    panel._resizeStartLeft = rect.left;
-    panel._resizeStartTop = rect.top;
-    document.body.style.userSelect = 'none';
-    e.preventDefault();
-  };
-  panel.addEventListener('mousedown', allChatPanelMousedownHandler);
-  panel._allChatPanelMousedownHandler = allChatPanelMousedownHandler;
-  
-  const panelResizeMouseMoveHandler = function(e) {
-    if (!panel._isResizing) return;
-    let dx = e.clientX - panel._resizeStartX;
-    let dy = e.clientY - panel._resizeStartY;
-    let newWidth = panel._resizeStartWidth;
-    let newHeight = panel._resizeStartHeight;
-    let newLeft = panel._resizeStartLeft;
-    let newTop = panel._resizeStartTop;
-    
-    if (panel._resizeDir.includes('e')) {
-      newWidth = clamp(panel._resizeStartWidth + dx, dimensions.MIN_WIDTH, dimensions.MAX_WIDTH);
-    }
-    if (panel._resizeDir.includes('w')) {
-      newWidth = clamp(panel._resizeStartWidth - dx, dimensions.MIN_WIDTH, dimensions.MAX_WIDTH);
-      newLeft = panel._resizeStartLeft + dx;
-    }
-    if (panel._resizeDir.includes('s')) {
-      newHeight = clamp(panel._resizeStartHeight + dy, dimensions.MIN_HEIGHT, dimensions.MAX_HEIGHT);
-    }
-    if (panel._resizeDir.includes('n')) {
-      newHeight = clamp(panel._resizeStartHeight - dy, dimensions.MIN_HEIGHT, dimensions.MAX_HEIGHT);
-      newTop = panel._resizeStartTop + dy;
-    }
-    
-    panel.style.width = newWidth + 'px';
-    panel.style.height = newHeight + 'px';
-    panel.style.left = newLeft + 'px';
-    panel.style.top = newTop + 'px';
-    panel.style.right = 'auto';
-    panel.style.transition = 'none';
-  };
-  document.addEventListener('mousemove', panelResizeMouseMoveHandler);
-  panel._resizeHandler = panelResizeMouseMoveHandler;
-  
-  const panelResizeMouseUpHandler = function() {
-    if (panel._isResizing) {
-      panel._isResizing = false;
-      document.body.style.userSelect = '';
-      panel.style.transition = '';
-      panel.style.cursor = '';
-      if (savePositionCallback) {
-        savePositionCallback();
-      }
-    }
-  };
-  document.addEventListener('mouseup', panelResizeMouseUpHandler);
-  panel._resizeUpHandler = panelResizeMouseUpHandler;
-  panel._resizeHandlersAttached = true;
-}
-
-// Make a panel draggable (shared function for all chat panels)
-function makePanelDraggable(panel, headerContainer, savePositionCallback) {
-  // Initialize drag state on panel object
-  panel._isDragging = false;
-  panel._dragOffsetX = 0;
-  panel._dragOffsetY = 0;
-  
-  // Remove old handlers if they exist (for reattachment)
-  if (panel._dragHandler) {
-    document.removeEventListener('mousemove', panel._dragHandler);
-  }
-  if (panel._dragUpHandler) {
-    document.removeEventListener('mouseup', panel._dragUpHandler);
-  }
-  if (panel._mousedownHandler) {
-    headerContainer.removeEventListener('mousedown', panel._mousedownHandler);
-  }
-  
-  // Mousedown handler
-  const mousedownHandler = function(e) {
-    // Don't drag if clicking on buttons, tabs, or close button
-    if (e.target.tagName === 'BUTTON' || 
-        e.target.closest('button') || 
-        e.target.closest('.all-chat-tab')) return;
-    panel._isDragging = true;
-    const rect = panel.getBoundingClientRect();
-    panel._dragOffsetX = e.clientX - rect.left;
-    panel._dragOffsetY = e.clientY - rect.top;
-    // Ensure we're using left/top positioning for dragging
-    if (panel.style.right && !panel.style.left) {
-      panel.style.left = rect.left + 'px';
-      panel.style.right = 'auto';
-    }
-    panel.style.cursor = 'move';
-    e.preventDefault();
-  };
-  
-  // Mousemove handler
-  const panelDragMouseMoveHandler = function(e) {
-    if (!panel._isDragging) return;
-    const newLeft = e.clientX - panel._dragOffsetX;
-    const newTop = e.clientY - panel._dragOffsetY;
-    
-    const maxLeft = window.innerWidth - panel.offsetWidth;
-    const maxTop = window.innerHeight - panel.offsetHeight;
-    
-    const clampedLeft = clamp(newLeft, 0, maxLeft);
-    const clampedTop = clamp(newTop, 0, maxTop);
-    
-    panel.style.left = clampedLeft + 'px';
-    panel.style.top = clampedTop + 'px';
-    panel.style.right = 'auto';
-    panel.style.transition = 'none';
-    
-    // Save position during drag
-    if (savePositionCallback) {
-      savePositionCallback();
-    }
-  };
-  
-  // Mouseup handler
-  const panelDragMouseUpHandler = function() {
-    if (panel._isDragging) {
-      panel._isDragging = false;
-      panel.style.cursor = '';
-      panel.style.transition = '';
-      // Save position after drag ends
-      if (savePositionCallback) {
-        savePositionCallback();
-      }
-    }
-  };
-  
-  // Attach handlers
-  headerContainer.addEventListener('mousedown', mousedownHandler);
-  document.addEventListener('mousemove', panelDragMouseMoveHandler);
-  document.addEventListener('mouseup', panelDragMouseUpHandler);
-  
-  // Store handlers for cleanup
-  panel._dragHandler = panelDragMouseMoveHandler;
-  panel._dragUpHandler = panelDragMouseUpHandler;
-  panel._mousedownHandler = mousedownHandler;
-  panel._dragHandlersAttached = true;
-}
-
-// Remove drag handlers from a panel (for cleanup)
-function removePanelDragHandlers(panel, headerContainer) {
-  if (panel._dragHandler) {
-    document.removeEventListener('mousemove', panel._dragHandler);
-  }
-  if (panel._dragUpHandler) {
-    document.removeEventListener('mouseup', panel._dragUpHandler);
-  }
-  if (panel._upHandler) {
-    document.removeEventListener('mouseup', panel._upHandler);
-  }
-  if (panel._mousedownHandler && headerContainer) {
-    headerContainer.removeEventListener('mousedown', panel._mousedownHandler);
-  }
-  panel._dragHandlersAttached = false;
+// Drag and resize for the chat panel; it stays attached while the panel is only hidden.
+function attachChatPanelControls(panel, headerContainer) {
+  chatPanelControls?.destroy();
+  chatPanelControls = window.BAPanel.attach(panel, {
+    dragHandle: headerContainer,
+    dragIgnore: '.all-chat-tab',
+    limits: () => ({
+      minWidth: CHAT_PANEL_DIMENSIONS.MIN_WIDTH,
+      maxWidth: CHAT_PANEL_DIMENSIONS.MAX_WIDTH,
+      minHeight: CHAT_PANEL_DIMENSIONS.MIN_HEIGHT,
+      maxHeight: CHAT_PANEL_DIMENSIONS.MAX_HEIGHT
+    }),
+    resizeLabel: t('common.resize'),
+    onSave: () => saveChatPanelPosition('all-chat', panel)
+  });
 }
 
 function formatBadgeCount(count) {
@@ -9199,18 +8977,7 @@ async function openAllChatPanel() {
     existingPanel.style.zIndex = '10000';
     existingPanel.style.display = 'flex';
     
-    // Re-attach drag and resize handlers (they were removed when panel was minimized)
-    const headerContainer = existingPanel.querySelector('#all-chat-tabs-container');
-    if (headerContainer && !existingPanel._dragHandlersAttached) {
-      makePanelDraggable(existingPanel, headerContainer, () => {
-        saveChatPanelPosition('all-chat', existingPanel);
-      });
-    }
-    if (!existingPanel._resizeHandlersAttached) {
-      makePanelResizable(existingPanel, headerContainer, () => {
-        saveChatPanelPosition('all-chat', existingPanel);
-      }, CHAT_PANEL_DIMENSIONS);
-    }
+    chatPanelControls?.clamp();
     
     // Switch to All Chat tab when opening from header
     if (getAllChatApiUrl() && allChatTabs.has('all-chat')) {
@@ -9826,16 +9593,9 @@ async function openAllChatPanel() {
   // Switch to polling when panel opens (for more frequent updates)
   updateMessageCheckingMode();
   
-  // Make panel draggable (same as regular chat panels)
-  makePanelDraggable(panel, headerContainer, () => {
-    saveChatPanelPosition('all-chat', panel);
-  });
+  attachChatPanelControls(panel, headerContainer);
+  chatPanelControls.clamp();
   panel._lastTimestamp = null;
-  
-  // Make panel resizable (same as VIP List panel - edge-based resizing)
-  makePanelResizable(panel, headerContainer, () => {
-    saveChatPanelPosition('all-chat', panel);
-  }, CHAT_PANEL_DIMENSIONS);
   
   // Focus textarea
   const timeoutId = setTimeout(() => {
@@ -9869,29 +9629,6 @@ async function minimizeAllChatPanel() {
       panel._toggleButtonObserver.disconnect();
       panel._toggleButtonObserver = null;
     }
-    
-    // Remove event listeners
-    const headerContainer = panel.querySelector('#all-chat-tabs-container');
-    removePanelDragHandlers(panel, headerContainer);
-    
-    // Remove resize handlers
-    if (panel._resizeHandler) {
-      document.removeEventListener('mousemove', panel._resizeHandler);
-      panel._resizeHandler = null;
-    }
-    if (panel._resizeUpHandler) {
-      document.removeEventListener('mouseup', panel._resizeUpHandler);
-      panel._resizeUpHandler = null;
-    }
-    if (panel._allChatPanelMousemoveHandler) {
-      panel.removeEventListener('mousemove', panel._allChatPanelMousemoveHandler);
-      panel._allChatPanelMousemoveHandler = null;
-    }
-    if (panel._allChatPanelMousedownHandler) {
-      panel.removeEventListener('mousedown', panel._allChatPanelMousedownHandler);
-      panel._allChatPanelMousedownHandler = null;
-    }
-    panel._resizeHandlersAttached = false;
     
     // Hide panel
     panel.style.display = 'none';
@@ -10873,10 +10610,14 @@ function getFontSize(baseSize, forPanel = false) {
   return forPanel ? `${baseSize - 2}px` : `${baseSize}px`;
 }
 
-// Common initialization steps for both panel and modal
-async function initializeVIPListInterface() {
-  // Refresh all VIP player data before opening interface
-  await refreshAllVIPPlayerData();
+// Panel and modal open on the stored list; fresh player data repaints them when it arrives.
+async function refreshVIPListInBackground() {
+  try {
+    await refreshAllVIPPlayerData();
+    await refreshVIPListDisplay();
+  } catch (error) {
+    console.error('[VIP List] Error refreshing VIP data:', error);
+  }
 }
 
 function getVIPList() {
@@ -11105,7 +10846,18 @@ async function fetchPlayerData(playerName) {
   }
 }
 
-async function refreshAllVIPPlayerData() {
+let vipRefreshInFlight = null;
+
+function refreshAllVIPPlayerData() {
+  if (!vipRefreshInFlight) {
+    vipRefreshInFlight = fetchAllVIPPlayerData().finally(() => {
+      vipRefreshInFlight = null;
+    });
+  }
+  return vipRefreshInFlight;
+}
+
+async function fetchAllVIPPlayerData() {
   const vipList = getVIPList();
   if (vipList.length === 0) return;
   
@@ -11150,14 +10902,16 @@ async function refreshAllVIPPlayerData() {
     }
   }
   
-  // Sort and save the updated list
-  saveVIPList(updatedList);
+  // Merge into the list as it is now: VIPs may have been added or removed while fetching.
+  const refreshed = new Map(vipList.map((vip, i) => [vip.name.toLowerCase(), updatedList[i]]));
+  const mergedList = getVIPList().map((vip) => refreshed.get(vip.name.toLowerCase()) || vip);
+  saveVIPList(mergedList);
   
   // Update status colors for all open chat tabs
   await updateAllChatTabsStatus();
   console.log('[VIP List] Finished refreshing VIP player data');
   
-  return sortVIPList(updatedList);
+  return sortVIPList(mergedList);
 }
 
 function injectVIPListItem(menuElement) {
@@ -11517,9 +11271,7 @@ async function createVIPListItem(vip, forPanel = false) {
   const nameButton = document.createElement('button');
   nameButton.type = 'button'; // Explicitly set type to prevent any default form behavior
   
-  // Check if player is blocked
-  const isBlocked = MESSAGING_CONFIG.enabled ? await isPlayerBlocked(vip.name) : false;
-  const nameColor = isBlocked ? CSS_CONSTANTS.COLORS.ERROR : CSS_CONSTANTS.COLORS.TEXT_PRIMARY;
+  const nameColor = CSS_CONSTANTS.COLORS.TEXT_PRIMARY;
   
   // Only set font-size explicitly for panel; modal inherits from parent
   const buttonFontStyle = getFontSizeStyle(cellFontSize, forPanel);
@@ -11543,6 +11295,15 @@ async function createVIPListItem(vip, forPanel = false) {
   const spanFontStyle = getFontSizeStyle(cellFontSize, forPanel);
   nameSpan.style.cssText = `text-decoration: underline; margin-left: 15px; color: ${nameColor}; ${spanFontStyle}`;
   nameButton.appendChild(nameSpan);
+  
+  // Blocked and unread marks come from Firebase: never hold the list back for them.
+  if (MESSAGING_CONFIG.enabled) {
+    isPlayerBlocked(vip.name).then((isBlocked) => {
+      if (!isBlocked) return;
+      nameButton.style.color = CSS_CONSTANTS.COLORS.ERROR;
+      nameSpan.style.color = CSS_CONSTANTS.COLORS.ERROR;
+    });
+  }
   
   // Add "(you)" span if current player (not underlined, italic, light blue)
   if (isCurrentPlayer) {
@@ -11570,15 +11331,14 @@ async function createVIPListItem(vip, forPanel = false) {
     nameButton.appendChild(chatIcon);
     
     // Check for unread messages and show icon if needed
-    try {
-      const messages = await getConversationMessages(vip.name);
-      const unreadCount = await getPlayerUnreadCount(messages, vip.name);
-      if (unreadCount > 0) {
-        chatIcon.style.display = 'block';
-      }
-    } catch (error) {
-      // Silently fail - icon will remain hidden
-    }
+    getConversationMessages(vip.name)
+      .then((messages) => getPlayerUnreadCount(messages, vip.name))
+      .then((unreadCount) => {
+        if (unreadCount > 0) {
+          chatIcon.style.display = 'block';
+        }
+      })
+      .catch(() => {}); // icon stays hidden
   }
   
   // Dropdown menu
@@ -11907,12 +11667,7 @@ function setupAutoRefresh(type) {
       return;
     }
     
-    try {
-      await refreshAllVIPPlayerData();
-      await refreshVIPListDisplay();
-    } catch (error) {
-      console.error(`[VIP List] Error refreshing ${type} data:`, error);
-    }
+    await refreshVIPListInBackground();
   }, 60000); // 1 minute = 60000 ms
 }
 
@@ -11921,44 +11676,6 @@ function cleanupAutoRefresh() {
   if (vipListRefreshInterval) {
     clearInterval(vipListRefreshInterval);
     vipListRefreshInterval = null;
-  }
-}
-
-// Cleanup panel event listeners
-function cleanupPanelEventListeners() {
-  if (panelResizeMouseMoveHandler) {
-    document.removeEventListener('mousemove', panelResizeMouseMoveHandler);
-    panelResizeMouseMoveHandler = null;
-  }
-  if (panelResizeMouseUpHandler) {
-    document.removeEventListener('mouseup', panelResizeMouseUpHandler);
-    panelResizeMouseUpHandler = null;
-  }
-  if (panelDragMouseMoveHandler) {
-    document.removeEventListener('mousemove', panelDragMouseMoveHandler);
-    panelDragMouseMoveHandler = null;
-  }
-  if (panelDragMouseUpHandler) {
-    document.removeEventListener('mouseup', panelDragMouseUpHandler);
-    panelDragMouseUpHandler = null;
-  }
-  // Clean up VIP List panel event listeners (memory leak prevention)
-  if (vipListPanelInstance) {
-    if (vipListPanelTitleRowMousedownHandler) {
-      const titleRow = vipListPanelInstance.querySelector('.vip-list-panel-title-row');
-      if (titleRow) {
-        titleRow.removeEventListener('mousedown', vipListPanelTitleRowMousedownHandler);
-      }
-      vipListPanelTitleRowMousedownHandler = null;
-    }
-    if (vipListPanelMousemoveHandler) {
-      vipListPanelInstance.removeEventListener('mousemove', vipListPanelMousemoveHandler);
-      vipListPanelMousemoveHandler = null;
-    }
-    if (vipListPanelMousedownHandler) {
-      vipListPanelInstance.removeEventListener('mousedown', vipListPanelMousedownHandler);
-      vipListPanelMousedownHandler = null;
-    }
   }
 }
 
@@ -11992,28 +11709,11 @@ function handlePanelCloseButtonClick(panel) {
   // Save panel settings before closing (mark as closed manually)
   savePanelSettings(panel, false, true);
   
-  // Remove document event listeners
-  cleanupPanelEventListeners();
+  vipListPanelControls?.destroy();
+  vipListPanelControls = null;
   
   // Clear refresh interval
   cleanupAutoRefresh();
-  
-  // Remove panel-specific event listeners before removing panel (memory leak prevention)
-  if (vipListPanelTitleRowMousedownHandler) {
-    const titleRow = panel.querySelector('.vip-list-panel-title-row');
-    if (titleRow) {
-      titleRow.removeEventListener('mousedown', vipListPanelTitleRowMousedownHandler);
-    }
-    vipListPanelTitleRowMousedownHandler = null;
-  }
-  if (vipListPanelMousemoveHandler) {
-    panel.removeEventListener('mousemove', vipListPanelMousemoveHandler);
-    vipListPanelMousemoveHandler = null;
-  }
-  if (vipListPanelMousedownHandler) {
-    panel.removeEventListener('mousedown', vipListPanelMousedownHandler);
-    vipListPanelMousedownHandler = null;
-  }
   
   // Remove the panel
   panel.remove();
@@ -12031,9 +11731,7 @@ async function openVIPListPanel() {
       existingPanel.style.zIndex = '9999';
       return;
     }
-    
-    // Common initialization
-    await initializeVIPListInterface();
+    // No network await between this check and appending the panel, or two opens make two panels.
     
     // Load saved panel settings
     const savedSettings = loadPanelSettings();
@@ -12157,157 +11855,23 @@ async function openVIPListPanel() {
     // Save panel state as open
     savePanelSettings(panel, true, false);
     
-    // --- DRAGGABLE PANEL LOGIC ---
-    let isDragging = false;
-    let dragOffsetX = 0;
-    let dragOffsetY = 0;
-    
-    vipListPanelTitleRowMousedownHandler = function(e) {
-      if (e.target.tagName === 'BUTTON') return; // Don't drag if clicking a button
-      isDragging = true;
-      const rect = panel.getBoundingClientRect();
-      dragOffsetX = e.clientX - rect.left;
-      dragOffsetY = e.clientY - rect.top;
-      panel.style.cursor = 'move';
-      e.preventDefault();
-    };
-    titleRow.addEventListener('mousedown', vipListPanelTitleRowMousedownHandler);
-    
-    panelDragMouseMoveHandler = function(e) {
-      if (!isDragging) return;
-      const newLeft = e.clientX - dragOffsetX;
-      const newTop = e.clientY - dragOffsetY;
-      
-      // Clamp to viewport bounds
-      const maxLeft = window.innerWidth - panel.offsetWidth;
-      const maxTop = window.innerHeight - panel.offsetHeight;
-      
-      panel.style.left = clamp(newLeft, 0, maxLeft) + 'px';
-      panel.style.top = clamp(newTop, 0, maxTop) + 'px';
-      panel.style.transition = 'none';
-    };
-    document.addEventListener('mousemove', panelDragMouseMoveHandler);
-    
-    panelDragMouseUpHandler = function() {
-      if (isDragging) {
-        isDragging = false;
-        panel.style.cursor = '';
-        panel.style.transition = '';
-        // Save panel position after dragging ends
-        savePanelSettings(panel);
-      }
-    };
-    document.addEventListener('mouseup', panelDragMouseUpHandler);
-    // --- END DRAGGABLE PANEL LOGIC ---
-    
-    // --- RESIZABLE PANEL LOGIC ---
-    const edgeSize = 8; // px, area near edge/corner to trigger resize
-    let isResizing = false;
-    let resizeDir = '';
-    let resizeStartX = 0;
-    let resizeStartY = 0;
-    let startWidth = 0;
-    let startHeight = 0;
-    let startLeft = 0;
-    let startTop = 0;
-    
-    function getResizeDirection(e) {
-      const rect = panel.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      let dir = '';
-      
-      if (y < edgeSize) dir += 'n';
-      else if (y > rect.height - edgeSize) dir += 's';
-      if (x < edgeSize) dir += 'w';
-      else if (x > rect.width - edgeSize) dir += 'e';
-      
-      return dir;
-    }
-    
-    vipListPanelMousemoveHandler = function(e) {
-      if (isResizing) return;
-      const dir = getResizeDirection(e);
-      let cursor = '';
-      switch (dir) {
-        case 'n': cursor = 'ns-resize'; break;
-        case 's': cursor = 'ns-resize'; break;
-        case 'e': cursor = 'ew-resize'; break;
-        case 'w': cursor = 'ew-resize'; break;
-        case 'ne': cursor = 'nesw-resize'; break;
-        case 'nw': cursor = 'nwse-resize'; break;
-        case 'se': cursor = 'nwse-resize'; break;
-        case 'sw': cursor = 'nesw-resize'; break;
-        default: cursor = '';
-      }
-      panel.style.cursor = cursor || '';
-    };
-    panel.addEventListener('mousemove', vipListPanelMousemoveHandler);
-    
-    vipListPanelMousedownHandler = function(e) {
-      if (e.target.tagName === 'BUTTON' || titleRow.contains(e.target)) return;
-      const dir = getResizeDirection(e);
-      if (!dir) return;
-      isResizing = true;
-      resizeDir = dir;
-      resizeStartX = e.clientX;
-      resizeStartY = e.clientY;
-      const rect = panel.getBoundingClientRect();
-      startWidth = rect.width;
-      startHeight = rect.height;
-      startLeft = rect.left;
-      startTop = rect.top;
-      document.body.style.userSelect = 'none';
-      e.preventDefault();
-    };
-    panel.addEventListener('mousedown', vipListPanelMousedownHandler);
-    
-    panelResizeMouseMoveHandler = function(e) {
-      if (!isResizing) return;
-      let dx = e.clientX - resizeStartX;
-      let dy = e.clientY - resizeStartY;
-      let newWidth = startWidth;
-      let newHeight = startHeight;
-      let newLeft = startLeft;
-      let newTop = startTop;
-      
-      if (resizeDir.includes('e')) {
-        newWidth = clamp(startWidth + dx, PANEL_DIMENSIONS.MIN_WIDTH, PANEL_DIMENSIONS.MAX_WIDTH);
-      }
-      if (resizeDir.includes('w')) {
-        newWidth = clamp(startWidth - dx, PANEL_DIMENSIONS.MIN_WIDTH, PANEL_DIMENSIONS.MAX_WIDTH);
-        newLeft = startLeft + dx;
-      }
-      if (resizeDir.includes('s')) {
-        newHeight = clamp(startHeight + dy, PANEL_DIMENSIONS.MIN_HEIGHT, PANEL_DIMENSIONS.MAX_HEIGHT);
-      }
-      if (resizeDir.includes('n')) {
-        newHeight = clamp(startHeight - dy, PANEL_DIMENSIONS.MIN_HEIGHT, PANEL_DIMENSIONS.MAX_HEIGHT);
-        newTop = startTop + dy;
-      }
-      
-      panel.style.width = newWidth + 'px';
-      panel.style.height = newHeight + 'px';
-      panel.style.left = newLeft + 'px';
-      panel.style.top = newTop + 'px';
-      panel.style.transition = 'none';
-    };
-    document.addEventListener('mousemove', panelResizeMouseMoveHandler);
-    
-    panelResizeMouseUpHandler = function() {
-      if (isResizing) {
-        isResizing = false;
-        document.body.style.userSelect = '';
-        panel.style.transition = '';
-        // Save panel size after resizing ends
-        savePanelSettings(panel);
-      }
-    };
-    document.addEventListener('mouseup', panelResizeMouseUpHandler);
-    // --- END RESIZABLE PANEL LOGIC ---
+    vipListPanelControls?.destroy();
+    vipListPanelControls = window.BAPanel.attach(panel, {
+      dragHandle: titleRow,
+      limits: () => ({
+        minWidth: PANEL_DIMENSIONS.MIN_WIDTH,
+        maxWidth: PANEL_DIMENSIONS.MAX_WIDTH,
+        minHeight: PANEL_DIMENSIONS.MIN_HEIGHT,
+        maxHeight: PANEL_DIMENSIONS.MAX_HEIGHT
+      }),
+      resizeLabel: t('common.resize'),
+      onSave: () => savePanelSettings(panel)
+    });
+    vipListPanelControls.clamp();
     
     // Setup auto-refresh every 1 minute
     setupAutoRefresh('panel');
+    void refreshVIPListInBackground();
     
     console.log('[VIP List] Panel opened');
     return panel;
@@ -12320,8 +11884,7 @@ async function openVIPListPanel() {
 async function openVIPListModal() {
   try {
     if (typeof api !== 'undefined' && (typeof api.showModal === 'function' || (api.ui && api.ui.components && api.ui.components.createModal))) {
-      // Common initialization
-      await initializeVIPListInterface();
+      if (vipListModalInstance?.isConnected) return;
       
       const contentDiv = document.createElement('div');
       contentDiv.style.width = '100%';
@@ -12375,6 +11938,7 @@ async function openVIPListModal() {
         }
 
         setupAutoRefresh('modal');
+        void refreshVIPListInBackground();
 
         modalCloseObserver = new MutationObserver(() => {
           if (!document.contains(dialog) || dialog.getAttribute('data-state') === 'closed') {
@@ -12697,60 +12261,22 @@ exports = {
             }
           }
           
-          // Remove event listeners (memory leak prevention)
-          if (panel._dragHandler) {
-            document.removeEventListener('mousemove', panel._dragHandler);
-          }
-          if (panel._upHandler) {
-            document.removeEventListener('mouseup', panel._upHandler);
-          }
-          if (panel._dragUpHandler) {
-            document.removeEventListener('mouseup', panel._dragUpHandler);
-          }
-          if (panel._resizeHandler) {
-            document.removeEventListener('mousemove', panel._resizeHandler);
-          }
-          if (panel._resizeUpHandler) {
-            document.removeEventListener('mouseup', panel._resizeUpHandler);
-          }
-          // Remove resize handle handler if exists
-          const resizeHandle = panel.querySelector('.chat-panel-resize-handle');
-          if (resizeHandle && panel._resizeHandleMousedownHandler) {
-            resizeHandle.removeEventListener('mousedown', panel._resizeHandleMousedownHandler);
-          }
-          // Remove panel drag handlers
-          const headerContainer = panel.querySelector('div:first-child');
-          if (headerContainer && panel._mousedownHandler) {
-            headerContainer.removeEventListener('mousedown', panel._mousedownHandler);
-          }
           // Remove panel
           panel.remove();
         }
       }
       openChatPanels.clear();
       
-      // 9. Remove document event listeners
-      cleanupPanelEventListeners();
+      // 9. Release drag/resize handling; a hidden chat panel is no longer in openChatPanels
+      chatPanelControls?.destroy();
+      chatPanelControls = null;
+      vipListPanelControls?.destroy();
+      vipListPanelControls = null;
+      document.getElementById('vip-chat-panel-all-chat')?.remove();
       
       // 12. Remove panel if it exists (clean up event listeners first)
       const panel = document.getElementById(PANEL_ID);
       if (panel) {
-        // Remove panel-specific event listeners before removing panel
-        if (vipListPanelTitleRowMousedownHandler) {
-          const titleRow = panel.querySelector('.vip-list-panel-title-row');
-          if (titleRow) {
-            titleRow.removeEventListener('mousedown', vipListPanelTitleRowMousedownHandler);
-          }
-          vipListPanelTitleRowMousedownHandler = null;
-        }
-        if (vipListPanelMousemoveHandler) {
-          panel.removeEventListener('mousemove', vipListPanelMousemoveHandler);
-          vipListPanelMousemoveHandler = null;
-        }
-        if (vipListPanelMousedownHandler) {
-          panel.removeEventListener('mousedown', vipListPanelMousedownHandler);
-          vipListPanelMousedownHandler = null;
-        }
         panel.remove();
       }
       

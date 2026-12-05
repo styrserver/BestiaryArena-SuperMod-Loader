@@ -64,7 +64,7 @@
   let extrasOpen = false;
   // The hidden cards, read once per opened Codex, as the sidebar counter needs them on every change.
   let hiddenCache = null;
-  // { totals, groups } of the catalog, exclusive cards included.
+  // { totals, normal, groups, exclusive } of the catalog.
   let totalsCache = null;
   // { context, resolve }: the game's progress resolver for that player state.
   let progressCache = null;
@@ -448,6 +448,15 @@
     return sections;
   }
 
+  // Opens their profile in a new tab, as the game's own player links do.
+  function profileLink(name) {
+    const link = element('a', 'action-link', name);
+    link.href = `/profile/${encodeURIComponent(name)}`;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    return link;
+  }
+
   function buildPlayerCard(player, counts) {
     const card = element('div', 'flex flex-col');
     // A height limit, so the table scrolls and the trade button below stays on screen.
@@ -466,13 +475,8 @@
     scroller.appendChild(buildTable(profileSections(player, counts)));
     body.append(portrait, scroller);
 
-    // Opens their profile in a new tab, as the game's own player links do.
     const title = element('div', 'widget-top widget-top-text py-[3px] text-center');
-    const link = element('a', 'action-link', player.name);
-    link.href = `/profile/${encodeURIComponent(player.name)}`;
-    link.target = '_blank';
-    link.rel = 'noreferrer';
-    title.appendChild(link);
+    title.appendChild(profileLink(player.name));
     card.append(title, body);
     return card;
   }
@@ -603,9 +607,8 @@
     return gameLookups;
   }
 
-  // Their Codex numbers, counted by the game's own resolver as its Codex does. Per category the total
-  // leaves out exclusive cards while the owned count includes the ones they hold; the overall figure
-  // leaves exclusives out of both and counts them apart. Empty when they cannot be counted.
+  // Their Codex numbers, counted by the game's own resolver. Per category both counts include the
+  // exclusive cards they hold; the overall figure leaves exclusives out of both and counts them apart. Empty when they cannot be counted.
   function codexCounts(player) {
     try {
       const rows = getCatalogRows();
@@ -629,6 +632,7 @@
         if (!rows[category]) return;
         let owned = 0;
         let total = 0;
+        let heldExclusives = 0;
         rows[category].forEach((row) => {
           const exclusive = row.codexAvailability === 'exclusive';
           const has = resolve(row.card).count > 0;
@@ -639,11 +643,13 @@
           if (!exclusive) total++;
           if (!has) return;
           owned++;
-          if (exclusive) counts.exclusives++;
-          else counts.owned++;
+          if (exclusive) {
+            counts.exclusives++;
+            heldExclusives++;
+          } else counts.owned++;
         });
         counts.total += total;
-        counts.categories[category] = `${owned}/${total}`;
+        counts.categories[category] = `${owned}/${total + heldExclusives}`;
       });
       return counts;
     } catch (error) {
@@ -1098,10 +1104,10 @@
     }
   }
 
-  // What the game's Codex holds, which includes the outfits and mounts Outfiter unlocked. Extras shows
-  // those as owned, as the game does; trades and tracking use ownsCard instead.
+  // What Extras counts as held, the outfits and mounts Outfiter unlocked included; trades and tracking
+  // use ownsCard instead.
   function codexHolds({ category, id }) {
-    return (globalThis.state?.player?.getSnapshot?.()?.context?.codex?.[category]?.[id] || 0) > 0;
+    return !!window.Outfiter?.isAdded?.(category, id) || (globalThis.state?.player?.getSnapshot?.()?.context?.codex?.[category]?.[id] || 0) > 0;
   }
 
   // Outfits, mounts and backpacks are Codex cards; the others count once you have them in the game.
@@ -1743,8 +1749,13 @@
     canvas.classList.add('shrink-0');
     drawOutfit(canvas, holder.look);
     const text = element('div', 'grid min-w-0');
+    const name = profileLink(holder.name);
+    name.classList.add('truncate');
+    // Or the grid stretches the link, and empty space beside the name opens the profile too.
+    name.style.justifySelf = 'start';
+    name.style.maxWidth = '100%';
     text.append(
-      element('span', 'truncate text-whiteBrightest', holder.name),
+      name,
       element('span', 'pixel-font-14 text-whiteDark', t('youNeed').replace('{count}', holder.sparesPlayerMisses))
     );
     const button = element('button', dialog.querySelector(TRADES_BUTTON).className, t('trade'));
@@ -1867,8 +1878,32 @@
     trackTimer = setTimeout(() => checkWhenLoaded(secondsLeft - 1), 1000);
   }
 
+  const STYLE_ID = 'better-codex-style';
+
+  function ensureStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = element('style', '');
+    style.id = STYLE_ID;
+    const colors = ['#ff5555', '#ff9f43', '#ffe066', '#55e06a', '#55b8ff', '#c07bff', '#ff5555'];
+    style.textContent = `@keyframes better-codex-rainbow { ${colors.map((color, index) =>
+      `${Math.round((index / (colors.length - 1)) * 100)}% { color: ${color}; }`).join(' ')} }
+      button[data-better-codex-on] { animation: better-codex-rainbow 3s linear infinite; }
+      @keyframes better-codex-found {
+        0%, 50%, 100% { transform: none; filter: drop-shadow(0 0 1px #ffe066); }
+        15% { transform: translateY(-2px) scale(1.5); filter: drop-shadow(0 0 4px #ffe066); }
+        30% { transform: none; }
+        40% { transform: translateY(-1px) scale(1.2); }
+      }
+      [data-better-codex-found] { animation: better-codex-found 1.4s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        button[data-better-codex-on] { animation: none; color: #ffe066; }
+        [data-better-codex-found] { animation: none; filter: drop-shadow(0 0 3px #ffe066); }
+      }`;
+    document.head.appendChild(style);
+  }
+
   // The game's exclamation mark (4x9) on the tracked cards of its grid: grey while
-  // watching, gold once the last check found a spare.
+  // watching, gold and bouncing once the last check found a spare.
   function removeMark(mark) {
     mark.parentElement.style.removeProperty('position');
     mark.remove();
@@ -1885,9 +1920,12 @@
         if (mark) removeMark(mark);
         return;
       }
-      const filter = watched.seen.length ? '' : 'grayscale(1) brightness(1.1)';
+      const found = watched.seen.length > 0;
+      const filter = found ? '' : 'grayscale(1) brightness(1.1)';
+      if (found) ensureStyle();
       if (mark) {
         if (mark.style.filter !== filter) mark.style.filter = filter;
+        if (mark.hasAttribute('data-better-codex-found') !== found) mark.toggleAttribute('data-better-codex-found', found);
         return;
       }
       const badge = element('img', 'pixelated pointer-events-none absolute');
@@ -1898,6 +1936,7 @@
       badge.setAttribute('data-better-codex-mark', '');
       badge.style.cssText = 'top:2px;left:3px;z-index:3;';
       badge.style.filter = filter;
+      badge.toggleAttribute('data-better-codex-found', found);
       entry.style.position = 'relative';
       entry.appendChild(badge);
     });
@@ -2085,10 +2124,10 @@
   }
 
   // Why an offer is not accepted (a string key), or null when it passes every rule. "give" is your side.
-  function judgeOffer(offer, settings, rows, codex) {
+  function judgeOffer(offer, settings, rows) {
     // Without a single foil in the catalog, its foil flags cannot be relied on.
     const catalogHasFoils = rows && Object.values(rows).some((list) => list.some((row) => row.card?.foil === true));
-    if (!catalogHasFoils || !codex) return { reason: 'noData' };
+    if (!catalogHasFoils || !globalThis.state?.player?.getSnapshot?.()?.context?.codex) return { reason: 'noData' };
     if (offer?.id === undefined || offer.revision === undefined || !offer.partner?.name || offer.proposedByPlayer) {
       return { reason: 'unknownCard' };
     }
@@ -2101,7 +2140,7 @@
     if (reason) return { reason };
     const sides = { give: give.cards, get: get.cards, holdsFoil: get.holdsFoil };
     const total = (cards) => cards.reduce((sum, card) => sum + card.amount, 0);
-    const owned = (card) => codex[card.category]?.[card.id] || 0;
+    const owned = (card) => myCopies(card.category, card.id);
     if (total(give.cards) !== total(get.cards)) return { reason: 'uneven', ...sides };
     if (give.cards.some((card) => owned(card) < card.amount)) return { reason: 'notOwned', ...sides };
     // The game only offers spares in a trade; checked again as a mistake cannot be undone.
@@ -2286,7 +2325,7 @@
         // Read each time: it may have been switched off while waiting.
         const settings = readAuto();
         if (!settings.accept) break;
-        const verdict = judgeOffer(offer, settings, getCatalogRows(), globalThis.state.player.getSnapshot().context.codex);
+        const verdict = judgeOffer(offer, settings, getCatalogRows());
         const text = describe(offer, verdict);
         const message = (key) => t(key).replace('{offer}', text);
         console.log('[Better Codex] Offer', offer.id, verdict.reason || 'passes', '-', text);
@@ -2415,23 +2454,12 @@
 
   // While auto-accept is on, the Codex's Trades button cycles through rainbow colours, as Autoseller
   // marks itself active. Only an attribute is set, as the button and its text are React's.
-  const RAINBOW_STYLE_ID = 'better-codex-rainbow';
-
   function markTradesButton(dialog) {
     const button = dialog.querySelector(TRADES_BUTTON);
     if (!button) return;
     const on = readAuto().accept;
     if (button.hasAttribute('data-better-codex-on') === on) return;
-    if (on && !document.getElementById(RAINBOW_STYLE_ID)) {
-      const style = element('style', '');
-      style.id = RAINBOW_STYLE_ID;
-      const colors = ['#ff5555', '#ff9f43', '#ffe066', '#55e06a', '#55b8ff', '#c07bff', '#ff5555'];
-      style.textContent = `@keyframes better-codex-rainbow { ${colors.map((color, index) =>
-        `${Math.round((index / (colors.length - 1)) * 100)}% { color: ${color}; }`).join(' ')} }
-        button[data-better-codex-on] { animation: better-codex-rainbow 3s linear infinite; }
-        @media (prefers-reduced-motion: reduce) { button[data-better-codex-on] { animation: none; color: #ffe066; } }`;
-      document.head.appendChild(style);
-    }
+    if (on) ensureStyle();
     button.toggleAttribute('data-better-codex-on', on);
   }
 
@@ -2482,44 +2510,89 @@
     }, 0);
   }
 
-  // The game's totals leave exclusive cards out, so a count can read 16/13. Its totals are replaced by
-  // the number of cards in the catalog, per category, group ('outfit:mage') and card ('outfit:145').
+  // The game's totals leave exclusive cards out while its owned counts include them, so a count can
+  // read 16/13. Per category, group ('outfit:mage') and card ('outfit:145'): every card in the catalog
+  // (totals), the ones that are not exclusive (normal), and the exclusive cards by key.
   function catalogTotals() {
     if (totalsCache) return totalsCache;
     const rows = getCatalogRows();
     if (!rows) return null;
     const totals = new Map();
+    const normal = new Map();
     const groups = new Map();
+    const exclusive = new Map();
     const idFields = { ...CARD_ID_FIELDS, equip: 'gameId', room: 'roomId' };
     Object.entries(idFields).forEach(([category, idField]) => {
-      if (!rows[category]) return;
-      totals.set(category, rows[category].length);
-      rows[category].forEach((row) => {
+      rows[category]?.forEach((row) => {
+        const key = `${category}:${row.card?.[idField]}`;
         const group = `${category}:${row.group}`;
-        totals.set(group, (totals.get(group) || 0) + 1);
-        groups.set(`${category}:${row.card?.[idField]}`, group);
+        groups.set(key, group);
+        if (row.codexAvailability === 'exclusive') exclusive.set(key, row.card);
+        [category, group].forEach((scope) => {
+          totals.set(scope, (totals.get(scope) || 0) + 1);
+          if (row.codexAvailability !== 'exclusive') normal.set(scope, (normal.get(scope) || 0) + 1);
+        });
       });
     });
-    totalsCache = { totals, groups };
+    totalsCache = { totals, normal, groups, exclusive };
     return totalsCache;
   }
 
-  // Only the digits of React's own text node change. Returns whether the count is complete.
-  function setTotal(count, total) {
+  // What your Codex lists per category and group: every card that is not exclusive plus the exclusives
+  // you own, as the game hides the others. Null on another player's Codex, whose cards are not read here.
+  function listedTotals(dialog) {
+    const catalog = catalogTotals();
+    if (!catalog || !dialog.querySelector(TRADES_BUTTON)) return null;
+    try {
+      const resolve = progressResolver();
+      if (!resolve) return null;
+      const listed = new Map(catalog.normal);
+      catalog.exclusive.forEach((card, key) => {
+        const [category, id] = key.split(':');
+        if (!(resolve(card)?.count > 0)) return;
+        [category, catalog.groups.get(key)].forEach((scope) => listed.set(scope, (listed.get(scope) || 0) + 1));
+      });
+      return listed;
+    } catch (error) {
+      console.warn('[Better Codex] Cannot count your exclusive cards:', error);
+      return null;
+    }
+  }
+
+  // Changes the number in one of React's text nodes. The game's text is kept on the node, as this runs
+  // again on its own result.
+  function rewriteCount(node, change) {
+    const saved = node.betterCodexCount;
+    const raw = saved?.written === node.nodeValue ? saved.raw : node.nodeValue;
+    const written = raw.replace(/\d+/, change);
+    node.betterCodexCount = { raw, written };
+    if (node.nodeValue !== written) node.nodeValue = written;
+  }
+
+  // Only the digits of React's own text node change. The listed total stands in for the game's total of
+  // cards that are not exclusive; any other total is a status filter's and stays. Without a listed total
+  // the whole catalog is counted. Returns the count and whether it is complete.
+  function setTotal(count, scope, listed) {
     const node = count?.lastChild;
-    if (!total || node?.nodeType !== Node.TEXT_NODE || !/^\d+\/\d+$/.test(count.textContent)) return null;
-    const text = node.nodeValue.replace(/\d+$/, total);
-    if (node.nodeValue !== text) node.nodeValue = text;
-    const owned = Number(count.textContent.split('/')[0]);
-    return { owned, complete: owned >= total };
+    const catalog = catalogTotals();
+    if (!catalog.totals.get(scope) || node?.nodeType !== Node.TEXT_NODE || !/^\d+\/\d+$/.test(count.textContent)) return null;
+    rewriteCount(node, (shown) => {
+      if (!listed) return catalog.totals.get(scope);
+      return Number(shown) === (catalog.normal.get(scope) || 0) ? listed.get(scope) || 0 : shown;
+    });
+    const [owned, total] = count.textContent.split('/').map(Number);
+    return { owned, total, complete: owned >= total };
   }
 
   function showFullTotals(dialog) {
     const catalog = catalogTotals();
     if (!catalog) return;
-    const { totals, groups } = catalog;
+    const { groups } = catalog;
+    const listed = listedTotals(dialog);
     dialog.querySelectorAll('nav button[data-category], nav button[data-section]').forEach((button) => {
-      setTotal(button.querySelector(':scope > span.ml-auto'), totals.get(button.dataset.section || button.dataset.category));
+      const scope = button.dataset.section || button.dataset.category;
+      const count = button.querySelector(':scope > span.ml-auto');
+      setTotal(count, scope, listed);
     });
     // The rows of the game's virtual list: category titles and group lines.
     dialog.querySelectorAll('[data-radix-scroll-area-viewport] div.absolute.left-0.top-0.w-full').forEach((row) => {
@@ -2527,18 +2600,19 @@
       if (line) {
         // A group line carries no key: the first card of the row below names the group.
         const key = row.nextElementSibling?.querySelector('[data-entry-key^="codex:"]')?.dataset.entryKey;
-        const result = key && setTotal(line, totals.get(groups.get(key.slice('codex:'.length))));
+        const group = key && groups.get(key.slice('codex:'.length));
+        const result = group && setTotal(line, group, listed);
         if (result && line.dataset.complete !== String(result.complete)) line.dataset.complete = String(result.complete);
         return;
       }
       const title = row.querySelector(':scope > div > div.flex');
       const source = title?.querySelector(':scope > img')?.getAttribute('src');
       const category = Object.keys(CATEGORY_ICONS).find((key) => source === `/assets/icons/${CATEGORY_ICONS[key]}.png`);
-      const total = totals.get(category);
-      const result = category && setTotal(title.querySelector(':scope > span.ml-auto'), total);
+      const count = title?.querySelector(':scope > span.ml-auto');
+      const result = category && setTotal(count, category, listed);
       const fill = result && title.nextElementSibling?.firstElementChild?.firstElementChild;
       if (!fill) return;
-      fill.style.width = `${Math.min(100, (result.owned / total) * 100)}%`;
+      fill.style.width = `${Math.min(100, (result.owned / result.total) * 100)}%`;
       fill.style.background = result.complete ? 'rgb(248, 200, 16)' : 'rgb(96, 192, 96)';
     });
   }
@@ -2562,6 +2636,7 @@
 
   // Lets go of what was added to a window that is gone.
   function releaseCodex() {
+    window.Outfiter?.setCodexHidden?.(false);
     removeResult();
     removeSpares();
     titleNode = null;
@@ -2583,6 +2658,7 @@
     const search = document.getElementById(SEARCH_ID);
     const dialog = search?.closest('[role="dialog"]');
     if (!dialog) return releaseCodex();
+    window.Outfiter?.setCodexHidden?.(true);
     applyTitle(dialog);
     syncExtrasButton(dialog, search.value.trim());
     syncResult(dialog, search.value.trim());
@@ -2605,6 +2681,7 @@
   exports = {
     cleanup: () => {
       disposed = true;
+      window.Outfiter?.setCodexHidden?.(false);
       if (observer) {
         observer.disconnect();
         observer = null;
@@ -2640,7 +2717,7 @@
       document.querySelectorAll('[data-better-codex-mark]').forEach(removeMark);
       document.querySelectorAll('[data-better-codex-auto-tag]').forEach((tag) => tag.remove());
       document.querySelectorAll('[data-better-codex-on]').forEach((button) => button.removeAttribute('data-better-codex-on'));
-      document.getElementById(RAINBOW_STYLE_ID)?.remove();
+      document.getElementById(STYLE_ID)?.remove();
       restoreTitle();
       titleNode = null;
       window.BAToast?.clearMod(MOD_NAME);

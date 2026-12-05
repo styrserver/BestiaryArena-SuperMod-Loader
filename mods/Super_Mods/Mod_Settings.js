@@ -242,12 +242,19 @@ function isBlockedByAnalysisMods() {
          window.ModCoordination?.isModActive('Autoscroller');
 }
 
+// location.reload() is async, so a second trigger can arrive before the page unloads. A time window rather
+// than a one-way flag: a reload the browser cancels must not block every later one.
+const RELOAD_REPEAT_GUARD_MS = 10000;
+let lastReloadAt = 0;
+
 // Every automatic refresh goes through here so "disable auto-reload" always wins.
 function reloadBrowser(reason) {
   if (config.disableAutoReload) {
     console.log(`[Mod Settings] Auto-reload disabled - skipping refresh (${reason})`);
     return;
   }
+  if (Date.now() - lastReloadAt < RELOAD_REPEAT_GUARD_MS) return;
+  lastReloadAt = Date.now();
   console.log(`[Mod Settings] Refreshing browser: ${reason}`);
   recordAutoRefresh(reason);
   location.reload();

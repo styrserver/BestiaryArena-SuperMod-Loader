@@ -1107,6 +1107,36 @@ function withCodexIds(layer, ids) {
   return next;
 }
 
+// While true the added ids stay out of player.codex, so the game's Codex shows only what the account
+// owns: its counts, "missing" filter and card search all follow the codex. player.outfits / mounts and
+// the worn look keep them.
+let codexHidden = false;
+
+function setCodexHidden(hidden) {
+  if (hidden === codexHidden) return;
+  codexHidden = hidden;
+  if (!globalThis.state?.player || !(addedOutfits.size || addedMounts.size)) return;
+  const change = (layer, ids) => hidden
+    ? Object.fromEntries(Object.entries(layer || {}).filter(([id]) => !ids.has(Number(id))))
+    : withCodexIds(layer, [...ids]);
+  globalThis.state.player.trigger.setState({
+    fn: (prev) => ({
+      ...prev,
+      codex: { ...prev.codex, outfit: change(prev.codex?.outfit, addedOutfits), mount: change(prev.codex?.mount, addedMounts) },
+    }),
+  });
+}
+
+// The last look made only of what the account owns, as seen in the player state: what switching the
+// unlock off goes back to. Taken as a whole, as a change with one unlocked part never reaches the server.
+let realLook = null; // { outfitId, mountId, head, body, legs, feet }
+
+function rememberRealLook({ outfitId, mountId, head, body, legs, feet }) {
+  if (outfitId == null || addedOutfits.has(outfitId) || Number(outfitId) in CUSTOM_OUTFITS) return;
+  if (addedMounts.has(mountId)) return;
+  realLook = { outfitId, mountId: mountId ?? null, head, body, legs, feet };
+}
+
 function mergeOutfitsIntoPlayer() {
   globalThis.state.player.trigger.setState({
     fn: (prev) => {
@@ -1117,7 +1147,7 @@ function mergeOutfitsIntoPlayer() {
       return {
         ...prev,
         outfits: [...new Set([...outfits, ...ids])], // Merge and deduplicate
-        codex: { ...prev.codex, outfit: withCodexIds(prev.codex?.outfit, ids) },
+        codex: codexHidden ? prev.codex : { ...prev.codex, outfit: withCodexIds(prev.codex?.outfit, ids) },
       };
     },
   });
@@ -1131,10 +1161,11 @@ function mergeMountsIntoPlayer() {
       ownedIdsOf(mounts, prev.codex?.mount).forEach((id) => { if (!addedMounts.has(id)) ownedMounts.add(id); });
       const ids = getMountIds();
       addedMounts = new Set([...addedMounts, ...ids.filter((id) => !ownedMounts.has(id))]);
+      rememberRealLook(prev);
       return {
         ...prev,
         mounts: [...new Set([...mounts, ...ids])],
-        codex: { ...prev.codex, mount: withCodexIds(prev.codex?.mount, ids) },
+        codex: codexHidden ? prev.codex : { ...prev.codex, mount: withCodexIds(prev.codex?.mount, ids) },
       };
     },
   });
@@ -1170,6 +1201,7 @@ function startOutfitGuard() {
       if (getOutfitIds().some((id) => !have.has(id))) mergeOutfitsIntoPlayer();
       const haveMounts = ownedIdsOf(ctx.mounts, ctx.codex?.mount);
       if (getMountIds().some((id) => !haveMounts.has(id))) mergeMountsIntoPlayer();
+      rememberRealLook(ctx);
       reassertCustomOutfit(ctx);
     } catch (_) { /* storage or state unavailable */ }
   });
@@ -1812,6 +1844,8 @@ if (typeof window !== 'undefined') {
         ...Object.keys(SLEQQUS_MOUNTS).map(Number).filter(isSleqqusMount).map((id) => card('mount', id, SLEQQUS_MOUNTS[id])),
       ];
     },
+    // Better Codex sets this while the Codex is open.
+    setCodexHidden: setCodexHidden,
     // Live-apply the "Unlock all outfits and mounts" toggle; true when verified in the player state.
     setEnabled: applyEnabled,
     // Local-only mount: pass a mountIds entry, or null to dismount. Persists across reloads.
@@ -1868,14 +1902,16 @@ function revertOutfiter() {
   globalThis.state.player.trigger.setState({
     fn: (prev) => {
       const outfits = (prev.outfits || []).filter((id) => !added.has(id));
-      // Wearing an outfit we added: fall back to one the account really owns.
-      const outfitId = outfits.includes(prev.outfitId) ? prev.outfitId : (outfits[0] ?? prev.outfitId);
       const mounts = (prev.mounts || []).filter((id) => !addedMountIds.has(id));
-      // Riding a mount we added: dismount.
-      const mountId = prev.mountId != null && addedMountIds.has(prev.mountId) ? null : prev.mountId;
+      // Wearing an outfit or mount we added: go back to the account's own look.
+      const wearingAdded = added.has(prev.outfitId) || addedMountIds.has(prev.mountId);
+      const own = wearingAdded ? (realLook ?? {
+        outfitId: added.has(prev.outfitId) ? (outfits[0] ?? prev.outfitId) : prev.outfitId,
+        mountId: addedMountIds.has(prev.mountId) ? null : prev.mountId,
+      }) : null;
       const dropAdded = (layer, ids) => Object.fromEntries(Object.entries(layer || {}).filter(([id]) => !ids.has(Number(id))));
       const codex = { ...prev.codex, outfit: dropAdded(prev.codex?.outfit, added), mount: dropAdded(prev.codex?.mount, addedMountIds) };
-      return { ...prev, outfits, outfitId, mounts, mountId, codex };
+      return { ...prev, ...own, outfits, mounts, codex };
     },
   });
   addedOutfits = new Set();

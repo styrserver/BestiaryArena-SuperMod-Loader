@@ -2350,10 +2350,7 @@ function teardownHuntAnalyzerAnalysisCoordination(options = {}) {
   }
 }
 
-// Event handler tracking for memory leak prevention. Drag/resize move+up handlers are attached
-// only while a drag/resize is in progress (see beginPanelPointerTracking).
-let panelPointerMoveHandler = null;
-let panelPointerUpHandler = null;
+let panelControls = null; // window.BAPanel handle: drag, resize, keep-in-viewport
 let documentClickHandler = null;
 let beforeUnloadHandler = null;
 let storageEventHandler = null;
@@ -2723,15 +2720,18 @@ async function idbReplaceAllSessions(sessions) {
     _idbSync = { ref: null, count: 0, tailSaves: 0 };
     const limited = limitSessionsNewestFirst(sessions);
     const db = await openHuntAnalyzerIndexedDb();
+    let queueMs = 0;
     await new Promise((resolve, reject) => {
         const tx = db.transaction(HUNT_ANALYZER_IDB_STORE, 'readwrite');
         const store = tx.objectStore(HUNT_ANALYZER_IDB_STORE);
+        const queueStart = performance.now();
         store.clear();
         for (const session of limited) {
             const row = { ...session };
             delete row.id;
             store.add(row);
         }
+        queueMs = performance.now() - queueStart;
         tx.oncomplete = () => {
             db.close();
             resolve();
@@ -2745,6 +2745,7 @@ async function idbReplaceAllSessions(sessions) {
             reject(tx.error || new Error('IndexedDB transaction aborted'));
         };
     });
+    return queueMs; // main-thread time spent copying rows into the transaction
 }
 
 async function idbLoadAllSessions() {
@@ -2794,6 +2795,9 @@ async function saveHuntAnalyzerDataAsync() {
     }
 
     try {
+        // Timings for the save that can land in a battle-end stall: everything up to the first await
+        // runs in one task.
+        const saveStart = performance.now();
         snapshotIntoTotals();
         const beforePrune = HuntAnalyzerState.data.sessions.length;
         const prunedInMemory = applySessionCapToState();
@@ -2802,6 +2806,7 @@ async function saveHuntAnalyzerDataAsync() {
         const manifest = buildHuntAnalyzerManifestPayload();
 
         localStorage.setItem(HUNT_ANALYZER_STORAGE_KEY, JSON.stringify(manifest));
+        const manifestMs = performance.now() - saveStart;
 
         if (_idbAvailable) {
             try {
@@ -2815,10 +2820,19 @@ async function saveHuntAnalyzerDataAsync() {
                 if (canTail) {
                     const syncedCount = sync.count;
                     _idbSync = { ref: null, count: 0, tailSaves: 0 }; // stays invalid if the write fails
-                    await idbRewriteSessionTail(sessionsRef, syncedCount, savedLength);
+                    const write = idbRewriteSessionTail(sessionsRef, syncedCount, savedLength);
+                    const blockedMs = performance.now() - saveStart;
+                    await write;
+                    console.log(`[Hunt Analyzer] Save timing: tail rewrite, ${savedLength} battles, ` +
+                        `manifest ${manifestMs.toFixed(1)}ms, blocked ${blockedMs.toFixed(1)}ms`);
                     _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: sync.tailSaves + 1 };
                 } else {
-                    await idbReplaceAllSessions(cleanSessionData(sessionsRef));
+                    const write = idbReplaceAllSessions(cleanSessionData(sessionsRef));
+                    const blockedMs = performance.now() - saveStart;
+                    const queueMs = await write;
+                    console.log(`[Hunt Analyzer] Save timing: full rewrite, ${savedLength} battles, ` +
+                        `manifest ${manifestMs.toFixed(1)}ms, blocked ${blockedMs.toFixed(1)}ms, ` +
+                        `queue ${queueMs.toFixed(1)}ms`);
                     _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: 0 };
                 }
                 if (prunedInMemory > 0) {
@@ -5650,10 +5664,11 @@ function handleMinimizeButtonClick(panel, styleButton, minimizeBtn) {
     savePanelSettings(panel);
 }
 
-// Releases what the open panel holds on document/window: drag/resize and dropdown listeners,
+// Releases what the open panel holds on document/window: drag/resize/viewport handling, dropdown listeners,
 // a half-confirmed Clear button, the live/auto-save intervals and cached element references.
 function teardownOpenPanelResources() {
-    endPanelPointerTracking();
+    panelControls?.destroy();
+    panelControls = null;
     if (documentClickHandler) {
         document.removeEventListener('click', documentClickHandler);
         documentClickHandler = null;
@@ -5668,7 +5683,6 @@ function teardownOpenPanelResources() {
         clearInterval(autoSaveIntervalId);
         autoSaveIntervalId = null;
     }
-    window.removeEventListener('resize', updatePanelPosition);
 }
 
 function closeHuntAnalyzerPanel() {
@@ -6068,41 +6082,13 @@ function createAutoplayAnalyzerPanel() {
     minimizeBtn.addEventListener("click", () => handleMinimizeButtonClick(panel, styleButton, minimizeBtn));
     closeBtn.addEventListener("click", closeHuntAnalyzerPanel);
 
-    // Drag the panel by its title row; move/up listeners exist only while dragging.
-    let pendingDragFrame = null;
-    titleAndControlsRow.addEventListener('mousedown', (e) => {
-        if (e.target.tagName === 'BUTTON') return; // Don't drag if clicking a button
-        const rect = panel.getBoundingClientRect();
-        const dragOffsetX = e.clientX - rect.left;
-        const dragOffsetY = e.clientY - rect.top;
-        // Start from the current position, so a click without movement doesn't move the panel
-        let queuedDragLeft = rect.left;
-        let queuedDragTop = rect.top;
-        document.body.style.userSelect = 'none';
-        e.preventDefault();
-
-        beginPanelPointerTracking((moveEvent) => {
-            // Clamp to viewport
-            queuedDragLeft = Math.max(0, Math.min(window.innerWidth - panel.offsetWidth, moveEvent.clientX - dragOffsetX));
-            queuedDragTop = Math.max(0, Math.min(window.innerHeight - panel.offsetHeight, moveEvent.clientY - dragOffsetY));
-            if (pendingDragFrame !== null) return;
-            pendingDragFrame = requestAnimationFrame(() => {
-                pendingDragFrame = null;
-                panel.style.left = queuedDragLeft + 'px';
-                panel.style.top = queuedDragTop + 'px';
-                panel.style.transition = 'none';
-            });
-        }, () => {
-            if (pendingDragFrame !== null) {
-                cancelAnimationFrame(pendingDragFrame);
-                pendingDragFrame = null;
-            }
-            panel.style.left = queuedDragLeft + 'px';
-            panel.style.top = queuedDragTop + 'px';
-            document.body.style.userSelect = '';
-            panel.style.transition = '';
-            if (panel.isConnected) savePanelSettings(panel);
-        });
+    panelControls?.destroy();
+    panelControls = window.BAPanel.attach(panel, {
+        dragHandle: titleAndControlsRow,
+        // The minimized mode has equal min and max sizes, so its grips do nothing.
+        limits: () => LAYOUT_DIMENSIONS[panelState.mode],
+        resizeLabel: t('common.resize'),
+        onSave: () => savePanelSettings(panel)
     });
 
     // 2. Live Display Section
@@ -6386,7 +6372,6 @@ function createAutoplayAnalyzerPanel() {
 
     // Initialize panel
     updatePanelPosition();
-    window.addEventListener('resize', updatePanelPosition);
 
     updatePanelDisplay();
     applyVisibilitySettings();
@@ -6395,13 +6380,6 @@ function createAutoplayAnalyzerPanel() {
 
     // Set initial layout
     updatePanelLayout(panel);
-
-    // Add resize handles to the panel (corners and edges)
-    addResizeHandles(panel);
-    // Add event listeners for handles
-    Array.from(panel.querySelectorAll('.resize-handle')).forEach(handle => {
-        handle.addEventListener('mousedown', onResizeHandleMouseDown);
-    });
 }
 
 
@@ -6664,18 +6642,8 @@ function updatePanelPosition() {
                              panel.style.top.trim() !== '' && panel.style.left.trim() !== '';
     
     if (hasSavedPosition) {
-        // Panel has a saved position, don't override it
-        // Just ensure it stays within viewport bounds
-        const rect = panel.getBoundingClientRect();
-        const maxLeft = window.innerWidth - panel.offsetWidth;
-        const maxTop = window.innerHeight - panel.offsetHeight;
-        
-        if (rect.left < 0) panel.style.left = '0px';
-        else if (rect.left > maxLeft) panel.style.left = Math.max(0, maxLeft) + 'px';
-        
-        if (rect.top < 0) panel.style.top = '0px';
-        else if (rect.top > maxTop) panel.style.top = Math.max(0, maxTop) + 'px';
-        
+        // Panel has a saved position, don't override it, only keep it in the viewport
+        panelControls?.clamp();
         return;
     }
 
@@ -7252,127 +7220,6 @@ const defaultConfig = {
 
 // Initialize with saved config or defaults
 const config = Object.assign({}, defaultConfig, context.config);
-
-// Add resize handles to the panel (corners and edges)
-function addResizeHandles(panel) {
-    const directions = [
-        'n', 'e', 's', 'w',
-        'ne', 'se', 'sw', 'nw'
-    ];
-    directions.forEach(dir => {
-        const handle = document.createElement('div');
-        handle.className = 'resize-handle resize-handle-' + dir;
-        handle.setAttribute('data-dir', dir);
-        handle.style.position = 'absolute';
-        handle.style.zIndex = '10';
-        handle.style.background = 'transparent';
-        handle.style.userSelect = 'none';
-        handle.setAttribute('aria-label', t('common.resize'));
-        // Position and size for each handle
-        if (dir.length === 1) {
-            // Edge
-            if (dir === 'n' || dir === 's') {
-                handle.style.height = '6px';
-                handle.style.width = '100%';
-                handle.style.cursor = dir + '-resize';
-                handle.style[dir === 'n' ? 'top' : 'bottom'] = '0';
-                handle.style.left = '0';
-            } else {
-                handle.style.width = '6px';
-                handle.style.height = '100%';
-                handle.style.cursor = dir + '-resize';
-                handle.style[dir === 'w' ? 'left' : 'right'] = '0';
-                handle.style.top = '0';
-            }
-        } else {
-            // Corner
-            handle.style.width = '12px';
-            handle.style.height = '12px';
-            handle.style.cursor = dir + '-resize';
-            handle.style[dir.includes('n') ? 'top' : 'bottom'] = '0';
-            handle.style[dir.includes('w') ? 'left' : 'right'] = '0';
-        }
-        panel.appendChild(handle);
-    });
-}
-
-// Drag/resize tracking: the document-level move/up listeners exist only between mousedown and
-// mouseup, so an idle panel adds no global mousemove work.
-function beginPanelPointerTracking(onMove, onEnd) {
-    endPanelPointerTracking();
-    panelPointerMoveHandler = onMove;
-    panelPointerUpHandler = (e) => {
-        endPanelPointerTracking();
-        onEnd(e);
-    };
-    document.addEventListener('mousemove', panelPointerMoveHandler);
-    document.addEventListener('mouseup', panelPointerUpHandler);
-}
-
-function endPanelPointerTracking() {
-    if (panelPointerMoveHandler) {
-        document.removeEventListener('mousemove', panelPointerMoveHandler);
-        panelPointerMoveHandler = null;
-    }
-    if (panelPointerUpHandler) {
-        document.removeEventListener('mouseup', panelPointerUpHandler);
-        panelPointerUpHandler = null;
-    }
-}
-
-// Resizing logic using handles
-function onResizeHandleMouseDown(e) {
-    if (panelState.mode === LAYOUT_MODES.MINIMIZED) return;
-
-    const dir = e.target.getAttribute('data-dir');
-    if (!dir) return;
-
-    const panel = e.target.parentElement;
-    const rect = panel.getBoundingClientRect();
-    const startX = e.clientX;
-    const startY = e.clientY;
-
-    panel.classList.add('resizing');
-    document.body.style.userSelect = 'none';
-    e.preventDefault();
-
-    beginPanelPointerTracking((moveEvent) => {
-        if (panelState.mode === LAYOUT_MODES.MINIMIZED) return;
-        const layout = LAYOUT_DIMENSIONS[panelState.mode];
-        const dx = moveEvent.clientX - startX;
-        const dy = moveEvent.clientY - startY;
-        let newWidth = rect.width;
-        let newHeight = rect.height;
-        let newLeft = rect.left;
-        let newTop = rect.top;
-
-        if (dir.includes('e')) {
-            newWidth = clamp(rect.width + dx, layout.minWidth, layout.maxWidth);
-        }
-        if (dir.includes('w')) {
-            // Keep the right edge fixed while dragging the left edge
-            newWidth = clamp(rect.width - dx, layout.minWidth, layout.maxWidth);
-            newLeft = rect.left + rect.width - newWidth;
-        }
-        if (dir.includes('s')) {
-            newHeight = clamp(rect.height + dy, layout.minHeight, layout.maxHeight);
-        }
-        if (dir.includes('n')) {
-            // Keep the bottom edge fixed while dragging the top edge
-            newHeight = clamp(rect.height - dy, layout.minHeight, layout.maxHeight);
-            newTop = rect.top + rect.height - newHeight;
-        }
-
-        panel.style.width = newWidth + 'px';
-        panel.style.height = newHeight + 'px';
-        panel.style.left = newLeft + 'px';
-        panel.style.top = newTop + 'px';
-    }, () => {
-        panel.classList.remove('resizing');
-        document.body.style.userSelect = '';
-        if (panel.isConnected) savePanelSettings(panel);
-    });
-}
 
 // Layout mode of the open panel; _lastMode is restored when leaving minimized.
 const panelState = {

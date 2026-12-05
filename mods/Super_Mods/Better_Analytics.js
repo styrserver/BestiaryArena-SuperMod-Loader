@@ -1307,7 +1307,6 @@
         logFilters: { ...LOG_FILTER_DEFAULTS }
     };
     const PANEL_LAYOUT = { minWidth: 300, maxWidth: 900, minHeight: 280, maxHeight: 900 };
-    const RESIZE_EDGE_PX = 8;
 
     const STAT_KEYS = [
         { key: 'hp', label: 'HP' },
@@ -1464,47 +1463,9 @@
     const fightActorCollapseKeys = new WeakMap();
     let fightActorInstanceSeq = 0;
     let cachedSpawnTileKeyLookup = null;
-    let panelResizeMouseMoveHandler = null;
-    let panelResizeMouseUpHandler = null;
-    let panelDragMouseMoveHandler = null;
-    let panelDragMouseUpHandler = null;
-    let panelViewportListenerAttached = false;
+    let panelControls = null; // window.BAPanel handle: drag, resize, keep-in-viewport
     let unitsBodyClickHandler = null;
     let unitsBodyAbilityToggleHandler = null;
-
-    const panelResizeState = {
-        isResizing: false,
-        resizeDir: '',
-        resizeStartX: 0,
-        resizeStartY: 0,
-        startWidth: 0,
-        startHeight: 0,
-        startLeft: 0,
-        startTop: 0,
-        reset() {
-            this.isResizing = false;
-            this.resizeDir = '';
-            this.resizeStartX = 0;
-            this.resizeStartY = 0;
-            this.startWidth = 0;
-            this.startHeight = 0;
-            this.startLeft = 0;
-            this.startTop = 0;
-        }
-    };
-
-    const panelDragState = {
-        dragging: false,
-        dragX: 0,
-        dragY: 0,
-        panel: null,
-        reset() {
-            this.dragging = false;
-            this.dragX = 0;
-            this.dragY = 0;
-            this.panel = null;
-        }
-    };
 
     function normalizeLogFilters(saved) {
         const merged = { ...LOG_FILTER_DEFAULTS };
@@ -1578,10 +1539,6 @@
 
     function clamp(n, min, max) {
         return Math.max(min, Math.min(max, n));
-    }
-
-    function clampPanelSize(val, min, max) {
-        return clamp(val, min, max);
     }
 
     function isSandboxMode() {
@@ -7113,25 +7070,6 @@
         return defaultUnitAbilityOpen();
     }
 
-    function isPanelElementVisible(el) {
-        if (!el) return false;
-        const style = window.getComputedStyle(el);
-        return style.display !== 'none' && style.visibility !== 'hidden';
-    }
-
-    function isPointInPanelScrollContent(clientX, clientY) {
-        for (const id of [SUMMARY_BODY_ID, UNITS_BODY_ID, LOG_BODY_ID]) {
-            const el = document.getElementById(id);
-            if (!isPanelElementVisible(el)) continue;
-            const rect = el.getBoundingClientRect();
-            if (clientX >= rect.left && clientX <= rect.right &&
-                clientY >= rect.top && clientY <= rect.bottom) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     function applyUnitCardCollapsedState(card, collapsed) {
         if (!card) return;
         card.classList.toggle('collapsed', collapsed);
@@ -7154,16 +7092,8 @@
         return Date.now() >= unitsInteractUntil;
     }
 
-    function isPanelResizePointer(e, panel) {
-        if (!panel) return false;
-        if (e.target.closest('.resize-handle')) return true;
-        return !!getResizeDirFromPanelPoint(panel, e.clientX, e.clientY);
-    }
-
     function handleUnitsBodyPointerDown(e) {
         if (e.button !== 0) return;
-        const panel = document.getElementById(PANEL_ID);
-        if (isPanelResizePointer(e, panel)) return;
         if (e.target.closest('.bs-ability-details, .bs-ability-summary, details, summary, a, button, input, label, .bs-switch')) return;
         const card = e.target.closest('.bs-card');
         if (!card) return;
@@ -14156,14 +14086,15 @@
             }
             #${PANEL_ID} .bs-log-toolbar {
                 display: flex;
+                flex-wrap: wrap;
                 justify-content: space-between;
                 align-items: flex-start;
                 gap: 8px;
                 margin-bottom: 6px;
             }
             #${PANEL_ID} .bs-log-toolbar-text {
-                flex: 1 1 auto;
-                min-width: 0;
+                /* No min-width: 0 here: the buttons wrap to a new line instead of covering the title. */
+                flex: 1 1 0;
             }
             #${PANEL_ID} .bs-log-title {
                 font-size: 12px;
@@ -14172,6 +14103,7 @@
                 text-transform: uppercase;
                 color: var(--bs-gold);
                 line-height: 1.2;
+                white-space: nowrap;
             }
             #${PANEL_ID} .bs-log-subtitle {
                 margin-top: 3px;
@@ -14181,7 +14113,9 @@
             }
             #${PANEL_ID} .bs-log-toolbar-actions {
                 display: flex;
+                flex-wrap: wrap;
                 flex-shrink: 0;
+                max-width: 100%;
                 gap: 4px;
                 align-items: flex-start;
             }
@@ -14197,6 +14131,10 @@
                 cursor: pointer;
                 line-height: 1.2;
                 white-space: nowrap;
+            }
+            /* The All Filters button reuses .bs-log-filter, whose width: 100% is meant for the filter grid. */
+            #${PANEL_ID} .bs-log-toolbar-actions .bs-log-filter {
+                width: auto;
             }
             #${PANEL_ID} .bs-log-clear:disabled,
             #${PANEL_ID} .bs-log-copy:disabled,
@@ -14766,277 +14704,6 @@
                 user-select: none;
             }
         `;
-    }
-
-    function addResizeHandles(panel) {
-        const directions = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
-        for (const dir of directions) {
-            const handle = document.createElement('div');
-            handle.className = 'resize-handle resize-handle-' + dir;
-            handle.setAttribute('data-dir', dir);
-            handle.style.position = 'absolute';
-            handle.style.zIndex = '10001';
-            handle.style.background = 'transparent';
-            handle.style.userSelect = 'none';
-            handle.style.pointerEvents = 'auto';
-            handle.setAttribute('aria-label', t('common.resize') + ' ' + dir);
-            if (dir.length === 1) {
-                if (dir === 'n' || dir === 's') {
-                    handle.style.height = '8px';
-                    handle.style.width = '100%';
-                    handle.style.cursor = dir + '-resize';
-                    handle.style[dir === 'n' ? 'top' : 'bottom'] = '0';
-                    handle.style.left = '0';
-                } else {
-                    handle.style.width = '8px';
-                    handle.style.height = '100%';
-                    handle.style.cursor = dir + '-resize';
-                    handle.style[dir === 'w' ? 'left' : 'right'] = '0';
-                    handle.style.top = '0';
-                }
-            } else {
-                handle.style.width = '12px';
-                handle.style.height = '12px';
-                handle.style.cursor = dir + '-resize';
-                handle.style[dir.includes('n') ? 'top' : 'bottom'] = '0';
-                handle.style[dir.includes('w') ? 'left' : 'right'] = '0';
-            }
-            panel.appendChild(handle);
-        }
-    }
-
-    function getResizeDirFromPanelPoint(panel, clientX, clientY) {
-        const rect = panel.getBoundingClientRect();
-        const x = clientX - rect.left;
-        const y = clientY - rect.top;
-        const m = RESIZE_EDGE_PX;
-        const onN = y <= m;
-        const onS = y >= rect.height - m;
-        const onW = x <= m;
-        const onE = x >= rect.width - m;
-        if (onN && onW) return 'nw';
-        if (onN && onE) return 'ne';
-        if (onS && onW) return 'sw';
-        if (onS && onE) return 'se';
-        if (onN) return 'n';
-        if (onS) return 's';
-        if (onW) return 'w';
-        if (onE) return 'e';
-        return '';
-    }
-
-    function startPanelResize(panel, dir, e) {
-        const rect = panel.getBoundingClientRect();
-        Object.assign(panelResizeState, {
-            isResizing: true,
-            resizeDir: dir,
-            resizeStartX: e.clientX,
-            resizeStartY: e.clientY,
-            startWidth: rect.width,
-            startHeight: rect.height,
-            startLeft: rect.left,
-            startTop: rect.top
-        });
-        panel.classList.add('resizing');
-        document.body.style.userSelect = 'none';
-        e.preventDefault();
-    }
-
-    function onPanelPointerDownCapture(e) {
-        if (e.button !== 0) return;
-        const panel = e.currentTarget;
-        if (!panel || panel.id !== PANEL_ID) return;
-
-        const handle = e.target.closest('.resize-handle');
-        if (handle) {
-            const dir = handle.getAttribute('data-dir');
-            if (dir) {
-                startPanelResize(panel, dir, e);
-                e.preventDefault();
-                e.stopPropagation();
-            }
-            return;
-        }
-
-        const dir = getResizeDirFromPanelPoint(panel, e.clientX, e.clientY);
-        if (dir) {
-            startPanelResize(panel, dir, e);
-            e.preventDefault();
-            e.stopPropagation();
-            return;
-        }
-
-        if (isPointInPanelScrollContent(e.clientX, e.clientY)) return;
-    }
-
-    function ensurePanelResizeListeners() {
-        if (panelResizeMouseMoveHandler) return;
-        panelResizeMouseMoveHandler = (e) => {
-            if (!panelResizeState.isResizing) return;
-            const panel = document.getElementById(PANEL_ID);
-            if (!panel) return;
-            const dx = e.clientX - panelResizeState.resizeStartX;
-            const dy = e.clientY - panelResizeState.resizeStartY;
-            let newWidth = panelResizeState.startWidth;
-            let newHeight = panelResizeState.startHeight;
-            let newLeft = panelResizeState.startLeft;
-            let newTop = panelResizeState.startTop;
-            const { minWidth, maxWidth, minHeight, maxHeight } = PANEL_LAYOUT;
-
-            if (panelResizeState.resizeDir.includes('e')) {
-                newWidth = clampPanelSize(panelResizeState.startWidth + dx, minWidth, maxWidth);
-            }
-            if (panelResizeState.resizeDir.includes('w')) {
-                const rightEdge = panelResizeState.startLeft + panelResizeState.startWidth;
-                newWidth = clampPanelSize(panelResizeState.startWidth - dx, minWidth, maxWidth);
-                newLeft = rightEdge - newWidth;
-            }
-            if (panelResizeState.resizeDir.includes('s')) {
-                newHeight = clampPanelSize(panelResizeState.startHeight + dy, minHeight, maxHeight);
-            }
-            if (panelResizeState.resizeDir.includes('n')) {
-                const bottomEdge = panelResizeState.startTop + panelResizeState.startHeight;
-                newHeight = clampPanelSize(panelResizeState.startHeight - dy, minHeight, maxHeight);
-                newTop = bottomEdge - newHeight;
-            }
-
-            panel.style.width = newWidth + 'px';
-            panel.style.height = newHeight + 'px';
-            panel.style.left = newLeft + 'px';
-            panel.style.top = newTop + 'px';
-        };
-        panelResizeMouseUpHandler = () => {
-            if (!panelResizeState.isResizing) return;
-            const panel = document.getElementById(PANEL_ID);
-            if (panel) {
-                panel.classList.remove('resizing');
-                savePanelSettings({
-                    left: parseInt(panel.style.left, 10) || 0,
-                    top: parseInt(panel.style.top, 10) || 0,
-                    width: parseInt(panel.style.width, 10) || PANEL_DEFAULTS.width,
-                    height: parseInt(panel.style.height, 10) || PANEL_DEFAULTS.height
-                });
-            }
-            document.body.style.userSelect = '';
-            panelResizeState.reset();
-        };
-        document.addEventListener('mousemove', panelResizeMouseMoveHandler);
-        document.addEventListener('mouseup', panelResizeMouseUpHandler);
-        document.addEventListener('pointermove', panelResizeMouseMoveHandler);
-        document.addEventListener('pointerup', panelResizeMouseUpHandler);
-    }
-
-    function teardownPanelResizeListeners() {
-        if (panelResizeMouseMoveHandler) {
-            document.removeEventListener('mousemove', panelResizeMouseMoveHandler);
-            document.removeEventListener('pointermove', panelResizeMouseMoveHandler);
-            panelResizeMouseMoveHandler = null;
-        }
-        if (panelResizeMouseUpHandler) {
-            document.removeEventListener('mouseup', panelResizeMouseUpHandler);
-            document.removeEventListener('pointerup', panelResizeMouseUpHandler);
-            panelResizeMouseUpHandler = null;
-        }
-        panelResizeState.reset();
-        document.body.style.userSelect = '';
-    }
-
-    function ensurePanelDragListeners(panel) {
-        if (!panel || panelDragMouseMoveHandler) return;
-        panelDragState.panel = panel;
-        panelDragMouseMoveHandler = (e) => {
-            if (!panelDragState.dragging || !panelDragState.panel) return;
-            const p = panelDragState.panel;
-            const nl = clamp(e.clientX - panelDragState.dragX, 0, window.innerWidth - p.offsetWidth);
-            const nt = clamp(e.clientY - panelDragState.dragY, 0, window.innerHeight - p.offsetHeight);
-            p.style.left = `${nl}px`;
-            p.style.top = `${nt}px`;
-        };
-        panelDragMouseUpHandler = () => {
-            if (!panelDragState.dragging || !panelDragState.panel) return;
-            panelDragState.dragging = false;
-            document.body.style.userSelect = '';
-            savePanelSettings({
-                left: parseInt(panelDragState.panel.style.left, 10) || 0,
-                top: parseInt(panelDragState.panel.style.top, 10) || 0
-            });
-        };
-        document.addEventListener('mousemove', panelDragMouseMoveHandler);
-        document.addEventListener('mouseup', panelDragMouseUpHandler);
-    }
-
-    function teardownPanelDragListeners() {
-        if (panelDragMouseMoveHandler) {
-            document.removeEventListener('mousemove', panelDragMouseMoveHandler);
-            panelDragMouseMoveHandler = null;
-        }
-        if (panelDragMouseUpHandler) {
-            document.removeEventListener('mouseup', panelDragMouseUpHandler);
-            panelDragMouseUpHandler = null;
-        }
-        panelDragState.reset();
-        if (!panelResizeState.isResizing) {
-            document.body.style.userSelect = '';
-        }
-    }
-
-    function onPanelHeaderMouseDown(e) {
-        if (e.button !== 0) return;
-        if (e.target.tagName === 'BUTTON') return;
-        if (e.target.closest('.resize-handle')) return;
-        const panel = document.getElementById(PANEL_ID);
-        if (!panel) return;
-        panelDragState.panel = panel;
-        panelDragState.dragging = true;
-        const rect = panel.getBoundingClientRect();
-        panelDragState.dragX = e.clientX - rect.left;
-        panelDragState.dragY = e.clientY - rect.top;
-        document.body.style.userSelect = 'none';
-    }
-
-    function updatePanelPosition() {
-        const panel = document.getElementById(PANEL_ID);
-        if (!panel || panel.style.display === 'none') return;
-
-        const maxLeft = window.innerWidth - panel.offsetWidth;
-        const maxTop = window.innerHeight - panel.offsetHeight;
-        const rect = panel.getBoundingClientRect();
-        let changed = false;
-
-        if (rect.left < 0) {
-            panel.style.left = '0px';
-            changed = true;
-        } else if (rect.left > maxLeft) {
-            panel.style.left = Math.max(0, maxLeft) + 'px';
-            changed = true;
-        }
-
-        if (rect.top < 0) {
-            panel.style.top = '0px';
-            changed = true;
-        } else if (rect.top > maxTop) {
-            panel.style.top = Math.max(0, maxTop) + 'px';
-            changed = true;
-        }
-
-        if (changed) {
-            savePanelSettings({
-                left: parseInt(panel.style.left, 10) || 0,
-                top: parseInt(panel.style.top, 10) || 0
-            });
-        }
-    }
-
-    function attachPanelViewportListener() {
-        if (panelViewportListenerAttached) return;
-        window.addEventListener('resize', updatePanelPosition);
-        panelViewportListenerAttached = true;
-    }
-
-    function detachPanelViewportListener() {
-        if (!panelViewportListenerAttached) return;
-        window.removeEventListener('resize', updatePanelPosition);
-        panelViewportListenerAttached = false;
     }
 
     const STAT_COLOR_GOOD = '#98C379';
@@ -16433,15 +16100,14 @@
         activeTab = normalizeActiveTab(s.activeTab);
         switchTab(activeTab);
 
-        header.addEventListener('mousedown', onPanelHeaderMouseDown);
-        ensurePanelDragListeners(panel);
-
-        addResizeHandles(panel);
-        ensurePanelResizeListeners();
         ensureUnitsBodyListener();
-        panel.addEventListener('pointerdown', onPanelPointerDownCapture, true);
-        updatePanelPosition();
-        attachPanelViewportListener();
+        panelControls?.destroy();
+        panelControls = window.BAPanel.attach(panel, {
+            dragHandle: header,
+            limits: () => PANEL_LAYOUT,
+            resizeLabel: t('common.resize'),
+            onSave: savePanelSettings
+        });
 
         return panel;
     }
@@ -16455,10 +16121,9 @@
             ensureBattleLogSearchBar();
             ensurePanelTabs();
             ensureSpeedRowUi();
-            updatePanelPosition();
-            attachPanelViewportListener();
         }
         panel.style.display = 'flex';
+        panelControls?.clamp();
         savePanelSettings({ isOpen: true });
         prefetchGameChunk661ForCdr();
         ensureUnitsBodyListener();
@@ -16491,8 +16156,6 @@
         teardownPanelGameTimerSub();
         stopPanelTickPoll();
         teardownUnitsBodyListener();
-        detachPanelViewportListener();
-        panelDragState.reset();
         teardownBoardNameplateSync();
         cancelPendingBreadcrumbRender();
         clearBreadcrumbOverlay();
@@ -16531,10 +16194,9 @@
         teardownBoardNameplateSync();
         clearBreadcrumbTrails();
         teardownWorldSubscriptions();
-        teardownPanelResizeListeners();
-        teardownPanelDragListeners();
+        panelControls?.destroy();
+        panelControls = null;
         teardownUnitsBodyListener();
-        detachPanelViewportListener();
         activeWorld = null;
         resetBattleLogState();
         clearCollapsedOverrides();
