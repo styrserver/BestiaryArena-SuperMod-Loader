@@ -37,7 +37,7 @@ you are building.
      The live-game checks share one download cache (`tools/lib.mjs`, 2 min in the OS temp folder; `BA_TOOLS_NO_CACHE=1` forces fresh fetches).
      [`tools/compare-game-pt.mjs`](../tools/compare-game-pt.mjs) is separate and report-only: it lists game `t("English","Português")` pairs against the pt-BR locale (run it by hand when reviewing translations).
    - [`tools/package.mjs`](../tools/package.mjs) builds both store zips
-   - the version is newer than `origin/main`'s, then you confirm, then commit `Release X.Y.Z` and push
+   - the version is newer than `origin/main`'s, then you confirm, then `git gc`, commit `Release X.Y.Z` and push
    - after a successful push, it **opens the next patch version locally** (both manifests, plus an empty top
      entry in `patch-notes.json`), not pushed. The empty entry is a NOTE for `check-patch-notes.mjs` mid-work and
      a hard failure under `--release`, so an empty version can never be published
@@ -49,6 +49,13 @@ you are building.
 
 Pushing without changing the version in `manifest.json` never publishes. That is the guard against accidental
 uploads: both stores reject a version number they have already seen.
+
+## Folder size
+
+`release.mjs` runs `git gc` before every release commit. When releasing by hand, run it yourself. It only packs
+the local `.git`; the store zips hold only `package.mjs`'s `INCLUDE` list, so neither `.git` nor `node_modules`
+ships. `node_modules` is the optional ESLint install (git-ignored): safe to delete, but `check-syntax.mjs` then
+skips the undefined-name check until you reinstall it (see the smoke test below).
 
 ## Patch notes
 

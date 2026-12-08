@@ -3510,11 +3510,11 @@ async function handleToggleTasker() {
                 break;
             case TASKER_STATES.ENABLED:
                 await stopAutomation();
+                resetState('navigation'); // a hunt left flagged would block the New Task+ scheduler
                 scheduleTaskCheck();
                 break;
             case TASKER_STATES.NEW_TASK_ONLY:
                 stopNextTaskTimerUpdates();
-                await pauseAutoplayForUserStop();
                 disableBetterTaskerAutomatorSettings();
                 teardownBetterTaskerRuntime();
                 cleanupRaidHunterCoordination();
@@ -8329,9 +8329,13 @@ function scheduleTaskCheck() {
         
         // Only check if there's no active task
         if (hasActiveTask) {
+            // New Task+ has no game-state subscription to notice the task being finished
+            if (taskerState === TASKER_STATES.NEW_TASK_ONLY) {
+                retryTaskCheckLater();
+            }
             return;
         }
-        
+
         // Check if new task is available now
         if (!task.resetAt) {
             console.log('[Better Tasker] Scheduler: new task available now - accepting');
@@ -8360,8 +8364,14 @@ function scheduleTaskCheck() {
     } catch (error) {
         console.error('[Better Tasker] Scheduler: Error during check:', error);
         // Retry in 2 minutes on error
-        taskCheckTimeout = setTimeout(() => scheduleTaskCheck(), SCHEDULER_ERROR_RETRY_MS);
+        retryTaskCheckLater();
     }
+}
+
+// Keep the scheduler chain alive after a check that could not act
+function retryTaskCheckLater() {
+    clearTimeout(taskCheckTimeout);
+    taskCheckTimeout = setTimeout(() => scheduleTaskCheck(), SCHEDULER_ERROR_RETRY_MS);
 }
 
 // Shared function to accept new task (used by both Enabled and New Task+ modes)
@@ -8470,6 +8480,7 @@ async function openQuestLogAndAcceptTask() {
 
         if (isManualPlayPaused()) {
             console.log('[Better Tasker] Manual play pause active - skipping quest log accept');
+            retryTaskCheckLater();
             return;
         }
 
@@ -8626,8 +8637,7 @@ async function openQuestLogAndAcceptTask() {
                 const mode = isNewTaskMode ? 'New Task+ mode' : 'blocking raid active';
                 console.log(`[Better Tasker] Task accepted (${mode}) - closing quest log, no navigation`);
                 
-                enableBestiaryAutomatorSettings();
-                
+                // No settings changes here: New Task+ does not hunt, and a blocking raid's settings belong to Raid Hunter
                 await closeQuestLogIfOpen();
                 releaseTaskOperation();
                 taskRemovalRetryCount = 0;
@@ -8663,6 +8673,7 @@ async function openQuestLogAndAcceptTask() {
         } else {
             console.log('[Better Tasker] Could not open quest log - neither quest blip nor Quests button found');
             releaseTaskOperation();
+            retryTaskCheckLater();
         }
         
         console.log('[Better Tasker] === OPEN QUEST LOG AND ACCEPT TASK END ===');

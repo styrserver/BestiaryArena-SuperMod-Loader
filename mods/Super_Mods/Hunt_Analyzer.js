@@ -2785,6 +2785,27 @@ async function idbClearAllSessions() {
     });
 }
 
+// Save timings for the Mod Settings debugger report: the newest saves, and the slowest since load so an
+// old stall can still be matched by time.
+const SAVE_TIMING_KEEP = 8;
+const _saveTimings = { recent: [], slowest: [] };
+
+function recordSaveTiming(kind, battles, manifestMs, blockedMs, queueMs = 0) {
+    const text = `${kind} rewrite, ${battles} battles, manifest ${manifestMs.toFixed(1)}ms, ` +
+        `blocked ${blockedMs.toFixed(1)}ms` + (kind === 'full' ? `, queue ${queueMs.toFixed(1)}ms` : '');
+    console.log(`[Hunt Analyzer] Save timing: ${text}`);
+    const sample = { ts: Date.now(), cost: blockedMs + queueMs, text };
+    _saveTimings.recent = [..._saveTimings.recent, sample].slice(-SAVE_TIMING_KEEP);
+    _saveTimings.slowest = [..._saveTimings.slowest, sample].sort((a, b) => b.cost - a.cost).slice(0, SAVE_TIMING_KEEP);
+}
+
+function huntAnalyzerPerfReport() {
+    if (!_saveTimings.recent.length) return '';
+    const rows = (samples) => samples.map((s) => `  ${new Date(s.ts).toISOString()} ${s.text}`).join('\n');
+    return `[Hunt Analyzer] newest saves\n${rows(_saveTimings.recent)}\n` +
+        `[Hunt Analyzer] slowest saves since load\n${rows(_saveTimings.slowest)}`;
+}
+
 async function saveHuntAnalyzerDataAsync() {
     if (_persistenceLoadFailed) {
         console.warn('[Hunt Analyzer] Skipping save — previous load failed. This prevents overwriting recoverable data.');
@@ -2823,16 +2844,13 @@ async function saveHuntAnalyzerDataAsync() {
                     const write = idbRewriteSessionTail(sessionsRef, syncedCount, savedLength);
                     const blockedMs = performance.now() - saveStart;
                     await write;
-                    console.log(`[Hunt Analyzer] Save timing: tail rewrite, ${savedLength} battles, ` +
-                        `manifest ${manifestMs.toFixed(1)}ms, blocked ${blockedMs.toFixed(1)}ms`);
+                    recordSaveTiming('tail', savedLength, manifestMs, blockedMs);
                     _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: sync.tailSaves + 1 };
                 } else {
                     const write = idbReplaceAllSessions(cleanSessionData(sessionsRef));
                     const blockedMs = performance.now() - saveStart;
                     const queueMs = await write;
-                    console.log(`[Hunt Analyzer] Save timing: full rewrite, ${savedLength} battles, ` +
-                        `manifest ${manifestMs.toFixed(1)}ms, blocked ${blockedMs.toFixed(1)}ms, ` +
-                        `queue ${queueMs.toFixed(1)}ms`);
+                    recordSaveTiming('full', savedLength, manifestMs, blockedMs, queueMs);
                     _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: 0 };
                 }
                 if (prunedInMemory > 0) {
@@ -7312,6 +7330,8 @@ async function cleanupHuntAnalyzer() {
         api?.ui?.removeButton?.(BUTTON_ID);
     });
     step('window globals', () => {
+        const providerAt = window.BestiaryPerfReportProviders?.indexOf(huntAnalyzerPerfReport) ?? -1;
+        if (providerAt >= 0) window.BestiaryPerfReportProviders.splice(providerAt, 1);
         // Only delete what is still ours, so a newer instance's exports survive
         Object.entries(HUNT_ANALYZER_WINDOW_EXPORTS).forEach(([name, value]) => {
             if (window[name] === value) delete window[name];
@@ -7393,6 +7413,8 @@ const HUNT_ANALYZER_WINDOW_EXPORTS = {
     HUNT_ANALYZER_THEMES
 };
 Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
+// Removed again in cleanupHuntAnalyzer()
+(window.BestiaryPerfReportProviders = window.BestiaryPerfReportProviders || []).push(huntAnalyzerPerfReport);
 
 // Listen for theme changes from Mod Settings via storage events
 storageEventHandler = (e) => {

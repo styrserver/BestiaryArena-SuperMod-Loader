@@ -9550,7 +9550,8 @@
         if (autoBadgePositionRafId !== null) return;
         autoBadgePositionRafId = requestAnimationFrame(() => {
             autoBadgePositionRafId = null;
-            positionAutoBadges();
+            // Widget mutations land every frame in autoplay, so the retarget/table scan stays throttled.
+            positionAutoBadges(true);
         });
     }
 

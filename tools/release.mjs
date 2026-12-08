@@ -17,7 +17,7 @@
  *   3. checks: tools/check-syntax.mjs (every shipped script), check-mod-lists, check-scene-data,
  *      check-patch-notes, (--full: check-all), store zips build (tools/package.mjs)
  *   4. the version must differ from origin/main's, because a version change is what triggers the release
- *   5. commit everything pending as "Release X.Y.Z", push to main
+ *   5. `git gc` (local folder size only), then commit everything pending as "Release X.Y.Z", push to main
  *   6. watch the GitHub Actions run (needs `gh`, logged in) and print the result per store
  *   7. open the next patch version locally (manifests + an empty top patch-notes entry), not pushed:
  *      that is the in-progress version until the next release. Skipped when the run failed.
@@ -130,6 +130,10 @@ if (!flag('--yes')) {
 }
 
 // 5. commit + push
+step('Cleanup');
+// Packs the local repo so the project folder stays small. Never blocks a release.
+if (!run('git', ['gc', '--quiet'], { allowFail: true }).ok) console.log('git gc failed: continuing');
+
 step('Commit and push');
 git('add', '-A');
 if (git('status', '--porcelain')) git('commit', '-q', '-m', `Release ${version}`);

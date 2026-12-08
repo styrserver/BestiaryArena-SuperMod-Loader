@@ -14239,25 +14239,29 @@ function destroyActiveAdvancedHoverTooltip() {
   advancedHoverState.activeButton = null;
 }
 
+function isVisibleInventoryCreatureImgForHover(img) {
+  const button = img.closest('button');
+  if (!isInventoryCreatureButton(button)) return false;
+  const slot = img.closest('div.flex');
+  if (!slot) return true;
+  const style = window.getComputedStyle(slot);
+  return style.display !== 'none';
+}
+
 function getVisibleInventoryCreatureImgsForHover() {
-  return Array.from(document.querySelectorAll('img[alt="creature"]')).filter((img) => {
-    const button = img.closest('button');
-    if (!isInventoryCreatureButton(button)) return false;
-    const slot = img.closest('div.flex');
-    if (!slot) return true;
-    const style = window.getComputedStyle(slot);
-    return style.display !== 'none';
-  });
+  return Array.from(document.querySelectorAll('img[alt="creature"]')).filter(isVisibleInventoryCreatureImgForHover);
 }
 
 /** Visible #monster-scroll order: how many same gameId portraits appear strictly before this img. */
 function countSameGameIdPrecedingInMonsterScroll(creatureImg, gameId) {
   if (!creatureImg || !gameId) return 0;
-  const imgs = getVisibleInventoryCreatureImgsForHover().filter((img) => img.closest('#monster-scroll'));
   let before = 0;
-  for (const img of imgs) {
+  // Runs once per duplicate portrait, so match gameId first: the visibility check (computed style) is the slow part.
+  for (const img of document.querySelectorAll('img[alt="creature"]')) {
+    if (getCreatureGameId(img) !== gameId) continue;
+    if (!img.closest('#monster-scroll') || !isVisibleInventoryCreatureImgForHover(img)) continue;
     if (img === creatureImg) return before;
-    if (getCreatureGameId(img) === gameId) before++;
+    before++;
   }
   return before;
 }
@@ -15649,6 +15653,25 @@ function applyDemonEasterEggRenames() {
   }
 }
 
+function swapSpriteToDemonOutfit(sprite) {
+  const demonIdClass = `id-${EASTER_EGG_DEMON_OUTFIT_ID}`;
+  if (sprite.classList.contains(demonIdClass)) return;
+  const previousIdClass = Array.from(sprite.classList).find((cls) => /^id-\d+$/.test(cls));
+  if (previousIdClass && !sprite.dataset[EASTER_EGG_DEMON_ORIGINAL_ID_ATTR]) {
+    sprite.dataset[EASTER_EGG_DEMON_ORIGINAL_ID_ATTR] = previousIdClass;
+  }
+  if (previousIdClass) sprite.classList.remove(previousIdClass);
+  sprite.classList.add(demonIdClass);
+}
+
+// The game rewrites a sprite's whole class string when it starts/stops moving, which puts
+// the original id back. Swap again straight from the mutation callback (no throttle) so
+// it happens before the browser paints.
+const easterEggClassObserver = new MutationObserver((mutations) => {
+  if (!easterEggActiveThisBattle) return;
+  mutations.forEach(({ target }) => swapSpriteToDemonOutfit(target));
+});
+
 // Tags every currently-rendered enemy creature's .sprite.outfit with the demon overlay
 // class. Re-run on a light MutationObserver (same enemy-detection approach as
 // applyShinyEnemies: red health bar under a [data-name] container) so newly-spawned or
@@ -15658,8 +15681,6 @@ function applyDemonEasterEggSprites() {
   if (isBlockedByAnalysisMods()) return;
   try {
     applyDemonEasterEggRenames();
-
-    const demonIdClass = `id-${EASTER_EGG_DEMON_OUTFIT_ID}`;
 
     let enemyContainerCount = 0;
     let spriteCount = 0;
@@ -15673,14 +15694,9 @@ function applyDemonEasterEggSprites() {
         // instead, keyed off the live actor's own tileIndex — a real board coordinate,
         // unlike this sprite's DOM rect (see that function; also fixes the shout bubble
         // anchor below, which needs a real on-screen box, just not a tile index).
-        if (!sprite.classList.contains(demonIdClass)) {
-          const previousIdClass = Array.from(sprite.classList).find((cls) => /^id-\d+$/.test(cls));
-          if (previousIdClass && !sprite.dataset[EASTER_EGG_DEMON_ORIGINAL_ID_ATTR]) {
-            sprite.dataset[EASTER_EGG_DEMON_ORIGINAL_ID_ATTR] = previousIdClass;
-          }
-          if (previousIdClass) sprite.classList.remove(previousIdClass);
-          sprite.classList.add(demonIdClass);
-        }
+        swapSpriteToDemonOutfit(sprite);
+        // Re-observing the same node just replaces its options, so this is safe every pass.
+        easterEggClassObserver.observe(sprite, { attributes: true, attributeFilter: ['class'] });
         // Roll the shout exactly once per sprite DOM node — the node persists for the
         // whole battle (position updates via CSS transform, not re-mounting), so a
         // dataset marker set here survives every later re-sync pass without re-rolling.
@@ -15715,6 +15731,7 @@ function applyDemonEasterEggSprites() {
 
 function removeDemonEasterEggSprites() {
   try {
+    easterEggClassObserver.disconnect();
     document.querySelectorAll('[data-easter-egg-original-id-class]').forEach((sprite) => {
       const originalIdClass = sprite.dataset[EASTER_EGG_DEMON_ORIGINAL_ID_ATTR];
       const currentIdClass = Array.from(sprite.classList).find((cls) => /^id-\d+$/.test(cls));
@@ -15773,6 +15790,9 @@ function handleEasterEggBattleStart(source, event) {
     `${easterEggActiveThisBattle ? 'HIT, applying demon skin' : 'no hit'}`
   );
   if (easterEggActiveThisBattle) {
+    // Rename now, before the name labels first render: a label only picks up a later
+    // rename when something else re-renders it (HP change etc.).
+    applyDemonEasterEggRenames();
     scheduleTimeout(() => applyDemonEasterEggSprites(), 100);
   }
 }

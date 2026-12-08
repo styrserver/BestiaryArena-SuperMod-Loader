@@ -2979,10 +2979,17 @@ function updateBestiaryAutomatorConfig(configUpdate, settingName, verifyProperty
     }
 }
 
+// A raid outranks Better Tasker, which keeps the settings control for as long as its own settings are on
+function withRaidAutomatorControl(callback, errorContext) {
+    const manager = window.BestiaryAutomatorSettingsManager;
+    manager.releaseControl('Better Tasker');
+    return withControl(manager, 'Raid Hunter', callback, errorContext);
+}
+
 // Enable Bestiary Automator's autorefill stamina setting
 function enableBestiaryAutomatorStaminaRefill() {
     if (!isCurrentlyRaiding) return false; // delayed call after the raid ended
-    return withControl(window.BestiaryAutomatorSettingsManager, 'Raid Hunter', () => {
+    return withRaidAutomatorControl(() => {
         return updateBestiaryAutomatorConfig(
             { autoRefillStamina: true },
             'autorefill stamina',
@@ -2994,7 +3001,7 @@ function enableBestiaryAutomatorStaminaRefill() {
 // Enable Bestiary Automator's faster autoplay setting
 function enableBestiaryAutomatorFasterAutoplay() {
     if (!isCurrentlyRaiding) return false; // delayed call after the raid ended
-    return withControl(window.BestiaryAutomatorSettingsManager, 'Raid Hunter', () => {
+    return withRaidAutomatorControl(() => {
         return updateBestiaryAutomatorConfig(
             { fasterAutoplay: true },
             'faster autoplay',

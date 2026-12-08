@@ -466,6 +466,15 @@ const isGameReadyForStaminaRefill = () => {
   }
 };
 
+// Refill target: the player's minimum, raised to the selected map's cost so a costlier map (e.g. a raid)
+// never sits below its price waiting for natural regen
+const getRequiredStamina = () => {
+  const board = globalThis.state?.board?.getSnapshot?.()?.context;
+  const room = board?.selectedMap?.selectedRoom;
+  const cost = Number(room?.floorRules?.[board?.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0;
+  return Math.max(config.minimumStaminaWithoutRefill, cost);
+};
+
 // Get stamina element from DOM (repeated query pattern)
 const getStaminaElement = () => {
   return document.querySelector('[title="Stamina"]');
@@ -1618,7 +1627,7 @@ const refillStaminaWithRetry = async (elStamina, staminaElement) => {
         const newStaminaElement = getStaminaValueElement();
         if (newStaminaElement) {
       const newStamina = Number(newStaminaElement.textContent);
-      if (newStamina >= config.minimumStaminaWithoutRefill) {
+      if (newStamina >= getRequiredStamina()) {
         break;
       }
       
@@ -1721,7 +1730,7 @@ const refillStaminaViaAPIUnguarded = async () => {
     }
     
     // Check if we already have enough stamina
-    if (currentStamina >= config.minimumStaminaWithoutRefill) {
+    if (currentStamina >= getRequiredStamina()) {
       clearRefillingFlag();
       return true;
     }
@@ -1741,7 +1750,7 @@ const refillStaminaViaAPIUnguarded = async () => {
     
     // Refill loop: use lowest tier potions first until target is reached
     let potionCount = 0;
-    while (currentStamina < config.minimumStaminaWithoutRefill) {
+    while (currentStamina < getRequiredStamina()) {
       if (!shouldContinueStaminaRefill()) {
         console.log('[Bestiary Automator] Auto-refill turned off - stopping potion loop');
         break;
@@ -1954,7 +1963,7 @@ const refillStaminaIfNeeded = async () => {
     if (!staminaElement) return;
     
     const stamina = Number(staminaElement.textContent);
-    if (stamina >= config.minimumStaminaWithoutRefill) return;
+    if (stamina >= getRequiredStamina()) return;
     
     // Check if any enabled potions are available before attempting refill
     if (!hasStaminaPotions()) {
@@ -2705,58 +2714,6 @@ const closeQuestLog = async () => {
 };
 
 
-
-// Update minimum stamina if game shows a stamina requirement
-// Only auto-update if user hasn't manually set a custom value
-const updateRequiredStamina = () => {
-  try {
-    // Check if user has manually set a custom value (different from default)
-    const hasCustomValue = config.minimumStaminaWithoutRefill !== defaultConfig.minimumStaminaWithoutRefill;
-    if (hasCustomValue) {
-      return; // Silent return when user has custom value
-    }
-    
-    const elements = document.querySelectorAll('.action-link');
-    for (const element of elements) {
-      if (element.textContent !== 'stamina') continue;
-      
-      const text = element.parentElement.textContent; // 'Not enough stamina (15)'
-      const match = text.match(/\((\d+)\)/);
-      if (!match) continue;
-      
-      const staminaRequired = Number(match[1]);
-      if (
-        (config.minimumStaminaWithoutRefill !== staminaRequired) &&
-        (1 <= staminaRequired && staminaRequired <= 360)
-      ) {
-        config.minimumStaminaWithoutRefill = staminaRequired;
-        console.log(`[Bestiary Automator] Auto-setting minimum stamina without refill to ${staminaRequired}`);
-        
-        // Save the new value to both localStorage and API
-        const configToSave = {
-          minimumStaminaWithoutRefill: config.minimumStaminaWithoutRefill
-        };
-        
-        try {
-          const existingConfig = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-          saveConfigToStorage({ ...existingConfig, ...configToSave });
-        } catch (error) {
-          console.error('[Bestiary Automator] Error saving to localStorage:', error);
-        }
-        
-        try {
-          api.service.updateScriptConfig(context.hash, configToSave);
-        } catch (error) {
-          console.error('[Bestiary Automator] Error saving via API:', error);
-        }
-        
-        return;
-      }
-    }
-  } catch (error) {
-    console.error('[Bestiary Automator] Error updating required stamina:', error);
-  }
-};
 
 // Main automation loop
 let automationInterval = null;
@@ -3576,7 +3533,6 @@ const runAutomationTasks = async () => {
         window.ModCoordination?.isModActive('Manual Runner') &&
         !isBoardAnalyzerRunning()
       ) {
-        updateRequiredStamina();
         await refillStaminaIfNeeded();
       }
       return;
@@ -3585,7 +3541,6 @@ const runAutomationTasks = async () => {
     // Core automation tasks that should always run
     await takeRewardsIfAvailable();
     await openCubesIfEnabled();
-    updateRequiredStamina();
     await refillStaminaIfNeeded();
     
     // Run Faster Autoplay if enabled (only once per session, after server results are available)

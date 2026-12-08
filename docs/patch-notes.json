@@ -4,6 +4,41 @@
   },
   "notes": [
     {
+      "version": "5.6.8",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "changed",
+          "text": "Uses less CPU during autoplay."
+        },
+        {
+          "mod": "Bestiary Automator",
+          "type": "fixed",
+          "text": "Stamina now refills when a map costs more than your minimum."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "fixed",
+          "text": "New task+ keeps accepting tasks and no longer changes your settings or pauses your autoplay."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "The debugger report now shows save times."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Fixed freezes in large creature lists, and an easter egg that flickered or showed late."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "Better Tasker no longer blocks auto-refill and faster autoplay during raids."
+        }
+      ]
+    },
+    {
       "version": "5.6.7",
       "changes": [
         {
