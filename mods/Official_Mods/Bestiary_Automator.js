@@ -383,18 +383,21 @@ const cancelCurrentCountdown = () => {
 };
 
 // Show a notification message
-function showNotification(message, type = 'info', duration = 3000) {
+function showNotification(message, type = 'info', duration = TIMING.TOAST_AUTO_REMOVE) {
   window.BAToast?.show({ mod: t('mods.automator.modName'), message, type, duration });
 }
 
 // Show stamina restoration toast (matches Raid_Hunter.js toast pattern)
 const showStaminaRestoredToast = (pointsRestored) => {
+  // Single key so word order stays translatable; the {points} marker splits it around the coloured span.
+  const [before, after] = t('mods.automator.staminaRestored').split('{points}');
   const paragraph = document.createElement('span');
-  paragraph.textContent = t('mods.automator.restoredPrefix');
+  paragraph.appendChild(document.createTextNode(before));
   const staminaSpan = document.createElement('span');
   staminaSpan.className = 'text-stamina';
-  staminaSpan.textContent = t('mods.automator.staminaPointsRestored').replace('{points}', pointsRestored);
+  staminaSpan.textContent = tReplace('mods.automator.staminaPointsRestored', { points: pointsRestored });
   paragraph.appendChild(staminaSpan);
+  paragraph.appendChild(document.createTextNode(after || ''));
   window.BAToast?.show({ mod: t('mods.automator.modName'), message: paragraph, type: 'success', duration: TIMING.TOAST_AUTO_REMOVE });
 };
 
@@ -1002,13 +1005,13 @@ const findFirstSurpriseCubeTierWithStock = (inv) => {
   return 0;
 };
 
+// 403 is not retriable: the server refuses because that cube is already used, so retrying only wastes time.
 const isCubeApiRetriableHttpStatus = (status) =>
-  status === 403 ||
   status === 408 ||
   status === 429 ||
   (status >= 500 && status <= 599);
 
-/** After retries: treat as client/server mismatch and drop one local cube (no reward apply). */
+/** 403 = cube already used server-side: drop that one local cube (no reward apply, no warning toast). */
 const isCubeApiLocalConsumeFallbackHttpStatus = (status) => status === 403;
 
 /** When fetch fails or HTTP errors persist: subtract one cube locally so the batch can continue. */
@@ -1142,7 +1145,7 @@ const buildCubeOpenToastRewardContext = (data) => {
   const positives = [];
   for (const [key, raw] of Object.entries(diff)) {
     const n = normalizeNumericDiffValue(raw);
-    if (n === null || n === 0) {
+    if (n === null || n <= 0) {
       continue;
     }
     positives.push({ key, delta: n });
@@ -1154,11 +1157,7 @@ const buildCubeOpenToastRewardContext = (data) => {
   const cubeOnly = positives.filter((p) => isSurpriseCubeInventoryKey(p.key));
   const ordered = nonCube.length > 0 ? [...nonCube, ...cubeOnly] : cubeOnly;
   const primary = ordered[0];
-  const summaryParts = ordered.map((p) => {
-    const name = getToastDisplayNameForItemKey(p.key);
-    const sign = p.delta > 0 ? '+' : '';
-    return `${sign}${p.delta} ${name}`;
-  });
+  const summaryParts = ordered.map((p) => `+${p.delta} ${getToastDisplayNameForItemKey(p.key)}`);
   return {
     primaryReward: {
       key: primary.key,
@@ -1187,15 +1186,28 @@ const makeCubeToastIconForItemKey = (rarityTier, itemKey) => {
   const tip = getInventoryTooltipForKey(itemKey);
   const icon = tip && tip.icon;
 
+  // Mini icons are drawn at their natural size, as the game's own lists do.
+  const miniUrl = resolveInventoryIconAssetUrl(window.inventoryDatabase?.miniIcons?.[itemKey]);
+  if (miniUrl) {
+    const img = document.createElement('img');
+    img.src = miniUrl;
+    img.alt = '';
+    img.draggable = false;
+    img.className = 'pixelated';
+    img.style.cssText = 'image-rendering: pixelated; display: block;';
+    frame.appendChild(img);
+    return wrap;
+  }
+
   const appendPlainImg = (url) => {
     const img = document.createElement('img');
     img.src = url;
     img.alt = '';
-    img.width = 26;
-    img.height = 26;
+    img.width = 32;
+    img.height = 32;
     img.draggable = false;
     img.className = 'pixelated';
-    img.style.cssText = 'width: 26px; height: 26px; image-rendering: pixelated; display: block; object-fit: contain;';
+    img.style.cssText = 'width: 32px; height: 32px; image-rendering: pixelated; display: block; object-fit: contain;';
     frame.appendChild(img);
   };
 
@@ -1210,7 +1222,7 @@ const makeCubeToastIconForItemKey = (rarityTier, itemKey) => {
       if (/^\d+$/.test(id)) {
         const rel = document.createElement('div');
         rel.className = 'relative size-sprite';
-        rel.style.cssText = 'overflow: visible; width: 26px; height: 26px;';
+        rel.style.cssText = 'overflow: visible;';
         const sprite = document.createElement('div');
         sprite.className = `sprite item id-${id} absolute bottom-0 right-0`;
         const viewport = document.createElement('div');
@@ -1230,9 +1242,33 @@ const makeCubeToastIconForItemKey = (rarityTier, itemKey) => {
     }
   }
 
-  const url = resolveInventoryIconAssetUrl(icon) || SURPRISE_CUBE_TOAST_ICON_URL;
+  const url = resolveInventoryIconAssetUrl(icon)
+    || (isSurpriseCubeInventoryKey(itemKey) ? SURPRISE_CUBE_TOAST_ICON_URL : null);
+  if (!url) {
+    return null; // unknown item: no icon beats showing a cube for a different reward
+  }
   appendPlainImg(url);
   return wrap;
+};
+
+let cubeWarnHandle = null;
+
+const resetCubeToastState = () => {
+  cubeWarnHandle?.remove?.();
+  cubeWarnHandle = null;
+};
+
+/** Warning when a cube was consumed but the reward could not be confirmed (one live at a time). */
+const showCubeSyncWarningToast = () => {
+  if (cubeWarnHandle?.isOpen?.()) {
+    return;
+  }
+  cubeWarnHandle = window.BAToast?.show({
+    mod: t('mods.automator.modName'),
+    message: t('mods.automator.cubeOpenSyncWarning'),
+    type: 'warning',
+    duration: TIMING.CUBE_REWARD_TOAST_MS
+  }) || null;
 };
 
 /**
@@ -1255,14 +1291,18 @@ const showCubeOpenedToast = (tier, rewardContext = {}) => {
     const iconsRow = document.createElement('div');
     iconsRow.style.cssText = 'display: flex; flex-direction: row; align-items: center; gap: 6px; flex: 0 0 auto;';
 
-    iconsRow.appendChild(makeCubeToastIconForItemKey(tier, `surpriseCube${tier}`));
+    const cubeIcon = makeCubeToastIconForItemKey(tier, `surpriseCube${tier}`);
+    if (cubeIcon) {
+      iconsRow.appendChild(cubeIcon);
+    }
 
-    if (primary && primary.key) {
+    const rewardIcon = primary && primary.key ? makeCubeToastIconForItemKey(primary.rarityTier, primary.key) : null;
+    if (rewardIcon) {
       const arrow = document.createElement('span');
       arrow.textContent = '→';
       arrow.style.cssText = 'opacity: 0.9; font-size: 18px; line-height: 1; flex: 0 0 auto;';
       iconsRow.appendChild(arrow);
-      iconsRow.appendChild(makeCubeToastIconForItemKey(primary.rarityTier, primary.key));
+      iconsRow.appendChild(rewardIcon);
     }
 
     const textLeft = document.createElement('div');
@@ -1389,7 +1429,9 @@ const openOneSurpriseCubeViaApi = async (tier, cubeOpenOptions = {}) => {
           applyInventoryDelta({ [`surpriseCube${tier}`]: -1 });
         }
         await sleep(TIMING.CUBE_INVENTORY_SETTLE_MS);
-        if (!suppressOpenedToast) {
+        if (!data) {
+          showCubeSyncWarningToast();
+        } else if (!suppressOpenedToast) {
           showCubeOpenedToast(tier, toastRewardContext);
         }
         const invPost = getPlayerInventory();
@@ -1414,6 +1456,7 @@ const openOneSurpriseCubeViaApi = async (tier, cubeOpenOptions = {}) => {
           continue;
         }
         applyLocalSurpriseCubeConsumeMismatch(tier, 'network or parse error after retries');
+        showCubeSyncWarningToast();
         await sleep(TIMING.CUBE_INVENTORY_SETTLE_MS);
         logCubeOpenSettled('API open settled (mismatch fallback)', tier, getPlayerInventory(), { httpTry, maxHttpTries });
         return { ok: true, kind: 'mismatch_sync', httpTry, maxHttpTries };
@@ -1560,7 +1603,11 @@ const openCubesIfEnabled = async () => {
   if (shouldDeferUiAutomationForBattleRewards()) {
     return;
   }
-  if (!config.autoOpenCubes || cubesOpenedThisSession) {
+  // A finished batch only blocks re-runs while the cube total is unchanged: new cubes (drops, level-up
+  // rewards) re-trigger it, but a batch that failed with the same cubes left is not retried every tick.
+  const batchStillSettled = cubesOpenedThisSession
+    && getTotalSurpriseCubeCount(getPlayerInventory()) === cubesLastSettledTotal;
+  if (!config.autoOpenCubes || batchStillSettled) {
     const reason = !config.autoOpenCubes ? 'disabled' : 'already-ran';
     if (lastCubesSkipReasonLogged !== reason) {
       lastCubesSkipReasonLogged = reason;
@@ -1587,12 +1634,11 @@ const openCubesIfEnabled = async () => {
   try {
     const outcome = await openAllSurpriseCubesFromInventory({
       silentWhenEmpty: true,
-      abortWhenAutoOpenOff: true,
-      // Keep failure toasts off in the background; still show one success toast per open (cube → reward).
-      suppressCubeErrorToasts: true
+      abortWhenAutoOpenOff: true
     });
     if (outcome !== 'aborted') {
       cubesOpenedThisSession = true;
+      cubesLastSettledTotal = getTotalSurpriseCubeCount(getPlayerInventory());
     }
   } finally {
     cubesOpenInProgress = false;
@@ -1993,6 +2039,7 @@ const refillStaminaIfNeeded = async () => {
 let rewardsCollectedThisSession = false;
 let cubesOpenedThisSession = false;
 let cubesOpenInProgress = false;
+let cubesLastSettledTotal = 0;
 // Only log a given "skipping cube trigger" reason once per state, instead of on every
 // automation tick (5-10s) for as long as that state holds - avoids repeat log spam.
 let lastCubesSkipReasonLogged = null;
@@ -3968,7 +4015,7 @@ const createConfigPanel = () => {
     setupCheckboxAutoSave(document.getElementById('auto-refill-checkbox'), 'autoRefillStamina', updatePotionWarning);
     setupCheckboxAutoSave(document.getElementById('auto-collect-seashell-checkbox'), 'autoCollectSeashell');
     setupCheckboxAutoSave(document.getElementById('auto-collect-levelup-rewards-checkbox'), 'autoCollectLevelUpRewards');
-    setupCheckboxAutoSave(document.getElementById('auto-open-cubes-checkbox'), 'autoOpenCubes');
+    setupCheckboxAutoSave(document.getElementById('auto-open-cubes-checkbox'), 'autoOpenCubes', () => { cubesOpenedThisSession = false; });
     setupCheckboxAutoSave(document.getElementById('auto-play-defeat-checkbox'), 'autoPlayAfterDefeat');
     setupCheckboxAutoSave(document.getElementById('faster-autoplay-checkbox'), 'fasterAutoplay');
     
@@ -4444,7 +4491,7 @@ function updateSettingsModalUI() {
         autoOpenCubesCheckbox.checked = config.autoOpenCubes;
       }
       if (!autoOpenCubesCheckbox.hasAttribute('data-listener-added')) {
-        setupCheckboxAutoSave(autoOpenCubesCheckbox, 'autoOpenCubes');
+        setupCheckboxAutoSave(autoOpenCubesCheckbox, 'autoOpenCubes', () => { cubesOpenedThisSession = false; });
         autoOpenCubesCheckbox.setAttribute('data-listener-added', 'true');
       }
     }
@@ -4622,6 +4669,7 @@ context.exports = {
   cleanup: () => {
     automatorDisposed = true;
     window.BAToast?.clearMod(t('mods.automator.modName'));
+    resetCubeToastState();
     // Cleanup function for when mod is disabled
     stopAutomation();
     stopPowerSavingPacing();

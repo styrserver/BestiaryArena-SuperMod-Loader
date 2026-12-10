@@ -4,6 +4,41 @@
   },
   "notes": [
     {
+      "version": "5.6.9",
+      "changes": [
+        {
+          "mod": "Bestiary Automator",
+          "type": "changed",
+          "text": "Auto-open also opens cubes you get later in the session, and warns when a reward can't be confirmed or opening fails."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "changed",
+          "text": "Trade messages are easier to read, with cards in rarity colors. Auto-accept takes waiting offers within seconds."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "fixed",
+          "text": "Tracked card checks retry after a minute when the server asks to slow down."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Panel now uses the game's own look, like the Codex (buttons, filters, lists, scrollbars, icons); the theme setting is removed. Loot and creatures sit under headers that show each category's quantity, and share the panel height equally. Minimized view is wider, and minimizing or switching layout restores your size. Live stats show rate icons. New search box for loot and creatures (name, type:, rarity:, tier shorthand like t5 or t3+, rate:, count:, -exclude)."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "No more brief freeze after each battle, and the battle timer no longer jumps back. Loot and Creatures titles keep their name when filtering by map or floor."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "Hunt Analyzer options wrap and the visibility toggles fill the available width, so nothing is clipped in a narrow window. All settings tabs share the same section titles, dividers and hint text. The theme option is removed."
+        }
+      ]
+    },
+    {
       "version": "5.6.8",
       "changes": [
         {
@@ -29,7 +64,7 @@
         {
           "mod": "Mod Settings",
           "type": "fixed",
-          "text": "Fixed freezes in large creature lists, and an easter egg that flickered or showed late."
+          "text": "Fixed freezes in large creature lists, laggy scrolling in the settings window, and an easter egg that flickered or showed late."
         },
         {
           "mod": "Raid Hunter",

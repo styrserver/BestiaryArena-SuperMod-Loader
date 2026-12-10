@@ -7,6 +7,7 @@
  * chunks, and this tool compares them:
  *
  *   NEW      item key in the game's item icon map with no entry in inventoryTooltips
+ *   ICON     the entry's `icon` differs from the sprite id / image path the game draws for that key
  *   PRICE    gold price in the game's store price table differs from the `Store (N gold)` in `obtain`
  *   NOPRICE  priced in the game, but the entry's `obtain` has no `Store (N gold)`
  *   UNMATCHED (--verbose only, never fails) store price key with no same-named inventoryTooltips entry;
@@ -36,6 +37,47 @@ export function extractItemKeys(chunks) {
   const keys = [...body.matchAll(/[{,]([A-Za-z0-9_]+):\(\)=>/g)].map((m) => m[1]);
   if (keys.length < 30) throw new Error(`only ${keys.length} item keys found`);
   return keys;
+}
+
+/**
+ * Icon the game draws per item key: `sprite://<id>` for sprite items (`spriteId:x.y.name`, resolved through
+ * the game's `{...,d20:35909,surpriseCube:23488,...}` sprite table) or the literal `<img src>` path.
+ * Entries in any other shape (dynamic or custom components) are skipped, not reported.
+ */
+export function extractIcons(chunks) {
+  const src = chunks.find((c) => c.includes('{diceManipulator1:()=>'));
+  if (!src) throw new Error('item icon map not found in the downloaded chunks');
+  const start = src.indexOf('{diceManipulator1:()=>');
+  const body = src.slice(start, objectEnd(src, start));
+  const table = chunks.find((c) => /[,{]surpriseCube:\d+/.test(c) && /[,{]d20:\d+/.test(c));
+  if (!table) throw new Error('sprite id table not found in the downloaded chunks');
+  const icons = {};
+  const entries = body.split(/(?<=\)),(?=[A-Za-z0-9_]+:\(\)=>)/);
+  for (const entry of entries) {
+    const key = /^[{]?([A-Za-z0-9_]+):\(\)=>/.exec(entry)?.[1];
+    if (!key) continue;
+    const sprite = /spriteId:\w+\.\w+\.(\w+)/.exec(entry)?.[1];
+    if (sprite) {
+      const id = new RegExp(`[,{]${sprite}:(\\d+)`).exec(table)?.[1];
+      if (id) icons[key] = `sprite://${id}`;
+      continue;
+    }
+    const path = /"img",\{src:"([^"]+)"/.exec(entry)?.[1];
+    if (path) icons[key] = path;
+  }
+  if (Object.keys(icons).length < 20) throw new Error(`only ${Object.keys(icons).length} item icons found`);
+  return icons;
+}
+
+/** ICON  database icon differs from the one the game draws for that item key. */
+export function diffIcons(gameIcons, db) {
+  const { tooltips, itemKeyAliases = {} } = db;
+  const lines = [];
+  for (const [k, icon] of Object.entries(gameIcons)) {
+    const entry = tooltips[k] || tooltips[itemKeyAliases[k]];
+    if (entry && entry.icon !== icon) lines.push(`ICON     ${k}: ${entry.icon} -> ${icon}`);
+  }
+  return lines;
 }
 
 /** Gold prices of the `{monsterNickname:4e3,...}` store price table. */
@@ -146,7 +188,8 @@ async function main() {
   const gameKeys = extractItemKeys(chunks);
   const prices = extractPrices(chunks);
   const db = loadDatabase();
-  const lines = diff(gameKeys, prices, db);
+  const gameIcons = extractIcons(chunks);
+  const lines = [...diff(gameKeys, prices, db), ...diffIcons(gameIcons, db)];
   const text = checkText(buildGameText(chunks), db.tooltips);
   const failing = [...lines.filter((l) => !l.startsWith('UNMATCHED')), ...text.lines];
   const shown = verbose ? [...lines, ...text.lines] : failing;
@@ -154,7 +197,7 @@ async function main() {
   if (verbose) console.log(`unverified text (${text.unverified.length}): ${text.unverified.join(' ')}`);
   await recordRun('inventoryItems', failing.length ? 'drift' : 'ok');
   if (failing.length) { process.exitCode = 1; return; }
-  console.log(`OK: ${gameKeys.length} item keys and ${Object.keys(prices).length} prices checked; `
+  console.log(`OK: ${gameKeys.length} item keys, ${Object.keys(gameIcons).length} icons and ${Object.keys(prices).length} prices checked; `
     + `text matches the game for ${text.verified} entries, ${text.unverified.length} unverified (--verbose lists them).`);
 }
 

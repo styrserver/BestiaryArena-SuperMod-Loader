@@ -12,8 +12,11 @@
   // Card key -> { card, name, seen: holder ids already announced }.
   const TRACKED_KEY = 'better-codex-tracked';
   const TRACK_INTERVAL = 5 * 60 * 1000;
+  // After an auto-accept, the next offer check comes this soon, to work through waiting offers.
+  const FOLLOW_UP_MS = 15 * 1000;
   // Least time between two tracked-card requests, to leave room in the request limit all mods share.
   const TRACK_GAP = 1000;
+  const RATE_LIMIT_RETRY = 60 * 1000;
   // The first check runs as soon as the game has loaded your data, waiting at most this many seconds.
   const LOAD_WAIT_SECONDS = 60;
   // The only verdicts that may decline an offer: a rule it definitely breaks. Any other offer with a
@@ -92,8 +95,10 @@
   let sparesNode = null;
   let sparesTimer = null;
   let trackTimer = null;
+  let followTimer = null;
   let checkingTracked = false;
   let lastTrackedRequest = 0;
+  let rateLimitedDelay = 0;
   let checkingOffers = false;
   let autoNodes = [];
   // Offer id:revision already announced.
@@ -1729,7 +1734,12 @@
     const response = await fetch(`/api/trpc/trade.findSpares?batch=1&input=${input}`, {
       headers: { 'content-type': 'application/json', 'x-game-version': String(globalThis.state?.GAME_VERSION ?? '1') }
     });
-    if (!response.ok) throw new Error(`findSpares HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(`findSpares HTTP ${response.status}`);
+      error.status = response.status;
+      error.retryAfterMs = (Number(response.headers.get('retry-after')) || 0) * 1000;
+      throw error;
+    }
     return (await response.json())?.[0]?.result?.data?.json || [];
   }
 
@@ -1814,6 +1824,22 @@
     return myCopies(category, id) > 0;
   }
 
+  // The tracked-card toast, with the card name in its rarity color (plain text when the rarity is unknown).
+  function availableMessage(name, rarity, players) {
+    const text = t('available').replace('{players}', players);
+    if (!RARITY_COLORS[rarity]) return text.replace('{card}', name);
+    const root = element('span', '');
+    text.split('{card}').forEach((part, index) => {
+      if (index) {
+        const card = element('span', '', name);
+        card.style.color = `rgb(${RARITY_COLORS[rarity]})`;
+        root.appendChild(card);
+      }
+      root.append(part);
+    });
+    return root;
+  }
+
   // One request per tracked card, spaced out. A holder is announced once, and again only if their
   // spare was gone in between.
   async function checkTracked() {
@@ -1835,6 +1861,12 @@
         try {
           holders = await fetchSpares(card);
         } catch (error) {
+          if (error.status === 429) {
+            // Rate limited: the other cards would be refused too. Stop and retry the whole round later.
+            rateLimitedDelay = Math.max(RATE_LIMIT_RETRY, error.retryAfterMs || 0);
+            console.warn('[Better Codex] Tracked card check rate limited, retrying in', rateLimitedDelay / 1000, 's');
+            return;
+          }
           console.warn('[Better Codex] Tracked card check failed:', key, error);
           continue;
         }
@@ -1850,7 +1882,7 @@
             mod: MOD_NAME,
             type: 'success',
             duration: TOAST_MS,
-            message: t('available').replace('{card}', name).replace('{players}', fresh.slice(0, 3).map((holder) => holder.name).join(', '))
+            message: availableMessage(name, entry.rarity, fresh.slice(0, 3).map((holder) => holder.name).join(', '))
           });
         }
         writeTracked(tracked);
@@ -1865,9 +1897,16 @@
   function scheduleTracked(delay) {
     clearTimeout(trackTimer);
     trackTimer = setTimeout(async () => {
-      await checkOffers();
-      await checkTracked();
-      if (!disposed) scheduleTracked(TRACK_INTERVAL);
+      // One failing check must not end the loop for the rest of the session.
+      try {
+        await checkOffers();
+        await checkTracked();
+      } catch (error) {
+        console.warn('[Better Codex] Scheduled check failed:', error);
+      }
+      const delay = rateLimitedDelay || TRACK_INTERVAL;
+      rateLimitedDelay = 0;
+      if (!disposed) scheduleTracked(delay);
     }, delay);
   }
 
@@ -1942,7 +1981,7 @@
     });
   }
 
-  function buildTrackToggle(key, card, name) {
+  function buildTrackToggle(key, card, name, rarity) {
     const dialog = document.getElementById(SEARCH_ID).closest('[role="dialog"]');
     const button = element('button', dialog.querySelector(TRADES_BUTTON).className);
     button.classList.remove('relative');
@@ -1963,7 +2002,7 @@
     button.addEventListener('click', () => {
       const tracked = readTracked();
       const on = !tracked[key];
-      if (on) tracked[key] = { card, name, seen: [] };
+      if (on) tracked[key] = { card, name, rarity, seen: [] };
       else delete tracked[key];
       writeTracked(tracked);
       paint();
@@ -2018,7 +2057,9 @@
     node.appendChild(element('span', 'pixel-font-14 text-right text-whiteDark', t('searching')));
     const card = { category, [field]: Number(id) };
     // Only a card you are missing can be tracked.
-    if (!ownsCard(category, id)) wrapper.appendChild(buildTrackToggle(key, card, previewName || selected.name || key));
+    // The game marks the rarity of the preview's name and of the grid entry's border.
+    const rarity = Number((spot.preview?.querySelector('[data-rarity]') || entry?.querySelector('[data-rarity]'))?.dataset.rarity) || 0;
+    if (!ownsCard(category, id)) wrapper.appendChild(buildTrackToggle(key, card, previewName || selected.name || key, rarity));
     wrapper.appendChild(node);
     sparesNode = wrapper;
     box.appendChild(wrapper);
@@ -2275,6 +2316,25 @@
       .replace('{give}', names(verdict.give) || '?').replace('{get}', names(verdict.get) || '?');
   }
 
+  // The toast of one offer: a title, then your side and theirs in two columns, cards in rarity colors.
+  function offerSummary(key, offer, verdict) {
+    const root = element('div', 'grid gap-1');
+    root.appendChild(element('div', '', t(key).replace('{name}', offer.partner?.name || '?')));
+    const columns = element('div', 'grid grid-cols-2 gap-3');
+    [['giveHeader', 'text-invalid', verdict.give], ['getHeader', 'text-valid', verdict.get]].forEach(([header, color, cards]) => {
+      const column = element('div', '');
+      column.appendChild(element('div', color, t(header)));
+      (cards || []).forEach((card) => {
+        const line = element('div', '', card.amount > 1 ? `${card.amount}x ${card.name}` : card.name);
+        line.style.color = `rgb(${RARITY_COLORS[card.rarity] || RARITY_COLORS[1]})`;
+        column.appendChild(line);
+      });
+      columns.appendChild(column);
+    });
+    root.appendChild(columns);
+    return root;
+  }
+
   // Only one offer toast is ever on screen: a new one replaces the last.
   function tradeToast(type, message) {
     offerToast?.remove();
@@ -2326,9 +2386,7 @@
         const settings = readAuto();
         if (!settings.accept) break;
         const verdict = judgeOffer(offer, settings, getCatalogRows());
-        const text = describe(offer, verdict);
-        const message = (key) => t(key).replace('{offer}', text);
-        console.log('[Better Codex] Offer', offer.id, verdict.reason || 'passes', '-', text);
+        console.log('[Better Codex] Offer', offer.id, verdict.reason || 'passes', '-', describe(offer, verdict));
         if (verdict.reason) {
           if (settings.decline && DECLINE_REASONS.has(verdict.reason) && !verdict.holdsFoil) {
             try {
@@ -2344,11 +2402,16 @@
         try {
           await acceptOffer(offer);
           await recordAutoTrade(offer, context.lastTradeId);
-          done = { type: 'success', message: message('acceptedToast') };
+          done = { type: 'success', message: offerSummary('acceptedToast', offer, verdict) };
+          // More offers may be waiting: look again soon, not at the next five-minute check.
+          if (!followTimer) followTimer = setTimeout(() => {
+            followTimer = null;
+            if (!disposed) checkOffers();
+          }, FOLLOW_UP_MS);
         } catch (error) {
           console.warn('[Better Codex] Accepting offer', offer.id, 'failed:', error);
           failedAccepts.add(offerKey(offer));
-          done = { type: 'error', message: message('failedToast') };
+          done = { type: 'error', message: offerSummary('failedToast', offer, verdict) };
         }
         break;
       }
@@ -2704,6 +2767,8 @@
       onlyMissingBox()?.removeAttribute('data-better-codex-restored');
       clearTimeout(lookupTimer);
       clearTimeout(trackTimer);
+      clearTimeout(followTimer);
+      followTimer = null;
       pendingLookup = '';
       players.clear();
       removeResult();

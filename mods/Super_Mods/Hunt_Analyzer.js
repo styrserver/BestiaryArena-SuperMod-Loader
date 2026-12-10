@@ -8,397 +8,21 @@
 const t = (key) => api.i18n.t(key);
 
 // =======================
-// 1.0. Theme System
+// 1.0. Text colours
 // =======================
-const HUNT_ANALYZER_DEFAULT_THEME_KEY = 'original';
-
-const HUNT_ANALYZER_ASSET_BG = {
-    darker: window.BAAssets.url('background-darker'),
-    dark: window.BAAssets.url('background-dark'),
-    regular: window.BAAssets.url('background-regular'),
-    blue: window.BAAssets.url('background-blue'),
-    green: window.BAAssets.url('background-green'),
-    red: window.BAAssets.url('background-red')
+// Backgrounds and frames come from the game's own classes; these are the game's own text colours.
+const HUNT_ANALYZER_COLORS = {
+  textStats: '#98C379',
+  textInfo: '#61AFEF',
+  textGold: '#E5C07B',
+  textDust: '#61AFEF',
+  textShiny: '#C678DD',
+  textSealed: '#666666',
+  textRunes: '#98C379',
 };
 
-function huntAnalyzerBgUrl(assetPath) {
-    return `url(${assetPath})`;
-}
-
-function huntAnalyzerUniformBackgrounds(assetKey) {
-    const url = huntAnalyzerBgUrl(HUNT_ANALYZER_ASSET_BG[assetKey]);
-    return { panel: url, header: url, section: url };
-}
-
-function huntAnalyzerPanelBackgrounds(panelKey, headerKey, sectionKey) {
-    return {
-        panel: huntAnalyzerBgUrl(HUNT_ANALYZER_ASSET_BG[panelKey]),
-        header: huntAnalyzerBgUrl(HUNT_ANALYZER_ASSET_BG[headerKey]),
-        section: huntAnalyzerBgUrl(HUNT_ANALYZER_ASSET_BG[sectionKey])
-    };
-}
-
-function createHuntAnalyzerTheme(displayName, colors, backgrounds) {
-    return { name: displayName, colors, backgrounds };
-}
-
-function resolveHuntAnalyzerTheme(themeName) {
-    return HUNT_ANALYZER_THEMES[themeName] || HUNT_ANALYZER_THEMES[HUNT_ANALYZER_DEFAULT_THEME_KEY];
-}
-
-const HUNT_ANALYZER_THEMES = {
-    original: createHuntAnalyzerTheme('Original', {
-      // Panel colors
-      panelBackground: '#282C34',
-      headerBackground: '#1a1a1a',
-      sectionBackground: 'rgba(40,44,52,0.4)',
-      sectionBackgroundFallback: '#323234',
-      
-      // Borders
-      border: '#3A404A',
-      borderDark: '#2C313A',
-      
-      // Text colors
-      text: '#ABB2BF',
-      textSecondary: '#FFFFFF',
-      textAccent: '#E06C75',  // Room title, section titles, active/hover
-      textStats: '#98C379',   // Stats text
-      textInfo: '#61AFEF',    // Info text (sessions, playtime)
-      textGold: '#E5C07B',    // Gold color
-      textDust: '#61AFEF',    // Dust color
-      textShiny: '#C678DD',   // Shiny color 
-      textSealed: '#666666', // Sealed total / muted tier accent
-      textRunes: '#98C379',   // Runes color
-      
-      // Button colors
-      buttonBackground: 'linear-gradient(to bottom, #4B5563, #343841)',
-      buttonHover: 'linear-gradient(to bottom, #6B7280, #4B5563)',
-      buttonIconBackground: 'transparent',
-      buttonIconHover: '#3A404A',
-      
-      // Dropdown colors
-      dropdownBackground: 'rgba(40,44,52,0.8)',
-      dropdownMenuBackground: 'rgba(40,44,52,0.95)',
-      dropdownOptionHover: 'rgba(224, 108, 117, 0.2)',
-      dropdownOptionSelected: 'rgba(224, 108, 117, 0.3)',
-      
-      // Entry colors
-      entryBackground: 'rgba(59, 64, 72, 0.3)',
-      
-      // Shadows
-      panelShadow: 'rgba(0,0,0,0.7)',
-      textShadow: 'rgba(224, 108, 117, 0.7)',
-      buttonShadow: 'rgba(0,0,0,0.5)',
-      buttonShadowHover: 'rgba(0,0,0,0.7)',
-      dropdownShadow: 'rgba(0,0,0,0.3)',
-      
-      // Button highlights
-      buttonHighlight: 'rgba(255,255,255,0.1)',
-      buttonHighlightHover: 'rgba(255,255,255,0.2)'
-    }, huntAnalyzerPanelBackgrounds('darker', 'dark', 'regular')),
-  ice: createHuntAnalyzerTheme('Frosty', {
-      // Panel colors - Cool icy blue tones
-      panelBackground: '#0a1419',
-      headerBackground: '#050a0f',
-      sectionBackground: 'rgba(13, 71, 161, 0.2)',
-      sectionBackgroundFallback: '#0d1b2a',
-      
-      // Borders - Bright ice blue accents
-      border: '#42a5f5',
-      borderDark: '#0277bd',
-      
-      // Text colors - Cool, crisp palette
-      text: '#b3d9f2',
-      textSecondary: '#ffffff',
-      textAccent: '#80d8ff',  // Bright ice blue for accents
-      textStats: '#42a5f5',   // Sky blue for stats
-      textInfo: '#64b5f6',    // Light blue for info
-      textGold: '#ffcc80',    // Warm amber for gold (contrast)
-      textDust: '#80d8ff',    // Ice blue for dust
-      textShiny: '#b3e5fc',   // Light cyan for shiny
-      textSealed: '#90a4ae',  // Muted blue-gray (sealed)
-      textRunes: '#42a5f5',   // Sky blue for runes
-      
-      // Button colors - Cool blue gradients
-      buttonBackground: 'linear-gradient(to bottom, #1565c0, #0d47a1)',
-      buttonHover: 'linear-gradient(to bottom, #1976d2, #1565c0)',
-      buttonIconBackground: 'transparent',
-      buttonIconHover: 'rgba(66, 165, 245, 0.2)',
-      
-      // Dropdown colors
-      dropdownBackground: 'rgba(10, 20, 25, 0.95)',
-      dropdownMenuBackground: 'rgba(5, 10, 15, 0.98)',
-      dropdownOptionHover: 'rgba(66, 165, 245, 0.15)',
-      dropdownOptionSelected: 'rgba(128, 216, 255, 0.25)',
-      
-      // Entry colors
-      entryBackground: 'rgba(13, 71, 161, 0.15)',
-      
-      // Shadows - Cool blue glow
-      panelShadow: 'rgba(66, 165, 245, 0.3)',
-      textShadow: 'rgba(128, 216, 255, 0.5)',
-      buttonShadow: 'rgba(0, 0, 0, 0.8)',
-      buttonShadowHover: 'rgba(66, 165, 245, 0.4)',
-      dropdownShadow: 'rgba(66, 165, 245, 0.3)',
-      
-      // Button highlights - Icy glow
-      buttonHighlight: 'rgba(128, 216, 255, 0.1)',
-      buttonHighlightHover: 'rgba(128, 216, 255, 0.2)'
-    }, huntAnalyzerUniformBackgrounds('blue')),
-  poison: createHuntAnalyzerTheme('Venomous', {
-      // Panel colors - Rich green/nature tones
-      panelBackground: '#0f1a0f',
-      headerBackground: '#050a05',
-      sectionBackground: 'rgba(27, 94, 32, 0.2)',
-      sectionBackgroundFallback: '#1b2e1b',
-      
-      // Borders - Vibrant green accents
-      border: '#43a047',
-      borderDark: '#2e7d32',
-      
-      // Text colors - Natural green palette
-      text: '#c8e6c9',
-      textSecondary: '#ffffff',
-      textAccent: '#66bb6a',  // Bright green for accents
-      textStats: '#4caf50',   // Medium green for stats
-      textInfo: '#81c784',    // Light green for info
-      textGold: '#ffd54f',    // Amber for gold (contrast)
-      textDust: '#81c784',    // Light green for dust
-      textShiny: '#66bb6a',   // Bright green for shiny
-      textSealed: '#78909c',  // Muted slate (sealed)
-      textRunes: '#4caf50',   // Medium green for runes
-      
-      // Button colors - Green gradients
-      buttonBackground: 'linear-gradient(to bottom, #2e7d32, #1b5e20)',
-      buttonHover: 'linear-gradient(to bottom, #388e3c, #2e7d32)',
-      buttonIconBackground: 'transparent',
-      buttonIconHover: 'rgba(67, 160, 71, 0.2)',
-      
-      // Dropdown colors
-      dropdownBackground: 'rgba(15, 26, 15, 0.95)',
-      dropdownMenuBackground: 'rgba(5, 10, 5, 0.98)',
-      dropdownOptionHover: 'rgba(67, 160, 71, 0.15)',
-      dropdownOptionSelected: 'rgba(102, 187, 106, 0.25)',
-      
-      // Entry colors
-      entryBackground: 'rgba(27, 94, 32, 0.15)',
-      
-      // Shadows - Natural green glow
-      panelShadow: 'rgba(67, 160, 71, 0.3)',
-      textShadow: 'rgba(102, 187, 106, 0.5)',
-      buttonShadow: 'rgba(0, 0, 0, 0.8)',
-      buttonShadowHover: 'rgba(67, 160, 71, 0.4)',
-      dropdownShadow: 'rgba(67, 160, 71, 0.3)',
-      
-      // Button highlights - Green glow
-      buttonHighlight: 'rgba(102, 187, 106, 0.1)',
-      buttonHighlightHover: 'rgba(102, 187, 106, 0.2)'
-    }, huntAnalyzerUniformBackgrounds('green')),
-  fire: createHuntAnalyzerTheme('Demonic', {
-      // Panel colors - Deep red/fire tones
-      panelBackground: '#1a0a0a',
-      headerBackground: '#0f0505',
-      sectionBackground: 'rgba(139, 0, 0, 0.3)',
-      sectionBackgroundFallback: '#2a1414',
-      
-      // Borders - Fiery red accents
-      border: '#dc143c',
-      borderDark: '#8b0000',
-      
-      // Text colors - Warm red palette
-      text: '#ffcccc',
-      textSecondary: '#ffffff',
-      textAccent: '#ff1744',  // Bright red for accents
-      textStats: '#ff4444',   // Red for stats
-      textInfo: '#ff6666',    // Light red for info
-      textGold: '#ffaa00',    // Amber for gold
-      textDust: '#ff6666',    // Light red for dust
-      textShiny: '#ff1744',   // Bright red for shiny
-      textSealed: '#bcaaa4',  // Warm gray (sealed)
-      textRunes: '#ff4444',   // Red for runes
-      
-      // Button colors - Red gradients
-      buttonBackground: 'linear-gradient(to bottom, #8b0000, #5a0000)',
-      buttonHover: 'linear-gradient(to bottom, #b71c1c, #8b0000)',
-      buttonIconBackground: 'transparent',
-      buttonIconHover: 'rgba(220, 20, 60, 0.2)',
-      
-      // Dropdown colors
-      dropdownBackground: 'rgba(26, 10, 10, 0.95)',
-      dropdownMenuBackground: 'rgba(15, 5, 5, 0.98)',
-      dropdownOptionHover: 'rgba(220, 20, 60, 0.15)',
-      dropdownOptionSelected: 'rgba(255, 23, 68, 0.25)',
-      
-      // Entry colors
-      entryBackground: 'rgba(139, 0, 0, 0.2)',
-      
-      // Shadows - Fiery red glow
-      panelShadow: 'rgba(220, 20, 60, 0.4)',
-      textShadow: 'rgba(255, 23, 68, 0.6)',
-      buttonShadow: 'rgba(0, 0, 0, 0.8)',
-      buttonShadowHover: 'rgba(220, 20, 60, 0.5)',
-      dropdownShadow: 'rgba(220, 20, 60, 0.4)',
-      
-      // Button highlights - Fiery glow
-      buttonHighlight: 'rgba(255, 23, 68, 0.1)',
-      buttonHighlightHover: 'rgba(255, 23, 68, 0.2)'
-    }, huntAnalyzerUniformBackgrounds('red')),
-  undead: createHuntAnalyzerTheme('Undead', {
-      // Panel colors - Deep purple/undead tones
-      panelBackground: '#1a0f1a',
-      headerBackground: '#0f050f',
-      sectionBackground: 'rgba(74, 20, 140, 0.3)',
-      sectionBackgroundFallback: '#2a142a',
-      
-      // Borders - Mystical purple accents
-      border: '#8e24aa',
-      borderDark: '#4a148c',
-      
-      // Text colors - Purple palette
-      text: '#e1bee7',
-      textSecondary: '#ffffff',
-      textAccent: '#ab47bc',  // Bright purple for accents
-      textStats: '#9575cd',   // Light purple for stats
-      textInfo: '#ba68c8',    // Medium purple for info
-      textGold: '#ffaa00',    // Amber for gold (contrast)
-      textDust: '#ba68c8',    // Medium purple for dust
-      textShiny: '#ab47bc',   // Bright purple for shiny
-      textSealed: '#b0bec5', // Cool gray (sealed)
-      textRunes: '#9575cd',   // Light purple for runes
-      
-      // Button colors - Purple gradients
-      buttonBackground: 'linear-gradient(to bottom, #4a148c, #311b92)',
-      buttonHover: 'linear-gradient(to bottom, #6a1b9a, #4a148c)',
-      buttonIconBackground: 'transparent',
-      buttonIconHover: 'rgba(142, 36, 170, 0.2)',
-      
-      // Dropdown colors
-      dropdownBackground: 'rgba(26, 15, 26, 0.95)',
-      dropdownMenuBackground: 'rgba(15, 5, 15, 0.98)',
-      dropdownOptionHover: 'rgba(142, 36, 170, 0.15)',
-      dropdownOptionSelected: 'rgba(171, 71, 188, 0.25)',
-      
-      // Entry colors
-      entryBackground: 'rgba(74, 20, 140, 0.2)',
-      
-      // Shadows - Mystical purple glow
-      panelShadow: 'rgba(142, 36, 170, 0.4)',
-      textShadow: 'rgba(171, 71, 188, 0.6)',
-      buttonShadow: 'rgba(0, 0, 0, 0.8)',
-      buttonShadowHover: 'rgba(142, 36, 170, 0.5)',
-      dropdownShadow: 'rgba(142, 36, 170, 0.4)',
-      
-      // Button highlights - Purple glow
-      buttonHighlight: 'rgba(171, 71, 188, 0.1)',
-      buttonHighlightHover: 'rgba(171, 71, 188, 0.2)'
-    }, huntAnalyzerPanelBackgrounds('darker', 'dark', 'darker'))
-};
-function getCurrentTheme() {
-  try {
-    if (typeof HuntAnalyzerState !== 'undefined' && HuntAnalyzerState.settings?.theme) {
-      return resolveHuntAnalyzerTheme(HuntAnalyzerState.settings.theme);
-    }
-  } catch (_e) {
-    // HuntAnalyzerState not yet defined during early CSS injection
-  }
-  return HUNT_ANALYZER_THEMES[HUNT_ANALYZER_DEFAULT_THEME_KEY];
-}
-
-function getThemeColor(colorKey) {
-  return getCurrentTheme().colors[colorKey]
-        || HUNT_ANALYZER_THEMES[HUNT_ANALYZER_DEFAULT_THEME_KEY].colors.text;
-}
-
-function getThemeBackground(backgroundKey) {
-  return getCurrentTheme().backgrounds[backgroundKey] || '';
-}
-
-const HUNT_ANALYZER_INFO_ELEMENT_IDS = [
-  'mod-autoplay-counter',
-  'mod-playtime-display',
-  'mod-stamina-display',
-  'mod-win-loss-display'
-];
-
-// Section headings ("Loot", "Creatures") look like the map name: 14px bold in the theme accent, no glow.
-function applyAccentTitleStyle(element) {
-  if (!element) return;
-  element.style.color = getThemeColor('textAccent');
-  element.style.textShadow = 'none';
-  element.style.fontSize = '14px';
-  element.style.fontWeight = 'bold';
-}
-
-function applyThemeFramedDisplaySurface(element) {
-  if (!element) return;
-  element.style.border = '4px solid transparent';
-  element.style.borderImage = 'var(--ha-frame-1)';
-  element.style.backgroundColor = getThemeColor('sectionBackground');
-  element.style.color = getThemeColor('text');
-}
-
-function applyThemeMapFilterDropdownStyles(dropdownButton, dropdownMenu) {
-  if (dropdownButton) {
-    dropdownButton.style.border = '4px solid transparent';
-    dropdownButton.style.borderImage = 'var(--ha-frame-1)';
-    dropdownButton.style.backgroundColor = getThemeColor('dropdownBackground');
-    dropdownButton.style.color = getThemeColor('text');
-  }
-  if (dropdownMenu) {
-    dropdownMenu.style.backgroundColor = getThemeColor('dropdownMenuBackground');
-    dropdownMenu.style.border = `1px solid ${getThemeColor('border')}`;
-    dropdownMenu.style.boxShadow = `0 4px 8px ${getThemeColor('dropdownShadow')}`;
-  }
-}
-
-function applyThemeResourceTotalColors() {
-  HUNT_ANALYZER_PANEL_RESOURCE_TOTALS.forEach(({ amountId, colorKey }) => {
-    const el = document.getElementById(amountId);
-    if (el) el.style.color = getThemeColor(colorKey);
-  });
-}
-
-function applyThemeInfoTextColors() {
-  HUNT_ANALYZER_INFO_ELEMENT_IDS.forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.style.color = getThemeColor('textInfo');
-  });
-}
-
-function buildHuntAnalyzerCssVariableBlock(theme) {
-  return `
-        :root {
-            --ha-panel-bg: ${theme.colors.panelBackground};
-            --ha-panel-bg-image: ${theme.backgrounds.panel};
-            --ha-header-bg: ${theme.colors.headerBackground};
-            --ha-header-bg-image: ${theme.backgrounds.header};
-            --ha-section-bg: ${theme.colors.sectionBackground};
-            --ha-section-bg-image: ${theme.backgrounds.section};
-            --ha-section-bg-fallback: ${theme.colors.sectionBackgroundFallback};
-            --ha-border: ${theme.colors.border};
-            --ha-border-dark: ${theme.colors.borderDark};
-            --ha-text: ${theme.colors.text};
-            --ha-text-secondary: ${theme.colors.textSecondary};
-            --ha-text-accent: ${theme.colors.textAccent};
-            --ha-text-stats: ${theme.colors.textStats};
-            --ha-text-info: ${theme.colors.textInfo};
-            --ha-button-bg: ${theme.colors.buttonBackground};
-            --ha-button-hover: ${theme.colors.buttonHover};
-            --ha-button-icon-bg: ${theme.colors.buttonIconBackground};
-            --ha-button-icon-hover: ${theme.colors.buttonIconHover};
-            --ha-panel-shadow: ${theme.colors.panelShadow};
-            --ha-text-shadow: ${theme.colors.textShadow};
-            --ha-button-shadow: ${theme.colors.buttonShadow};
-            --ha-button-shadow-hover: ${theme.colors.buttonShadowHover};
-            --ha-button-highlight: ${theme.colors.buttonHighlight};
-            --ha-button-highlight-hover: ${theme.colors.buttonHighlightHover};
-            --ha-dropdown-option-hover: ${theme.colors.dropdownOptionHover};
-            --ha-dropdown-option-selected: ${theme.colors.dropdownOptionSelected};
-            --ha-frame-3: url("${window.BAAssets.url('3-frame')}") 6 fill;
-            --ha-frame-1: url("${window.BAAssets.url('1-frame')}") 4 fill;
-            --ha-frame-1-pressed: url("${window.BAAssets.url('1-frame-pressed')}") 4 fill;
-            --ha-frame-4: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-        }`;
+function getHuntColor(colorKey) {
+  return HUNT_ANALYZER_COLORS[colorKey];
 }
 
 // =======================
@@ -409,21 +33,35 @@ function injectHuntAnalyzerStyles() {
     const styleId = 'hunt-analyzer-styles';
     let style = document.getElementById(styleId);
     
-    // Remove existing style if it exists (for theme updates)
+    // Remove existing style if it exists
     if (style) {
         style.remove();
     }
     
-    const theme = getCurrentTheme();
-    
     style = document.createElement('style');
     style.id = styleId;
     style.textContent = `
-        /* Hunt Analyzer Theme Variables */
-        ${buildHuntAnalyzerCssVariableBlock(theme)}
-        
         /* Hunt Analyzer Common Styles */
         /* Outer shell owns size/position/resize handles; inner frame is the visual panel. */
+        /* Minimized: height follows the content instead of a fixed box */
+        .ha-panel-shell[data-layout-mode="minimized"] {
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+        }
+        /* While dragging a resize grip, skip the costly paint effects (each slot has several outlined
+           texts and drop shadows) and keep layout changes inside each list. */
+        .ha-panel-shell.resizing .ha-scroll-viewport * {
+            text-shadow: none !important;
+            filter: none !important;
+        }
+        .ha-panel-shell.resizing > .ha-panel-container {
+            box-shadow: none;
+        }
+        .loot-container,
+        .creature-drop-container {
+            contain: layout paint style;
+        }
         .ha-panel-shell {
             position: fixed;
             /* Above Autoseller auto badges (100) and board UI (z-1..z-10),
@@ -434,123 +72,102 @@ function injectHuntAnalyzerStyles() {
             padding: 0;
             margin: 0;
         }
+        /* Look comes from the game's own classes (frame-1, frame-pressed-1, surface-*, pixel-font-14,
+           text-*) added in JS; this file only holds layout. */
         .ha-panel-shell > .ha-panel-container {
             position: relative;
             width: 100%;
             height: 100%;
             box-sizing: border-box;
-            background-image: var(--ha-panel-bg-image);
-            background-repeat: repeat;
-            background-color: var(--ha-panel-bg);
-            border: 6px solid transparent;
-            border-image: var(--ha-frame-3);
-            color: var(--ha-text);
             padding: 0;
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            font-family: Inter, sans-serif;
-            box-shadow: 0 0 15px var(--ha-panel-shadow);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
         }
-        
+
         .ha-header-container {
             display: flex;
             flex-direction: column;
             width: auto;
-            background-image: var(--ha-section-bg-image);
-            background-repeat: repeat;
-            background-color: var(--ha-section-bg-fallback);
-            border: ${UI_LAYOUT.FRAME_BORDER};
-            border-image: ${UI_LAYOUT.FRAME_BORDER_IMAGE};
-            margin: ${UI_LAYOUT.SECTION_MARGIN_NO_TOP};
+            margin: 2px;
             padding: ${UI_LAYOUT.SECTION_PADDING};
             box-sizing: border-box;
             flex: 0 0 auto;
         }
-        
+
         .ha-title-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
             width: 100%;
-            margin-bottom: 2px;
             cursor: move;
             min-width: 0;
             gap: 4px;
         }
-        
+
         .ha-room-title {
             margin: 0;
-            font-size: 14px;
-            color: var(--ha-text-accent);
-            font-weight: bold;
+            font-weight: normal;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
             flex: 1;
             min-width: 0;
         }
-        
+
         .ha-header-controls {
             display: flex;
-            gap: 5px;
+            gap: 4px;
         }
-        
+
+        /* Small native buttons: 19px high like the game's search clear button */
+        .ha-header-controls .ha-icon-button {
+            height: 19px;
+            padding: 0 6px;
+        }
+
         .ha-styled-button {
-            padding: 2px 10px;
-            border: 4px solid transparent;
-            border-image: var(--ha-frame-1);
-            background-image: var(--ha-header-bg-image);
-            background-repeat: repeat;
-            background-color: var(--ha-button-bg);
-            color: var(--ha-text);
-            font-size: 11px;
-            font-weight: 700;
-            font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             text-align: center;
             white-space: nowrap;
             box-sizing: border-box;
             cursor: pointer;
-            transition: color 0.15s, border-image 0.1s;
             flex-grow: 1;
-            min-height: 24px;
-            line-height: 1.1;
         }
-        
-        .ha-styled-button:hover {
-            color: var(--ha-text-accent);
+
+        .ha-nav-button {
+            width: 25px;
+            height: 25px;
+            padding: 0;
+            flex: 0 0 auto;
         }
-        
-        .ha-styled-button:active {
-            border-image: var(--ha-frame-1-pressed);
+
+        .ha-icon-button {
+            margin: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .button-container,
+        .live-display-section,
+        .map-filter-container,
+        .search-container,
+        .loot-container,
+        .creature-drop-container {
+            margin: ${UI_LAYOUT.SECTION_MARGIN_NO_TOP};
+            padding: ${UI_LAYOUT.SECTION_PADDING};
+            box-sizing: border-box;
         }
 
         .button-container {
-            border: ${UI_LAYOUT.FRAME_BORDER};
-            border-image: ${UI_LAYOUT.FRAME_BORDER_IMAGE};
-            background-image: var(--ha-section-bg-image);
-            background-repeat: repeat;
-            background-color: var(--ha-section-bg-fallback);
-            box-sizing: border-box;
-            margin: ${UI_LAYOUT.SECTION_MARGIN_NO_TOP};
-            padding: ${UI_LAYOUT.SECTION_PADDING};
             justify-content: center;
             align-items: center;
             gap: 8px;
-        }
-
-        .live-display-section,
-        .map-filter-container,
-        .loot-container,
-        .creature-drop-container {
-            margin: ${UI_LAYOUT.SECTION_MARGIN};
-            padding: ${UI_LAYOUT.SECTION_PADDING};
-            border: ${UI_LAYOUT.FRAME_BORDER};
-            border-image: ${UI_LAYOUT.FRAME_BORDER_IMAGE};
-            background-image: var(--ha-section-bg-image);
-            background-repeat: repeat;
-            background-color: var(--ha-section-bg-fallback);
-            box-sizing: border-box;
         }
 
         .map-filter-container {
@@ -561,19 +178,23 @@ function injectHuntAnalyzerStyles() {
 
         .map-filter-container #mod-map-filter-row {
             width: 100%;
+            /* Fits the Go to map button (25px) so showing it does not grow the section */
+            min-height: 25px;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
         }
 
+        .ha-search-bar {
+            margin: 0;
+        }
+
         .ha-grid-empty {
             grid-column: 1 / -1;
             padding: 8px;
             text-align: center;
-            font-size: 12px;
             opacity: 0.6;
-            color: var(--ha-text);
         }
 
         .ha-filter-dd {
@@ -582,8 +203,7 @@ function injectHuntAnalyzerStyles() {
         }
 
         .ha-filter-dd-button {
-            padding: 2px 8px;
-            font-size: 12px;
+            height: 25px; /* same as the Go to map button */
             cursor: pointer;
             width: 100%;
             min-width: 0;
@@ -592,7 +212,6 @@ function injectHuntAnalyzerStyles() {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 6px;
             overflow: hidden;
         }
 
@@ -614,11 +233,9 @@ function injectHuntAnalyzerStyles() {
             top: 100%;
             left: 0;
             right: 0;
-            border-radius: 4px;
             z-index: 100;
             display: none;
-            max-height: 200px;
-            overflow-y: auto;
+            overflow: hidden;
         }
 
         .ha-filter-dd-menu[data-open="true"] {
@@ -626,120 +243,90 @@ function injectHuntAnalyzerStyles() {
         }
 
         .ha-filter-dd-option {
-            padding: 8px 12px;
+            padding: 4px 8px;
             cursor: pointer;
-            font-size: 12px;
-            border-bottom: 1px solid var(--ha-border);
-            transition: background-color 0.2s ease;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-            color: var(--ha-text);
-            background-color: transparent;
         }
 
         .ha-filter-dd-option[data-selected="true"] {
-            background-color: var(--ha-dropdown-option-selected);
-            color: var(--ha-text-accent);
+            color: rgb(248, 200, 16);
         }
 
         .ha-filter-dd-option[data-selected="false"]:hover,
         .ha-filter-dd-option:focus-visible {
-            background-color: var(--ha-dropdown-option-hover);
+            background-color: rgba(255, 255, 255, 0.1);
             outline: none;
         }
 
-        .ha-icon-button {
-            background-color: var(--ha-button-icon-bg);
-            border: 4px solid transparent;
-            border-image: var(--ha-frame-1);
-            color: var(--ha-text);
-            padding: 0 6px;
-            margin: 0;
-            cursor: pointer;
-            font-size: 11px;
-            line-height: 1.1;
-            min-width: 20px;
-            min-height: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
+        .ha-scroll-viewport {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
         }
-        
-        .ha-icon-button:hover {
-            background-color: var(--ha-button-icon-hover);
-            color: var(--ha-text-accent);
+        .ha-scroll-viewport::-webkit-scrollbar {
+            display: none;
         }
-        
-        .ha-icon-button:active {
-            border-image: var(--ha-frame-1-pressed);
-            transform: translateY(1px);
-            background-color: var(--ha-border-dark);
-        }
-        
-        .ha-container-section {
-            display: flex;
-            flex-direction: column;
-            flex: 1 1 0;
-            min-height: 0;
-            margin: ${UI_LAYOUT.SECTION_MARGIN_NO_TOP};
-            background-image: var(--ha-section-bg-image);
-            background-repeat: repeat;
-            background-color: var(--ha-section-bg-fallback);
-            border: ${UI_LAYOUT.FRAME_BORDER};
-            border-image: var(--ha-frame-4);
-            padding: ${UI_LAYOUT.SECTION_PADDING};
-            overflow-y: auto;
-        }
-        
-        .ha-section-title {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 3px;
-        }
-        
-        .ha-section-title h3 {
-            margin: 0px;
-            font-size: 14px;
-            color: var(--ha-text-accent);
-            font-weight: bold;
-        }
-        
-        .ha-display-content {
-            width: 100%;
-            padding: 4px;
-            border: 4px solid transparent;
-            border-image: var(--ha-frame-1);
-            background-color: var(--ha-section-bg);
-            overflow-y: auto;
-            max-height: 200px;
-        }
-        
-        .ha-flex-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 4px;
-        }
-        
-        .ha-flex-column {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-        
+
         .ha-stats-text {
-            font-size: 10px;
-            color: var(--ha-text-stats);
+            color: ${HUNT_ANALYZER_COLORS.textStats};
+            height: 14px;
+            line-height: 14px;
         }
-        
-        .ha-border-separator {
-            border-top: 1px solid var(--ha-border);
-            border-bottom: 1px solid var(--ha-border);
-            margin-top: 6px;
-            padding: 3px 0;
+
+        .ha-stats-wide {
+            display: block;
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* One grid: left column = rates (icon + per hour, then Exp), right column = totals (amount, icon).
+           Every row is 14px, so both sides stay level; a hidden rate leaves its cell empty. */
+        .ha-rates-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-auto-rows: 14px;
+            column-gap: 8px;
+            row-gap: 2px;
+            align-items: center;
+            padding: 1px 0;
+        }
+
+        .ha-rates-grid > .ha-total-cell {
+            grid-column: 2;
+            justify-self: end;
+        }
+
+        .ha-rates-grid > .ha-rate-row,
+        .ha-rates-grid > .ha-info-cell,
+        .ha-rates-grid > .ha-exp-cell {
+            grid-column: 1;
+        }
+
+        .ha-rates-grid > .ha-stats-full {
+            grid-column: 1 / -1;
+        }
+
+        .ha-rate-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            height: 14px;
+        }
+
+        .ha-rate-row > .ha-stats-text {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .ha-rate-row > img {
+            flex: 0 0 auto;
+        }
+
+        .ha-stats-full {
+            padding: 0 1px 1px;
         }
     `;
     document.head.appendChild(style);
@@ -811,18 +398,6 @@ function sortGridEntries(entries, fallbackCompare, { getRarity }) {
         rarity: (a, b) => getRarity(b) - getRarity(a)
     }[getGridSortMode()];
     return entries.sort(primary ? (a, b) => primary(a, b) || fallbackCompare(a, b) : fallbackCompare);
-}
-
-function applyFramedSectionStyles(element, { noTopMargin = false } = {}) {
-    if (!element) return;
-    element.style.backgroundImage = getThemeBackground('section');
-    element.style.backgroundRepeat = 'repeat';
-    element.style.backgroundColor = getThemeColor('sectionBackgroundFallback');
-    element.style.margin = noTopMargin ? UI_LAYOUT.SECTION_MARGIN_NO_TOP : UI_LAYOUT.SECTION_MARGIN;
-    element.style.padding = UI_LAYOUT.SECTION_PADDING;
-    element.style.border = UI_LAYOUT.FRAME_BORDER;
-    element.style.borderImage = UI_LAYOUT.FRAME_BORDER_IMAGE;
-    element.style.boxSizing = 'border-box';
 }
 
 // Reset functions of confirm buttons currently armed, so closing the panel can disarm them
@@ -1100,7 +675,7 @@ const HUNT_ANALYZER_PANEL_RESOURCE_TOTALS = [
     { amountId: 'mod-total-dust-display', totalKey: 'dust', labelKey: 'mods.huntAnalyzer.dust', iconSrc: DUST_ICON_SRC, colorKey: 'textDust' },
     { amountId: 'mod-total-shiny-display', totalKey: 'shiny', labelKey: 'mods.huntAnalyzer.shiny', iconSrc: '/assets/icons/shiny-star.png', colorKey: 'textShiny' },
     { amountId: 'mod-total-sealed-display', totalKey: 'sealed', labelKey: 'mods.huntAnalyzer.sealed', iconSrc: SEALED_ICON_SRC, colorKey: 'textSealed' },
-    { amountId: 'mod-total-runes-display', totalKey: 'runes', labelKey: 'mods.huntAnalyzer.runes', iconSrc: 'https://bestiaryarena.com/assets/icons/rune-blank.png', colorKey: 'textRunes' }
+    { amountId: 'mod-total-runes-display', totalKey: 'runes', labelKey: 'mods.huntAnalyzer.runes', iconSrc: '/assets/icons/rune-blank-mini.png', colorKey: 'textRunes' }
 ];
 const LAYOUT_MODES = {
     VERTICAL: 'vertical',
@@ -1108,9 +683,9 @@ const LAYOUT_MODES = {
     MINIMIZED: 'minimized'
 };
 const LAYOUT_DIMENSIONS = {
-    [LAYOUT_MODES.VERTICAL]: { width: 350, height: 750, minWidth: 260, maxWidth: 500, minHeight: 500, maxHeight: 850 },
-    [LAYOUT_MODES.HORIZONTAL]: { width: 300, height: 300, minWidth: 650, maxWidth: 1000, minHeight: 360, maxHeight: 400 },
-    [LAYOUT_MODES.MINIMIZED]: { width: 270, height: 220, minWidth: 270, maxWidth: 270, minHeight: 220, maxHeight: 220 }
+    [LAYOUT_MODES.VERTICAL]: { width: 350, height: 620, minWidth: 260, maxWidth: 500, minHeight: 440, maxHeight: 850 },
+    [LAYOUT_MODES.HORIZONTAL]: { width: 800, height: 300, minWidth: 720, maxWidth: 1100, minHeight: 300, maxHeight: 400 },
+    [LAYOUT_MODES.MINIMIZED]: { width: 300, height: 240, minWidth: 300, maxWidth: 300, minHeight: 240, maxHeight: 240 }
 };
 
 // =======================
@@ -1134,11 +709,8 @@ const CONFIG = {
 };
 
 const UI_LAYOUT = {
-    SECTION_MARGIN: '2px 2px 2px 2px',
     SECTION_MARGIN_NO_TOP: '0 2px 2px 2px',
-    SECTION_PADDING: '4px',
-    FRAME_BORDER: '6px solid transparent',
-    FRAME_BORDER_IMAGE: 'var(--ha-frame-4)'
+    SECTION_PADDING: '3px'
 };
 const DEMONIC_CONFIRM_BG = 'url(' + window.BAAssets.url('background-red') + ')';
 
@@ -1175,11 +747,12 @@ const HuntAnalyzerState = {
     lastSeed: null,
     selectedMapFilter: "ALL",
     // "ALL", a floor number, or "UNKNOWN" (legacy sessions recorded before floor capture)
-    selectedFloorFilter: "ALL"
+    selectedFloorFilter: "ALL",
+    // Text of the loot/creature search box (not saved)
+    searchQuery: ""
   },
   settings: (() => {
     const settings = {
-      theme: 'original',
       persistData: false,
       includeCreatureSellValue: true,
       includeDragonPlantCollect: true,
@@ -1202,24 +775,7 @@ const HuntAnalyzerState = {
         runesTotal: true
       }
     };
-    let isApplyingTheme = false; // Flag to prevent recursion when applyTheme sets the property
-    // Wrap settings with Proxy to watch for theme changes (event-driven, no polling needed)
-    return new Proxy(settings, {
-      set(target, property, value) {
-        const oldValue = target[property];
-        target[property] = value;
-        // If theme changed externally (not from applyTheme itself), apply it immediately
-        if (property === 'theme' && value !== oldValue && !isApplyingTheme && typeof applyTheme === 'function') {
-          // Use setTimeout to avoid issues if applyTheme is called during initialization
-          setTimeout(() => {
-            isApplyingTheme = true;
-            applyTheme(value, true);
-            isApplyingTheme = false;
-          }, 0);
-        }
-        return true;
-      }
-    });
+    return settings;
   })(),
   // Internal clock system — wall-clock ms via Date.now(), paused/resumed by game events
   timeTracking: {
@@ -1808,6 +1364,7 @@ function getMapSessionWallClockSpanMs(roomName) {
 // played out — so the battle record exists first and its duration is filled in when the game ends.
 // Battles without a duration (missed events, recorded before this existed) count as the average
 // known battle; with no known battle at all the caller falls back to the playtime clock.
+const MS_PER_HOUR = 60 * 60 * 1000;
 const MAX_BATTLE_DURATION_MS = 30 * 60 * 1000;
 
 let lastBattleEndMs = 0; // when the previous timed battle ended; starts the idle timer
@@ -1938,32 +1495,39 @@ function getFilteredBattleTimeTally(mapFilter, floorFilter) {
         addSessionToBattleTimeTally(tally, session);
       }
     }
-    return { battleMs: getBattleTimeTallyMs(tally), idleMs: tally.idleMs };
+    // estimateMs: what a battle without a duration is counted as (the average of the known ones)
+    return { battleMs: getBattleTimeTallyMs(tally), idleMs: tally.idleMs, estimateMs: tally.known > 0 ? tally.knownMs / tally.known : 0 };
   });
+}
+
+// The battle being timed (running, or ended and not recorded yet) lies inside the map/floor filters
+function isCurrentBattleInFilter(mapFilter, floorFilter) {
+  const tt = HuntAnalyzerState.timeTracking;
+  return !!tt.currentBattle
+    && (mapFilter === 'ALL' || tt.currentMap === mapFilter)
+    && (floorFilter === 'ALL' || tt.currentFloor === floorFilter);
 }
 
 function getFilteredBattleTimeMs(
   mapFilter = HuntAnalyzerState.ui.selectedMapFilter,
   floorFilter = HuntAnalyzerState.ui.selectedFloorFilter
 ) {
-  const storedMs = getFilteredBattleTimeTally(mapFilter, floorFilter).battleMs;
-  if (storedMs == null) return null;
-  // Battle in progress on a map/floor inside the filter
-  const tt = HuntAnalyzerState.timeTracking;
-  let liveMs = 0;
-  const battle = tt.currentBattle;
-  if (battle && !battle.endMs
-    && (mapFilter === 'ALL' || tt.currentMap === mapFilter)
-    && (floorFilter === 'ALL' || tt.currentFloor === floorFilter)) {
-    liveMs = Math.min(MAX_BATTLE_DURATION_MS, Math.max(0, Date.now() - battle.startMs));
-  }
-  return storedMs + liveMs;
+  const { battleMs, estimateMs } = getFilteredBattleTimeTally(mapFilter, floorFilter);
+  const battle = HuntAnalyzerState.timeTracking.currentBattle;
+  const inFilter = isCurrentBattleInFilter(mapFilter, floorFilter);
+  if (battleMs == null && !inFilter) return null;
+  const storedMs = battleMs ?? 0;
+  if (!inFilter) return storedMs;
+  // One continuous clock for the battle being timed: its own elapsed time, replacing the estimate the
+  // stored total holds for it once its result is recorded (so the total never drops or jumps).
+  const elapsedMs = Math.min(MAX_BATTLE_DURATION_MS, Math.max(0, (battle.endMs || Date.now()) - battle.startMs));
+  return storedMs + elapsedMs - (battle.session ? estimateMs : 0);
 }
 
 // Time used for all rates: battle time when known, otherwise the playtime clock.
 function getFilteredTimeHours() {
   const battleMs = getFilteredBattleTimeMs();
-  if (battleMs != null) return battleMs / (1000 * 60 * 60);
+  if (battleMs != null) return battleMs / MS_PER_HOUR;
   return getFilteredPlaytimeHours();
 }
 
@@ -1976,21 +1540,31 @@ function getFilteredIdleMs() {
   if (battleMs == null) return null;
   const battle = HuntAnalyzerState.timeTracking.currentBattle;
   const idleRunning = lastBattleEndMs > 0 && !(battle && !battle.endMs);
-  const liveIdleMs = idleRunning && selectedMapFilter === 'ALL' && selectedFloorFilter === 'ALL'
+  // Idle runs whenever no battle does; the next battle's map is unknown, so it counts for the last battle's map/floor
+  const tt = HuntAnalyzerState.timeTracking;
+  const idleInFilter = (selectedMapFilter === 'ALL' || tt.currentMap === selectedMapFilter)
+    && (selectedFloorFilter === 'ALL' || tt.currentFloor === selectedFloorFilter);
+  const liveIdleMs = idleRunning && idleInFilter
     ? Math.max(0, Date.now() - lastBattleEndMs)
     : 0;
-  return idleMs + liveIdleMs;
+  // The idle before the battle being timed is stored on it only once its result is recorded; until then
+  // keep it here, or the idle total would drop for the whole battle and jump back afterwards.
+  const pendingIdleMs = isCurrentBattleInFilter(selectedMapFilter, selectedFloorFilter)
+    && !battle.session && typeof battle.idleBeforeMs === 'number'
+    ? battle.idleBeforeMs
+    : 0;
+  return idleMs + pendingIdleMs + liveIdleMs;
 }
 
 // Playtime clock for the current filters (battles and idle time together)
 function getFilteredPlaytimeHours() {
   if (HuntAnalyzerState.ui.selectedFloorFilter !== "ALL") {
-    return getFloorFilteredTimeMs() / (1000 * 60 * 60);
+    return getFloorFilteredTimeMs() / MS_PER_HOUR;
   }
   const liveMs = getLiveSessionMs();
   const allTrackedMs = HuntAnalyzerState.timeTracking.accumulatedTimeMs + liveMs;
   if (HuntAnalyzerState.ui.selectedMapFilter === "ALL") {
-    return allTrackedMs / (1000 * 60 * 60);
+    return allTrackedMs / MS_PER_HOUR;
   }
   const filter = HuntAnalyzerState.ui.selectedMapFilter;
   // Primary: per-map clock + live segment when currently on that map
@@ -2010,7 +1584,7 @@ function getFilteredPlaytimeHours() {
       totalTimeMs = allTrackedMs * (mapSessions / totalSessions);
     }
   }
-  return totalTimeMs / (1000 * 60 * 60);
+  return totalTimeMs / MS_PER_HOUR;
 }
 
 // Playtime for the active floor filter (plus map filter, if any).
@@ -2106,13 +1680,13 @@ function calculateSmoothedPanelRates(filteredTimeHours = getFilteredTimeHours())
   };
 }
 
-// Format playtime for display (HH:MM:SS)
-function formatPlaytime(hours) {
-  return formatTime(hours * 60 * 60 * 1000);
+// The playtime is shown split: battle time and idle time (the total is in their tooltips)
+function formatPlaytimeLabel(playtimeText) {
+  return `${t('mods.huntAnalyzer.battleTime')}: ${playtimeText}`;
 }
 
-function formatPlaytimeLabel(playtimeText) {
-  return `${t('mods.huntAnalyzer.playtime')}: ${playtimeText}`;
+function formatIdleLabel(idleText) {
+  return `${t('mods.huntAnalyzer.idle')}: ${idleText}`;
 }
 
 // Rounds to an integer; from 1000 up renders as k (and from 1,000,000 as kk when allowKK) with up to
@@ -2168,16 +1742,16 @@ function formatWinLossLabel(wins, losses, winRate) {
   return `${t('mods.huntAnalyzer.winLoss')}: ${wins}/${losses} (${winRate}%)`;
 }
 
-function formatTotalStaminaLabel(totalStamina) {
-  return `${t('mods.huntAnalyzer.totalStamina')}: ${formatCompactInt(totalStamina)}`;
-}
-
+// Stamina line: [total spent | ]spent per hour (net per hour) [recovery]. The row's mini icon replaces the label;
+// the total is left out when its visibility toggle is off.
 function formatStaminaRateLabel(staminaPerHour, netStaminaPerHour, recoveryEfficiency) {
-  return `${t('mods.huntAnalyzer.staminaPerHour')}: ${formatCompactInt(staminaPerHour)} (${t('mods.huntAnalyzer.net')}: ${netStaminaPerHour > 0 ? '+' : ''}${formatCompactInt(netStaminaPerHour)}/h) [${recoveryEfficiency}% ${t('mods.huntAnalyzer.recovery')}]`;
+  const showTotal = HuntAnalyzerState.settings.visibility?.stamina !== false;
+  const totalPart = showTotal ? `${formatCompactInt(HuntAnalyzerState.totals.staminaSpent)} | ` : '';
+  return `${totalPart}${formatCompactInt(staminaPerHour)}/h (${t('mods.huntAnalyzer.net')}: ${netStaminaPerHour > 0 ? '+' : ''}${formatCompactInt(netStaminaPerHour)}/h) [${recoveryEfficiency}% ${t('mods.huntAnalyzer.recovery')}]`;
 }
 
 function formatStaminaRateTooltip(staminaPerHour, netStaminaPerHour, recoveryEfficiency) {
-  return `${t('mods.huntAnalyzer.staminaPerHour')}: ${formatExactInt(staminaPerHour)} (${t('mods.huntAnalyzer.net')}: ${netStaminaPerHour > 0 ? '+' : ''}${formatExactInt(netStaminaPerHour)}/h) [${recoveryEfficiency}% ${t('mods.huntAnalyzer.recovery')}]\n${t('mods.huntAnalyzer.staminaRateHelp')}`;
+  return `${t('mods.huntAnalyzer.totalStamina')}: ${formatExactInt(HuntAnalyzerState.totals.staminaSpent)}\n${t('mods.huntAnalyzer.staminaPerHour')}: ${formatExactInt(staminaPerHour)} (${t('mods.huntAnalyzer.net')}: ${netStaminaPerHour > 0 ? '+' : ''}${formatExactInt(netStaminaPerHour)}/h) [${recoveryEfficiency}% ${t('mods.huntAnalyzer.recovery')}]\n${t('mods.huntAnalyzer.staminaRateHelp')}`;
 }
 
 function setStaminaRateLineElement(element, staminaPerHour, netStaminaPerHour, recoveryEfficiency) {
@@ -2353,7 +1927,6 @@ function teardownHuntAnalyzerAnalysisCoordination(options = {}) {
 let panelControls = null; // window.BAPanel handle: drag, resize, keep-in-viewport
 let documentClickHandler = null;
 let beforeUnloadHandler = null;
-let storageEventHandler = null;
 let visibilityChangeHandler = null;
 let pageHideHandler = null;
 let translationEventHandler = null;
@@ -2386,7 +1959,7 @@ function getPlayerMaxStamina() {
 }
 
 // Initialize persistence system
-// Inject styles after state is defined (needed for theme system)
+// Inject styles after state is defined 
 injectHuntAnalyzerStyles();
 loadHuntAnalyzerSettings();
 loadHuntAnalyzerState();
@@ -2410,18 +1983,10 @@ HuntAnalyzerState.timeTracking.awaitingFirstBattle = true;
 function createInventoryStyleCreaturePortrait(creatureData) {
     const containerSlot = createContainerSlot('34px');
     containerSlot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden';
-    
-    // Rarity/sealed border
-    const rarityDiv = creatureData.isSealed
-        ? (() => {
-            const sealedBorder = document.createElement('div');
-            sealedBorder.className = 'rarity-sealed absolute inset-0 z-1 opacity-80';
-            sealedBorder.setAttribute('role', 'none');
-            return sealedBorder;
-        })()
-        : createRarityBorder(creatureData.tierLevel || 1);
-    
-    // Creature image
+
+    // Same as the Cyclopedia owned-creature tiles: frame colour from the gene total
+    const rarityDiv = createRarityBorder(creatureData.tierLevel || 1);
+
     const img = document.createElement('img');
     img.src = window.creatureDatabase?.getMonsterPortraitUrl(creatureData.gameId, creatureData.isShiny) ||
         `/assets/portraits/${creatureData.gameId}${creatureData.isShiny ? '-shiny' : ''}.png`;
@@ -2430,18 +1995,10 @@ function createInventoryStyleCreaturePortrait(creatureData) {
     img.style.width = '32px';
     img.style.height = '32px';
     img.style.objectFit = 'contain';
-    
-    // Level count
-    const levelSpan = document.createElement('span');
-    levelSpan.className = 'pixel-font-16 absolute bottom-0 left-0 z-1 flex size-full items-end pl-0.5 text-whiteExp';
-    levelSpan.style.position = 'absolute';
-    levelSpan.style.bottom = '0px';
-    levelSpan.style.left = '0px';
-    levelSpan.style.color = 'white';
-    levelSpan.style.fontSize = '14px';
-    levelSpan.style.background = 'radial-gradient(circle at left bottom, rgba(0, 0, 0, 0.5) 6px, transparent 24px)';
-    levelSpan.textContent = creatureData.count || 1;
-    
+
+    // Same count badge as the item slots
+    const levelSpan = createCountOverlay(creatureData.count || 1);
+
     containerSlot.appendChild(rarityDiv);
     containerSlot.appendChild(img);
     containerSlot.appendChild(levelSpan);
@@ -2452,19 +2009,12 @@ function createInventoryStyleCreaturePortrait(creatureData) {
     ].filter(Boolean);
     containerSlot.title = `${creatureData.originalName}${creatureFlags.length ? ` (${creatureFlags.join(', ')})` : ''}: ${formatExactInt(creatureData.count || 1)}`;
     
-    // Add shiny indicator if creature is shiny
     if (creatureData.isShiny) {
         const shinyIcon = document.createElement('img');
         shinyIcon.src = 'https://bestiaryarena.com/assets/icons/shiny-star.png';
         shinyIcon.alt = t('mods.huntAnalyzer.shiny');
         shinyIcon.title = t('mods.huntAnalyzer.shiny');
-        shinyIcon.style.position = 'absolute';
-        shinyIcon.style.bottom = '0px';
-        shinyIcon.style.right = '0px';
-        shinyIcon.style.width = '9px';
-        shinyIcon.style.height = '10px';
-        shinyIcon.style.imageRendering = 'pixelated';
-        shinyIcon.style.zIndex = '10';
+        shinyIcon.style.cssText = 'position: absolute; bottom: 1px; right: 0; z-index: 3; image-rendering: pixelated;';
         containerSlot.appendChild(shinyIcon);
     }
 
@@ -2474,8 +2024,6 @@ function createInventoryStyleCreaturePortrait(creatureData) {
         sealedIcon.className = 'tier-stars pixelated absolute right-0 top-0 z-2 opacity-75';
         sealedIcon.alt = t('mods.huntAnalyzer.sealed');
         sealedIcon.title = t('mods.huntAnalyzer.sealed');
-        sealedIcon.style.width = '9px';
-        sealedIcon.style.height = '10px';
         sealedIcon.style.filter = 'drop-shadow(black 0px 0px 1px)';
         containerSlot.appendChild(sealedIcon);
     }
@@ -3157,68 +2705,11 @@ function loadHuntAnalyzerSettings() {
             Object.assign(HuntAnalyzerState.settings.visibility, parsedSettings.visibility);
             delete parsedSettings.visibility;
         }
+        delete parsedSettings.theme; // themes were removed
         Object.assign(HuntAnalyzerState.settings, parsedSettings);
-        // Apply theme after loading settings
-        applyTheme(HuntAnalyzerState.settings.theme || 'original', false);
         return true;
     }
     return false;
-}
-
-// Apply theme and update UI
-function applyTheme(themeName, updateExistingPanel = true) {
-    if (!HUNT_ANALYZER_THEMES[themeName]) {
-        console.warn(`[Hunt Analyzer] Unknown theme: ${themeName}, using '${HUNT_ANALYZER_DEFAULT_THEME_KEY}'`);
-        themeName = HUNT_ANALYZER_DEFAULT_THEME_KEY;
-    }
-    
-    HuntAnalyzerState.settings.theme = themeName;
-    
-    // Re-inject styles with new theme
-    injectHuntAnalyzerStyles();
-    
-    // Update existing panel if open and requested
-    if (updateExistingPanel) {
-        const panel = document.getElementById(PANEL_ID);
-        if (panel) {
-            // Panel will use CSS variables, so most updates are automatic
-            // But we need to update inline styles for elements that were created with hardcoded colors
-            updatePanelThemeColors(panel);
-        }
-    }
-    
-}
-
-// Update theme colors for existing panel elements
-function updatePanelThemeColors(panel) {
-    if (!panel) return;
-    
-    applyThemeResourceTotalColors();
-    applyThemeInfoTextColors();
-    
-    // Update stats text
-    const statsElements = panel.querySelectorAll('.ha-stats-text');
-    statsElements.forEach(el => {
-        el.style.color = getThemeColor('textStats');
-    });
-    
-    applyThemeMapFilterDropdownStyles(
-        document.getElementById('mod-map-filter-dropdown-button'),
-        document.getElementById('mod-map-filter-dropdown-menu')
-    );
-    applyThemeMapFilterDropdownStyles(
-        document.getElementById('mod-floor-filter-dropdown-button'),
-        document.getElementById('mod-floor-filter-dropdown-menu')
-    );
-
-    // Framed section backgrounds
-    ['.live-display-section', '.loot-container', '.creature-drop-container', '.map-filter-container', '.button-container']
-        .forEach((selector) => applyFramedSectionStyles(panel.querySelector(selector), { noTopMargin: true }));
-
-    applyThemeFramedDisplaySurface(document.getElementById('mod-loot-display'));
-    applyAccentTitleStyle(document.getElementById('mod-loot-title'));
-    applyThemeFramedDisplaySurface(document.getElementById('mod-creature-drop-display'));
-    applyAccentTitleStyle(document.getElementById('mod-creature-drops-title'));
 }
 
 // Check if panel should be reopened after page refresh
@@ -3468,8 +2959,6 @@ function createStatIcon(stat) {
         position: absolute;
         bottom: 1px;
         right: 1px;
-        width: 12px;
-        height: 12px;
         image-rendering: pixelated;
         z-index: 10;
     `;
@@ -3699,6 +3188,8 @@ function clamp(val, min, max) {
 // 2.11. Helper Functions for UI Elements
 // =======================
 
+const NATIVE_BADGE_TEXT_SHADOW = '1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000';
+
 // Helper function to create count overlay spans
 function createCountOverlay(count) {
     const countSpan = document.createElement('span');
@@ -3706,11 +3197,8 @@ function createCountOverlay(count) {
     countSpan.style.position = 'absolute';
     countSpan.style.bottom = '0px';
     countSpan.style.left = '2px';
-    countSpan.style.color = 'white';
-    countSpan.style.fontSize = '14px';
-    countSpan.style.background = 'rgba(0, 0, 0, 0.7)';
-    countSpan.style.padding = '0px 2px';
-    countSpan.style.borderRadius = '2px';
+    // Native look: game pixel font and colour (classes above), no backing box; outline keeps it readable
+    countSpan.style.textShadow = NATIVE_BADGE_TEXT_SHADOW;
     countSpan.style.zIndex = '10';
     countSpan.textContent = formatCompactInt(count || 1);
     countSpan.title = formatExactInt(count || 1);
@@ -3766,7 +3254,7 @@ function createRateBadge(rate, tooltip, { corner = 'right' } = {}) {
     if (HuntAnalyzerState.settings.showDropRates === false) return null;
     const rateSpan = createCountOverlay(formatDropRatePercent(rate));
     // No text-whiteExp here: the badge colour comes from getDropRateColor
-    rateSpan.className = 'pixel-font-16 absolute z-3';
+    rateSpan.className = 'pixel-font-14 absolute z-3';
     rateSpan.style.color = getDropRateColor(rate);
     rateSpan.style.bottom = '';
     // Straddles the slot's top edge: half above, half inside (cells get extra top padding for it)
@@ -3774,21 +3262,34 @@ function createRateBadge(rate, tooltip, { corner = 'right' } = {}) {
     rateSpan.style.transform = 'translateY(-50%)';
     rateSpan.style.left = corner === 'left' ? '2px' : '';
     rateSpan.style.right = corner === 'left' ? '' : '2px';
-    rateSpan.style.fontSize = '11px';
     rateSpan.title = tooltip;
+    rateSpan.dataset.haRate = '1';
     return rateSpan;
 }
 
 // Badge for one grid entry: share of the filtered battles it dropped in.
+function getDropRateTooltip(dropBattles, battles) {
+    return t('mods.huntAnalyzer.dropRateTooltip')
+        .replace('{drops}', String(dropBattles))
+        .replace('{battles}', String(battles));
+}
+
+// What a rate badge shows (text + colour). Grid cells are only rebuilt when this changes.
+function getDropRateSignature(dropBattles, battles) {
+    if (!battles || !dropBattles) return '';
+    const rate = dropBattles / battles;
+    return `${formatDropRatePercent(rate)}${getDropRateColor(rate)}`;
+}
+
+// Cell kept across a battle: only its badge tooltip (drops/battles) moves on.
+function refreshCellRateTooltip(cell, dropBattles, battles) {
+    const badge = cell.querySelector('[data-ha-rate]');
+    if (badge && battles && dropBattles) badge.title = getDropRateTooltip(dropBattles, battles);
+}
+
 function createBattleShareBadge(dropBattles, battles, options) {
     if (!battles || !dropBattles) return null;
-    return createRateBadge(
-        dropBattles / battles,
-        t('mods.huntAnalyzer.dropRateTooltip')
-            .replace('{drops}', String(dropBattles))
-            .replace('{battles}', String(battles)),
-        options
-    );
+    return createRateBadge(dropBattles / battles, getDropRateTooltip(dropBattles, battles), options);
 }
 
 function createDropRateOverlay(lootEntry) {
@@ -3822,6 +3323,108 @@ function createRarityBorder(rarity, className = 'has-rarity absolute inset-0 z-1
     rarityDiv.setAttribute('data-rarity', String(rarity));
     rarityDiv.setAttribute('role', 'none');
     return rarityDiv;
+}
+
+// Scroll area with the game's own scrollbar (same markup as the Codex lists): frame-1 track,
+// pixel handle, 12px gutter. The native scrollbar is hidden by .ha-scroll-viewport.
+function createNativeScrollArea(content, { maxHeight } = {}) {
+    const root = document.createElement('div');
+    root.className = 'relative overflow-hidden';
+    root.style.display = 'flex';
+    root.style.flexDirection = 'column';
+    if (maxHeight) root.style.maxHeight = maxHeight;
+
+    const viewport = document.createElement('div');
+    viewport.className = 'ha-scroll-viewport';
+    viewport.style.flex = '1 1 auto';
+    viewport.style.minHeight = '0';
+    viewport.style.overflowX = 'hidden';
+    viewport.style.overflowY = 'scroll';
+    viewport.appendChild(content);
+
+    const bar = document.createElement('div');
+    bar.setAttribute('data-orientation', 'vertical');
+    bar.className = 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 w-3';
+    bar.style.cssText = 'position: absolute; top: 0; right: 0; bottom: 0;';
+    const thumb = document.createElement('div');
+    thumb.setAttribute('data-orientation', 'vertical');
+    thumb.className = 'relative flex-1 scrollbar-vertical';
+    thumb.style.cursor = 'pointer';
+    bar.appendChild(thumb);
+
+    const metrics = () => {
+        const view = viewport.clientHeight;
+        const total = viewport.scrollHeight;
+        const thumbH = total > view ? Math.max(30, (view * view) / total) : view;
+        return { view, total, thumbH, travel: Math.max(0, view - thumbH) };
+    };
+    let shown = null;
+    let gutter = null;
+    let thumbHeight = null;
+    let thumbTop = null;
+    const apply = () => {
+        frame = 0;
+        // Track and gutter only while there is something to scroll
+        const { view, total, thumbH, travel } = metrics();
+        const scrollable = total > view + 1;
+        const range = total - view;
+        const top = range > 0 ? Math.round((viewport.scrollTop / range) * travel) : 0;
+        // Only touch the DOM when a value changed: every write can re-flow the whole list
+        if (scrollable !== shown) {
+            shown = scrollable;
+            bar.style.display = scrollable ? 'flex' : 'none';
+        }
+        const nextGutter = scrollable ? '12px' : '0px';
+        if (nextGutter !== gutter) {
+            gutter = nextGutter;
+            root.style.paddingRight = nextGutter;
+        }
+        if (thumbH !== thumbHeight) {
+            thumbHeight = thumbH;
+            thumb.style.height = `${thumbH}px`;
+        }
+        if (top !== thumbTop) {
+            thumbTop = top;
+            thumb.style.transform = `translate3d(0px, ${top}px, 0px)`;
+        }
+    };
+    // At most one measure per frame, so resizing the panel does not force a layout per event
+    let frame = 0;
+    const update = () => {
+        if (!frame) frame = requestAnimationFrame(apply);
+    };
+    viewport.addEventListener('scroll', update);
+    // Content and viewport size both move the handle
+    const observer = new ResizeObserver(update);
+    observer.observe(viewport);
+    observer.observe(content);
+
+    bar.addEventListener('mousedown', (e) => {
+        if (e.target === thumb) return;
+        const { view, total, thumbH, travel } = metrics();
+        if (total <= view || travel <= 0) return;
+        const y = e.clientY - bar.getBoundingClientRect().top - thumbH / 2;
+        viewport.scrollTop = (Math.min(Math.max(y, 0), travel) / travel) * (total - view);
+    });
+    thumb.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const startY = e.clientY;
+        const startTop = viewport.scrollTop;
+        const { view, total, travel } = metrics();
+        // Document listeners live only for the length of one drag
+        const onMove = (ev) => {
+            if (travel > 0) viewport.scrollTop = startTop + ((ev.clientY - startY) / travel) * (total - view);
+        };
+        const onUp = () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    });
+
+    root.append(viewport, bar);
+    return root;
 }
 
 // =======================
@@ -4224,7 +3827,7 @@ function createFilterDropdown({ id, tooltip, getOptions, getSelected, getLabel, 
 
     const button = document.createElement('button');
     button.id = `${prefix}-button`;
-    button.className = 'ha-filter-dd-button';
+    button.className = 'ha-filter-dd-button focus-style-visible tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
     button.title = tooltip;
     button.setAttribute('aria-haspopup', 'listbox');
     button.setAttribute('aria-expanded', 'false');
@@ -4237,16 +3840,18 @@ function createFilterDropdown({ id, tooltip, getOptions, getSelected, getLabel, 
     const arrow = document.createElement('span');
     arrow.id = `${prefix}-arrow`;
     arrow.className = 'ha-filter-dd-arrow';
-    arrow.textContent = '▼';
+    setHuntIcon(arrow, 'chevron-down');
 
     const menu = document.createElement('div');
     menu.id = `${prefix}-menu`;
-    menu.className = 'ha-filter-dd-menu';
+    menu.className = 'ha-filter-dd-menu frame-pressed-1 surface-dark';
     menu.setAttribute('role', 'listbox');
+
+    const menuList = document.createElement('div');
+    menu.appendChild(createNativeScrollArea(menuList, { maxHeight: '200px' }));
 
     button.append(labelSpan, arrow);
     container.append(button, menu);
-    applyThemeMapFilterDropdownStyles(button, menu);
 
     const syncLabel = () => {
         const label = getLabel(getSelected());
@@ -4256,16 +3861,16 @@ function createFilterDropdown({ id, tooltip, getOptions, getSelected, getLabel, 
 
     const setOpen = (open) => {
         menu.dataset.open = open ? 'true' : 'false';
-        arrow.textContent = open ? '▲' : '▼';
+        setHuntIcon(arrow, open ? 'chevron-up' : 'chevron-down');
         button.setAttribute('aria-expanded', open ? 'true' : 'false');
     };
     const close = () => setOpen(false);
 
     const populate = () => {
         const selected = getSelected();
-        menu.replaceChildren(...getOptions().map(({ value, label }) => {
+        menuList.replaceChildren(...getOptions().map(({ value, label }) => {
             const option = document.createElement('div');
-            option.className = 'ha-filter-dd-option';
+            option.className = 'ha-filter-dd-option pixel-font-14 text-whiteRegular';
             option.setAttribute('role', 'option');
             option.textContent = label;
             option.title = label;
@@ -4402,23 +4007,11 @@ function updateMapFilterDropdown() {
     documentClickHandler = () => closeFilterDropdowns();
     document.addEventListener("click", documentClickHandler);
 
-    const navigateButton = createStyledButton('→');
+    const navigateButton = createStyledButton('');
+    setHuntIcon(navigateButton, 'arrow-right');
     navigateButton.id = 'mod-map-filter-navigate-button';
-    navigateButton.style.width = '25px';
-    navigateButton.style.height = '25px';
-    navigateButton.style.maxWidth = '25px';
-    navigateButton.style.maxHeight = '25px';
-    navigateButton.style.minWidth = '0';
-    navigateButton.style.minHeight = '0';
-    navigateButton.style.flexGrow = '0';
-    navigateButton.style.flexShrink = '0';
-    navigateButton.style.padding = '0';
-    navigateButton.style.boxSizing = 'border-box';
-    navigateButton.style.fontSize = '13px';
-    navigateButton.style.lineHeight = '1';
+    navigateButton.classList.add('ha-nav-button');
     navigateButton.style.display = HuntAnalyzerState.ui.selectedMapFilter === 'ALL' ? 'none' : 'inline-flex';
-    navigateButton.style.alignItems = 'center';
-    navigateButton.style.justifyContent = 'center';
     navigateButton.title = getGoToMapLabel();
     navigateButton.setAttribute('aria-label', getGoToMapLabel());
     navigateButton.addEventListener('click', () => {
@@ -4462,19 +4055,55 @@ function getAvailableFloorFilterValues() {
 // Keeps one persistent grid per container and only rebuilds cells whose data changed (a battle
 // touches a few drops, but every rate badge shares the battle count, so those cells are re-signed).
 // Existing cells are reused and re-ordered instead of recreating every portrait on each battle.
-function syncGrid(container, entries, { keyOf, signatureOf, buildCell }) {
+// groupOf(data) -> { id, label } puts a Codex-style header (title between separator lines) in front of each
+// run of entries from the same group; no headers when everything is in one group.
+function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCell, groupOf, emptyText }) {
     if (!container._haGrid || container._haGrid.parentNode !== container) {
         container.innerHTML = '';
         container._haGrid = createUnifiedGridContainer();
         container._haCells = new Map();
+        container._haHeaders = new Map();
         container.appendChild(container._haGrid);
     }
     const grid = container._haGrid;
     const cells = container._haCells;
     container._haEmpty?.remove();
     const seen = new Set();
+    const seenHeaders = new Set();
+    const showHeaders = !!groupOf && entries.length > 0;
+    // Total quantity per group, shown after the header title
+    const groupTotals = new Map();
+    if (showHeaders) {
+        for (const data of entries) {
+            const id = groupOf(data).id;
+            groupTotals.set(id, (groupTotals.get(id) || 0) + (data.count || 0));
+        }
+    }
+    let lastGroupId = null;
     let anchor = grid.firstChild;
+    const place = (node) => {
+        if (node === anchor) {
+            anchor = anchor.nextSibling;
+        } else {
+            grid.insertBefore(node, anchor);
+        }
+    };
     for (const data of entries) {
+        if (showHeaders) {
+            const group = groupOf(data);
+            if (group.id !== lastGroupId) {
+                let header = container._haHeaders.get(group.id);
+                if (!header) {
+                    header = createGridGroupHeader();
+                    container._haHeaders.set(group.id, header);
+                }
+                header._haTitle.textContent = `${group.label} (${(groupTotals.get(group.id) || 0).toLocaleString()})`;
+                header.style.paddingTop = lastGroupId === null ? '0' : '';
+                seenHeaders.add(group.id);
+                place(header);
+                lastGroupId = group.id;
+            }
+        }
         const key = keyOf(data);
         const signature = signatureOf(data, key);
         seen.add(key);
@@ -4487,12 +4116,15 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell }) {
             }
             record = { cell, signature };
             cells.set(key, record);
+        } else if (refreshCell) {
+            refreshCell(record.cell, data, key);
         }
-        if (record.cell === anchor) {
-            anchor = anchor.nextSibling;
-        } else {
-            grid.insertBefore(record.cell, anchor);
-        }
+        place(record.cell);
+    }
+    for (const [id, header] of container._haHeaders) {
+        if (seenHeaders.has(id)) continue;
+        header.remove();
+        container._haHeaders.delete(id);
     }
     for (const [key, record] of cells) {
         if (seen.has(key)) continue;
@@ -4504,14 +4136,166 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell }) {
             container._haEmpty = document.createElement('div');
             container._haEmpty.className = 'ha-grid-empty';
         }
-        container._haEmpty.textContent = t('mods.huntAnalyzer.noDrops');
+        container._haEmpty.textContent = emptyText || t('mods.huntAnalyzer.noDrops');
         grid.appendChild(container._haEmpty);
     }
 }
 
+function createGridGroupHeader() {
+    const header = document.createElement('div');
+    header.className = 'pixel-font-14 flex items-center gap-2 pt-1';
+    header.style.gridColumn = '1 / -1';
+    // Same as the Loot / Creatures section title: separator, title, separator
+    const makeSeparator = () => {
+        const separator = document.createElement('div');
+        separator.setAttribute('role', 'none');
+        separator.className = 'separator my-0 min-w-0 flex-1';
+        return separator;
+    };
+    const title = document.createElement('h3');
+    title.className = 'shrink-0 text-whiteRegular';
+    title.style.margin = '0';
+    title.style.fontWeight = 'normal';
+    header.append(makeSeparator(), title, makeSeparator());
+    header._haTitle = title;
+    return header;
+}
+
+// Loot groups, same split as the default sort (getItemCategory). Only shown while that sort is active.
+const LOOT_GROUP_LABEL_KEYS = { 1: 'lootGroupRunes', 2: 'lootGroupEquipment', 3: 'lootGroupItems' };
+// Panel order of the loot sections: alphabetical by their (translated) title, then the usual item order
+function compareLootEntriesByGroupName(a, b) {
+    return getLootGroup(a).label.localeCompare(getLootGroup(b).label) || compareLootEntries(a, b);
+}
+
+function getLootGroup(item) {
+    const category = getItemCategory(item);
+    return { id: category, label: t('mods.huntAnalyzer.' + LOOT_GROUP_LABEL_KEYS[category]) };
+}
+
+// Creature groups, same order as compareCreatureEntries: shiny, then sealed, then the rest.
+function getCreatureGroup(creature) {
+    if (creature.isShiny) return { id: 1, label: t('mods.huntAnalyzer.shiny') };
+    if (creature.isSealed) return { id: 2, label: t('mods.huntAnalyzer.sealed') };
+    return { id: 3, label: t('mods.huntAnalyzer.creatureGroupNormal') };
+}
+
+// Search box. Words match the name; key:value terms narrow further, all terms must match, -term excludes.
+//   type:rune|equipment|item  type:shiny|sealed|normal   rarity:4  tier:3+  t5  t3+  t2-4   rate:<5   count:>10
+// An unknown key, or a number test that is still being typed, never empties the lists: unknown keys are
+// matched as plain text and unfinished tests are ignored.
+const SEARCH_KEYS = { type: 'type', rarity: 'rarity', tier: 'rarity', rate: 'rate', count: 'count' };
+
+function parseSearchQuery(text) {
+    const terms = [];
+    const re = /(-?)(?:([a-z]+):)?(?:"([^"]*)"|(\S+))/gi;
+    let match;
+    while ((match = re.exec(text || '')) !== null) {
+        const negate = match[1] === '-';
+        const rawKey = (match[2] || '').toLowerCase();
+        let value = (match[3] ?? match[4] ?? '').toLowerCase();
+        // "rate:" with nothing after it yet: the key alone, judged later as unfinished
+        const bare = /^([a-z]+):$/.exec(value);
+        if (!rawKey && bare && SEARCH_KEYS[bare[1]]) {
+            terms.push({ negate, key: SEARCH_KEYS[bare[1]], value: '' });
+            continue;
+        }
+        // Tier shorthand as in the game's tier filters: t5, t3+, t2-4, t>=3 (same as tier:...)
+        const shorthand = !rawKey && /^t(.+)$/.exec(value);
+        if (rawKey && SEARCH_KEYS[rawKey]) {
+            terms.push({ negate, key: SEARCH_KEYS[rawKey], value });
+        } else if (shorthand && parseNumberTest(shorthand[1])) {
+            terms.push({ negate, key: 'rarity', value: shorthand[1] });
+        } else {
+            terms.push({ negate, key: null, value: rawKey ? `${rawKey}:${value}` : value });
+        }
+    }
+    return terms;
+}
+
+// ">=5", "<5", "5", "3+", "2-4" -> test function, or null while the text is not a valid test
+function parseNumberTest(value) {
+    let m = /^(>=|<=|>|<|=)?(\d+(?:\.\d+)?)(\+)?$/.exec(value);
+    if (m) {
+        const n = parseFloat(m[2]);
+        const op = m[3] ? '>=' : (m[1] || '=');
+        return { '>=': (x) => x >= n, '<=': (x) => x <= n, '>': (x) => x > n, '<': (x) => x < n, '=': (x) => x === n }[op];
+    }
+    m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(value);
+    if (m) {
+        const lo = parseFloat(m[1]);
+        const hi = parseFloat(m[2]);
+        return (x) => x >= Math.min(lo, hi) && x <= Math.max(lo, hi);
+    }
+    return null;
+}
+
+// true/false, or null when the term cannot be judged yet (ignored)
+function matchSearchTerm(term, facts) {
+    let ok;
+    if (term.key === null) {
+        if (!term.value || term.value === '-') return null;
+        ok = facts.name.includes(term.value);
+    } else if (term.key === 'type') {
+        if (!term.value) return null;
+        ok = facts.types.some((type) => type.startsWith(term.value));
+    } else {
+        const test = parseNumberTest(term.value);
+        if (!test) return null;
+        ok = test(facts[term.key]);
+    }
+    return term.negate ? !ok : ok;
+}
+
+function getLootSearchFacts(item, dropBattles, battles) {
+    const category = getItemCategory(item);
+    const types = [['rune'], ['equipment', 'equip'], ['item', 'other']][category - 1].slice();
+    types.push(t('mods.huntAnalyzer.' + LOOT_GROUP_LABEL_KEYS[category]).toLowerCase());
+    return {
+        name: (item.originalName || '').toLowerCase(),
+        types,
+        rarity: item.rarity || 0,
+        count: item.count || 0,
+        rate: battles ? (dropBattles / battles) * 100 : 0
+    };
+}
+
+function getCreatureSearchFacts(creature, dropBattles, battles) {
+    const types = ['creature'];
+    if (creature.isShiny) types.push('shiny');
+    if (creature.isSealed) types.push('sealed');
+    if (!creature.isShiny && !creature.isSealed) types.push('normal', t('mods.huntAnalyzer.creatureGroupNormal').toLowerCase());
+    return {
+        name: (creature.originalName || '').toLowerCase(),
+        types,
+        rarity: creature.tierLevel || 0,
+        count: creature.count || 0,
+        rate: battles ? (dropBattles / battles) * 100 : 0
+    };
+}
+
+function isSearchActive() {
+    return !!HuntAnalyzerState.ui.searchQuery;
+}
+
+// Entries of the loot or creature list that match the search box (all of them while it is empty)
+function filterGridEntriesBySearch(entries, kind) {
+    const terms = parseSearchQuery(HuntAnalyzerState.ui.searchQuery);
+    if (!terms.length) return entries;
+    const { battles, lootBattlesByKey, creatureBattlesByKey } = getFilteredDropRates();
+    const isLoot = kind === 'loot';
+    const battlesByKey = isLoot ? lootBattlesByKey : creatureBattlesByKey;
+    const keyOf = isLoot ? buildLootAggregateKey : buildCreatureAggregateKey;
+    const getFacts = isLoot ? getLootSearchFacts : getCreatureSearchFacts;
+    return entries.filter((entry) => {
+        const facts = getFacts(entry, battlesByKey.get(keyOf(entry)) || 0, battles);
+        return terms.every((term) => matchSearchTerm(term, facts) !== false);
+    });
+}
+
 function getGridSignaturePrefix() {
     const { settings } = HuntAnalyzerState;
-    return `${api.i18n.getLocale?.() || ''}|${settings.theme}|${settings.showDropRates !== false ? 1 : 0}|${getFilteredDropRates().battles}`;
+    return `${api.i18n.getLocale?.() || ''}|${settings.showDropRates !== false ? 1 : 0}`;
 }
 
 function renderAllSessions() {
@@ -4530,17 +4314,20 @@ function renderAllSessions() {
     updatePanelResourceTotalDisplays();
     refreshPanelSectionTitles();
 
-    const { lootBattlesByKey } = getFilteredDropRates();
+    const { battles, lootBattlesByKey } = getFilteredDropRates();
     const prefix = getGridSignaturePrefix();
 
     syncGrid(
         lootDiv,
-        sortGridEntries(Array.from(HuntAnalyzerState.data.aggregatedLoot.values()), compareLootEntries, {
+        sortGridEntries(filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedLoot.values()), 'loot'), getGridSortMode() === 'default' ? compareLootEntriesByGroupName : compareLootEntries, {
             getRarity: (entry) => entry.rarity || 0
         }),
         {
+            emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
+            groupOf: getGridSortMode() === 'default' ? getLootGroup : null,
             keyOf: buildLootAggregateKey,
-            signatureOf: (data, key) => `${prefix}|${data.count}|${lootBattlesByKey.get(key) || 0}`,
+            signatureOf: (data, key) => `${prefix}|${data.count}|${getDropRateSignature(lootBattlesByKey.get(key) || 0, battles)}`,
+            refreshCell: (cell, data, key) => refreshCellRateTooltip(cell, lootBattlesByKey.get(key) || 0, battles),
             buildCell: (data) => {
                 const cell = createGridEntryCell();
                 const iconWrapper = createGridIconWrapper();
@@ -4554,12 +4341,15 @@ function renderAllSessions() {
     const { creatureBattlesByKey } = getFilteredDropRates();
     syncGrid(
         creatureDiv,
-        sortGridEntries(Array.from(HuntAnalyzerState.data.aggregatedCreatures.values()), compareCreatureEntries, {
+        sortGridEntries(filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedCreatures.values()), 'creature'), compareCreatureEntries, {
             getRarity: (entry) => entry.tierLevel || 0
         }),
         {
+            emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
+            groupOf: getGridSortMode() === 'default' ? getCreatureGroup : null,
             keyOf: buildCreatureAggregateKey,
-            signatureOf: (data, key) => `${prefix}|${data.count}|${creatureBattlesByKey.get(key) || 0}`,
+            signatureOf: (data, key) => `${prefix}|${data.count}|${getDropRateSignature(creatureBattlesByKey.get(key) || 0, battles)}`,
+            refreshCell: (cell, data, key) => refreshCellRateTooltip(cell, creatureBattlesByKey.get(key) || 0, battles),
             buildCell: (data) => {
                 const cell = createGridEntryCell();
                 const iconWrapper = createGridIconWrapper();
@@ -4599,7 +4389,7 @@ function processAutoplaySummary(serverResults) {
 
 function isMapListedInFilterDropdown(roomName) {
     const menu = document.getElementById('mod-map-filter-dropdown-menu');
-    return !!menu && Array.from(menu.children).some((option) => option.dataset.mapFilterOption === roomName);
+    return !!menu && Array.from(menu.querySelectorAll('[data-map-filter-option]')).some((option) => option.dataset.mapFilterOption === roomName);
 }
 
 
@@ -5188,7 +4978,7 @@ function formatMapFloorBreakdownLines(mapName, floors) {
     floorKeys.forEach((floorKey) => {
         const floorData = floors.get(floorKey);
         const floorTime = formatBattleAndIdleTime(getFloorFilteredTimeMs(mapName, floorKey), floorData.battleTime);
-        const floorHours = floorTime.ratesMs / (1000 * 60 * 60);
+        const floorHours = floorTime.ratesMs / MS_PER_HOUR;
         const floorWinRate = (floorData.wins + floorData.losses) > 0
             ? Math.round((floorData.wins / (floorData.wins + floorData.losses)) * 100)
             : 0;
@@ -5221,7 +5011,7 @@ function appendMapAnalysisSection(summary, mapGroups) {
         .forEach((mapName) => {
             const mapData = mapGroups[mapName];
             const mapTime = formatBattleAndIdleTime(getMapAnalysisTimeMs(mapName, mapData), mapData.battleTime, ':');
-            const mapTimeHours = mapTime.ratesMs / (1000 * 60 * 60);
+            const mapTimeHours = mapTime.ratesMs / MS_PER_HOUR;
             const mapStats = {
                 sessions: mapData.sessions,
                 gold: mapData.totalGold,
@@ -5378,8 +5168,12 @@ function generateSummaryLogText() {
 function createUnifiedGridContainer() {
     const gridContainer = document.createElement('div');
     gridContainer.style.display = 'grid';
-    gridContainer.style.gridTemplateColumns = 'repeat(5, 1fr)';
-    gridContainer.style.gap = '2px';
+    // Native inventory spacing: 34px slots, 4px gaps, left aligned
+    gridContainer.style.gridTemplateColumns = 'repeat(auto-fill, 34px)';
+    gridContainer.style.justifyContent = 'start';
+    // Rows only need the cell's top padding (room for the rate badge) between them
+    gridContainer.style.columnGap = '4px';
+    gridContainer.style.rowGap = '0';
     return gridContainer;
 }
 
@@ -5389,11 +5183,9 @@ function createGridEntryCell() {
     cell.style.flexDirection = 'column';
     cell.style.alignItems = 'center';
     cell.style.justifyContent = 'center';
-    cell.style.padding = '2px';
+    cell.style.padding = '0';
     // Room for the rate badge that sticks out above the icon
-    if (HuntAnalyzerState.settings.showDropRates !== false) cell.style.paddingTop = '8px';
-    cell.style.backgroundColor = getThemeColor('entryBackground');
-    cell.style.borderRadius = '4px';
+    if (HuntAnalyzerState.settings.showDropRates !== false) cell.style.paddingTop = '6px';
     return cell;
 }
 
@@ -5414,15 +5206,17 @@ function mountGridVisual(iconWrapper, visualElement, fallbackEmoji) {
     iconWrapper.style.fontSize = '24px';
 }
 
-function updateFilteredSectionTitle(titleId, labelKey, totalCount) {
+function updateFilteredSectionTitle(titleId, labelKey, totalCount, shownCount = totalCount) {
     const title = document.getElementById(titleId);
     if (!title) return;
-    const filterParts = [];
-    if (HuntAnalyzerState.ui.selectedMapFilter !== 'ALL') filterParts.push(HuntAnalyzerState.ui.selectedMapFilter);
-    if (HuntAnalyzerState.ui.selectedFloorFilter !== 'ALL') filterParts.push(getFloorFilterLabel(HuntAnalyzerState.ui.selectedFloorFilter));
-    const filterText = filterParts.length ? ` (${filterParts.join(', ')})` : '';
-    title.textContent = `${t(labelKey)}: ${formatCompactInt(totalCount)}${filterText}`;
-    title.title = formatExactInt(totalCount);
+    title.textContent = t(labelKey);
+    title.title = title.textContent;
+    const count = document.getElementById(titleId + '-count');
+    if (count) {
+        const searching = isSearchActive() && shownCount !== totalCount;
+        count.textContent = searching ? `${formatCompactInt(shownCount)}/${formatCompactInt(totalCount)}` : formatCompactInt(totalCount);
+        count.title = searching ? `${formatExactInt(shownCount)}/${formatExactInt(totalCount)}` : formatExactInt(totalCount);
+    }
 }
 
 function setCompactTotalDisplay(element, value, label) {
@@ -5529,42 +5323,56 @@ function resolveCreatureGridVisual(data) {
 }
 
 // Creates a framed drop section (used by loot and creature containers)
-function createDropSection({ containerClassName, titleId, displayId }) {
+const DROP_SECTION_MIN_HEIGHT = 110;
+
+function createDropSection({ containerClassName, titleId, displayId, icon }) {
     const container = document.createElement("div");
-    container.className = containerClassName;
+    // Native look (same classes as the Codex lists): inset frame + dark surface
+    container.className = `${containerClassName} frame-pressed-1 surface-dark`;
     container.style.display = "flex";
     container.style.flexDirection = "column";
     container.style.flex = "1 1 0";
-    container.style.minHeight = "0";
-    applyFramedSectionStyles(container, { noTopMargin: true });
-    container.style.overflowY = "auto";
+    container.style.minHeight = DROP_SECTION_MIN_HEIGHT + "px";
+    container.style.overflow = "hidden";
 
+    // Codex category header: icon, name, count on the right
     const titleContainer = document.createElement("div");
-    titleContainer.style.display = "flex";
-    titleContainer.style.alignItems = "center";
-    titleContainer.style.justifyContent = "center";
-    titleContainer.style.marginBottom = "3px";
+    titleContainer.className = "pixel-font-16 grid gap-1.5 pt-1";
+    titleContainer.style.paddingInline = "8px";
+    titleContainer.style.marginBottom = "1px";
 
-    const title = document.createElement("h3");
+    const titleRow = document.createElement("div");
+    titleRow.className = "flex items-center gap-1.5";
+    const iconImg = document.createElement("img");
+    iconImg.alt = "";
+    iconImg.src = icon.src;
+    iconImg.draggable = false;
+    iconImg.className = "pixelated shrink-0";
+    const title = document.createElement("span");
     title.id = titleId;
-    title.style.margin = "0px";
-    applyAccentTitleStyle(title);
-    titleContainer.appendChild(title);
+    title.className = "truncate text-whiteBrightest";
+    const count = document.createElement("span");
+    count.id = titleId + "-count";
+    count.className = "pixel-font-16 ml-auto shrink-0 text-whiteDark";
+    titleRow.append(iconImg, title, count);
+
+    titleContainer.append(titleRow);
 
     const displayDiv = document.createElement("div");
     displayDiv.id = displayId;
     displayDiv.style.width = "100%";
-    displayDiv.style.padding = "2px";
-    applyThemeFramedDisplaySurface(displayDiv);
-    displayDiv.style.fontSize = "11px";
-    displayDiv.style.overflowY = "scroll";
-    displayDiv.style.flexGrow = "1";
+    displayDiv.style.padding = "2px 4px 4px";
+    displayDiv.style.boxSizing = "border-box";
     displayDiv.style.display = "flex";
     displayDiv.style.flexDirection = "column";
     displayDiv.style.gap = "2px";
 
+    const scrollArea = createNativeScrollArea(displayDiv);
+    scrollArea.style.flex = "1 1 auto";
+    scrollArea.style.minHeight = "0";
+
     container.appendChild(titleContainer);
-    container.appendChild(displayDiv);
+    container.appendChild(scrollArea);
 
     return { container, titleContainer, title, displayDiv };
 }
@@ -5577,10 +5385,10 @@ function createDropSection({ containerClassName, titleId, displayId }) {
 function updateMinimizeButtonState(minimizeBtn, isMinimized) {
     if (!minimizeBtn) return;
     if (isMinimized) {
-        minimizeBtn.textContent = '+';
+        setHuntIcon(minimizeBtn, 'plus');
         minimizeBtn.title = t('mods.huntAnalyzer.restoreAnalyzer');
     } else {
-        minimizeBtn.textContent = '–';
+        setHuntIcon(minimizeBtn, 'minus');
         minimizeBtn.title = t('mods.huntAnalyzer.minimizeAnalyzer');
     }
 }
@@ -5595,10 +5403,10 @@ function updateStyleButtonState(styleButton, mode) {
 
     styleButton.style.display = 'flex';
     if (mode === LAYOUT_MODES.VERTICAL) {
-        styleButton.textContent = t('mods.huntAnalyzer.horizontal');
+        setHuntIcon(styleButton, 'columns');
         styleButton.title = t('mods.huntAnalyzer.switchToHorizontalLayout');
     } else if (mode === LAYOUT_MODES.HORIZONTAL) {
-        styleButton.textContent = t('mods.huntAnalyzer.vertical');
+        setHuntIcon(styleButton, 'rows');
         styleButton.title = t('mods.huntAnalyzer.switchToVerticalLayout');
     }
 }
@@ -5623,8 +5431,29 @@ function applyLayoutDimensions(panel, mode) {
     applyLayoutConstraints(panel, mode);
 }
 
+// Keeps the current size of a non-minimized mode.
+function rememberPanelSize(panel, mode) {
+    if (!panel || !mode || mode === LAYOUT_MODES.MINIMIZED) return;
+    const width = parseInt(panel.style.width, 10);
+    const height = parseInt(panel.style.height, 10);
+    if (Number.isFinite(width) && Number.isFinite(height)) {
+        panelState._sizes[mode] = { width, height };
+    }
+}
+
+// Default size of a mode, or the size it had when it was left.
+function applyModeSize(panel, mode) {
+    applyLayoutDimensions(panel, mode);
+    const layout = LAYOUT_DIMENSIONS[mode];
+    const size = mode !== LAYOUT_MODES.MINIMIZED && panelState._sizes[mode];
+    if (!size) return;
+    panel.style.width = clamp(size.width, layout.minWidth, layout.maxWidth) + 'px';
+    panel.style.height = clamp(size.height, layout.minHeight, layout.maxHeight) + 'px';
+}
+
 // Handles the style button click for layout switching
 function handleStyleButtonClick(panel, styleButton, minimizeBtn) {
+    rememberPanelSize(panel, panelState.mode);
     // Only toggle between vertical and horizontal
     if (panelState.mode === LAYOUT_MODES.MINIMIZED) {
         // If minimized, restore to last non-minimized mode, then toggle
@@ -5639,7 +5468,7 @@ function handleStyleButtonClick(panel, styleButton, minimizeBtn) {
     // Always update _lastMode for minimize restore
     panelState._lastMode = panelState.mode;
     // Apply layout dimensions for the new mode
-    applyLayoutDimensions(panel, panelState.mode);
+    applyModeSize(panel, panelState.mode);
     updatePanelLayout(panel);
     updatePanelPosition();
     // Update button states
@@ -5652,6 +5481,7 @@ function handleStyleButtonClick(panel, styleButton, minimizeBtn) {
 // Handles the minimize button click
 function handleMinimizeButtonClick(panel, styleButton, minimizeBtn) {
     const wasMinimized = panelState.mode === LAYOUT_MODES.MINIMIZED;
+    rememberPanelSize(panel, panelState.mode);
     
     if (!wasMinimized) {
         // Minimize: store current mode and switch to minimized
@@ -5663,7 +5493,7 @@ function handleMinimizeButtonClick(panel, styleButton, minimizeBtn) {
     }
     
     // Apply layout dimensions for the new mode
-    applyLayoutDimensions(panel, panelState.mode);
+    applyModeSize(panel, panelState.mode);
     updatePanelLayout(panel);
     updatePanelPosition();
     
@@ -5733,6 +5563,16 @@ function toggleHuntAnalyzerPanel() {
 // =======================
 
 // Creates a display element with icon and amount
+function createLiveIcon(src, label) {
+    const icon = document.createElement('img');
+    // Natural image size, like the game's own icons
+    icon.className = 'pixelated shrink-0';
+    icon.src = src;
+    icon.alt = label;
+    icon.title = label;
+    return icon;
+}
+
 function createResourceDisplay(iconSrc, label, amountId, colorKey = 'text', rowHeight) {
     const displayDiv = document.createElement('div');
     displayDiv.style.display = 'flex';
@@ -5740,94 +5580,119 @@ function createResourceDisplay(iconSrc, label, amountId, colorKey = 'text', rowH
     displayDiv.style.gap = '4px';
     if (rowHeight) displayDiv.style.height = rowHeight;
 
-    const icon = document.createElement('img');
-    icon.style.width = '12px';
-    icon.style.height = '12px';
-    icon.style.imageRendering = 'pixelated';
-    icon.src = iconSrc;
-    icon.alt = label;
-    icon.title = label;
-
     const amountSpan = document.createElement('span');
     amountSpan.id = amountId;
-    amountSpan.style.color = getThemeColor(colorKey);
-    amountSpan.style.fontSize = '12px';
-    amountSpan.style.fontWeight = 'bold';
+    amountSpan.style.color = getHuntColor(colorKey);
     amountSpan.textContent = '0';
 
     displayDiv.appendChild(amountSpan);
-    displayDiv.appendChild(icon);
+    if (iconSrc) displayDiv.appendChild(createLiveIcon(iconSrc, label));
 
     return { displayDiv, amountSpan };
 }
 
-function appendPanelResourceTotals(parent, rowHeight) {
+// Builds the total displays. Specs listed in rowIconIds get no icon of their own; their placement is
+// left to the caller through the returned wrappers.
+function createPanelResourceTotals(rowHeight, rowIconIds) {
     const spansById = {};
+    const wrappersById = {};
     HUNT_ANALYZER_PANEL_RESOURCE_TOTALS.forEach((spec) => {
         const { displayDiv, amountSpan } = createResourceDisplay(
-            spec.iconSrc, t(spec.labelKey), spec.amountId, spec.colorKey, rowHeight
+            rowIconIds.has(spec.amountId) ? null : spec.iconSrc,
+            t(spec.labelKey), spec.amountId, spec.colorKey, rowHeight
         );
-        parent.appendChild(displayDiv);
         spansById[spec.amountId] = amountSpan;
+        wrappersById[spec.amountId] = displayDiv;
     });
-    return spansById;
+    return { spansById, wrappersById };
 }
 
-function applyDropRateRowMetrics(element, rowHeight) {
-    element.style.height = rowHeight;
-    element.style.lineHeight = rowHeight;
-}
-
-function applyEllipsisOverflowStyles(element) {
-    element.style.display = 'block';
-    element.style.maxWidth = '100%';
-    element.style.whiteSpace = 'nowrap';
-    element.style.overflow = 'hidden';
-    element.style.textOverflow = 'ellipsis';
-}
 
 // Creates a rate display element
 function createRateDisplay(rateId, labelKey, options = {}) {
-    const { initialValue = 0, initialText, rowHeight, ellipsis } = options;
+    const { initialValue = 0, initialText, ellipsis } = options;
     const rateElement = document.createElement("span");
     rateElement.id = rateId;
-    rateElement.textContent = initialText ?? `${t(labelKey)}: ${initialValue}`;
-    rateElement.className = "ha-stats-text";
-    if (rowHeight) applyDropRateRowMetrics(rateElement, rowHeight);
-    if (ellipsis) applyEllipsisOverflowStyles(rateElement);
+    rateElement.textContent = initialText ?? `${initialValue}/h`;
+    rateElement.className = ellipsis ? "ha-stats-text ha-stats-wide" : "ha-stats-text";
     return rateElement;
 }
 
-function createThemeInfoSpan(id, textContent, options = {}) {
+function createInfoSpan(id, textContent, options = {}) {
     const span = document.createElement('span');
     span.id = id;
     if (textContent != null) span.textContent = textContent;
-    span.style.fontSize = options.fontSize ?? '10px';
-    span.style.color = getThemeColor('textInfo');
+    if (options.fontSize) span.style.fontSize = options.fontSize;
+    span.style.color = getHuntColor('textInfo');
     if (options.display) span.style.display = options.display;
     if (options.whiteSpace) span.style.whiteSpace = options.whiteSpace;
-    if (options.lineHeight) span.style.lineHeight = options.lineHeight;
-    if (options.verticalAlign) span.style.verticalAlign = options.verticalAlign;
     return span;
 }
 
-// Creates a flex row container
-function createFlexRow(gap = '4px', justifyContent = 'space-between', alignItems = 'center') {
-    const row = document.createElement("div");
-    row.style.display = "flex";
-    row.style.gap = gap;
-    row.style.justifyContent = justifyContent;
-    row.style.alignItems = alignItems;
-    return row;
+// The game's own divider line (as in the Codex section headers)
+// Search box under the map filters; the lists refilter a moment after typing stops.
+let searchDebounceId = null;
+function applySearchQuery(value) {
+    HuntAnalyzerState.ui.searchQuery = value.trim();
+    if (searchDebounceId) {
+        clearTimeout(searchDebounceId);
+        pendingTimeoutIds.delete(searchDebounceId);
+    }
+    searchDebounceId = scheduleTrackedTimeout(() => {
+        searchDebounceId = null;
+        renderAllSessions();
+    }, 120);
 }
 
-// Creates a flex column container
-function createFlexColumn(gap = '2px') {
-    const column = document.createElement("div");
-    column.style.display = "flex";
-    column.style.flexDirection = "column";
-    column.style.gap = gap;
-    return column;
+// Same markup as the game's own search fields: 18px bar, gray input, small clear button
+function createSearchInput() {
+    const bar = document.createElement('div');
+    bar.className = 'ha-search-bar flex h-[18px] focus-within:ring-2 focus-within:ring-messageOut';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = 'mod-search-input';
+    input.className = 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular placeholder:text-whiteDark/60 w-full rounded-none';
+    input.placeholder = t('mods.huntAnalyzer.searchPlaceholder');
+    input.title = t('mods.huntAnalyzer.searchHelp');
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.value = HuntAnalyzerState.ui.searchQuery;
+
+    const clearButton = document.createElement('button');
+    clearButton.type = 'button';
+    clearButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 -mb-px h-[19px]';
+    setHuntIcon(clearButton, 'x');
+    clearButton.disabled = !input.value;
+
+    const setQuery = (value) => {
+        input.value = value;
+        clearButton.disabled = !value;
+        applySearchQuery(value);
+    };
+    input.addEventListener('input', () => setQuery(input.value));
+    clearButton.addEventListener('click', () => {
+        setQuery('');
+        input.focus();
+    });
+    // Typing must not trigger the game's hotkeys
+    ['keydown', 'keyup', 'keypress'].forEach((type) => {
+        input.addEventListener(type, (event) => {
+            event.stopPropagation();
+            if (type === 'keydown' && event.key === 'Escape' && input.value) setQuery('');
+        });
+    });
+
+    bar.append(input, clearButton);
+    return bar;
+}
+
+function createNativeSeparator() {
+    const sep = document.createElement('div');
+    sep.setAttribute('role', 'none');
+    sep.className = 'separator';
+    sep.style.margin = '2px 0';
+    return sep;
 }
 
 // Resets all Hunt Analyzer state data
@@ -5879,6 +5744,10 @@ function resetHuntAnalyzerState() {
     const playtimeElement = document.getElementById('mod-playtime-display');
     if (playtimeElement) {
         playtimeElement.textContent = formatPlaytimeLabel("00:00:00");
+    }
+    const idleElement = document.getElementById('mod-idle-display');
+    if (idleElement) {
+        idleElement.textContent = formatIdleLabel("00:00:00");
     }
 }
 
@@ -5945,9 +5814,40 @@ function scheduleInitialRoomDisplaySync(maxAttempts = 12, intervalMs = 250) {
 function createStyledButton(text) {
     const button = document.createElement("button");
     button.textContent = text;
-    button.className = "ha-styled-button";
+    button.className = "ha-styled-button focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14";
 
     return button;
+}
+
+// The game's own small line icons (lucide paths), 11px like its buttons
+const HUNT_ICON_PATHS = {
+    x: ['M18 6 6 18', 'm6 6 12 12'],
+    minus: ['M5 12h14'],
+    plus: ['M5 12h14', 'M12 5v14'],
+    'arrow-right': ['M5 12h14', 'm12 5 7 7-7 7'],
+    'chevron-down': ['m6 9 6 6 6-6'],
+    'chevron-up': ['m18 15-6-6-6 6'],
+    columns: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M12 3v18'],
+    rows: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M3 12h18']
+};
+function setHuntIcon(element, name) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '11');
+    svg.setAttribute('height', '11');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of HUNT_ICON_PATHS[name]) {
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', d);
+        svg.appendChild(path);
+    }
+    element.replaceChildren(svg);
 }
 
 // Helper function to create a consistently styled icon button for header.
@@ -5956,7 +5856,7 @@ function createStyledButton(text) {
 function createStyledIconButton(iconText) {
     const button = document.createElement("button");
     button.textContent = iconText;
-    button.className = "ha-icon-button";
+    button.className = "ha-icon-button focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14";
 
     return button;
 }
@@ -5968,7 +5868,7 @@ function createPanelContainer() {
     panel.className = "ha-panel-shell";
 
     const frame = document.createElement("div");
-    frame.className = "ha-panel-container";
+    frame.className = "ha-panel-container frame-1 surface-regular pixel-font-14 text-whiteRegular";
     panel.appendChild(frame);
     panel._frame = frame;
     
@@ -5999,6 +5899,7 @@ function createPanelContainer() {
         if (globalThis.state?.utils) {
             renderAllSessions();
         }
+        fitVerticalMinHeight(panel);
     }, 1000);
 
     return panel;
@@ -6007,7 +5908,7 @@ function createPanelContainer() {
 // Creates the top header section with title and controls.
 function createHeaderSection() {
     const topHeaderContainer = document.createElement("div");
-    topHeaderContainer.className = "ha-header-container";
+    topHeaderContainer.className = "ha-header-container frame-pressed-1 surface-dark";
 
     // Title and Controls Row
     const titleAndControlsRow = document.createElement("div");
@@ -6016,7 +5917,7 @@ function createHeaderSection() {
     // Room ID Display
     const roomIdDisplay = document.createElement("h3");
     roomIdDisplay.id = "mod-room-id-display";
-    roomIdDisplay.className = "ha-room-title";
+    roomIdDisplay.className = "ha-room-title pixel-font-16 text-whiteBrightest";
     roomIdDisplay.textContent = t('mods.huntAnalyzer.currentRoom');
 
     // Header Controls
@@ -6024,21 +5925,24 @@ function createHeaderSection() {
     headerControls.className = "ha-header-controls";
 
     // Style Button (Vertical/Horizontal)
-    const styleButton = createStyledIconButton(t('mods.huntAnalyzer.horizontal')); // Default to horizontal icon
+    const styleButton = createStyledIconButton(''); // Icon set by updateStyleButtonState
+    setHuntIcon(styleButton, 'columns');
     styleButton.id = "mod-style-button";
     styleButton.title = t('mods.huntAnalyzer.switchToHorizontalLayout');
     styleButton.setAttribute('aria-label', t('mods.huntAnalyzer.switchLayoutStyle'));
     styleButton.tabIndex = 0;
 
     // Minimize Button
-    const minimizeBtn = createStyledIconButton('–');
+    const minimizeBtn = createStyledIconButton('');
+    setHuntIcon(minimizeBtn, 'minus');
     minimizeBtn.id = "mod-minimize-button";
     minimizeBtn.title = t('mods.huntAnalyzer.minimizeAnalyzer');
     minimizeBtn.setAttribute('aria-label', t('mods.huntAnalyzer.minimizeAnalyzer'));
     minimizeBtn.tabIndex = 0;
 
     // Close Button
-    const closeBtn = createStyledIconButton("✕");
+    const closeBtn = createStyledIconButton('');
+    setHuntIcon(closeBtn, 'x');
     closeBtn.title = t('mods.huntAnalyzer.closeAnalyzer');
 
     // Add buttons in order: style, minimize, close
@@ -6111,116 +6015,106 @@ function createAutoplayAnalyzerPanel() {
 
     // 2. Live Display Section
     const liveDisplaySection = document.createElement("div");
-    liveDisplaySection.className = "live-display-section";
+    liveDisplaySection.className = "live-display-section frame-pressed-1 surface-dark";
     liveDisplaySection.style.display = "flex";
     liveDisplaySection.style.flexDirection = "column";
-    applyFramedSectionStyles(liveDisplaySection, { noTopMargin: true });
     liveDisplaySection.style.flex = "0 0 auto"; // FIXED SIZE
     liveDisplaySection.style.width = "auto";
 
-    // Session Stats
-    const sessionStatsDiv = createFlexColumn('2px');
-    sessionStatsDiv.style.marginBottom = "4px";
+    // Session stats: same 14px grid as the rates below. Battles | Playtime, Total Stamina | W/L
+    const sessionStatsGrid = document.createElement('div');
+    sessionStatsGrid.className = 'ha-rates-grid';
 
-    const firstRow = createFlexRow('4px', 'space-between', 'center');
+    const sessionCountSpan = createInfoSpan('mod-session-count', `${t('mods.huntAnalyzer.sessions')}: 0 (0/h)`);
+    const playtimeElement = createInfoSpan('mod-playtime-display', formatPlaytimeLabel("00:00:00"));
+    const idleElement = createInfoSpan('mod-idle-display', formatIdleLabel("00:00:00"));
+    const winLossElement = createInfoSpan('mod-win-loss-display', formatWinLossLabel(0, 0, 0));
 
-    const autoplayCounter = document.createElement("div");
-    autoplayCounter.id = "mod-autoplay-counter";
-    autoplayCounter.style.display = "flex";
-    autoplayCounter.style.alignItems = "center";
-    autoplayCounter.style.gap = "4px";
-    autoplayCounter.style.fontSize = "12px";
-    autoplayCounter.style.color = getThemeColor('textInfo');
-    
-    const sessionCountSpan = document.createElement("span");
-    sessionCountSpan.textContent = `${t('mods.huntAnalyzer.sessions')}: 0 (0/h)`;
-    sessionCountSpan.id = "mod-session-count";
-    
-    autoplayCounter.appendChild(sessionCountSpan);
-
-    const playtimeElement = createThemeInfoSpan('mod-playtime-display', formatPlaytimeLabel("00:00:00"));
-    
-    firstRow.appendChild(autoplayCounter);
-    firstRow.appendChild(playtimeElement);
-    
-    const secondRow = createFlexRow('4px', 'space-between', 'center');
-
-    const staminaDisplaySpan = createThemeInfoSpan('mod-stamina-display', null, {
-        display: 'none',
-        whiteSpace: 'nowrap',
-        lineHeight: '12px',
-        verticalAlign: 'middle'
+    [[sessionCountSpan, 1, false], [winLossElement, 1, true], [playtimeElement, 2, false], [idleElement, 2, true]].forEach(([el, row, atEnd]) => {
+        el.classList.add(atEnd ? 'ha-total-cell' : 'ha-info-cell');
+        el.style.gridRow = String(row);
+        sessionStatsGrid.appendChild(el);
     });
+    liveDisplaySection.appendChild(sessionStatsGrid);
+    liveDisplaySection.appendChild(createNativeSeparator());
 
-    const winLossElement = createThemeInfoSpan('mod-win-loss-display', formatWinLossLabel(0, 0, 0));
-    
-    secondRow.appendChild(staminaDisplaySpan);
-    secondRow.appendChild(winLossElement);
-    
-    sessionStatsDiv.appendChild(firstRow);
-    sessionStatsDiv.appendChild(secondRow);
-    liveDisplaySection.appendChild(sessionStatsDiv);
-
-    // Drop Rate Live Feed
-    const dropRateLiveFeedDiv = document.createElement("div");
-    dropRateLiveFeedDiv.className = "ha-border-separator";
-    dropRateLiveFeedDiv.style.display = "flex";
-    dropRateLiveFeedDiv.style.justifyContent = "space-between";
-
-    const leftRatesSection = createFlexColumn('2px');
-    leftRatesSection.style.flex = '1';
-    leftRatesSection.style.minWidth = '0';
-    leftRatesSection.style.overflow = 'hidden';
+    // Drop rate rows
     const dropRateRowHeight = '14px';
+    const ratesGrid = document.createElement('div');
+    ratesGrid.className = 'ha-rates-grid';
+    const placeRow = (el, row) => {
+        el.style.gridRow = String(row);
+        return el;
+    };
 
-    const goldRateElement = createRateDisplay('mod-gold-rate', 'mods.huntAnalyzer.goldPerHour', { rowHeight: dropRateRowHeight });
-    leftRatesSection.appendChild(goldRateElement);
+    const goldRateElement = createRateDisplay('mod-gold-rate', 'mods.huntAnalyzer.goldPerHour', {});
+    const creatureRateElement = createRateDisplay('mod-creature-rate', 'mods.huntAnalyzer.creaturesPerHour', {});
+    const equipmentRateElement = createRateDisplay('mod-equipment-rate', 'mods.huntAnalyzer.equipmentPerHour', {});
+    const runeRateElement = createRateDisplay('mod-rune-rate', 'mods.huntAnalyzer.runesPerHour', {});
 
-    const creatureRateElement = createRateDisplay('mod-creature-rate', 'mods.huntAnalyzer.creaturesPerHour', { rowHeight: dropRateRowHeight });
-    leftRatesSection.appendChild(creatureRateElement);
-
-    const equipmentRateElement = createRateDisplay('mod-equipment-rate', 'mods.huntAnalyzer.equipmentPerHour', { rowHeight: dropRateRowHeight });
-    leftRatesSection.appendChild(equipmentRateElement);
-
-    const runeRateElement = createRateDisplay('mod-rune-rate', 'mods.huntAnalyzer.runesPerHour', { rowHeight: dropRateRowHeight });
-    leftRatesSection.appendChild(runeRateElement);
-
-    const expRateElement = createRateDisplay('mod-exp-rate', null, {
-        rowHeight: dropRateRowHeight,
-        ellipsis: true,
-        initialText: `${t('mods.huntAnalyzer.exp')}: ${formatExpValue(0)} | ${formatExpValue(0)}/h | ${formatExpValue(0)}/${t('mods.huntAnalyzer.expSessionAbbr')}`
-    });
-    leftRatesSection.appendChild(expRateElement);
-
-    const totalStaminaSpentElement = createRateDisplay('mod-total-stamina-spent', null, {
-        rowHeight: dropRateRowHeight,
-        ellipsis: true,
-        initialText: ''
-    });
-    setStaminaRateLineElement(totalStaminaSpentElement, 0, 0, 0);
-    leftRatesSection.appendChild(totalStaminaSpentElement);
-
-    const rightTotalsSection = createFlexColumn('2px');
-    rightTotalsSection.style.alignItems = 'flex-end';
-    rightTotalsSection.style.flexShrink = '0';
-
-    const resourceTotalSpans = appendPanelResourceTotals(rightTotalsSection, dropRateRowHeight);
+    const { spansById: resourceTotalSpans, wrappersById: resourceTotalWrappers } = createPanelResourceTotals(
+        dropRateRowHeight,
+        new Set()
+    );
     const goldAmountSpan = resourceTotalSpans['mod-total-gold-display'];
     const dustAmountSpan = resourceTotalSpans['mod-total-dust-display'];
     const shinyAmountSpan = resourceTotalSpans['mod-total-shiny-display'];
     const sealedAmountSpan = resourceTotalSpans['mod-total-sealed-display'];
     const runesAmountSpan = resourceTotalSpans['mod-total-runes-display'];
 
-    dropRateLiveFeedDiv.appendChild(leftRatesSection);
-    dropRateLiveFeedDiv.appendChild(rightTotalsSection);
-    liveDisplaySection.appendChild(dropRateLiveFeedDiv);
+    // Left: icon + rate per hour
+    const runesSpec = HUNT_ANALYZER_PANEL_RESOURCE_TOTALS.find((spec) => spec.totalKey === 'runes');
+    const rateRows = [
+        { icon: '/assets/icons/goldpile.png', labelKey: 'mods.huntAnalyzer.goldPerHour', rate: goldRateElement, rateId: 'mod-gold-rate' },
+        { icon: runesSpec.iconSrc, labelKey: 'mods.huntAnalyzer.runesPerHour', rate: runeRateElement, rateId: 'mod-rune-rate' },
+        { icon: '/assets/icons/equips.png', labelKey: 'mods.huntAnalyzer.equipmentPerHour', rate: equipmentRateElement, rateId: 'mod-equipment-rate' },
+        { icon: '/assets/icons/creature.png', labelKey: 'mods.huntAnalyzer.creaturesPerHour', rate: creatureRateElement, rateId: 'mod-creature-rate' }
+    ];
+    const rowIcons = [];
+    rateRows.forEach(({ icon, labelKey, rate, rateId }, index) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'ha-rate-row';
+        rowEl.appendChild(createLiveIcon(icon, t(labelKey)));
+        rowEl.appendChild(rate);
+        ratesGrid.appendChild(placeRow(rowEl, index + 1));
+        rowIcons.push({ icon: rowEl, rateId, totalId: null });
+    });
+    domCache.set('ha-row-icons', rowIcons);
+
+    const expRateElement = createRateDisplay('mod-exp-rate', null, {
+        ellipsis: true,
+        initialText: `${t('mods.huntAnalyzer.exp')}: ${formatExpValue(0)} | ${formatExpValue(0)}/h | ${formatExpValue(0)}/${t('mods.huntAnalyzer.expSessionAbbr')}`
+    });
+    expRateElement.classList.add('ha-stats-full');
+    ratesGrid.appendChild(placeRow(expRateElement, rateRows.length + 2));
+
+    // Right: totals, amount then icon. Gold and Runes share a row with their rate, Equipment sits beside Dust and Creatures beside Shiny.
+    ['mod-total-gold-display', 'mod-total-runes-display', 'mod-total-dust-display', 'mod-total-shiny-display', 'mod-total-sealed-display'].forEach((id, index) => {
+        const cell = resourceTotalWrappers[id];
+        cell.classList.add('ha-total-cell');
+        ratesGrid.appendChild(placeRow(cell, index + 1));
+    });
+
+    const totalStaminaSpentElement = createRateDisplay('mod-total-stamina-spent', null, {
+        ellipsis: true,
+        initialText: ''
+    });
+    setStaminaRateLineElement(totalStaminaSpentElement, 0, 0, 0);
+
+    const staminaRow = document.createElement('div');
+    staminaRow.className = 'ha-rate-row';
+    staminaRow.style.gridRow = String(rateRows.length + 1);
+    staminaRow.appendChild(createLiveIcon('/assets/icons/mini-stamina.png', t('mods.huntAnalyzer.totalStamina')));
+    staminaRow.appendChild(totalStaminaSpentElement);
+    ratesGrid.appendChild(staminaRow);
+    rowIcons.push({ icon: staminaRow, rateId: 'mod-total-stamina-spent', totalId: null });
+    liveDisplaySection.appendChild(ratesGrid);
 
     // 3. Map Filter Section
     const mapFilterContainer = document.createElement("div");
-    mapFilterContainer.className = "map-filter-container";
+    mapFilterContainer.className = "map-filter-container frame-pressed-1 surface-dark";
     mapFilterContainer.style.display = "flex";
     mapFilterContainer.style.flex = "0 0 auto";
-    applyFramedSectionStyles(mapFilterContainer, { noTopMargin: true });
     mapFilterContainer.style.alignItems = "center";
     mapFilterContainer.style.justifyContent = "center";
 
@@ -6230,6 +6124,12 @@ function createAutoplayAnalyzerPanel() {
 
     mapFilterContainer.appendChild(mapFilterRow);
 
+    // Search section: its own frame under the map filters
+    const searchContainer = document.createElement("div");
+    searchContainer.className = "search-container frame-pressed-1 surface-dark";
+    searchContainer.style.flex = "0 0 auto";
+    searchContainer.appendChild(createSearchInput());
+
     // 4. Loot + Creature Drops Sections (shared layout/styling)
     const {
         container: lootContainer,
@@ -6237,6 +6137,7 @@ function createAutoplayAnalyzerPanel() {
     } = createDropSection({
         containerClassName: "loot-container",
         titleId: "mod-loot-title",
+        icon: { src: '/assets/icons/bag.png' },
         displayId: "mod-loot-display"
     });
 
@@ -6246,20 +6147,16 @@ function createAutoplayAnalyzerPanel() {
     } = createDropSection({
         containerClassName: "creature-drop-container",
         titleId: "mod-creature-drops-title",
+        icon: { src: '/assets/icons/creature.png' },
         displayId: "mod-creature-drop-display"
     });
 
     // 5. Bottom Controls
     const buttonContainer = document.createElement("div");
-    buttonContainer.className = "button-container";
+    buttonContainer.className = "button-container frame-pressed-1 surface-dark";
     buttonContainer.style.display = "flex";
     buttonContainer.style.justifyContent = "center";
     buttonContainer.style.gap = "8px";
-    buttonContainer.style.padding = UI_LAYOUT.SECTION_PADDING;
-    buttonContainer.style.margin = UI_LAYOUT.SECTION_MARGIN_NO_TOP;
-    buttonContainer.style.marginTop = "0";
-    buttonContainer.style.borderTop = "none";
-    applyFramedSectionStyles(buttonContainer, { noTopMargin: true });
     buttonContainer.style.flex = "0 0 auto"; // FIXED SIZE
     buttonContainer.style.flexDirection = 'row';
 
@@ -6290,9 +6187,9 @@ function createAutoplayAnalyzerPanel() {
     leftColumn.className = "analyzer-left-column";
     leftColumn.style.display = "flex";
     leftColumn.style.flexDirection = "column";
-    leftColumn.style.width = "240px";
-    leftColumn.style.minWidth = "200px";
-    leftColumn.style.maxWidth = "300px";
+    leftColumn.style.width = "300px";
+    leftColumn.style.minWidth = "260px";
+    leftColumn.style.maxWidth = "340px";
     leftColumn.style.flex = "0 0 auto";
     leftColumn.appendChild(topHeaderContainer);
     leftColumn.appendChild(liveDisplaySection);
@@ -6303,17 +6200,17 @@ function createAutoplayAnalyzerPanel() {
     const frame = getPanelFrame(panel);
     frame.appendChild(leftColumn);
     frame.appendChild(mapFilterContainer);
+    frame.appendChild(searchContainer);
     frame.appendChild(lootContainer);
     frame.appendChild(creatureDropContainer);
 
     // Cache DOM elements
     domCache.set("mod-loot-display", lootDisplayDiv);
     domCache.set("mod-creature-drop-display", creatureDropDisplayDiv);
-    domCache.set("mod-autoplay-counter", autoplayCounter);
     domCache.set("mod-session-count", sessionCountSpan);
-    domCache.set("mod-stamina-display", staminaDisplaySpan);
     domCache.set("mod-win-loss-display", winLossElement);
     domCache.set("mod-playtime-display", playtimeElement);
+    domCache.set("mod-idle-display", idleElement);
     domCache.set("mod-gold-rate", goldRateElement);
     domCache.set("mod-creature-rate", creatureRateElement);
     domCache.set("mod-equipment-rate", equipmentRateElement);
@@ -6333,6 +6230,7 @@ function createAutoplayAnalyzerPanel() {
     panel._liveDisplaySection = liveDisplaySection;
     panel._buttonContainer = buttonContainer;
     panel._mapFilterContainer = mapFilterContainer;
+    panel._searchContainer = searchContainer;
     panel._lootContainer = lootContainer;
     panel._creatureDropContainer = creatureDropContainer;
 
@@ -6435,7 +6333,6 @@ function getSmoothedRate(actualRate, elapsedTimeMs) {
 const VISIBILITY_ELEMENT_MAP = {
     sessions:      'mod-session-count',
     playtime:      'mod-playtime-display',
-    stamina:       'mod-stamina-display',
     winLoss:       'mod-win-loss-display',
     goldRate:      'mod-gold-rate',
     creatureRate:  'mod-creature-rate',
@@ -6472,6 +6369,13 @@ function applyVisibilitySettings() {
             el.style.display = show ? '' : 'none';
         }
     }
+    const idleEl = domCache.get('mod-idle-display');
+    if (idleEl && vis.playtime === false) idleEl.style.display = 'none';
+    // A row icon shows while the rate or the total of its row does
+    const shown = (id) => !!id && vis[Object.keys(VISIBILITY_ELEMENT_MAP).find((key) => VISIBILITY_ELEMENT_MAP[key] === id)] !== false;
+    (domCache.get('ha-row-icons') || []).forEach(({ icon, rateId, totalId }) => {
+        icon.style.display = shown(rateId) || shown(totalId) ? '' : 'none';
+    });
 }
 
 const HUNT_ANALYZER_RATE_DISPLAY_SPECS = [
@@ -6487,7 +6391,7 @@ function resolvePanelElement(id, elementById) {
 
 function setCompactRateDisplay(element, labelKey, ratePerHour, tooltipOverride = null) {
     if (!element) return;
-    element.textContent = `${t(labelKey)}: ${formatCompactInt(ratePerHour)}`;
+    element.textContent = `${formatCompactInt(ratePerHour)}/h`;
     setTitleIfIdle(element, tooltipOverride || `${t(labelKey)}: ${formatExactInt(ratePerHour)}`);
 }
 
@@ -6506,28 +6410,22 @@ function updateWinLossDisplay(element) {
     element.textContent = formatWinLossLabel(HuntAnalyzerState.totals.wins, HuntAnalyzerState.totals.losses, winRate);
 }
 
-function updateStaminaSummaryDisplay(element) {
-    if (!element) return;
-    element.textContent = formatTotalStaminaLabel(HuntAnalyzerState.totals.staminaSpent);
-    if (HuntAnalyzerState.settings.visibility?.stamina !== false) {
-        element.style.display = 'inline';
-    }
-    setTitleIfIdle(element, `${t('mods.huntAnalyzer.totalStamina')}: ${formatExactInt(HuntAnalyzerState.totals.staminaSpent)}`);
-}
-
 // Playtime = battle time + idle time; the tooltip splits it. filteredTimeHours is the rates time
 // (battle time), or the playtime clock when no battle has a duration yet (then no split is shown).
-function updatePlaytimeDisplay(element, filteredTimeHours = getFilteredTimeHours()) {
+function updatePlaytimeDisplay(element, filteredTimeHours = getFilteredTimeHours(), idleElement = domCache.get('mod-idle-display')) {
     if (!element) return;
     const idleMs = getFilteredIdleMs();
-    if (idleMs == null) {
-        element.textContent = formatPlaytimeLabel(formatPlaytime(filteredTimeHours));
-        setTitleIfIdle(element, '');
-        return;
-    }
     const battleMs = filteredTimeHours * 60 * 60 * 1000;
-    element.textContent = formatPlaytimeLabel(formatTime(battleMs + idleMs));
-    setTitleIfIdle(element, `${t('mods.huntAnalyzer.battleTime')}: ${formatTime(battleMs)} | ${t('mods.huntAnalyzer.idle')}: ${formatTime(idleMs)}`);
+    element.textContent = formatPlaytimeLabel(formatTime(battleMs));
+    // No idle time known (older data): the battle time stands alone
+    if (idleElement) {
+        const showIdle = idleMs != null && HuntAnalyzerState.settings.visibility?.playtime !== false;
+        idleElement.style.display = showIdle ? '' : 'none';
+        if (idleMs != null) idleElement.textContent = formatIdleLabel(formatTime(idleMs));
+    }
+    const tooltip = idleMs == null ? '' : `${t('mods.huntAnalyzer.playtime')}: ${formatTime(battleMs + idleMs)}`;
+    setTitleIfIdle(element, tooltip);
+    if (idleElement) setTitleIfIdle(idleElement, tooltip);
 }
 
 function calculateStaminaRateMetrics(filteredTimeHours = getFilteredTimeHours()) {
@@ -6591,20 +6489,33 @@ function refreshPanelSectionTitles() {
     HuntAnalyzerState.data.aggregatedLoot.forEach((data) => {
         totalLootItems += data.count;
     });
-    updateFilteredSectionTitle('mod-loot-title', 'mods.huntAnalyzer.loot', totalLootItems);
+    let shownLootItems = totalLootItems;
+    if (isSearchActive()) {
+        shownLootItems = 0;
+        filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedLoot.values()), 'loot').forEach((data) => {
+            shownLootItems += data.count;
+        });
+    }
+    updateFilteredSectionTitle('mod-loot-title', 'mods.huntAnalyzer.loot', totalLootItems, shownLootItems);
 
     let totalCreatureDrops = 0;
     HuntAnalyzerState.data.aggregatedCreatures.forEach((data) => {
         totalCreatureDrops += data.count;
     });
-    updateFilteredSectionTitle('mod-creature-drops-title', 'mods.huntAnalyzer.creatures', totalCreatureDrops);
+    let shownCreatureDrops = totalCreatureDrops;
+    if (isSearchActive()) {
+        shownCreatureDrops = 0;
+        filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedCreatures.values()), 'creature').forEach((data) => {
+            shownCreatureDrops += data.count;
+        });
+    }
+    updateFilteredSectionTitle('mod-creature-drops-title', 'mods.huntAnalyzer.creatures', totalCreatureDrops, shownCreatureDrops);
 }
 
 function refreshPanelLiveStats(elementById) {
     const filteredTimeHours = getFilteredTimeHours();
     updateSessionCountDisplay(resolvePanelElement('mod-session-count', elementById), filteredTimeHours);
     updateWinLossDisplay(resolvePanelElement('mod-win-loss-display', elementById));
-    updateStaminaSummaryDisplay(resolvePanelElement('mod-stamina-display', elementById));
     updatePlaytimeDisplay(resolvePanelElement('mod-playtime-display', elementById), filteredTimeHours);
     updatePanelResourceTotalDisplays(elementById);
     updatePanelRateDisplays(elementById, filteredTimeHours);
@@ -6685,13 +6596,40 @@ function updatePanelPosition() {
     }
 }
 
+// Vertical mode: the panel may not be smaller than its fixed rows plus both lists at their minimum
+// height, otherwise the bottom border is cut off. Measured, since the rows vary with language and filters.
+function fitVerticalMinHeight(panel) {
+    if (panelState.mode !== LAYOUT_MODES.VERTICAL || !panel.isConnected) return;
+    const frame = getPanelFrame(panel);
+    const sections = [panel._lootContainer, panel._creatureDropContainer];
+    const fixed = [...frame.children].filter((el) => !sections.includes(el) && el.offsetParent);
+    if (fixed.length === 0) return;
+    const cs = getComputedStyle(frame);
+    const gap = parseFloat(cs.rowGap) || 0;
+    const chrome = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
+        .reduce((sum, key) => sum + (parseFloat(cs[key]) || 0), 0);
+    const outerHeight = (el) => {
+        const style = getComputedStyle(el);
+        return el.offsetHeight + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+    };
+    const sectionMargins = sections.reduce((sum, el) => sum + (el ? outerHeight(el) - el.offsetHeight : 0), 0);
+    const needed = Math.ceil(fixed.reduce((sum, el) => sum + outerHeight(el), 0) + sectionMargins
+        + gap * (fixed.length + sections.length - 1) + chrome + 2 * DROP_SECTION_MIN_HEIGHT);
+    const layout = LAYOUT_DIMENSIONS[LAYOUT_MODES.VERTICAL];
+    const minHeight = Math.min(layout.maxHeight, Math.max(layout.minHeight, needed));
+    panel.style.minHeight = minHeight + 'px';
+    if (parseInt(panel.style.height, 10) < minHeight) panel.style.height = minHeight + 'px';
+}
+
 function updatePanelLayout(panel) {
+    panel.dataset.layoutMode = panelState.mode;
     const frame = getPanelFrame(panel);
     const leftColumn = panel._leftColumn;
     const topHeaderContainer = panel._topHeaderContainer;
     const liveDisplaySection = panel._liveDisplaySection;
     const buttonContainer = panel._buttonContainer;
     const mapFilterContainer = panel._mapFilterContainer;
+    const searchContainer = panel._searchContainer;
     const lootContainer = panel._lootContainer;
     const creatureDropContainer = panel._creatureDropContainer;
 
@@ -6699,9 +6637,9 @@ function updatePanelLayout(panel) {
     if (leftColumn) {
         leftColumn.style.display = "flex";
         leftColumn.style.flexDirection = "column";
-        leftColumn.style.width = "240px";
-        leftColumn.style.minWidth = "200px";
-        leftColumn.style.maxWidth = "300px";
+        leftColumn.style.width = "300px";
+        leftColumn.style.minWidth = "260px";
+        leftColumn.style.maxWidth = "340px";
         leftColumn.style.flex = "0 0 auto";
         leftColumn.style.height = panelState.mode === LAYOUT_MODES.HORIZONTAL ? "auto" : "";
     }
@@ -6730,6 +6668,7 @@ function updatePanelLayout(panel) {
     if (panelState.mode === LAYOUT_MODES.MINIMIZED) {
         // Hide containers when minimized
         if (mapFilterContainer) mapFilterContainer.style.display = 'none';
+        if (searchContainer) searchContainer.style.display = 'none';
         if (lootContainer) lootContainer.style.display = 'none';
         if (creatureDropContainer) creatureDropContainer.style.display = 'none';
         if (buttonContainer) buttonContainer.style.display = 'none';
@@ -6738,6 +6677,7 @@ function updatePanelLayout(panel) {
         if (mapFilterContainer) {
             mapFilterContainer.style.display = 'flex';
         }
+        if (searchContainer) searchContainer.style.display = 'block';
         if (lootContainer) {
             lootContainer.style.display = 'flex';
             lootContainer.style.flexDirection = 'column';
@@ -6750,8 +6690,15 @@ function updatePanelLayout(panel) {
         
         // Map filter takes minimal space; loot/creatures share the rest
         if (mapFilterContainer) mapFilterContainer.style.flex = "0 0 auto";
-        if (lootContainer) lootContainer.style.flex = "1 1 0";
-        if (creatureDropContainer) creatureDropContainer.style.flex = "1 1 0";
+        if (searchContainer) searchContainer.style.flex = "0 0 auto";
+        // Vertical: each section starts at its content height and the spare height is split equally, so
+        // the panel has no empty strip at the bottom. Horizontal: side by side, equal widths.
+        const flex = panelState.mode === LAYOUT_MODES.VERTICAL ? "1 1 auto" : "1 1 0";
+        [lootContainer, creatureDropContainer].forEach((el) => {
+            if (!el) return;
+            el.style.flex = flex;
+            el.style.maxHeight = "";
+        });
         if (buttonContainer) {
             buttonContainer.style.width = panelState.mode === LAYOUT_MODES.VERTICAL ? 'auto' : '100%';
         }
@@ -6770,6 +6717,7 @@ function updatePanelLayout(panel) {
             if (leftColumn.children[1] !== liveDisplaySection) leftColumn.insertBefore(liveDisplaySection, leftColumn.children[1] || null);
             if (leftColumn.children[2] !== buttonContainer) leftColumn.appendChild(buttonContainer);
             if (leftColumn.children[3] !== mapFilterContainer) leftColumn.appendChild(mapFilterContainer);
+            if (searchContainer && leftColumn.children[4] !== searchContainer) leftColumn.appendChild(searchContainer);
         }
         // Ensure panel order: leftColumn, loot, creatures
         [leftColumn, lootContainer, creatureDropContainer].forEach((el, idx) => {
@@ -6793,7 +6741,7 @@ function updatePanelLayout(panel) {
             frame.removeChild(leftColumn);
         }
         // Ensure all containers are in the panel and in correct order
-        const elements = [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, lootContainer, creatureDropContainer];
+        const elements = [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, searchContainer, lootContainer, creatureDropContainer];
         elements.forEach((el, idx) => {
             if (el && !frame.contains(el)) {
                 frame.appendChild(el);
@@ -6810,7 +6758,7 @@ function updatePanelLayout(panel) {
         // Remove leftColumn if present
         if (leftColumn && frame.contains(leftColumn)) frame.removeChild(leftColumn);
         // Always remove all six elements from the frame, then append in correct order
-        [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, lootContainer, creatureDropContainer].forEach(el => {
+        [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, searchContainer, lootContainer, creatureDropContainer].forEach(el => {
             if (el && el.parentNode === frame) frame.removeChild(el);
         });
         [topHeaderContainer, liveDisplaySection].forEach(el => {
@@ -6836,6 +6784,7 @@ function updatePanelLayout(panel) {
             buttonContainer.style.flexShrink = '0';
         }
     }
+    fitVerticalMinHeight(panel);
 }
 
 // =======================
@@ -7097,12 +7046,15 @@ function savePanelSettings(panel) {
     try {
         // Get current panel settings
         const rect = panel.getBoundingClientRect();
+        rememberPanelSize(panel, panelState.mode);
         const settings = {
             width: panel.style.width || `${LAYOUT_DIMENSIONS[LAYOUT_MODES.VERTICAL].width}px`,
             height: panel.style.height || `${LAYOUT_DIMENSIONS[LAYOUT_MODES.VERTICAL].height}px`,
             top: rect.top + 'px',
             left: rect.left + 'px',
-            layoutMode: (panelState && panelState.mode) || LAYOUT_MODES.VERTICAL
+            layoutMode: (panelState && panelState.mode) || LAYOUT_MODES.VERTICAL,
+            lastMode: panelState._lastMode,
+            sizes: panelState._sizes
         };
         
         // Update config (for mod loader's config system)
@@ -7156,6 +7108,18 @@ function applyPanelSettings(panel, settings) {
                 savedMode === LAYOUT_MODES.HORIZONTAL || 
                 savedMode === LAYOUT_MODES.MINIMIZED) {
                 panelState.mode = savedMode;
+            }
+        }
+        // What minimize restores to after a reload
+        if (panelState) {
+            if (settings.lastMode === LAYOUT_MODES.VERTICAL || settings.lastMode === LAYOUT_MODES.HORIZONTAL) {
+                panelState._lastMode = settings.lastMode;
+            }
+            for (const mode of [LAYOUT_MODES.VERTICAL, LAYOUT_MODES.HORIZONTAL]) {
+                const size = settings.sizes && settings.sizes[mode];
+                if (size && Number.isFinite(size.width) && Number.isFinite(size.height)) {
+                    panelState._sizes[mode] = { width: size.width, height: size.height };
+                }
             }
         }
         
@@ -7242,7 +7206,9 @@ const config = Object.assign({}, defaultConfig, context.config);
 // Layout mode of the open panel; _lastMode is restored when leaving minimized.
 const panelState = {
     mode: LAYOUT_MODES.VERTICAL,
-    _lastMode: null
+    _lastMode: null,
+    // Last size of each non-minimized mode, so switching modes or minimizing brings the size back
+    _sizes: {}
 };
 
 // =======================
@@ -7298,8 +7264,7 @@ async function cleanupHuntAnalyzer() {
         document.removeEventListener('visibilitychange', visibilityChangeHandler);
         window.removeEventListener('beforeunload', beforeUnloadHandler);
         window.removeEventListener('pagehide', pageHideHandler);
-        window.removeEventListener('storage', storageEventHandler);
-        translationEventHandler = visibilityChangeHandler = beforeUnloadHandler = pageHideHandler = storageEventHandler = null;
+        translationEventHandler = visibilityChangeHandler = beforeUnloadHandler = pageHideHandler = null;
     });
     step('fetch hook', () => {
         // Only restore if nobody wrapped fetch after us; otherwise leave their wrapper in place
@@ -7389,7 +7354,7 @@ function getHuntAnalyzerPublicStats() {
     };
 }
 
-// Globals read by Mod Settings (state, backup/restore, theme and visibility controls, theme list).
+// Globals read by Mod Settings (state, backup/restore, visibility controls).
 // cleanupHuntAnalyzer() deletes them again.
 const HUNT_ANALYZER_WINDOW_EXPORTS = {
     HuntAnalyzerState,
@@ -7407,32 +7372,12 @@ const HUNT_ANALYZER_WINDOW_EXPORTS = {
         },
         getStats: getHuntAnalyzerPublicStats
     },
-    applyHuntAnalyzerTheme: applyTheme,
     applyHuntAnalyzerVisibility: applyVisibilitySettings,
-    refreshHuntAnalyzerGrids: renderAllSessions,
-    HUNT_ANALYZER_THEMES
+    refreshHuntAnalyzerGrids: renderAllSessions
 };
 Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
 // Removed again in cleanupHuntAnalyzer()
 (window.BestiaryPerfReportProviders = window.BestiaryPerfReportProviders || []).push(huntAnalyzerPerfReport);
-
-// Listen for theme changes from Mod Settings via storage events
-storageEventHandler = (e) => {
-    if (e.key === HUNT_ANALYZER_SETTINGS_KEY && e.newValue) {
-        try {
-            const newSettings = JSON.parse(e.newValue);
-            if (newSettings.theme && newSettings.theme !== HuntAnalyzerState.settings.theme) {
-                applyTheme(newSettings.theme, true);
-            }
-        } catch (error) {
-            console.error('[Hunt Analyzer] Error parsing theme change from storage:', error);
-        }
-    }
-};
-window.addEventListener('storage', storageEventHandler);
-
-// Theme changes are now handled event-driven via Proxy on HuntAnalyzerState.settings
-// No polling needed - changes are detected immediately when Mod Settings updates the property
 
 exports = {
     cleanup: cleanupHuntAnalyzer,
