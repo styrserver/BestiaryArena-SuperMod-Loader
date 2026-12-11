@@ -283,11 +283,13 @@ function injectHuntAnalyzerStyles() {
         }
 
         /* One grid: left column = rates (icon + per hour, then Exp), right column = totals (amount, icon).
-           Every row is 14px, so both sides stay level; a hidden rate leaves its cell empty. */
+           Every row is 14px. Cells auto-place per column in DOM order and "dense" packs them, so a hidden
+           cell lets the ones below move up (no gap). Full-width cells must come last in the DOM. */
         .ha-rates-grid {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto;
             grid-auto-rows: 14px;
+            grid-auto-flow: row dense;
             column-gap: 8px;
             row-gap: 2px;
             align-items: center;
@@ -759,20 +761,19 @@ const HuntAnalyzerState = {
       includeDisenchantedEquipments: true,
       visibility: {
         sessions: true,
-        playtime: true,
-        stamina: true,
         winLoss: true,
+        playtime: true,
         goldRate: true,
-        creatureRate: true,
-        equipmentRate: true,
         runeRate: true,
-        expRate: true,
+        equipmentRate: true,
+        creatureRate: true,
         staminaRate: true,
+        expRate: true,
         goldTotal: true,
+        runesTotal: true,
         dustTotal: true,
         shinyTotal: true,
-        sealedTotal: true,
-        runesTotal: true
+        sealedTotal: true
       }
     };
     return settings;
@@ -1742,12 +1743,9 @@ function formatWinLossLabel(wins, losses, winRate) {
   return `${t('mods.huntAnalyzer.winLoss')}: ${wins}/${losses} (${winRate}%)`;
 }
 
-// Stamina line: [total spent | ]spent per hour (net per hour) [recovery]. The row's mini icon replaces the label;
-// the total is left out when its visibility toggle is off.
+// Stamina line: total spent | spent per hour (net per hour) [recovery]. The row's mini icon replaces the label.
 function formatStaminaRateLabel(staminaPerHour, netStaminaPerHour, recoveryEfficiency) {
-  const showTotal = HuntAnalyzerState.settings.visibility?.stamina !== false;
-  const totalPart = showTotal ? `${formatCompactInt(HuntAnalyzerState.totals.staminaSpent)} | ` : '';
-  return `${totalPart}${formatCompactInt(staminaPerHour)}/h (${t('mods.huntAnalyzer.net')}: ${netStaminaPerHour > 0 ? '+' : ''}${formatCompactInt(netStaminaPerHour)}/h) [${recoveryEfficiency}% ${t('mods.huntAnalyzer.recovery')}]`;
+  return `${formatCompactInt(HuntAnalyzerState.totals.staminaSpent)} | ${formatCompactInt(staminaPerHour)}/h (${t('mods.huntAnalyzer.net')}: ${netStaminaPerHour > 0 ? '+' : ''}${formatCompactInt(netStaminaPerHour)}/h) [${recoveryEfficiency}% ${t('mods.huntAnalyzer.recovery')}]`;
 }
 
 function formatStaminaRateTooltip(staminaPerHour, netStaminaPerHour, recoveryEfficiency) {
@@ -4435,13 +4433,15 @@ function formatFloorSessionBreakdown(sessions) {
         if (session.victory === true) floorStats.wins += 1;
         else if (session.victory === false) floorStats.losses += 1;
     });
+    // One floor: the Battles line already says it
+    if (floorSessions.size <= 1) return '';
     return Array.from(floorSessions.entries())
         .sort((a, b) => {
             if (a[0] === 'UNKNOWN') return 1;
             if (b[0] === 'UNKNOWN') return -1;
             return a[0] - b[0];
         })
-        .map(([floorKey, stats]) => `${getFloorFilterLabel(floorKey)}: ${stats.sessions} (${stats.wins}/${stats.losses})`)
+        .map(([floorKey, stats]) => `${getFloorFilterLabel(floorKey)}: ${stats.sessions}`)
         .join(' | ');
 }
 
@@ -4909,6 +4909,86 @@ function buildMapGroupsFromSessions(sessions) {
     return mapGroups;
 }
 
+// "Loot 5 | Disenchants 2" — zero sources are left out; all-zero shows the loot source alone.
+// " (Shiny: 2 | Sealed: 5)" — empty when neither dropped.
+function formatShinySealedSuffix(shiny, sealed, shinyKey, sealedKey) {
+    const parts = [];
+    if (shiny > 0) parts.push(`${t('mods.huntAnalyzer.' + shinyKey)}: ${shiny}`);
+    if (sealed > 0) parts.push(`${t('mods.huntAnalyzer.' + sealedKey)}: ${sealed}`);
+    return parts.length > 0 ? ` (${parts.join(' | ')})` : '';
+}
+
+function formatDustSourcesText(lootDust, disenchantDust, squeezeDust, includeDisenchants) {
+    const parts = [[t('mods.huntAnalyzer.loot'), lootDust]];
+    if (includeDisenchants) {
+        parts.push([t('mods.huntAnalyzer.disenchants'), disenchantDust], [t('mods.huntAnalyzer.creatureSqueezes'), squeezeDust || 0]);
+    }
+    const shown = parts.filter(([, value]) => value > 0);
+    return (shown.length > 0 ? shown : [parts[0]]).map(([label, value]) => `${label} ${value}`).join(' | ');
+}
+
+// " — 83% of battles" -> "83%" for the inline detail of a grouped line.
+function formatInlineDropRate(dropBattles, battles) {
+    return formatDropRateSuffix(dropBattles, battles)
+        .replace(' — ', ' ').replace(` ${t('mods.huntAnalyzer.ofBattles')}`, '');
+}
+
+// Entries sharing a group key collapse into one line:
+//   "Dice Manipulator: x804 (Common x670 83% | Uncommon x56 7.0% | ...)". Single entries use `singleLine`.
+function formatGroupedSummaryLines(entries, groupKeyOf, singleLine, headOf, detailOf) {
+    const groups = new Map();
+    entries.forEach((entry) => {
+        const key = groupKeyOf(entry) ?? Symbol('single');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(entry);
+    });
+    const lines = [];
+    groups.forEach((items) => {
+        if (items.length === 1) {
+            lines.push(singleLine(items[0]));
+            return;
+        }
+        const total = items.reduce((sum, item) => sum + item.count, 0);
+        lines.push(`    ${headOf(items[0])}: x${total} (${items.map(detailOf).join(' | ')})`);
+    });
+    return lines;
+}
+
+function formatLootSummaryLines(sortedLoot, mapData) {
+    const rateOf = (item) => mapData.lootBattlesByKey.get(buildLootAggregateKey(item));
+    const rarityOf = (item) => item._descriptiveRarity || window.inventoryDatabase?.rarityText?.[item.rarity] || `Rarity ${item.rarity}`;
+    return formatGroupedSummaryLines(
+        sortedLoot,
+        (item) => {
+            if (item.originalName === 'Gold' || item.rarity <= 0) return null;
+            // Equipment groups per rarity (its stats become the detail); other items group per name
+            return item.isEquipment ? `${item.originalName}|${item.rarity}` : item.originalName;
+        },
+        (item) => {
+            // Gold is a running total, not an item that may or may not drop
+            const rate = item.originalName === 'Gold' ? '' : formatDropRateSuffix(rateOf(item), mapData.sessions);
+            return `${formatLootSummaryLine(item)}${rate}`;
+        },
+        (item) => (item.isEquipment ? `${item.originalName} (${rarityOf(item)})` : item.originalName),
+        (item) => {
+            const label = item.isEquipment ? (item.stat ? item.stat.toUpperCase() : '?') : rarityOf(item);
+            return `${label} x${item.count}${formatInlineDropRate(rateOf(item), mapData.sessions)}`;
+        }
+    );
+}
+
+function formatCreatureSummaryLines(sortedCreatures, mapData) {
+    const rateOf = (creature) => mapData.creatureBattlesByKey.get(buildCreatureAggregateKey(creature));
+    const markersOf = (creature) => `${creature.isSealed ? '⭐ ' : ''}${creature.isShiny ? '✨ ' : ''}`;
+    return formatGroupedSummaryLines(
+        sortedCreatures,
+        (creature) => `${markersOf(creature)}${creature.originalName}`,
+        (creature) => `${formatCreatureSummaryLine(creature)}${formatDropRateSuffix(rateOf(creature), mapData.sessions)}`,
+        (creature) => `${markersOf(creature)}${creature.originalName}`,
+        (creature) => `${creature.tierName} x${creature.count}${formatInlineDropRate(rateOf(creature), mapData.sessions)}`
+    );
+}
+
 function formatLootSummaryLine(item) {
     let itemLine = `    ${item.originalName}: x${item.count}`;
     if (item.rarity > 0) {
@@ -4967,7 +5047,7 @@ function formatBattleAndIdleTime(playtimeMs, battleTimeTally, separator = '') {
 // Time is the floor's battle time; Idle is the rest of its per-floor clock (estimated for battles
 // recorded before the floor clock existed).
 function formatMapFloorBreakdownLines(mapName, floors) {
-    if (!floors || floors.size === 0) return '';
+    if (!floors || floors.size <= 1) return '';
     const floorKeys = Array.from(floors.keys()).sort((a, b) => {
         if (a === 'UNKNOWN') return 1;
         if (b === 'UNKNOWN') return -1;
@@ -4998,6 +5078,26 @@ function formatMapFloorBreakdownLines(mapName, floors) {
     return lines;
 }
 
+// Loot and creature lists of one map's Map Analysis block.
+function formatMapDropLines(mapData) {
+    let text = '';
+    const sortedLoot = Array.from(mapData.loot.values()).sort(compareLootEntries);
+    if (sortedLoot.length > 0) {
+        text += `  ${t('mods.huntAnalyzer.loot')}:\n`;
+        formatLootSummaryLines(sortedLoot, mapData).forEach((line) => {
+            text += `${line}\n`;
+        });
+    }
+    const sortedCreatures = Array.from(mapData.creatures.values()).sort(compareCreatureEntries);
+    if (sortedCreatures.length > 0) {
+        text += `  ${t('mods.huntAnalyzer.creatures')}:\n`;
+        formatCreatureSummaryLines(sortedCreatures, mapData).forEach((line) => {
+            text += `${line}\n`;
+        });
+    }
+    return text;
+}
+
 function appendMapAnalysisSection(summary, mapGroups) {
     summary += `--- ${t('mods.huntAnalyzer.mapAnalysis')} ---\n`;
     const mapNames = Object.keys(mapGroups);
@@ -5022,55 +5122,27 @@ function appendMapAnalysisSection(summary, mapGroups) {
             };
             const rates = calculateRawHourlyRates(mapTimeHours, mapStats);
             const efficiency = calculateEfficiencyMetrics(mapStats);
-            const mapLootGoldRate = mapTimeHours > 0 ? Math.floor(mapData.totalLootGold / mapTimeHours) : 0;
-            const mapCreatureGoldRate = mapTimeHours > 0 ? Math.floor(mapData.totalCreatureSellGold / mapTimeHours) : 0;
-            const mapLootDustRate = mapTimeHours > 0 ? Math.floor(mapData.totalLootDust / mapTimeHours) : 0;
-            const mapDisenchantDustRate = mapTimeHours > 0 ? Math.floor(mapData.totalDisenchantDust / mapTimeHours) : 0;
-            const mapCreatureSqueezeDustRate = mapTimeHours > 0 ? Math.floor((mapData.totalCreatureSqueezeDust || 0) / mapTimeHours) : 0;
             const mapWinRate = (mapData.wins + mapData.losses) > 0
                 ? Math.round((mapData.wins / (mapData.wins + mapData.losses)) * 100)
                 : 0;
 
             summary += `\n${mapName}:\n`;
+            // One map: the summary block above already carries every total and rate
+            if (mapNames.length === 1) {
+                summary += formatMapFloorBreakdownLines(mapName, mapData.floors);
+                summary += formatMapDropLines(mapData);
+                return;
+            }
             summary += `  ${t('mods.huntAnalyzer.sessions')}: ${mapData.sessions} | ${t('mods.huntAnalyzer.winLoss')}: ${mapData.wins}/${mapData.losses} (${mapWinRate}%) | ${t('mods.huntAnalyzer.time')}: ${mapTime.text}${mapData.hasTimestamps ? '' : ` (${t('mods.huntAnalyzer.estimated')})`}\n`;
             summary += `  ${t('mods.huntAnalyzer.gold')}: ${mapData.totalGold} | ${t('mods.huntAnalyzer.dust')}: ${mapData.totalDust} | ${t('mods.huntAnalyzer.stamina')}: ${mapData.totalStamina} | ${t('mods.huntAnalyzer.experience')}: ${formatExpValue(mapData.totalExperience)}\n`;
             summary += `  ${t('mods.huntAnalyzer.goldSources')}: ${t('mods.huntAnalyzer.loot')} ${mapData.totalLootGold} | ${t('mods.huntAnalyzer.creatures')} ${mapData.totalCreatureSellGold}\n`;
-            if (HuntAnalyzerState.settings.includeDisenchantedEquipments !== false) {
-                summary += `  ${t('mods.huntAnalyzer.dustSources')}: ${t('mods.huntAnalyzer.loot')} ${mapData.totalLootDust} | ${t('mods.huntAnalyzer.disenchants')} ${mapData.totalDisenchantDust} | ${t('mods.huntAnalyzer.creatureSqueezes')} ${mapData.totalCreatureSqueezeDust || 0}\n`;
-            } else {
-                summary += `  ${t('mods.huntAnalyzer.dustSources')}: ${t('mods.huntAnalyzer.loot')} ${mapData.totalLootDust}\n`;
-            }
-            summary += `  ${t('mods.huntAnalyzer.equipment')}: ${mapData.totalEquipment} | ${t('mods.huntAnalyzer.creatures')}: ${mapData.totalCreatures} (${t('mods.huntAnalyzer.shiny')}: ${mapData.totalShiny} | ${t('mods.huntAnalyzer.sealed')}: ${mapData.totalSealed})\n`;
+            summary += `  ${t('mods.huntAnalyzer.dustSources')}: ${formatDustSourcesText(mapData.totalLootDust, mapData.totalDisenchantDust, mapData.totalCreatureSqueezeDust, HuntAnalyzerState.settings.includeDisenchantedEquipments !== false)}\n`;
+            summary += `  ${t('mods.huntAnalyzer.equipment')}: ${mapData.totalEquipment} | ${t('mods.huntAnalyzer.creatures')}: ${mapData.totalCreatures}${formatShinySealedSuffix(mapData.totalShiny, mapData.totalSealed, 'shiny', 'sealed')}\n`;
             summary += `  ${t('mods.huntAnalyzer.rates')}: ${rates.sessions} ${t('mods.huntAnalyzer.sessionsPerHour')} | ${rates.gold} ${t('mods.huntAnalyzer.goldPerHour')} | ${rates.creatures} ${t('mods.huntAnalyzer.creaturesPerHour')} | ${rates.equipment} ${t('mods.huntAnalyzer.equipmentPerHour')} | ${formatExpValue(rates.experience)} ${t('mods.huntAnalyzer.expPerHour')}\n`;
-            summary += `  ${t('mods.huntAnalyzer.goldSourceRates')}: ${t('mods.huntAnalyzer.loot')} ${mapLootGoldRate} ${t('mods.huntAnalyzer.goldPerHour')} | ${t('mods.huntAnalyzer.creatures')} ${mapCreatureGoldRate} ${t('mods.huntAnalyzer.goldPerHour')}\n`;
-            if (HuntAnalyzerState.settings.includeDisenchantedEquipments !== false) {
-                summary += `  ${t('mods.huntAnalyzer.dustSourceRates')}: ${t('mods.huntAnalyzer.loot')} ${mapLootDustRate} ${t('mods.huntAnalyzer.dustPerHour')} | ${t('mods.huntAnalyzer.disenchants')} ${mapDisenchantDustRate} ${t('mods.huntAnalyzer.dustPerHour')} | ${t('mods.huntAnalyzer.creatureSqueezes')} ${mapCreatureSqueezeDustRate} ${t('mods.huntAnalyzer.dustPerHour')}\n`;
-            } else {
-                summary += `  ${t('mods.huntAnalyzer.dustSourceRates')}: ${t('mods.huntAnalyzer.loot')} ${mapLootDustRate} ${t('mods.huntAnalyzer.dustPerHour')}\n`;
-            }
             summary += `  ${t('mods.huntAnalyzer.efficiency')}: ${efficiency.goldPerStamina} ${t('mods.huntAnalyzer.goldPerStamina')} | ${efficiency.sessionsPerStamina} ${t('mods.huntAnalyzer.sessionsPerStamina')} | ${rates.staminaSpent} ${t('mods.huntAnalyzer.staminaPerHour')}\n`;
             summary += formatMapFloorBreakdownLines(mapName, mapData.floors);
 
-            const sortedLoot = Array.from(mapData.loot.values()).sort(compareLootEntries);
-            if (sortedLoot.length > 0) {
-                summary += `  ${t('mods.huntAnalyzer.loot')}:\n`;
-                sortedLoot.forEach((item) => {
-                    // Gold is a running total, not an item that may or may not drop
-                    const rate = item.originalName === 'Gold'
-                        ? ''
-                        : formatDropRateSuffix(mapData.lootBattlesByKey.get(buildLootAggregateKey(item)), mapData.sessions);
-                    summary += `${formatLootSummaryLine(item)}${rate}\n`;
-                });
-            }
-
-            const sortedCreatures = Array.from(mapData.creatures.values()).sort(compareCreatureEntries);
-            if (sortedCreatures.length > 0) {
-                summary += `  ${t('mods.huntAnalyzer.creatures')}:\n`;
-                sortedCreatures.forEach((creature) => {
-                    const rate = formatDropRateSuffix(mapData.creatureBattlesByKey.get(buildCreatureAggregateKey(creature)), mapData.sessions);
-                    summary += `${formatCreatureSummaryLine(creature)}${rate}\n`;
-                });
-            }
+            summary += formatMapDropLines(mapData);
         });
 
     return summary;
@@ -5081,7 +5153,11 @@ function appendMapAnalysisSection(summary, mapGroups) {
 function generateSummaryLogText() {
     // Every section follows the active map/floor filters (totals below already do via aggregateData)
     const sessions = HuntAnalyzerState.data.sessions.filter(sessionMatchesFilters);
-    const filteredSessionCount = getFilteredSessionCount();
+    // The live counter also includes a battle still running; the totals only count finished ones
+    const finishedBattles = HuntAnalyzerState.totals.wins + HuntAnalyzerState.totals.losses;
+    const filteredSessionCount = finishedBattles > 0
+        ? Math.min(getFilteredSessionCount(), finishedBattles)
+        : getFilteredSessionCount();
     const filteredTimeHours = getFilteredTimeHours();
     const goldBreakdown = getFilteredGoldBreakdown();
     const overallStats = {
@@ -5096,12 +5172,6 @@ function generateSummaryLogText() {
     const overallEfficiency = calculateEfficiencyMetrics(overallStats);
     const dustBreakdown = getFilteredDustBreakdown();
     const dragonPlantStatus = getDragonPlantAutocollectSummaryStatus();
-    const overallLootGoldRate = filteredTimeHours > 0 ? Math.floor(goldBreakdown.baseGold / filteredTimeHours) : 0;
-    const overallCreatureGoldRate = filteredTimeHours > 0 ? Math.floor(goldBreakdown.creatureSellGold / filteredTimeHours) : 0;
-    const overallDragonPlantGoldRate = filteredTimeHours > 0 ? Math.floor(goldBreakdown.dragonPlantBonusGold / filteredTimeHours) : 0;
-    const overallLootDustRate = filteredTimeHours > 0 ? Math.floor(dustBreakdown.lootDust / filteredTimeHours) : 0;
-    const overallDisenchantDustRate = filteredTimeHours > 0 ? Math.floor(dustBreakdown.equipmentDisenchantDust / filteredTimeHours) : 0;
-    const overallCreatureSqueezeDustRate = filteredTimeHours > 0 ? Math.floor((dustBreakdown.creatureSqueezeDust || 0) / filteredTimeHours) : 0;
     const totalSessionsForWinRate = HuntAnalyzerState.totals.wins + HuntAnalyzerState.totals.losses;
     const winRate = totalSessionsForWinRate > 0
         ? Math.round((HuntAnalyzerState.totals.wins / totalSessionsForWinRate) * 100)
@@ -5126,30 +5196,31 @@ function generateSummaryLogText() {
         : `${t('mods.huntAnalyzer.time')}: ${formatTotalWithBattleAndIdle(filteredTimeHours * 60 * 60 * 1000, overallIdleMs, ':')}\n`;
     summary += `${t('mods.huntAnalyzer.gold')}: ${goldBreakdown.total} | ${t('mods.huntAnalyzer.dust')}: ${dustBreakdown.total}\n`;
     let goldSourcesLine = `${t('mods.huntAnalyzer.loot')} ${goldBreakdown.baseGold} | ${t('mods.huntAnalyzer.creatures')} ${goldBreakdown.creatureSellGold}`;
-    let goldSourceRatesLine = `${t('mods.huntAnalyzer.loot')} ${overallLootGoldRate} ${t('mods.huntAnalyzer.goldPerHour')} | ${t('mods.huntAnalyzer.creatures')} ${overallCreatureGoldRate} ${t('mods.huntAnalyzer.goldPerHour')}`;
-    if (goldBreakdown.includeDragonPlantCollect) {
+    if (goldBreakdown.includeDragonPlantCollect && goldBreakdown.dragonPlantBonusGold > 0) {
         goldSourcesLine += ` | ${t('mods.huntAnalyzer.dragonPlant')} ${goldBreakdown.dragonPlantBonusGold}`;
-        goldSourceRatesLine += ` | ${t('mods.huntAnalyzer.dragonPlant')} ${overallDragonPlantGoldRate} ${t('mods.huntAnalyzer.goldPerHour')}`;
     }
     summary += `${t('mods.huntAnalyzer.goldSources')}: ${goldSourcesLine}\n`;
-    summary += `${t('mods.huntAnalyzer.goldSourceRates')}: ${goldSourceRatesLine}\n`;
-    if (dustBreakdown.includeDisenchantedEquipments) {
-        summary += `${t('mods.huntAnalyzer.dustSources')}: ${t('mods.huntAnalyzer.loot')} ${dustBreakdown.lootDust} | ${t('mods.huntAnalyzer.disenchants')} ${dustBreakdown.equipmentDisenchantDust} | ${t('mods.huntAnalyzer.creatureSqueezes')} ${dustBreakdown.creatureSqueezeDust || 0}\n`;
-        summary += `${t('mods.huntAnalyzer.dustSourceRates')}: ${t('mods.huntAnalyzer.loot')} ${overallLootDustRate} ${t('mods.huntAnalyzer.dustPerHour')} | ${t('mods.huntAnalyzer.disenchants')} ${overallDisenchantDustRate} ${t('mods.huntAnalyzer.dustPerHour')} | ${t('mods.huntAnalyzer.creatureSqueezes')} ${overallCreatureSqueezeDustRate} ${t('mods.huntAnalyzer.dustPerHour')}\n`;
-    } else {
-        summary += `${t('mods.huntAnalyzer.dustSources')}: ${t('mods.huntAnalyzer.loot')} ${dustBreakdown.lootDust}\n`;
-        summary += `${t('mods.huntAnalyzer.dustSourceRates')}: ${t('mods.huntAnalyzer.loot')} ${overallLootDustRate} ${t('mods.huntAnalyzer.dustPerHour')}\n`;
-    }
+    summary += `${t('mods.huntAnalyzer.dustSources')}: ${formatDustSourcesText(dustBreakdown.lootDust, dustBreakdown.equipmentDisenchantDust, dustBreakdown.creatureSqueezeDust, dustBreakdown.includeDisenchantedEquipments)}
+`;
     if (dragonPlantStatus) {
         summary += `${t('mods.huntAnalyzer.dragonPlant')}: ${dragonPlantStatus}\n`;
     }
-    summary += `${t('mods.huntAnalyzer.equipmentDrops')}: ${HuntAnalyzerState.totals.equipment} | ${t('mods.huntAnalyzer.creatureDrops')}: ${HuntAnalyzerState.totals.creatures} (${t('mods.huntAnalyzer.shinyDrops')}: ${HuntAnalyzerState.totals.shiny} | ${t('mods.huntAnalyzer.sealedDrops')}: ${HuntAnalyzerState.totals.sealed})\n`;
-    summary += `${t('mods.huntAnalyzer.totalStaminaSpent')}: ${HuntAnalyzerState.totals.staminaSpent}\n`;
-    summary += `${t('mods.huntAnalyzer.experience')}: ${formatExpValue(HuntAnalyzerState.totals.experience)} | ${formatExpValue(overallRates.experience)} ${t('mods.huntAnalyzer.expPerHour')}\n`;
+    summary += `${t('mods.huntAnalyzer.equipmentDrops')}: ${HuntAnalyzerState.totals.equipment} | ${t('mods.huntAnalyzer.creatureDrops')}: ${HuntAnalyzerState.totals.creatures}${formatShinySealedSuffix(HuntAnalyzerState.totals.shiny, HuntAnalyzerState.totals.sealed, 'shinyDrops', 'sealedDrops')}\n`;
+    const staminaMetrics = calculateStaminaRateMetrics(filteredTimeHours);
+    const staminaNet = HuntAnalyzerState.totals.staminaRecovered
+        + (sessions.length > 0 ? Math.floor(filteredTimeHours * 60) : 0)
+        - HuntAnalyzerState.totals.staminaSpent;
+    summary += `${t('mods.huntAnalyzer.totalStaminaSpent')}: ${HuntAnalyzerState.totals.staminaSpent} | ${t('mods.huntAnalyzer.net')} ${staminaNet > 0 ? '+' : ''}${staminaNet} | ${staminaMetrics.recoveryEfficiency}% ${t('mods.huntAnalyzer.recovery')}\n`;
+    summary += `${t('mods.huntAnalyzer.experience')}: ${formatExpValue(HuntAnalyzerState.totals.experience)}\n`;
     summary += `---------------------------\n`;
     summary += `${t('mods.huntAnalyzer.overallRates')}: ${overallRates.sessions} ${t('mods.huntAnalyzer.sessionsPerHour')} | ${overallRates.gold} ${t('mods.huntAnalyzer.goldPerHour')} | ${overallRates.creatures} ${t('mods.huntAnalyzer.creaturesPerHour')} | ${overallRates.equipment} ${t('mods.huntAnalyzer.equipmentPerHour')} | ${formatExpValue(overallRates.experience)} ${t('mods.huntAnalyzer.expPerHour')}\n`;
+    // Rates above divide by battle time; idle time lowers what the player really earns per hour
+    if (overallIdleMs > 0) {
+        const wallHours = filteredTimeHours + overallIdleMs / MS_PER_HOUR;
+        summary += `${t('mods.huntAnalyzer.overallRatesTotalTime')}: ${Math.floor(goldBreakdown.total / wallHours)} ${t('mods.huntAnalyzer.goldPerHour')} | ${formatExpValue(Math.floor(HuntAnalyzerState.totals.experience / wallHours))} ${t('mods.huntAnalyzer.expPerHour')}\n`;
+    }
     summary += `${t('mods.huntAnalyzer.overallEfficiency')}: ${overallEfficiency.goldPerStamina} ${t('mods.huntAnalyzer.goldPerStamina')} | ${overallEfficiency.sessionsPerStamina} ${t('mods.huntAnalyzer.sessionsPerStamina')} | ${overallRates.staminaSpent} ${t('mods.huntAnalyzer.staminaPerHour')}\n`;
-    summary += `${t('mods.huntAnalyzer.generated')}: ${new Date().toLocaleString()}\n`;
+    summary += `${t('mods.huntAnalyzer.generated')}: ${new Date().toLocaleString('sv-SE')}\n`;
     summary += `---------------------------\n\n`;
 
     summary = appendMapAnalysisSection(
@@ -6030,9 +6101,8 @@ function createAutoplayAnalyzerPanel() {
     const idleElement = createInfoSpan('mod-idle-display', formatIdleLabel("00:00:00"));
     const winLossElement = createInfoSpan('mod-win-loss-display', formatWinLossLabel(0, 0, 0));
 
-    [[sessionCountSpan, 1, false], [winLossElement, 1, true], [playtimeElement, 2, false], [idleElement, 2, true]].forEach(([el, row, atEnd]) => {
+    [[sessionCountSpan, false], [winLossElement, true], [playtimeElement, false], [idleElement, true]].forEach(([el, atEnd]) => {
         el.classList.add(atEnd ? 'ha-total-cell' : 'ha-info-cell');
-        el.style.gridRow = String(row);
         sessionStatsGrid.appendChild(el);
     });
     liveDisplaySection.appendChild(sessionStatsGrid);
@@ -6042,10 +6112,6 @@ function createAutoplayAnalyzerPanel() {
     const dropRateRowHeight = '14px';
     const ratesGrid = document.createElement('div');
     ratesGrid.className = 'ha-rates-grid';
-    const placeRow = (el, row) => {
-        el.style.gridRow = String(row);
-        return el;
-    };
 
     const goldRateElement = createRateDisplay('mod-gold-rate', 'mods.huntAnalyzer.goldPerHour', {});
     const creatureRateElement = createRateDisplay('mod-creature-rate', 'mods.huntAnalyzer.creaturesPerHour', {});
@@ -6071,12 +6137,12 @@ function createAutoplayAnalyzerPanel() {
         { icon: '/assets/icons/creature.png', labelKey: 'mods.huntAnalyzer.creaturesPerHour', rate: creatureRateElement, rateId: 'mod-creature-rate' }
     ];
     const rowIcons = [];
-    rateRows.forEach(({ icon, labelKey, rate, rateId }, index) => {
+    rateRows.forEach(({ icon, labelKey, rate, rateId }) => {
         const rowEl = document.createElement('div');
         rowEl.className = 'ha-rate-row';
         rowEl.appendChild(createLiveIcon(icon, t(labelKey)));
         rowEl.appendChild(rate);
-        ratesGrid.appendChild(placeRow(rowEl, index + 1));
+        ratesGrid.appendChild(rowEl);
         rowIcons.push({ icon: rowEl, rateId, totalId: null });
     });
     domCache.set('ha-row-icons', rowIcons);
@@ -6086,13 +6152,13 @@ function createAutoplayAnalyzerPanel() {
         initialText: `${t('mods.huntAnalyzer.exp')}: ${formatExpValue(0)} | ${formatExpValue(0)}/h | ${formatExpValue(0)}/${t('mods.huntAnalyzer.expSessionAbbr')}`
     });
     expRateElement.classList.add('ha-stats-full');
-    ratesGrid.appendChild(placeRow(expRateElement, rateRows.length + 2));
 
-    // Right: totals, amount then icon. Gold and Runes share a row with their rate, Equipment sits beside Dust and Creatures beside Shiny.
-    ['mod-total-gold-display', 'mod-total-runes-display', 'mod-total-dust-display', 'mod-total-shiny-display', 'mod-total-sealed-display'].forEach((id, index) => {
+    // Right: totals, amount then icon. They pair row by row with the rates (Gold and Runes with their rate,
+    // Dust beside Equipment, Shiny beside Creatures, Sealed beside Stamina) while nothing is hidden.
+    ['mod-total-gold-display', 'mod-total-runes-display', 'mod-total-dust-display', 'mod-total-shiny-display', 'mod-total-sealed-display'].forEach((id) => {
         const cell = resourceTotalWrappers[id];
         cell.classList.add('ha-total-cell');
-        ratesGrid.appendChild(placeRow(cell, index + 1));
+        ratesGrid.appendChild(cell);
     });
 
     const totalStaminaSpentElement = createRateDisplay('mod-total-stamina-spent', null, {
@@ -6103,11 +6169,12 @@ function createAutoplayAnalyzerPanel() {
 
     const staminaRow = document.createElement('div');
     staminaRow.className = 'ha-rate-row';
-    staminaRow.style.gridRow = String(rateRows.length + 1);
     staminaRow.appendChild(createLiveIcon('/assets/icons/mini-stamina.png', t('mods.huntAnalyzer.totalStamina')));
     staminaRow.appendChild(totalStaminaSpentElement);
     ratesGrid.appendChild(staminaRow);
     rowIcons.push({ icon: staminaRow, rateId: 'mod-total-stamina-spent', totalId: null });
+    // Last: full width, so it lands below every column once they are packed
+    ratesGrid.appendChild(expRateElement);
     liveDisplaySection.appendChild(ratesGrid);
 
     // 3. Map Filter Section
@@ -6330,21 +6397,22 @@ function getSmoothedRate(actualRate, elapsedTimeMs) {
     return actualRate;
 }
 
+// Same order as the panel and the Mod Settings toggles
 const VISIBILITY_ELEMENT_MAP = {
     sessions:      'mod-session-count',
-    playtime:      'mod-playtime-display',
     winLoss:       'mod-win-loss-display',
+    playtime:      'mod-playtime-display',
     goldRate:      'mod-gold-rate',
-    creatureRate:  'mod-creature-rate',
-    equipmentRate: 'mod-equipment-rate',
     runeRate:      'mod-rune-rate',
-    expRate:       'mod-exp-rate',
+    equipmentRate: 'mod-equipment-rate',
+    creatureRate:  'mod-creature-rate',
     staminaRate:   'mod-total-stamina-spent',
+    expRate:       'mod-exp-rate',
     goldTotal:     'mod-total-gold-display',
+    runesTotal:    'mod-total-runes-display',
     dustTotal:     'mod-total-dust-display',
     shinyTotal:    'mod-total-shiny-display',
-    sealedTotal:   'mod-total-sealed-display',
-    runesTotal:    'mod-total-runes-display'
+    sealedTotal:   'mod-total-sealed-display'
 };
 
 const TOTAL_DISPLAY_IDS = new Set([
@@ -6369,8 +6437,8 @@ function applyVisibilitySettings() {
             el.style.display = show ? '' : 'none';
         }
     }
-    const idleEl = domCache.get('mod-idle-display');
-    if (idleEl && vis.playtime === false) idleEl.style.display = 'none';
+    // The Idle line follows Playtime and is shown or hidden by updatePlaytimeDisplay (it also knows if idle time exists)
+    updatePlaytimeDisplay(domCache.get('mod-playtime-display'));
     // A row icon shows while the rate or the total of its row does
     const shown = (id) => !!id && vis[Object.keys(VISIBILITY_ELEMENT_MAP).find((key) => VISIBILITY_ELEMENT_MAP[key] === id)] !== false;
     (domCache.get('ha-row-icons') || []).forEach(({ icon, rateId, totalId }) => {

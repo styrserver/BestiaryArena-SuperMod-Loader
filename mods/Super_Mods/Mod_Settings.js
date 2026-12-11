@@ -9986,10 +9986,10 @@ function syncHuntAnalyzerRuntimeSetting(key, value) {
   }
 }
 
+// Same order as the panel: left column top to bottom (Win/Loss and Idle sit on the right of their row), then the totals.
 const HUNT_ANALYZER_VISIBILITY_SECTIONS = [
-  ['huntVisInfoSection', [['sessions', 'huntVisSessions'], ['playtime', 'huntVisPlaytime'], ['stamina', 'huntVisStamina'], ['winLoss', 'huntVisWinLoss']]],
-  ['huntVisRatesSection', [['goldRate', 'huntVisGoldRate'], ['creatureRate', 'huntVisCreatureRate'], ['equipmentRate', 'huntVisEquipmentRate'], ['runeRate', 'huntVisRuneRate'], ['expRate', 'huntVisExpRate'], ['staminaRate', 'huntVisStaminaRate']]],
-  ['huntVisTotalsSection', [['goldTotal', 'huntVisGoldTotal'], ['dustTotal', 'huntVisDustTotal'], ['shinyTotal', 'huntVisShinyTotal'], ['sealedTotal', 'huntVisSealedTotal'], ['runesTotal', 'huntVisRunesTotal']]]
+  ['huntVisStatsSection', [['sessions', 'huntVisSessions'], ['winLoss', 'huntVisWinLoss'], ['playtime', 'huntVisPlaytime'], ['goldRate', 'huntVisGoldRate'], ['runeRate', 'huntVisRuneRate'], ['equipmentRate', 'huntVisEquipmentRate'], ['creatureRate', 'huntVisCreatureRate'], ['staminaRate', 'huntVisStaminaRate'], ['expRate', 'huntVisExpRate']]],
+  ['huntVisTotalsSection', [['goldTotal', 'huntVisGoldTotal'], ['runesTotal', 'huntVisRunesTotal'], ['dustTotal', 'huntVisDustTotal'], ['shinyTotal', 'huntVisShinyTotal'], ['sealedTotal', 'huntVisSealedTotal']]]
 ];
 
 const HUNT_ANALYZER_SETTINGS_STYLE_ID = 'mod-settings-hunt-analyzer-style';

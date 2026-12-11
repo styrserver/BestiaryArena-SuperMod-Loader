@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.6.10",
+      "changes": [
+        {
+          "mod": "Bestiary Automator",
+          "type": "fixed",
+          "text": "Autocollect Level-Up Rewards stops and waits when the server rejects a claim instead of spamming it."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "added",
+          "text": "Auto-accept player list: set each name to Ignore, Decline or Accept (even trades, never your foils or last copy), choose what everyone else gets and add senders in one click."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Shorter Copy Log summary: drops grouped per item, empty sources and repeated totals hidden, stamina net shown, plus gold and exp per hour including idle time. Hidden live stats no longer leave gaps (rows below move up)."
+        }
+      ]
+    },
+    {
       "version": "5.6.9",
       "changes": [
         {

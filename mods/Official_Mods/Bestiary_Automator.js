@@ -2037,6 +2037,8 @@ const refillStaminaIfNeeded = async () => {
 
 // Track if we've already collected rewards for this game session
 let rewardsCollectedThisSession = false;
+let levelUpBackoffUntil = 0; // pause level-up collecting after a rejected (429/400) claim
+let levelUpBackoffMs = 0;
 let cubesOpenedThisSession = false;
 let cubesOpenInProgress = false;
 let cubesLastSettledTotal = 0;
@@ -2343,7 +2345,8 @@ const setupStaminaPotionErrorHandler = () => {
 
 // Take rewards if available - only check at game start
 const takeRewardsIfAvailable = async () => {
-  const shouldCollectLevelUpRewards = config.autoCollectLevelUpRewards && !rewardsCollectedThisSession;
+  const shouldCollectLevelUpRewards = config.autoCollectLevelUpRewards && !rewardsCollectedThisSession
+    && Date.now() >= levelUpBackoffUntil;
   const shouldCollectSeashell = config.autoCollectSeashell;
   if (!shouldCollectLevelUpRewards && !shouldCollectSeashell) {
     return;
@@ -2396,11 +2399,26 @@ const takeRewardsIfAvailable = async () => {
     // re-checking for it after a delay tells us whether there's more to collect.
     const MAX_LEVELUP_REWARDS_PER_PASS = 50; // safety cap against an unexpected stuck loop
     let collectedCount = 0;
-    while (collectedCount < MAX_LEVELUP_REWARDS_PER_PASS && findButtonWithText('mods.automator.collect')) {
-      clickButtonWithText('mods.automator.collect');
+    let stuckClicks = 0;
+    let btn;
+    while (collectedCount < MAX_LEVELUP_REWARDS_PER_PASS && (btn = findButtonWithText('mods.automator.collect'))) {
+      // A rejected claim (HTTP 429 rate limit / 400) leaves the menu unchanged. Detect that and stop
+      // instead of re-clicking and flooding the server.
+      const before = (btn.closest('[role="dialog"]') || btn.parentElement || btn).textContent;
+      btn.click();
       collectedCount++;
       await sleep(TIMING.REWARDS_COLLECT_DELAY);
+      const next = findButtonWithText('mods.automator.collect');
+      const after = next ? (next.closest('[role="dialog"]') || next.parentElement || next).textContent : '';
+      stuckClicks = next && after === before ? stuckClicks + 1 : 0;
+      if (stuckClicks >= 2) {
+        levelUpBackoffMs = Math.min((levelUpBackoffMs || 30000) * 2, 600000);
+        levelUpBackoffUntil = Date.now() + levelUpBackoffMs;
+        console.warn(`[Bestiary Automator] Level-up reward claim not accepted (rate limited or rejected); pausing ${Math.round(levelUpBackoffMs / 1000)}s`);
+        break;
+      }
     }
+    if (stuckClicks < 2) levelUpBackoffMs = 0;
     if (collectedCount > 0) {
       console.log(`[Bestiary Automator] Collected ${collectedCount} level-up reward(s)`);
     }

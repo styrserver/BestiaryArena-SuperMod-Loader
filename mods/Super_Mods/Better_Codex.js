@@ -32,7 +32,11 @@
   const AUTO_KEY = 'better-codex-auto-accept';
   // Off until the player says otherwise and confirms it.
   const AUTO_DEFAULTS = {
-    accept: false, decline: false, missingOnly: true, sameRarity: true
+    accept: false, decline: false, missingOnly: true, sameRarity: true,
+    // Per-player rule, { name, mode }: 'ignore' (left to you), 'decline' or 'accept' (anything without a foil).
+    players: [],
+    // What players not on the list get: 'rules' (the rules above), 'ignore' or 'decline'.
+    others: 'rules'
   };
   // These outfits' sheets live in the game's override folder.
   const OVERRIDE_OUTFITS = new Set([145, 149, 1210, 1211]);
@@ -177,10 +181,18 @@
 
   // Returns the player's profile page data, or null if there is no such player. The page data
   // request is used because the profilePageData API carries no codexData (their cards).
+  // Names the server said do not exist, so typing them again does not send another request. The
+  // browser prints every 404 itself, and no script can hide that line.
+  const unknownNames = new Map();
+  const UNKNOWN_NAME_MS = 5 * 60 * 1000;
+
   async function fetchPlayer(query) {
+    const key = query.toLowerCase();
+    if (Date.now() - (unknownNames.get(key) || 0) < UNKNOWN_NAME_MS) return null;
     const response = await fetch(`/profile/${encodeURIComponent(query)}`, { headers: { 'x-nextjs-data': '1' } });
     if (response.status === 404) {
       console.log('[Better Codex] No player named', query);
+      unknownNames.set(key, Date.now());
       return null;
     }
     if (!response.ok) throw new Error(`profile data HTTP ${response.status}`);
@@ -2105,11 +2117,39 @@
     } catch (error) {
       console.warn('[Better Codex] Auto-accept settings unreadable:', error);
     }
-    return { ...AUTO_DEFAULTS, ...saved };
+    const settings = { ...AUTO_DEFAULTS, ...saved };
+    if (!OTHERS_MODES.includes(settings.others)) settings.others = 'rules';
+    return settings;
   }
 
   function writeAuto(changes) {
     localStorage.setItem(AUTO_KEY, JSON.stringify({ ...readAuto(), ...changes }));
+  }
+
+  const PLAYER_MODES = ['ignore', 'decline', 'accept'];
+  const OTHERS_MODES = ['rules', 'ignore', 'decline'];
+  // The most players kept.
+  const PLAYERS_KEPT = 200;
+  // Players ({ name, id }) who sent offers, newest first, for one-click adding. Not saved.
+  let seenPlayers = [];
+  // Redraws the panel's "Offers from" row when new names arrive.
+  let refreshSeen = null;
+
+  // A player is matched by id when both the list entry and the offer carry one, so a renamed player keeps
+  // their rule and a new owner of an old name does not inherit it. Otherwise by name, case-insensitive and
+  // whole, so "Ann" never matches "Anna". Null: no rule.
+  function playerMode(settings, name, id) {
+    const wanted = String(name || '').trim().toLowerCase();
+    const entry = Array.isArray(settings.players) ? settings.players.find((player) => (
+      player?.id !== undefined && id !== undefined && id !== null
+        ? String(player.id) === String(id)
+        : !!wanted && String(player?.name).trim().toLowerCase() === wanted)) : null;
+    return PLAYER_MODES.includes(entry?.mode) ? entry.mode : null;
+  }
+
+  // The player's own rule, else what everyone else gets. Null: judged by the rules.
+  function offerMode(settings, partner) {
+    return playerMode(settings, partner?.name, partner?.id) || (settings.others === 'ignore' || settings.others === 'decline' ? settings.others : null);
   }
 
   // 'foil', 'plain' or 'unknown'. Two sources are read, the card catalog and the game's own card
@@ -2165,7 +2205,7 @@
   }
 
   // Why an offer is not accepted (a string key), or null when it passes every rule. "give" is your side.
-  function judgeOffer(offer, settings, rows) {
+  function judgeOffer(offer, settings, rows, trusted = false) {
     // Without a single foil in the catalog, its foil flags cannot be relied on.
     const catalogHasFoils = rows && Object.values(rows).some((list) => list.some((row) => row.card?.foil === true));
     if (!catalogHasFoils || !globalThis.state?.player?.getSnapshot?.()?.context?.codex) return { reason: 'noData' };
@@ -2175,8 +2215,9 @@
     // You never give a foil; receiving one is allowed. No setting changes this.
     const give = resolveSide(offer.give, rows, false);
     const get = resolveSide(offer.get, rows, true);
-    // Asking for your foil with no foil in return, once their whole side has been read.
-    if (give.reason === 'foil' && !get.reason && !get.holdsFoil) return { reason: 'foilForPlain' };
+    // Asking for your foil with no foil in return, once their whole side has been read. Not for a
+    // trusted player, whose offers are never declined by the rules.
+    if (!trusted && give.reason === 'foil' && !get.reason && !get.holdsFoil) return { reason: 'foilForPlain' };
     const reason = give.reason || get.reason;
     if (reason) return { reason };
     const sides = { give: give.cards, get: get.cards, holdsFoil: get.holdsFoil };
@@ -2186,6 +2227,8 @@
     if (give.cards.some((card) => owned(card) < card.amount)) return { reason: 'notOwned', ...sides };
     // The game only offers spares in a trade; checked again as a mistake cannot be undone.
     if (give.cards.some((card) => owned(card) - card.amount < 1)) return { reason: 'lastCopy', ...sides };
+    // A trusted player skips the preferences below, but never the three safety checks above.
+    if (trusted) return { reason: null, ...sides };
     if (settings.missingOnly && get.cards.some((card) => owned(card) > 0 || card.amount > 1)) return { reason: 'alreadyOwned', ...sides };
     // Pair by pair, lowest with lowest; the sides have the same number of cards here.
     const rarities = (cards) => cards.flatMap((card) => Array(card.amount).fill(card.rarity)).sort((a, b) => a - b);
@@ -2378,6 +2421,13 @@
       }
       const { received, trades } = await fetchOffers(context.lastTradeId);
       if (disposed) return;
+      // Newest senders first, for the panel's one-click add.
+      for (const offer of received) {
+        const { name, id } = offer.partner || {};
+        if (name && !offer.proposedByPlayer && !seenPlayers.some((seen) => seen.name === name)) seenPlayers.unshift({ name, id });
+      }
+      seenPlayers.length = Math.min(seenPlayers.length, 20);
+      refreshSeen?.();
       let done = null;
       const declined = [];
       const judged = readAuto().accept && !trades.length ? received : [];
@@ -2385,10 +2435,14 @@
         // Read each time: it may have been switched off while waiting.
         const settings = readAuto();
         if (!settings.accept) break;
-        const verdict = judgeOffer(offer, settings, getCatalogRows());
-        console.log('[Better Codex] Offer', offer.id, verdict.reason || 'passes', '-', describe(offer, verdict));
+        const mode = offerMode(settings, offer.partner);
+        if (mode === 'ignore') continue;
+        // 'decline' is declined whatever the offer holds, even when "Decline" is off.
+        const declineAlways = mode === 'decline';
+        const verdict = declineAlways ? { reason: 'listed' } : judgeOffer(offer, settings, getCatalogRows(), mode === 'accept');
+        console.log('[Better Codex] Offer', offer.id, 'from', offer.partner?.name, `(id ${offer.partner?.id ?? 'not sent'}, rule ${mode || 'rules'})`, verdict.reason || 'passes', '-', declineAlways ? offer.partner.name : describe(offer, verdict));
         if (verdict.reason) {
-          if (settings.decline && DECLINE_REASONS.has(verdict.reason) && !verdict.holdsFoil) {
+          if (declineAlways || (mode !== 'accept' && settings.decline && DECLINE_REASONS.has(verdict.reason) && !verdict.holdsFoil)) {
             try {
               await declineOffer(offer);
               declined.push(offer);
@@ -2430,7 +2484,7 @@
 
   function buildAutoPanel(buttonClass) {
     const panel = element('div', 'pixel-font-14 frame-pressed-1 surface-dark mt-2 grid gap-1 p-2 text-whiteRegular');
-    panel.style.cssText = 'display:none;max-height:220px;overflow-y:auto;';
+    panel.style.cssText = 'display:none;';
     const settings = readAuto();
     const changed = (changes) => {
       writeAuto(changes);
@@ -2478,14 +2532,190 @@
     // Styled as Mod Settings styles its warnings, and first so it is seen before anything is switched on.
     const warning = element('div', '', `⚠️ ${t('foilRule')} ⚠️`);
     warning.style.cssText = 'color:#ffc107;background:rgba(255,193,7,0.1);border:1px solid rgba(255,193,7,0.3);padding:6px;font-weight:bold;text-align:center;';
+    // Two columns: the name, and a button cycling Ignore -> Decline -> Accept.
+    const columns = 'display:grid;gap:4px;grid-template-columns:minmax(0,1fr) 84px;align-items:center;';
+    // Headers and players scroll on their own; the add row above stays in view. Both reserve the
+    // scrollbar's width, so their columns line up.
+    const playerList = element('div', '');
+    playerList.style.cssText = `${columns}align-content:start;height:88px;overflow-y:auto;scrollbar-gutter:stable;`;
+    // The default for players not on the list sits above the list, in the same columns.
+    const othersRow = element('div', '');
+    othersRow.style.cssText = `${columns}scrollbar-gutter:stable;overflow:hidden;`;
+    const addRow = element('div', '');
+    // The padding gives the box's 2px focus ring room inside the clipping; the margin cancels it.
+    addRow.style.cssText = `${columns}scrollbar-gutter:stable;overflow:hidden;padding:2px;margin:-2px;`;
+    const MODE_COLORS = { rules: 'blue', ignore: null, decline: 'red', accept: 'green' };
+    const modeButton = (mode, tip, onClick) => {
+      const button = paintButton(element('button', buttonClass, t(`mode_${mode}`)), MODE_COLORS[mode]);
+      button.type = 'button';
+      button.style.width = '100%';
+      button.title = tip;
+      button.addEventListener('click', onClick);
+      return button;
+    };
+    // The list index waiting for its Accept to be confirmed in place of the row's mode button.
+    let pendingAccept = null;
+    const next = (modes, mode) => modes[(modes.indexOf(mode) + 1) % modes.length];
+    // Search-box styled fields, as the Hunt Analyzer's.
+    const textBar = (placeholder) => {
+      const bar = element('div', 'flex h-[18px] focus-within:ring-2 focus-within:ring-messageOut');
+      const field = element('input', 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular placeholder:text-whiteDark/60 w-full rounded-none');
+      field.type = 'text';
+      field.placeholder = placeholder;
+      field.spellcheck = false;
+      field.autocomplete = 'off';
+      // Typing must not trigger the game's hotkeys.
+      ['keydown', 'keyup', 'keypress'].forEach((type) => field.addEventListener(type, (event) => event.stopPropagation()));
+      bar.appendChild(field);
+      return { bar, field };
+    };
+    const addEntries = (entries) => {
+      const list = readAuto().players.slice();
+      for (const entry of entries) {
+        if (entry.name && list.length < PLAYERS_KEPT && !playerMode({ players: list }, entry.name, entry.id)) list.push(entry);
+      }
+      changed({ players: list });
+      renderPlayers();
+    };
+    // Senders not on the list yet, one click from adding.
+    const seenRow = element('div', 'flex gap-1');
+    seenRow.style.cssText = 'overflow:hidden;white-space:nowrap;align-items:center;';
+    const renderSeen = () => {
+      const names = seenPlayers.filter((seen) => !playerMode(readAuto(), seen.name, seen.id)).slice(0, 3);
+      // With no new senders the line says so, instead of being empty.
+      seenRow.replaceChildren(element('span', 'text-whiteDark', names.length ? t('seenFrom') : t('seenNone')), ...names.map((seen) => {
+        const chip = element('button', 'focus-style-visible', `+ ${seen.name}`);
+        chip.type = 'button';
+        chip.title = t('seenTip');
+        chip.style.cssText = 'text-decoration:underline;';
+        chip.addEventListener('click', () => addEntries([{ name: seen.name, id: seen.id, mode: 'ignore' }]));
+        return chip;
+      }));
+    };
+    refreshSeen = renderSeen;
+    const renderPlayers = () => {
+      const settings = readAuto();
+      // By name, so a row stays put when its mode changes. Handlers work on the stored index.
+      const shown = settings.players.map((player, index) => ({ player, index }))
+        .sort((a, b) => a.player.name.localeCompare(b.player.name));
+      const rows = shown.flatMap(({ player, index }) => {
+        const name = element('span', 'flex items-center gap-1');
+        const remove = element('button', 'focus-style-visible', '×');
+        remove.type = 'button';
+        remove.addEventListener('click', () => {
+          pendingAccept = null;
+          changed({ players: readAuto().players.filter((_, i) => i !== index) });
+          renderPlayers();
+        });
+        name.style.cssText = 'min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;';
+        // Accept trades without asking and a trade cannot be undone, so it is confirmed first, in the row.
+        if (pendingAccept === index) {
+          name.append(remove, element('span', '', t('confirmPlayerAccept').replace('{name}', player.name)));
+          const choice = (label, color, tip, onClick) => {
+            const button = paintButton(element('button', buttonClass, label), color);
+            button.type = 'button';
+            button.title = tip;
+            button.style.flex = '1';
+            button.addEventListener('click', onClick);
+            return button;
+          };
+          const pair = element('div', 'flex gap-1');
+          pair.append(
+            choice('✓', 'green', t('confirmYes'), () => {
+              pendingAccept = null;
+              changed({ players: readAuto().players.map((entry, i) => (i === index ? { ...entry, mode: 'accept' } : entry)) });
+              renderPlayers();
+            }),
+            choice('✕', 'red', t('confirmNo'), () => {
+              pendingAccept = null;
+              renderPlayers();
+            }));
+          return [name, pair];
+        }
+        name.append(remove, profileLink(player.name));
+        const mode = modeButton(player.mode, t(`tip_${player.mode}`), () => {
+          const chosen = next(PLAYER_MODES, player.mode);
+          if (chosen === 'accept') pendingAccept = index;
+          else changed({ players: readAuto().players.map((entry, i) => (i === index ? { ...entry, mode: chosen } : entry)) });
+          renderPlayers();
+        });
+        return [name, mode];
+      });
+      othersRow.replaceChildren(element('span', 'text-whiteDark', t('others')),
+        modeButton(settings.others, t(`othersTip_${settings.others}`), () => {
+          changed({ others: next(OTHERS_MODES, readAuto().others) });
+          renderPlayers();
+        }));
+      // The two columns are always there: headers, then the players.
+      // The headers stay at the top of the list while it scrolls.
+      const header = (key) => {
+        const cell = element('span', 'text-whiteDark surface-dark', t(key));
+        cell.style.cssText = 'position:sticky;top:0;z-index:1;';
+        return cell;
+      };
+      const empty = element('span', 'text-whiteDark', t('emptyPlayers'));
+      empty.style.cssText = 'grid-column:1/-1;opacity:0.6;text-align:center;height:62px;display:flex;align-items:center;justify-content:center;';
+      playerList.replaceChildren(header('playerCol'), header('modeCol'), ...(rows.length ? rows : [empty]));
+      renderSeen();
+    };
+    const name = textBar(t('playerName'));
+    const add = element('button', 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 -mb-px h-[19px]', t('addPlayer'));
+    add.type = 'button';
+    add.style.width = '100%';
+    const notice = element('div', '');
+    notice.style.cssText = 'display:none;color:#ff6b6b;';
+    const showNotice = (text, color = '#ff6b6b') => {
+      notice.textContent = text;
+      notice.style.color = color;
+      notice.style.display = text ? '' : 'none';
+    };
+    name.field.addEventListener('input', () => showNotice(''));
+    let checking = false;
+    // The name must belong to a real player; the list keeps the name as the game spells it.
+    const addPlayer = async () => {
+      const typed = name.field.value.trim();
+      if (!typed || checking) return;
+      checking = true;
+      add.disabled = true;
+      showNotice(t('checking'), '');
+      try {
+        const player = await fetchPlayer(typed);
+        if (disposed) return;
+        if (!player) return showNotice(t('noSuchPlayer').replace('{name}', typed));
+        showNotice('');
+        addEntries([{ name: player.name, id: player.id, mode: 'ignore' }]);
+        name.field.value = '';
+      } catch (error) {
+        console.warn('[Better Codex] Player check failed:', error);
+        if (!disposed) showNotice(t('checkFailed'));
+      } finally {
+        checking = false;
+        add.disabled = false;
+      }
+    };
+    add.addEventListener('click', addPlayer);
+    name.field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') addPlayer();
+    });
+    addRow.append(name.bar, add);
+    renderPlayers();
+    // The players are their own section below the separator.
+    const playerSection = element('div', 'grid gap-1');
+    // One line of fixed height for the error and the "Offers from" links, so showing either never moves the rest.
+    const statusRow = element('div', '');
+    statusRow.style.cssText = 'height:16px;overflow:hidden;white-space:nowrap;';
+    statusRow.append(notice, seenRow);
+    playerSection.append(addRow, statusRow, othersRow, playerList);
     panel.append(warning, toggle, element('div', 'separator my-0'),
-      checkbox('missingOnly'), checkbox('sameRarity'), checkbox('decline'));
+      checkbox('missingOnly'), checkbox('sameRarity'), checkbox('decline'), element('div', 'separator my-0'),
+      playerSection);
     return panel;
   }
 
   function removeAutoUi() {
     autoNodes.forEach((node) => node.remove());
     autoNodes = [];
+    refreshSeen = null;
   }
 
   // Gives a copied game button one of the game's own colours, or its plain look without one.
@@ -2771,6 +3001,8 @@
       followTimer = null;
       pendingLookup = '';
       players.clear();
+      seenPlayers = [];
+      unknownNames.clear();
       removeResult();
       removeSpares();
       removeAutoUi();
