@@ -2011,7 +2011,6 @@ function createInventoryStyleCreaturePortrait(creatureData) {
         const shinyIcon = document.createElement('img');
         shinyIcon.src = 'https://bestiaryarena.com/assets/icons/shiny-star.png';
         shinyIcon.alt = t('mods.huntAnalyzer.shiny');
-        shinyIcon.title = t('mods.huntAnalyzer.shiny');
         shinyIcon.style.cssText = 'position: absolute; bottom: 1px; right: 0; z-index: 3; image-rendering: pixelated;';
         containerSlot.appendChild(shinyIcon);
     }
@@ -2021,7 +2020,6 @@ function createInventoryStyleCreaturePortrait(creatureData) {
         sealedIcon.src = SEALED_ICON_SRC;
         sealedIcon.className = 'tier-stars pixelated absolute right-0 top-0 z-2 opacity-75';
         sealedIcon.alt = t('mods.huntAnalyzer.sealed');
-        sealedIcon.title = t('mods.huntAnalyzer.sealed');
         sealedIcon.style.filter = 'drop-shadow(black 0px 0px 1px)';
         containerSlot.appendChild(sealedIcon);
     }
@@ -3199,7 +3197,6 @@ function createCountOverlay(count) {
     countSpan.style.textShadow = NATIVE_BADGE_TEXT_SHADOW;
     countSpan.style.zIndex = '10';
     countSpan.textContent = formatCompactInt(count || 1);
-    countSpan.title = formatExactInt(count || 1);
     return countSpan;
 }
 
@@ -3854,7 +3851,7 @@ function createFilterDropdown({ id, tooltip, getOptions, getSelected, getLabel, 
     const syncLabel = () => {
         const label = getLabel(getSelected());
         labelSpan.textContent = label;
-        labelSpan.title = label;
+        button.title = `${tooltip}: ${label}`;
     };
 
     const setOpen = (open) => {
@@ -5281,7 +5278,6 @@ function updateFilteredSectionTitle(titleId, labelKey, totalCount, shownCount = 
     const title = document.getElementById(titleId);
     if (!title) return;
     title.textContent = t(labelKey);
-    title.title = title.textContent;
     const count = document.getElementById(titleId + '-count');
     if (count) {
         const searching = isSearchActive() && shownCount !== totalCount;
@@ -5360,7 +5356,9 @@ function resolveLootGridVisual(data) {
                         const dropRate = createDropRateOverlay(data);
                         if (equipmentPortrait.tagName === 'BUTTON' && equipmentPortrait.firstChild?.nodeType) {
                             const portrait = equipmentPortrait.firstChild;
-                            portrait.appendChild(createCountOverlay(data.count));
+                            const portraitCount = createCountOverlay(data.count);
+                            portraitCount.title = formatExactInt(data.count || 1);
+                            portrait.appendChild(portraitCount);
                             if (dropRate) portrait.appendChild(dropRate);
                             addStatIconToPortrait(portrait, stat);
                             return portrait;

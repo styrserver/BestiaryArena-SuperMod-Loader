@@ -105,6 +105,8 @@
   let rateLimitedDelay = 0;
   let checkingOffers = false;
   let autoNodes = [];
+  // Disconnects the player list's scrollbar observer.
+  let stopScroll = null;
   // Offer id:revision already announced.
   const announced = new Set();
   let offerToast = null;
@@ -1939,6 +1941,8 @@
     style.textContent = `@keyframes better-codex-rainbow { ${colors.map((color, index) =>
       `${Math.round((index / (colors.length - 1)) * 100)}% { color: ${color}; }`).join(' ')} }
       button[data-better-codex-on] { animation: better-codex-rainbow 3s linear infinite; }
+      .better-codex-scroll { scrollbar-width: none; }
+      .better-codex-scroll::-webkit-scrollbar { display: none; }
       @keyframes better-codex-found {
         0%, 50%, 100% { transform: none; filter: drop-shadow(0 0 1px #ffe066); }
         15% { transform: translateY(-2px) scale(1.5); filter: drop-shadow(0 0 4px #ffe066); }
@@ -2130,10 +2134,6 @@
   const OTHERS_MODES = ['rules', 'ignore', 'decline'];
   // The most players kept.
   const PLAYERS_KEPT = 200;
-  // Players ({ name, id }) who sent offers, newest first, for one-click adding. Not saved.
-  let seenPlayers = [];
-  // Redraws the panel's "Offers from" row when new names arrive.
-  let refreshSeen = null;
 
   // A player is matched by id when both the list entry and the offer carry one, so a renamed player keeps
   // their rule and a new owner of an old name does not inherit it. Otherwise by name, case-insensitive and
@@ -2421,13 +2421,6 @@
       }
       const { received, trades } = await fetchOffers(context.lastTradeId);
       if (disposed) return;
-      // Newest senders first, for the panel's one-click add.
-      for (const offer of received) {
-        const { name, id } = offer.partner || {};
-        if (name && !offer.proposedByPlayer && !seenPlayers.some((seen) => seen.name === name)) seenPlayers.unshift({ name, id });
-      }
-      seenPlayers.length = Math.min(seenPlayers.length, 20);
-      refreshSeen?.();
       let done = null;
       const declined = [];
       const judged = readAuto().accept && !trades.length ? received : [];
@@ -2515,6 +2508,7 @@
       changed({ accept });
       paintAutoButton(autoNodes[0]);
       showToggle();
+      syncGrey();
       const codex = document.getElementById(SEARCH_ID)?.closest('[role="dialog"]');
       if (codex) markTradesButton(codex);
       // Offers already waiting are judged at once, not at the next scheduled check.
@@ -2534,16 +2528,21 @@
     warning.style.cssText = 'color:#ffc107;background:rgba(255,193,7,0.1);border:1px solid rgba(255,193,7,0.3);padding:6px;font-weight:bold;text-align:center;';
     // Two columns: the name, and a button cycling Ignore -> Decline -> Accept.
     const columns = 'display:grid;gap:4px;grid-template-columns:minmax(0,1fr) 84px;align-items:center;';
-    // Headers and players scroll on their own; the add row above stays in view. Both reserve the
-    // scrollbar's width, so their columns line up.
+    // Headers and players scroll on their own; the add row above stays in view. The rows above reserve
+    // the scrollbar's width, so their columns line up.
     const playerList = element('div', '');
-    playerList.style.cssText = `${columns}align-content:start;height:88px;overflow-y:auto;scrollbar-gutter:stable;`;
+    playerList.style.cssText = `${columns}align-content:start;`;
+    const listScroll = buildGameScroll(playerList, '88px', (px) => {
+      othersRow.style.paddingRight = `${px}px`;
+      addRow.style.paddingRight = `${px + 2}px`;
+    });
+    stopScroll = listScroll.stop;
     // The default for players not on the list sits above the list, in the same columns.
     const othersRow = element('div', '');
-    othersRow.style.cssText = `${columns}scrollbar-gutter:stable;overflow:hidden;`;
+    othersRow.style.cssText = `${columns}`;
     const addRow = element('div', '');
     // The padding gives the box's 2px focus ring room inside the clipping; the margin cancels it.
-    addRow.style.cssText = `${columns}scrollbar-gutter:stable;overflow:hidden;padding:2px;margin:-2px;`;
+    addRow.style.cssText = `${columns}overflow:hidden;padding:2px;margin:-2px;`;
     const MODE_COLORS = { rules: 'blue', ignore: null, decline: 'red', accept: 'green' };
     const modeButton = (mode, tip, onClick) => {
       const button = paintButton(element('button', buttonClass, t(`mode_${mode}`)), MODE_COLORS[mode]);
@@ -2577,31 +2576,19 @@
       changed({ players: list });
       renderPlayers();
     };
-    // Senders not on the list yet, one click from adding.
-    const seenRow = element('div', 'flex gap-1');
-    seenRow.style.cssText = 'overflow:hidden;white-space:nowrap;align-items:center;';
-    const renderSeen = () => {
-      const names = seenPlayers.filter((seen) => !playerMode(readAuto(), seen.name, seen.id)).slice(0, 3);
-      // With no new senders the line says so, instead of being empty.
-      seenRow.replaceChildren(element('span', 'text-whiteDark', names.length ? t('seenFrom') : t('seenNone')), ...names.map((seen) => {
-        const chip = element('button', 'focus-style-visible', `+ ${seen.name}`);
-        chip.type = 'button';
-        chip.title = t('seenTip');
-        chip.style.cssText = 'text-decoration:underline;';
-        chip.addEventListener('click', () => addEntries([{ name: seen.name, id: seen.id, mode: 'ignore' }]));
-        return chip;
-      }));
-    };
-    refreshSeen = renderSeen;
     const renderPlayers = () => {
       const settings = readAuto();
       // By name, so a row stays put when its mode changes. Handlers work on the stored index.
       const shown = settings.players.map((player, index) => ({ player, index }))
-        .sort((a, b) => a.player.name.localeCompare(b.player.name));
+        .sort((a, b) => a.player.name.localeCompare(b.player.name, undefined, { sensitivity: 'base', numeric: true }));
       const rows = shown.flatMap(({ player, index }) => {
         const name = element('span', 'flex items-center gap-1');
-        const remove = element('button', 'focus-style-visible', '×');
+        // A small game-style icon button, as the Hunt Analyzer's search clear.
+        const remove = element('button', 'focus-style-visible flex shrink-0 items-center justify-center text-whiteRegular frame-1 active:frame-pressed-1 surface-regular h-[16px] px-1');
         remove.type = 'button';
+        remove.title = t('removePlayer');
+        remove.setAttribute('aria-label', t('removePlayer'));
+        remove.appendChild(iconSvg('x'));
         remove.addEventListener('click', () => {
           pendingAccept = null;
           changed({ players: readAuto().players.filter((_, i) => i !== index) });
@@ -2612,21 +2599,23 @@
         if (pendingAccept === index) {
           name.append(remove, element('span', '', t('confirmPlayerAccept').replace('{name}', player.name)));
           const choice = (label, color, tip, onClick) => {
-            const button = paintButton(element('button', buttonClass, label), color);
+            const button = paintButton(element('button', buttonClass), color);
+            button.appendChild(iconSvg(label));
             button.type = 'button';
             button.title = tip;
+            button.setAttribute('aria-label', tip);
             button.style.flex = '1';
             button.addEventListener('click', onClick);
             return button;
           };
           const pair = element('div', 'flex gap-1');
           pair.append(
-            choice('✓', 'green', t('confirmYes'), () => {
+            choice('check', 'green', t('confirmYes'), () => {
               pendingAccept = null;
               changed({ players: readAuto().players.map((entry, i) => (i === index ? { ...entry, mode: 'accept' } : entry)) });
               renderPlayers();
             }),
-            choice('✕', 'red', t('confirmNo'), () => {
+            choice('x', 'red', t('confirmNo'), () => {
               pendingAccept = null;
               renderPlayers();
             }));
@@ -2644,6 +2633,7 @@
       othersRow.replaceChildren(element('span', 'text-whiteDark', t('others')),
         modeButton(settings.others, t(`othersTip_${settings.others}`), () => {
           changed({ others: next(OTHERS_MODES, readAuto().others) });
+          syncGrey();
           renderPlayers();
         }));
       // The two columns are always there: headers, then the players.
@@ -2656,19 +2646,19 @@
       const empty = element('span', 'text-whiteDark', t('emptyPlayers'));
       empty.style.cssText = 'grid-column:1/-1;opacity:0.6;text-align:center;height:62px;display:flex;align-items:center;justify-content:center;';
       playerList.replaceChildren(header('playerCol'), header('modeCol'), ...(rows.length ? rows : [empty]));
-      renderSeen();
     };
     const name = textBar(t('playerName'));
     const add = element('button', 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 -mb-px h-[19px]', t('addPlayer'));
     add.type = 'button';
     add.style.width = '100%';
     const notice = element('div', '');
-    notice.style.cssText = 'display:none;color:#ff6b6b;';
+    // With nothing to report the line shows a dim hint, so the row never looks broken.
     const showNotice = (text, color = '#ff6b6b') => {
-      notice.textContent = text;
-      notice.style.color = color;
-      notice.style.display = text ? '' : 'none';
+      notice.textContent = text || t('statusHint');
+      notice.style.color = text ? color : '';
+      notice.classList.toggle('text-whiteDark', !text);
     };
+    showNotice('');
     name.field.addEventListener('input', () => showNotice(''));
     let checking = false;
     // The name must belong to a real player; the list keeps the name as the game spells it.
@@ -2701,21 +2691,126 @@
     renderPlayers();
     // The players are their own section below the separator.
     const playerSection = element('div', 'grid gap-1');
-    // One line of fixed height for the error and the "Offers from" links, so showing either never moves the rest.
+    // One line of fixed height for the check/error text, so showing it never moves the rest.
     const statusRow = element('div', '');
     statusRow.style.cssText = 'height:16px;overflow:hidden;white-space:nowrap;';
-    statusRow.append(notice, seenRow);
-    playerSection.append(addRow, statusRow, othersRow, playerList);
-    panel.append(warning, toggle, element('div', 'separator my-0'),
-      checkbox('missingOnly'), checkbox('sameRarity'), checkbox('decline'), element('div', 'separator my-0'),
+    statusRow.appendChild(notice);
+    playerSection.append(addRow, statusRow, othersRow, listScroll.root);
+    // The three rules only judge players the list does not name, and only when "Everyone else" is Rules;
+    // listed players are accepted, declined or left alone without them. Nothing is judged while auto-accept
+    // is off. Dimmed, not disabled, so they can still be set up first.
+    const rulesGroup = element('div', 'grid gap-1');
+    rulesGroup.append(checkbox('missingOnly'), checkbox('sameRarity'), checkbox('decline'));
+    const syncGrey = () => {
+      const { accept, others } = readAuto();
+      const dim = (node, off) => {
+        node.style.opacity = off ? '0.5' : '';
+        node.style.transition = 'opacity 0.15s';
+      };
+      dim(rulesGroup, !accept || others !== 'rules');
+      dim(playerSection, !accept);
+    };
+    syncGrey();
+    panel.append(warning, toggle, element('div', 'separator my-0'), rulesGroup, element('div', 'separator my-0'),
       playerSection);
     return panel;
   }
 
+  // Scroll area with the game's own scrollbar (frame-1 track, pixel handle), as the Hunt Analyzer's lists.
+  // The 12px track plus a 2px gap to the buttons shows, and is reserved, only while the list scrolls; onGutter(px) lets the rows above
+  // keep their columns lined up with it.
+  function buildGameScroll(content, height, onGutter) {
+    ensureStyle();
+    const GUTTER = 14;
+    const root = element('div', 'relative overflow-hidden');
+    root.style.cssText = `height:${height};`;
+    const viewport = element('div', 'better-codex-scroll');
+    viewport.style.cssText = 'height:100%;overflow-x:hidden;overflow-y:scroll;';
+    viewport.appendChild(content);
+    const bar = element('div', 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 w-3');
+    bar.dataset.orientation = 'vertical';
+    bar.style.cssText = 'position:absolute;top:0;right:0;bottom:0;';
+    const thumb = element('div', 'relative flex-1 scrollbar-vertical');
+    thumb.dataset.orientation = 'vertical';
+    thumb.style.cursor = 'pointer';
+    bar.appendChild(thumb);
+    // Sizes are measured only when the box or its content resizes. A scroll then just moves the handle
+    // (one transform), so dragging a long list never forces a layout per frame.
+    let shown = null;
+    let m = { view: 0, total: 0, size: 0, travel: 0 };
+    const measure = () => {
+      const view = viewport.clientHeight;
+      const total = viewport.scrollHeight;
+      const size = total > view ? Math.max(30, (view * view) / total) : view;
+      m = { view, total, size, travel: Math.max(0, view - size) };
+      thumb.style.height = `${size}px`;
+      const scrollable = total > view + 1;
+      if (scrollable !== shown) {
+        shown = scrollable;
+        bar.style.display = scrollable ? 'flex' : 'none';
+        root.style.paddingRight = scrollable ? `${GUTTER}px` : '0';
+        onGutter(scrollable ? GUTTER : 0);
+      }
+    };
+    const place = () => {
+      const range = m.total - m.view;
+      thumb.style.transform = `translate3d(0,${range > 0 ? Math.round((viewport.scrollTop / range) * m.travel) : 0}px,0)`;
+    };
+    let frame = 0;
+    const queue = (remeasure) => {
+      if (remeasure) measure();
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); });
+    };
+    viewport.addEventListener('scroll', () => queue(false), { passive: true });
+    const observer = new ResizeObserver(() => queue(true));
+    observer.observe(viewport);
+    observer.observe(content);
+    bar.addEventListener('mousedown', (event) => {
+      if (event.target === thumb) return;
+      const { view, total, size, travel } = m;
+      if (total <= view || travel <= 0) return;
+      const y = event.clientY - bar.getBoundingClientRect().top - size / 2;
+      viewport.scrollTop = (Math.min(Math.max(y, 0), travel) / travel) * (total - view);
+    });
+    thumb.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      const startY = event.clientY;
+      const startTop = viewport.scrollTop;
+      const { view, total, travel } = m;
+      const onMove = (move) => {
+        if (travel > 0) viewport.scrollTop = startTop + ((move.clientY - startY) / travel) * (total - view);
+      };
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+    root.append(viewport, bar);
+    return { root, stop: () => { observer.disconnect(); cancelAnimationFrame(frame); } };
+  }
+
+  // The game's own 11px line icons (lucide paths), as its buttons carry them.
+  const ICON_PATHS = { x: ['M18 6 6 18', 'm6 6 12 12'], check: ['M20 6 9 17l-5-5'] };
+  function iconSvg(name) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    for (const [key, value] of Object.entries({ width: '11', height: '11', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(key, value);
+    for (const d of ICON_PATHS[name]) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+
   function removeAutoUi() {
+    stopScroll?.();
+    stopScroll = null;
     autoNodes.forEach((node) => node.remove());
     autoNodes = [];
-    refreshSeen = null;
   }
 
   // Gives a copied game button one of the game's own colours, or its plain look without one.
@@ -3001,7 +3096,6 @@
       followTimer = null;
       pendingLookup = '';
       players.clear();
-      seenPlayers = [];
       unknownNames.clear();
       removeResult();
       removeSpares();

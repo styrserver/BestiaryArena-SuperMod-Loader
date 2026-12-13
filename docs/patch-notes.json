@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.6.11",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Cleaner tooltips: item and creature names no longer get hidden by count or icon tooltips, and filter dropdowns show the chosen value."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "changed",
+          "text": "Auto-accept player list: removed the \"Offers from\" suggestions, sorted names ignoring case and gave the list the game's scrollbar and dimmed rules and players that currently have no effect."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "fixed",
+          "text": "Mods you turn off no longer come back on after a reload when you have community mods installed."
+        }
+      ]
+    },
+    {
       "version": "5.6.10",
       "changes": [
         {

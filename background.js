@@ -53,6 +53,7 @@ const browserAPI = (function() {
 const scriptCache = {};
 
 let localMods = [];
+let modToggleQueue = Promise.resolve();
 let registeredTabs = new Set(); // Track which tabs have received local mods
 
 const LOADER_ERROR_STORAGE_KEY = 'ba-loader-errors';
@@ -229,6 +230,28 @@ function sortLocalModsList(mods) {
   });
 }
 
+const isUserMod = (mod) => mod.name.startsWith('User Mods/');
+
+// Only writer of the stored `localMods`. User Mods are left out: `manualMods` owns them, with their source code.
+// chrome.storage.sync allows 8 KB per item, so it carries the on/off states only.
+// Returns false if a stale sync copy is left behind, which would override this save on the next read.
+async function saveLocalMods(mods) {
+  const entries = mods.filter((mod) => !isUserMod(mod)).map(({ content, ...entry }) => entry);
+  await browserAPI.storage.local.set({ localMods: entries });
+  try {
+    await browserAPI.storage.sync.set({ localMods: entries.map(({ name, enabled }) => ({ name, enabled })) });
+  } catch (syncError) {
+    console.warn('[Background] sync write of localMods failed, keeping local only:', syncError?.message || syncError);
+    try {
+      await browserAPI.storage.sync.remove('localMods');
+    } catch (removeError) {
+      console.error('[Background] Could not drop the stale synced mod states:', removeError);
+      return false;
+    }
+  }
+  return true;
+}
+
 async function reconcileBundledMods(storedMods) {
   const bundledPaths = BestiaryModRegistry.getAllMods();
   const defaultEnabledMods = BestiaryModRegistry.DEFAULT_ENABLED_MODS;
@@ -254,12 +277,7 @@ async function reconcileBundledMods(storedMods) {
   if (!changed) return storedMods;
 
   const merged = sortLocalModsList(Array.from(byName.values()));
-  await browserAPI.storage.local.set({ localMods: merged });
-  try {
-    await browserAPI.storage.sync.set({ localMods: merged });
-  } catch (syncError) {
-    console.warn('[Background] sync write of localMods skipped:', syncError?.message || syncError);
-  }
+  await saveLocalMods(merged);
   console.log('[Background] Reconciled stored mods with mod-registry');
   return merged;
 }
@@ -419,9 +437,6 @@ async function setActiveScripts(activeScripts) {
 // Rejects when the stored states cannot be read. Never return [] for a failure: callers would treat every mod as
 // new and save the defaults over the user's choices.
 async function getLocalMods() {
-  // Get file-based mods
-  let mods = [];
-  
   // Check if manual mods exist
   const manualData = await browserAPI.storage.local.get('manualMods');
   const manualMods = manualData.manualMods || [];
@@ -434,17 +449,16 @@ async function getLocalMods() {
     console.warn('[Background] sync read of localMods failed, using local:', syncError?.message || syncError);
   }
   
-  if (syncData.localMods && syncData.localMods.length > 0) {
-    // Sync is source of truth; mirror to local only when it differs (avoid a write per read).
-    const localCopy = (await browserAPI.storage.local.get('localMods')).localMods;
-    if (JSON.stringify(localCopy) !== JSON.stringify(syncData.localMods)) {
-      await browserAPI.storage.local.set({ localMods: syncData.localMods });
-    }
-    mods = syncData.localMods;
-  } else {
-    // Fall back to local storage
-    const localData = await browserAPI.storage.local.get('localMods');
-    mods = localData.localMods || [];
+  // local holds the full entries; synced on/off states win over it
+  const localCopy = (await browserAPI.storage.local.get('localMods')).localMods || [];
+  const stored = new Map(localCopy.map((mod) => [mod.name, mod]));
+  for (const { name, enabled } of syncData.localMods || []) {
+    stored.set(name, { ...(stored.get(name) || buildBundledModEntry(name, [])), enabled });
+  }
+  let mods = Array.from(stored.values()).filter((mod) => !isUserMod(mod));
+  // Mirror to local only when it differs (avoid a write per read)
+  if (JSON.stringify(localCopy) !== JSON.stringify(mods)) {
+    await browserAPI.storage.local.set({ localMods: mods });
   }
   
   // Convert manual mods to the same format as file-based mods
@@ -474,15 +488,7 @@ async function getLocalMods() {
   }
   const result = sortLocalModsList(Array.from(byName.values()));
   if (ensureWelcomeModAlwaysEnabled(result)) {
-    // Persist only file-based mods: manual mods carry full source in `content` and
-    // live in local `manualMods`. Writing them to sync blows the 8KB per-item quota.
-    const persistable = result.filter((m) => m.type !== 'manual');
-    await browserAPI.storage.local.set({ localMods: persistable });
-    try {
-      await browserAPI.storage.sync.set({ localMods: persistable });
-    } catch (syncError) {
-      console.warn('[Background] sync write of localMods skipped:', syncError?.message || syncError);
-    }
+    await saveLocalMods(result);
   }
   return result;
 }
@@ -691,7 +697,7 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
     console.log('Background: Registering local mods:', message.mods);
     
     // Get existing mods to preserve enabled states
-    getLocalMods().then(existingMods => {
+    getLocalMods().then(async existingMods => {
       const newMods = message.mods || [];
       
       // Create a map of existing mod states
@@ -717,12 +723,8 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       console.log('Background: Processed local mods with preserved states:', localMods);
 
-      // Save to sync storage first, then to local
-      browserAPI.storage.sync.set({ localMods }, () => {
-        browserAPI.storage.local.set({ localMods }, () => {
-          sendResponse({ success: true, mods: localMods });
-        });
-      });
+      await saveLocalMods(localMods);
+      sendResponse({ success: true, mods: localMods });
     }).catch((error) => {
       console.error('[Background] Could not register local mods, stored states left unchanged:', error);
       sendResponse({ success: false, error: error.message });
@@ -918,80 +920,32 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'toggleLocalMod') {
-    // Check if this is a manual mod (starts with "User Mods/")
-    if (message.name.startsWith('User Mods/')) {
-      // Handle manual mod toggle
-      browserAPI.storage.local.get('manualMods', (data) => {
-        const manualMods = data.manualMods || [];
+    // One at a time: each toggle rewrites the whole list
+    modToggleQueue = modToggleQueue.then(async () => {
+      if (isUserMod(message)) {
+        const manualMods = (await browserAPI.storage.local.get('manualMods')).manualMods || [];
         const originalName = message.name.replace('User Mods/', '').replace('.js', '');
-        const modIndex = manualMods.findIndex(mod => mod.name === originalName);
-        
-        if (modIndex !== -1) {
-          manualMods[modIndex].enabled = message.enabled;
-          
-          console.log(`Toggling manual mod ${originalName} to ${message.enabled}`);
-          
-          // Update manual mods in storage and mirror the state in localMods for consistency
-          browserAPI.storage.local.set({ manualMods }, () => {
-            // Also update any existing entry in localMods caches
-            Promise.all([
-              browserAPI.storage.local.get('localMods'),
-              browserAPI.storage.sync.get('localMods')
-            ]).then(([localData, syncData]) => {
-              const updateList = (list) => {
-                const modsArr = list.localMods || [];
-                const idx = modsArr.findIndex(m => m.name === message.name);
-                if (idx !== -1) modsArr[idx].enabled = message.enabled;
-                return modsArr;
-              };
-              const updatedLocal = updateList(localData || {});
-              const updatedSync = updateList(syncData || {});
-              browserAPI.storage.local.set({ localMods: updatedLocal });
-              browserAPI.storage.sync.set({ localMods: updatedSync });
-            }).finally(() => {
-              // Respond to confirm it's done
-              sendResponse({ success: true });
-              sendMessageToResolvedTab(message, sender, {
-                action: 'updateLocalModState',
-                name: message.name,
-                enabled: message.enabled
-              });
-            });
-          });
-        } else {
-          sendResponse({ success: false, error: 'Manual mod not found' });
-        }
+        const manualMod = manualMods.find(mod => mod.name === originalName);
+        if (!manualMod) throw new Error('Manual mod not found');
+        manualMod.enabled = message.enabled;
+        await browserAPI.storage.local.set({ manualMods });
+      } else {
+        const mods = await getLocalMods();
+        const mod = mods.find(m => m.name === message.name);
+        if (!mod) throw new Error('Local mod not found');
+        mod.enabled = message.enabled;
+        if (!await saveLocalMods(mods)) throw new Error('Could not save the mod setting, try again');
+      }
+      console.log(`Toggled local mod ${message.name} to ${message.enabled}`);
+      sendResponse({ success: true });
+      sendMessageToResolvedTab(message, sender, {
+        action: 'updateLocalModState',
+        name: message.name,
+        enabled: message.enabled
       });
-    } else {
-      // Handle regular local mod toggle
-      browserAPI.storage.local.get('localMods', (data) => {
-        const localMods = data.localMods || [];
-        const modIndex = localMods.findIndex(mod => mod.name === message.name);
-        
-        if (modIndex !== -1) {
-          localMods[modIndex].enabled = message.enabled;
-          
-          console.log(`Toggling local mod ${message.name} to ${message.enabled}`);
-          
-          // First update browser sync storage
-          browserAPI.storage.sync.set({ localMods }, () => {
-            // Then update local storage
-            browserAPI.storage.local.set({ localMods }, () => {
-              // Then respond to confirm it's done
-              sendResponse({ success: true });
-              
-              sendMessageToResolvedTab(message, sender, {
-                action: 'updateLocalModState',
-                name: message.name,
-                enabled: message.enabled
-              });
-            });
-          });
-        } else {
-          sendResponse({ success: false, error: 'Local mod not found' });
-        }
-      });
-    }
+    }).catch((error) => {
+      sendResponse({ success: false, error: error.message });
+    });
     return true;
   }
 

@@ -9833,12 +9833,6 @@ async function resetAllSettings(modal) {
             window.browserAPI.storage.local.set(restoreData, resolve);
           });
         }
-        
-        if (window.browserAPI.storage.sync && preservedLocalMods.length > 0) {
-          await new Promise(resolve => {
-            window.browserAPI.storage.sync.set({ localMods: preservedLocalMods }, resolve);
-          });
-        }
       }
     }
     
