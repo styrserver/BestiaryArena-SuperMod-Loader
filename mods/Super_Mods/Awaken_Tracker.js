@@ -146,7 +146,7 @@
         // Floor until tabs render; syncPanelMinWidthFromTabs() raises this to fit labels.
         minWidth: 200,
         maxWidth: 1200,
-        minHeight: 230,
+        minHeight: 320,
         maxHeight: 900
     };
 
@@ -179,19 +179,18 @@
         map: '/assets/icons/map.png'
     };
 
-    function createUiIcon(src, size = 12, extraStyle = '') {
+    // Icons render at their natural pixel size, like the game's own (no width/height override).
+    function createUiIcon(src, extraStyle = '') {
         const img = document.createElement('img');
         img.src = src;
         img.alt = '';
-        img.width = size;
-        img.height = size;
         img.className = 'pixelated';
-        img.style.cssText = `image-rendering:pixelated;width:${size}px;height:${size}px;display:block;flex-shrink:0;${extraStyle}`;
+        img.style.cssText = `image-rendering:pixelated;display:block;flex-shrink:0;${extraStyle}`;
         return img;
     }
 
-    function uiIconHtml(src, size = 12, extraStyle = '') {
-        return `<img src="${src}" alt="" width="${size}" height="${size}" class="pixelated" style="image-rendering:pixelated;width:${size}px;height:${size}px;display:inline-block;vertical-align:middle;${extraStyle}" />`;
+    function uiIconHtml(src, extraStyle = '') {
+        return `<img src="${src}" alt="" class="pixelated" style="image-rendering:pixelated;display:inline-block;vertical-align:middle;${extraStyle}" />`;
     }
 
     function escapeAttr(value) {
@@ -206,16 +205,16 @@
         const tip = document.createElement('span');
         tip.className = 'at-help-tip';
         tip.title = String(tooltipText ?? '');
-        tip.appendChild(createUiIcon(UI_ICONS.info, 12));
+        tip.appendChild(createUiIcon(UI_ICONS.info));
         return tip;
     }
 
     function helpTipHtml(tooltipText) {
-        return `<span class="at-help-tip" title="${escapeAttr(tooltipText)}">${uiIconHtml(UI_ICONS.info, 12)}</span>`;
+        return `<span class="at-help-tip" title="${escapeAttr(tooltipText)}">${uiIconHtml(UI_ICONS.info)}</span>`;
     }
 
-    function staminaIconHtml(size = 12) {
-        return uiIconHtml(UI_ICONS.stamina, size, 'vertical-align:-2px;');
+    function staminaIconHtml() {
+        return uiIconHtml(UI_ICONS.stamina, 'vertical-align:-2px;');
     }
 
     // =======================
@@ -423,7 +422,9 @@
         const tabBarStyle = getComputedStyle(tabBar);
         const marginX = (parseFloat(tabBarStyle.marginLeft) || 0) + (parseFloat(tabBarStyle.marginRight) || 0);
 
-        const measured = Math.ceil(tabsWidth + borderX + marginX);
+        // Gaps between tabs are not in the button widths; +10px keeps the labels off the edges
+        const gapsX = (parseFloat(tabBarStyle.columnGap) || 0) * Math.max(buttons.length - 1, 0);
+        const measured = Math.ceil(tabsWidth + gapsX + borderX + marginX + 10);
         PANEL_LAYOUT.minWidth = Math.max(measured, 1);
         panel.style.minWidth = PANEL_LAYOUT.minWidth + 'px';
 
@@ -1076,13 +1077,13 @@
         return getGeneSumRarity(total).color;
     }
 
-    function renderStatIconHtml(key, size = 12, verticalAlign = 'middle') {
-        return `<img src="${STAT_ICON_URLS[key]}" alt="${STAT_LABELS[key]}" title="${STAT_LABELS[key]}" style="width:${size}px;height:${size}px;vertical-align:${verticalAlign};image-rendering:pixelated;" />`;
+    function renderStatIconHtml(key, verticalAlign = 'middle') {
+        return `<img src="${STAT_ICON_URLS[key]}" alt="${STAT_LABELS[key]}" title="${STAT_LABELS[key]}" style="vertical-align:${verticalAlign};image-rendering:pixelated;" />`;
     }
 
-    function badgeImg(src, alt, active, size = 14) {
+    function badgeImg(src, alt, active) {
         const opacity = active ? '1' : '0.2';
-        return `<img src="${src}" alt="${alt}" title="${alt}" style="display:inline !important;width:${size}px;height:${size}px;image-rendering:pixelated;vertical-align:-2px;opacity:${opacity};" />`;
+        return `<img src="${src}" alt="${alt}" title="${alt}" style="display:inline !important;image-rendering:pixelated;vertical-align:-2px;opacity:${opacity};" />`;
     }
 
     // Minimal badge: just an X/5 counter
@@ -1107,9 +1108,9 @@
         const handle = document.createElement('span');
         handle.title = t('mods.awakenTracker.dragToReorder');
         handle.style.cssText = 'cursor:grab;padding:0 2px;user-select:none;flex:0 0 auto;display:inline-flex;flex-direction:column;gap:1px;align-items:center;opacity:0.55;';
-        handle.appendChild(createUiIcon(UI_ICONS.drag, 5, 'transform:rotate(90deg);'));
-        handle.appendChild(createUiIcon(UI_ICONS.drag, 5, 'transform:rotate(90deg);'));
-        handle.appendChild(createUiIcon(UI_ICONS.drag, 5, 'transform:rotate(90deg);'));
+        handle.appendChild(createUiIcon(UI_ICONS.drag, 'transform:rotate(90deg);'));
+        handle.appendChild(createUiIcon(UI_ICONS.drag, 'transform:rotate(90deg);'));
+        handle.appendChild(createUiIcon(UI_ICONS.drag, 'transform:rotate(90deg);'));
         handle.addEventListener('mousedown', () => { slot.draggable = true; });
         handle.addEventListener('mouseup', () => { setTimeout(() => { slot.draggable = false; }, 50); });
         handle.addEventListener('mouseenter', () => { handle.style.opacity = '1'; });
@@ -1173,7 +1174,7 @@
             });
         }
         capToggleLabel.appendChild(capToggleInput);
-        capToggleLabel.appendChild(createUiIcon(UI_ICONS.pauseOnCap, 12));
+        capToggleLabel.appendChild(createUiIcon(UI_ICONS.pauseOnCap));
         return capToggleLabel;
     }
 
@@ -1221,7 +1222,7 @@
         const collapsed = isSlotCollapsed(gameId, creatureState);
 
         const slot = document.createElement('div');
-        slot.className = `at-row awaken-tracker-slot state-${creatureState} ${collapsed ? 'collapsed' : 'expanded'}`;
+        slot.className = `at-row frame-pressed-1 surface-dark awaken-tracker-slot state-${creatureState} ${collapsed ? 'collapsed' : 'expanded'}`;
         slot.dataset.gameId = String(gameId);
         attachDragDropToSlot(slot, gameId);
 
@@ -1242,7 +1243,7 @@
 
         const nameSpan = document.createElement('span');
         nameSpan.textContent = name;
-        nameSpan.style.cssText = `flex:1 1 auto;font-weight:bold;font-size:${collapsed ? '11px' : '12px'};min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
+        nameSpan.style.cssText = 'flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;';
         header.appendChild(nameSpan);
 
         header.appendChild(buildStateBadge(gameId, stats));
@@ -1270,7 +1271,7 @@
             const cur = stats[key];
             const delta = baseline ? (cur - baseline[key]) : 0;
             const deltaStr = delta > 0 ? ` <span style="color:#7fde7f;font-weight:bold;">+${delta}</span>` : '';
-            return `<span style="display:inline-flex;align-items:center;gap:3px;">${renderStatIconHtml(key, 13)} <span style="color:#ffe066;">${cur}</span>${deltaStr}</span>`;
+            return `<span style="display:inline-flex;align-items:center;gap:3px;">${renderStatIconHtml(key)} <span style="color:#ffe066;">${cur}</span>${deltaStr}</span>`;
         };
 
         const statsLine = document.createElement('div');
@@ -1290,7 +1291,7 @@
                 const isHigher = Number(v) > Number(awakenVal);
                 const valueColor = isHigher ? '#7fde7f' : '#ffe066';
                 const weight = isHigher ? 'font-weight:bold;' : '';
-                return `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(key, 11)}<span style="color:${valueColor};${weight}">${v}</span></span>`;
+                return `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(key)}<span style="color:${valueColor};${weight}">${v}</span></span>`;
             };
             const candidateTotal = hasStats
                 ? STATS.reduce((sum, k) => sum + (Number(cs[k]) || 0), 0)
@@ -1301,11 +1302,11 @@
                 : `<span style="opacity:0.6;">${t('mods.awakenTracker.statsUnavailable')}</span>`;
 
             const lastLine = document.createElement('div');
-            lastLine.style.cssText = 'font-size:11px;line-height:1.6;border-top:1px dashed #444;margin-top:2px;padding-top:3px;';
+            lastLine.style.cssText = 'font-size:11px;line-height:1.6;';
 
             if (ev.type === 'applied') {
                 const gainPairs = Object.entries(ev.gains || {}).filter(([, v]) => v > 0)
-                    .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(k, 11)}<span style="color:#7fde7f;font-weight:bold;">+${v}</span></span>`);
+                    .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(k)}<span style="color:#7fde7f;font-weight:bold;">+${v}</span></span>`);
                 lastLine.innerHTML =
                     `<span style="color:#7fde7f;">${t('mods.awakenTracker.injected')}</span> ${gainPairs.join(' ') || t('mods.awakenTracker.noGain')}` +
                     `<div style="margin-top:2px;"><span style="opacity:0.6;">${t('mods.awakenTracker.sealed')}</span> ${candidateLine}</div>`;
@@ -1315,34 +1316,37 @@
                     `<span style="color:#ff9966;">${t('mods.awakenTracker.skipped')}</span> ${reasonLabel}` +
                     `<div style="margin-top:2px;"><span style="opacity:0.6;">${t('mods.awakenTracker.sealed')}</span> ${candidateLine}</div>`;
             }
+            slot.appendChild(window.BAPanelStyle.separator());
             slot.appendChild(lastLine);
         }
 
         const counter = document.createElement('div');
-        counter.style.cssText = 'font-size:11px;color:#9ad;border-top:1px dashed #444;margin-top:2px;padding-top:3px;';
+        counter.style.cssText = 'font-size:11px;color:#9ad;';
         const injects = entry?.injects || 0;
         const skips = entry?.skips || 0;
         counter.innerHTML = t('mods.awakenTracker.sessionInjectsHtml', { injects, skips });
+        slot.appendChild(window.BAPanelStyle.separator());
         slot.appendChild(counter);
 
         const eventLog = Array.isArray(entry?.eventLog) ? entry.eventLog : [];
         if (eventLog.length > 0) {
             const logDetails = document.createElement('details');
+            slot.appendChild(window.BAPanelStyle.separator());
             if (options.logOpen) logDetails.open = true;
-            logDetails.style.cssText = 'border-top:1px dashed #444;margin-top:2px;padding-top:3px;';
+            logDetails.style.cssText = '';
             const logSummary = document.createElement('summary');
             logSummary.style.cssText = 'cursor:pointer;font-size:11px;color:#9ad;opacity:0.85;';
             logSummary.textContent = t('mods.awakenTracker.viewLog', { count: eventLog.length });
             logDetails.appendChild(logSummary);
 
             const renderLogStat = (key, v) =>
-                `<span style="display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(key, 10)}<span style="color:#ffe066;">${v}</span></span>`;
+                `<span style="display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(key)}<span style="color:#ffe066;">${v}</span></span>`;
 
             const logList = document.createElement('div');
             logList.style.cssText = 'margin-top:4px;font-size:10px;line-height:1.5;max-height:200px;overflow-y:auto;';
             for (const logEv of eventLog) {
                 const row = document.createElement('div');
-                row.style.cssText = 'padding:3px 0;border-bottom:1px dotted #2a2a2a;';
+                row.style.cssText = 'padding:3px 0;';
                 const time = new Date(logEv.timestamp || 0);
                 const hh = String(time.getHours()).padStart(2, '0');
                 const mm = String(time.getMinutes()).padStart(2, '0');
@@ -1359,15 +1363,15 @@
 
                 if (logEv.type === 'applied') {
                     const gainPairs = Object.entries(logEv.gains || {}).filter(([, v]) => v > 0)
-                        .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(k, 10)}<span style="color:#7fde7f;font-weight:bold;">+${v}</span></span>`)
+                        .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(k)}<span style="color:#7fde7f;font-weight:bold;">+${v}</span></span>`)
                         .join(' ');
                     row.innerHTML =
-                        `<div><span style="opacity:0.5;">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.success, 10)} ${gainPairs || `<span style="opacity:0.6;">${t('mods.awakenTracker.noGain')}</span>`}</div>` +
+                        `<div><span style="opacity:0.5;">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.success)} ${gainPairs || `<span style="opacity:0.6;">${t('mods.awakenTracker.noGain')}</span>`}</div>` +
                         `<div style="opacity:0.7;padding-left:6px;">${t('mods.awakenTracker.sealed')} ${sealedHtml}</div>`;
                 } else {
                     const reasonLabel = getSkipReasonLabel(logEv.reason);
                     row.innerHTML =
-                        `<div><span style="opacity:0.5;">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.fail, 10)} ${reasonLabel}</div>` +
+                        `<div><span style="opacity:0.5;">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.fail)} ${reasonLabel}</div>` +
                         `<div style="opacity:0.7;padding-left:6px;">${t('mods.awakenTracker.sealed')} ${sealedHtml}</div>`;
                 }
                 logList.appendChild(row);
@@ -2224,27 +2228,23 @@
             ? (entry.autoRefillStamina === true ? 'on' : 'off')
             : 'default';
 
-        const selectCss = [
-            'width:100%',
-            'padding:4px 6px',
-            'box-sizing:border-box',
-            'background:#1a1a1a',
-            'color:#f0f0f0',
-            'border:1px solid #666',
-            'border-radius:3px',
-            'font-size:11px',
-            'cursor:pointer',
-            'outline:none',
-            'color-scheme:dark'
-        ].join(';');
-
-        const optionCss = 'background:#1a1a1a;color:#f0f0f0;';
-
-        function styleSelectOptions(selectEl) {
-            for (const opt of selectEl.options) {
-                opt.style.cssText = optionCss;
-                if (opt.disabled) opt.style.color = '#777';
-            }
+        const PanelStyle = window.BAPanelStyle;
+        const PS = PanelStyle.classes;
+        const openDropdowns = [];
+        // Game-style dropdown; read the chosen value with .get()
+        function makeDropdown(tooltip, options, initial) {
+            let value = initial;
+            const labelOf = (v) => (options.find((o) => o.value === v) || { label: String(v) }).label;
+            const dd = PanelStyle.dropdown({
+                tooltip,
+                getOptions: () => options,
+                getSelected: () => value,
+                getLabel: labelOf,
+                onOpen: () => openDropdowns.forEach((other) => { if (other !== dd) other.close(); }),
+                onSelect: (v) => { value = v; dd.syncLabel(); }
+            });
+            openDropdowns.push(dd);
+            return { element: dd.element, get: () => value };
         }
 
         function makeField(labelText, control) {
@@ -2252,9 +2252,9 @@
             wrap.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin-bottom:8px;';
             const lab = document.createElement('label');
             lab.textContent = labelText;
-            lab.style.cssText = 'color:#ccc;font-size:10px;font-weight:bold;';
+            lab.className = 'pixel-font-14 text-whiteRegular';
             wrap.appendChild(lab);
-            wrap.appendChild(control);
+            wrap.appendChild(control.element || control);
             return wrap;
         }
 
@@ -2262,6 +2262,7 @@
         overlay.style.cssText = 'position:fixed;inset:0;z-index:9998;background:transparent;cursor:default;';
 
         const menu = document.createElement('div');
+        menu.className = `${PS.frame} `;
         menu.style.cssText = [
             'position:fixed',
             `left:${x}px`,
@@ -2269,96 +2270,51 @@
             'z-index:9999',
             'min-width:220px',
             'max-width:260px',
-            "background:url('" + window.BAAssets.url('background-dark') + "') repeat",
-            'border:4px solid transparent',
-            'border-image:url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch',
-            'border-radius:4px',
+            'height:auto',
             'padding:8px 10px',
-            'box-shadow:0 4px 12px rgba(0,0,0,0.5)',
-            'color-scheme:dark'
+            'box-sizing:border-box'
         ].join(';');
 
         const title = document.createElement('div');
         title.textContent = mapName || roomId;
-        title.style.cssText = 'color:#ffe066;font-weight:bold;margin-bottom:8px;text-align:center;font-size:12px;';
+        title.className = 'pixel-font-16 text-whiteBrightest';
+        title.style.cssText = 'margin-bottom:8px;text-align:center;';
         menu.appendChild(title);
 
-        const floorSelect = document.createElement('select');
-        floorSelect.style.cssText = selectCss;
-        const autoOpt = document.createElement('option');
-        autoOpt.value = 'auto';
-        autoOpt.textContent = t('mods.awakenTracker.farmerMapFloorAuto');
-        floorSelect.appendChild(autoOpt);
-        for (let f = AWAKEN_FARM_MIN_FLOOR; f <= AWAKEN_FARM_MAX_FLOOR; f++) {
-            const opt = document.createElement('option');
-            opt.value = String(f);
-            opt.textContent = `${t('mods.awakenTracker.farmerFloor')} ${f}`;
-            if (f > maxUnlocked) {
-                opt.disabled = true;
-                opt.textContent += ` (${t('mods.awakenTracker.farmerFloorLocked')})`;
-            }
-            floorSelect.appendChild(opt);
+        const floorOptions = [{ value: 'auto', label: t('mods.awakenTracker.farmerMapFloorAuto') }];
+        for (let f = AWAKEN_FARM_MIN_FLOOR; f <= Math.min(AWAKEN_FARM_MAX_FLOOR, maxUnlocked); f++) {
+            floorOptions.push({ value: String(f), label: `${t('mods.awakenTracker.farmerFloor')} ${f}` });
         }
-        floorSelect.value = (currentFloor !== 'auto' && Number(currentFloor) > maxUnlocked) ? 'auto' : currentFloor;
-        styleSelectOptions(floorSelect);
+        const floorValid = floorOptions.some((o) => o.value === currentFloor);
+        const floorSelect = makeDropdown(t('mods.awakenTracker.farmerMapFloor'), floorOptions, floorValid ? currentFloor : 'auto');
         menu.appendChild(makeField(t('mods.awakenTracker.farmerMapFloor'), floorSelect));
 
-        const setupSelect = document.createElement('select');
-        setupSelect.style.cssText = selectCss;
-        const defaultSetup = document.createElement('option');
-        defaultSetup.value = 'default';
-        defaultSetup.textContent = t('mods.awakenTracker.farmerMapSetupDefault');
-        setupSelect.appendChild(defaultSetup);
-        const autoSetup = document.createElement('option');
-        autoSetup.value = '';
-        autoSetup.textContent = t('mods.awakenTracker.farmerAutoSetup');
-        setupSelect.appendChild(autoSetup);
-        for (const label of getFarmerSetupLabels()) {
-            const opt = document.createElement('option');
-            opt.value = label;
-            opt.textContent = label;
-            setupSelect.appendChild(opt);
-        }
-        if (currentSetup === 'default') {
-            setupSelect.value = 'default';
-        } else if (currentSetup === '') {
-            setupSelect.value = '';
-        } else {
-            setupSelect.value = currentSetup;
-            if (setupSelect.value !== currentSetup) {
-                const custom = document.createElement('option');
-                custom.value = currentSetup;
-                custom.textContent = currentSetup;
-                setupSelect.appendChild(custom);
-                setupSelect.value = currentSetup;
-            }
-        }
-        styleSelectOptions(setupSelect);
+        const setupOptions = [
+            { value: 'default', label: t('mods.awakenTracker.farmerMapSetupDefault') },
+            { value: '', label: t('mods.awakenTracker.farmerAutoSetup') },
+            ...getFarmerSetupLabels().map((label) => ({ value: label, label }))
+        ];
+        // A saved setup that no longer exists stays selectable
+        if (!setupOptions.some((o) => o.value === currentSetup)) setupOptions.push({ value: currentSetup, label: currentSetup });
+        const setupSelect = makeDropdown(t('mods.awakenTracker.farmerSetupLabel'), setupOptions, currentSetup);
         menu.appendChild(makeField(t('mods.awakenTracker.farmerSetupLabel'), setupSelect));
 
-        const refillSelect = document.createElement('select');
-        refillSelect.style.cssText = selectCss;
-        [
-            ['default', t('mods.awakenTracker.farmerMapRefillDefault')],
-            ['on', t('mods.awakenTracker.farmerMapRefillOn')],
-            ['off', t('mods.awakenTracker.farmerMapRefillOff')]
-        ].forEach(([value, text]) => {
-            const opt = document.createElement('option');
-            opt.value = value;
-            opt.textContent = text;
-            refillSelect.appendChild(opt);
-        });
-        refillSelect.value = currentRefill;
-        styleSelectOptions(refillSelect);
+        const refillSelect = makeDropdown(t('mods.awakenTracker.farmerMapRefill'), [
+            { value: 'default', label: t('mods.awakenTracker.farmerMapRefillDefault') },
+            { value: 'on', label: t('mods.awakenTracker.farmerMapRefillOn') },
+            { value: 'off', label: t('mods.awakenTracker.farmerMapRefillOff') }
+        ], currentRefill);
         menu.appendChild(makeField(t('mods.awakenTracker.farmerMapRefill'), refillSelect));
 
         const hint = document.createElement('div');
         hint.textContent = t('mods.awakenTracker.farmerMapSettingsHint');
-        hint.style.cssText = 'color:#777;font-size:9px;line-height:1.3;margin:0 0 8px;';
+        hint.className = 'pixel-font-14 text-whiteDark/60';
+        hint.style.cssText = 'margin:0 0 6px;';
         menu.appendChild(hint);
+        menu.appendChild(PanelStyle.separator());
 
         const buttons = document.createElement('div');
-        buttons.style.cssText = 'display:flex;gap:4px;justify-content:center;flex-wrap:wrap;';
+        buttons.style.cssText = 'display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:6px;';
 
         function closeMenu() {
             try { overlay.remove(); } catch (_) {}
@@ -2371,25 +2327,26 @@
             if (e.key === 'Escape') closeMenu();
         }
 
-        const btnBase = 'min-width:58px;height:24px;border:1px solid #555;border-radius:3px;cursor:pointer;font-size:11px;font-weight:bold;';
+        const btnBase = 'min-width:58px;height:25px;';
 
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
+        saveBtn.className = PS.button;
         saveBtn.textContent = t('mods.awakenTracker.farmerMapSave');
-        saveBtn.style.cssText = `${btnBase}background:#1a3a1a;color:#4CAF50;`;
+        saveBtn.style.cssText = btnBase;
         saveBtn.addEventListener('click', () => {
             const next = {};
-            if (floorSelect.value !== 'auto') {
-                const f = Number(floorSelect.value);
+            if (floorSelect.get() !== 'auto') {
+                const f = Number(floorSelect.get());
                 if (Number.isFinite(f) && f >= AWAKEN_FARM_MIN_FLOOR && f <= maxUnlocked) {
                     next.floor = f;
                 }
             }
-            if (setupSelect.value !== 'default') {
-                next.setupLabel = setupSelect.value;
+            if (setupSelect.get() !== 'default') {
+                next.setupLabel = setupSelect.get();
             }
-            if (refillSelect.value === 'on') next.autoRefillStamina = true;
-            else if (refillSelect.value === 'off') next.autoRefillStamina = false;
+            if (refillSelect.get() === 'on') next.autoRefillStamina = true;
+            else if (refillSelect.get() === 'off') next.autoRefillStamina = false;
             setFarmerMapSettings(roomId, Object.keys(next).length ? next : null);
             console.log(`[Awaken Farmer] Saved map settings for ${roomId}:`, next);
             if (typeof onClose === 'function') onClose();
@@ -2398,18 +2355,18 @@
 
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
+        cancelBtn.className = PS.button;
         cancelBtn.textContent = t('mods.awakenTracker.farmerMapCancel');
-        cancelBtn.style.cssText = `${btnBase}background:#1a1a1a;color:#888;`;
+        cancelBtn.style.cssText = btnBase;
         cancelBtn.addEventListener('click', closeMenu);
 
         buttons.appendChild(saveBtn);
         if (hasFarmerMapCustomSettings(roomId)) {
             const clearBtn = document.createElement('button');
             clearBtn.type = 'button';
+            clearBtn.className = PS.button;
             clearBtn.textContent = t('mods.awakenTracker.farmerMapClear');
-            clearBtn.style.cssText = `${btnBase}background:#1a1a1a;color:#888;`;
-            clearBtn.addEventListener('mouseenter', () => { clearBtn.style.color = '#ff6b6b'; });
-            clearBtn.addEventListener('mouseleave', () => { clearBtn.style.color = '#888'; });
+            clearBtn.style.cssText = btnBase;
             clearBtn.addEventListener('click', () => {
                 clearFarmerMapSettings(roomId);
                 console.log(`[Awaken Farmer] Cleared map settings for ${roomId}`);
@@ -3008,20 +2965,13 @@
     const AT_STYLE_ID = 'awaken-tracker-styles';
 
     function injectStyles() {
+        window.BAPanelStyle.ensureStyles();
         if (document.getElementById(AT_STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = AT_STYLE_ID;
         style.textContent = `
             #${PANEL_ID} {
-                --at-frame-3: url("${window.BAAssets.url('3-frame')}") 6 fill;
-                --at-frame-1: url("${window.BAAssets.url('1-frame')}") 4 fill;
-                --at-frame-1-pressed: url("${window.BAAssets.url('1-frame-pressed')}") 4 fill;
-                --at-frame-4: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-                --at-bg-panel: url("${window.BAAssets.url('background-dark')}");
-                --at-bg-header: url("${window.BAAssets.url('background-dark')}");
-                --at-bg-section: url("${window.BAAssets.url('background-regular')}");
                 --at-panel-bg: #282C34;
-                --at-section-bg: #323234;
                 --at-text: #ABB2BF;
                 --at-text-gold: #E5C07B;
                 --at-text-accent: #E06C75;
@@ -3031,52 +2981,33 @@
                 --at-border-dark: #2C313A;
                 --at-entry-bg: rgba(59,64,72,0.3);
                 --at-section-bg-alpha: rgba(40,44,52,0.4);
-                position: fixed;
-                /* Above Autoseller auto badges (100) and board UI (z-1..z-10),
-                   below native game context menus (z-modals = 200). */
-                z-index: 150;
-                overflow: visible;
-                box-sizing: border-box;
-                padding: 0;
-                margin: 0;
             }
-            #${PANEL_ID} > .at-panel-frame {
-                width: 100%;
-                height: 100%;
+            /* Panel look = game classes via window.BAPanelStyle (content/client.js); this block is layout only. */
+            /* Bodies never scroll sideways; children may shrink. */
+            #${PANEL_ID} .at-body,
+            #${PANEL_ID} .at-overview-body,
+            #${PANEL_ID} .at-farmer-body {
+                min-width: 0;
+                overflow-x: hidden;
+            }
+            #${PANEL_ID} .at-section,
+            #${PANEL_ID} .at-row {
+                min-width: 0;
+                max-width: 100%;
                 box-sizing: border-box;
-                background-image: var(--at-bg-panel);
-                background-repeat: repeat;
-                background-color: var(--at-panel-bg);
-                border: 6px solid transparent;
-                border-image: var(--at-frame-3);
-                color: var(--at-text);
-                padding: 0;
-                overflow: hidden;
-                display: flex;
-                flex-direction: column;
-                font-family: Inter, sans-serif;
-                box-shadow: 0 0 15px rgba(0,0,0,0.7);
             }
             #${PANEL_ID} .at-header {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                padding: 6px 8px;
-                background-image: var(--at-bg-header);
-                background-repeat: repeat;
-                background-color: var(--at-panel-bg);
-                border: 6px solid transparent;
-                border-image: var(--at-frame-4);
-                margin: 0 2px;
+                gap: 4px;
+                padding: 3px;
+                margin: 2px;
                 cursor: move;
                 user-select: none;
                 flex: 0 0 auto;
             }
             #${PANEL_ID} .at-title {
-                font-weight: bold;
-                color: var(--at-text-gold);
-                font-size: 14px;
-                text-shadow: 0 0 5px rgba(229,192,123,0.5);
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -3086,44 +3017,19 @@
             #${PANEL_ID} .at-footer-actions {
                 display: flex;
                 align-items: center;
-                flex-wrap: wrap;
+                justify-content: flex-end;
+                flex-wrap: nowrap;
+                white-space: nowrap;
                 gap: 6px;
-                flex: 1 1 auto;
+                grid-column: 2;
                 min-width: 0;
-                max-width: 100%;
             }
             #${PANEL_ID} .at-styled-btn {
-                padding: 2px 10px;
-                border: 4px solid transparent;
-                border-image: var(--at-frame-1);
-                background-image: var(--at-bg-header);
-                background-repeat: repeat;
-                background-color: var(--at-panel-bg);
-                color: var(--at-text);
-                font-size: 11px;
-                font-weight: 700;
-                font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-                text-align: center;
-                white-space: nowrap;
-                cursor: pointer;
-                box-shadow: 0 2px 5px rgba(0,0,0,0.5);
-                min-height: 24px;
-                line-height: 1.1;
-                transition: color 0.2s, filter 0.15s;
                 flex: 0 1 auto;
                 min-width: 0;
                 max-width: 100%;
                 overflow: hidden;
                 text-overflow: ellipsis;
-                box-sizing: border-box;
-            }
-            #${PANEL_ID} .at-styled-btn:hover {
-                filter: brightness(1.12);
-                color: #fff;
-            }
-            #${PANEL_ID} .at-styled-btn:active {
-                border-image: var(--at-frame-1-pressed);
-                filter: brightness(0.95);
             }
             #${PANEL_ID} .at-styled-btn.at-confirm {
                 background-color: #8b0000;
@@ -3131,30 +3037,13 @@
                 color: #fff;
             }
             #${PANEL_ID} .at-icon-btn {
-                background: transparent;
-                border: 4px solid transparent;
-                border-image: var(--at-frame-1);
-                color: var(--at-text);
+                height: 19px;
+                margin: 0;
                 padding: 0 6px;
-                cursor: pointer;
-                font-size: 16px;
-                line-height: 1;
-                min-width: 20px;
-                min-height: 18px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                transition: all 0.2s ease;
-            }
-            #${PANEL_ID} .at-icon-btn:hover {
-                background-color: var(--at-border);
-                color: #fff;
-            }
-            #${PANEL_ID} .at-icon-btn:active {
-                border-image: var(--at-frame-1-pressed);
             }
             #${PANEL_ID} .at-tab-bar {
                 display: flex;
+                gap: 2px;
                 margin: 0 2px;
                 flex: 0 0 auto;
                 min-width: 0;
@@ -3162,40 +3051,20 @@
             #${PANEL_ID} .at-tab-btn {
                 flex: 1 1 auto;
                 min-width: max-content;
-                padding: 5px 8px;
-                border: 4px solid transparent;
-                border-image: var(--at-frame-1);
-                background-image: var(--at-bg-header);
-                background-repeat: repeat;
-                background-color: var(--at-panel-bg);
-                color: #888;
-                font-size: 12px;
-                font-weight: bold;
-                font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-                cursor: pointer;
-                transition: color 0.15s, filter 0.15s;
-                white-space: nowrap;
-                box-sizing: border-box;
-            }
-            #${PANEL_ID} .at-tab-btn:hover {
-                filter: brightness(1.1);
-                color: var(--at-text);
+                height: 25px;
             }
             #${PANEL_ID} .at-tab-btn.active {
                 color: var(--at-text-gold);
-                border-image: var(--at-frame-1-pressed);
-                background-image: var(--at-bg-panel);
+            }
+            #${PANEL_ID} .at-footer .ba-panel-button {
+                height: 25px;
             }
             #${PANEL_ID} .at-body {
                 flex: 1 1 auto;
-                overflow-y: auto;
+                min-height: 0;
+                flex-direction: column;
                 padding: 6px;
-                background-image: var(--at-bg-panel);
-                background-repeat: repeat;
-                background-color: var(--at-panel-bg);
-                border: 6px solid transparent;
-                border-image: var(--at-frame-4);
-                margin: 0 2px;
+                margin: 2px;
             }
             #${PANEL_ID} .at-overview-body {
                 flex: 1 1 auto;
@@ -3204,60 +3073,50 @@
                 overflow: hidden;
             }
             #${PANEL_ID} .at-section {
-                padding: 6px 12px;
-                background-image: var(--at-bg-section);
-                background-repeat: repeat;
-                background-color: var(--at-section-bg);
-                border: 6px solid transparent;
-                border-image: var(--at-frame-4);
-                margin: 0 2px;
+                padding: 4px 6px;
+                margin: 2px;
                 flex: 0 0 auto;
             }
             #${PANEL_ID} .at-footer {
                 flex: 0 0 auto;
-                display: flex;
-                flex-wrap: wrap;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
                 align-items: center;
-                justify-content: space-between;
-                gap: 6px 8px;
-                padding: 4px 8px;
-                background-image: var(--at-bg-header);
-                background-repeat: repeat;
-                background-color: var(--at-panel-bg);
-                border: 6px solid transparent;
-                border-image: var(--at-frame-4);
-                margin: 0 2px 2px;
+                gap: 4px 8px;
+                padding: 3px;
+                margin: 2px;
                 font-size: 10px;
                 color: #888;
                 min-width: 0;
                 box-sizing: border-box;
                 overflow: hidden;
             }
-            #${PANEL_ID} .at-footer.overview-only {
-                justify-content: flex-start;
-            }
+            /* Footer grid: farmer toggle left, map buttons right, credits on their own line */
             #${PANEL_ID} .at-footer-farmer {
                 display: flex;
                 align-items: center;
                 gap: 6px;
-                flex: 1 1 auto;
+                grid-column: 1;
                 min-width: 0;
-                max-width: 100%;
+                container-type: inline-size;
+            }
+            #${PANEL_ID} .at-toggle-short { display: none; }
+            /* Narrow footer: the toggle shows just ON / OFF */
+            @container (max-width: 170px) {
+                #${PANEL_ID} .at-toggle-full { display: none; }
+                #${PANEL_ID} .at-toggle-short { display: inline; }
             }
             #${PANEL_ID} .at-footer-farmer .at-farmer-toggle {
                 width: auto;
-                flex: 0 1 auto;
-                padding: 3px 8px;
-                font-size: 11px;
+                flex: 1 1 auto;
                 white-space: nowrap;
                 min-width: 0;
-                max-width: 100%;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
             #${PANEL_ID} .at-footer-credits {
-                flex: 0 1 auto;
-                margin-left: auto;
+                grid-column: 1 / -1;
+                justify-self: end;
                 white-space: nowrap;
                 min-width: 0;
                 max-width: 100%;
@@ -3271,27 +3130,26 @@
             #${PANEL_ID} .at-footer a:hover {
                 text-decoration: underline;
             }
-            #${PANEL_ID} .at-input {
-                background: var(--at-panel-bg);
-                color: var(--at-text);
-                border: 1px solid var(--at-border);
-                border-radius: 3px;
-                padding: 4px 8px;
-                font-size: 11px;
-                outline: none;
-            }
-            #${PANEL_ID} .at-input:focus {
-                border-color: var(--at-text-gold);
-            }
             #${PANEL_ID} .at-row {
                 padding: 6px 8px;
-                background: var(--at-entry-bg);
-                border: 4px solid transparent;
-                border-image: var(--at-frame-1);
-                transition: background 0.15s;
+            }
+            /* The pixel font has no bold: faked bold widens glyphs past clipped (ellipsis) boxes and cuts letters. */
+            #${PANEL_ID} .at-row *,
+            #${PANEL_ID} .at-section strong {
+                font-weight: normal !important;
+            }
+            #${PANEL_ID} .awaken-overview-row > div:nth-child(2) > div:first-child,
+            #${PANEL_ID} .awaken-farm-row b {
+                padding: 0 2px;
+            }
+            /* Long lists (100+ rows): the browser skips layout and paint of rows that are scrolled out of view. */
+            #${PANEL_ID} .awaken-overview-row,
+            #${PANEL_ID} .awaken-farm-row {
+                content-visibility: auto;
+                contain-intrinsic-size: auto 48px;
             }
             #${PANEL_ID} .at-row:hover {
-                background: rgba(59,64,72,0.5);
+                filter: brightness(1.12);
             }
             #${PANEL_ID} .awaken-tracker-slot {
                 display: flex;
@@ -3334,11 +3192,7 @@
                 flex: 1 1 auto;
                 min-height: 0;
                 overflow: hidden;
-                background-image: var(--at-bg-panel);
-                background-repeat: repeat;
-                border: 6px solid transparent;
-                border-image: var(--at-frame-4);
-                margin: 0 2px;
+                margin: 2px;
             }
             #${PANEL_ID} .at-farmer-controls {
                 display: flex;
@@ -3359,29 +3213,14 @@
                 width: 100%;
                 flex: 1 1 auto;
                 padding: 6px 10px;
-                border: 4px solid transparent;
-                border-image: var(--at-frame-1);
-                font-size: 12px;
-                font-weight: bold;
-                font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-                color: #fff;
                 cursor: pointer;
                 text-align: center;
-                background-repeat: repeat;
-                background-size: auto;
             }
             #${PANEL_ID} .at-farmer-toggle.is-on {
                 background-image: url('${window.BAAssets.url('background-green')}');
-            }
-            #${PANEL_ID} .at-farmer-toggle.is-off {
-                background-image: url('${window.BAAssets.url('background-regular')}');
-                color: var(--at-text);
-            }
-            #${PANEL_ID} .at-farmer-toggle:hover {
-                filter: brightness(1.08);
-            }
-            #${PANEL_ID} .at-farmer-toggle:active {
-                border-image: var(--at-frame-1-pressed);
+                background-repeat: repeat;
+                background-size: auto;
+                color: #fff;
             }
             #${PANEL_ID} .at-help-tip {
                 display: inline-flex;
@@ -3400,8 +3239,6 @@
                 display: block;
             }
             #${PANEL_ID} .at-farmer-list {
-                flex: 1 1 auto;
-                overflow-y: auto;
                 padding: 6px;
                 display: flex;
                 flex-direction: column;
@@ -3413,9 +3250,12 @@
 
     function createPanel() {
         injectStyles();
+        const PanelStyle = window.BAPanelStyle;
+        const PS = PanelStyle.classes;
         const s = loadPanelSettings();
         const panel = document.createElement('div');
         panel.id = PANEL_ID;
+        panel.className = PS.shell;
         const clampedWidth = clampPanelSize(s.width, PANEL_LAYOUT.minWidth, PANEL_LAYOUT.maxWidth);
         const clampedHeight = clampPanelSize(s.height, PANEL_LAYOUT.minHeight, PANEL_LAYOUT.maxHeight);
         panel.style.cssText =
@@ -3424,15 +3264,19 @@
             `min-height:${PANEL_LAYOUT.minHeight}px;max-height:${PANEL_LAYOUT.maxHeight}px;`;
 
         const frame = document.createElement('div');
-        frame.className = 'at-panel-frame';
+        frame.className = `at-panel-frame ${PS.frame}`;
         panel.appendChild(frame);
         panel._frame = frame;
+        panel.addEventListener('click', () => {
+            overviewViewDropdown.close();
+            farmerSetupDropdown.close();
+        });
 
         const header = document.createElement('div');
-        header.className = 'at-header';
+        header.className = `at-header ${PS.inset}`;
         const titleEl = document.createElement('span');
         titleEl.id = TITLE_ID;
-        titleEl.className = 'at-title';
+        titleEl.className = 'at-title pixel-font-16 text-whiteBrightest';
         titleEl.textContent = '';
         header.appendChild(titleEl);
 
@@ -3440,7 +3284,7 @@
             const b = document.createElement('button');
             b.textContent = baseLabel;
             b.title = title;
-            b.className = 'at-styled-btn';
+            b.className = `at-styled-btn ${PS.button}`;
 
             let armed = false;
             let timeoutId = null;
@@ -3477,15 +3321,15 @@
         };
 
         const closeBtn = document.createElement('button');
-        closeBtn.textContent = '×';
+        window.BAPanelStyle.setIcon(closeBtn, 'x');
         closeBtn.title = t('mods.awakenTracker.close');
-        closeBtn.className = 'at-icon-btn';
+        closeBtn.className = `at-icon-btn ${PS.button}`;
         closeBtn.addEventListener('click', closePanel);
         header.appendChild(closeBtn);
         frame.appendChild(header);
 
         const footer = document.createElement('div');
-        footer.className = 'at-footer';
+        footer.className = `at-footer ${PS.inset}`;
 
         const footerActions = document.createElement('div');
         footerActions.className = 'at-footer-actions';
@@ -3524,7 +3368,7 @@
 
         const farmerToggleBtn = document.createElement('button');
         farmerToggleBtn.type = 'button';
-        farmerToggleBtn.className = 'at-farmer-toggle is-off';
+        farmerToggleBtn.className = `at-farmer-toggle is-off ${PS.button}`;
         farmerToggleBtn.title = t('mods.awakenTracker.farmerEnableAutomation');
 
         const farmerHelpTip = createHelpTip(t('mods.awakenTracker.farmerHint'));
@@ -3550,42 +3394,62 @@
         const tabTrackerBtn = document.createElement('button');
         const tabOverviewBtn = document.createElement('button');
         const tabFarmerBtn = document.createElement('button');
-        tabTrackerBtn.className = 'at-tab-btn';
-        tabOverviewBtn.className = 'at-tab-btn';
-        tabFarmerBtn.className = 'at-tab-btn';
+        tabTrackerBtn.className = `at-tab-btn ${PS.button}`;
+        tabOverviewBtn.className = `at-tab-btn ${PS.button}`;
+        tabFarmerBtn.className = `at-tab-btn ${PS.button}`;
 
         tabTrackerBtn.textContent = t('mods.awakenTracker.tabTracker');
         tabOverviewBtn.textContent = t('mods.awakenTracker.tabOverview');
         tabFarmerBtn.textContent = t('mods.awakenTracker.tabFarmer');
 
+        // Game-style scrollbar (window.BAPanelStyle.scrollArea); the root takes the leftover height.
+        const scrollRoot = (content) => {
+            const root = PanelStyle.scrollArea(content);
+            root.style.flex = '1 1 auto';
+            root.style.minHeight = '0';
+            return root;
+        };
+
         const trackerBody = document.createElement('div');
-        trackerBody.className = 'at-body';
+        trackerBody.className = `at-body ${PS.inset}`;
         const grid = document.createElement('div');
         grid.id = GRID_ID;
         grid.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-        trackerBody.appendChild(grid);
+        trackerBody.appendChild(scrollRoot(grid));
 
         const overviewBody = document.createElement('div');
         overviewBody.className = 'at-overview-body';
 
         const farmerBody = document.createElement('div');
-        farmerBody.className = 'at-farmer-body';
+        farmerBody.className = `at-farmer-body ${PS.inset}`;
 
+        let currentTab = '';
         function switchTab(tab) {
             const isTracker = tab === 'tracker';
             const isOverview = tab === 'overview';
             const isFarmer = tab === 'farmer';
-            trackerBody.style.display = isTracker ? 'block' : 'none';
+            trackerBody.style.display = isTracker ? 'flex' : 'none';
             overviewBody.style.display = isOverview ? 'flex' : 'none';
             farmerBody.style.display = isFarmer ? 'flex' : 'none';
             footerActions.style.display = isTracker ? 'flex' : 'none';
             footer.classList.toggle('overview-only', !isTracker);
             tabTrackerBtn.classList.toggle('active', isTracker);
+            tabTrackerBtn.classList.toggle('frame-1', !isTracker);
+            tabTrackerBtn.classList.toggle('frame-pressed-1', isTracker);
             tabOverviewBtn.classList.toggle('active', isOverview);
+            tabOverviewBtn.classList.toggle('frame-1', !isOverview);
+            tabOverviewBtn.classList.toggle('frame-pressed-1', isOverview);
             tabFarmerBtn.classList.toggle('active', isFarmer);
-            if (isTracker) render();
-            if (isOverview) renderOverview();
-            if (isFarmer) renderFarmerTab();
+            tabFarmerBtn.classList.toggle('frame-1', !isFarmer);
+            tabFarmerBtn.classList.toggle('frame-pressed-1', isFarmer);
+            // The tab swap paints first; the heavy list build runs on the next frame (the latest click wins)
+            currentTab = tab;
+            requestAnimationFrame(() => {
+                if (currentTab !== tab) return;
+                if (isTracker) render();
+                if (isOverview) renderOverview();
+                if (isFarmer) renderFarmerTab();
+            });
             savePanelSettings({ activeTab: tab });
         }
 
@@ -3596,6 +3460,7 @@
         tabBar.appendChild(tabTrackerBtn);
         tabBar.appendChild(tabOverviewBtn);
         tabBar.appendChild(tabFarmerBtn);
+        frame.appendChild(PanelStyle.separator());
         frame.appendChild(tabBar);
         frame.appendChild(trackerBody);
 
@@ -3603,54 +3468,65 @@
         // Overview tab content
         // =======================
         const overviewSummary = document.createElement('div');
-        overviewSummary.className = 'at-section';
-        overviewSummary.style.cssText = 'font-size:11px;color:#b8b8b8;';
+        overviewSummary.className = `at-section ${PS.inset}`;
+        overviewSummary.style.cssText = 'font-size:11px;color:#b8b8b8;min-width:0;overflow-wrap:anywhere;';
 
         const overviewFilterBar = document.createElement('div');
-        overviewFilterBar.className = 'at-section';
-        overviewFilterBar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+        overviewFilterBar.className = `at-section ba-form-row ${PS.inset}`;
+        overviewFilterBar.style.cssText = 'grid-template-columns:minmax(0,1fr) minmax(100px,150px);';
 
-        const overviewFilterInput = document.createElement('input');
-        overviewFilterInput.type = 'text';
-        overviewFilterInput.placeholder = t('mods.awakenTracker.filterPlaceholder');
-        overviewFilterInput.className = 'at-input';
-        overviewFilterInput.style.cssText = 'flex:1;min-width:120px;';
+        const overviewSearch = PanelStyle.searchInput({
+            placeholder: t('mods.awakenTracker.filterPlaceholder'),
+            clearTitle: t('common.clear'),
+            onInput: () => applyOverviewFilter()
+        });
+        const overviewFilterInput = overviewSearch.input;
 
-        const overviewViewSelect = document.createElement('select');
-        overviewViewSelect.className = 'at-input';
-        for (const [val, labelKey] of OVERVIEW_VIEW_OPTIONS) {
-            const opt = document.createElement('option');
-            opt.value = val;
-            opt.textContent = t(`mods.awakenTracker.${labelKey}`);
-            overviewViewSelect.appendChild(opt);
-        }
+        let overviewView = 'all';
+        const overviewViewLabel = (val) => {
+            const entry = OVERVIEW_VIEW_OPTIONS.find(([v]) => v === val);
+            return t(`mods.awakenTracker.${entry ? entry[1] : 'viewAll'}`);
+        };
+        const overviewViewDropdown = PanelStyle.dropdown({
+            tooltip: t('mods.awakenTracker.viewFilter'),
+            getOptions: () => OVERVIEW_VIEW_OPTIONS.map(([value]) => ({ value, label: overviewViewLabel(value) })),
+            getSelected: () => overviewView,
+            getLabel: overviewViewLabel,
+            onSelect: (value) => {
+                overviewView = value;
+                overviewViewDropdown.syncLabel();
+                applyOverviewFilter();
+            }
+        });
 
         const farmToggleBtn = document.createElement('button');
         farmToggleBtn.title = t('mods.awakenTracker.farmMapsToggle');
-        farmToggleBtn.className = 'at-styled-btn';
-        farmToggleBtn.style.cssText = 'flex-basis:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;';
-        farmToggleBtn.appendChild(createUiIcon(UI_ICONS.map, 14));
+        farmToggleBtn.className = `at-styled-btn ba-span-all ${PS.button}`;
+        farmToggleBtn.style.gap = '6px';
+        farmToggleBtn.appendChild(createUiIcon(UI_ICONS.map));
         const farmToggleLabel = document.createElement('span');
         farmToggleLabel.textContent = t('mods.awakenTracker.farmMaps');
         farmToggleBtn.appendChild(farmToggleLabel);
 
-        overviewFilterBar.appendChild(overviewFilterInput);
-        overviewFilterBar.appendChild(overviewViewSelect);
+        overviewFilterBar.appendChild(overviewSearch.bar);
+        overviewFilterBar.appendChild(overviewViewDropdown.element);
         overviewFilterBar.appendChild(farmToggleBtn);
 
         const overviewMainArea = document.createElement('div');
-        overviewMainArea.style.cssText = 'flex:1;display:flex;flex-direction:row;min-height:0;overflow:hidden;';
+        overviewMainArea.style.cssText = 'flex:1;display:flex;flex-direction:row;gap:4px;padding:2px;min-height:0;overflow:hidden;';
 
         const farmSection = document.createElement('div');
-        farmSection.style.cssText = 'display:none;flex-direction:column;width:440px;min-width:340px;border-right:1px solid var(--at-border);overflow:hidden;flex-shrink:0;';
+        farmSection.className = PS.inset;
+        farmSection.style.cssText = 'display:none;flex-direction:column;width:min(440px,60%);min-width:0;overflow:hidden;flex-shrink:1;';
 
         const farmHeader = document.createElement('div');
-        farmHeader.className = 'at-section';
-        farmHeader.style.cssText = 'display:flex;align-items:center;gap:6px;';
-        farmHeader.innerHTML = `<strong style="color:var(--at-text-gold);font-size:12px;display:inline-flex;align-items:center;gap:6px;">${uiIconHtml(UI_ICONS.map, 14)}${t('mods.awakenTracker.farmMapsTitle')}</strong>`;
+        farmHeader.className = `at-section ${PS.inset}`;
+        farmHeader.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;';
+        farmHeader.innerHTML = `<strong class="pixel-font-16" style="color:var(--at-text-gold);font-weight:normal;display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${uiIconHtml(UI_ICONS.map)}${t('mods.awakenTracker.farmMapsTitle')}</strong>`;
 
         const hideRaidsLabel = document.createElement('label');
-        hideRaidsLabel.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#b8b8b8;cursor:pointer;margin-left:auto;';
+        hideRaidsLabel.className = 'pixel-font-14 text-whiteRegular';
+        hideRaidsLabel.style.cssText = 'display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;';
         hideRaidsLabel.title = t('mods.awakenTracker.hideRaidsTooltip');
         const hideRaidsInput = document.createElement('input');
         hideRaidsInput.type = 'checkbox';
@@ -3668,39 +3544,42 @@
         });
 
         const farmCloseBtn = document.createElement('button');
-        farmCloseBtn.textContent = '×';
+        window.BAPanelStyle.setIcon(farmCloseBtn, 'x');
         farmCloseBtn.title = t('mods.awakenTracker.closeFarmPanel');
-        farmCloseBtn.className = 'at-icon-btn';
+        farmCloseBtn.className = `at-icon-btn ${PS.button}`;
         farmHeader.appendChild(farmCloseBtn);
 
         const farmSummaryEl = document.createElement('div');
-        farmSummaryEl.className = 'at-section';
+        farmSummaryEl.className = `at-section ${PS.inset}`;
         farmSummaryEl.style.cssText = 'font-size:10px;color:#b8b8b8;';
 
         const farmListEl = document.createElement('div');
-        farmListEl.style.cssText = 'flex:1;overflow-y:auto;padding:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:6px;align-content:start;';
+        farmListEl.style.cssText = 'padding:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:6px;align-content:start;min-height:0;overflow-x:hidden;';
 
         farmSection.appendChild(farmHeader);
         farmSection.appendChild(farmSummaryEl);
-        farmSection.appendChild(farmListEl);
+        farmSection.appendChild(scrollRoot(farmListEl));
 
         const overviewGridWrapper = document.createElement('div');
-        overviewGridWrapper.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;';
+        overviewGridWrapper.className = PS.inset;
+        overviewGridWrapper.style.cssText = 'flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;';
 
-        const overviewVisibleCounter = document.createElement('div');
-        overviewVisibleCounter.className = 'at-section';
-        overviewVisibleCounter.style.cssText = 'font-size:11px;color:var(--at-text-info);font-weight:bold;text-align:right;';
+        const { header: overviewCounterHeader, title: overviewVisibleCounter } = window.BAPanelStyle.titledSeparator('shrink-0');
+        overviewCounterHeader.style.margin = '2px 6px 0';
+        overviewVisibleCounter.style.color = 'var(--at-text-info)';
 
         const overviewGrid = document.createElement('div');
-        overviewGrid.style.cssText = 'flex:1;overflow-y:auto;padding:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:6px;align-content:start;';
+        overviewGrid.style.cssText = 'padding:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:6px;align-content:start;min-height:0;overflow-x:hidden;';
 
-        overviewGridWrapper.appendChild(overviewVisibleCounter);
-        overviewGridWrapper.appendChild(overviewGrid);
+        overviewGridWrapper.appendChild(overviewCounterHeader);
+        overviewGridWrapper.appendChild(scrollRoot(overviewGrid));
         overviewMainArea.appendChild(farmSection);
         overviewMainArea.appendChild(overviewGridWrapper);
 
         overviewBody.appendChild(overviewSummary);
+        overviewBody.appendChild(window.BAPanelStyle.separator());
         overviewBody.appendChild(overviewFilterBar);
+        overviewBody.appendChild(window.BAPanelStyle.separator());
         overviewBody.appendChild(overviewMainArea);
         frame.appendChild(overviewBody);
 
@@ -3708,7 +3587,7 @@
         // Farmer tab content
         // =======================
         const farmerControls = document.createElement('div');
-        farmerControls.className = 'at-section at-farmer-controls';
+        farmerControls.className = `at-section at-farmer-controls ${PS.inset}`;
 
         const farmerRefillLabel = document.createElement('label');
         farmerRefillLabel.className = 'at-check';
@@ -3718,21 +3597,38 @@
         farmerRefillLabel.appendChild(document.createTextNode(t('mods.awakenTracker.farmerAutoRefill')));
 
         const farmerSetupRow = document.createElement('div');
-        farmerSetupRow.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+        farmerSetupRow.className = 'ba-form-row';
+        farmerSetupRow.style.cssText = 'grid-template-columns:auto minmax(0,1fr);';
         const farmerSetupLabelEl = document.createElement('span');
         farmerSetupLabelEl.textContent = t('mods.awakenTracker.farmerSetupLabel');
         farmerSetupLabelEl.style.cssText = 'font-size:11px;color:#b8b8b8;';
-        const farmerSetupSelect = document.createElement('select');
-        farmerSetupSelect.className = 'at-input';
-        farmerSetupSelect.style.cssText = 'flex:1;min-width:140px;';
+        let farmerSetup = '';
+        const farmerSetupLabel = (val) => val || t('mods.awakenTracker.farmerAutoSetup');
+        const farmerSetupDropdown = PanelStyle.dropdown({
+            tooltip: t('mods.awakenTracker.farmerSetupLabel'),
+            getOptions: () => {
+                const labels = getFarmerSetupLabels();
+                const values = ['', ...labels];
+                // A saved setup that no longer exists stays selectable
+                if (farmerSetup && !labels.includes(farmerSetup)) values.push(farmerSetup);
+                return values.map((value) => ({ value, label: farmerSetupLabel(value) }));
+            },
+            getSelected: () => farmerSetup,
+            getLabel: farmerSetupLabel,
+            onSelect: (value) => {
+                farmerSetup = value;
+                farmerSetupDropdown.syncLabel();
+                saveFarmerSettings({ setupLabel: value });
+            }
+        });
         farmerSetupRow.appendChild(farmerSetupLabelEl);
-        farmerSetupRow.appendChild(farmerSetupSelect);
+        farmerSetupRow.appendChild(farmerSetupDropdown.element);
 
         farmerControls.appendChild(farmerRefillLabel);
         farmerControls.appendChild(farmerSetupRow);
 
         const farmerSummaryEl = document.createElement('div');
-        farmerSummaryEl.className = 'at-section';
+        farmerSummaryEl.className = `at-section ${PS.inset}`;
         farmerSummaryEl.style.cssText = 'font-size:10px;color:#b8b8b8;';
 
         const farmerListEl = document.createElement('div');
@@ -3740,39 +3636,28 @@
 
         farmerBody.appendChild(farmerControls);
         farmerBody.appendChild(farmerSummaryEl);
-        farmerBody.appendChild(farmerListEl);
+        farmerBody.appendChild(scrollRoot(farmerListEl));
         frame.appendChild(farmerBody);
 
         function populateFarmerSetupOptions(selected) {
-            const labels = getFarmerSetupLabels();
-            farmerSetupSelect.innerHTML = '';
-            const autoOpt = document.createElement('option');
-            autoOpt.value = '';
-            autoOpt.textContent = t('mods.awakenTracker.farmerAutoSetup');
-            farmerSetupSelect.appendChild(autoOpt);
-            for (const label of labels) {
-                const opt = document.createElement('option');
-                opt.value = label;
-                opt.textContent = label;
-                farmerSetupSelect.appendChild(opt);
-            }
-            farmerSetupSelect.value = selected || '';
-            if (selected && farmerSetupSelect.value !== selected) {
-                const custom = document.createElement('option');
-                custom.value = selected;
-                custom.textContent = selected;
-                farmerSetupSelect.appendChild(custom);
-                farmerSetupSelect.value = selected;
-            }
+            farmerSetup = selected || '';
+            farmerSetupDropdown.populate();
+            farmerSetupDropdown.syncLabel();
         }
 
         function updateFarmerToggleButton(enabled) {
             const on = enabled === true;
             farmerToggleBtn.classList.toggle('is-on', on);
             farmerToggleBtn.classList.toggle('is-off', !on);
-            farmerToggleBtn.textContent = on
-                ? t('mods.awakenTracker.farmerAutomationOn')
-                : t('mods.awakenTracker.farmerAutomationOff');
+            const full = on ? t('mods.awakenTracker.farmerAutomationOn') : t('mods.awakenTracker.farmerAutomationOff');
+            const short = on ? t('mods.awakenTracker.farmerAutomationOnShort') : t('mods.awakenTracker.farmerAutomationOffShort');
+            farmerToggleBtn.replaceChildren();
+            for (const [cls, text] of [['at-toggle-full', full], ['at-toggle-short', short]]) {
+                const span = document.createElement('span');
+                span.className = cls;
+                span.textContent = text;
+                farmerToggleBtn.appendChild(span);
+            }
         }
 
         function renderFarmerTab() {
@@ -3821,7 +3706,7 @@
                         ? STATS.map(s => {
                             const v = Number(stats[s]) || 0;
                             const color = v >= CAP_VALUE ? '#7dd87d' : '#d87d7d';
-                            return `<span style="color:${color};display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(s, 11, '-2px')}${v}</span>`;
+                            return `<span style="color:${color};display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(s, '-2px')}${v}</span>`;
                         }).join('<span style="color:#444;margin:0 2px;">·</span>')
                         : '';
                     return `<span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;padding:1px 0;">` +
@@ -3837,12 +3722,12 @@
                 const isCurrent = currentId != null && String(r.roomId) === String(currentId);
                 const hasCustom = hasFarmerMapCustomSettings(r.roomId);
                 const customIcon = hasCustom
-                    ? `<span class="awaken-farm-custom-indicator" title="${t('mods.awakenTracker.farmerCustomSettingsTooltip')}">${uiIconHtml(UI_ICONS.customSettings, 12)}</span>`
+                    ? `<span class="awaken-farm-custom-indicator" title="${t('mods.awakenTracker.farmerCustomSettingsTooltip')}">${uiIconHtml(UI_ICONS.customSettings)}</span>`
                     : '';
                 const raidBadge = r.isRaid
                     ? ` <span style="display:inline-block;background:#7a1f1f;color:#ffd6d6;font-size:9px;font-weight:bold;padding:1px 5px;border-radius:3px;">${t('mods.awakenTracker.raidBadge')}</span>`
                     : '';
-                return `<div class="at-row awaken-farm-row${r.isRaid ? ' is-raid' : ''}${isCurrent ? ' is-current' : ''}" data-room-id="${r.roomId}" data-map-name="${String(r.mapName).replace(/"/g, '&quot;')}" title="${t('mods.awakenTracker.farmerRowTooltip')}">` +
+                return `<div class="at-row frame-pressed-1 surface-dark awaken-farm-row${r.isRaid ? ' is-raid' : ''}${isCurrent ? ' is-current' : ''}" data-room-id="${r.roomId}" data-map-name="${String(r.mapName).replace(/"/g, '&quot;')}" title="${t('mods.awakenTracker.farmerRowTooltip')}">` +
                     `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:10px;line-height:1.45;">` +
                         `<span style="white-space:nowrap;">` +
                             `<span style="color:#777;">#${idx + 1}</span> ` +
@@ -3853,9 +3738,9 @@
                             `<span>·</span>` +
                             `<span style="color:${densityColor};">${densityPct}%</span>` +
                             `<span>·</span>` +
-                            `<span style="display:inline-flex;align-items:center;gap:1px;">${effStr}/${staminaIconHtml(11)}</span>` +
+                            `<span style="display:inline-flex;align-items:center;gap:1px;">${effStr}/${staminaIconHtml()}</span>` +
                             `<span>·</span>` +
-                            `<span style="display:inline-flex;align-items:center;gap:1px;">${staminaIconHtml(11)}${r.stamina}</span>` +
+                            `<span style="display:inline-flex;align-items:center;gap:1px;">${staminaIconHtml()}${r.stamina}</span>` +
                             (r.farmFloor != null ? `<span>·</span><span>F${r.farmFloor}</span>` : '') +
                         `</span>` +
                         `<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 0;min-width:0;">${creatureChips}</span>` +
@@ -3899,9 +3784,6 @@
             if (loadFarmerSettings().enabled && farmerRuntime.status === 'farming') {
                 farmerApplyAutomatorRefill(farmerRefillInput.checked);
             }
-        });
-        farmerSetupSelect.addEventListener('change', () => {
-            saveFarmerSettings({ setupLabel: farmerSetupSelect.value });
         });
 
         // =======================
@@ -4060,11 +3942,11 @@
             const awakeBest = g.monsters.find(m => m.awakened);
             const statsHtml = STATS.map(s => {
                 if (!awakeBest) {
-                    return `<span title="${STAT_LABELS[s]}" style="color:#666;display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(s, 13, '-2px')}?</span>`;
+                    return `<span title="${STAT_LABELS[s]}" style="color:#666;display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(s, '-2px')}?</span>`;
                 }
                 const v = awakeBest.stats[s];
                 const color = v === CAP_VALUE ? '#7dd87d' : '#d87d7d';
-                return `<span title="${STAT_LABELS[s]}" style="color:${color};display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(s, 13, '-2px')}${v}</span>`;
+                return `<span title="${STAT_LABELS[s]}" style="color:${color};display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(s, '-2px')}${v}</span>`;
             }).join('<span style="color:#444;margin:0 4px;">·</span>');
 
             const awakenBadge = badgeImg(BADGE_ICONS.awakened, g.anyAwakened ? t('mods.awakenTracker.badgeAwakened') : t('mods.awakenTracker.badgeNotAwakened'), g.anyAwakened);
@@ -4078,7 +3960,7 @@
                     ? t('mods.awakenTracker.badgePerfectShiny')
                     : t('mods.awakenTracker.badgePerfectHundo');
             const perfectBadge = badgeImg(perfectIconSrc, perfectTitle, g.anyPerfect);
-            const shinyMark = g.anyShiny ? badgeImg(BADGE_ICONS.shiny, t('mods.awakenTracker.badgeHasShiny'), true, 12) : '';
+            const shinyMark = g.anyShiny ? badgeImg(BADGE_ICONS.shiny, t('mods.awakenTracker.badgeHasShiny'), true) : '';
             // Perfect shiny / hundo keep distinct colors; awakened uses orange (darker at lvl 99).
             const level = Number(g.best?.level) || 0;
             const nameColor = g.anyPerfectShiny ? '#c084fc'
@@ -4104,7 +3986,7 @@
                 const rarity = getGeneSumRarity(geneSum).rarity;
                 borderHtml = `<div role="none" class="has-rarity absolute inset-0 z-1 opacity-80" data-rarity="${rarity}"></div>`;
             }
-            return `<div class="at-row awaken-overview-row" data-gameid="${g.gameId}" data-name="${g.name.toLowerCase().replace(/"/g, '&quot;')}" data-awakened="${g.anyAwakened}" data-capped="${g.anyCapped}" data-perfect="${g.anyPerfect}" data-owned="${!notOwned}"${notOwned ? ` title="${t('mods.awakenTracker.badgeNotOwned')}" style="opacity:0.55;"` : ''}>` +
+            return `<div class="at-row frame-pressed-1 surface-dark awaken-overview-row" data-gameid="${g.gameId}" data-name="${g.name.toLowerCase().replace(/"/g, '&quot;')}" data-awakened="${g.anyAwakened}" data-capped="${g.anyCapped}" data-perfect="${g.anyPerfect}" data-owned="${!notOwned}"${notOwned ? ` title="${t('mods.awakenTracker.badgeNotOwned')}" style="opacity:0.55;"` : ''}>` +
                 `<div class="container-slot surface-darker relative flex items-center justify-center overflow-hidden" style="width:34px;height:34px;flex-shrink:0;box-sizing:border-box;">` +
                     `${borderHtml}` +
                     `${levelHtml}` +
@@ -4127,7 +4009,7 @@
         // =======================
         function applyOverviewFilter() {
             const q = overviewFilterInput.value.trim().toLowerCase();
-            const view = overviewViewSelect.value;
+            const view = overviewView;
             let visible = 0;
             overviewGrid.querySelectorAll('.awaken-overview-row').forEach(row => {
                 const name = row.dataset.name;
@@ -4155,8 +4037,6 @@
             if (farmSection.style.display !== 'none') renderFarmMaps();
         }
 
-        overviewFilterInput.addEventListener('input', applyOverviewFilter);
-        overviewViewSelect.addEventListener('change', applyOverviewFilter);
 
         // =======================
         // Overview: Farm Maps
@@ -4253,7 +4133,7 @@
                 const titleAttr = r.isRaid
                     ? t('mods.awakenTracker.raidTitleAttr', { mapName: r.mapName })
                     : t('mods.awakenTracker.clickToNavigate', { mapName: r.mapName });
-                return `<div class="at-row awaken-farm-row${r.isRaid ? ' is-raid' : ''}" data-room-id="${r.roomId}" title="${titleAttr}">` +
+                return `<div class="at-row frame-pressed-1 surface-dark awaken-farm-row${r.isRaid ? ' is-raid' : ''}" data-room-id="${r.roomId}" title="${titleAttr}">` +
                     `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">` +
                         `<div style="flex:1;min-width:0;">` +
                             `<span style="color:#777;font-size:10px;">#${idx + 1}</span> ` +
@@ -4263,9 +4143,9 @@
                         `<div style="font-size:10px;color:#999;display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">` +
                             `<span style="color:${densityColor};">${r.uniqueWanted} ${t('mods.awakenTracker.creaturesAbbrev')} · ${r.wantedTotal}/${r.totalVillains} (${densityPct}%)</span>` +
                             `<span>·</span>` +
-                            `<span style="color:#88c8ff;display:inline-flex;align-items:center;gap:1px;">${effStr}/${staminaIconHtml(11)}</span>` +
+                            `<span style="color:#88c8ff;display:inline-flex;align-items:center;gap:1px;">${effStr}/${staminaIconHtml()}</span>` +
                             `<span>·</span>` +
-                            `<span style="display:inline-flex;align-items:center;gap:1px;">${staminaIconHtml(11)}${r.stamina}</span>` +
+                            `<span style="display:inline-flex;align-items:center;gap:1px;">${staminaIconHtml()}${r.stamina}</span>` +
                         `</div>` +
                     `</div>` +
                     `<div style="font-size:10px;margin-top:2px;line-height:1.5;">${details}</div>` +
@@ -4334,6 +4214,7 @@
         switchTab(s.activeTab || 'tracker');
         updateFarmerToggleButton(loadFarmerSettings().enabled);
 
+        frame.appendChild(PanelStyle.separator());
         frame.appendChild(footer);
 
         panelControls?.destroy();

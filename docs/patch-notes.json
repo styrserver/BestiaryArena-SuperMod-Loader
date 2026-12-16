@@ -4,6 +4,51 @@
   },
   "notes": [
     {
+      "version": "5.7.0",
+      "changes": [
+        {
+          "mod": "Awaken Tracker",
+          "type": "changed",
+          "text": "The panel now uses the same game-style look as Hunt Analyzer, with smoother tab switching, scrolling and resizing."
+        },
+        {
+          "mod": "Better Analytics",
+          "type": "changed",
+          "text": "The panel now uses the same game-style look as Hunt Analyzer, with larger, clearer text and the game's own scrollbar, search field and buttons, and now fits phone screens."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "added",
+          "text": "Auto-open packs button in the Codex footer opens your Packs and Premium Packs for you and names the new cards."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Equipment keeps a steady order, win rate is correct with losses, the stamina line fits the panel, total icons line up in a column, the idle timer is always shown and Clear All resets the battle timer."
+        },
+        {
+          "mod": "Map Editor",
+          "type": "changed",
+          "text": "The panel now uses the same game-style look as Hunt Analyzer, with the game's own buttons and tabs."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "The debugger now uses the same game-style panel as Hunt Analyzer and Awaken Tracker, with the same dragging and resizing."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Old outfits no longer cause a short freeze at battle start, mainly in Firefox."
+        },
+        {
+          "mod": "VIP List",
+          "type": "changed",
+          "text": "The list and chat panels now use the same game-style frame and close button as Hunt Analyzer."
+        }
+      ]
+    },
+    {
       "version": "5.6.11",
       "changes": [
         {

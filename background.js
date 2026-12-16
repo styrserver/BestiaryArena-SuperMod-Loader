@@ -52,7 +52,6 @@ const browserAPI = (function() {
 
 const scriptCache = {};
 
-let localMods = [];
 let modToggleQueue = Promise.resolve();
 let registeredTabs = new Set(); // Track which tabs have received local mods
 
@@ -351,13 +350,7 @@ async function fetchScript(source) {
         url = parsedSource.url;
         // Security: Validate mod source
         if (!isTrustedSource(url)) {
-          if (typeof showModal === 'function') {
-            showModal({
-              title: 'Security Warning',
-              content: 'You are about to load a mod from an external or untrusted source. This can be dangerous. Only proceed if you trust the source.',
-              buttons: [{ text: 'OK', onClick: () => {} }]
-            });
-          }
+          console.error('Refusing to load a mod from an untrusted source:', url);
           return null;
         }
         break;
@@ -510,7 +503,7 @@ if (typeof self !== 'undefined' && self.addEventListener) {
   });
 }
 
-// Verificando permissões
+// Log granted permissions
 if (browserAPI && browserAPI.permissions) {
   browserAPI.permissions.getAll().then(perms => {
     console.log('Current permissions:', perms);
@@ -519,7 +512,7 @@ if (browserAPI && browserAPI.permissions) {
   });
 }
 
-// Verificando se estamos usando o polyfill correto
+// Log the extension base URL
 try {
   const extensionUrl = browserAPI.runtime.getURL('');
   console.log('Extension base URL:', extensionUrl);
@@ -708,7 +701,7 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
       
       const defaultEnabledMods = BestiaryModRegistry.DEFAULT_ENABLED_MODS;
       // Process incoming mods, preserving enabled states from existing mods
-      localMods = newMods.map(mod => ({
+      const localMods = newMods.map(mod => ({
         name: mod.name,
         displayName: mod.displayName || mod.name,
         isLocal: true,
@@ -1079,11 +1072,12 @@ const TAB_RECOVERY_PROBE_URL = 'https://bestiaryarena.com/';
 const TAB_RECOVERY_PROBE_TIMEOUT_MS = 10000;
 const tabRecoveryState = new Map(); // tabId -> { probes, reloads, timer, limitLogged }
 
-// Recovery decisions are console.warn (level-gated, never stored); mirror the
-// milestones into the Error Log so a captured log explains what happened.
-function recordTabRecoveryDiagnostic(message) {
+// Recovery decisions are console.warn (level-gated, never stored). Only failures
+// (cancelled, skipped, gave up) are mirrored into the Error Log; routine progress
+// (checking, reloading, recovered) stays console-only so it doesn't read as an error.
+function recordTabRecoveryDiagnostic(message, { failure = true } = {}) {
   console.warn(`[Background] ${message}`);
-  appendBackgroundLoaderError({ level: 'error', source: 'Tab recovery', message });
+  if (failure) appendBackgroundLoaderError({ level: 'error', source: 'Tab recovery', message });
 }
 
 function getTabRecoveryState(tabId) {
@@ -1112,7 +1106,7 @@ function cancelDeadTabRecovery(tabId, reason) {
   if (!state) return;
   clearTabRecoveryTimer(tabId, state);
   tabRecoveryState.delete(tabId);
-  if (reason) recordTabRecoveryDiagnostic(`Tab ${tabId} recovered (${reason})`);
+  if (reason) recordTabRecoveryDiagnostic(`Tab ${tabId} recovered (${reason})`, { failure: false });
 }
 
 function isAutoReloadDisabledInStorage() {
@@ -1191,7 +1185,8 @@ function scheduleDeadTabRecovery(tabId) {
   const delayMs = TAB_RECOVERY_PROBE_DELAYS_MS[Math.min(state.probes, TAB_RECOVERY_PROBE_DELAYS_MS.length - 1)];
   if (state.probes === 0) {
     recordTabRecoveryDiagnostic(
-      `Tab ${tabId} loaded with no content script (likely a browser network error page) — checking server in ${Math.round(delayMs / 1000)}s`
+      `Tab ${tabId} loaded with no content script (likely a browser network error page) — checking server in ${Math.round(delayMs / 1000)}s`,
+      { failure: false }
     );
   }
   state.probes += 1;
@@ -1238,7 +1233,8 @@ async function runDeadTabRecoveryProbe(tabId) {
   state.reloads += 1;
   state.probes = 0;
   recordTabRecoveryDiagnostic(
-    `Game server reachable again — reloading tab ${tabId} (reload ${state.reloads}/${TAB_RECOVERY_MAX_RELOADS})`
+    `Game server reachable again — reloading tab ${tabId} (reload ${state.reloads}/${TAB_RECOVERY_MAX_RELOADS})`,
+    { failure: false }
   );
   try {
     browserAPI.tabs.reload(tabId);
@@ -1482,54 +1478,43 @@ browserAPI.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
           if (browserAPI.runtime.lastError) {
             console.log('Content script not functioning, injecting manually:', browserAPI.runtime.lastError);
             
-            if (browserAPI.scripting) {
-              browserAPI.scripting.executeScript({
-                target: { tabId },
-                files: ['content/injector.js']
-              }).then(() => {
-                console.log('Injector script injected via scripting API');
-                
-                setTimeout(() => {
-                  console.log(`Sending ${enabledScripts.length} active scripts to tab ${tabId}`);
-                  deliverModLoaderToTab(tabId, enabledScripts);
-                }, 1000);
-              }).catch(error => {
-                console.error("Error injecting injector script:", error);
-                console.error("Details:", error.message);
-                console.error("Current tab URL:", tab.url);
-                console.error("Make sure your extension has permission for this domain in the manifest.json");
-                
-                // Try using content script messaging instead as fallback
-                browserAPI.tabs.sendMessage(tabId, { action: 'initializeModLoader' }, response => {
-                  if (!browserAPI.runtime.lastError) {
-                    console.log("Successfully initialized mod loader via messaging");
-                  } else {
-                    // Expected while the tab is on an error page or mid-reload; dead-tab recovery handles it.
-                    console.warn("Failed to initialize via messaging:", browserAPI.runtime.lastError);
-                    scheduleDeadTabRecovery(tabId);
-                  }
-                });
-              });
-            } else {
-              // No Firefox, a API scripting pode não estar disponível no Manifest V2
-              console.log('scripting API not available, relying on content scripts');
-              
-              // Tentar usar messaging como fallback
-              browserAPI.tabs.sendMessage(tabId, { action: 'initializeModLoader' }, response => {
+            const deliverSoon = () => setTimeout(() => {
+              console.log(`Sending ${enabledScripts.length} active scripts to tab ${tabId}`);
+              deliverModLoaderToTab(tabId, enabledScripts);
+            }, 1000);
+
+            // Ask the content script to start the loader; on failure the tab is probably on an error page.
+            const initializeViaMessaging = (onInitialized) => {
+              browserAPI.tabs.sendMessage(tabId, { action: 'initializeModLoader' }, () => {
                 if (!browserAPI.runtime.lastError) {
                   console.log("Successfully initialized mod loader via messaging");
-                  
-                  // Continue com o carregamento normal após inicialização
-                  setTimeout(() => {
-                    console.log(`Sending ${enabledScripts.length} active scripts to tab ${tabId}`);
-                    deliverModLoaderToTab(tabId, enabledScripts);
-                  }, 1000);
+                  if (onInitialized) onInitialized();
                 } else {
                   // Expected while the tab is on an error page or mid-reload; dead-tab recovery handles it.
                   console.warn("Failed to initialize via messaging:", browserAPI.runtime.lastError);
                   scheduleDeadTabRecovery(tabId);
                 }
               });
+            };
+
+            if (browserAPI.scripting) {
+              browserAPI.scripting.executeScript({
+                target: { tabId },
+                files: ['content/injector.js']
+              }).then(() => {
+                console.log('Injector script injected via scripting API');
+                deliverSoon();
+              }).catch(error => {
+                console.error("Error injecting injector script:", error);
+                console.error("Details:", error.message);
+                console.error("Current tab URL:", tab.url);
+                console.error("Make sure your extension has permission for this domain in the manifest.json");
+                initializeViaMessaging();
+              });
+            } else {
+              // Firefox MV2: the scripting API is not available, rely on content scripts.
+              console.log('scripting API not available, relying on content scripts');
+              initializeViaMessaging(deliverSoon);
             }
           } else {
             console.log('Content script already functioning; waiting for contentScriptReady to deliver mods');

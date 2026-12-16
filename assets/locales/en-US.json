@@ -254,6 +254,13 @@
     },
     "betterCodex": {
       "autoAccept": "Auto-accept",
+      "autoOpenPacks": "Auto-open packs",
+      "autoOpenPacksTip": "Opens every Pack and Premium Pack in your inventory, now and whenever you get more",
+      "packsDone": "{pack} opened, new: {cards}",
+      "packsNoNew": "{pack} opened: no new cards.",
+      "packsError": "Could not open the pack (network or server error).",
+      "packNameDefault": "Standard Pack",
+      "packNamePremium": "Premium Pack",
       "accept": "Auto-accept incoming offers",
       "stopAccept": "Stop auto-accepting", "confirmYes": "Confirm", "confirmNo": "Cancel", "decline": "Decline offers that fail these rules, or want a foil for no foil","declinedToast": "Declined offers ({count}): {players}", "autoTag": "(Auto)", "confirmAccept": "Turn on auto-accept? Offers that pass your rules will be *accepted automatically*, *starting now*. An accepted trade *cannot be undone*.",
       "playerCol": "Player",
@@ -967,10 +974,12 @@
       "farmerEnableAutomation": "Enable Awaken Farmer",
       "farmerAutomationOn": "Awaken Farmer ON",
       "farmerAutomationOff": "Enable Awaken Farmer",
+      "farmerAutomationOnShort": "ON",
+      "farmerAutomationOffShort": "OFF",
       "farmerStartingToast": "Starting farmer",
       "farmerAutoRefill": "Enable auto-refill stamina",
       "farmerSetupLabel": "Setup label",
-      "farmerStartDelay": "Start Delay (seconds)",
+
       "farmerAutoSetup": "Auto-setup",
       "farmerHint": "Farms maps for awakened creatures that are not gene-capped (all stats at 20), ranked most efficient → least. Advances when a map’s targets are done. Requires an unlocked floor 11–15 (sealed drops). Right-click a map to set floor, setup, and auto-refill (smith icon = custom). Raid maps appear only while that raid is active.",
       "farmerSearchingHtml": "Awakened, not capped: <b style=\"color:#88c8ff;\">{creatureCount}</b> · maps: <b style=\"color:#88c8ff;\">{mapCount}</b>",
@@ -979,7 +988,7 @@
       "farmerCustomSettingsTooltip": "Custom settings configured",
       "farmerMapFloor": "Floor",
       "farmerFloor": "Floor",
-      "farmerFloorLocked": "locked",
+
       "farmerMapFloorAuto": "Auto (highest 11–15)",
       "farmerMapSetupDefault": "Global setup label",
       "farmerMapRefill": "Auto-refill stamina",
@@ -991,19 +1000,20 @@
       "farmerMapClear": "Clear",
       "farmerMapCancel": "Cancel",
       "farmerNoTargets": "Nothing to farm right now.",
-      "farmerStatusIdle": "Idle",
-      "farmerStatusStarting": "Starting in {seconds}s…",
-      "farmerStatusFarming": "Farming {mapName}",
-      "farmerStatusSwitching": "Switching map…",
-      "farmerStatusBlocked": "Blocked by another automation mod",
-      "farmerStatusDone": "Done — all awakened genes capped",
-      "farmerStatusNoMaps": "No eligible maps (need floor 11–15 unlocked)",
-      "farmerStatusNavFailed": "Failed to navigate to map",
-      "farmerStatusSetupFailed": "Setup failed / empty board",
-      "farmerStatusStartFailed": "Could not start autoplay",
-      "farmerStatusError": "Farmer error — check console",
+
+
+
+
+
+
+
+
+
+
+
       "filterPlaceholder": "Filter by name…",
       "viewAll": "All",
+      "viewFilter": "Show",
       "viewPerfect": "Perfect (awakened + capped + lvl 99)",
       "viewAwakened": "Awakened (any monster)",
       "viewAwakenedNotCapped": "Awakened, not capped",
@@ -1556,6 +1566,7 @@
       "searchPlaceholder": "Search loot and creatures…",
       "searchHelp": "Words match the name. Add type:rune|equipment|item|shiny|sealed|normal, rarity:4 or tier:3+ (shorthand t5, t3+, t2-4), rate:<5, count:>10. Use -word to exclude. Esc clears.",
       "searchNoMatches": "No matches",
+      "searchClear": "Clear search",
       "runes": "Runes",
       "clearAllTooltip": "Delete all recorded battles, totals and playtime",
       "clearMapTooltip": "Delete the recorded data of the selected map",

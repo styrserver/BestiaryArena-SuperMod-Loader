@@ -21,7 +21,6 @@ Thank you for your interest in contributing to the Bestiary Arena SuperMod Loade
   - [Releasing](#releasing)
   - [Documentation](#documentation)
   - [Creating Mods](#creating-mods)
-    - [Bundled mods that ship with the extension](#bundled-mods-that-ship-with-the-extension)
     - [Adding a mod that ships inside the extension](#adding-a-mod-that-ships-inside-the-extension)
     - [Best Practices for Mod Development](#best-practices-for-mod-development)
   - [Submitting Mods](#submitting-mods)
@@ -208,13 +207,9 @@ If you want to contribute by creating mods:
 4. Test your mod thoroughly
 5. Consider internationalization support
 
-### Bundled mods that ship with the extension
-
-If you add or rename an official, Super, OT, or database script under `mods/` or `database/` so it ships inside the extension, keep several places in sync (browser limits on modules and service workers). Follow the checklist in [Adding a mod that ships inside the extension](#adding-a-mod-that-ships-inside-the-extension) and the walkthrough [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
-
 ### Adding a mod that ships inside the extension
 
-For a longer explanation with examples, see [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
+Several places must stay in sync (browser limits on modules and service workers). For a longer walkthrough with examples, see [Adding a New Built-in Mod to the Extension](docs/mod_development_guide.md#adding-a-new-built-in-mod-to-the-extension) in the Mod Development Guide.
 
 When you add or rename an official, super, OT, or database script under `mods/` or `database/`:
 

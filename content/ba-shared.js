@@ -789,13 +789,17 @@
 
   // `edge` pulls the grips out over the panel's own border, where players grab.
   function gripCss(dir, edge) {
+    // Fingers need wider grips than a mouse pointer.
+    var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var bar = touch ? 16 : 8;
+    var corner = touch ? 26 : 12;
     var css = 'position:absolute;z-index:10001;background:transparent;user-select:none;touch-action:none;cursor:' + dir + '-resize;';
     var out = -edge + 'px;';
     var vertical = (dir.indexOf('n') >= 0 ? 'top:' : 'bottom:') + out;
     var horizontal = (dir.indexOf('w') >= 0 ? 'left:' : 'right:') + out;
-    if (dir === 'n' || dir === 's') return css + 'height:8px;width:100%;left:0;' + vertical;
-    if (dir === 'e' || dir === 'w') return css + 'width:8px;height:100%;top:0;' + horizontal;
-    return css + 'width:12px;height:12px;' + vertical + horizontal;
+    if (dir === 'n' || dir === 's') return css + 'height:' + bar + 'px;width:100%;left:0;' + vertical;
+    if (dir === 'e' || dir === 'w') return css + 'width:' + bar + 'px;height:100%;top:0;' + horizontal;
+    return css + 'width:' + corner + 'px;height:' + corner + 'px;' + vertical + horizontal;
   }
 
   /** Calls onMove(dx, dy) while the primary pointer is held on `el`, then onEnd() if it moved. */
@@ -862,6 +866,10 @@
       start = panel.getBoundingClientRect();
     }
 
+    // On a phone the viewport can be narrower than the panel's minimum: limits and size follow the viewport.
+    var minWidthCss = panel.style.minWidth;
+    var minHeightCss = panel.style.minHeight;
+
     var dragHandle = options.dragHandle;
     var ignored = options.dragIgnore ? NOT_DRAGGABLE + ', ' + options.dragIgnore : NOT_DRAGGABLE;
     var previousTouchAction = dragHandle.style.touchAction;
@@ -892,6 +900,12 @@
           },
           function (dx, dy) {
             var limit = options.limits();
+            limit = {
+              minWidth: Math.min(limit.minWidth, window.innerWidth),
+              maxWidth: limit.maxWidth,
+              minHeight: Math.min(limit.minHeight, window.innerHeight),
+              maxHeight: limit.maxHeight
+            };
             var width = start.width;
             var height = start.height;
             var left = start.left;
@@ -923,8 +937,19 @@
       });
     }
 
+    // Shrinks a panel that is larger than the viewport (phone, rotated screen) and restores its own minimum later.
+    function fitToViewport() {
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      if (minWidthCss) panel.style.minWidth = Math.min(parseFloat(minWidthCss), vw) + 'px';
+      if (minHeightCss) panel.style.minHeight = Math.min(parseFloat(minHeightCss), vh) + 'px';
+      if (panel.offsetWidth > vw) panel.style.width = vw + 'px';
+      if (panel.offsetHeight > vh) panel.style.height = vh + 'px';
+    }
+
     function clamp() {
       if (!panel.isConnected || panel.style.display === 'none') return;
+      fitToViewport();
       var rect = panel.getBoundingClientRect();
       var left = between(rect.left, 0, Math.max(0, window.innerWidth - panel.offsetWidth));
       var top = between(rect.top, 0, Math.max(0, window.innerHeight - panel.offsetHeight));

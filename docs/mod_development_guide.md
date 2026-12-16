@@ -361,6 +361,82 @@ setTimeout(() => {
 }, 100)
 ```
 
+### Floating panel look (`window.BAPanelStyle`)
+
+Every floating panel (Hunt Analyzer, Awaken Tracker, Better Analytics, Map Editor, VIP List, Mod Settings) gets the game's own look from `window.BAPanelStyle` in
+`content/client.js`. It holds class strings and the shell/frame layout CSS only; do not copy frame images or colours.
+
+```javascript
+window.BAPanelStyle.ensureStyles();                 // once, idempotent
+const PS = window.BAPanelStyle.classes;
+panel.className = PS.shell;                         // fixed, z-index 150
+frame.className = PS.frame;                         // game frame, flex column; child of panel
+header.className = PS.inset;                        // inset section (header, body, footer)
+button.className = PS.button;                       // native game button (frame-1, active:frame-pressed-1)
+```
+
+Also shared there: `separator()` and `titledSeparator()` (Codex-style divider / titled divider), `setIcon(el, 'x')`
+(the game's 11px line icons), `scrollArea(content)` (game scrollbar; give the root `flex:1; min-height:0`),
+`searchInput({...})` and `dropdown({...})` (game search field and dropdown). Show game PNG icons at their natural
+size (no width/height override), like the game does.
+
+Line up controls with the grid class `ba-form-row`: set `grid-template-columns` inline (e.g.
+`minmax(0,1fr) minmax(100px,150px)`), put search fields, dropdowns and buttons in it as direct children, and add
+`ba-span-all` to a child that should fill the row. Every control gets the same 25px height. Do not use
+`flex-wrap`/`flex-basis` rows for form controls, and keep the game's pixel font (no font or `zoom` override).
+
+Never use `font-weight: bold` on pixel-font text: the pixel font has no bold, the faked bold widens glyphs past
+`overflow:hidden` boxes and clips the first letter (add `padding: 0 2px` to ellipsis name boxes). Lay out footer button
+rows with a `display:grid` (`minmax(0,1fr) auto`) instead of wrapping flex.
+
+Keep floating panels light: add `content-visibility:auto; contain-intrinsic-size:auto <row height>` to rows of lists with
+100+ entries, drop `text-shadow`/`filter`/`box-shadow` under `#panel.resizing` (`ba-shared.js` sets that class while a
+resize grip is dragged), and build a tab's list on the next animation frame after switching tabs so the tab swap
+paints first.
+
+Add your own layout classes next to these (`` `my-panel ${PS.shell}` ``). Text colours come from game classes
+(`text-whiteRegular`, `text-whiteBrightest`, `pixel-font-14/16`).
+
+#### Standard for new and converted panels
+
+- **Structure.** `shell` > `frame` > header (`inset`) + optional tab bar + bodies. Margins between sections are 2px, not
+  custom gaps. Title: `pixel-font-16 text-whiteBrightest`. Build the tab bar with
+  `BAPanelStyle.tabBar(tabs, { className, onSelect })` and flip tabs with `setActive(id)` or `setTabActive(btn, on)`
+  (active tab = `frame-pressed-1` and gold text). Build the close button with
+  `BAPanelStyle.closeButton({ title, onClick })`. Never copy frame images (`BAAssets` `1-frame`, `3-frame`, `4-frame`)
+  into a panel; use the classes.
+- **Surfaces.** Sections and bodies: `frame-pressed-1 surface-dark` (`PS.inset`). Clickable cards inside a body:
+  `frame-1 surface-regular` (lighter, raised). A sticky or fixed strip inside an inset needs `surface-dark` too, so it
+  stays opaque. Do not use `surface-darker` for cards (near black); it is for item slots.
+- **Inputs.** Text inputs: `searchInput()`, or on an existing element
+  `focus-style-visible bg-grayRegular text-whiteRegular rounded-none` with `border:0`. Dropdown menus:
+  `frame-pressed-1 surface-dark`.
+- **Font sizes.** The pixel font is only crisp at its native sizes: 14px for body text, 16px for titles. Never set
+  8-12px on pixel text (blurry, barely readable). Dense monospace output (battle log lines) may use 10-12px, but keep
+  one size per block: let child spans `inherit` instead of setting their own. No `letter-spacing` on pixel text.
+- **Colours.** Use one muted grey for secondary text (Better Analytics `--bs-muted: #A9B0BC`). `#555`-`#999` text on the
+  dark surface is unreadable. Keep ally green, enemy red and gold as shared CSS variables.
+- **Scrolling.** Use `scrollArea(content)` (game scrollbar). The scroller is the inner viewport, so write
+  `viewport.scrollTop` and put `display:none/flex` on the outer root. Fixed toolbars, filters and search go in a flex
+  column *above* the scroll root so the scrollbar sits only beside the list (see Better Analytics' Battle Log tab).
+  Lists that use `IntersectionObserver` or restore `scrollTop` on their own scroller keep a native scrollbar; style it
+  with `scrollbar-width: thin; scrollbar-color`.
+- **Shared CSS (`client.js`).** `.ba-panel-shell.resizing` already drops shadows and filters while a grip is dragged: do
+  not repeat it per mod. For a list that needs its own native scroller add `ba-scroll-native` (thin neutral scrollbar).
+- **Sizing.** Minimum width = what the widest row needs at 14px; let columns shrink with `min-width:0;
+  overflow:hidden; text-overflow:ellipsis` rather than widening the panel. Keep cards compact: 4-5px card padding,
+  `line-height` about 1.2, stats in a wrapping flex row.
+- **Phones.** `BAPanel.attach` already shrinks a panel (and its minimum size) to the viewport on every `clamp()`, uses
+  wider resize grips on `(pointer: coarse)` screens, and moves with touch (pointer events, `touch-action:none`). Call
+  `panelControls.clamp()` when opening. The shared close button and tabs grow to 30-34px on touch. Do not use `@media`
+  width queries for panel content (the window is not the panel): use `container-type: inline-size` on the body and
+  `@container (max-width: ...)` to stack columns (Better Analytics' ally/enemy columns).
+- **Gotcha: panel not in the document yet.** `createPanel()` usually returns before `document.body.appendChild`, so
+  `getElementById` finds nothing. Apply stored button/filter state (e.g. an active "Advanced" toggle) in the open
+  function after the panel is attached, not inside `createPanel()`.
+- **Gotcha: DOM-string cards.** Classes for cards built as HTML strings go into the template (`class="bs-card
+  frame-1 surface-regular"`); update code that matches on `className` exactly.
+
 ## Game State
 
 The game exposes its state through `globalThis.state`, which provides access to various aspects of the game:

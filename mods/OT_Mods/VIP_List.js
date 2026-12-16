@@ -91,9 +91,9 @@ let vipListModalLayoutCleanup = null;
 
 // Panel dimensions
 const PANEL_DIMENSIONS = {
-  WIDTH: 500,
+  WIDTH: 440,
   HEIGHT: 400,
-  MIN_WIDTH: 300,
+  MIN_WIDTH: 250,
   MAX_WIDTH: 700,
   MIN_HEIGHT: 250,
   MAX_HEIGHT: 600
@@ -492,6 +492,36 @@ function injectVIPListStyles() {
   const style = document.createElement('style');
   style.id = 'vip-list-consolidated-styles';
   style.textContent = `
+    /* Floating list panel: the game's pixel font at its native size (no bold: the font has none). */
+    #${PANEL_ID} .vip-panel-header-row-container,
+    #${PANEL_ID} .vip-panel-header-row-container *,
+    #${PANEL_ID} .vip-panel-content-wrapper,
+    #${PANEL_ID} .vip-panel-content-wrapper * {
+      font-family: inherit !important;
+      font-size: 14px !important;
+      font-weight: normal !important;
+      letter-spacing: normal !important;
+    }
+    /* Narrow panel: tighter padding, columns shrink and cut with an ellipsis instead of widening the panel. */
+    #${PANEL_ID} .vip-panel-header-row-container {
+      padding: 6px 4px !important;
+    }
+    #${PANEL_ID} .vip-panel-content-wrapper {
+      padding: 4px !important;
+    }
+    #${PANEL_ID} .vip-header-row > div,
+    #${PANEL_ID} .vip-panel-content-wrapper div[style*="flex: "]:not(:first-child) {
+      min-width: 0 !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #${PANEL_ID} .vip-panel-content-wrapper div[style*="flex: "]:first-child {
+      min-width: 0 !important;
+    }
+    #${PANEL_ID} .vip-header-row span[style*="visibility: hidden"] {
+      display: none !important;
+    }
     @keyframes vip-chat-spin {
       to { transform: rotate(360deg); }
     }
@@ -9013,6 +9043,8 @@ async function openAllChatPanel() {
   // Create main panel container
   const panel = document.createElement('div');
   panel.id = chatPanelId;
+  window.BAPanelStyle.ensureStyles();
+  panel.className = 'ba-panel-shell frame-1 surface-regular';
   const positionStyle = defaultLeft !== null 
     ? `left: ${defaultLeft}px; top: ${defaultTop}px;`
     : `top: ${defaultTop}px; right: ${defaultRight}px;`;
@@ -9025,27 +9057,22 @@ async function openAllChatPanel() {
     max-width: ${CHAT_PANEL_DIMENSIONS.MAX_WIDTH}px;
     min-height: ${CHAT_PANEL_DIMENSIONS.MIN_HEIGHT}px;
     max-height: ${CHAT_PANEL_DIMENSIONS.MAX_HEIGHT}px;
-    background: url('${CSS_CONSTANTS.BACKGROUND_URL}') repeat;
-    border: 6px solid transparent;
-    border-image: ${CSS_CONSTANTS.BORDER_3_FRAME};
-    border-radius: 6px;
     z-index: 10000;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   `;
   
   // Create consolidated header with tabs and close button
   const headerContainer = document.createElement('div');
   headerContainer.id = 'all-chat-tabs-container';
+  headerContainer.className = 'frame-pressed-1 surface-dark';
   headerContainer.style.cssText = `
+    margin: 2px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
     padding: 4px 8px;
-    background: rgba(0, 0, 0, 0.2);
-    border-bottom: 2px solid rgba(255, 255, 255, 0.1);
     cursor: move;
     user-select: none;
     flex-shrink: 0;
@@ -9086,24 +9113,8 @@ async function openAllChatPanel() {
   await syncGuildChatTab();
   
   // Close button (right side)
-  const closeBtn = createStyledIconButton('✕', true);
+  const closeBtn = window.BAPanelStyle.closeButton();
   closeBtn.title = t('mods.vipList.closeButton');
-  closeBtn.style.cssText = `
-    background: transparent;
-    border: none;
-    color: rgb(255, 255, 255);
-    cursor: pointer;
-    padding: 4px 8px;
-    font-size: 14px;
-    font-weight: bold;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    height: 24px;
-    flex-shrink: 0;
-  `;
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     minimizeAllChatPanel();
@@ -10149,16 +10160,13 @@ function closeAllDropdownsExcept(excludeDropdown) {
 // Create dropdown element with base styling
 function createDropdownElement() {
   const dropdown = document.createElement('div');
-  dropdown.className = 'vip-dropdown-menu';
+  dropdown.className = 'vip-dropdown-menu frame-pressed-1 surface-dark';
   dropdown.style.cssText = `
     display: none;
     position: absolute;
     top: 100%;
     left: 0;
     transform: none;
-    background: url('${CSS_CONSTANTS.BACKGROUND_URL}') repeat;
-    border: 4px solid transparent;
-    border-image: ${CSS_CONSTANTS.BORDER_1_FRAME};
     min-width: 120px;
     z-index: 10001;
     margin-top: 4px;
@@ -10390,26 +10398,20 @@ function createAddPlayerHandler(searchInput, addButton, originalPlaceholder) {
 
 // Create search input element
 function createSearchInput(originalPlaceholder, forPanel = false) {
-  const fontSize = getFontSize(14, forPanel);
   const searchInput = document.createElement('input');
   searchInput.type = 'text';
-  searchInput.className = 'pixel-font-14 vip-search-input';
+  searchInput.className = 'pixel-font-14 vip-search-input focus-style-visible bg-grayRegular text-whiteRegular placeholder:text-whiteDark/60 rounded-none';
   searchInput.placeholder = originalPlaceholder;
+  searchInput.spellcheck = false;
+  searchInput.autocomplete = 'off';
   searchInput.style.cssText = `
     flex: 1;
     min-width: 0;
-    max-width: 200px;
-    padding: 2px 8px;
-    background: url('${CSS_CONSTANTS.BACKGROUND_URL}') repeat;
-    border: 4px solid transparent;
-    border-image: ${CSS_CONSTANTS.BORDER_1_FRAME};
-    color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE};
-    font-size: ${fontSize};
+    padding: 0 6px;
+    border: 0;
     text-align: left;
     box-sizing: border-box;
-    max-height: 21px;
-    height: 21px;
-    line-height: normal;
+    height: 25px;
   `;
   return searchInput;
 }
@@ -10548,7 +10550,7 @@ function setupVIPListModalResponsiveLayout(modalRef, contentRoot, afterFirstLayo
 function setupSearchInput(container, forPanel = false, insertBefore = null) {
   // Style the container
   if (forPanel) {
-    container.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px;';
+    container.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px; padding: 4px;';
   } else {
     container.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px;';
   }
@@ -10569,7 +10571,7 @@ function setupSearchInput(container, forPanel = false, insertBefore = null) {
   addButton.textContent = t('mods.vipList.addButton');
   addButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
   const buttonFontSize = getFontSize(14, forPanel);
-  const buttonStyle = `cursor: pointer; white-space: nowrap; box-sizing: border-box; max-height: 21px; height: 21px; font-size: ${buttonFontSize};`;
+  const buttonStyle = `cursor: pointer; white-space: nowrap; box-sizing: border-box; height: 25px; font-size: ${buttonFontSize};`;
   addButton.style.cssText = buttonStyle;
   
   // Create add player handler
@@ -11535,29 +11537,6 @@ async function refreshVIPListDisplay() {
   }
 }
 
-function createStyledIconButton(iconText, forPanel = false) {
-  const fontSize = getFontSize(16, forPanel);
-  const button = document.createElement('button');
-  button.textContent = iconText;
-  button.style.cssText = `
-    background: transparent;
-    border: none;
-    color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE};
-    cursor: pointer;
-    padding: 4px 8px;
-    font-size: ${fontSize};
-    font-weight: bold;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    height: 24px;
-  `;
-  addHoverEffect(button, 'rgba(255, 255, 255, 0.15)');
-  return button;
-}
-
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
 }
@@ -11739,6 +11718,8 @@ async function openVIPListPanel() {
     // Create main panel container
     const panel = document.createElement('div');
     panel.id = PANEL_ID;
+    window.BAPanelStyle.ensureStyles();
+    panel.className = 'ba-panel-shell frame-1 surface-regular pixel-font-14 text-whiteRegular';
     panel.style.cssText = `
       position: fixed;
       top: ${savedSettings.top};
@@ -11749,14 +11730,9 @@ async function openVIPListPanel() {
       max-width: ${PANEL_DIMENSIONS.MAX_WIDTH}px;
       min-height: ${PANEL_DIMENSIONS.MIN_HEIGHT}px;
       max-height: ${PANEL_DIMENSIONS.MAX_HEIGHT}px;
-      background: url('${CSS_CONSTANTS.BACKGROUND_URL}') repeat;
-      border: 6px solid transparent;
-      border-image: ${CSS_CONSTANTS.BORDER_3_FRAME};
-      border-radius: 6px;
       z-index: 9999;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     `;
     
     // Apply saved settings (validates and clamps values)
@@ -11764,11 +11740,11 @@ async function openVIPListPanel() {
     
     // Create header section
     const headerContainer = document.createElement('div');
+    headerContainer.className = 'frame-pressed-1 surface-dark';
     headerContainer.style.cssText = `
       display: flex;
       flex-direction: column;
-      background: rgba(255, 255, 255, 0.05);
-      border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+      margin: 2px;
       flex-shrink: 0;
     `;
     
@@ -11785,19 +11761,13 @@ async function openVIPListPanel() {
     
     const title = document.createElement('h3');
     title.textContent = t('mods.vipList.modalTitle');
-    title.style.cssText = `
-      margin: 0;
-      padding: 0;
-      color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE};
-      font-size: 14px;
-      font-weight: 600;
-      font-family: system-ui, -apple-system, sans-serif;
-    `;
+    title.className = 'pixel-font-16 text-whiteBrightest';
+    title.style.cssText = 'margin: 0; padding: 0; font-weight: normal;';
     
     const headerControls = document.createElement('div');
     headerControls.style.cssText = 'display: flex; gap: 4px; align-items: center;';
     
-    const closeBtn = createStyledIconButton('✕', true); // true = for panel
+    const closeBtn = window.BAPanelStyle.closeButton();
     closeBtn.title = t('mods.vipList.closeButton');
     closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -11814,8 +11784,7 @@ async function openVIPListPanel() {
     headerRowContainer.className = 'vip-panel-header-row-container';
     headerRowContainer.style.cssText = `
       padding: 8px 12px;
-      background: rgba(255, 255, 255, 0.1);
-      border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.06);
     `;
     const headerRow = createVIPHeaderRow(true); // true = for panel
     headerRowContainer.appendChild(headerRow);
@@ -11826,23 +11795,20 @@ async function openVIPListPanel() {
     // Content wrapper
     const contentWrapper = document.createElement('div');
     contentWrapper.className = 'vip-panel-content-wrapper';
-    contentWrapper.style.cssText = `
-      flex: 1 1 0;
-      overflow-y: auto;
-      overflow-x: hidden;
-      padding: 8px;
-      min-height: 0;
-    `;
+    contentWrapper.style.cssText = 'padding: 6px;';
     const content = await getVIPListContent(true); // true = panel
     contentWrapper.appendChild(content);
-    panel.appendChild(contentWrapper);
+    // Game-style scrollbar; the pressed-in frame sits on the scroll root
+    const contentScroll = window.BAPanelStyle.scrollArea(contentWrapper);
+    contentScroll.className += ' frame-pressed-1 surface-dark';
+    contentScroll.style.cssText += 'flex: 1 1 0; min-height: 0; margin: 2px;';
+    panel.appendChild(contentScroll);
     
     // Footer with search input
     const footerContainer = document.createElement('div');
-    footerContainer.className = 'vip-panel-footer';
+    footerContainer.className = 'vip-panel-footer frame-pressed-1 surface-dark';
     footerContainer.style.cssText = `
-      border-top: 2px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.05);
+      margin: 2px;
       flex-shrink: 0;
     `;
     panel.appendChild(footerContainer);

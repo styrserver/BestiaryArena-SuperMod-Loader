@@ -354,8 +354,9 @@ player's equips and room clears (`rooms` rarity from best floor; foil = has a hi
 Backpack rows can also come from region completion.
 
 **Packs, shards, loyalty.**
-- `inventory.openPacks { amount, variant }` (`variant`: `"pack"` or `"premiumPack"`) returns
-  `{ packs: card[][], inventoryDiff }`; each card is added to `codex`.
+- `inventory.openPacks { amount, variant }` (`variant`: `"default"` or `"premium"`, verified live; they
+  consume `inventory.pack` / `inventory.premiumPack`) returns `{ packs: card[][], inventoryDiff }`
+  (e.g. `{ premiumPack: -1 }`); each card is added to `codex`. Cards: `{ category, outfitId | mountId | gameId | spriteId }`.
 - A spare sells for 5 shards (regular) or 25 (foil). Exchange goes through
   `store.yasirShardExchange`.
 - `account.redeemLoyaltyReward` grants a mount card at loyalty-point milestones.

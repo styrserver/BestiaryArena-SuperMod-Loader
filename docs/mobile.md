@@ -52,6 +52,16 @@ Important Orion notes:
 - **Popup opens but mod scripts fail:** Open **Debug -> Error Log**, copy the errors, then share them for diagnosis.
 - **After update, still broken:** Disable and re-enable the extension, then reload Bestiary Arena.
 
+### Floating panels on phones
+
+Floating panels (Hunt Analyzer, Awaken Tracker, Better Analytics, Map Editor, VIP List, Mod Settings) share
+`BAPanel.attach` (`content/ba-shared.js`): drag and resize use pointer events, so touch works. On a screen narrower
+than the panel's minimum, `clamp()` shrinks the panel and its minimum width/height to the viewport (the saved desktop
+size is kept). Grips grow to 16px bars and 26px corners on coarse pointers, and the shared close/tab buttons grow to
+30-34px (`content/client.js`). Panel content that must stack on narrow widths uses container queries on the panel body,
+not window media queries. To test without a phone, use DevTools device mode, open each panel, rotate, and check the
+close button, tabs, drag and a resize grip.
+
 ### Cyclopedia on narrow screens
 
 The Cyclopedia modal shrinks to the screen, so on a phone each tab stacks its columns vertically (list on top, detail below) and scrolls, instead of squeezing them side by side. Layout is keyed to the width of the element being laid out, not the browser window, so a small modal in a wide window behaves the same.

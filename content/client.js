@@ -71,6 +71,549 @@ window.BAPlayerName = window.BAPlayerName || {
   }
 };
 
+// Shared look for floating mod panels (Hunt Analyzer, Awaken Tracker, ...). The look comes from the game's own
+// classes (frame-1, frame-pressed-1, surface-*, pixel-font-14, text-*); BAPanelStyle only holds the class strings
+// and the layout CSS. Usage: BAPanelStyle.ensureStyles(); shell.className = 'ba-panel-shell';
+// frame.className = BAPanelStyle.classes.frame; section.className = BAPanelStyle.classes.inset;
+// button.className = BAPanelStyle.classes.button.
+window.BAPanelStyle = window.BAPanelStyle || (() => {
+  const STYLE_ID = 'ba-panel-style';
+  const BUTTON = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular ' +
+    'disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 ' +
+    'surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
+  const ICON_PATHS = {
+    x: ['M18 6 6 18', 'm6 6 12 12'],
+    minus: ['M5 12h14'],
+    plus: ['M5 12h14', 'M12 5v14'],
+    'arrow-right': ['M5 12h14', 'm12 5 7 7-7 7'],
+    'chevron-down': ['m6 9 6 6 6-6'],
+    'chevron-up': ['m18 15-6-6-6 6'],
+    columns: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M12 3v18'],
+    rows: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M3 12h18']
+  };
+  const CSS = `
+    .ba-panel-shell {
+      position: fixed;
+      /* Above Autoseller auto badges (100) and board UI (z-1..z-10), below native game context menus (z-modals = 200). */
+      z-index: 150;
+      overflow: visible;
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+    }
+    .ba-panel-shell > .ba-panel-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+    /* Separators between panel sections must keep their height when the column is squeezed (tab switches) */
+    .ba-panel-container .separator:not(.flex-1) {
+      flex: 0 0 auto;
+    }
+    .ba-scroll-viewport {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .ba-scroll-viewport::-webkit-scrollbar {
+      display: none;
+    }
+    .ba-search-bar {
+      margin: 0;
+    }
+    /* Grid row for search fields, dropdowns and buttons: every control gets the same 25px height and a column.
+       Set grid-template-columns inline; add .ba-span-all to a control that should fill the whole row. */
+    .ba-form-row {
+      display: grid;
+      gap: 6px;
+      align-items: center;
+    }
+    .ba-form-row > * {
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .ba-form-row > .ba-span-all {
+      grid-column: 1 / -1;
+    }
+    .ba-form-row > .ba-dd {
+      display: block;
+      width: 100%;
+    }
+    .ba-form-row > .ba-search-bar {
+      height: 25px;
+    }
+    .ba-form-row > .ba-search-bar > * {
+      height: 100%;
+      margin-bottom: 0;
+    }
+    .ba-form-row > .ba-panel-button {
+      height: 25px;
+    }
+    .ba-dd {
+      position: relative;
+      display: inline-block;
+    }
+    .ba-dd-button {
+      height: 25px; /* same as the Go to map button */
+      cursor: pointer;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      overflow: hidden;
+    }
+    .ba-dd-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ba-dd-arrow {
+      flex: 0 0 auto;
+      font-size: 10px;
+    }
+    .ba-dd-menu {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: none;
+      overflow: hidden;
+    }
+    .ba-dd-menu[data-open="true"] {
+      display: block;
+    }
+    .ba-dd-option {
+      padding: 4px 8px;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ba-dd-option[data-selected="true"] {
+      color: rgb(248, 200, 16);
+    }
+    .ba-dd-option[data-selected="false"]:hover,
+    .ba-dd-option:focus-visible {
+      background-color: rgba(255, 255, 255, 0.1);
+      outline: none;
+    }
+    /* While a resize grip is dragged (class set by ba-shared.js): drop the costly paint effects. */
+    .ba-panel-shell.resizing {
+      user-select: none;
+    }
+    .ba-panel-shell.resizing .ba-scroll-viewport * {
+      text-shadow: none !important;
+      filter: none !important;
+    }
+    .ba-panel-shell.resizing > .ba-panel-container {
+      box-shadow: none;
+      pointer-events: none;
+    }
+    /* Native scrollbar kept for lists that need their own scroller: thin and neutral. */
+    .ba-scroll-native,
+    .ba-scroll-native * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.3) rgba(0, 0, 0, 0.35);
+    }
+    /* Tab bar and close button helpers (BAPanelStyle.tabBar / closeButton) */
+    .ba-panel-tabs {
+      display: flex;
+      gap: 2px;
+      margin: 0 2px;
+      flex: 0 0 auto;
+      min-width: 0;
+    }
+    .ba-panel-tabs .ba-panel-tab {
+      flex: 1 1 auto;
+      min-width: max-content;
+      height: 25px;
+    }
+    .ba-panel-tabs .ba-panel-tab.active {
+      color: rgb(248, 200, 16);
+    }
+    .ba-panel-shell .ba-panel-close {
+      height: 19px;
+      margin: 0;
+      padding: 0 6px;
+      flex-shrink: 0;
+    }
+    /* Touch screens: larger tap targets for the shared controls. */
+    @media (pointer: coarse) {
+      .ba-panel-shell .ba-panel-close {
+        height: 30px;
+        min-width: 34px;
+      }
+      .ba-panel-tabs .ba-panel-tab {
+        height: 34px;
+      }
+      .ba-panel-shell .ba-panel-button {
+        min-height: 30px;
+      }
+      .ba-form-row > .ba-panel-button,
+      .ba-dd-button {
+        height: 32px;
+      }
+    }
+    .ba-panel-shell .ba-panel-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      box-sizing: border-box;
+      cursor: pointer;
+    }
+  `;
+  return {
+    classes: {
+      shell: 'ba-panel-shell',
+      frame: 'ba-panel-container frame-1 surface-regular pixel-font-14 text-whiteRegular',
+      inset: 'frame-pressed-1 surface-dark',
+      button: 'ba-panel-button ' + BUTTON
+    },
+    // Close (X) button in the game's button look. onClick receives the click event.
+    closeButton({ title = '', onClick, className = '' } = {}) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `ba-panel-close ${className} ${this.classes.button}`.replace(/\s+/g, ' ').trim();
+      this.setIcon(button, 'x');
+      if (title) {
+        button.title = title;
+        button.setAttribute('aria-label', title);
+      }
+      if (onClick) button.addEventListener('click', onClick);
+      return button;
+    },
+    // Active tab = pressed frame (frame-pressed-1) and gold text; others raised (frame-1).
+    setTabActive(button, active) {
+      button.classList.toggle('active', active);
+      button.classList.toggle('frame-1', !active);
+      button.classList.toggle('frame-pressed-1', active);
+    },
+    // Tab bar of game buttons. tabs: [{ id, label, buttonId?, className?, title? }]. onSelect(id) fires on click;
+    // the caller owns the state and calls setActive(id) (or setTabActive per button). Returns { bar, buttons, setActive }.
+    tabBar(tabs, { className = '', onSelect, active = null } = {}) {
+      const bar = document.createElement('div');
+      bar.className = `ba-panel-tabs ${className}`.trim();
+      const buttons = {};
+      for (const tab of tabs) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        if (tab.buttonId) button.id = tab.buttonId;
+        button.className = `ba-panel-tab ${tab.className || ''} ${this.classes.button}`.replace(/\s+/g, ' ').trim();
+        button.dataset.tab = tab.id;
+        button.textContent = tab.label;
+        if (tab.title) button.title = tab.title;
+        if (onSelect) {
+          button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            onSelect(tab.id);
+          });
+        }
+        buttons[tab.id] = button;
+        bar.appendChild(button);
+      }
+      const setActive = (id) => {
+        for (const [tabId, button] of Object.entries(buttons)) this.setTabActive(button, tabId === id);
+      };
+      if (active) setActive(active);
+      return { bar, buttons, setActive };
+    },
+    // The game's own divider line (as in the Codex section headers)
+    separator(extraClass = '') {
+      const sep = document.createElement('div');
+      sep.setAttribute('role', 'none');
+      sep.className = ('separator ' + extraClass).trim();
+      return sep;
+    },
+    // Codex-style header: separator, title element, separator. Returns { header, title }; fill in title.
+    titledSeparator(titleClass = 'shrink-0 text-whiteRegular') {
+      const header = document.createElement('div');
+      header.className = 'pixel-font-14 flex items-center gap-2 pt-1';
+      const title = document.createElement('h3');
+      title.className = titleClass;
+      title.style.margin = '0';
+      title.style.fontWeight = 'normal';
+      header.append(this.separator('my-0 min-w-0 flex-1'), title, this.separator('my-0 min-w-0 flex-1'));
+      return { header, title };
+    },
+    // The game's own small line icons (lucide paths), 11px like its buttons
+    setIcon(element, name, size = 11) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('width', String(size));
+      svg.setAttribute('height', String(size));
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      for (const d of ICON_PATHS[name]) {
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', d);
+        svg.appendChild(path);
+      }
+      element.replaceChildren(svg);
+    },
+    // Scroll area with the game's own scrollbar (same markup as the Codex lists): frame-1 track,
+    // pixel handle, 12px gutter. The browser scrollbar is hidden by .ba-scroll-viewport.
+    // Give the returned root flex:1 / min-height:0 (or a max-height) so the viewport can scroll.
+    scrollArea(content, { maxHeight } = {}) {
+        const root = document.createElement('div');
+        root.className = 'relative overflow-hidden';
+        root.style.display = 'flex';
+        root.style.flexDirection = 'column';
+        if (maxHeight) root.style.maxHeight = maxHeight;
+    
+        const viewport = document.createElement('div');
+        viewport.className = 'ba-scroll-viewport';
+        viewport.style.flex = '1 1 auto';
+        viewport.style.minHeight = '0';
+        viewport.style.overflowX = 'hidden';
+        viewport.style.overflowY = 'scroll';
+        viewport.appendChild(content);
+    
+        const bar = document.createElement('div');
+        bar.setAttribute('data-orientation', 'vertical');
+        bar.className = 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 w-3';
+        bar.style.cssText = 'position: absolute; top: 0; right: 0; bottom: 0;';
+        const thumb = document.createElement('div');
+        thumb.setAttribute('data-orientation', 'vertical');
+        thumb.className = 'relative flex-1 scrollbar-vertical';
+        thumb.style.cursor = 'pointer';
+        bar.appendChild(thumb);
+    
+        const metrics = () => {
+            const view = viewport.clientHeight;
+            const total = viewport.scrollHeight;
+            const thumbH = total > view ? Math.max(30, (view * view) / total) : view;
+            return { view, total, thumbH, travel: Math.max(0, view - thumbH) };
+        };
+        let shown = null;
+        let gutter = null;
+        let thumbHeight = null;
+        let thumbTop = null;
+        const apply = () => {
+            frame = 0;
+            // Track and gutter only while there is something to scroll
+            const { view, total, thumbH, travel } = metrics();
+            const scrollable = total > view + 1;
+            const range = total - view;
+            const top = range > 0 ? Math.round((viewport.scrollTop / range) * travel) : 0;
+            // Only touch the DOM when a value changed: every write can re-flow the whole list
+            if (scrollable !== shown) {
+                shown = scrollable;
+                bar.style.display = scrollable ? 'flex' : 'none';
+            }
+            const nextGutter = scrollable ? '12px' : '0px';
+            if (nextGutter !== gutter) {
+                gutter = nextGutter;
+                root.style.paddingRight = nextGutter;
+            }
+            if (thumbH !== thumbHeight) {
+                thumbHeight = thumbH;
+                thumb.style.height = `${thumbH}px`;
+            }
+            if (top !== thumbTop) {
+                thumbTop = top;
+                thumb.style.transform = `translate3d(0px, ${top}px, 0px)`;
+            }
+        };
+        // At most one measure per frame, so resizing the panel does not force a layout per event
+        let frame = 0;
+        const update = () => {
+            if (!frame) frame = requestAnimationFrame(apply);
+        };
+        viewport.addEventListener('scroll', update);
+        // Content and viewport size both move the handle
+        const observer = new ResizeObserver(update);
+        observer.observe(viewport);
+        observer.observe(content);
+    
+        bar.addEventListener('mousedown', (e) => {
+            if (e.target === thumb) return;
+            const { view, total, thumbH, travel } = metrics();
+            if (total <= view || travel <= 0) return;
+            const y = e.clientY - bar.getBoundingClientRect().top - thumbH / 2;
+            viewport.scrollTop = (Math.min(Math.max(y, 0), travel) / travel) * (total - view);
+        });
+        thumb.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const startY = e.clientY;
+            const startTop = viewport.scrollTop;
+            const { view, total, travel } = metrics();
+            // Document listeners live only for the length of one drag
+            const onMove = (ev) => {
+                if (travel > 0) viewport.scrollTop = startTop + ((ev.clientY - startY) / travel) * (total - view);
+            };
+            const onUp = () => {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+            };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+    
+        root.append(viewport, bar);
+        return root;
+    },
+    // Game-style search field: 18px bar, gray input, small clear button. Typing never reaches the game's
+    // hotkeys. onInput(value) fires on every change. Returns { bar, input, clearButton, setQuery }.
+    searchInput({ placeholder = '', title = '', clearTitle = '', value = '', id = '', onInput } = {}) {
+      const bar = document.createElement('div');
+      bar.className = 'ba-search-bar flex h-[18px] focus-within:ring-2 focus-within:ring-messageOut';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      if (id) input.id = id;
+      input.className = 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular placeholder:text-whiteDark/60 w-full rounded-none';
+      input.placeholder = placeholder;
+      if (title) input.title = title;
+      input.spellcheck = false;
+      input.autocomplete = 'off';
+      input.value = value;
+
+      const clearButton = document.createElement('button');
+      clearButton.type = 'button';
+      clearButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 -mb-px h-[19px]';
+      this.setIcon(clearButton, 'x');
+      clearButton.title = clearTitle;
+      clearButton.setAttribute('aria-label', clearTitle);
+      clearButton.disabled = !input.value;
+
+      const setQuery = (next) => {
+        input.value = next;
+        clearButton.disabled = !next;
+        if (onInput) onInput(next);
+      };
+      input.addEventListener('input', () => setQuery(input.value));
+      clearButton.addEventListener('click', () => {
+        setQuery('');
+        input.focus();
+      });
+      ['keydown', 'keyup', 'keypress'].forEach((type) => {
+        input.addEventListener(type, (event) => {
+          event.stopPropagation();
+          if (type === 'keydown' && event.key === 'Escape' && input.value) setQuery('');
+        });
+      });
+
+      bar.append(input, clearButton);
+      return { bar, input, clearButton, setQuery };
+    },
+    // Game-style dropdown (button + frame-pressed menu with the game scrollbar). Options come from
+    // getOptions() -> [{ value, label }] on every open. onOpen() runs before opening (close sibling
+    // dropdowns there); the caller closes all of them on a document click. optionData(value) may return
+    // extra dataset entries. Returns { element, close, populate, syncLabel }.
+    dropdown({ idPrefix, tooltip, getOptions, getSelected, getLabel, onSelect, onOpen, flex, maxWidth, optionData }) {
+      const container = document.createElement('div');
+      container.className = 'ba-dd';
+      if (flex) container.style.flex = flex;
+      if (maxWidth) container.style.minWidth = '100px';
+
+      const button = document.createElement('button');
+      if (idPrefix) button.id = `${idPrefix}-button`;
+      button.className = 'ba-dd-button focus-style-visible tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
+      button.title = tooltip;
+      button.setAttribute('aria-haspopup', 'listbox');
+      button.setAttribute('aria-expanded', 'false');
+      if (maxWidth) button.style.maxWidth = maxWidth;
+
+      const labelSpan = document.createElement('span');
+      if (idPrefix) labelSpan.id = `${idPrefix}-label`;
+      labelSpan.className = 'ba-dd-label';
+
+      const arrow = document.createElement('span');
+      if (idPrefix) arrow.id = `${idPrefix}-arrow`;
+      arrow.className = 'ba-dd-arrow';
+      this.setIcon(arrow, 'chevron-down');
+
+      const menu = document.createElement('div');
+      if (idPrefix) menu.id = `${idPrefix}-menu`;
+      menu.className = 'ba-dd-menu frame-pressed-1 surface-dark';
+      menu.setAttribute('role', 'listbox');
+
+      const menuList = document.createElement('div');
+      menu.appendChild(this.scrollArea(menuList, { maxHeight: '200px' }));
+
+      button.append(labelSpan, arrow);
+      container.append(button, menu);
+
+      const syncLabel = () => {
+        const label = getLabel(getSelected());
+        labelSpan.textContent = label;
+        button.title = `${tooltip}: ${label}`;
+      };
+      const setOpen = (open) => {
+        menu.dataset.open = open ? 'true' : 'false';
+        this.setIcon(arrow, open ? 'chevron-up' : 'chevron-down');
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      const close = () => setOpen(false);
+      const populate = () => {
+        const selected = getSelected();
+        menuList.replaceChildren(...getOptions().map(({ value, label }) => {
+          const option = document.createElement('div');
+          option.className = 'ba-dd-option pixel-font-14 text-whiteRegular';
+          option.setAttribute('role', 'option');
+          option.textContent = label;
+          option.title = label;
+          if (optionData) Object.assign(option.dataset, optionData(value));
+          option.dataset.selected = value === selected ? 'true' : 'false';
+          option.setAttribute('aria-selected', option.dataset.selected);
+          option.addEventListener('click', (e) => {
+            e.stopPropagation();
+            close();
+            onSelect(value);
+          });
+          return option;
+        }));
+      };
+
+      // The button goes away with its panel, so element-scoped listeners cannot leak
+      button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (onOpen) onOpen();
+        if (menu.dataset.open === 'true') {
+          close();
+        } else {
+          populate();
+          setOpen(true);
+        }
+      });
+      button.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') close();
+      });
+
+      syncLabel();
+      populate();
+      return { element: container, close, populate, syncLabel };
+    },
+    ensureStyles() {
+      let el = document.getElementById(STYLE_ID);
+      if (!el) {
+        el = document.createElement('style');
+        el.id = STYLE_ID;
+        el.textContent = CSS;
+        document.head.appendChild(el);
+      }
+      return el;
+    }
+  };
+})();
+
 // One shared pacer for bulk profile lookups. The server allows about 30 /api/ calls per 10 s across the game
 // and every mod, so mods must not keep separate budgets. Every same-origin /api/ fetch is counted; queued
 // work only starts while that total is under LIMIT, with a gap between starts instead of one burst.

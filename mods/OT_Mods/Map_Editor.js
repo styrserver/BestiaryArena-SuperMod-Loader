@@ -65,7 +65,7 @@ const PANEL_DEFAULTS = {
 const PANEL_LAYOUT_KEYS = ['left', 'top', 'width', 'height'];
 
 const PANEL_LAYOUT = {
-  minWidth: 300,
+  minWidth: 360,
   maxWidth: 640,
   minHeight: 280,
   maxHeight: 900
@@ -741,10 +741,17 @@ function queryInspector(selector) {
   return editorState.inspectorRoot?.querySelector(selector) ?? null;
 }
 
-function createPanelButton(text, onClick, className = 'me-btn') {
+// Native game button look (frame-1, pixel font); the me-btn classes only adjust layout.
+const GAME_BTN = window.BAPanelStyle.classes.button + ' ';
+// Inner boxes: pressed-in section, raised clickable card, and the game's grey input look.
+const GAME_INSET = 'frame-pressed-1 surface-dark ';
+const GAME_RAISED = 'frame-1 surface-regular ';
+const GAME_INPUT = 'focus-style-visible bg-grayRegular text-whiteRegular rounded-none ';
+
+function createPanelButton(text, onClick, className = GAME_BTN + 'me-btn') {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = className;
+  btn.className = GAME_BTN + className;
   btn.textContent = text;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -4604,13 +4611,13 @@ function createCombinedSpriteOffsetStepper(initialX, initialY, onStep) {
 
   const minusBtn = document.createElement('button');
   minusBtn.type = 'button';
-  minusBtn.className = 'me-btn me-btn-compact';
+  minusBtn.className = GAME_BTN + 'me-btn me-btn-compact';
   minusBtn.textContent = '−';
   minusBtn.title = t('mods.mapEditor.spriteOffsetDecrease', 'Decrease X and Y offset by 8px');
 
   const plusBtn = document.createElement('button');
   plusBtn.type = 'button';
-  plusBtn.className = 'me-btn me-btn-compact';
+  plusBtn.className = GAME_BTN + 'me-btn me-btn-compact';
   plusBtn.textContent = '+';
   plusBtn.title = t('mods.mapEditor.spriteOffsetIncrease', 'Increase X and Y offset by 8px');
 
@@ -4647,7 +4654,7 @@ function createFloorLevelSelect(currentDepth, onChange) {
   labelSpan.textContent = t('mods.mapEditor.floorLevel', 'Floor');
 
   const select = document.createElement('select');
-  select.className = 'me-input me-floor-level-select';
+  select.className = GAME_INPUT + 'me-input me-floor-level-select';
   select.title = t(
     'mods.mapEditor.floorLevelHint',
     'Floor 0 is the tile’s main sprite layer. −1 to −9 render under the walkable floor, deeper each step.'
@@ -8354,7 +8361,7 @@ function createWorkshopCatalogCard(entry, authorHash) {
   const title = entry.title || entry.id;
 
   const card = document.createElement('div');
-  card.className = 'me-asset-card me-workshop-card' + (isActive ? ' me-workshop-card-active' : '');
+  card.className = GAME_RAISED + 'me-asset-card me-workshop-card' + (isActive ? ' me-workshop-card-active' : '');
   card.setAttribute('role', 'button');
   card.tabIndex = 0;
   card.title = tReplace(
@@ -8428,7 +8435,7 @@ function createWorkshopLocalSaveCard(entry, nameInput = null) {
     const tileCount = save.tiles?.length || 0;
 
   const card = document.createElement('div');
-  card.className = 'me-asset-card me-workshop-card me-workshop-save-card' + (isActive ? ' me-workshop-card-active' : '');
+  card.className = GAME_RAISED + 'me-asset-card me-workshop-card me-workshop-save-card' + (isActive ? ' me-workshop-card-active' : '');
   card.setAttribute('role', 'button');
   card.tabIndex = 0;
   card.title = t('mods.mapEditor.selectSaveTooltip', 'Select "{name}" — then Load or Save')
@@ -8489,7 +8496,7 @@ function showWorkshopCatalogSkeleton(grid) {
   const fragment = document.createDocumentFragment();
   for (let i = 0; i < ASSET_LIST_SKELETON_COUNT; i += 1) {
     const skeleton = document.createElement('div');
-    skeleton.className = 'me-asset-card me-asset-skeleton me-workshop-skeleton';
+    skeleton.className = GAME_RAISED + 'me-asset-card me-asset-skeleton me-workshop-skeleton';
     skeleton.setAttribute('aria-hidden', 'true');
     fragment.appendChild(skeleton);
   }
@@ -8657,7 +8664,7 @@ function updateSessionControls() {
         'Selected save is on {map}. Click Load to open that map and apply it.'
       );
     } else {
-      sessionHint.classList.add('me-session-hint-selected');
+      sessionHint.classList.add(...GAME_INSET.trim().split(' '), 'me-session-hint-selected');
 
       const label = document.createElement('div');
       label.className = 'me-session-selected-label';
@@ -10463,7 +10470,7 @@ function setStatusMessage(message, isError) {
   const status = queryInspector('#map-editor-status');
   if (!status) return;
   status.textContent = message || '';
-  status.style.color = isError ? '#E06C75' : '#888';
+  status.style.color = isError ? '#E06C75' : '#A9B0BC';
 }
 
 function getAssetListCacheKey() {
@@ -10524,7 +10531,7 @@ function switchInspectorTab(tabId) {
     panelEl.hidden = panelEl.dataset.tabPanel !== tabId;
   });
   panel?.querySelectorAll('.me-tab-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tab === tabId);
+    window.BAPanelStyle.setTabActive(btn, btn.dataset.tab === tabId);
   });
 
   if (tabId === 'assets') {
@@ -10546,15 +10553,13 @@ function switchInspectorTab(tabId) {
 }
 
 function buildTabBar() {
-  const tabBar = document.createElement('div');
-  tabBar.className = 'me-tab-bar';
-  tabBar.append(
-    createTabButton('map', t('mods.mapEditor.tabMap', 'Map')),
-    createTabButton('assets', t('mods.mapEditor.tabAssets', 'Asset list')),
-    createTabButton('creatures', t('mods.mapEditor.tabCreatures', 'Creature list')),
-    createTabButton('workshop', t('mods.mapEditor.tabWorkshop', 'Workshop'))
-  );
-  return tabBar;
+  const { bar } = window.BAPanelStyle.tabBar([
+    { id: 'map', label: t('mods.mapEditor.tabMap', 'Map'), className: 'me-tab-btn' },
+    { id: 'assets', label: t('mods.mapEditor.tabAssets', 'Asset list'), className: 'me-tab-btn' },
+    { id: 'creatures', label: t('mods.mapEditor.tabCreatures', 'Creature list'), className: 'me-tab-btn' },
+    { id: 'workshop', label: t('mods.mapEditor.tabWorkshop', 'Workshop'), className: 'me-tab-btn' }
+  ], { className: 'me-tab-bar', onSelect: switchInspectorTab });
+  return bar;
 }
 
 let allRoomsAssetsCache = null;
@@ -10713,7 +10718,7 @@ function refreshAssetMapFilterPanel() {
 
     const toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
-    toggleBtn.className = 'me-btn me-btn-compact me-asset-region-toggle';
+    toggleBtn.className = GAME_BTN + 'me-btn me-btn-compact me-asset-region-toggle';
     toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     toggleBtn.setAttribute('aria-controls', mapsId);
     toggleBtn.title = t('mods.mapEditor.assetFilterToggleMaps', 'Show maps in this region');
@@ -11032,7 +11037,7 @@ function showAssetListSkeleton(grid) {
   const fragment = document.createDocumentFragment();
   for (let i = 0; i < ASSET_LIST_SKELETON_COUNT; i += 1) {
     const skeleton = document.createElement('div');
-    skeleton.className = 'me-asset-card me-asset-skeleton';
+    skeleton.className = GAME_RAISED + 'me-asset-card me-asset-skeleton';
     skeleton.setAttribute('aria-hidden', 'true');
     fragment.appendChild(skeleton);
   }
@@ -11081,7 +11086,7 @@ function updateAssetListSummary(summary, display, allRooms, room, loading) {
 function createAssetCard(asset) {
   const card = document.createElement('button');
   card.type = 'button';
-  card.className = 'me-asset-card';
+  card.className = GAME_RAISED + 'me-asset-card';
   card.title = t('mods.mapEditor.assetUse', 'Use sprite {id}').replace('{id}', String(asset.id));
 
   const preview = document.createElement('div');
@@ -11684,7 +11689,7 @@ function getEquipmentSelectOptions() {
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-function createEquipmentSelect(selectedGameId, className = 'me-input') {
+function createEquipmentSelect(selectedGameId, className = GAME_INPUT + 'me-input') {
   const select = document.createElement('select');
   select.className = className;
 
@@ -12220,7 +12225,7 @@ function appendCreatureFormRow(parent, labelText, control) {
   return row;
 }
 
-function createCreatureNumberInput(value, { min = 0, max = null, step = 1, className = 'me-input' } = {}) {
+function createCreatureNumberInput(value, { min = 0, max = null, step = 1, className = GAME_INPUT + 'me-input' } = {}) {
   const input = document.createElement('input');
   input.type = 'number';
   input.className = className;
@@ -12231,7 +12236,7 @@ function createCreatureNumberInput(value, { min = 0, max = null, step = 1, class
   return input;
 }
 
-function createCreatureSelect(options, value, className = 'me-input') {
+function createCreatureSelect(options, value, className = GAME_INPUT + 'me-input') {
   const select = document.createElement('select');
   select.className = className;
   options.forEach((opt) => {
@@ -12773,7 +12778,7 @@ function appendNativeCombatReference(body, gameId, savedConstants) {
     details.appendChild(heading);
     visibleRows.forEach(({ key, label, native, isTime }) => {
       const input = createCreatureNumberInput(
-        '', { min: isTime ? 0 : -999999, step: 'any', className: 'me-input me-creature-input-compact' }
+        '', { min: isTime ? 0 : -999999, step: 'any', className: GAME_INPUT + 'me-input me-creature-input-compact' }
       );
       input.dataset.creatureConst = key;
       input.dataset.creatureConstTime = isTime ? '1' : '';
@@ -12796,7 +12801,7 @@ function appendNativeCombatReference(body, gameId, savedConstants) {
 
   const resetButton = document.createElement('button');
   resetButton.type = 'button';
-  resetButton.className = 'me-btn me-btn-compact';
+  resetButton.className = GAME_BTN + 'me-btn me-btn-compact';
   resetButton.textContent = t('mods.mapEditor.creatureNativeCombatReset', 'Reset constants');
   resetButton.addEventListener('click', () => {
     inputs.forEach((input) => { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -13044,7 +13049,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
       label: t(`mods.mapEditor.creatureDirections.${dir}`, dir)
     })),
     formState.direction,
-    'me-input me-creature-input-compact'
+    GAME_INPUT + 'me-input me-creature-input-compact'
   );
   directionSelect.dataset.creatureDirection = '1';
   appendCreatureFormRow(basics.body, t('mods.mapEditor.creatureDirection', 'Facing'), directionSelect);
@@ -13145,13 +13150,13 @@ function createCreatureEditorPanel(tileIndex, actor) {
   const equipment = createCreatureSection('equipment', t('mods.mapEditor.creatureEquip', 'Equipment'));
   const equipGameIdSelect = createEquipmentSelect(
     formState.equipGameId,
-    'me-input me-creature-input-compact me-creature-equip-select'
+    GAME_INPUT + 'me-input me-creature-input-compact me-creature-equip-select'
   );
   equipGameIdSelect.dataset.creatureEquipGameId = '1';
   const equipStatSelect = createCreatureSelect(
     CREATURE_EQUIP_STATS.map((stat) => ({ value: stat, label: stat.toUpperCase() })),
     formState.equipStat,
-    'me-input me-creature-input-compact'
+    GAME_INPUT + 'me-input me-creature-input-compact'
   );
   equipStatSelect.dataset.creatureEquipStat = '1';
   const equipTierInput = createCreatureNumberInput(formState.equipTier, {
@@ -13175,7 +13180,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
 
   const nicknameInput = document.createElement('input');
   nicknameInput.type = 'text';
-  nicknameInput.className = 'me-input me-input-wide';
+  nicknameInput.className = GAME_INPUT + 'me-input me-input-wide';
   nicknameInput.dataset.creatureNickname = '1';
   nicknameInput.value = formState.nickname;
   nicknameInput.placeholder = t('mods.mapEditor.creatureNicknamePlaceholder', 'Nickname (optional)');
@@ -13183,7 +13188,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
 
   const outfitInput = document.createElement('input');
   outfitInput.type = 'text';
-  outfitInput.className = 'me-input me-creature-input-grow';
+  outfitInput.className = GAME_INPUT + 'me-input me-creature-input-grow';
   outfitInput.value = actor?.customSpriteKey != null
     ? formatCustomSpriteKeyDisplay(actor.customSpriteKey)
     : (formState.outfitSpriteId === '' || formState.outfitSpriteId == null
@@ -13961,7 +13966,7 @@ function showCreatureListSkeleton(grid) {
   const fragment = document.createDocumentFragment();
   for (let i = 0; i < ASSET_LIST_SKELETON_COUNT; i += 1) {
     const skeleton = document.createElement('div');
-    skeleton.className = 'me-asset-card me-asset-skeleton';
+    skeleton.className = GAME_RAISED + 'me-asset-card me-asset-skeleton';
     skeleton.setAttribute('aria-hidden', 'true');
     fragment.appendChild(skeleton);
   }
@@ -13971,7 +13976,7 @@ function showCreatureListSkeleton(grid) {
 function createCreatureCard(creature) {
   const card = document.createElement('button');
   card.type = 'button';
-  card.className = 'me-asset-card me-creature-card';
+  card.className = GAME_RAISED + 'me-asset-card me-creature-card';
   card.title = t('mods.mapEditor.creatureUse', 'Use {name} (id {id})')
     .replace('{name}', creature.name)
     .replace('{id}', String(creature.gameId));
@@ -14027,7 +14032,7 @@ function createCustomSpriteCard(spriteDef) {
   const displayName = spriteDef.name || spriteDef.key;
   const card = document.createElement('button');
   card.type = 'button';
-  card.className = 'me-asset-card me-creature-card';
+  card.className = GAME_RAISED + 'me-asset-card me-creature-card';
   card.title = t('mods.mapEditor.customSpriteUse', 'Use custom sprite {name}').replace('{name}', displayName);
 
   const preview = document.createElement('div');
@@ -14693,7 +14698,7 @@ function refreshEditTab() {
 
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'me-btn me-btn-compact';
+      editBtn.className = GAME_BTN + 'me-btn me-btn-compact';
       editBtn.textContent = isEditingCreature
         ? t('mods.mapEditor.editing', 'Editing')
         : t('mods.mapEditor.edit', 'Edit');
@@ -14707,7 +14712,7 @@ function refreshEditTab() {
       if (canRemoveActor) {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
-        removeBtn.className = 'me-btn me-btn-compact me-btn-danger';
+        removeBtn.className = GAME_BTN + 'me-btn me-btn-compact me-btn-danger';
         removeBtn.textContent = t('mods.mapEditor.removeCreature', 'Remove creature');
         removeBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -14841,7 +14846,7 @@ function refreshEditTab() {
 
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
-        editBtn.className = 'me-btn me-btn-compact';
+        editBtn.className = GAME_BTN + 'me-btn me-btn-compact';
         editBtn.textContent = isEditing
           ? t('mods.mapEditor.editing', 'Editing')
           : t('mods.mapEditor.edit', 'Edit');
@@ -14862,7 +14867,7 @@ function refreshEditTab() {
         if (isAdded) {
           const removeBtn = document.createElement('button');
           removeBtn.type = 'button';
-          removeBtn.className = 'me-btn me-btn-compact me-btn-danger';
+          removeBtn.className = GAME_BTN + 'me-btn me-btn-compact me-btn-danger';
           removeBtn.textContent = t('mods.mapEditor.remove', 'Remove');
           removeBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -14881,7 +14886,7 @@ function refreshEditTab() {
         } else {
           const actionBtn = document.createElement('button');
           actionBtn.type = 'button';
-          actionBtn.className = 'me-btn me-btn-compact';
+          actionBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           actionBtn.textContent = hidden
             ? t('mods.mapEditor.restore', 'Restore')
             : t('mods.mapEditor.hide', 'Hide');
@@ -14987,7 +14992,7 @@ function refreshEditTab() {
           group.className = 'me-sprite-offset-group';
           const prevBtn = document.createElement('button');
           prevBtn.type = 'button';
-          prevBtn.className = 'me-btn me-btn-compact';
+          prevBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           prevBtn.textContent = '◀';
           prevBtn.title = t('mods.mapEditor.spriteVariantPrev', 'Previous crop variant');
           prevBtn.addEventListener('click', (e) => { e.stopPropagation(); stepVariant(-1); });
@@ -14999,7 +15004,7 @@ function refreshEditTab() {
             .replace('{total}', String(variants.length));
           const nextBtn = document.createElement('button');
           nextBtn.type = 'button';
-          nextBtn.className = 'me-btn me-btn-compact';
+          nextBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           nextBtn.textContent = '▶';
           nextBtn.title = t('mods.mapEditor.spriteVariantNext', 'Next crop variant');
           nextBtn.addEventListener('click', (e) => { e.stopPropagation(); stepVariant(1); });
@@ -15046,7 +15051,7 @@ function refreshEditTab() {
           orderLabel.textContent = t('mods.mapEditor.floorBelowOrder', 'Order');
           const upBtn = document.createElement('button');
           upBtn.type = 'button';
-          upBtn.className = 'me-btn me-btn-compact';
+          upBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           upBtn.textContent = '▲';
           upBtn.title = t('mods.mapEditor.floorBelowOrderUp', 'Render one step higher (over the sprite above it)');
           upBtn.disabled = fbIndex >= fbConfigs.length - 1;
@@ -15056,7 +15061,7 @@ function refreshEditTab() {
           });
           const downBtn = document.createElement('button');
           downBtn.type = 'button';
-          downBtn.className = 'me-btn me-btn-compact';
+          downBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           downBtn.textContent = '▼';
           downBtn.title = t('mods.mapEditor.floorBelowOrderDown', 'Render one step lower (under the sprite below it)');
           downBtn.disabled = fbIndex <= 0;
@@ -15198,19 +15203,6 @@ function refreshInspector() {
 // 10. Inspector UI
 // =======================
 
-function createTabButton(tabId, label) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'me-tab-btn';
-  btn.dataset.tab = tabId;
-  btn.textContent = label;
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    switchInspectorTab(tabId);
-  });
-  return btn;
-}
-
 function buildInspectorContent() {
   const root = document.createElement('div');
   root.className = 'me-inspector';
@@ -15223,7 +15215,7 @@ function buildInspectorContent() {
   mapPanel.dataset.tabPanel = 'map';
 
   const contextCard = document.createElement('div');
-  contextCard.className = 'me-context-card';
+  contextCard.className = GAME_INSET + 'me-context-card';
 
   const tilePreview = document.createElement('div');
   tilePreview.id = 'map-editor-tile-preview';
@@ -15282,7 +15274,7 @@ function buildInspectorContent() {
 
   const spriteList = document.createElement('div');
   spriteList.id = 'map-editor-sprite-list';
-  spriteList.className = 'me-sprite-list';
+  spriteList.className = GAME_INSET + 'me-sprite-list';
   mapPanel.appendChild(spriteList);
 
   const hitboxEditSection = document.createElement('div');
@@ -15367,7 +15359,7 @@ function buildInspectorContent() {
   const allyLimitInput = document.createElement('input');
   allyLimitInput.type = 'number';
   allyLimitInput.id = 'map-editor-ally-limit';
-  allyLimitInput.className = 'me-input me-creature-input-compact';
+  allyLimitInput.className = GAME_INPUT + 'me-input me-creature-input-compact';
   allyLimitInput.min = '1';
   allyLimitInput.max = '20';
   allyLimitInput.placeholder = t('mods.mapEditor.allyLimit', 'Ally limit');
@@ -15498,10 +15490,10 @@ function buildInspectorContent() {
   assetsPanel.hidden = true;
 
   const assetsHeader = document.createElement('div');
-  assetsHeader.className = 'me-assets-header';
+  assetsHeader.className = 'me-assets-header surface-dark';
 
   const assetContextCard = document.createElement('div');
-  assetContextCard.className = 'me-context-card';
+  assetContextCard.className = GAME_INSET + 'me-context-card';
 
   const assetContextLines = document.createElement('div');
   assetContextLines.className = 'me-context-lines';
@@ -15526,7 +15518,7 @@ function buildInspectorContent() {
   assetFilterSection.className = 'me-section me-asset-filter-section';
 
   const assetFilterFrame = document.createElement('div');
-  assetFilterFrame.className = 'me-framed-block me-asset-filter-frame';
+  assetFilterFrame.className = GAME_INSET + 'me-framed-block me-asset-filter-frame';
 
   const assetFilterToggle = document.createElement('button');
   assetFilterToggle.type = 'button';
@@ -15565,10 +15557,10 @@ function buildInspectorContent() {
   creaturesPanel.hidden = true;
 
   const creaturesHeader = document.createElement('div');
-  creaturesHeader.className = 'me-assets-header';
+  creaturesHeader.className = 'me-assets-header surface-dark';
 
   const creatureContextCard = document.createElement('div');
-  creatureContextCard.className = 'me-context-card';
+  creatureContextCard.className = GAME_INSET + 'me-context-card';
 
   const creatureContextLines = document.createElement('div');
   creatureContextLines.className = 'me-context-lines';
@@ -15595,7 +15587,7 @@ function buildInspectorContent() {
   const creatureSearchInput = document.createElement('input');
   creatureSearchInput.type = 'search';
   creatureSearchInput.id = 'map-editor-creature-search';
-  creatureSearchInput.className = 'me-input me-input-wide';
+  creatureSearchInput.className = GAME_INPUT + 'me-input me-input-wide';
   creatureSearchInput.placeholder = t('mods.mapEditor.creatureSearch', 'Search by name or ID…');
   creatureSearchInput.value = editorState.creatureSearchQuery || '';
   creatureSearchInput.addEventListener('input', (e) => {
@@ -15671,7 +15663,7 @@ function buildInspectorContent() {
   importMapPanel.style.display = 'none';
 
   const importMapTextarea = document.createElement('textarea');
-  importMapTextarea.className = 'me-input me-input-wide me-textarea';
+  importMapTextarea.className = GAME_INPUT + 'me-input me-input-wide me-textarea';
   importMapTextarea.placeholder = t('mods.mapEditor.importMapPlaceholder', 'Paste map JSON here…');
   importMapPanel.appendChild(importMapTextarea);
 
@@ -15781,7 +15773,7 @@ function buildInspectorContent() {
   const saveNameInput = document.createElement('input');
   saveNameInput.type = 'text';
   saveNameInput.id = 'map-editor-save-name';
-  saveNameInput.className = 'me-input me-input-wide';
+  saveNameInput.className = GAME_INPUT + 'me-input me-input-wide';
   saveNameInput.maxLength = 64;
   saveNameInput.placeholder = t('mods.mapEditor.saveNamePlaceholder', 'Save name…');
   saveNameInput.addEventListener('keydown', (e) => {
@@ -15817,7 +15809,7 @@ function buildInspectorContent() {
 
   const clearSaveBtn = document.createElement('button');
   clearSaveBtn.type = 'button';
-  clearSaveBtn.className = 'me-btn me-btn-muted';
+  clearSaveBtn.className = GAME_BTN + 'me-btn me-btn-muted';
   clearSaveBtn.id = 'map-editor-clear-save-btn';
   clearSaveBtn.style.display = 'none';
   attachInlineConfirm(clearSaveBtn, {
@@ -15903,7 +15895,7 @@ function buildInspectorContent() {
   const uploadTitleInput = document.createElement('input');
   uploadTitleInput.type = 'text';
   uploadTitleInput.id = 'map-editor-workshop-title';
-  uploadTitleInput.className = 'me-input me-input-wide';
+  uploadTitleInput.className = GAME_INPUT + 'me-input me-input-wide';
   uploadTitleInput.maxLength = WORKSHOP_TITLE_MAX_LENGTH;
   uploadTitleInput.placeholder = t('mods.mapEditor.workshopTitlePlaceholder', 'Map title…');
   uploadTitleInput.value = editorState.workshopUploadTitle || '';
@@ -15915,7 +15907,7 @@ function buildInspectorContent() {
 
   const uploadDescriptionInput = document.createElement('textarea');
   uploadDescriptionInput.id = 'map-editor-workshop-description';
-  uploadDescriptionInput.className = 'me-input me-workshop-description';
+  uploadDescriptionInput.className = GAME_INPUT + 'me-input me-workshop-description';
   uploadDescriptionInput.maxLength = WORKSHOP_DESCRIPTION_MAX_LENGTH;
   uploadDescriptionInput.rows = 2;
   uploadDescriptionInput.placeholder = t('mods.mapEditor.workshopDescriptionPlaceholder', 'Short description (optional)…');
@@ -16827,6 +16819,7 @@ function detachBoardListener() {
 // =======================
 
 function injectStyles() {
+  window.BAPanelStyle.ensureStyles();
   let style = document.getElementById(STYLE_ID);
   if (!style) {
     style = document.createElement('style');
@@ -16876,53 +16869,27 @@ function injectStyles() {
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
     }
     #${PANEL_ID} {
-      --me-frame-3: url("${window.BAAssets.url('3-frame')}") 6 fill;
-      --me-frame-4: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-      --me-frame-1: url("${window.BAAssets.url('1-frame')}") 4 fill;
-      --me-bg: url("${window.BAAssets.url('background-dark')}");
-      --me-panel-bg: #282C34;
       --me-inset: 8px;
       --me-gap: 4px;
       --me-text: #ABB2BF;
       --me-gold: #E5C07B;
-      position: fixed;
-      z-index: 10050;
+      --me-muted: #A9B0BC;
       display: none;
-      overflow: visible;
-      box-sizing: border-box;
-      padding: 0;
-      margin: 0;
     }
     #${PANEL_ID} *,
     #${PANEL_ID} *::before,
     #${PANEL_ID} *::after {
       box-sizing: border-box;
     }
-    #${PANEL_ID} > .me-panel-frame {
-      width: 100%;
-      height: 100%;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      color: var(--me-text);
-      background-image: var(--me-bg);
-      background-color: var(--me-panel-bg);
-      border: 6px solid transparent;
-      border-image: var(--me-frame-3);
-      box-shadow: 0 0 15px rgba(0,0,0,0.7);
-      font-family: Inter, sans-serif;
-    }
+    /* Panel look = game classes via window.BAPanelStyle (content/client.js); chrome rules below are layout only. */
     #${PANEL_ID} .me-header {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      margin: var(--me-gap) var(--me-inset) 0;
-      padding: 6px 8px 8px;
+      gap: 4px;
+      margin: 2px;
+      padding: 3px;
       cursor: move;
       user-select: none;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-4);
       flex: 0 0 auto;
     }
     #${PANEL_ID} .me-header-row {
@@ -16933,9 +16900,6 @@ function injectStyles() {
       width: 100%;
     }
     #${PANEL_ID} .me-title {
-      font-weight: bold;
-      color: var(--me-gold);
-      font-size: 14px;
       flex: 1;
       min-width: 0;
       overflow: hidden;
@@ -16947,22 +16911,9 @@ function injectStyles() {
       gap: 4px;
       flex-shrink: 0;
     }
-    #${PANEL_ID} .me-icon-btn,
     #${PANEL_ID} .me-btn {
-      border: 4px solid transparent;
-      border-image: var(--me-frame-1);
-      background: transparent;
-      color: var(--me-text);
-      cursor: pointer;
       min-width: 22px;
       min-height: 20px;
-      font-size: 12px;
-      line-height: 1.2;
-      padding: 2px 8px;
-    }
-    #${PANEL_ID} .me-icon-btn {
-      font-size: 16px;
-      padding: 0;
     }
     #${PANEL_ID} #${BODY_ID} {
       display: flex;
@@ -16970,10 +16921,8 @@ function injectStyles() {
       flex: 1 1 auto;
       min-height: 0;
       overflow: hidden;
-      margin: 0 var(--me-inset) var(--me-inset);
-      padding: 8px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-4);
+      margin: 2px;
+      padding: 6px;
     }
     #${PANEL_ID} .me-inspector {
       display: flex;
@@ -16981,31 +16930,13 @@ function injectStyles() {
       gap: 8px;
       flex: 1 1 auto;
       min-height: 0;
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.35;
     }
     #${PANEL_ID} .me-tab-bar {
-      display: flex;
-      gap: 2px;
-      flex: 0 0 auto;
+      margin: 0;
       width: 100%;
       cursor: default;
-    }
-    #${PANEL_ID} .me-tab-btn {
-      flex: 1;
-      padding: 5px 4px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-1);
-      background-image: var(--me-bg);
-      background-color: var(--me-panel-bg);
-      color: #888;
-      font-size: 11px;
-      font-weight: bold;
-      font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-      cursor: pointer;
-    }
-    #${PANEL_ID} .me-tab-btn.active {
-      color: var(--me-gold);
     }
     #${PANEL_ID} .me-tab-panels {
       display: flex;
@@ -17033,8 +16964,8 @@ function injectStyles() {
       gap: 6px;
     }
     #${PANEL_ID} .me-section-title {
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: normal;
       color: var(--me-gold);
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -17060,10 +16991,6 @@ function injectStyles() {
       flex-direction: column;
       gap: 4px;
       padding: 6px 8px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-1);
-      background-color: rgba(0, 0, 0, 0.2);
-      background-image: var(--me-bg);
     }
     #${PANEL_ID} .me-assets-header {
       display: flex;
@@ -17071,8 +16998,6 @@ function injectStyles() {
       gap: 8px;
       flex: 0 0 auto;
       z-index: 2;
-      background-image: var(--me-bg);
-      background-color: var(--me-panel-bg);
       box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
     }
     #${PANEL_ID} .me-asset-filter-section {
@@ -17096,7 +17021,7 @@ function injectStyles() {
     #${PANEL_ID} .me-asset-filter-toggle::before {
       content: '▸';
       color: var(--me-gold);
-      font-size: 11px;
+      font-size: 14px;
       line-height: 1;
     }
     #${PANEL_ID} .me-asset-filter-toggle.is-expanded::before {
@@ -17136,13 +17061,13 @@ function injectStyles() {
     }
     #${PANEL_ID} .me-asset-region-check {
       flex: 1 1 auto;
-      font-weight: 700;
-      font-size: 11px;
+      font-weight: normal;
+      font-size: 14px;
       line-height: 1.3;
       color: var(--me-text);
     }
     #${PANEL_ID} .me-asset-map-check {
-      font-size: 11px;
+      font-size: 14px;
       line-height: 1.3;
       color: #bbb;
     }
@@ -17169,8 +17094,6 @@ function injectStyles() {
     }
     #${PANEL_ID} .me-asset-skeleton {
       min-height: ${ASSET_CARD_PREVIEW_SIZE + 20}px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-1);
       background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.04) 75%);
       background-size: 200% 100%;
       animation: me-asset-shimmer 1.2s ease-in-out infinite;
@@ -17186,9 +17109,9 @@ function injectStyles() {
       align-items: center;
       justify-content: center;
       min-height: 40px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #aaa;
+      font-size: 14px;
+      font-weight: normal;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-asset-load-sentinel {
       grid-column: 1 / -1;
@@ -17201,9 +17124,6 @@ function injectStyles() {
       align-items: center;
       gap: 2px;
       padding: 4px 2px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-1);
-      background: rgba(0,0,0,0.25);
       color: var(--me-text);
       cursor: pointer;
       text-align: center;
@@ -17235,12 +17155,12 @@ function injectStyles() {
       min-width: 0;
     }
     #${PANEL_ID} .me-asset-id {
-      font-weight: 700;
-      font-size: 11px;
+      font-weight: normal;
+      font-size: 14px;
       color: var(--me-gold);
     }
     #${PANEL_ID} .me-asset-variants {
-      font-size: 10px;
+      font-size: 14px;
       opacity: 0.75;
       line-height: 1.2;
     }
@@ -17258,8 +17178,8 @@ function injectStyles() {
       margin-top: 4px;
       padding-top: 6px;
       border-top: 1px solid rgba(255,255,255,0.15);
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: normal;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--me-gold);
@@ -17280,13 +17200,13 @@ function injectStyles() {
       pointer-events: none;
     }
     #${PANEL_ID} .me-creature-preview-fallback {
-      font-size: 11px;
-      font-weight: 700;
-      color: #aaa;
+      font-size: 14px;
+      font-weight: normal;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-creature-name {
-      font-size: 10px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: normal;
       line-height: 1.2;
       color: var(--me-text);
       word-break: break-word;
@@ -17294,7 +17214,7 @@ function injectStyles() {
     #${PANEL_ID} .me-creature-show-all {
       flex: 0 0 auto;
       white-space: nowrap;
-      font-size: 11px;
+      font-size: 14px;
     }
     #${PANEL_ID} .me-options-panel,
     #${PANEL_ID} .me-map-panel {
@@ -17322,10 +17242,6 @@ function injectStyles() {
       gap: 8px;
       align-items: flex-start;
       padding: 8px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-4);
-      background-color: rgba(0, 0, 0, 0.2);
-      background-image: var(--me-bg);
     }
     #${PANEL_ID} .me-context-lines {
       flex: 1 1 auto;
@@ -17335,15 +17251,15 @@ function injectStyles() {
       gap: 2px;
     }
     #${PANEL_ID} .me-context-primary {
-      font-weight: 700;
+      font-weight: normal;
       color: var(--me-gold);
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1.3;
       word-break: break-word;
     }
     #${PANEL_ID} .me-context-secondary {
-      font-size: 11px;
-      color: #888;
+      font-size: 14px;
+      color: var(--me-muted);
       line-height: 1.35;
       word-break: break-word;
     }
@@ -17443,20 +17359,17 @@ function injectStyles() {
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #666;
-      font-size: 11px;
+      color: var(--me-muted);
+      font-size: 14px;
     }
     #${PANEL_ID} .me-muted {
       margin: 0;
-      font-size: 11px;
-      color: #888;
+      font-size: 14px;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-sprite-list {
       overflow: visible;
       padding: 6px 8px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-4);
-      background: rgba(0,0,0,0.2);
     }
     #${PANEL_ID} .me-sprite-empty {
       padding: 2px 0;
@@ -17467,8 +17380,8 @@ function injectStyles() {
       align-items: center;
       gap: 8px;
       margin: 8px 0 6px;
-      font-size: 10px;
-      font-weight: 600;
+      font-size: 14px;
+      font-weight: normal;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       color: rgba(255, 224, 102, 0.85);
@@ -17486,7 +17399,7 @@ function injectStyles() {
       opacity: 0.92;
     }
     #${PANEL_ID} .me-sprite-floor-below-tag {
-      font-size: 10px;
+      font-size: 14px;
       color: rgba(255, 224, 102, 0.75);
     }
     #${PANEL_ID} .me-sprite-move-layer-btn {
@@ -17503,7 +17416,7 @@ function injectStyles() {
       flex: 0 0 auto;
       width: 14px;
       color: rgba(255, 224, 102, 0.65);
-      font-size: 11px;
+      font-size: 14px;
       line-height: 1;
       letter-spacing: -2px;
       cursor: grab;
@@ -17552,13 +17465,13 @@ function injectStyles() {
     #${PANEL_ID} .me-sprite-offset-label {
       flex: 0 0 auto;
       min-width: 12px;
-      font-size: 11px;
+      font-size: 14px;
       color: var(--me-muted, #9ca3af);
     }
     #${PANEL_ID} .me-sprite-offset-value {
       min-width: 20px;
       text-align: center;
-      font-size: 11px;
+      font-size: 14px;
       font-variant-numeric: tabular-nums;
       color: var(--me-text, #e5e7eb);
     }
@@ -17569,7 +17482,7 @@ function injectStyles() {
       padding-left: 0;
     }
     #${PANEL_ID} .me-creature-edit-hint {
-      font-size: 10px;
+      font-size: 14px;
       line-height: 1.35;
     }
     #${PANEL_ID} .me-creature-form-grid {
@@ -17586,8 +17499,8 @@ function injectStyles() {
     }
     #${PANEL_ID} .me-creature-form-label {
       flex: 0 0 72px;
-      font-size: 11px;
-      color: #aaa;
+      font-size: 14px;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-creature-input-compact {
       width: 88px;
@@ -17598,8 +17511,8 @@ function injectStyles() {
       gap: 6px;
     }
     #${PANEL_ID} .me-creature-form-hint {
-      font-size: 11px;
-      color: #888;
+      font-size: 14px;
+      color: var(--me-muted);
       white-space: nowrap;
     }
     #${PANEL_ID} .me-creature-sections {
@@ -17624,15 +17537,15 @@ function injectStyles() {
       justify-content: space-between;
       gap: 8px;
       cursor: pointer;
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: normal;
       color: var(--me-gold);
       padding: 3px 0;
       user-select: none;
     }
     #${PANEL_ID} .me-creature-badge {
       font-weight: 400;
-      font-size: 10px;
+      font-size: 14px;
       color: #1b1b1b;
       background: var(--me-gold);
       border-radius: 8px;
@@ -17658,12 +17571,12 @@ function injectStyles() {
       gap: 6px;
       padding: 2px 3px;
       border-radius: 2px;
-      font-size: 11px;
+      font-size: 14px;
       color: #ccc;
     }
     #${PANEL_ID} .me-combat-header {
-      color: #888;
-      font-size: 10px;
+      color: var(--me-muted);
+      font-size: 14px;
       text-transform: uppercase;
     }
     #${PANEL_ID} .me-combat-row.is-modified {
@@ -17679,8 +17592,8 @@ function injectStyles() {
       min-width: 0;
     }
     #${PANEL_ID} .me-combat-sub {
-      font-size: 9px;
-      color: #888;
+      font-size: 14px;
+      color: var(--me-muted);
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -17743,7 +17656,7 @@ function injectStyles() {
       color: #ff7777;
       cursor: pointer;
       padding: 0;
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1;
     }
     #${PANEL_ID} .me-segmented {
@@ -17787,8 +17700,8 @@ function injectStyles() {
       padding: 2px 0;
     }
     #${PANEL_ID} .me-creature-section-title {
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: normal;
       color: var(--me-gold);
       margin-top: 4px;
     }
@@ -17806,7 +17719,7 @@ function injectStyles() {
     }
     #${PANEL_ID} .me-creature-gene-label,
     #${PANEL_ID} .me-creature-gene-value {
-      font-size: 11px;
+      font-size: 14px;
       color: #ccc;
       text-align: center;
     }
@@ -17825,14 +17738,14 @@ function injectStyles() {
       justify-content: space-between;
       align-items: center;
       gap: 6px;
-      font-size: 11px;
+      font-size: 14px;
     }
     #${PANEL_ID} .me-creature-stat-label {
-      color: #aaa;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-creature-stat-value {
       color: #eee;
-      font-weight: 600;
+      font-weight: normal;
       font-variant-numeric: tabular-nums;
     }
     #${PANEL_ID} .me-creature-equip-fields {
@@ -17854,7 +17767,7 @@ function injectStyles() {
     }
     #${PANEL_ID} .me-creature-equip-select:disabled {
       background: #f0f0f0;
-      color: #666;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-sprite-meta {
       display: flex;
@@ -17863,31 +17776,31 @@ function injectStyles() {
       gap: 6px 10px;
       flex: 1 1 auto;
       min-width: 0;
-      font-size: 12px;
+      font-size: 14px;
     }
     #${PANEL_ID} .me-sprite-tile,
     #${PANEL_ID} .me-sprite-layer {
-      color: #aaa;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-sprite-id {
-      font-weight: 700;
+      font-weight: normal;
       color: var(--me-gold);
     }
     #${PANEL_ID} .me-sprite-hint {
-      font-size: 11px;
-      color: #888;
+      font-size: 14px;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-sprite-hidden-tag {
-      font-size: 11px;
+      font-size: 14px;
       color: #E06C75;
     }
     #${PANEL_ID} .me-sprite-added-tag {
-      font-size: 11px;
+      font-size: 14px;
       color: #7EC699;
     }
     #${PANEL_ID} .me-ally-tag {
       color: #61AFEF;
-      font-weight: 700;
+      font-weight: normal;
     }
     #${PANEL_ID} .me-btn-danger {
       color: #E06C75;
@@ -17914,7 +17827,7 @@ function injectStyles() {
       align-items: center;
       gap: 8px;
       cursor: pointer;
-      font-size: 12px;
+      font-size: 14px;
       color: var(--me-text);
     }
     #${PANEL_ID} input[type="checkbox"] {
@@ -17930,11 +17843,8 @@ function injectStyles() {
       width: 110px;
       min-width: 80px;
       padding: 4px 6px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-1);
-      background: rgba(0,0,0,0.35);
-      color: var(--me-text);
-      font-size: 12px;
+      border: 0;
+      font-size: 14px;
       box-sizing: border-box;
     }
     #${PANEL_ID} .me-input.me-input-wide,
@@ -17973,8 +17883,8 @@ function injectStyles() {
       color: var(--me-gold, #ffe066);
     }
     #${PANEL_ID} .me-session-hint {
-      font-size: 11px;
-      color: #888;
+      font-size: 14px;
+      color: var(--me-muted);
       margin-top: -2px;
       margin-bottom: 4px;
       line-height: 1.35;
@@ -17983,14 +17893,11 @@ function injectStyles() {
       margin-top: 4px;
       margin-bottom: 6px;
       padding: 8px 10px;
-      border: 4px solid transparent;
-      border-image: var(--me-frame-4);
-      background: rgba(0, 0, 0, 0.35);
       color: #ccc;
     }
     #${PANEL_ID} .me-session-selected-label {
-      font-size: 10px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: normal;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       color: #9a9a9a;
@@ -17998,14 +17905,14 @@ function injectStyles() {
     }
     #${PANEL_ID} .me-session-selected-name {
       font-size: 14px;
-      font-weight: 700;
+      font-weight: normal;
       color: var(--me-gold);
       line-height: 1.2;
       word-break: break-word;
     }
     #${PANEL_ID} .me-session-selected-time {
       margin-top: 3px;
-      font-size: 11px;
+      font-size: 14px;
       color: #bdbdbd;
     }
     #${PANEL_ID} .me-session-hint-warning {
@@ -18030,7 +17937,7 @@ function injectStyles() {
       border-radius: 4px;
       background: #1e1e1e;
       color: #ccc;
-      font-size: 11px;
+      font-size: 14px;
       cursor: pointer;
     }
     #${PANEL_ID} .me-save-item:hover {
@@ -18052,9 +17959,9 @@ function injectStyles() {
       padding-right: 2px;
     }
     #${PANEL_ID} .me-workshop-group-title {
-      font-size: 11px;
-      font-weight: 600;
-      color: #aaa;
+      font-size: 14px;
+      font-weight: normal;
+      color: var(--me-muted);
       margin-top: 4px;
       margin-bottom: 2px;
       grid-column: 1 / -1;
@@ -18101,12 +18008,12 @@ function injectStyles() {
     }
     #${PANEL_ID} .me-workshop-map-preview-fallback {
       font-size: 14px;
-      font-weight: 700;
-      color: #aaa;
+      font-weight: normal;
+      color: var(--me-muted);
     }
     #${PANEL_ID} .me-workshop-card-title {
-      font-size: 11px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: normal;
       line-height: 1.2;
       color: var(--me-gold);
       overflow: hidden;
@@ -18115,9 +18022,9 @@ function injectStyles() {
       width: 100%;
     }
     #${PANEL_ID} .me-workshop-card-sub {
-      font-size: 10px;
+      font-size: 14px;
       line-height: 1.25;
-      color: #888;
+      color: var(--me-muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -18133,7 +18040,7 @@ function injectStyles() {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 11px;
+      font-size: 14px;
       color: #ccc;
       white-space: nowrap;
     }
@@ -18170,21 +18077,15 @@ function injectStyles() {
       background: rgba(40, 0, 0, 0.8);
     }
     #${PANEL_ID} .me-section-hint {
-      font-size: 11px;
-      color: #888;
+      font-size: 14px;
+      color: var(--me-muted);
       line-height: 1.35;
     }
     #${PANEL_ID} .me-status {
       flex-shrink: 0;
       min-height: 18px;
-      font-size: 11px;
-      color: #888;
-    }
-    #${PANEL_ID}.resizing {
-      user-select: none;
-    }
-    #${PANEL_ID}.resizing > .me-panel-frame {
-      pointer-events: none;
+      font-size: 14px;
+      color: var(--me-muted);
     }
     #${PANEL_ID}.resizing #${BODY_ID} {
       overflow: hidden;
@@ -18202,6 +18103,8 @@ function createPanel() {
 
   const panel = document.createElement('div');
   panel.id = PANEL_ID;
+  // Lists keep a native scroller (IntersectionObserver, saved scroll position): thin neutral scrollbar via .ba-scroll-native.
+  panel.className = window.BAPanelStyle.classes.shell + ' ba-scroll-native';
   panel.style.cssText = [
     `left:${layout.left}px`,
     `top:${layout.top}px`,
@@ -18214,31 +18117,30 @@ function createPanel() {
   ].join(';');
 
   const frame = document.createElement('div');
-  frame.className = 'me-panel-frame';
+  frame.className = `me-panel-frame ${window.BAPanelStyle.classes.frame}`;
   panel.appendChild(frame);
 
   const header = document.createElement('div');
-  header.className = 'me-header';
+  header.className = `me-header ${window.BAPanelStyle.classes.inset}`;
 
   const headerRow = document.createElement('div');
   headerRow.className = 'me-header-row';
 
   const titleEl = document.createElement('div');
-  titleEl.className = 'me-title';
+  titleEl.className = 'me-title pixel-font-16 text-whiteBrightest';
   titleEl.textContent = t('mods.mapEditor.title', 'Map Editor');
 
   const headerActions = document.createElement('div');
   headerActions.className = 'me-header-actions';
 
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'me-icon-btn';
-  closeBtn.textContent = '×';
-  closeBtn.title = t('mods.mapEditor.close', 'Close');
-  closeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    logMapEditor('panelCloseClick');
-    closeMapEditor();
+  const closeBtn = window.BAPanelStyle.closeButton({
+    title: t('mods.mapEditor.close', 'Close'),
+    className: 'me-icon-btn',
+    onClick: (e) => {
+      e.stopPropagation();
+      logMapEditor('panelCloseClick');
+      closeMapEditor();
+    }
   });
 
   headerActions.appendChild(closeBtn);
@@ -18247,6 +18149,7 @@ function createPanel() {
 
   const body = document.createElement('div');
   body.id = BODY_ID;
+  body.className = window.BAPanelStyle.classes.inset;
   body.appendChild(buildInspectorContent());
 
   frame.appendChild(header);

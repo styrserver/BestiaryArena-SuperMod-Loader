@@ -2874,6 +2874,245 @@
     body.appendChild(panel);
   }
 
+  // =======================
+  // Auto-open packs
+  // =======================
+
+  // '1' or '0'. Off until the player turns it on with the footer button.
+  const PACKS_KEY = 'better-codex-auto-packs';
+  // `variant` is what openPacks takes (verified live), `inventoryKey` the stack it uses up.
+  const PACK_VARIANTS = [
+    { variant: 'default', inventoryKey: 'pack', nameKey: 'packNameDefault', icon: '/assets/icons/pack.png' },
+    { variant: 'premium', inventoryKey: 'premiumPack', nameKey: 'packNamePremium', icon: '/assets/icons/pack-premium.png' }
+  ];
+  const PACKS_MAX_PER_RUN = 2000;
+  // One pack at a time, a second apart, like the Automator's cubes.
+  const PACK_GAP_MS = 1000;
+  const PACK_CHECK_MS = 5000;
+  const PACK_TOAST_MS = 4000;
+  const PACK_TOAST_NAMES = 3;
+  let packTimer = null;
+  let packsRunning = false;
+  // The pack total after a failed run: not retried every check until the total changes.
+  let packsFailedAt = -1;
+  let packNodes = [];
+  // 'found' or 'missing': whether the footer was last found, so the log says it once per change.
+  let lastPackFooter = '';
+
+  const packsOn = () => localStorage.getItem(PACKS_KEY) === '1';
+
+  function packInventory() {
+    return globalThis.state?.player?.getSnapshot?.()?.context?.inventory || {};
+  }
+
+  function packTotal() {
+    const inventory = packInventory();
+    return PACK_VARIANTS.reduce((sum, pack) => sum + (Number(inventory[pack.inventoryKey]) || 0), 0);
+  }
+
+  // The name, rarity (0 when unknown) and foil flag of a pulled card, from the game's own catalog. A
+  // foil is read the way foilState does: the catalog row, then the game's card tables.
+  function packCardInfo(card) {
+    const field = CARD_ID_FIELDS[card.category];
+    const id = card[field];
+    let row = null;
+    let name = null;
+    let foil = false;
+    try {
+      const rows = getCatalogRows();
+      row = rows?.[card.category]?.find((entry) => entry.card?.[field] === id) || null;
+      const lookups = getGameLookups();
+      name = row?.card.metadata?.name || lookups.names[card.category]?.get(Number(id)) || null;
+      if (!name && card.category === 'monster') name = globalThis.state?.utils?.getMonster?.(id)?.metadata?.name || null;
+      foil = !!(row?.card.foil || row?.card.metadata?.foil || lookups.foils?.[card.category]?.has(Number(id)) ||
+        (card.category === 'monster' && globalThis.state?.utils?.getMonster?.(id)?.metadata?.foil));
+      if (!rows || !row || !name) {
+        console.warn('[Better Codex] Pack card only partly resolved', {
+          card, catalog: !!rows, row: !!row, name, nameTable: lookups.names[card.category]?.size ?? 0
+        });
+      }
+    } catch (error) {
+      console.warn('[Better Codex] Card info unavailable:', card, error);
+    }
+    return { name: name || `#${id}`, rarity: Number(row?.card.rarity) || 0, foil };
+  }
+
+  // Counts the pulled cards in `codex` and takes the pack out of the inventory in one update, with new
+  // objects since the game's selectors compare by reference. Returns the distinct cards not owned before.
+  function applyPackResult(packs, inventoryDiff) {
+    const cards = (Array.isArray(packs) ? packs : []).flat().filter((card) => CARD_ID_FIELDS[card?.category] && card[CARD_ID_FIELDS[card.category]] != null);
+    const owned = globalThis.state.player.getSnapshot().context.codex || {};
+    const fresh = new Map();
+    cards.forEach((card) => {
+      const key = `${card.category}:${card[CARD_ID_FIELDS[card.category]]}`;
+      if (!(owned[card.category]?.[card[CARD_ID_FIELDS[card.category]]] > 0)) fresh.set(key, card);
+    });
+    globalThis.state.player.send({
+      type: 'setState',
+      fn: (prev) => {
+        const inventory = { ...prev.inventory };
+        Object.entries(inventoryDiff || {}).forEach(([key, value]) => {
+          const change = Number(value);
+          if (Number.isFinite(change)) inventory[key] = Math.max(0, (Number(inventory[key]) || 0) + change);
+        });
+        const codex = { ...prev.codex };
+        cards.forEach((card) => {
+          const id = String(card[CARD_ID_FIELDS[card.category]]);
+          codex[card.category] = { ...codex[card.category], [id]: (codex[card.category]?.[id] || 0) + 1 };
+        });
+        return { ...prev, inventory, codex };
+      }
+    });
+    return { cards, fresh: [...fresh.values()] };
+  }
+
+  // One request for one pack. Resolves with { cards, fresh }, or null when the server did not accept it.
+  async function openOnePack(pack) {
+    try {
+      console.log('[Better Codex] Opening pack', { variant: pack.variant, stock: packInventory()[pack.inventoryKey] });
+      const response = await fetch('/api/trpc/inventory.openPacks?batch=1', {
+        method: 'POST',
+        headers: tradeHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ 0: { json: { amount: 1, variant: pack.variant } } })
+      });
+      if (!response.ok) throw new Error(`inventory.openPacks HTTP ${response.status}`);
+      const body = await response.json();
+      const data = body?.[0]?.result?.data?.json;
+      if (!Array.isArray(data?.packs) || !data.inventoryDiff) {
+        console.warn('[Better Codex] inventory.openPacks reply', body);
+        throw new Error('inventory.openPacks answered in an unknown shape');
+      }
+      const result = applyPackResult(data.packs, data.inventoryDiff);
+      console.log('[Better Codex] Pack opened', {
+        variant: pack.variant,
+        cards: result.cards.map((card) => {
+          const info = packCardInfo(card);
+          return `${card.category}:${card[CARD_ID_FIELDS[card.category]]} ${info.name}${info.foil ? ' (foil)' : ''}`;
+        }),
+        new: result.fresh.map((card) => {
+          const info = packCardInfo(card);
+          return `${card.category}:${card[CARD_ID_FIELDS[card.category]]} ${info.name} (rarity ${info.rarity}${info.foil ? ', foil' : ''})`;
+        }),
+        foils: result.cards.filter((card) => packCardInfo(card).foil).length,
+        inventoryDiff: data.inventoryDiff
+      });
+      return result;
+    } catch (error) {
+      console.warn('[Better Codex] Pack not opened:', error);
+      return null;
+    }
+  }
+
+  // "<Pack> opened, new: <names in their rarity colour>", or the no-new-cards line.
+  function packToastMessage(pack, fresh) {
+    const packName = t(pack.nameKey);
+    if (!fresh.length) return t('packsNoNew').replace('{pack}', packName);
+    const [before, after] = t('packsDone').replace('{pack}', packName).split('{cards}');
+    const message = document.createElement('span');
+    message.append(before);
+    fresh.slice(0, PACK_TOAST_NAMES).forEach((card, index) => {
+      const { name, rarity, foil } = packCardInfo(card);
+      if (index) message.append(', ');
+      // A foil takes the game's own foil text (as in its card preview), whatever its rarity.
+      const span = element('span', foil ? 'text-foil' : '', name);
+      if (!foil && RARITY_COLORS[rarity]) span.style.color = `rgb(${RARITY_COLORS[rarity]})`;
+      message.appendChild(span);
+    });
+    const more = fresh.length - PACK_TOAST_NAMES;
+    message.append(`${more > 0 ? ` +${more}` : ''}${after || ''}`);
+    return message;
+  }
+
+  // Opens every pack in the inventory, a standard pack first, while the option stays on.
+  async function openAllPacks() {
+    if (packsRunning || disposed || !globalThis.state?.player) return;
+    packsRunning = true;
+    let opened = 0;
+    console.log('[Better Codex] Pack run start', { inventory: Object.fromEntries(PACK_VARIANTS.map((pack) => [pack.inventoryKey, packInventory()[pack.inventoryKey] || 0])) });
+    try {
+      for (const pack of PACK_VARIANTS) {
+        for (;;) {
+          if (disposed || !packsOn()) {
+            console.log('[Better Codex] Pack run stopped: option off or mod disabled', { opened });
+            return;
+          }
+          if (!(Number(packInventory()[pack.inventoryKey]) > 0)) break;
+          if (opened >= PACKS_MAX_PER_RUN) {
+            console.warn('[Better Codex] Pack run stopped: limit reached', { opened, limit: PACKS_MAX_PER_RUN });
+            packsFailedAt = packTotal();
+            return;
+          }
+          const result = await openOnePack(pack);
+          if (!result) {
+            console.warn('[Better Codex] Pack run stopped: open failed', { opened, packsLeft: packTotal() });
+            packsFailedAt = packTotal();
+            window.BAToast?.show({ mod: MOD_NAME, type: 'error', duration: PACK_TOAST_MS, message: t('packsError') });
+            return;
+          }
+          opened++;
+          window.BAToast?.show({ mod: MOD_NAME, duration: PACK_TOAST_MS, icon: pack.icon, message: packToastMessage(pack, result.fresh) });
+          await new Promise((resolve) => setTimeout(resolve, PACK_GAP_MS));
+        }
+      }
+      packsFailedAt = -1;
+      console.log('[Better Codex] Pack run done', { opened });
+    } finally {
+      packsRunning = false;
+    }
+  }
+
+  // What the last check decided, so the 5-second check logs only when that changes.
+  let lastPackCheck = '';
+
+  function checkPacks() {
+    const total = packTotal();
+    const decision = disposed ? 'disposed' : packsRunning ? 'running' : !packsOn() ? 'off'
+      : !globalThis.state?.player ? 'no player state' : total === 0 ? 'no packs'
+        : total === packsFailedAt ? `skipped after a failure at ${total}` : `opening ${total}`;
+    if (decision !== lastPackCheck) {
+      lastPackCheck = decision;
+      console.log('[Better Codex] Pack check:', decision);
+    }
+    if (decision.startsWith('opening')) openAllPacks();
+  }
+
+  function removePacksUi() {
+    packNodes.forEach((node) => node.remove());
+    packNodes = [];
+  }
+
+  // A button at the left of the Codex footer: green while packs are opened automatically, red while not.
+  function syncPacksButton(dialog) {
+    const footer = [...dialog.querySelectorAll('.flex.justify-end')].filter((node) => node.querySelector(':scope > button')).pop();
+    const close = footer?.querySelector(':scope > button:not([data-better-codex-packs])');
+    if (!close) {
+      if (lastPackFooter !== 'missing') console.warn('[Better Codex] Packs button not added: no footer found in the Codex dialog');
+      lastPackFooter = 'missing';
+      return;
+    }
+    if (packNodes[0]?.parentElement === footer) return;
+    lastPackFooter = 'found';
+    console.log('[Better Codex] Packs button added to the Codex footer', { on: packsOn(), footerButtons: footer.querySelectorAll(':scope > button').length });
+    removePacksUi();
+    const button = element('button', close.className, t('autoOpenPacks'));
+    button.type = 'button';
+    button.title = t('autoOpenPacksTip');
+    button.setAttribute('data-better-codex-packs', '');
+    button.style.cssText = 'order:-1;margin-right:auto;';
+    paintButton(button, packsOn() ? 'green' : 'red');
+    button.addEventListener('click', () => {
+      const on = !packsOn();
+      localStorage.setItem(PACKS_KEY, on ? '1' : '0');
+      console.log('[Better Codex] Auto-open packs', on ? 'on' : 'off', { packs: packTotal() });
+      paintButton(button, on ? 'green' : 'red');
+      packsFailedAt = -1;
+      if (on) checkPacks();
+    });
+    packNodes = [button];
+    footer.appendChild(button);
+  }
+
   // The one checkbox of the game's "Trade with" window, which has "You" and partner tabs.
   function onlyMissingBox() {
     return document.querySelector('[role="dialog"] [id$="-trigger-give"]')
@@ -3038,6 +3277,7 @@
     if (!document.querySelector('[role="dialog"]')) {
       releaseCodex();
       removeAutoUi();
+      removePacksUi();
       return;
     }
     syncAutoAccept();
@@ -3045,7 +3285,11 @@
     restoreOnlyMissing();
     const search = document.getElementById(SEARCH_ID);
     const dialog = search?.closest('[role="dialog"]');
-    if (!dialog) return releaseCodex();
+    if (!dialog) {
+      removePacksUi();
+      return releaseCodex();
+    }
+    syncPacksButton(dialog);
     window.Outfiter?.setCodexHidden?.(true);
     applyTitle(dialog);
     syncExtrasButton(dialog, search.value.trim());
@@ -3065,6 +3309,7 @@
   window.addEventListener('storage', handleStorage);
   sync();
   checkWhenLoaded(LOAD_WAIT_SECONDS);
+  if (!packTimer) packTimer = setInterval(checkPacks, PACK_CHECK_MS);
 
   exports = {
     cleanup: () => {
@@ -3100,6 +3345,9 @@
       removeResult();
       removeSpares();
       removeAutoUi();
+      clearInterval(packTimer);
+      packTimer = null;
+      removePacksUi();
       announced.clear();
       offerToast = null;
       spares.clear();

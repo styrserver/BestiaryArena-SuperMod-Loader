@@ -254,6 +254,13 @@
     },
     "betterCodex": {
       "autoAccept": "Aceitar auto.",
+      "autoOpenPacks": "Abrir pacotes auto.",
+      "autoOpenPacksTip": "Abre todos os Pacotes e Pacotes Premium do inventário, agora e sempre que ganhar mais",
+      "packsDone": "{pack} aberto, novas: {cards}",
+      "packsNoNew": "{pack} aberto: nenhuma carta nova.",
+      "packsError": "Não foi possível abrir o pacote (erro de rede ou servidor).",
+      "packNameDefault": "Pacote Padrão",
+      "packNamePremium": "Pacote Premium",
       "accept": "Aceitar ofertas recebidas automaticamente",
       "stopAccept": "Parar o aceite automático", "confirmYes": "Confirmar", "confirmNo": "Cancelar", "decline": "Recusar ofertas que não passam nas regras ou pedem foil sem dar foil","declinedToast": "Ofertas recusadas ({count}): {players}", "autoTag": "(Auto)", "confirmAccept": "Ligar o aceite automático? Ofertas que passarem nas regras serão *aceitas automaticamente*, *a partir de agora*. Uma troca aceita *não pode ser desfeita*.",
       "playerCol": "Jogador",
@@ -967,10 +974,12 @@
       "farmerEnableAutomation": "Ativar Awaken Farmer",
       "farmerAutomationOn": "Awaken Farmer LIGADO",
       "farmerAutomationOff": "Ativar Awaken Farmer",
+      "farmerAutomationOnShort": "LIGADO",
+      "farmerAutomationOffShort": "DESLIGADO",
       "farmerStartingToast": "Iniciando farmer",
       "farmerAutoRefill": "Ativar recarga automática de stamina",
       "farmerSetupLabel": "Rótulo de setup",
-      "farmerStartDelay": "Delay de Início (segundos)",
+
       "farmerAutoSetup": "Auto-setup",
       "farmerHint": "Farma mapas para criaturas despertadas que ainda não estão no cap de genes (todos os stats em 20), do mais eficiente ao menos. Avança quando os alvos do mapa atual terminam. Exige um andar 11–15 desbloqueado (drops selados). Clique com o botão direito em um mapa para definir andar, setup e refill (ícone de smith = personalizado). Mapas de raid só aparecem enquanto a raid estiver ativa.",
       "farmerSearchingHtml": "Despertados, sem cap: <b style=\"color:#88c8ff;\">{creatureCount}</b> · mapas: <b style=\"color:#88c8ff;\">{mapCount}</b>",
@@ -979,7 +988,7 @@
       "farmerCustomSettingsTooltip": "Configurações personalizadas",
       "farmerMapFloor": "Andar",
       "farmerFloor": "Andar",
-      "farmerFloorLocked": "bloqueado",
+
       "farmerMapFloorAuto": "Auto (maior 11–15)",
       "farmerMapSetupDefault": "Setup global",
       "farmerMapRefill": "Recarga automática de stamina",
@@ -991,19 +1000,20 @@
       "farmerMapClear": "Limpar",
       "farmerMapCancel": "Cancelar",
       "farmerNoTargets": "Nada para farmar no momento.",
-      "farmerStatusIdle": "Inativo",
-      "farmerStatusStarting": "Iniciando em {seconds}s…",
-      "farmerStatusFarming": "Farmando {mapName}",
-      "farmerStatusSwitching": "Trocando de mapa…",
-      "farmerStatusBlocked": "Bloqueado por outro mod de automação",
-      "farmerStatusDone": "Concluído — todos os genes despertados no cap",
-      "farmerStatusNoMaps": "Nenhum mapa elegível (precisa andar 11–15 desbloqueado)",
-      "farmerStatusNavFailed": "Falha ao navegar para o mapa",
-      "farmerStatusSetupFailed": "Falha no setup / tabuleiro vazio",
-      "farmerStatusStartFailed": "Não foi possível iniciar o autoplay",
-      "farmerStatusError": "Erro do Farmer — veja o console",
+
+
+
+
+
+
+
+
+
+
+
       "filterPlaceholder": "Filtrar por nome…",
       "viewAll": "Todos",
+      "viewFilter": "Mostrar",
       "viewPerfect": "Perfeito (despertado + cap + lvl 99)",
       "viewAwakened": "Despertado (qualquer monstro)",
       "viewAwakenedNotCapped": "Despertado, sem cap",
@@ -1556,6 +1566,7 @@
       "searchPlaceholder": "Buscar loot e criaturas…",
       "searchHelp": "Palavras buscam pelo nome. Use type:rune|equipment|item|shiny|sealed|normal, rarity:4 ou tier:3+ (atalho t5, t3+, t2-4), rate:<5, count:>10. Use -palavra para excluir. Esc limpa.",
       "searchNoMatches": "Nada encontrado",
+      "searchClear": "Limpar busca",
       "runes": "Runas",
       "clearAllTooltip": "Apagar todas as batalhas, totais e tempo de jogo registrados",
       "clearMapTooltip": "Apagar os dados registrados do mapa selecionado",

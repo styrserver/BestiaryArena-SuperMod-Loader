@@ -3695,7 +3695,8 @@ function createFrameSampler({ sampleMs, onFrame, onSample, onGap }) {
 }
 
 const perfOverlay = {
-  ui: null, // panel nodes ({ el, header, body, ... }) while the overlay is on; null when off
+  ui: null, // panel nodes ({ el, frame, header, body, ... }) while the overlay is on; null when off
+  panelControls: null, // window.BAPanel handle (drag, resize, keep-in-viewport) while the overlay is on
   sampler: null, // createFrameSampler() handle while the overlay is on
   refreshTimer: null,
   fps: 0,
@@ -3762,22 +3763,11 @@ function perfIcon(name) {
 }
 const PERF_LINE_CSS = window.BAClip.css; // ellipsis one-liner that keeps the first letter (content/ba-shared.js)
 // Details list columns, shared by the title row and the rows so they always line up.
-const PERF_COL_SCRIPT = 'flex:0 0 50px;text-align:right;';
-const PERF_COL_REQ = 'flex:0 0 34px;text-align:right;';
-const PERF_COL_LAYOUT = 'flex:0 0 46px;text-align:right;';
-const PERF_WIDTH_COMPACT = '201px'; // fits the memory line ("103MB (-13) · 5.1k nodes") without clipping
-const PERF_WIDTH_MAXIMIZED = '340px';
-// The game's frame classes draw a 1-3px border; Hunt Analyzer and Awaken Tracker draw the same images thicker
-// (slice and width scaled up, centre filled). Overriding just those properties keeps the game's own image URL.
-function perfFrameThickness(px) {
-  return `border-width:${px}px;border-image-slice:${px} fill;border-image-width:1;border-image-repeat:stretch;`;
-}
-// Gray buttons sit on the dark texture like Hunt Analyzer's (its grey gradient is an invalid background-color there,
-// so the texture is all that shows). Text color and font come from the stylesheet injected in startPerfOverlay.
-const PERF_BTN_TONES = {
-  gray: ['frame-1', 'surface-dark'],
-  red: ['frame-1-red', 'surface-red', 'text-whiteHighlight']
-};
+const PERF_COL_SCRIPT = 'flex:0 0 56px;text-align:right;';
+const PERF_COL_REQ = 'flex:0 0 40px;text-align:right;';
+const PERF_COL_LAYOUT = 'flex:0 0 52px;text-align:right;';
+const PERF_WIDTH_COMPACT = '250px'; // two columns of pixel-font stats ("heap 103MB" | "nodes 5.1k") without clipping
+const PERF_WIDTH_MAXIMIZED = '380px';
 const PERF_STYLE_ID = 'mod-settings-perf-style';
 const PERF_OVERLAY_ID = 'mod-settings-perf-overlay';
 
@@ -3800,7 +3790,11 @@ function perfSetText(node, text) {
 }
 
 function perfSetMinimizeButton(btn, minimized) {
-  perfSetText(btn, minimized ? '+' : '–');
+  const icon = minimized ? 'plus' : 'minus';
+  if (btn.dataset.icon !== icon) {
+    btn.dataset.icon = icon;
+    window.BAPanelStyle.setIcon(btn, icon);
+  }
   btn.title = minimized ? perfT('debuggerMaximize', 'Maximize') : perfT('debuggerMinimize', 'Minimize');
 }
 
@@ -3821,56 +3815,27 @@ function perfApplyLabels() {
   l.clearBtn.title = perfT('debuggerClearTip', 'Clear the collected data, including what is saved for after a refresh');
 }
 
-// Buttons keep the game's frame look; the tone is swapped through classList so a pressed class set by
-// perfBindPress is not wiped by the next refresh.
+// Clear All turns red while armed (second click confirms), like Awaken Tracker's confirm buttons.
 function perfSetBtnTone(btn, tone) {
-  if (btn.dataset.tone === tone) return;
-  btn.dataset.tone = tone;
-  btn.classList.remove(...PERF_BTN_TONES.gray, ...PERF_BTN_TONES.red);
-  btn.classList.add(...PERF_BTN_TONES[tone]);
+  btn.classList.toggle('perf-confirm', tone === 'red');
 }
 
-// The game's pressed frame is a class of its own (its `active:` variant is not in the shipped CSS).
-function perfBindPress(btn) {
-  let swapped = null; // { rest, pressed } while a press is in progress
-  btn.addEventListener('pointerdown', () => {
-    const red = btn.dataset.tone === 'red';
-    swapped = { rest: red ? 'frame-1-red' : 'frame-1', pressed: red ? 'frame-pressed-1-red' : 'frame-pressed-1' };
-    btn.classList.replace(swapped.rest, swapped.pressed);
-  });
-  const release = () => {
-    if (!swapped) return;
-    btn.classList.replace(swapped.pressed, swapped.rest);
-    swapped = null;
-  };
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, release));
-}
-
-// A gray game-styled button (frame/surface classes, press frame) with its inline css and click handler.
+// Shared panel button (BAPanelStyle): game frame, pressed frame and focus ring come from its classes.
 function perfMakeButton(css, onClick) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'focus-style-visible';
-  perfSetBtnTone(btn, 'gray');
-  perfBindPress(btn);
+  btn.className = `perf-btn ${window.BAPanelStyle.classes.button}`;
   btn.style.cssText = css;
   btn.addEventListener('click', onClick);
   return btn;
 }
 
-// A framed panel section (game frame class + the siblings' 6px frame thickness).
-function perfSection(className, css) {
+// A framed section inside the panel (BAPanelStyle inset: pressed frame on a dark surface).
+function perfSection(css) {
   const s = document.createElement('div');
-  s.className = className;
-  s.style.cssText = `${perfFrameThickness(6)}box-sizing:border-box;${css}`;
+  s.className = window.BAPanelStyle.classes.inset;
+  s.style.cssText = `box-sizing:border-box;margin:2px;${css}`;
   return s;
-}
-
-// Runtime counterpart of perfFrameThickness: scales the drawn frame width but keeps the 6px slice, because the
-// frame images are 6px-slice art and a smaller slice crops the corners and edges so the frame looks cut out.
-function perfSetFrameWidth(node, px) {
-  node.style.borderWidth = `${px}px`;
-  node.style.borderImageSlice = '6 fill';
 }
 
 function perfSetMinimized(minimized) {
@@ -4877,33 +4842,22 @@ function renderPerfAdvanced(now) {
     );
   }).join('');
   const reqCount = perfOverlay.requests.length;
-  const list = perfOverlay.ui.list;
-  // Title row on top, scrolling rows in the middle, totals pinned at the bottom (like a table's total row).
+  const ui = perfOverlay.ui;
+  // Title row on top, scrolling rows in the middle (game scrollbar), totals pinned at the bottom (like a table's total row).
+  // Each part keeps its own node, so the scroll position survives a rewrite and unchanged markup costs nothing.
   const dim = 'opacity:.6;';
-  const titleCss = `display:flex;align-items:baseline;gap:4px;flex:none;padding:0 3px 1px;font-size:10px;border-bottom:1px solid rgba(255,255,255,.15);`;
   const stat = (label, value) => `<span style="white-space:nowrap"><span style="${dim}">${label}</span> <b>${value}</b></span>`;
-  const listHtml =
-    `<div style="${titleCss}">` +
+  perfSetHtml(ui.listTitle,
     `<span style="${PERF_COL_SCRIPT}${dim}" title="${perfT('perfTipScript', 'Script time in slow frames (last {window})').replace('{window}', PERF_CPU_WINDOW_LABEL)}">Script</span>` +
     `<span style="${PERF_COL_REQ}${dim}" title="${perfT('perfTipReq', 'API requests in the last 10s')}">Req</span>` +
     `<span style="flex:1 1 0;min-width:0;${dim}" title="${perfT('perfTipName', 'Mod or part of the game. The bar behind a row is its share of all script time.')}">Name</span>` +
-    `<span style="${PERF_COL_LAYOUT}${dim}" title="${perfT('perfTipLayout', 'Forced style/layout time caused by its scripts (shown from 5ms)')}">Layout</span></div>` +
-    `<div data-perf-rows style="flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding-top:2px">` +
-    `${html || '<div style="opacity:.6;padding:0 3px">nothing slow yet</div>'}</div>` +
-    `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;flex:none;padding:2px 3px 0;border-top:1px solid rgba(255,255,255,.15)" ` +
-    `title="${perfEscape(`${Math.round(agg.scriptMs)}ms of ${Math.round(agg.frameMs)}ms in slow frames was script; the rest was style/layout/paint/GC (last ${PERF_CPU_WINDOW_LABEL}, saved across refreshes).`)}">` +
+    `<span style="${PERF_COL_LAYOUT}${dim}" title="${perfT('perfTipLayout', 'Forced style/layout time caused by its scripts (shown from 5ms)')}">Layout</span>`);
+  perfSetHtml(ui.listRows, html || '<div style="opacity:.6;padding:0 3px">nothing slow yet</div>');
+  ui.listTotals.title = `${Math.round(agg.scriptMs)}ms of ${Math.round(agg.frameMs)}ms in slow frames was script; the rest was style/layout/paint/GC (last ${PERF_CPU_WINDOW_LABEL}, saved across refreshes).`;
+  perfSetHtml(ui.listTotals,
     (perfOverlay.loafType ? stat('Slow frames', `${agg.frames}`) : '') +
     stat('Script', `${Math.round(agg.scriptMs)} / ${Math.round(agg.frameMs)}ms`) +
-    stat('Requests', reqCount) + `</div>`;
-  // Only touch the DOM when the markup changed: most refreshes leave this list as it was, and rewriting it
-  // costs layout time (and resets hover tooltips). Keep the rows' scroll position when it does change.
-  if (list._perfHtml !== listHtml) {
-    const oldRows = list.querySelector('[data-perf-rows]');
-    const scrollTop = oldRows ? oldRows.scrollTop : 0;
-    perfSetHtml(list, listHtml);
-    const rowsEl = list.querySelector('[data-perf-rows]');
-    if (rowsEl && scrollTop) rowsEl.scrollTop = scrollTop;
-  }
+    stat('Requests', reqCount));
 }
 
 // The one-line culprit for the compact view: top script when frames are janky, else top API requester when
@@ -5002,37 +4956,31 @@ function renderPerfOverlay() {
     `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px;white-space:nowrap">${cells}</div>` +
     budgetBar +
     `<div style="height:16px;margin-top:2px;overflow:hidden">${alertHtml}</div>`);
-  ui.el.style.boxShadow = '0 0 15px rgba(0,0,0,.7)' + (perfOverlay.captures.length
+  ui.frame.style.boxShadow = '0 2px 10px rgba(0,0,0,.6)' + (perfOverlay.captures.length
     ? `, 0 0 0 1px ${PERF_C.bad}`
     : rate >= PERF_RATE_LIMIT * 2 / 3 ? `, 0 0 0 1px ${rateColor}` : '');
   // Minimized hides the title bar; a discreet arrow (shown on hover) maximizes again.
   ui.header.style.display = compact ? 'none' : 'flex';
   ui.restoreBtn.style.display = compact ? 'block' : 'none';
   ui.detailsSection.style.display = compact ? 'none' : 'flex';
-  // Always the art's native 6px: squeezing the 6px-slice frame to 3px distorts its corners and edges.
-  perfSetFrameWidth(ui.el, 6);
-  perfSetFrameWidth(ui.header, 6);
   // Minimized: the outer frame is the only border (a framed body inside it drew a second, doubled border).
-  if (compact) {
-    ui.body.style.borderWidth = '0';
-    ui.body.style.borderImageSource = 'none';
-  } else {
-    ui.body.style.borderImageSource = '';
-    perfSetFrameWidth(ui.body, 6);
-  }
-  ui.el.style.padding = compact ? '0' : '0 2px 2px';
+  ui.body.className = compact ? '' : window.BAPanelStyle.classes.inset;
   ui.body.style.padding = compact ? '4px 6px' : '4px';
+  ui.body.style.margin = compact ? '0' : '2px';
   perfSetMinimizeButton(ui.minBtn, compact);
   const size = config.perfOverlaySize;
   const customH = !!(full && size && size.h);
-  ui.el.style.width = compact ? PERF_WIDTH_COMPACT : size && size.w ? `${Math.max(PERF_MIN_W, size.w)}px` : PERF_WIDTH_MAXIMIZED;
-  ui.el.style.height = customH ? `${size.h}px` : '';
+  // While a grip is dragged BAPanel owns the size; the next render must not snap it back to the saved one.
+  if (!ui.el.classList.contains('resizing')) {
+    ui.el.style.width = compact ? PERF_WIDTH_COMPACT : size && size.w ? `${Math.max(PERF_MIN_W, size.w)}px` : PERF_WIDTH_MAXIMIZED;
+    ui.el.style.height = customH ? `${size.h}px` : '';
+  }
   // With a custom height the list fills the panel; otherwise it is capped and the panel hugs its content.
   ui.list.style.maxHeight = customH ? 'none' : 'min(240px, 40vh)';
   // Only the Details section absorbs a custom height; otherwise it hugs its content, and the other sections never shrink.
   ui.detailsSection.style.flex = customH ? '1 1 0' : '0 0 auto';
   ui.detailsSection.style.minHeight = customH ? '190px' : ''; // frame + padding + button + the list's 120px minimum
-  ui.resizeHandles.forEach((h) => { h.style.display = compact ? 'none' : ''; });
+  ui.el.querySelectorAll(':scope > [data-dir]').forEach((h) => { h.style.display = compact ? 'none' : ''; });
   renderPerfAdvanced(now);
   const btn = ui.copyBtn;
   const caps = perfOverlay.captures.length;
@@ -5078,100 +5026,10 @@ function setPerfOverlayPosition(el, x, y) {
   return { x: cx, y: cy };
 }
 
-// Pointer capture keeps move/up events on the element, so no document listeners to clean up.
-function bindPerfOverlayDrag(el) {
-  let grabDx = 0;
-  let grabDy = 0;
-  let dragging = false;
-  el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('button, [data-dir]')) return;
-    const rect = el.getBoundingClientRect();
-    grabDx = e.clientX - rect.left;
-    grabDy = e.clientY - rect.top;
-    dragging = true;
-    el.setPointerCapture(e.pointerId);
-    e.preventDefault();
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    setPerfOverlayPosition(el, e.clientX - grabDx, e.clientY - grabDy);
-  });
-  const endDrag = (e) => {
-    if (!dragging) return;
-    dragging = false;
-    try { el.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
-    const rect = el.getBoundingClientRect();
-    config.perfOverlayPos = { x: Math.round(rect.left), y: Math.round(rect.top) };
-    saveConfig();
-  };
-  el.addEventListener('pointerup', endDrag);
-  el.addEventListener('pointercancel', endDrag);
-}
-
-// Edge and corner grips like Hunt_Analyzer's. Pointer capture keeps move/up events on the grip, so there are
-// no document listeners to clean up. Dragging n/w keeps the opposite edge fixed.
+// Size limits for the shared edge/corner grips (window.BAPanel).
 const PERF_MIN_W = 270; // narrower clips the frame-stats and memory lines
 const PERF_MAX_W = 520;
 const PERF_MIN_H = 400; // header + stats + Details button + 120px list + footer, with 6px frames
-
-function addPerfResizeHandles(el) {
-  return ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'].map((dir) => {
-    const h = document.createElement('div');
-    h.dataset.dir = dir;
-    h.setAttribute('aria-label', `${perfT('resize', 'Resize')} ${dir}`);
-    const edge = dir.length === 1;
-    const sideCss = edge
-      ? (dir === 'n' || dir === 's' ? `height:6px;width:100%;left:0;${dir === 'n' ? 'top' : 'bottom'}:0;` : `width:6px;height:100%;top:0;${dir === 'w' ? 'left' : 'right'}:0;`)
-      : `width:12px;height:12px;${dir.includes('n') ? 'top' : 'bottom'}:0;${dir.includes('w') ? 'left' : 'right'}:0;`;
-    h.style.cssText = `position:absolute;z-index:1;touch-action:none;cursor:${dir}-resize;${sideCss}`;
-    let start = null;
-    h.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      start = { x: e.clientX, y: e.clientY, rect: el.getBoundingClientRect() };
-      h.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    });
-    h.addEventListener('pointermove', (e) => {
-      if (!start) return;
-      const { rect } = start;
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      const vertical = !config.perfOverlayMinimized; // the minimized view has a fixed size
-      const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
-      const maxW = Math.min(PERF_MAX_W, window.innerWidth - 12);
-      const maxH = window.innerHeight - 12;
-      let w = rect.width;
-      let ht = rect.height;
-      let left = rect.left;
-      let top = rect.top;
-      if (dir.includes('e')) w = clamp(rect.width + dx, PERF_MIN_W, maxW);
-      if (dir.includes('w')) {
-        w = clamp(rect.width - dx, PERF_MIN_W, maxW);
-        left = rect.left + rect.width - w;
-      }
-      if (vertical && dir.includes('s')) ht = clamp(rect.height + dy, PERF_MIN_H, maxH);
-      if (vertical && dir.includes('n')) {
-        ht = clamp(rect.height - dy, PERF_MIN_H, maxH);
-        top = rect.top + rect.height - ht;
-      }
-      const prevH = config.perfOverlaySize && config.perfOverlaySize.h;
-      config.perfOverlaySize = { w: Math.round(w), h: vertical ? Math.round(ht) : (prevH || null) };
-      const pos = setPerfOverlayPosition(el, left, top);
-      config.perfOverlayPos = pos;
-      renderPerfOverlay();
-    });
-    const end = (e) => {
-      if (!start) return;
-      start = null;
-      try { h.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
-      saveConfig();
-    };
-    h.addEventListener('pointerup', end);
-    h.addEventListener('pointercancel', end);
-    el.appendChild(h);
-    return h;
-  });
-}
 
 function startPerfOverlay() {
   if (perfOverlay.active) return;
@@ -5185,38 +5043,40 @@ function startPerfOverlay() {
   startPerfDomChangeObserver();
   startPerfLagSampler();
   installPerfFetchHook();
+  const PanelStyle = window.BAPanelStyle;
+  PanelStyle.ensureStyles();
+  // Same shell as Hunt Analyzer / Awaken Tracker (window.BAPanelStyle, content/client.js): a fixed shell (z-index 150,
+  // above the board UI but below native menus and modals) around one game frame. Width is fixed so text can
+  // ellipsize instead of resizing the panel on every refresh, and max-width keeps it inside narrow viewports.
   const el = document.createElement('div');
   el.id = PERF_OVERLAY_ID;
-  // Same shell as Hunt Analyzer / Awaken Tracker: a game frame on a dark game surface, Inter text, and a z-index
-  // (150) above the board UI but below native menus and modals. Width is fixed so text can ellipsize instead of
-  // resizing the panel on every refresh, and max-width keeps it inside narrow viewports.
-  el.className = 'frame-3 surface-darker';
-  el.style.cssText =
-    'position:fixed;left:6px;top:6px;z-index:150;cursor:move;touch-action:none;box-sizing:border-box;' +
-    `width:${PERF_WIDTH_COMPACT};max-width:calc(100vw - 12px);padding:0 2px 2px;text-align:left;${perfFrameThickness(6)}` +
-    `font:11px/1.3 Inter,sans-serif;font-variant-numeric:tabular-nums;color:${PERF_C.text};` +
-    'display:flex;flex-direction:column;';
-  // Button typography and hover match Hunt Analyzer's .ha-styled-button (frames and focus ring come from game classes).
+  el.className = PanelStyle.classes.shell;
+  el.style.cssText = `left:6px;top:6px;width:${PERF_WIDTH_COMPACT};max-width:calc(100vw - 12px);`;
+  const frame = document.createElement('div');
+  frame.className = PanelStyle.classes.frame;
+  frame.style.cssText = `padding:0;cursor:move;text-align:left;color:${PERF_C.text};`; // pixel-font-14 comes from the shared frame class
+  el.appendChild(frame);
+  // Values are <b>: the pixel font has no bold, so keep them regular and let the colour carry the emphasis.
   const styleEl = document.createElement('style');
   styleEl.id = PERF_STYLE_ID;
   styleEl.textContent =
-    `#${PERF_OVERLAY_ID} button{font:700 11px/1.1 'Trebuchet MS','Arial Black',Arial,sans-serif;min-height:24px;` +
-    `padding:2px 10px;transition:color .15s,border-image .1s,filter .15s}` +
-    `#${PERF_OVERLAY_ID} button[data-tone="gray"]{color:${PERF_C.text}}` +
-    `#${PERF_OVERLAY_ID} button[data-tone="gray"]:hover{color:${PERF_C.bad}}` +
-    `#${PERF_OVERLAY_ID} button[data-tone="red"]:hover{filter:brightness(1.12);color:#fff}` +
+    `#${PERF_OVERLAY_ID} b{font-weight:normal}` +
+    `#${PERF_OVERLAY_ID} .perf-btn{min-height:25px;transition:filter .15s}` + // font and colour: the shared pixel-font-14 / text-whiteRegular classes
+    `#${PERF_OVERLAY_ID} .perf-icon-btn{min-height:19px;height:19px;min-width:20px;padding:0 6px;flex:none}` +
+    `#${PERF_OVERLAY_ID} .perf-btn.perf-confirm{background-color:#8b0000;background-image:none;color:#fff}` +
+    `#${PERF_OVERLAY_ID} .perf-btn.perf-confirm:hover{filter:brightness(1.12)}` +
     `#${PERF_OVERLAY_ID} .perf-restore{opacity:0;transition:opacity .15s,color .15s}` +
     `#${PERF_OVERLAY_ID}:hover .perf-restore{opacity:1}` +
-    `#${PERF_OVERLAY_ID} .perf-restore:hover{color:${PERF_C.bad}!important}`; // same accent red as the title and button hover
+    `#${PERF_OVERLAY_ID} .perf-restore:hover{color:${PERF_C.bad}!important}`;
   document.head.appendChild(styleEl);
   perfOverlay.styleEl = styleEl;
-  // Titled bar like the siblings' headers, with minimize and close buttons (close turns the overlay off and unticks the setting).
-  const header = perfSection('frame-4 surface-dark', 'display:flex;align-items:center;gap:5px;flex:none;margin-bottom:2px;padding:2px 4px;');
+  // Titled bar like the siblings' headers (it is also the drag handle), with minimize and close buttons
+  // (close turns the overlay off and unticks the setting).
+  const header = perfSection('display:flex;align-items:center;gap:4px;flex:none;padding:3px;cursor:move;user-select:none;');
   const title = document.createElement('span'); // text is set by perfApplyLabels
-  title.style.cssText =
-    `flex:1 1 0;min-width:0;color:${PERF_C.bad};font-size:14px;font-weight:bold;${PERF_LINE_CSS}`;
-  // Same box as Hunt Analyzer's .ha-icon-button: 20x18 minimum, 6px side padding, centred glyph.
-  const iconBtnCss = `flex:none;cursor:pointer;padding:0 6px;min-width:20px;min-height:18px;display:flex;align-items:center;justify-content:center;${perfFrameThickness(4)}`;
+  title.className = 'pixel-font-16 text-whiteBrightest';
+  title.style.cssText = `flex:1 1 0;min-width:0;${PERF_LINE_CSS}`; // white like the siblings' titles
+  const iconBtnCss = 'cursor:pointer;';
   const closeBtn = perfMakeButton(iconBtnCss, () => {
     config.showPerfOverlay = false;
     saveConfig();
@@ -5224,8 +5084,10 @@ function startPerfOverlay() {
     if (toggle) toggle.checked = false;
     stopPerfOverlay();
   });
-  closeBtn.textContent = '×';
+  closeBtn.classList.add('perf-icon-btn');
+  PanelStyle.setIcon(closeBtn, 'x');
   const minBtn = perfMakeButton(iconBtnCss, () => perfSetMinimized(!config.perfOverlayMinimized));
+  minBtn.classList.add('perf-icon-btn');
   header.append(title, minBtn, closeBtn);
   // Bare "+" like Setup Manager's map-shortcuts toggle (no frame, text shadow); only visible while the panel is hovered.
   const restoreBtn = document.createElement('button');
@@ -5241,31 +5103,42 @@ function startPerfOverlay() {
     perfSetMinimized(false);
   });
   // body is rewritten every refresh; the buttons are persistent siblings so clicks are never lost mid-render.
-  // Same layering as Hunt Analyzer's default theme: darker panel, dark header, lighter "regular" content sections.
-  const body = perfSection('frame-4 surface-regular', 'flex:none;padding:0 2px;');
+  // Same layering as the siblings: regular frame, dark inset header, dark inset content sections.
+  const body = perfSection('flex:none;padding:4px;');
   // Section title like Hunt Analyzer's (centred, accent colour); not a button, so it cannot be collapsed.
   const detailsTitle = document.createElement('div'); // text is set by perfApplyLabels
-  detailsTitle.style.cssText = `flex:none;text-align:center;margin-bottom:3px;color:${PERF_C.bad};font-size:14px;font-weight:bold;${PERF_LINE_CSS}`;
+  detailsTitle.className = 'pixel-font-16 text-whiteBrightest';
+  detailsTitle.style.cssText = `flex:none;text-align:center;margin-bottom:3px;${PERF_LINE_CSS}`;
   const list = document.createElement('div');
-  list.className = 'frame-pressed-1 surface-regular';
-  list.style.cssText = perfFrameThickness(4) +
+  list.className = PanelStyle.classes.inset;
+  list.style.cssText =
     'display:none;flex-direction:column;flex:1 1 auto;min-height:120px;box-sizing:border-box;margin-top:4px;padding:0 2px;max-height:min(240px,40vh);' +
     'overflow:hidden;cursor:default;'; // title row, scrolling rows and totals are children (see renderPerfAdvanced)
+  const listTitle = document.createElement('div');
+  listTitle.style.cssText = 'display:flex;align-items:baseline;gap:4px;flex:none;padding:0 3px 1px;border-bottom:1px solid rgba(255,255,255,.15);';
+  const listRows = document.createElement('div');
+  listRows.style.cssText = 'padding-top:2px;';
+  const listScroll = PanelStyle.scrollArea(listRows); // the game's own scrollbar, like the siblings' lists
+  listScroll.style.flex = '1 1 auto';
+  listScroll.style.minHeight = '0';
+  const listTotals = document.createElement('div');
+  listTotals.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;flex:none;padding:2px 3px 0;border-top:1px solid rgba(255,255,255,.15);';
+  list.append(listTitle, listScroll, listTotals);
   // Two equal-width buttons, like Hunt Analyzer's Clear All / Copy Log row.
-  const rowBtnCss = `flex:1 1 0;min-width:0;cursor:pointer;${perfFrameThickness(4)}${PERF_LINE_CSS}`;
+  const rowBtnCss = `flex:1 1 0;min-width:0;cursor:pointer;${PERF_LINE_CSS}`;
   const clearBtn = perfMakeButton(rowBtnCss, perfOnClearClick);
   const copyBtn = perfMakeButton(rowBtnCss, copyPerfCaptures);
-  const footer = perfSection('frame-4 surface-regular', 'display:none;flex:none;gap:8px;margin-top:2px;padding:4px;');
+  const footer = perfSection('display:none;flex:none;gap:8px;padding:4px;');
   footer.append(clearBtn, copyBtn); // Clear All first, like Hunt Analyzer's Clear All / Copy Log row
   // The Details title and its list share one framed section, like Hunt Analyzer's titled display sections.
-  const detailsSection = perfSection('frame-4 surface-regular', 'flex:0 0 auto;display:flex;flex-direction:column;margin-top:2px;padding:4px;overflow:hidden;');
+  const detailsSection = perfSection('flex:0 0 auto;display:flex;flex-direction:column;padding:4px;overflow:hidden;');
   detailsSection.append(detailsTitle, list);
-  el.append(header, body, detailsSection, footer, restoreBtn);
+  frame.append(header, body, detailsSection, footer);
+  el.appendChild(restoreBtn);
   document.body.appendChild(el);
   perfOverlay.ui = {
-    el, header, body, detailsSection, list, footer, copyBtn, minBtn, restoreBtn,
-    labels: { title, closeBtn, clearBtn, restoreBtn, details: detailsTitle }, // translatable, refreshed every render
-    resizeHandles: addPerfResizeHandles(el)
+    el, frame, header, body, detailsSection, list, listTitle, listRows, listTotals, footer, copyBtn, minBtn, restoreBtn,
+    labels: { title, closeBtn, clearBtn, restoreBtn, details: detailsTitle } // translatable, refreshed every render
   };
   const size = config.perfOverlaySize;
   if (size && size.w) el.style.width = `${size.w}px`;
@@ -5273,7 +5146,24 @@ function startPerfOverlay() {
   if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
     setPerfOverlayPosition(el, pos.x, pos.y);
   }
-  bindPerfOverlayDrag(el);
+  // Drag by the header, resize from the edges and corners (BAPanel keeps the panel in the viewport and has no
+  // document listeners). The minimized view has no header: it drags by its body, and has a fixed size, so its grips are hidden.
+  perfOverlay.panelControls?.destroy();
+  perfOverlay.panelControls = window.BAPanel.attach(el, {
+    dragHandle: el,
+    limits: () => ({
+      minWidth: PERF_MIN_W,
+      maxWidth: Math.max(PERF_MIN_W, Math.min(PERF_MAX_W, window.innerWidth - 12)),
+      minHeight: PERF_MIN_H,
+      maxHeight: Math.max(PERF_MIN_H, window.innerHeight - 12)
+    }),
+    resizeLabel: perfT('resize', 'Resize'),
+    onSave: ({ left, top, width, height }) => {
+      config.perfOverlayPos = { x: left, y: top };
+      if (width) config.perfOverlaySize = { w: width, h: height };
+      saveConfig();
+    }
+  });
   renderPerfOverlay();
   perfOverlay.sampler = createPerfSampler();
   perfOverlay.sampler.start();
@@ -5299,6 +5189,10 @@ function stopPerfOverlay() {
   perfDisarmClear();
   window.removeEventListener('pagehide', perfFlushOnPageHide);
   if (perfPersistDirty) perfPersistNow();
+  if (perfOverlay.panelControls) {
+    perfOverlay.panelControls.destroy();
+    perfOverlay.panelControls = null;
+  }
   if (perfOverlay.ui) {
     perfOverlay.ui.el.remove();
     perfOverlay.ui = null;
@@ -18910,6 +18804,18 @@ function disablePersistentInventory() {
 }
 
 const OLD_OUTFITS_STYLE_ID = 'mod-settings-old-outfits-style';
+// Set on dialogs that keep the current art. Tagged from JS because `:has()` in a style sheet
+// makes Firefox re-check it on every DOM change (~0.4s freeze at each battle start).
+const OLD_OUTFITS_SKIP_ATTR = 'data-ba-current-art';
+// Bestiary details layout (Better Bestiary off), Victory/reward "Creature drop" icon, Codex search.
+const OLD_OUTFITS_SKIP_CONTENT = '[class*="246px_1fr"], img[alt="Creature"][src$="/icons/enemy.png"], #codex-search';
+let oldOutfitsDialogObserver = null;
+
+function tagCurrentArtDialogs() {
+  document.querySelectorAll('[role="dialog"]').forEach((dialog) => {
+    dialog.toggleAttribute(OLD_OUTFITS_SKIP_ATTR, !!dialog.querySelector(OLD_OUTFITS_SKIP_CONTENT));
+  });
+}
 
 // Re-scope the game's old-outfits CSS to the whole page (shinies too: no old shiny sheets
 // exist). `:root:root` outranks the game's `.spritesheet[data-shiny=true]` rules. The
@@ -18920,9 +18826,8 @@ function applyOldOutfits(attempt = 0) {
   const cssText = window.creatureDatabase?.buildOldOutfitsCss?.(
     ':root:root',
     // The Bestiary keeps the current art too: its details portrait is positioned for the current sprites (an inline `translate`), so old
-    // sheets sit off-centre there. The dialog is recognised by its enhanced mark, or by its own 246px details layout (Better Bestiary off).
-    ':is([data-cyclopedia-dialog="1"], [data-quests-scroll-bound], [data-better-bestiary-enhanced], [role="dialog"]:has([class*="246px_1fr"]), [role="dialog"]:has(img[alt="Creature"][src$="/icons/enemy.png"]), [role="dialog"]:has(#codex-search))'
-    // Last selector: Victory/reward dialog, recognised by its "Creature drop" header icon.
+    // sheets sit off-centre there. The dialog is recognised by its enhanced mark, or by its content (tagCurrentArtDialogs).
+    `:is([data-cyclopedia-dialog="1"], [data-quests-scroll-bound], [data-better-bestiary-enhanced], [${OLD_OUTFITS_SKIP_ATTR}])`
   );
   if (!cssText) {
     // Database or game stylesheet may not be ready yet on a cold load: retry for ~5s.
@@ -18937,10 +18842,19 @@ function applyOldOutfits(attempt = 0) {
   style.id = OLD_OUTFITS_STYLE_ID;
   style.textContent = cssText;
   document.head.appendChild(style);
+  if (!oldOutfitsDialogObserver) {
+    // Not throttled: the tag must be set before the dialog is first painted.
+    oldOutfitsDialogObserver = new MutationObserver(tagCurrentArtDialogs);
+    oldOutfitsDialogObserver.observe(document.body, { childList: true, subtree: true });
+    tagCurrentArtDialogs();
+  }
 }
 
 function removeOldOutfits() {
   document.getElementById(OLD_OUTFITS_STYLE_ID)?.remove();
+  oldOutfitsDialogObserver?.disconnect();
+  oldOutfitsDialogObserver = null;
+  document.querySelectorAll(`[${OLD_OUTFITS_SKIP_ATTR}]`).forEach((el) => el.removeAttribute(OLD_OUTFITS_SKIP_ATTR));
 }
 
 // Remove compact nav bar (show text again)

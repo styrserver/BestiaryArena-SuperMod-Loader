@@ -115,6 +115,12 @@ function buildZip(entries) {
   return Buffer.concat([...locals, centralBuf, end]);
 }
 
+/** File bytes as shipped: the patch notes are stored indented for hand editing, but ship minified. */
+function shippedBytes(name) {
+  const bytes = readFileSync(join(ROOT, name));
+  return name.endsWith('.json') ? Buffer.from(JSON.stringify(JSON.parse(bytes.toString('utf8')))) : bytes;
+}
+
 rmSync(DIST, { recursive: true, force: true }); // drop zips from older versions
 mkdirSync(DIST, { recursive: true });
 let failed = false;
@@ -138,7 +144,7 @@ for (const target of [
   }
   const entries = [
     { name: 'manifest.json', data: Buffer.from(manifestText, 'utf8') },
-    ...files.map((name) => ({ name, data: readFileSync(join(ROOT, name)) }))
+    ...files.map((name) => ({ name, data: shippedBytes(name) }))
   ];
   const out = join(DIST, `${target.id}-${manifest.version}.zip`);
   writeFileSync(out, buildZip(entries));

@@ -1306,7 +1306,7 @@
         logAdvanced: false,
         logFilters: { ...LOG_FILTER_DEFAULTS }
     };
-    const PANEL_LAYOUT = { minWidth: 300, maxWidth: 900, minHeight: 280, maxHeight: 900 };
+    const PANEL_LAYOUT = { minWidth: 380, maxWidth: 900, minHeight: 280, maxHeight: 900 };
 
     const STAT_KEYS = [
         { key: 'hp', label: 'HP' },
@@ -1464,6 +1464,7 @@
     let fightActorInstanceSeq = 0;
     let cachedSpawnTileKeyLookup = null;
     let panelControls = null; // window.BAPanel handle: drag, resize, keep-in-viewport
+    let switchTabFrame = 0; // pending next-frame render after a tab switch (latest click wins)
     let unitsBodyClickHandler = null;
     let unitsBodyAbilityToggleHandler = null;
 
@@ -3106,136 +3107,27 @@
     }
 
     function createBattleLogSearchBar() {
-        const searchContainer = document.createElement('div');
-        searchContainer.className = 'bs-log-search';
-
-        const searchInput = document.createElement('input');
-        searchInput.type = 'text';
-        searchInput.id = LOG_SEARCH_INPUT_ID;
-        searchInput.placeholder = t('mods.betterAnalytics.searchPlaceholder');
-        searchInput.title = t('mods.betterAnalytics.searchTitle');
-        searchInput.className = 'bs-log-search-input';
-        searchInput.autocomplete = 'off';
-        searchInput.autocapitalize = 'off';
-        searchInput.spellcheck = false;
-
         const debouncedApply = debounce(applyLogSearch, 150);
-        searchInput.addEventListener('input', debouncedApply);
-        searchInput.addEventListener('focus', () => {
-            searchInput.classList.add('focused');
+        const { bar } = window.BAPanelStyle.searchInput({
+            id: LOG_SEARCH_INPUT_ID,
+            placeholder: t('mods.betterAnalytics.searchPlaceholder'),
+            title: t('mods.betterAnalytics.searchTitle'),
+            clearTitle: t('common.clear'),
+            onInput: debouncedApply
         });
-        searchInput.addEventListener('blur', () => {
-            searchInput.classList.remove('focused');
-        });
-        searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                searchInput.value = '';
-                applyLogSearch();
-            }
-        });
-
-        searchContainer.appendChild(searchInput);
-        return searchContainer;
+        bar.classList.add('bs-log-search');
+        return bar;
     }
 
-    function ensureBattleLogSearchBar() {
-        if (document.getElementById(LOG_SEARCH_INPUT_ID)) return;
-        const filtersWrap = document.querySelector(`#${PANEL_ID} .bs-log-filters`);
-        if (!filtersWrap?.parentNode) return;
-        filtersWrap.parentNode.insertBefore(createBattleLogSearchBar(), filtersWrap.nextSibling);
+    // Tab bodies scroll inside the game-style scrollbar (BAPanelStyle.scrollArea); the root is what gets shown/hidden.
+    function createBodyScroll(body) {
+        const root = window.BAPanelStyle.scrollArea(body);
+        root.classList.add('bs-scroll-root', ...window.BAPanelStyle.classes.inset.split(' '));
+        return root;
     }
 
-    function ensurePanelTabs() {
-        const tabBar = document.querySelector(`#${PANEL_ID} .bs-tab-bar`);
-        if (!tabBar) return;
-
-        document.getElementById('mod-better-sandbox-log-summary')?.remove();
-
-        if (!document.getElementById('mod-better-sandbox-tab-summary')) {
-            const tabSummaryBtn = document.createElement('button');
-            tabSummaryBtn.type = 'button';
-            tabSummaryBtn.id = 'mod-better-sandbox-tab-summary';
-            tabSummaryBtn.className = 'bs-tab-btn';
-            tabSummaryBtn.textContent = t('mods.betterAnalytics.tabSummary');
-            tabSummaryBtn.addEventListener('click', () => switchTab('summary'));
-            tabBar.appendChild(tabSummaryBtn);
-        } else {
-            const tabSummary = document.getElementById('mod-better-sandbox-tab-summary');
-            if (tabSummary) tabBar.appendChild(tabSummary);
-        }
-
-        if (!document.getElementById(SUMMARY_BODY_ID)) {
-            const summaryBody = document.createElement('div');
-            summaryBody.id = SUMMARY_BODY_ID;
-            summaryBody.className = 'bs-body';
-            summaryBody.style.display = 'none';
-            const content = document.createElement('div');
-            content.id = SUMMARY_CONTENT_ID;
-            content.className = 'bs-summary-content';
-            summaryBody.appendChild(content);
-            const logBody = document.getElementById(LOG_BODY_ID);
-            if (logBody?.parentNode) logBody.parentNode.appendChild(summaryBody);
-        } else {
-            const summaryBody = document.getElementById(SUMMARY_BODY_ID);
-            const logBody = document.getElementById(LOG_BODY_ID);
-            if (summaryBody && logBody?.parentNode) logBody.parentNode.appendChild(summaryBody);
-        }
-    }
-
-    function ensureSpeedRowUi() {
-        const speedRow = document.getElementById('mod-better-sandbox-speed-row');
-        if (!speedRow) return;
-
-        document.getElementById('mod-better-sandbox-speed-hint')?.remove();
-        speedRow.querySelector('.bs-speed-head')?.remove();
-
-        const toggleRow = speedRow.querySelector('.bs-speed-toggle-row');
-        const sliderWrap = document.getElementById('mod-better-sandbox-speed-slider-wrap');
-        const valueEl = document.getElementById(SPEED_VALUE_ID);
-        if (toggleRow && valueEl) {
-            let titleWrap = toggleRow.querySelector('.bs-speed-toggle-text');
-            if (!titleWrap) {
-                titleWrap = document.createElement('div');
-                titleWrap.className = 'bs-speed-toggle-text';
-                const label = toggleRow.querySelector('span');
-                if (label) {
-                    toggleRow.insertBefore(titleWrap, toggleRow.firstChild);
-                    titleWrap.appendChild(label);
-                }
-            }
-            if (valueEl.parentNode !== titleWrap) {
-                valueEl.className = 'bs-speed-value';
-                titleWrap.appendChild(valueEl);
-            }
-        }
-
-        if (!document.getElementById(SPEED_SANDBOX_ONLY_ID)) {
-            const sandboxOnlyNote = document.createElement('span');
-            sandboxOnlyNote.className = 'bs-speed-sandbox-only';
-            sandboxOnlyNote.id = SPEED_SANDBOX_ONLY_ID;
-            sandboxOnlyNote.textContent = t('mods.betterAnalytics.sandboxOnly');
-            const titleWrap = toggleRow?.querySelector('.bs-speed-toggle-text');
-            const label = titleWrap?.querySelector('span');
-            if (titleWrap && label) titleWrap.insertBefore(sandboxOnlyNote, label.nextSibling);
-            else if (sliderWrap) speedRow.insertBefore(sandboxOnlyNote, sliderWrap);
-            else speedRow.appendChild(sandboxOnlyNote);
-        } else {
-            const sandboxOnlyNote = document.getElementById(SPEED_SANDBOX_ONLY_ID);
-            const titleWrap = toggleRow?.querySelector('.bs-speed-toggle-text');
-            const label = titleWrap?.querySelector('span');
-            if (sandboxOnlyNote && titleWrap && label && sandboxOnlyNote.parentNode !== titleWrap) {
-                titleWrap.insertBefore(sandboxOnlyNote, label.nextSibling);
-            }
-            if (sandboxOnlyNote?.tagName === 'DIV') {
-                const span = document.createElement('span');
-                span.className = sandboxOnlyNote.className;
-                span.id = sandboxOnlyNote.id;
-                span.textContent = sandboxOnlyNote.textContent;
-                sandboxOnlyNote.replaceWith(span);
-            }
-        }
-
-        ensureBoardVizRowUi();
+    function getBodyRoot(body) {
+        return body?.closest('.bs-scroll-root') || body;
     }
 
     function createBoardVizToggleRow({ labelKey, titleKey, inputId, checked, onChange }) {
@@ -3259,7 +3151,7 @@
         });
         input.addEventListener('mousedown', (e) => e.stopPropagation());
         const slider = document.createElement('span');
-        slider.className = 'bs-switch-slider';
+        slider.className = 'bs-switch-slider frame-pressed-1 surface-dark';
         switchEl.appendChild(input);
         switchEl.appendChild(slider);
         row.appendChild(titleWrap);
@@ -3291,30 +3183,8 @@
     function createBoardVizRow() {
         const vizRow = document.createElement('div');
         vizRow.id = BOARD_VIZ_ROW_ID;
-        vizRow.className = 'bs-board-viz-row';
+        vizRow.className = `bs-board-viz-row ${window.BAPanelStyle.classes.inset}`;
         return fillBoardVizRow(vizRow);
-    }
-
-    function syncBoardVizToggleState() {
-        const bordersToggle = document.getElementById(COLORING_BORDERS_TOGGLE_ID);
-        if (bordersToggle) bordersToggle.checked = coloringBordersEnabled;
-        const trailsToggle = document.getElementById(BREADCRUMB_TRAILS_TOGGLE_ID);
-        if (trailsToggle) trailsToggle.checked = breadcrumbTrailsEnabled;
-    }
-
-    function ensureBoardVizRowUi() {
-        const speedRow = document.getElementById('mod-better-sandbox-speed-row');
-        if (!speedRow?.parentNode) return;
-
-        let vizRow = document.getElementById(BOARD_VIZ_ROW_ID);
-        if (!vizRow) {
-            vizRow = createBoardVizRow();
-            speedRow.insertAdjacentElement('afterend', vizRow);
-        } else if (vizRow.previousElementSibling !== speedRow) {
-            speedRow.insertAdjacentElement('afterend', vizRow);
-        } else {
-            syncBoardVizToggleState();
-        }
     }
 
     function toggleLogFilter(filterKey) {
@@ -11696,7 +11566,7 @@
 
         const root = document.createElement('div');
         root.className = 'tooltip-prose bs-ability-tooltip';
-        root.style.cssText = 'width:100%;color:#ccc;font-size:10px;line-height:1.35;';
+        root.style.cssText = 'width:100%;color:#ccc;font-size:14px;line-height:1.35;';
         mount.appendChild(root);
 
         try {
@@ -12058,7 +11928,7 @@
 
         const root = document.createElement('div');
         root.className = 'tooltip-prose bs-ability-tooltip';
-        root.style.cssText = 'width:100%;color:#ccc;font-size:10px;line-height:1.35;';
+        root.style.cssText = 'width:100%;color:#ccc;font-size:14px;line-height:1.35;';
         mount.appendChild(root);
 
         try {
@@ -12069,7 +11939,7 @@
             details._abilityComponent = component;
             if (scalingKey) details.dataset.abilityMountKey = scalingKey;
             root.querySelectorAll('blockquote').forEach((bq) => {
-                bq.style.setProperty('font-size', '10px', 'important');
+                bq.style.setProperty('font-size', '12px', 'important');
             });
             scheduleAbilityTooltipEnhance(root, scalingUnit, details, component);
             subscribeAbilityScalingRefresh(details, resolvedUnit);
@@ -12278,7 +12148,7 @@
             `${info.classSlice.length} chars, extracted live from the game's own script (minified names ` +
             `can differ on the next deploy).\n\n`;
         const pre = document.createElement('pre');
-        pre.className = 'bs-raw-source-pre';
+        pre.className = 'bs-raw-source-pre ba-scroll-native';
         pre.textContent = header + formatRawSourceForDisplay(info.classSlice);
         mount.appendChild(pre);
     }
@@ -13764,6 +13634,7 @@
     }
 
     function injectStyles() {
+        window.BAPanelStyle.ensureStyles();
         let style = document.getElementById(STYLE_ID);
         if (!style) {
             style = document.createElement('style');
@@ -13780,73 +13651,33 @@
                 overflow: visible;
             }
             #${PANEL_ID} {
-                --bs-frame-3: url("${window.BAAssets.url('3-frame')}") 6 fill;
-                --bs-frame-4: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-                --bs-frame-1: url("${window.BAAssets.url('1-frame')}") 4 fill;
-                --bs-bg: url("${window.BAAssets.url('background-dark')}");
-                --bs-panel-bg: #282C34;
-                --bs-panel-inset: 8px;
-                --bs-panel-gap: 4px;
                 --bs-text: #ABB2BF;
                 --bs-gold: #E5C07B;
                 --bs-ally: #98C379;
                 --bs-enemy: #E06C75;
                 --bs-info: #61AFEF;
-                position: fixed;
-                z-index: 10050;
-                overflow: visible;
-                box-sizing: border-box;
-                padding: 0;
-                margin: 0;
+                --bs-muted: #A9B0BC;
             }
-            #${PANEL_ID} > .bs-panel-frame {
-                width: 100%;
-                height: 100%;
-                box-sizing: border-box;
-                display: flex;
-                flex-direction: column;
-                padding: 0;
-                overflow: hidden;
-                color: var(--bs-text);
-                background-image: var(--bs-bg);
-                background-color: var(--bs-panel-bg);
-                border: 6px solid transparent;
-                border-image: var(--bs-frame-3);
-                box-shadow: 0 0 15px rgba(0,0,0,0.7);
-                font-family: Inter, sans-serif;
-            }
-            #${PANEL_ID} *,
-            #${PANEL_ID} *::before,
-            #${PANEL_ID} *::after {
-                box-sizing: border-box;
-            }
+            /* Panel look = game classes via window.BAPanelStyle (content/client.js); this block is layout only. */
             #${PANEL_ID} .bs-header,
             #${PANEL_ID} .bs-status,
             #${PANEL_ID} .bs-speed-row,
-            #${PANEL_ID} .bs-board-viz-row,
-            #${PANEL_ID} .bs-tab-bar,
-            #${PANEL_ID} .bs-body {
-                width: calc(100% - (2 * var(--bs-panel-inset)));
-                margin-left: var(--bs-panel-inset);
-                margin-right: var(--bs-panel-inset);
+            #${PANEL_ID} .bs-board-viz-row {
+                flex: 0 0 auto;
+                min-width: 0;
+                margin: 2px;
             }
             #${PANEL_ID} .bs-header {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: 8px;
-                padding: 6px 8px;
+                gap: 4px;
+                padding: 3px;
                 cursor: move;
                 user-select: none;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-4);
-                margin-top: var(--bs-panel-gap);
-                margin-bottom: var(--bs-panel-gap);
             }
             #${PANEL_ID} .bs-title {
-                font-weight: bold;
-                color: var(--bs-gold);
-                font-size: 14px;
+                padding: 0 2px;
                 flex: 1;
                 min-width: 0;
                 overflow: hidden;
@@ -13858,32 +13689,18 @@
                 gap: 4px;
                 flex-shrink: 0;
             }
-            #${PANEL_ID} .bs-icon-btn {
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-1);
-                background: transparent;
-                color: var(--bs-text);
-                cursor: pointer;
-                min-width: 22px;
-                min-height: 20px;
-                font-size: 16px;
-                line-height: 1;
-            }
             #${PANEL_ID} .bs-status {
-                flex: 0 0 auto;
                 display: flex;
                 align-items: center;
-                margin-bottom: var(--bs-panel-gap);
-                padding: 0 8px;
-                min-height: 32px;
-                font-size: 11px;
+                padding: 3px 6px;
+                min-height: 28px;
+                font-size: 14px;
                 line-height: 1.35;
-                color: #888;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-4);
+                color: var(--bs-muted);
                 overflow: hidden;
             }
             #${PANEL_ID} .bs-status-line {
+                padding: 0 2px;
                 flex: 1 1 auto;
                 min-width: 0;
                 white-space: nowrap;
@@ -13891,19 +13708,16 @@
                 text-overflow: ellipsis;
             }
             #${PANEL_ID} .bs-status b {
-                font-weight: 700;
+                font-weight: normal;
                 color: var(--bs-text);
             }
             #${PANEL_ID} .bs-status-sep {
-                color: #555;
+                color: var(--bs-muted);
                 padding: 0 2px;
             }
             #${PANEL_ID} .bs-speed-row {
-                margin-bottom: var(--bs-panel-gap);
-                padding: 6px 8px;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-4);
-                font-size: 11px;
+                padding: 4px 6px;
+                font-size: 14px;
                 color: var(--bs-text);
             }
             #${PANEL_ID} .bs-speed-toggle-row {
@@ -13921,17 +13735,17 @@
             }
             #${PANEL_ID} .bs-speed-toggle-text > span:first-child {
                 color: var(--bs-gold);
-                font-weight: 700;
+                font-weight: normal;
             }
             #${PANEL_ID} .bs-speed-value {
                 color: var(--bs-text);
                 font-weight: 400;
-                font-size: 10px;
+                font-size: 14px;
                 white-space: nowrap;
             }
             #${PANEL_ID} .bs-speed-sandbox-only {
-                font-size: 9px;
-                font-weight: 600;
+                font-size: 14px;
+                font-weight: normal;
                 color: #d4a24a;
                 white-space: nowrap;
             }
@@ -13960,9 +13774,6 @@
                 position: absolute;
                 cursor: pointer;
                 inset: 0;
-                background: #444;
-                border: 2px solid transparent;
-                border-image: var(--bs-frame-1);
                 transition: background 0.15s;
             }
             #${PANEL_ID} .bs-switch-slider::before {
@@ -13989,11 +13800,8 @@
                 pointer-events: none;
             }
             #${PANEL_ID} .bs-board-viz-row {
-                margin-bottom: var(--bs-panel-gap);
-                padding: 6px 8px;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-4);
-                font-size: 11px;
+                padding: 4px 6px;
+                font-size: 14px;
                 color: var(--bs-text);
             }
             #${PANEL_ID} .bs-board-viz-row .bs-speed-toggle-row {
@@ -14024,7 +13832,7 @@
                 pointer-events: none !important;
                 box-sizing: border-box !important;
                 color: #111 !important;
-                font-weight: 800 !important;
+                font-weight: normal;
                 font-family: Arial, Helvetica, sans-serif !important;
                 line-height: 1 !important;
                 border: calc(1px * var(--zoomFactor, 1)) solid rgba(0, 0, 0, 0.75) !important;
@@ -14039,50 +13847,38 @@
                 border-radius: 1px !important;
                 z-index: 0 !important;
             }
-            #${PANEL_ID} .bs-tab-bar {
-                display: flex;
-                margin-bottom: var(--bs-panel-gap);
-                flex: 0 0 auto;
-                gap: 2px;
+            /* Long logs: the browser skips layout and paint of lines scrolled out of view. */
+            #${PANEL_ID} .bs-log-line {
+                content-visibility: auto;
+                contain-intrinsic-size: auto 18px;
             }
-            #${PANEL_ID} .bs-tab-btn {
-                flex: 1;
-                padding: 5px 0;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-1);
-                background-image: var(--bs-bg);
-                background-color: var(--bs-panel-bg);
-                color: #888;
-                font-size: 12px;
-                font-weight: bold;
-                font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-                cursor: pointer;
+            /* Resize look: shared .ba-panel-shell.resizing rules (content/client.js) plus the sticky strip. */
+            #${PANEL_ID}.resizing .bs-log-sticky-header {
+                box-shadow: none;
             }
-            #${PANEL_ID} .bs-tab-btn.active {
-                color: var(--bs-gold);
-            }
-            #${PANEL_ID} .bs-body {
+            #${PANEL_ID} .bs-scroll-root {
                 flex: 1 1 auto;
                 min-height: 0;
-                overflow-y: auto;
-                margin-bottom: var(--bs-panel-inset);
+                min-width: 0;
+                margin: 2px;
+            }
+            #${PANEL_ID} .bs-body {
+                min-width: 0;
                 padding: 6px 6px 12px;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-4);
                 position: relative;
             }
             #${PANEL_ID} #${LOG_BODY_ID} {
                 padding-top: 0;
             }
+            #${PANEL_ID} .bs-log-pane {
+                display: flex;
+                flex-direction: column;
+            }
             #${PANEL_ID} .bs-log-sticky-header {
-                position: sticky;
-                top: 0;
-                z-index: 2;
-                margin: 0 -6px 0;
+                flex: 0 0 auto;
                 padding: 6px 6px 0;
-                background-color: var(--bs-panel-bg);
-                background-image: var(--bs-bg);
                 box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+                z-index: 2;
             }
             #${PANEL_ID} .bs-log-toolbar {
                 display: flex;
@@ -14097,9 +13893,8 @@
                 flex: 1 1 0;
             }
             #${PANEL_ID} .bs-log-title {
-                font-size: 12px;
-                font-weight: 800;
-                letter-spacing: 0.06em;
+                font-size: 14px;
+                font-weight: normal;
                 text-transform: uppercase;
                 color: var(--bs-gold);
                 line-height: 1.2;
@@ -14107,9 +13902,9 @@
             }
             #${PANEL_ID} .bs-log-subtitle {
                 margin-top: 3px;
-                font-size: 10px;
+                font-size: 14px;
                 line-height: 1.35;
-                color: #888;
+                color: var(--bs-muted);
             }
             #${PANEL_ID} .bs-log-toolbar-actions {
                 display: flex;
@@ -14122,14 +13917,10 @@
             #${PANEL_ID} .bs-log-clear,
             #${PANEL_ID} .bs-log-copy,
             #${PANEL_ID} .bs-log-toolbar-actions .bs-log-filter {
-                border: 3px solid transparent;
-                border-image: var(--bs-frame-1);
-                background: transparent;
                 color: var(--bs-text);
-                font-size: 10px;
-                padding: 2px 8px;
-                cursor: pointer;
-                line-height: 1.2;
+                height: 19px;
+                margin: 0;
+                padding: 0 6px;
                 white-space: nowrap;
             }
             /* The All Filters button reuses .bs-log-filter, whose width: 100% is meant for the filter grid. */
@@ -14139,7 +13930,7 @@
             #${PANEL_ID} .bs-log-clear:disabled,
             #${PANEL_ID} .bs-log-copy:disabled,
             #${PANEL_ID} .bs-log-action-disabled {
-                color: #666;
+                color: var(--bs-muted);
                 cursor: default;
                 opacity: 0.55;
             }
@@ -14152,56 +13943,19 @@
             }
             #${PANEL_ID} .bs-log-filters-row {
                 display: grid;
-                grid-template-columns: repeat(5, minmax(0, 1fr));
+                grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
                 gap: 4px;
             }
             #${PANEL_ID} .bs-log-search {
-                display: flex;
-                align-items: center;
-                gap: 4px;
                 margin-bottom: 6px;
-                width: 100%;
-                box-sizing: border-box;
-                padding: 4px 6px;
-                background: rgba(0, 0, 0, 0.3);
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                border-radius: 3px;
-            }
-            #${PANEL_ID} .bs-log-search-input {
-                flex: 1 1 0%;
-                min-width: 0;
-                width: 100%;
-                box-sizing: border-box;
-                background: rgba(255, 255, 255, 0.1);
-                color: var(--bs-text);
-                border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 2px;
-                padding: 3px 6px;
-                font-size: 10px;
-                font-family: inherit;
-                outline: none;
-            }
-            #${PANEL_ID} .bs-log-search-input.focused,
-            #${PANEL_ID} .bs-log-search-input:focus {
-                color: #fff;
-                border-color: rgba(255, 255, 255, 0.4);
-            }
-            #${PANEL_ID} .bs-log-search-input::placeholder {
-                color: #666;
             }
             #${PANEL_ID} .bs-log-filter {
-                border: 3px solid transparent;
-                border-image: var(--bs-frame-1);
-                background: transparent;
-                color: #666;
-                font-size: 9px;
-                padding: 3px 4px;
-                cursor: pointer;
-                line-height: 1.2;
+                color: var(--bs-muted);
+                height: 19px;
+                margin: 0;
+                padding: 0 4px;
                 width: 100%;
                 min-width: 0;
-                text-align: center;
-                white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
@@ -14212,10 +13966,10 @@
             #${PANEL_ID} .bs-log-filter.filter-enemy.active { color: var(--bs-enemy); }
             #${PANEL_ID} .bs-log-filter.filter-neutral.active { color: var(--bs-gold); }
             #${PANEL_ID} .bs-log-toolbar-actions .bs-log-filter.filter-all {
-                font-weight: bold;
+                font-weight: normal;
             }
-            #${PANEL_ID} .bs-log-advanced { color: #888; }
-            #${PANEL_ID} .bs-log-advanced.active { color: var(--bs-gold); font-weight: bold; }
+            #${PANEL_ID} .bs-log-advanced { color: var(--bs-muted); }
+            #${PANEL_ID} .bs-log-advanced.active { color: var(--bs-gold); font-weight: normal; }
             #${PANEL_ID} .bs-log-adv {
                 display: flex;
                 flex-wrap: wrap;
@@ -14224,7 +13978,7 @@
                 margin: 2px 0 3px 14px;
                 padding-left: 6px;
                 border-left: 2px solid rgba(229, 192, 123, 0.35);
-                font-size: 9px;
+                font-size: 10px;
                 line-height: 1.3;
             }
             #${PANEL_ID} .bs-adv-chip {
@@ -14238,12 +13992,11 @@
                 white-space: nowrap;
             }
             #${PANEL_ID} .bs-adv-label {
-                color: #777;
+                color: var(--bs-muted);
                 text-transform: uppercase;
-                letter-spacing: 0.04em;
-                font-size: 8px;
+                font-size: 10px;
             }
-            #${PANEL_ID} .bs-adv-value { color: #D7DAE0; font-weight: 600; }
+            #${PANEL_ID} .bs-adv-value { color: #D7DAE0; font-weight: normal; }
             #${PANEL_ID} .bs-adv-sub { color: #98C379; }
             #${PANEL_ID} .bs-adv-chip.raw .bs-adv-value { color: #E5C07B; }
             #${PANEL_ID} .bs-adv-chip.arm { border-color: rgba(229, 192, 123, 0.35); }
@@ -14251,14 +14004,14 @@
             #${PANEL_ID} .bs-adv-chip.mr { border-color: rgba(97, 175, 239, 0.4); }
             #${PANEL_ID} .bs-adv-chip.mr .bs-adv-label { color: #61AFEF; }
             #${PANEL_ID} .bs-adv-chip.implied .bs-adv-value { color: #ABB2BF; font-style: italic; }
-            #${PANEL_ID} .bs-adv-chip.implied .bs-adv-sub { color: #777; }
-            #${PANEL_ID} .bs-adv-chip.calc { background: transparent; border-style: dashed; color: #888; }
+            #${PANEL_ID} .bs-adv-chip.implied .bs-adv-sub { color: var(--bs-muted); }
+            #${PANEL_ID} .bs-adv-chip.calc { background: transparent; border-style: dashed; color: var(--bs-muted); }
             #${PANEL_ID} .bs-adv-chip.calc .bs-adv-value { color: #ABB2BF; font-weight: 400; }
             #${PANEL_ID} .bs-adv-chip.true .bs-adv-value { color: #C678DD; }
             #${PANEL_ID} .bs-adv-chip.overkill .bs-adv-value { color: #E06C75; }
             #${PANEL_ID} .bs-adv-chip.warn { border-color: rgba(224, 108, 117, 0.5); }
             #${PANEL_ID} .bs-adv-chip.warn .bs-adv-value { color: #E06C75; font-weight: 400; }
-            #${PANEL_ID} .bs-adv-chip.muted .bs-adv-value { color: #777; font-weight: 400; }
+            #${PANEL_ID} .bs-adv-chip.muted .bs-adv-value { color: var(--bs-muted); font-weight: 400; }
             #${PANEL_ID} .bs-log-pathing { color: #9db4d8; }
             #${PANEL_ID} .bs-log-stat { color: #d4b896; }
             #${PANEL_ID} .bs-log-stat-delta.positive { color: #9fd49f; }
@@ -14268,7 +14021,7 @@
             #${PANEL_ID} .bs-log-folded-stats { color: #d4b896; font-weight: 400; }
             #${PANEL_ID} .bs-log-source {
                 color: #b8a0d0;
-                font-size: 9px;
+                font-size: inherit;
                 text-transform: lowercase;
             }
             #${PANEL_ID} .bs-log-line {
@@ -14278,7 +14031,7 @@
                 padding: 2px 0;
                 border-bottom: 1px solid rgba(255,255,255,0.05);
             }
-            #${PANEL_ID} .bs-log-tick { color: #777; }
+            #${PANEL_ID} .bs-log-tick { color: var(--bs-muted); }
             #${PANEL_ID} .bs-log-name.ally { color: var(--bs-ally); }
             #${PANEL_ID} .bs-log-name.enemy { color: var(--bs-enemy); }
             #${PANEL_ID} .bs-log-dmg { color: #E5C07B; }
@@ -14294,16 +14047,15 @@
                 border: 1px solid rgba(255, 255, 255, 0.06);
             }
             #${PANEL_ID} .bs-log-summary-title {
-                font-size: 11px;
-                font-weight: 800;
-                letter-spacing: 0.05em;
+                font-size: 14px;
+                font-weight: normal;
                 text-transform: uppercase;
                 color: var(--bs-gold);
                 margin-bottom: 4px;
             }
             #${PANEL_ID} .bs-log-summary-duration {
-                font-size: 10px;
-                color: #888;
+                font-size: 14px;
+                color: var(--bs-muted);
                 margin-bottom: 8px;
             }
             #${PANEL_ID} .bs-log-summary-columns {
@@ -14316,8 +14068,8 @@
                 min-width: 0;
             }
             #${PANEL_ID} .bs-log-summary-team-head {
-                font-size: 10px;
-                font-weight: 700;
+                font-size: 14px;
+                font-weight: normal;
                 color: #ccc;
                 margin-bottom: 4px;
                 padding-bottom: 2px;
@@ -14334,8 +14086,8 @@
                 border-bottom: none;
             }
             #${PANEL_ID} .bs-log-summary-creature-head {
-                font-size: 10px;
-                font-weight: 700;
+                font-size: 14px;
+                font-weight: normal;
                 margin-bottom: 2px;
             }
             #${PANEL_ID} .bs-log-summary-creature-head.ally { color: var(--bs-ally); }
@@ -14343,8 +14095,8 @@
             #${PANEL_ID} .bs-log-summary-tag,
             #${PANEL_ID} .bs-log-summary-died,
             #${PANEL_ID} .bs-log-summary-share {
-                font-weight: 600;
-                color: #888;
+                font-weight: normal;
+                color: var(--bs-muted);
             }
             #${PANEL_ID} .bs-log-summary-died { color: #E06C75; }
             #${PANEL_ID} .bs-log-summary-share { color: #d4b896; }
@@ -14352,19 +14104,30 @@
                 padding-left: 8px;
             }
             #${PANEL_ID} .bs-log-summary-stat {
-                font-size: 10px;
+                font-size: 14px;
                 line-height: 1.4;
                 color: #bbb;
             }
-            #${PANEL_ID} .bs-log-summary-rate { color: #888; }
+            #${PANEL_ID} .bs-log-summary-rate { color: var(--bs-muted); }
             #${PANEL_ID} .bs-log-summary-extras {
-                font-size: 10px;
-                color: #999;
+                font-size: 14px;
+                color: var(--bs-muted);
                 margin-top: 1px;
             }
             #${PANEL_ID} .bs-log-summary-overkill {
                 color: #ABB2BF;
-                font-size: 9px;
+                font-size: 14px;
+            }
+            /* Narrow panels (phones): the ally and enemy columns stack instead of squeezing side by side. */
+            #${PANEL_ID} .bs-body {
+                container-type: inline-size;
+            }
+            @container (max-width: 440px) {
+                #${PANEL_ID} .bs-units-columns,
+                #${PANEL_ID} .bs-log-summary-columns {
+                    flex-direction: column;
+                    align-items: stretch;
+                }
             }
             #${PANEL_ID} .bs-units-columns {
                 display: flex;
@@ -14380,30 +14143,24 @@
                 z-index: 1;
             }
             #${PANEL_ID} .bs-section-title {
-                font-size: 12px;
-                font-weight: 800;
-                letter-spacing: 0.06em;
+                font-size: 14px;
+                font-weight: normal;
                 text-transform: uppercase;
                 padding: 6px 8px;
                 margin: 0 0 4px;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-4);
             }
             #${PANEL_ID} .bs-section-title.ally { color: var(--bs-ally); }
             #${PANEL_ID} .bs-section-title.enemy { color: var(--bs-enemy); }
             #${PANEL_ID} .bs-card {
-                margin-bottom: 6px;
-                padding: 8px 10px;
-                font-size: 11px;
-                line-height: 1.45;
-                border: 4px solid transparent;
-                border-image: var(--bs-frame-4);
-                background: rgba(40,44,52,0.55);
+                margin-bottom: 4px;
+                padding: 5px 8px;
+                font-size: 14px;
+                line-height: 1.2;
                 cursor: pointer;
             }
             #${PANEL_ID} .bs-card.dead { opacity: 0.55; }
             #${PANEL_ID} .bs-card.collapsed {
-                padding: 4px 8px;
+                padding: 3px 8px;
             }
             #${PANEL_ID} .bs-card.collapsed .bs-card-body {
                 display: none;
@@ -14418,8 +14175,8 @@
             }
             #${PANEL_ID} .bs-toggle {
                 cursor: pointer;
-                color: #aaa;
-                font-size: 9px;
+                color: var(--bs-muted);
+                font-size: 14px;
                 padding: 0 2px;
                 user-select: none;
                 flex: 0 0 auto;
@@ -14464,23 +14221,25 @@
                 min-width: 0;
             }
             #${PANEL_ID} .bs-card-name {
+                padding: 0 2px;
                 flex: 1 1 auto;
                 min-width: 0;
-                font-weight: 700;
+                font-weight: normal;
                 color: #fff;
-                font-size: 12px;
+                font-size: 14px;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
             #${PANEL_ID} .bs-card.collapsed .bs-card-name {
-                font-size: 11px;
+                font-size: 14px;
             }
             #${PANEL_ID} .bs-card-name.ally { color: var(--bs-ally); }
             #${PANEL_ID} .bs-card-name.enemy { color: var(--bs-enemy); }
             #${PANEL_ID} .bs-card-compact {
-                color: #888;
-                font-size: 10px;
+                padding: 0 2px;
+                color: var(--bs-muted);
+                font-size: 14px;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -14501,7 +14260,7 @@
                 gap: 2px;
                 padding: 1px 4px;
                 border-radius: 2px;
-                font-size: 9px;
+                font-size: 14px;
                 line-height: 1.2;
                 border: 1px solid rgba(255,255,255,0.12);
                 background: rgba(0,0,0,0.25);
@@ -14525,28 +14284,27 @@
             #${PANEL_ID} .bs-log-status.debuff.applied { color: #f0a0a0; }
             #${PANEL_ID} .bs-log-marker {
                 color: #d4af37;
-                font-weight: 600;
+                font-weight: normal;
             }
             #${PANEL_ID} .bs-card-body {
-                margin-top: 6px;
-                padding-top: 4px;
-                border-top: 1px dashed rgba(255,255,255,0.08);
+                margin-top: 3px;
+                padding-top: 0;
             }
             #${PANEL_ID} .bs-card-meta {
-                color: #888;
-                font-size: 10px;
-                margin-bottom: 4px;
+                color: var(--bs-muted);
+                font-size: 14px;
+                margin-bottom: 2px;
             }
-            #${PANEL_ID} .bs-row { margin: 2px 0; }
-            #${PANEL_ID} .bs-label { color: #777; }
+            #${PANEL_ID} .bs-row { margin: 1px 0; }
+            #${PANEL_ID} .bs-label { color: var(--bs-muted); }
             #${PANEL_ID} .bs-stat-grid {
-                display: grid;
-                grid-template-columns: max-content max-content;
-                column-gap: 16px;
-                row-gap: 2px;
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 14px;
+                row-gap: 0;
                 width: fit-content;
                 max-width: 100%;
-                margin: 2px 0;
+                margin: 1px 0;
             }
             #${PANEL_ID} .bs-stat-row {
                 display: contents;
@@ -14556,7 +14314,7 @@
                 align-items: center;
                 justify-content: flex-start;
                 gap: 4px;
-                min-height: 14px;
+                min-height: 12px;
             }
             #${PANEL_ID} .bs-stat-icon {
                 width: 11px;
@@ -14565,22 +14323,21 @@
             }
             #${PANEL_ID} .bs-stat-icon-text {
                 flex-shrink: 0;
-                font-size: 8px;
-                font-weight: 700;
-                letter-spacing: 0.02em;
+                font-size: 14px;
+                font-weight: normal;
                 text-transform: uppercase;
-                color: #777;
+                color: var(--bs-muted);
             }
             #${PANEL_ID} .bs-stat-base {
-                color: #777;
-                font-size: 9px;
+                color: var(--bs-muted);
+                font-size: 14px;
             }
             #${PANEL_ID} .bs-tag {
                 display: inline-block;
-                padding: 1px 5px;
-                margin: 0 4px 2px 0;
-                font-size: 9px;
-                font-weight: 700;
+                padding: 0 4px;
+                margin: 0 3px 1px 0;
+                font-size: 14px;
+                font-weight: normal;
                 text-transform: uppercase;
                 border: 2px solid #555;
                 color: var(--bs-gold);
@@ -14588,15 +14345,15 @@
             #${PANEL_ID} .bs-empty {
                 padding: 12px;
                 text-align: center;
-                color: #888;
-                font-size: 12px;
+                color: var(--bs-muted);
+                font-size: 14px;
             }
             #${PANEL_ID} details.bs-details summary {
                 cursor: pointer;
-                font-size: 10px;
+                font-size: 14px;
             }
             #${PANEL_ID} .bs-ability-details {
-                margin-top: 6px;
+                margin-top: 3px;
             }
             #${PANEL_ID} .bs-ability-summary {
                 display: flex;
@@ -14604,7 +14361,7 @@
                 gap: 6px;
                 width: 100%;
                 margin: 0;
-                padding: 5px 8px;
+                padding: 2px 6px;
                 list-style: none;
                 border: 2px solid #555;
                 background: rgba(0, 0, 0, 0.25);
@@ -14617,7 +14374,7 @@
                 content: '';
             }
             #${PANEL_ID} .bs-ability-summary:hover {
-                border-color: #777;
+                border-color: var(--bs-muted);
                 background: rgba(255, 255, 255, 0.05);
             }
             #${PANEL_ID} .bs-ability-details[open] .bs-ability-summary {
@@ -14627,8 +14384,8 @@
             #${PANEL_ID} .bs-ability-chevron {
                 flex: 0 0 auto;
                 width: 10px;
-                color: #aaa;
-                font-size: 9px;
+                color: var(--bs-muted);
+                font-size: 14px;
                 line-height: 1;
                 text-align: center;
                 transition: transform 0.12s ease, color 0.12s ease;
@@ -14642,7 +14399,7 @@
             }
             #${PANEL_ID} .bs-ability-summary .bs-label {
                 flex: 0 0 auto;
-                font-weight: 700;
+                font-weight: normal;
             }
             #${PANEL_ID} .bs-ability-icon {
                 width: 14px;
@@ -14652,7 +14409,8 @@
             }
             #${PANEL_ID} .bs-ability-name {
                 color: var(--bs-gold);
-                font-weight: 700;
+                font-weight: normal;
+                padding: 0 2px;
                 flex: 1 1 auto;
                 min-width: 0;
                 overflow: hidden;
@@ -14660,13 +14418,13 @@
                 white-space: nowrap;
             }
             #${PANEL_ID} .bs-ability-mount {
-                margin: 10px;
-                padding: 10px;
+                margin: 6px;
+                padding: 6px;
                 border-left: 2px solid rgba(97, 175, 239, 0.35);
             }
             #${PANEL_ID} .bs-ability-mount .tooltip-prose {
                 color: #ccc;
-                font-size: 10px;
+                font-size: 14px;
                 line-height: 1.35;
             }
             #${PANEL_ID} .bs-ability-mount .bs-scaled-value {
@@ -14682,8 +14440,8 @@
                 filter: brightness(0) invert(1);
             }
             #${PANEL_ID} .bs-raw-source-mount {
-                margin: 10px;
-                padding: 10px;
+                margin: 6px;
+                padding: 6px;
                 border-left: 2px solid rgba(224, 108, 117, 0.35);
             }
             #${PANEL_ID} .bs-raw-source-pre {
@@ -14692,16 +14450,13 @@
                 overflow: auto;
                 white-space: pre;
                 tab-size: 2;
-                color: #999;
-                font-size: 9px;
+                color: var(--bs-muted);
+                font-size: 12px;
                 line-height: 1.4;
                 font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
                 background: rgba(0, 0, 0, 0.2);
                 border-radius: 3px;
                 padding: 6px;
-            }
-            #${PANEL_ID}.resizing {
-                user-select: none;
             }
         `;
     }
@@ -14865,7 +14620,7 @@
                 bits.push(coloredStatSpan('CD on cooldown', false));
             }
         }
-        if (unit.alive === false) bits.push(`<span style="color:#888">${escapeHtml(t('mods.betterAnalytics.defeated'))}</span>`);
+        if (unit.alive === false) bits.push(`<span style="color:var(--bs-muted)">${escapeHtml(t('mods.betterAnalytics.defeated'))}</span>`);
         return bits.join(' · ');
     }
 
@@ -14920,7 +14675,7 @@
             const initialCd = !liveMechanics && unit.previewInitialCooldownTicks != null
                 ? ` · <span style="color:var(--bs-info)" title="${escapeHtml(t('mods.betterAnalytics.mechFirstCastTooltip'))}">${escapeHtml(t('mods.betterAnalytics.mechStarts').replace('{ticks}', formatTicks(unit.previewInitialCooldownTicks)))}</span>`
                 : '';
-            const meditatingLabel = unit.isMeditating ? ` <span style="color:#888">${escapeHtml(t('mods.betterAnalytics.mechMeditating'))}</span>` : '';
+            const meditatingLabel = unit.isMeditating ? ` <span style="color:var(--bs-muted)">${escapeHtml(t('mods.betterAnalytics.mechMeditating'))}</span>` : '';
             mechanicsHtml += `<div class="bs-row" data-bs-mech="ability-cd"><span class="bs-label">${escapeHtml(t('mods.betterAnalytics.mechAbilityCd'))}</span> ${formatTicks(cooldownTicks)}` +
                 (cdState ? ` · ${cdState}` : initialCd) +
                 `${meditatingLabel}</div>`;
@@ -14937,7 +14692,7 @@
             mechanicsHtml += `<div class="bs-row"><span class="bs-label">${escapeHtml(t('mods.betterAnalytics.mechActiveBuffs'))}</span> ${unit.buffedCount}</div>`;
         }
         if (unit.alive === false) {
-            mechanicsHtml += `<div class="bs-row" style="color:#888">${escapeHtml(t('mods.betterAnalytics.defeated'))}</div>`;
+            mechanicsHtml += `<div class="bs-row" style="color:var(--bs-muted)">${escapeHtml(t('mods.betterAnalytics.defeated'))}</div>`;
         }
         return mechanicsHtml;
     }
@@ -15147,7 +14902,7 @@
             renderRawSourceBlockHtml(unit) +
         `</div>`;
 
-        return `<div class="bs-card${deadClass}${collapseClass}" data-unit-key="${escapeHtml(displayKey)}">` +
+        return `<div class="bs-card frame-1 surface-regular${deadClass}${collapseClass}" data-unit-key="${escapeHtml(displayKey)}">` +
             header +
             body +
         `</div>`;
@@ -15155,7 +14910,7 @@
 
     function renderSection(title, cssClass, units) {
         const count = units.length;
-        let inner = `<div class="bs-section-title ${cssClass}">${escapeHtml(title)} (${count})</div>`;
+        let inner = `<div class="bs-section-title frame-1 surface-regular ${cssClass}">${escapeHtml(title)} (${count})</div>`;
         if (count === 0) {
             const emptyText = cssClass === 'ally'
                 ? t('mods.betterAnalytics.sectionEmptyAllies')
@@ -15503,7 +15258,8 @@
 
     function scrollBattleLogToEnd(body) {
         if (!body) return;
-        body.scrollTop = body.scrollHeight;
+        const viewport = body.parentElement;
+        viewport.scrollTop = viewport.scrollHeight;
         lastScrolledBattleLogRevision = battleLogRevision;
     }
 
@@ -15638,16 +15394,23 @@
         const tabUnits = document.getElementById('mod-better-sandbox-tab-units');
         const tabLog = document.getElementById('mod-better-sandbox-tab-log');
 
-        if (summaryBody) summaryBody.style.display = activeTab === 'summary' ? 'block' : 'none';
-        if (unitsBody) unitsBody.style.display = activeTab === 'units' ? 'block' : 'none';
-        if (logBody) logBody.style.display = activeTab === 'log' ? 'block' : 'none';
-        if (tabSummary) tabSummary.classList.toggle('active', activeTab === 'summary');
-        if (tabUnits) tabUnits.classList.toggle('active', activeTab === 'units');
-        if (tabLog) tabLog.classList.toggle('active', activeTab === 'log');
+        if (summaryBody) getBodyRoot(summaryBody).style.display = activeTab === 'summary' ? 'flex' : 'none';
+        if (unitsBody) getBodyRoot(unitsBody).style.display = activeTab === 'units' ? 'flex' : 'none';
+        if (logBody) getBodyRoot(logBody).style.display = activeTab === 'log' ? 'flex' : 'none';
+        for (const [btn, name] of [[tabSummary, 'summary'], [tabUnits, 'units'], [tabLog, 'log']]) {
+            if (!btn) continue;
+            window.BAPanelStyle.setTabActive(btn, activeTab === name);
+        }
 
         if (activeTab !== 'summary') clearSummaryUpdateTimer();
         if (activeTab === 'units') lastUnitsLiveUpdateMs = 0;
-        renderActiveTab(false, true);
+        // The tab swap paints first; the heavy list build runs on the next frame.
+        const shownTab = activeTab;
+        cancelAnimationFrame(switchTabFrame);
+        switchTabFrame = requestAnimationFrame(() => {
+            switchTabFrame = 0;
+            if (activeTab === shownTab) renderActiveTab(false, true);
+        });
     }
 
     function renderLiveFight() {
@@ -15830,8 +15593,10 @@
         const s = loadPanelSettings();
         coloringBordersEnabled = s.coloringBordersEnabled !== false;
         breadcrumbTrailsEnabled = s.breadcrumbTrailsEnabled !== false;
+        const PS = window.BAPanelStyle.classes;
         const panel = document.createElement('div');
         panel.id = PANEL_ID;
+        panel.className = PS.shell;
         panel.style.cssText =
             `left:${s.left}px;top:${s.top}px;` +
             `width:${clamp(s.width, PANEL_LAYOUT.minWidth, PANEL_LAYOUT.maxWidth)}px;` +
@@ -15840,21 +15605,21 @@
             `min-height:${PANEL_LAYOUT.minHeight}px;max-height:${PANEL_LAYOUT.maxHeight}px;`;
 
         const frame = document.createElement('div');
-        frame.className = 'bs-panel-frame';
+        frame.className = `bs-panel-frame ${PS.frame}`;
         panel.appendChild(frame);
         panel._frame = frame;
 
         const header = document.createElement('div');
-        header.className = 'bs-header';
+        header.className = `bs-header ${PS.inset}`;
         const titleEl = document.createElement('div');
         titleEl.id = TITLE_ID;
-        titleEl.className = 'bs-title';
+        titleEl.className = 'bs-title pixel-font-16 text-whiteBrightest';
         titleEl.textContent = getModDisplayName();
         const headerActions = document.createElement('div');
         headerActions.className = 'bs-header-actions';
 
         const exportBtn = document.createElement('button');
-        exportBtn.className = 'bs-icon-btn';
+        exportBtn.className = `ba-panel-close bs-icon-btn ${PS.button}`;
         exportBtn.textContent = '⤓';
         exportBtn.title = t('mods.betterAnalytics.exportTitle');
         exportBtn.addEventListener('click', (e) => {
@@ -15862,11 +15627,11 @@
             downloadPanelExport();
         });
 
-        const closeBtn = document.createElement('button');
-        closeBtn.className = 'bs-icon-btn';
-        closeBtn.textContent = '×';
-        closeBtn.title = t('mods.betterAnalytics.close');
-        closeBtn.addEventListener('click', closePanel);
+        const closeBtn = window.BAPanelStyle.closeButton({
+            title: t('mods.betterAnalytics.close'),
+            className: 'bs-icon-btn',
+            onClick: closePanel
+        });
 
         headerActions.appendChild(exportBtn);
         headerActions.appendChild(closeBtn);
@@ -15875,11 +15640,11 @@
 
         const statusEl = document.createElement('div');
         statusEl.id = STATUS_ID;
-        statusEl.className = 'bs-status';
+        statusEl.className = `bs-status ${PS.inset}`;
 
         const speedRow = document.createElement('div');
         speedRow.id = 'mod-better-sandbox-speed-row';
-        speedRow.className = 'bs-speed-row';
+        speedRow.className = `bs-speed-row ${PS.inset}`;
 
         const slowMotionRow = document.createElement('div');
         slowMotionRow.className = 'bs-speed-toggle-row';
@@ -15910,7 +15675,7 @@
         });
         slowMotionInput.addEventListener('mousedown', (e) => e.stopPropagation());
         const slowMotionSlider = document.createElement('span');
-        slowMotionSlider.className = 'bs-switch-slider';
+        slowMotionSlider.className = 'bs-switch-slider frame-pressed-1 surface-dark';
         slowMotionSwitch.appendChild(slowMotionInput);
         slowMotionSwitch.appendChild(slowMotionSlider);
         slowMotionRow.appendChild(slowMotionTitleWrap);
@@ -15938,33 +15703,11 @@
 
         const boardVizRow = createBoardVizRow();
 
-        const tabBar = document.createElement('div');
-        tabBar.className = 'bs-tab-bar';
-
-        const tabSummaryBtn = document.createElement('button');
-        tabSummaryBtn.type = 'button';
-        tabSummaryBtn.id = 'mod-better-sandbox-tab-summary';
-        tabSummaryBtn.className = 'bs-tab-btn';
-        tabSummaryBtn.textContent = t('mods.betterAnalytics.tabSummary');
-        tabSummaryBtn.addEventListener('click', () => switchTab('summary'));
-
-        const tabUnitsBtn = document.createElement('button');
-        tabUnitsBtn.type = 'button';
-        tabUnitsBtn.id = 'mod-better-sandbox-tab-units';
-        tabUnitsBtn.className = 'bs-tab-btn';
-        tabUnitsBtn.textContent = t('mods.betterAnalytics.tabUnits');
-        tabUnitsBtn.addEventListener('click', () => switchTab('units'));
-
-        const tabLogBtn = document.createElement('button');
-        tabLogBtn.type = 'button';
-        tabLogBtn.id = 'mod-better-sandbox-tab-log';
-        tabLogBtn.className = 'bs-tab-btn';
-        tabLogBtn.textContent = t('mods.betterAnalytics.tabBattleLog');
-        tabLogBtn.addEventListener('click', () => switchTab('log'));
-
-        tabBar.appendChild(tabUnitsBtn);
-        tabBar.appendChild(tabLogBtn);
-        tabBar.appendChild(tabSummaryBtn);
+        const { bar: tabBar } = window.BAPanelStyle.tabBar([
+            { id: 'units', label: t('mods.betterAnalytics.tabUnits'), buttonId: 'mod-better-sandbox-tab-units', className: 'bs-tab-btn' },
+            { id: 'log', label: t('mods.betterAnalytics.tabBattleLog'), buttonId: 'mod-better-sandbox-tab-log', className: 'bs-tab-btn' },
+            { id: 'summary', label: t('mods.betterAnalytics.tabSummary'), buttonId: 'mod-better-sandbox-tab-summary', className: 'bs-tab-btn' }
+        ], { className: 'bs-tab-bar', onSelect: switchTab });
 
         const unitsBody = document.createElement('div');
         unitsBody.id = UNITS_BODY_ID;
@@ -15973,19 +15716,17 @@
         const logBody = document.createElement('div');
         logBody.id = LOG_BODY_ID;
         logBody.className = 'bs-body';
-        logBody.style.display = 'none';
 
         const summaryBody = document.createElement('div');
         summaryBody.id = SUMMARY_BODY_ID;
         summaryBody.className = 'bs-body';
-        summaryBody.style.display = 'none';
         const summaryContent = document.createElement('div');
         summaryContent.id = SUMMARY_CONTENT_ID;
         summaryContent.className = 'bs-summary-content';
         summaryBody.appendChild(summaryContent);
 
         const logStickyHeader = document.createElement('div');
-        logStickyHeader.className = 'bs-log-sticky-header';
+        logStickyHeader.className = 'bs-log-sticky-header surface-dark';
 
         const logToolbar = document.createElement('div');
         logToolbar.className = 'bs-log-toolbar';
@@ -16005,7 +15746,7 @@
         const allFilterBtn = document.createElement('button');
         allFilterBtn.type = 'button';
         allFilterBtn.id = `mod-better-sandbox-log-filter-${LOG_FILTER_ALL_KEY}`;
-        allFilterBtn.className = 'bs-log-filter filter-all filter-neutral';
+        allFilterBtn.className = `bs-log-filter filter-all filter-neutral ${PS.button}`;
         allFilterBtn.textContent = t('mods.betterAnalytics.allFilters');
         allFilterBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -16015,7 +15756,7 @@
         const advancedBtn = document.createElement('button');
         advancedBtn.type = 'button';
         advancedBtn.id = LOG_ADVANCED_BTN_ID;
-        advancedBtn.className = 'bs-log-clear bs-log-advanced';
+        advancedBtn.className = `bs-log-clear bs-log-advanced ${PS.button}`;
         advancedBtn.textContent = t('mods.betterAnalytics.advancedMetrics');
         advancedBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -16025,7 +15766,7 @@
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.id = LOG_COPY_BTN_ID;
-        copyBtn.className = 'bs-log-clear bs-log-copy';
+        copyBtn.className = `bs-log-clear bs-log-copy ${PS.button}`;
         copyBtn.textContent = t('mods.betterAnalytics.copyLog');
         copyBtn.title = t('mods.betterAnalytics.copyLogTitle');
         copyBtn.addEventListener('click', (e) => {
@@ -16037,7 +15778,7 @@
         const clearBtn = document.createElement('button');
         clearBtn.type = 'button';
         clearBtn.id = LOG_CLEAR_BTN_ID;
-        clearBtn.className = 'bs-log-clear';
+        clearBtn.className = `bs-log-clear ${PS.button}`;
         clearBtn.textContent = t('mods.betterAnalytics.clearLog');
         clearBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -16060,7 +15801,7 @@
                 const filterBtn = document.createElement('button');
                 filterBtn.type = 'button';
                 filterBtn.id = `mod-better-sandbox-log-filter-${key}`;
-                filterBtn.className = `bs-log-filter ${group.teamClass}`;
+                filterBtn.className = `bs-log-filter ${group.teamClass} ${PS.button}`;
                 filterBtn.textContent = label;
                 filterBtn.title = label;
                 filterBtn.addEventListener('click', (e) => {
@@ -16073,7 +15814,6 @@
         }
         logStickyHeader.appendChild(logFiltersWrap);
         logStickyHeader.appendChild(createBattleLogSearchBar());
-        logBody.appendChild(logStickyHeader);
 
         const logList = document.createElement('div');
         logList.id = LOG_LIST_ID;
@@ -16084,9 +15824,16 @@
         frame.appendChild(speedRow);
         frame.appendChild(boardVizRow);
         frame.appendChild(tabBar);
-        frame.appendChild(unitsBody);
-        frame.appendChild(logBody);
-        frame.appendChild(summaryBody);
+        frame.appendChild(createBodyScroll(unitsBody));
+        // Toolbar, filters and search stay fixed above the log; only the list scrolls (scrollbar beside the lines).
+        const logScroll = window.BAPanelStyle.scrollArea(logBody);
+        logScroll.style.flex = '1 1 auto';
+        logScroll.style.minHeight = '0';
+        const logPane = document.createElement('div');
+        logPane.className = `bs-scroll-root bs-log-pane ${PS.inset}`;
+        logPane.append(logStickyHeader, logScroll);
+        frame.appendChild(logPane);
+        frame.appendChild(createBodyScroll(summaryBody));
 
         gameSpeedPercent = normalizeSpeedPercent(s.gameSpeedPercent);
         slowMotionEnabled = s.slowMotionEnabled === true;
@@ -16117,14 +15864,12 @@
         if (!panel) {
             panel = createPanel();
             document.body.appendChild(panel);
-        } else {
-            ensureBattleLogSearchBar();
-            ensurePanelTabs();
-            ensureSpeedRowUi();
         }
         panel.style.display = 'flex';
         panelControls?.clamp();
         savePanelSettings({ isOpen: true });
+        updateAdvancedMetricsUi(); // createPanel runs before the panel is in the document, so the button is only found now
+        updateLogFilterUi();
         prefetchGameChunk661ForCdr();
         ensureUnitsBodyListener();
         updateSpeedSliderUi();
@@ -16181,6 +15926,8 @@
 
     function cleanupSandboxPanel() {
         sandboxPanelInitToken++;
+        cancelAnimationFrame(switchTabFrame);
+        switchTabFrame = 0;
         if (typeof api !== 'undefined' && api?.ui?.removeButton) {
             api.ui.removeButton(BUTTON_ID);
         }
