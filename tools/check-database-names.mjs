@@ -116,7 +116,6 @@ export function checkNames(game, files = { creature: readDb('creature-database.j
     add('creature-database.js', `${alias}.baseSpecies`, 'creature', species);
   }
 
-  listed('equipment-database.js', files.equipment, 'const EVENT_EQUIPMENT =', 'EVENT_EQUIPMENT', 'equipment');
   const boosted = nonEmpty('HARDCODED_BOOSTED_MAP', pairsIn(literalAfter(files.equipment, 'const HARDCODED_BOOSTED_MAP =')));
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP', 'equipment', boosted.map(([item]) => item));
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP maps', 'map', boosted.flatMap(([, maps]) => maps.split(/,\s*/).filter(Boolean)));

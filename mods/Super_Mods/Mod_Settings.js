@@ -22337,7 +22337,6 @@ function collectHardcodedNameLists() {
   for (const list of ['SHINY_ALIAS_CREATURES', 'BOSS_ALIAS_CREATURES']) {
     add('creature-database.js', `${list}.baseSpecies`, 'creature', creatureDb?.[list]?.map((entry) => entry.baseSpecies));
   }
-  add('equipment-database.js', 'EVENT_EQUIPMENT', 'equipment', equipmentDb?.EVENT_EQUIPMENT);
   const boosted = Object.entries(equipmentDb?.HARDCODED_BOOSTED_MAP || {});
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP', 'equipment', boosted.map(([item]) => item));
   add('equipment-database.js', 'HARDCODED_BOOSTED_MAP maps', 'map', boosted.flatMap(([, maps]) => String(maps).split(/,\s*/).filter(Boolean)));

@@ -430,7 +430,7 @@ Data:
 - `HARDCODED_BOOSTED_MAP` — equipment name → comma-separated map display names where it can be
   boosted. Used by `Better_Boosted_Maps`.
 - `EQUIPMENT_BY_SLOT`: equipment names grouped by slot, from the game's `group`. Read by `Guilds`.
-- `EVENT_EQUIPMENT`
+- `EVENT_EQUIPMENT`: names of equipment whose metadata `codexAvailability` is `exclusive`, filled in place from the game when the database is built.
 - `EQUIPMENT_TIER_COLOR_BY_NUMBER`, `DEFAULT_EQUIPMENT_EFFECT_TIER`
 
 Functions: `getAllEquipment()` (raw uncached scan), `getEquipmentNameMap()` (cached lowercase name →

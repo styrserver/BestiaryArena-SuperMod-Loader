@@ -3970,6 +3970,40 @@ const MONSTER_SCAN_MAX_GAP = 50;
 let monsterScanCache = null;
 
 /**
+ * Names of the creatures no player can own, read from the game: the module that exports the name -> id table
+ * (`Rat: 1, Minotaur: 2, ...`) also exports the Set of non-playable ids the game itself filters with (Codex rows, profile
+ * counts). Both are matched by shape, not by minified name. Null when the module cannot be read (callers fall back to the
+ * hand list). Only a hit is cached.
+ */
+let gameNonPlayableNamesCache = null;
+function readGameNonPlayableNames() {
+  if (gameNonPlayableNamesCache) return gameNonPlayableNamesCache;
+  try {
+    const registry = window.webpackChunk_N_E;
+    if (!Array.isArray(registry) || typeof registry.push !== 'function') return null;
+    let webpackRequire = null;
+    registry.push([['creature-db-nonplayable-probe-' + Date.now()], {}, (req) => { webpackRequire = req; }]);
+    const factories = webpackRequire?.m;
+    if (!factories) return null;
+    for (const id of Object.keys(factories)) {
+      if (typeof factories[id] !== 'function' || !String(factories[id]).includes('Rat:1,Minotaur:2')) continue;
+      const exp = webpackRequire(id);
+      const values = Object.values(exp || {});
+      const table = values.find((v) => v && typeof v === 'object' && !(v instanceof Set) && v.Rat === 1 && v.Minotaur === 2);
+      if (!table) continue;
+      const ids = new Set(Object.values(table));
+      const nonPlayable = values.find((v) => v instanceof Set && v.size > 0 && [...v].every((x) => ids.has(x)));
+      if (!nonPlayable) continue;
+      gameNonPlayableNamesCache = Object.keys(table).filter((name) => nonPlayable.has(table[name]));
+      return gameNonPlayableNamesCache;
+    }
+  } catch (error) {
+    console.warn('[CreatureDB] Game non-playable creature list unavailable:', error);
+  }
+  return null;
+}
+
+/**
  * The one place that reads state.utils.getMonster. Returns [{ gameId, monster }] for every id,
  * cached once non-empty (an empty result means the registry is not ready and is never cached).
  */
@@ -4040,15 +4074,19 @@ function buildCreatureDatabase() {
     }
     
     const allCreatureNames = allMonsters.map(m => m.metadata.name);
-    const hardcodedUnobtainable = ['Astronis', 'Black Knight', 'Beer Barrel', 'Cake Drake', 'Cobra Statue', 'Dharalion', 'Dead Tree', 'Dwarf Henchman', 'Earth Crystal', 'Energy Crystal', 'Grynch Clan Commander', 'Grynch Clan Mastermind', 'Healer', 'Lavahole', 'Magma Crystal', 'Mateusz Dragon Wielki', 'Morguthis', 'Monster Cauldron', 'Obelisk', 'Old Giant Spider', 'Omruc', 'Orc', 'Orshabaal', 'Rahemos', 'Regeneration Tank', 'Rostein', 'Setzer Gambler', 'Shooter', 'Sweaty Cyclops', 'Tentugly', 'Ti', 'Vladrukh', 'Willi Wasp', 'The Percht Queen'];
+    // Fallback only: the game's own non-playable set (readGameNonPlayableNames) is used when it can be read.
+    const hardcodedUnobtainable = ['Astronis', 'Barrel Goblin', 'Black Knight', 'Beer Barrel', 'Cake Drake', 'Cobra Statue', 'Dharalion', 'Dead Tree', 'Dwarf Henchman', 'Earth Crystal', 'Energy Crystal', 'Grynch Clan Commander', 'Grynch Clan Mastermind', 'Healer', 'Lavahole', 'Magma Crystal', 'Mateusz Dragon Wielki', 'Morguthis', 'Monster Cauldron', 'Obelisk', 'Old Giant Spider', 'Omruc', 'Orc', 'Orshabaal', 'Rahemos', 'Regeneration Tank', 'Rostein', 'Setzer Gambler', 'Shooter', 'Sweaty Cyclops', 'Tentugly', 'Ti', 'Vladrukh', 'Willi Wasp', 'The Percht Queen'];
+    // Creatures the game defines but its name table lacks (summons / alias bosses), so its set never lists them.
+    const gameUnobtainable = readGameNonPlayableNames();
+    const unobtainableNames = gameUnobtainable ? [...new Set([...gameUnobtainable, 'Dwarf Henchman', 'Tentugly'])] : hardcodedUnobtainable;
     const hardcodedNonAwakenable = [];
 
     const unobtainableFromMonsters = allMonsters
-      .filter(m => hardcodedUnobtainable.includes(m.metadata.name))
+      .filter(m => unobtainableNames.includes(m.metadata.name))
       .map(m => m.metadata.name);
     
     const unobtainableCreatures = [...new Set([
-      ...hardcodedUnobtainable,
+      ...unobtainableNames,
       ...unobtainableFromMonsters,
       ...BOSS_ALIAS_CREATURES.map((entry) => entry.displayName)
     ])]
@@ -4063,7 +4101,7 @@ function buildCreatureDatabase() {
     ])].sort((a, b) => a.localeCompare(b));
 
     const obtainableCreatures = allCreatureNames
-      .filter(name => !hardcodedUnobtainable.includes(name))
+      .filter(name => !unobtainableNames.includes(name))
       .sort((a, b) => a.localeCompare(b));
     
     return {

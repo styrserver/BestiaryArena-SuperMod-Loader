@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.7.5",
+      "changes": [
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Event equipment such as the Santa Hat and an unobtainable creature no longer count toward progress totals."
+        }
+      ]
+    },
+    {
       "version": "5.7.4",
       "changes": [
         {

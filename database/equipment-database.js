@@ -55,14 +55,12 @@ const HARDCODED_BOOSTED_MAP = {
   'White Skull': 'Rotten Graveyard, Katana Quest'
 };
 
-/** Seasonal / event equipment — excluded from Cyclopedia BIS progress max. */
-const EVENT_EQUIPMENT = [
-  'Dreaded Cleaver',
-  'Grey Tome',
-  'Orclops Santa',
-  'Vampire Silk Slippers',
-  'Witch Hat'
-];
+/**
+ * Seasonal / event equipment — excluded from Cyclopedia BIS progress max. Read from the game: every item whose
+ * metadata `codexAvailability` is "exclusive" (the Codex's own "limited" flag; no non-event equipment has it).
+ * Empty until the registry is read (buildEquipmentDatabase fills it in place, so exported references stay valid).
+ */
+const EVENT_EQUIPMENT = [];
 
 const EQUIPMENT_TIER_COLOR_BY_NUMBER = ['Grey', 'Green', 'Blue', 'Purple', 'Yellow'];
 
@@ -299,6 +297,14 @@ function getEquipmentNameMap() {
 function buildEquipmentDatabase() {
   const allEquipment = getAllEquipment();
   
+  EVENT_EQUIPMENT.length = 0;
+  for (const item of allEquipment) {
+    if (item.metadata.codexAvailability === 'exclusive') EVENT_EQUIPMENT.push(item.metadata.name);
+  }
+  if (allEquipment.length > 0 && EVENT_EQUIPMENT.length === 0) {
+    console.warn('[equipment-database.js] No equipment has codexAvailability "exclusive": event equipment will count toward BIS progress');
+  }
+
   // If no equipment was loaded, return empty database
   if (allEquipment.length === 0) {
     console.warn('[equipment-database.js] No equipment loaded, returning empty database');
