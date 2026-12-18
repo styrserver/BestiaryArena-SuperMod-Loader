@@ -5,7 +5,7 @@
  * "ownedMonsters" and grouped it per creature: the mod's call threw "Cannot read properties of undefined (reading 'map')"
  * and fell back to a rougher count). Two parts:
  *
- *   TEST   offline: aggregateCyclopediaOwnedMonsters / getCyclopediaCodexOwnedMonsters (Cyclopedia.js) group and rank the
+ *   TEST   offline: aggregateCyclopediaOwnedMonsters / getCyclopediaCodexOwnedMonsters (content/client.js) group and rank the
  *          owned creatures as the game does, and fall back safely when the game's own builder is missing or fails
  *   WANTS  live: the resolver reads a key that no catalog.resolver({...}) call in Cyclopedia.js passes
  *   RULE   live: the game's "best copy of a creature" comparator is no longer the one the local fallback copies
@@ -22,9 +22,12 @@ import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { ROOT, loadChunks } from './lib.mjs';
 
-const cyclopedia = readFileSync(join(ROOT, 'mods/Super_Mods/Cyclopedia.js'), 'utf8').replace(/\r\n/g, '\n');
-const block = /\/\/ BEGIN CODEX_OWNED_MONSTERS\n([\s\S]*?)\/\/ END CODEX_OWNED_MONSTERS/.exec(cyclopedia)?.[1];
-if (!block) { console.error('FAILED: the BEGIN/END CODEX_OWNED_MONSTERS block was not found in Cyclopedia.js'); process.exit(2); }
+const read = (file) => readFileSync(join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
+const client = read('content/client.js');
+const block = /\/\/ BEGIN CODEX_OWNED_MONSTERS\n([\s\S]*?)\/\/ END CODEX_OWNED_MONSTERS/.exec(client)?.[1];
+if (!block) { console.error('FAILED: the BEGIN/END CODEX_OWNED_MONSTERS block was not found in content/client.js'); process.exit(2); }
+// Every mod that calls the game's resolver
+const callers = { 'Cyclopedia.js': [read('mods/Super_Mods/Cyclopedia.js'), /catalog\.resolver\(\{/g], 'Better_Codex.js': [read('mods/Super_Mods/Better_Codex.js'), /build\(\{/g] };
 const { aggregate, owned } = runInNewContext(`${block}\n({ aggregate: aggregateCyclopediaOwnedMonsters, owned: getCyclopediaCodexOwnedMonsters })`, {});
 
 let problems = 0;
@@ -94,21 +97,25 @@ try {
   if (!head) throw new Error('the resolver\'s parameter list was not found before "Unknown codex card source"');
   const wanted = head[1].split(',').map((pair) => pair.split(':')[0]);
 
-  const calls = [...cyclopedia.matchAll(/catalog\.resolver\(\{/g)].map((m) => ({
-    line: cyclopedia.slice(0, m.index).split('\n').length,
-    keys: objectKeys(cyclopedia, m.index + m[0].length - 1)
-  }));
-  if (!calls.length) throw new Error('no catalog.resolver({...}) call found in Cyclopedia.js');
+  const calls = Object.entries(callers).flatMap(([file, [source, pattern]]) => {
+    const found = [...source.matchAll(pattern)].map((m) => ({
+      file,
+      line: source.slice(0, m.index).split('\n').length,
+      keys: objectKeys(source, m.index + m[0].length - 1)
+    }));
+    if (!found.length) throw new Error(`no resolver call found in ${file}`);
+    return found;
+  });
 
   const drift = [];
   for (const call of calls) {
-    for (const key of wanted) if (!call.keys.includes(key)) drift.push(`WANTS    the game's resolver reads "${key}"; Cyclopedia.js line ${call.line} does not pass it (passes: ${call.keys.join(', ')})`);
+    for (const key of wanted) if (!call.keys.includes(key)) drift.push(`WANTS    the game's resolver reads "${key}"; ${call.file} line ${call.line} does not pass it (passes: ${call.keys.join(', ')})`);
   }
 
   // The game's comparator for "best copy of a creature" vs the local fallback
   const game = /\w+=\(e,t\)=>(\+\(t\.tier!==[\w$.]+\)-\+\(e\.tier!==[\w$.]+\)\|\|t\.tier-e\.tier\|\|t\.totalGenes-e\.totalGenes\|\|\+t\.shiny-\+e\.shiny\|\|t\.exp-e\.exp)/.exec(code);
   const local = /const rank = \(a, b\) => \(([^;]+?)\);\n/.exec(block)?.[1].replace(/\s+/g, ' ');
-  if (!game) drift.push('RULE     the game\'s "best copy" comparator was not found in its usual shape; compare it with rank() in aggregateCyclopediaOwnedMonsters');
+  if (!game) drift.push('RULE     the game\'s "best copy" comparator was not found in its usual shape; compare it with rank() in aggregateCyclopediaOwnedMonsters (content/client.js)');
   else {
     const normGame = game[1].replace(/[\w$.]+?SEALED_5/g, 'S').replace(/\bt\./g, 'b.').replace(/\be\./g, 'a.');
     const normLocal = (local ?? '').replace(/SEALED_TIER/g, 'S').replace(/ /g, '').replace(/\(\+/g, '+').replace(/\)\|\|/g, '||');
@@ -116,7 +123,7 @@ try {
     if (strip(normGame) !== strip(normLocal)) drift.push(`RULE     the game ranks copies as ${game[1]}; the local rank() is ${local}`);
   }
 
-  console.log(`live: the game's resolver reads ${wanted.join(', ')}; ${calls.length} call(s) in Cyclopedia.js pass ${calls.map((c) => c.keys.length).join('/')} keys`);
+  console.log(`live: the game's resolver reads ${wanted.join(', ')}; ${calls.length} call(s) pass ${calls.map((c) => c.keys.length).join('/')} keys`);
   for (const d of drift) { console.log(d); problems++; }
 } catch (error) {
   console.error(`FAILED: ${error.message}`);

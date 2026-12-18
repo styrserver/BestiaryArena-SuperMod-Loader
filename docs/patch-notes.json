@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.7.4",
+      "changes": [
+        {
+          "mod": "Better Codex",
+          "type": "fixed",
+          "text": "Codex totals, exclusive card counts and auto-accepting outfit and mount trades work again after the game update."
+        }
+      ]
+    },
+    {
       "version": "5.7.3",
       "changes": [
         {

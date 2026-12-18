@@ -678,6 +678,46 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
   };
 })();
 
+// Owned creatures grouped per creature for the game's Codex resolver (Cyclopedia and Better Codex both pass them).
+window.BACodexOwned = window.BACodexOwned || (() => {
+// BEGIN CODEX_OWNED_MONSTERS
+/**
+ * Owned creatures grouped per creature id, the way the game's Codex resolver now wants them ("ownedMonsters"; before the
+ * King of the Hill update it took the raw list as "monsters" and grouped it itself): { gameId, count, best: { rarityLevel,
+ * tier, shiny, hundo, level } }, in first-seen order of the sorted list. The best copy is the highest tier (sealed last),
+ * then total genes, shiny, exp: the game's own rule, used when its builder cannot be found.
+ */
+function aggregateCyclopediaOwnedMonsters(monsters) {
+  const SEALED_TIER = 5;
+  const rank = (a, b) => (+(b.tier !== SEALED_TIER) - +(a.tier !== SEALED_TIER)) || (b.tier - a.tier)
+    || (b.totalGenes - a.totalGenes) || (+b.shiny - +a.shiny) || (b.exp - a.exp);
+  const groups = new Map();
+  for (const monster of [...(Array.isArray(monsters) ? monsters : [])].sort(rank)) {
+    const group = groups.get(monster.gameId);
+    if (group) group.count += 1;
+    else groups.set(monster.gameId, { count: 1, best: monster });
+  }
+  return [...groups].map(([gameId, { count, best }]) => ({
+    gameId,
+    count,
+    best: { rarityLevel: best.rarityLevel ?? 1, tier: best.tier, shiny: best.shiny, hundo: best.hundo, level: best.level }
+  }));
+}
+
+/** The game's builder when it works, else the local rule above. */
+function getCyclopediaCodexOwnedMonsters(catalog, monsters) {
+  if (typeof catalog?.ownedMonsters === 'function') {
+    try {
+      const built = catalog.ownedMonsters(monsters);
+      if (Array.isArray(built) && built.every((entry) => entry && 'gameId' in entry && 'count' in entry && entry.best)) return built;
+    } catch (_) { /* fall back to the local rule */ }
+  }
+  return aggregateCyclopediaOwnedMonsters(monsters);
+}
+// END CODEX_OWNED_MONSTERS
+  return { aggregate: aggregateCyclopediaOwnedMonsters, owned: getCyclopediaCodexOwnedMonsters };
+})();
+
 // One shared pacer for bulk profile lookups. The server allows about 30 /api/ calls per 10 s across the game
 // and every mod, so mods must not keep separate budgets. Every same-origin /api/ fetch is counted; queued
 // work only starts while that total is under LIMIT, with a gap between starts instead of one burst.
@@ -992,7 +1032,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
 
   function rcBuildState() {
       const configs = rcBuildConfigs();
-      const core = rcCore && rcCore.getState ? rcCore.getState() : {};
+      let core = {};
+    try { core = rcCore && rcCore.getState ? rcCore.getState() : {}; } catch (error) { console.warn('[SuperMod Remote] main mod state failed:', error.message); }
       return {
           // Only present when another mod registered; an older page simply ignores it.
           ...(Object.keys(configs).length ? { configsJson: JSON.stringify(configs) } : {}),
@@ -1027,7 +1068,9 @@ window.SuperModRemote = window.SuperModRemote || (() => {
 
   function rcQuickSignature() {
       const modsSignature = rcRegisteredMods().map(([id, mod]) => id + ':' + (mod.signature ? mod.signature() : '')).join(';');
-      return [rcCore && rcCore.signature ? rcCore.signature() : '', modsSignature, rcLastResult?.nonce || ''].join('|');
+      let coreSignature = '';
+    try { coreSignature = rcCore && rcCore.signature ? rcCore.signature() : ''; } catch (_) { /* getState reports it */ }
+    return [coreSignature, modsSignature, rcLastResult?.nonce || ''].join('|');
   }
 
   // Writes only when something changed since the last write (no timer-driven traffic).
@@ -1334,7 +1377,9 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       // The main mod (Raid Hunter) plugs in its own state and commands: { signature(), getState(), commands: { name(args) -> {ok,msg} } }.
       setCore(core) {
           rcCore = core || null;
-          if (rcRunning) rcPublishState(true);
+          console.log('[SuperMod Remote] main mod ' + (rcCore ? 'plugged in' : 'unplugged'));
+          // Next tick: a mod registering while its file is still loading has not set up its state yet.
+          if (rcRunning) setTimeout(() => rcPublishState(true), 0);
       },
       // Other mods: window.BARemoteMods[id] = { title, signature, getConfig, getSchema, apply }; unregister on cleanup.
       unregisterMod(id) {

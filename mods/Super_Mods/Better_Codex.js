@@ -1096,14 +1096,19 @@
     const context = globalThis.state?.player?.getSnapshot?.()?.context;
     if (!context) return null;
     if (progressCache?.context !== context) {
-      const build = Object.values(gameModule('Unknown codex availability'))
-        .find((value) => typeof value === 'function' && String(value).includes('Unknown codex card source'));
+      const exports = Object.values(gameModule('Unknown codex availability'));
+      const build = exports.find((value) => typeof value === 'function' && String(value).includes('Unknown codex card source'));
       if (!build) return null;
+      // The game's own grouping of owned creatures, found by shape; the shared helper falls back to its local rule.
+      const groupOwned = exports.find((value) => typeof value === 'function' && value !== build &&
+        String(value).includes('rarityLevel') && String(value).includes('hundo'));
       progressCache = {
         context,
         resolve: build({
           codex: context.codex,
+          // Older games read raw monsters; newer ones read ownedMonsters, one { gameId, count, best } per creature.
           monsters: context.monsters || [],
+          ownedMonsters: window.BACodexOwned.owned({ ownedMonsters: groupOwned }, context.monsters || []),
           equips: context.equips || [],
           rooms: context.rooms || {},
           completedRegions: new Set(),
@@ -2176,7 +2181,7 @@
   // The offer's cards on one side with their catalog entries, or the reason they cannot be trusted.
   // Anything not recognised is refused, so a change in the game's data never lets a foil through.
   function resolveSide(items, rows, mayHoldFoil) {
-    if (!Array.isArray(items) || !items.length) return { reason: 'unknownCard' };
+    if (!Array.isArray(items) || !items.length) return { reason: 'unknownCard', detail: `no items (${typeof items})` };
     const cards = new Map();
     let holdsFoil = false;
     for (const item of items) {
@@ -2184,16 +2189,21 @@
       const field = CARD_ID_FIELDS[card?.category];
       if (item?.type !== 'card' || !field || !Number.isInteger(card[field]) || !Number.isInteger(item.amount) || item.amount < 1 ||
           Object.keys(card).some((key) => key !== 'category' && key !== field)) {
-        return { reason: 'unknownCard' };
+        return { reason: 'unknownCard', detail: `unrecognised item ${JSON.stringify(item)}` };
       }
       // Every entry of the card is looked at, as an id can be listed more than once.
       const matches = rows[card.category]?.filter((entry) => entry.card?.[field] === card[field]) || [];
       const foil = foilState(card.category, card[field], matches, rows);
       if (foil === 'foil' && !mayHoldFoil) return { reason: 'foil' };
       const row = matches[0];
-      if (foil === 'unknown' || !Number.isFinite(row.card.rarity)) return { reason: 'unknownCard' };
+      if (foil === 'unknown' || !Number.isFinite(row.card.rarity)) {
+        return { reason: 'unknownCard', detail: `${card.category}:${card[field]} not in catalog (${matches.length} rows, foil ${foil})` };
+      }
       if (foil === 'foil') holdsFoil = true;
-      if (row.codexAvailability !== 'pack') return { reason: 'unknownCard' };
+      // Pack and obtainable cards are tradable (the game now offers obtainable outfits and mounts); exclusive ones never are.
+      if (row.codexAvailability !== 'pack' && row.codexAvailability !== 'obtainable') {
+        return { reason: 'unknownCard', detail: `${card.category}:${card[field]} is ${row.codexAvailability}, not pack or obtainable` };
+      }
       const key = `${card.category}:${card[field]}`;
       const known = cards.get(key);
       if (known) known.amount += item.amount;
@@ -2211,7 +2221,7 @@
     const catalogHasFoils = rows && Object.values(rows).some((list) => list.some((row) => row.card?.foil === true));
     if (!catalogHasFoils || !globalThis.state?.player?.getSnapshot?.()?.context?.codex) return { reason: 'noData' };
     if (offer?.id === undefined || offer.revision === undefined || !offer.partner?.name || offer.proposedByPlayer) {
-      return { reason: 'unknownCard' };
+      return { reason: 'unknownCard', detail: `offer fields: id ${offer?.id}, revision ${offer?.revision}, partner ${offer?.partner?.name}, proposedByPlayer ${offer?.proposedByPlayer}` };
     }
     // You never give a foil; receiving one is allowed. No setting changes this.
     const give = resolveSide(offer.give, rows, false);
@@ -2220,7 +2230,7 @@
     // trusted player, whose offers are never declined by the rules.
     if (!trusted && give.reason === 'foil' && !get.reason && !get.holdsFoil) return { reason: 'foilForPlain' };
     const reason = give.reason || get.reason;
-    if (reason) return { reason };
+    if (reason) return { reason, detail: give.detail || get.detail };
     const sides = { give: give.cards, get: get.cards, holdsFoil: get.holdsFoil };
     const total = (cards) => cards.reduce((sum, card) => sum + card.amount, 0);
     const owned = (card) => myCopies(card.category, card.id);
@@ -2434,7 +2444,7 @@
         // 'decline' is declined whatever the offer holds, even when "Decline" is off.
         const declineAlways = mode === 'decline';
         const verdict = declineAlways ? { reason: 'listed' } : judgeOffer(offer, settings, getCatalogRows(), mode === 'accept');
-        console.log('[Better Codex] Offer', offer.id, 'from', offer.partner?.name, `(id ${offer.partner?.id ?? 'not sent'}, rule ${mode || 'rules'})`, verdict.reason || 'passes', '-', declineAlways ? offer.partner.name : describe(offer, verdict));
+        console.log('[Better Codex] Offer', offer.id, 'from', offer.partner?.name, `(id ${offer.partner?.id ?? 'not sent'}, rule ${mode || 'rules'})`, verdict.reason || 'passes', '-', declineAlways ? offer.partner.name : describe(offer, verdict), verdict.detail || '');
         if (verdict.reason) {
           if (declineAlways || (mode !== 'accept' && settings.decline && DECLINE_REASONS.has(verdict.reason) && !verdict.holdsFoil)) {
             try {

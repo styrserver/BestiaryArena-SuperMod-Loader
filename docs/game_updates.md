@@ -292,8 +292,8 @@ Run from the project folder (the one that contains `tools/` and `database/`). Ne
   resolver now reads `ownedMonsters` (owned creatures already grouped per creature: `{ gameId, count, best: { rarityLevel,
   tier, shiny, hundo, level } }`) where it used to read the raw `monsters` list and group it itself, so the old call threw
   `Cannot read properties of undefined (reading 'map')`. `getCyclopediaCodexCatalog()` finds the game's own grouping
-  function by shape and uses it; `aggregateCyclopediaOwnedMonsters()` in `Cyclopedia.js` is a local copy of the same rule
-  (highest tier first with sealed last, then genes, shiny, exp) for when it cannot be found. Both resolver calls pass
+  function by shape and uses it; `aggregateCyclopediaOwnedMonsters()` in `content/client.js` (`window.BACodexOwned`, shared with Better Codex) is a local copy of the same rule
+  (highest tier first with sealed last, then genes, shiny, exp) for when it cannot be found. Every resolver call (Cyclopedia, Better Codex) passes
   `monsters` and `ownedMonsters`. `node tools/check-codex-resolver.mjs` tests the grouping offline and fails when the game's
   resolver reads a key the mod does not pass or ranks copies differently.
 - **A creature shows constants that belong to something else.** Two metadata objects can share a name.

@@ -6647,6 +6647,9 @@ const RC_CORE = {
     }
 };
 
+// Plug in at load time, not at the end of init(): the remote must see Raid Hunter even if init() runs late or stops early.
+window.SuperModRemote?.setCore(RC_CORE);
+
 function init() {
 
     // Register with mod coordination system

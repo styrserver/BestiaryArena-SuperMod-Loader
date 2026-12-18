@@ -14985,41 +14985,7 @@ function getCyclopediaCodexCatalog() {
   }
 }
 
-// BEGIN CODEX_OWNED_MONSTERS
-/**
- * Owned creatures grouped per creature id, the way the game's Codex resolver now wants them ("ownedMonsters"; before the
- * King of the Hill update it took the raw list as "monsters" and grouped it itself): { gameId, count, best: { rarityLevel,
- * tier, shiny, hundo, level } }, in first-seen order of the sorted list. The best copy is the highest tier (sealed last),
- * then total genes, shiny, exp: the game's own rule, used when its builder cannot be found.
- */
-function aggregateCyclopediaOwnedMonsters(monsters) {
-  const SEALED_TIER = 5;
-  const rank = (a, b) => (+(b.tier !== SEALED_TIER) - +(a.tier !== SEALED_TIER)) || (b.tier - a.tier)
-    || (b.totalGenes - a.totalGenes) || (+b.shiny - +a.shiny) || (b.exp - a.exp);
-  const groups = new Map();
-  for (const monster of [...(Array.isArray(monsters) ? monsters : [])].sort(rank)) {
-    const group = groups.get(monster.gameId);
-    if (group) group.count += 1;
-    else groups.set(monster.gameId, { count: 1, best: monster });
-  }
-  return [...groups].map(([gameId, { count, best }]) => ({
-    gameId,
-    count,
-    best: { rarityLevel: best.rarityLevel ?? 1, tier: best.tier, shiny: best.shiny, hundo: best.hundo, level: best.level }
-  }));
-}
-
-/** The game's builder when it works, else the local rule above. */
-function getCyclopediaCodexOwnedMonsters(catalog, monsters) {
-  if (typeof catalog?.ownedMonsters === 'function') {
-    try {
-      const built = catalog.ownedMonsters(monsters);
-      if (Array.isArray(built) && built.every((entry) => entry && 'gameId' in entry && 'count' in entry && entry.best)) return built;
-    } catch (_) { /* fall back to the local rule */ }
-  }
-  return aggregateCyclopediaOwnedMonsters(monsters);
-}
-// END CODEX_OWNED_MONSTERS
+// The owned-creature grouping for the Codex resolver lives in content/client.js (window.BACodexOwned).
 
 const CYCLOPEDIA_CODEX_ROWS = [
   { key: 'codexOutfits', category: 'outfit', icon: '/assets/icons/outfits.png' },
@@ -15062,14 +15028,14 @@ function getCyclopediaCodexProgress(profileData) {
   try {
     if (catalog.resolver && own && catalog.regions) {
       const completedRegions = new Set(catalog.regions.Up.map((region) => region.id).filter((id) => catalog.regions.xY(id, ctx)));
-      resolve = catalog.resolver({ codex: ownCodex, monsters: ctx.monsters, ownedMonsters: getCyclopediaCodexOwnedMonsters(catalog, ctx.monsters), equips: ctx.equips, rooms: ctx.rooms, completedRegions, highscoreRoomIds: new Set() });
+      resolve = catalog.resolver({ codex: ownCodex, monsters: ctx.monsters, ownedMonsters: window.BACodexOwned.owned(catalog, ctx.monsters), equips: ctx.equips, rooms: ctx.rooms, completedRegions, highscoreRoomIds: new Set() });
     } else if (catalog.resolver && !own && profileData?.codexData?.codex) {
       const data = profileData.codexData;
       const visibleMonsters = (profileData.monsters ?? []).filter((monster) => !monster.hidden);
       resolve = catalog.resolver({
         codex: data.codex,
         monsters: visibleMonsters,
-        ownedMonsters: getCyclopediaCodexOwnedMonsters(catalog, visibleMonsters),
+        ownedMonsters: window.BACodexOwned.owned(catalog, visibleMonsters),
         equips: profileData.equips ?? [],
         rooms: data.rooms ?? {},
         completedRegions: new Set(data.completedRegionIds ?? []),
