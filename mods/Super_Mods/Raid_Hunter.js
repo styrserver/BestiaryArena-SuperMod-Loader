@@ -1094,7 +1094,7 @@ function isBetterSetupsAvailable() {
  * Get available setup options from Better Setups
  * @returns {Array} Array of available setup options
  */
-function getAvailableSetupOptions() {
+function getAvailableSetupOptions(quiet = false) {
     const options = [t('mods.raidHunter.autoSetup')]; // Always include default with translation
     
     if (isBetterSetupsAvailable()) {
@@ -1102,7 +1102,7 @@ function getAvailableSetupOptions() {
             const labels = JSON.parse(window.localStorage.getItem('stored-setup-labels') || '[]');
             if (Array.isArray(labels) && labels.length > 0) {
                 options.push(...labels);
-                console.log('[Raid Hunter] Better Setups labels found:', labels);
+                if (!quiet) console.log('[Raid Hunter] Better Setups labels found:', labels);
             }
         } catch (error) {
             console.error('[Raid Hunter] Error parsing Better Setups labels:', error);
@@ -5134,7 +5134,7 @@ function createAutoRaidSettings() {
     `;
     creditDiv.appendChild(creditText);
     container.appendChild(creditDiv);
-    
+
     return container;
 }
 
@@ -5160,123 +5160,9 @@ function createOtherSettings() {
     return container;
 }
 
-// Create Raid Map Selection section
-function createRaidMapSelection() {
-    const section = document.createElement('div');
-    section.style.cssText = `
-        padding: 15px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid ${COLOR_BORDER};
-        border-radius: 5px;
-        margin: 0;
-        flex: 1 1 0;
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
-    `;
-    
-    // Title container with question mark tooltip
-    const titleContainer = document.createElement('div');
-    titleContainer.style.cssText = `
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin: 0 0 15px 0;
-        flex-shrink: 0;
-    `;
-    
-    const title = document.createElement('h3');
-    title.textContent = t('mods.raidHunter.raidMapSelection');
-    title.className = 'pixel-font-16';
-    title.style.cssText = `
-        margin: 0;
-        color: ${COLOR_ACCENT};
-        font-size: 16px;
-        font-weight: bold;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-    `;
-    titleContainer.appendChild(title);
-    
-    // Question mark icon with tooltip
-    const helpIcon = document.createElement('div');
-    helpIcon.textContent = '?';
-    helpIcon.className = 'pixel-font-16';
-    helpIcon.style.cssText = `
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-        background: radial-gradient(circle at 30% 30%, rgba(255, 224, 102, 0.35), rgba(255, 224, 102, 0.12));
-        color: ${COLOR_ACCENT};
-        border: 1px solid rgba(255, 224, 102, 0.8);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: help;
-        font-size: 15px;
-        font-weight: 900;
-        font-family: "Segoe UI", Arial, sans-serif;
-        line-height: 1;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.35);
-        position: relative;
-        flex-shrink: 0;
-    `;
-    
-    // Tooltip content
-    const tooltip = document.createElement('div');
-    tooltip.className = 'pixel-font-16';
-    tooltip.style.cssText = `
-        position: absolute;
-        top: 100%;
-        right: 0;
-        margin-top: 8px;
-        padding: 10px;
-        background: ${COLOR_DARK_GRAY};
-        border: 1px solid ${COLOR_ACCENT};
-        border-radius: 5px;
-        color: ${COLOR_WHITE};
-        font-size: 12px;
-        min-width: 250px;
-        max-width: 300px;
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
-        z-index: 99999;
-        display: none;
-        pointer-events: none;
-        line-height: 1.6;
-    `;
-    tooltip.innerHTML = `${t('mods.raidHunter.priorityLevelsTitle')}<br><br>` +
-        `<strong style="color: ${COLOR_RED}">${t('mods.raidHunter.priorityHighLabel')}</strong> ${t('mods.raidHunter.priorityHighDesc')}<br>` +
-        `<strong style="color: ${COLOR_GREEN}">${t('mods.raidHunter.priorityMediumLabel')}</strong> ${t('mods.raidHunter.priorityMediumDesc')}<br>` +
-        `<strong style="color: ${COLOR_YELLOW}">${t('mods.raidHunter.priorityLowLabel')}</strong> ${t('mods.raidHunter.priorityLowDesc')}`;
-    helpIcon.appendChild(tooltip);
-    
-    // Show/hide tooltip on hover
-    helpIcon.addEventListener('mouseenter', () => {
-        tooltip.style.display = 'block';
-    });
-    helpIcon.addEventListener('mouseleave', () => {
-        tooltip.style.display = 'none';
-    });
-    
-    titleContainer.appendChild(helpIcon);
-    section.appendChild(titleContainer);
-    
-    // Create map selection container
-    const mapContainer = document.createElement('div');
-    mapContainer.style.cssText = `
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        flex: 1 1 0;
-        min-height: 0;
-        max-height: none;
-        overflow-y: auto;
-        border: 1px solid ${COLOR_BORDER_DARK};
-        border-radius: 3px;
-        padding: 10px;
-        background: rgba(0, 0, 0, 0.3);
-    `;
-    
+// Raid list shown in the settings modal (and mirrored to the remote page): every permanent raid plus the
+// event raids running now, grouped by region.
+function buildRaidListGroups() {
     // Build static raid groups from maps-database EVENT_TO_ROOM_MAPPING + live REGIONS.
     // Do not hardcode region→raid lists here; mapping is the single source of truth.
     function getRegionNameForRoomId(roomId) {
@@ -5413,6 +5299,128 @@ function createRaidMapSelection() {
     Object.keys(raidGroups).forEach(region => {
         raidGroups[region] = raidGroups[region].filter(isRaidListed);
     });
+
+    return raidGroups;
+}
+
+// Create Raid Map Selection section
+function createRaidMapSelection() {
+    const section = document.createElement('div');
+    section.style.cssText = `
+        padding: 15px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid ${COLOR_BORDER};
+        border-radius: 5px;
+        margin: 0;
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    `;
+    
+    // Title container with question mark tooltip
+    const titleContainer = document.createElement('div');
+    titleContainer.style.cssText = `
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 0 0 15px 0;
+        flex-shrink: 0;
+    `;
+    
+    const title = document.createElement('h3');
+    title.textContent = t('mods.raidHunter.raidMapSelection');
+    title.className = 'pixel-font-16';
+    title.style.cssText = `
+        margin: 0;
+        color: ${COLOR_ACCENT};
+        font-size: 16px;
+        font-weight: bold;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    `;
+    titleContainer.appendChild(title);
+    
+    // Question mark icon with tooltip
+    const helpIcon = document.createElement('div');
+    helpIcon.textContent = '?';
+    helpIcon.className = 'pixel-font-16';
+    helpIcon.style.cssText = `
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, rgba(255, 224, 102, 0.35), rgba(255, 224, 102, 0.12));
+        color: ${COLOR_ACCENT};
+        border: 1px solid rgba(255, 224, 102, 0.8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: help;
+        font-size: 15px;
+        font-weight: 900;
+        font-family: "Segoe UI", Arial, sans-serif;
+        line-height: 1;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.35);
+        position: relative;
+        flex-shrink: 0;
+    `;
+    
+    // Tooltip content
+    const tooltip = document.createElement('div');
+    tooltip.className = 'pixel-font-16';
+    tooltip.style.cssText = `
+        position: absolute;
+        top: 100%;
+        right: 0;
+        margin-top: 8px;
+        padding: 10px;
+        background: ${COLOR_DARK_GRAY};
+        border: 1px solid ${COLOR_ACCENT};
+        border-radius: 5px;
+        color: ${COLOR_WHITE};
+        font-size: 12px;
+        min-width: 250px;
+        max-width: 300px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+        z-index: 99999;
+        display: none;
+        pointer-events: none;
+        line-height: 1.6;
+    `;
+    tooltip.innerHTML = `${t('mods.raidHunter.priorityLevelsTitle')}<br><br>` +
+        `<strong style="color: ${COLOR_RED}">${t('mods.raidHunter.priorityHighLabel')}</strong> ${t('mods.raidHunter.priorityHighDesc')}<br>` +
+        `<strong style="color: ${COLOR_GREEN}">${t('mods.raidHunter.priorityMediumLabel')}</strong> ${t('mods.raidHunter.priorityMediumDesc')}<br>` +
+        `<strong style="color: ${COLOR_YELLOW}">${t('mods.raidHunter.priorityLowLabel')}</strong> ${t('mods.raidHunter.priorityLowDesc')}`;
+    helpIcon.appendChild(tooltip);
+    
+    // Show/hide tooltip on hover
+    helpIcon.addEventListener('mouseenter', () => {
+        tooltip.style.display = 'block';
+    });
+    helpIcon.addEventListener('mouseleave', () => {
+        tooltip.style.display = 'none';
+    });
+    
+    titleContainer.appendChild(helpIcon);
+    section.appendChild(titleContainer);
+    
+    // Create map selection container
+    const mapContainer = document.createElement('div');
+    mapContainer.style.cssText = `
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1 1 0;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+        border: 1px solid ${COLOR_BORDER_DARK};
+        border-radius: 3px;
+        padding: 10px;
+        background: rgba(0, 0, 0, 0.3);
+    `;
+    
+    const raidGroups = buildRaidListGroups();
 
     // Create checkboxes for each raid group
     Object.entries(raidGroups).forEach(([region, raids]) => {
@@ -6551,8 +6559,487 @@ function showValidationMessage(message, type = 'info') {
 // 10. INITIALIZATION
 // ============================================================================
 
+// ============================================================================
+// 9b. REMOTE CONTROL (Firebase Auth, admin only)
+// ============================================================================
+// Declared above init() on purpose: init() calls rcStart() before later code runs.
+// Security lives in the database rules (auth.uid must be in admin-uids). The mod only
+// runs whitelisted commands, re-validated here, and keeps just a refresh token.
+const RC_DB_URL = 'https://vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app';
+const RC_API_KEY = 'AIzaSyCZCStP_M-QBWeKfRNOVg1R5JyTtMjLAPQ';
+const RC_REFRESH_KEY = 'raidHunterRemoteRefreshToken';
+const RC_DEVICE_KEY = 'raidHunterRemoteDeviceId';
+const RC_NONCE_KEY = 'raidHunterRemoteLastNonce';
+const RC_MAX_CMD_AGE_MS = 5 * 60 * 1000;
+const RC_MAX_ARGS_CHARS = 20000;
+const RC_STREAM_IDLE_MS = 90 * 1000;
+const RC_STATE_CHECK_MS = 5 * 1000;
+const RC_TOKEN_MARGIN_MS = 5 * 60 * 1000;
+const RC_MAX_AUTH_FAILURES = 3;
+const RC_STABLE_CONNECTION_MS = 30 * 1000;
+
+let rcIdToken = null;
+let rcIdTokenExpiresAt = 0;
+let rcRunning = false;
+let rcStreamAbort = null;
+let rcIdleTimer = null;
+let rcReconnectTimer = null;
+let rcSleepResolve = null;
+let rcBackoffMs = 1000;
+let rcAuthFailures = 0;
+let rcStateTimer = null;
+let rcLastStateJson = '';
+let rcLastQuickSig = '';
+let rcLastResult = null;
+let rcProcessing = false;
+let rcRecheck = false;
+let rcConnected = false;
+let rcStatusText = 'Not connected';
+
+function rcSetStatus(text) {
+    rcStatusText = text;
+    rcStatusListeners.forEach(listener => {
+        try { listener(text); } catch (_) { /* the listener's UI is gone */ }
+    });
+}
+
+function rcDeviceId() {
+    const stored = localStorage.getItem(RC_DEVICE_KEY);
+    return stored && /^[A-Za-z0-9_-]{1,40}$/.test(stored) ? stored : 'main';
+}
+
+async function rcAuthPost(url, body, asForm) {
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': asForm ? 'application/x-www-form-urlencoded' : 'application/json' },
+        body: asForm ? new URLSearchParams(body).toString() : JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        const err = new Error(data?.error?.message || ('HTTP ' + res.status));
+        // 4xx (except rate limiting) means the credential is no good: stop, do not retry.
+        err.permanent = res.status >= 400 && res.status < 500 && res.status !== 429;
+        throw err;
+    }
+    return data;
+}
+
+function rcStoreToken(idToken, expiresInSeconds) {
+    rcIdToken = idToken;
+    rcIdTokenExpiresAt = Date.now() + Number(expiresInSeconds) * 1000;
+}
+
+async function rcSignIn(email, password) {
+    const data = await rcAuthPost(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + RC_API_KEY,
+        { email, password, returnSecureToken: true }
+    );
+    localStorage.setItem(RC_REFRESH_KEY, data.refreshToken);
+    rcStoreToken(data.idToken, data.expiresIn);
+}
+
+async function rcRefreshIdToken() {
+    const refresh = localStorage.getItem(RC_REFRESH_KEY);
+    if (!refresh) {
+        const err = new Error('No stored sign-in');
+        err.permanent = true;
+        throw err;
+    }
+    const data = await rcAuthPost(
+        'https://securetoken.googleapis.com/v1/token?key=' + RC_API_KEY,
+        { grant_type: 'refresh_token', refresh_token: refresh },
+        true
+    );
+    rcStoreToken(data.id_token, data.expires_in);
+    if (data.refresh_token && data.refresh_token !== refresh) {
+        localStorage.setItem(RC_REFRESH_KEY, data.refresh_token);
+    }
+}
+
+async function rcGetIdToken() {
+    if (!rcIdToken || Date.now() > rcIdTokenExpiresAt - RC_TOKEN_MARGIN_MS) {
+        await rcRefreshIdToken();
+    }
+    return rcIdToken;
+}
+
+async function rcDb(method, path, body) {
+    const token = await rcGetIdToken();
+    const hasBody = body !== undefined;
+    const res = await fetch(
+        RC_DB_URL + '/remote/' + rcDeviceId() + '/' + path + '.json?auth=' + encodeURIComponent(token),
+        {
+            method,
+            headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+            body: hasBody ? JSON.stringify(body) : undefined
+        }
+    );
+    if (!res.ok) throw new Error('Database ' + method + ' ' + path + ' failed: ' + res.status);
+    return res.json().catch(() => null);
+}
+
+// Raids the PC's settings window lists (permanent raids + events running now), for the remote page.
+function rcBuildCatalog() {
+    const catalog = [];
+    try {
+        Object.entries(buildRaidListGroups()).forEach(([region, raids]) => {
+            raids.forEach(name => catalog.push({ n: name, r: region, e: !isStaticRaidEventName(name) }));
+        });
+    } catch (error) {
+        console.warn('[Raid Hunter] Remote control: raid list unavailable:', error.message);
+    }
+    return catalog;
+}
+
+// Raids running now (same filter the settings window uses): name + when each one ends.
+function rcBuildLiveRaids() {
+    const live = [];
+    try {
+        const list = globalThis.state?.raids?.getSnapshot?.()?.context?.list || [];
+        const now = Date.now();
+        list.forEach(raid => {
+            if (raid?.expiresAt && raid.expiresAt < now) return;
+            const name = getEventNameForRoomId(raid.roomId);
+            if (!name || name.startsWith('Unknown')) return;
+            live.push({ n: name, x: raid?.expiresAt || null });
+        });
+    } catch (error) {
+        console.warn('[Raid Hunter] Remote control: live raids unavailable:', error.message);
+    }
+    return live;
+}
+
+function rcBuildState() {
+    return {
+        automation: isAutomationActive(),
+        raiding: !!isCurrentlyRaiding,
+        raid: currentRaidInfo?.name || null,
+        // JSON strings: raid names used as keys can contain characters Firebase rejects in keys.
+        settingsJson: JSON.stringify(loadSettings()),
+        catalogJson: JSON.stringify(rcBuildCatalog()),
+        liveJson: JSON.stringify(rcBuildLiveRaids()),
+        setupOptionsJson: JSON.stringify(['Auto-setup', ...getAvailableSetupOptions(true).slice(1)]),
+        result: rcLastResult
+    };
+}
+
+// Cheap fingerprint of everything the published state is built from. The 5s check compares this first, so
+// the raid list and settings are only rebuilt when something actually changed.
+function rcQuickSignature() {
+    const now = Date.now();
+    const raids = globalThis.state?.raids?.getSnapshot?.()?.context?.list || [];
+    const liveCount = raids.filter(raid => !(raid?.expiresAt && raid.expiresAt < now)).length;
+    return [
+        isAutomationActive(),
+        isCurrentlyRaiding,
+        currentRaidInfo?.name || '',
+        localStorage.getItem('raidHunterSettings') || '',
+        localStorage.getItem('stored-setups') || '',
+        localStorage.getItem('stored-setup-labels') || '',
+        raids.map(raid => raid.roomId + ':' + (raid.expiresAt || '')).join(','),
+        liveCount,
+        rcLastResult?.nonce || ''
+    ].join('|');
+}
+
+// Writes only when something changed since the last write (no timer-driven traffic).
+async function rcPublishState(force) {
+    if (!rcRunning || !rcConnected) return;
+    const quick = rcQuickSignature();
+    if (!force && quick === rcLastQuickSig) return;
+    const state = rcBuildState();
+    const signature = JSON.stringify(state);
+    if (!force && signature === rcLastStateJson) {
+        rcLastQuickSig = quick;
+        return;
+    }
+    try {
+        await rcDb('PUT', 'state', { ...state, updatedAt: { '.sv': 'timestamp' } });
+        rcLastStateJson = signature;
+        rcLastQuickSig = quick;
+    } catch (error) {
+        console.warn('[Raid Hunter] Remote control: state publish failed:', error.message);
+    }
+}
+
+function rcResult(nonce, ok, msg) {
+    return { nonce: nonce || null, ok, msg, at: Date.now() };
+}
+const rcFail = (nonce, msg) => rcResult(nonce, false, msg);
+const rcOk = (nonce, msg) => rcResult(nonce, true, msg);
+
+// Runs one validated command. Returns the result record, or null when the nonce was already handled.
+function rcExecute(command) {
+    if (!command || typeof command !== 'object') return rcFail(null, 'bad command');
+    const { cmd, nonce, ts, args } = command;
+    if (typeof cmd !== 'string' || typeof nonce !== 'string' || typeof ts !== 'number') {
+        return rcFail(typeof nonce === 'string' ? nonce : null, 'bad command shape');
+    }
+    if (nonce === localStorage.getItem(RC_NONCE_KEY)) return null;
+    // At-most-once: remember the nonce before running anything.
+    localStorage.setItem(RC_NONCE_KEY, nonce);
+    if (Math.abs(Date.now() - ts) > RC_MAX_CMD_AGE_MS) return rcFail(nonce, 'stale command (check clocks)');
+
+    let parsedArgs = {};
+    if (args !== undefined && args !== null) {
+        if (typeof args !== 'string' || args.length > RC_MAX_ARGS_CHARS) return rcFail(nonce, 'bad args');
+        try { parsedArgs = JSON.parse(args); } catch (_) { return rcFail(nonce, 'args not JSON'); }
+        if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs)) return rcFail(nonce, 'bad args');
+    }
+
+    if (cmd === 'getState') {
+        return rcOk(nonce, 'state refreshed');
+    }
+
+    if (cmd === 'setAutomation') {
+        if (typeof parsedArgs.enabled !== 'boolean') return rcFail(nonce, 'enabled must be true/false');
+        if (isAutomationActive() !== parsedArgs.enabled) toggleAutomation();
+        return rcOk(nonce, parsedArgs.enabled ? 'automation on' : 'automation off');
+    }
+
+    if (cmd === 'setSettings') {
+        const incoming = parsedArgs.settings;
+        if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return rcFail(nonce, 'settings missing');
+        // The modal's autosave rebuilds settings from its inputs, so it would undo a remote change.
+        if (activeRaidHunterModal) return rcFail(nonce, 'settings window is open on the PC');
+        const picked = {};
+        Object.keys(DEFAULT_SETTINGS).forEach(key => {
+            if (Object.prototype.hasOwnProperty.call(incoming, key)) picked[key] = incoming[key];
+        });
+        if (!Object.keys(picked).length) return rcFail(nonce, 'no known settings');
+        if (picked.enabledRaidMaps !== undefined && !validateRaidMaps(picked.enabledRaidMaps)) {
+            return rcFail(nonce, 'unknown raid in enabledRaidMaps');
+        }
+        const sanitized = sanitizeSettings({ ...loadSettings(), ...picked });
+        localStorage.setItem('raidHunterSettings', JSON.stringify(sanitized));
+        return rcOk(nonce, 'settings applied');
+    }
+
+    return rcFail(nonce, 'unknown command');
+}
+
+async function rcCheckCommand() {
+    if (rcProcessing) {
+        rcRecheck = true;
+        return;
+    }
+    rcProcessing = true;
+    try {
+        const command = await rcDb('GET', 'command');
+        if (!command) return;
+        let result;
+        try {
+            result = rcExecute(command);
+        } catch (error) {
+            result = rcFail(typeof command?.nonce === 'string' ? command.nonce : null, 'error: ' + error.message);
+        }
+        if (result) {
+            rcLastResult = result;
+            console.log('[Raid Hunter] Remote command ' + (result.ok ? 'ok' : 'rejected') + ': ' + result.msg);
+        }
+        await rcDb('DELETE', 'command');
+        await rcPublishState(true);
+    } catch (error) {
+        console.warn('[Raid Hunter] Remote control: command check failed:', error.message);
+    } finally {
+        rcProcessing = false;
+        if (rcRecheck) {
+            rcRecheck = false;
+            rcCheckCommand();
+        }
+    }
+}
+
+function rcArmIdleTimer(controller) {
+    if (rcIdleTimer) clearTimeout(rcIdleTimer);
+    rcIdleTimer = setTimeout(() => {
+        rcIdleTimer = null;
+        controller.abort();
+    }, RC_STREAM_IDLE_MS);
+}
+
+// Server-sent events from the database: one open connection, no polling.
+async function rcOpenStream() {
+    const token = await rcGetIdToken();
+    const controller = new AbortController();
+    rcStreamAbort = controller;
+    const res = await fetch(
+        RC_DB_URL + '/remote/' + rcDeviceId() + '/command.json?auth=' + encodeURIComponent(token),
+        { headers: { Accept: 'text/event-stream' }, signal: controller.signal }
+    );
+    if (res.status === 401 || res.status === 403) {
+        rcIdToken = null;
+        const err = new Error('access denied');
+        err.accessDenied = true;
+        throw err;
+    }
+    if (!res.ok || !res.body) throw new Error('stream failed: ' + res.status);
+
+    const connectedAt = Date.now();
+    rcAuthFailures = 0;
+    rcConnected = true;
+    rcSetStatus('Connected');
+    rcArmIdleTimer(controller);
+    rcCheckCommand(); // pick up a command that arrived while the PC was offline
+    rcPublishState(true);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    try {
+        while (rcRunning) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            rcArmIdleTimer(controller);
+            buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+            let end;
+            while ((end = buffer.indexOf('\n\n')) !== -1) {
+                const block = buffer.slice(0, end);
+                buffer = buffer.slice(end + 2);
+                const match = /^event: (.+)$/m.exec(block);
+                const eventName = match ? match[1].trim() : '';
+                if (eventName === 'put' || eventName === 'patch') {
+                    rcCheckCommand();
+                } else if (eventName === 'cancel' || eventName === 'auth_revoked') {
+                    rcIdToken = null; // token expired: reconnect with a fresh one
+                    controller.abort();
+                }
+            }
+        }
+    } finally {
+        rcConnected = false;
+        if (Date.now() - connectedAt > RC_STABLE_CONNECTION_MS) rcBackoffMs = 1000;
+        if (rcIdleTimer) {
+            clearTimeout(rcIdleTimer);
+            rcIdleTimer = null;
+        }
+    }
+}
+
+function rcSleep(ms) {
+    return new Promise(resolve => {
+        rcSleepResolve = resolve;
+        rcReconnectTimer = setTimeout(() => {
+            rcReconnectTimer = null;
+            rcSleepResolve = null;
+            resolve();
+        }, ms);
+    });
+}
+
+async function rcRunLoop() {
+    while (rcRunning) {
+        try {
+            await rcOpenStream();
+        } catch (error) {
+            if (!rcRunning) return;
+            if (error.permanent) {
+                rcSignOut();
+                rcSetStatus('Signed out: ' + error.message);
+                return;
+            }
+            if (error.accessDenied) {
+                rcAuthFailures += 1;
+                if (rcAuthFailures >= RC_MAX_AUTH_FAILURES) {
+                    rcStop();
+                    rcSetStatus('Access denied: check the rules and admin-uids');
+                    return;
+                }
+            } else if (error.name !== 'AbortError') {
+                console.warn('[Raid Hunter] Remote control: connection lost:', error.message);
+            }
+        }
+        if (!rcRunning) return;
+        rcSetStatus('Reconnecting...');
+        await rcSleep(rcBackoffMs);
+        rcBackoffMs = Math.min(rcBackoffMs * 2, 60000);
+    }
+}
+
+function rcStart() {
+    if (rcRunning || !localStorage.getItem(RC_REFRESH_KEY)) return;
+    rcRunning = true;
+    rcAuthFailures = 0;
+    rcSetStatus('Connecting...');
+    if (!rcStateTimer) {
+        rcStateTimer = setInterval(() => rcPublishState(false), RC_STATE_CHECK_MS);
+    }
+    rcRunLoop();
+}
+
+function rcStop() {
+    rcRunning = false;
+    rcConnected = false;
+    if (rcStreamAbort) {
+        try { rcStreamAbort.abort(); } catch (_) { /* already closed */ }
+        rcStreamAbort = null;
+    }
+    if (rcIdleTimer) {
+        clearTimeout(rcIdleTimer);
+        rcIdleTimer = null;
+    }
+    if (rcReconnectTimer) {
+        clearTimeout(rcReconnectTimer);
+        rcReconnectTimer = null;
+    }
+    if (rcSleepResolve) {
+        rcSleepResolve();
+        rcSleepResolve = null;
+    }
+    if (rcStateTimer) {
+        clearInterval(rcStateTimer);
+        rcStateTimer = null;
+    }
+    rcIdToken = null;
+    rcIdTokenExpiresAt = 0;
+    rcLastStateJson = '';
+    rcLastQuickSig = '';
+    rcSetStatus('Not connected');
+}
+
+function rcSignOut() {
+    rcStop();
+    localStorage.removeItem(RC_REFRESH_KEY);
+}
+
+function rcGetPlayerName() {
+    try {
+        return globalThis.state?.player?.getSnapshot?.()?.context?.name || '';
+    } catch (_) {
+        return '';
+    }
+}
+
+// Used by the Mod Settings admin section (the UI lives there, the engine stays here).
+const rcStatusListeners = new Set();
+window.RaidHunterRemote = {
+    getStatus: () => rcStatusText,
+    getDevice: rcDeviceId,
+    isSignedIn: () => !!localStorage.getItem(RC_REFRESH_KEY),
+    onStatus(listener) {
+        rcStatusListeners.add(listener);
+        return () => rcStatusListeners.delete(listener);
+    },
+    async connect(device, email, password) {
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(device)) {
+            rcSetStatus('Device name: letters, digits, - and _ only');
+            return;
+        }
+        rcStop();
+        localStorage.setItem(RC_DEVICE_KEY, device);
+        rcSetStatus('Signing in...');
+        try {
+            await rcSignIn(email, password);
+            rcStart();
+        } catch (error) {
+            rcSetStatus('Sign-in failed: ' + error.message);
+        }
+    },
+    disconnect: () => rcSignOut()
+};
+
 function init() {
-    
+
     // Register with mod coordination system
     if (window.ModCoordination) {
         window.ModCoordination.registerMod('Raid Hunter', {
@@ -6593,6 +7080,9 @@ function init() {
     
     // Set up page visibility monitoring for foreground/background transitions
     setupPageVisibilityMonitoring();
+
+    // Starts only when an admin has signed in before (stored refresh token); otherwise a no-op.
+    rcStart();
 
     console.log('[Raid Hunter] Raid Hunter Mod initialized - waiting for shared boot-ready signal before checking raids');
 }
@@ -7502,6 +7992,11 @@ function cleanupRaidHunter() {
         // 13. Reset all state using centralized function
         resetState('full');
         
+        // 14. Close the remote-control stream and timers (keeps the stored sign-in)
+        rcStop();
+        rcStatusListeners.clear();
+        delete window.RaidHunterRemote;
+
         console.log('[Raid Hunter] Mod cleanup completed');
     } catch (error) {
         console.error('[Raid Hunter] Error during mod cleanup:', error);

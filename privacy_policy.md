@@ -51,6 +51,8 @@ The extension and bundled mods may communicate with the following destinations, 
 
 **Optional feature use.** Some features (for example best-runs backup/sync in Mod Settings, VIP List, Guilds, Quests, and Challenges) can read or write data to our **Firebase Realtime Database** instance at `vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app` when you enable those features or use those mods. The database runs on **Google Firebase** infrastructure; Google’s processing is described in [Google’s Privacy Policy](https://policies.google.com/privacy). We choose what paths and rules apply in our Firebase project; you choose whether to upload data (for example encrypted best runs) by turning those options on.
 
+**Maintainer sign-in.** Maintainer-only tools can sign in with **Firebase Authentication** (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`, operated by Google). The password is sent once to Google and is never stored; only a refresh token stays on the device, until the maintainer signs out. Other users never see or use this.
+
 We do **not** operate the Bestiary Arena game or GitHub.
 
 ## Data Sharing

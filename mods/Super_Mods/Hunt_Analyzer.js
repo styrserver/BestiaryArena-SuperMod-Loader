@@ -285,9 +285,16 @@ function compareLootEntries(a, b) {
     return (EQUIPMENT_STAT_ORDER[statA] || 9) - (EQUIPMENT_STAT_ORDER[statB] || 9) || NAME_COLLATOR.compare(statA, statB);
 }
 
-function compareCreatureEntries(a, b) {
+// Shiny, then sealed, then the rest (the order of the section headers)
+function compareCreatureGroups(a, b) {
     if (a.isShiny !== b.isShiny) return a.isShiny ? -1 : 1;
     if (!!a.isSealed !== !!b.isSealed) return a.isSealed ? -1 : 1;
+    return 0;
+}
+
+function compareCreatureEntries(a, b) {
+    const groupCompare = compareCreatureGroups(a, b);
+    if (groupCompare !== 0) return groupCompare;
 
     const nameCompare = NAME_COLLATOR.compare(a.originalName || '', b.originalName || '');
     if (nameCompare !== 0) return nameCompare;
@@ -298,22 +305,24 @@ function compareCreatureEntries(a, b) {
     return 0;
 }
 
-// Panel grid order, chosen in Mod Settings ("Sort loot & creatures by"). 'default' = the type order
-// above; the others fall back to it for ties. The copied summary always uses the type order.
+// Panel grid order, chosen in Mod Settings ("Sort loot & creatures by"). Entries always stay in their
+// section (shiny / sealed / normal, equipment / items / runes); the mode orders each section:
+// 'quantity' (default) and 'rarity' fall back to the name order above for ties, 'default' is that
+// name order. The copied summary always uses the name order.
 const HUNT_ANALYZER_GRID_SORT_MODES = ['default', 'quantity', 'rarity'];
 
 function getGridSortMode() {
     const mode = HuntAnalyzerState.settings.gridSortBy;
-    return HUNT_ANALYZER_GRID_SORT_MODES.includes(mode) ? mode : 'default';
+    return HUNT_ANALYZER_GRID_SORT_MODES.includes(mode) ? mode : 'quantity';
 }
 
 // Sorts the panel's loot or creature grid entries in place; getRarity reads the per-kind rarity.
-function sortGridEntries(entries, fallbackCompare, { getRarity }) {
+function sortGridEntries(entries, fallbackCompare, { getRarity, compareGroup }) {
     const primary = {
         quantity: (a, b) => (b.count || 0) - (a.count || 0),
         rarity: (a, b) => getRarity(b) - getRarity(a)
     }[getGridSortMode()];
-    return entries.sort(primary ? (a, b) => primary(a, b) || fallbackCompare(a, b) : fallbackCompare);
+    return entries.sort(primary ? (a, b) => compareGroup(a, b) || primary(a, b) || fallbackCompare(a, b) : fallbackCompare);
 }
 
 // Reset functions of confirm buttons currently armed, so closing the panel can disarm them
@@ -673,6 +682,8 @@ const HuntAnalyzerState = {
       includeCreatureSellValue: true,
       includeDragonPlantCollect: true,
       includeDisenchantedEquipments: true,
+      // Creatures and items with several tiers fold into one tile (search-bar button); tiers show separately by default
+      collapseTiers: false,
       visibility: {
         sessions: true,
         winLoss: true,
@@ -1903,6 +1914,107 @@ HuntAnalyzerState.timeTracking.awaitingFirstBattle = true;
 // 2.10. Data Persistence System
 // =======================
 
+// Loot tile with several rarities: item name, then one rarity-coloured line per rarity
+function setLootTierTooltip(visual, data) {
+    visual.removeAttribute('title');
+    visual.dataset.haTipLines = '1';
+    visual._haTipLines = [
+        { text: data.originalName },
+        ...data.parts.map((part) => ({
+            text: `${getLootRarityText(part) || `Rarity ${part.rarity}`}${part.isEquipment && part.stat ? ` (${String(part.stat).toUpperCase()})` : ''}: ${formatExactInt(part.count || 1)}`,
+            rarity: part.rarity || 0
+        }))
+    ];
+}
+
+// One tooltip look for the whole panel. Elements keep setting plain `title`s (or `_haTipLines` for
+// rarity-coloured lines); the panel's delegated mouseover swaps the native tooltip for ours.
+const HUNT_TOOLTIP_ID = 'ha-tooltip';
+const HUNT_TOOLTIP_SELECTOR = '[title], [data-ha-tip], [data-ha-tip-lines]';
+let huntTooltipAnchor = null;
+let huntTooltipPointer = null;
+
+function hideHuntTooltip() {
+    huntTooltipAnchor = null;
+    document.getElementById(HUNT_TOOLTIP_ID)?.remove();
+}
+
+// lines: [{ text, rarity? }] where rarity colours the line with the game's text-rarity class
+function showHuntTooltip(anchor, lines) {
+    document.getElementById(HUNT_TOOLTIP_ID)?.remove();
+    const tooltip = document.createElement('div');
+    tooltip.id = HUNT_TOOLTIP_ID;
+    tooltip.className = `${window.BAPanelStyle.classes.inset} pixel-font-14 text-whiteRegular`;
+    tooltip.style.cssText = 'position: fixed; z-index: 10000; pointer-events: none; padding: 4px 6px; max-width: 280px; white-space: pre-wrap;';
+    for (const { text, rarity } of lines) {
+        const line = document.createElement('div');
+        if (rarity) line.className = `text-rarity-${rarity}`;
+        line.textContent = text;
+        tooltip.appendChild(line);
+    }
+    document.body.appendChild(tooltip);
+    const rect = anchor.getBoundingClientRect();
+    const width = tooltip.offsetWidth;
+    const height = tooltip.offsetHeight;
+    const left = Math.max(4, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 4));
+    const top = rect.bottom + 4 + height > window.innerHeight ? Math.max(4, rect.top - height - 4) : rect.bottom + 4;
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+}
+
+// A tile rebuilt under a resting pointer gets no mouseover, so its native `title` would show: move every
+// title in the new cell over to our tooltip text straight away.
+function moveNativeTitlesToHuntTooltip(root) {
+    for (const element of [root, ...root.querySelectorAll('[title]')]) {
+        if (!element.hasAttribute('title')) continue;
+        element.dataset.haTip = element.getAttribute('title');
+        element.removeAttribute('title');
+    }
+}
+
+function getHuntTooltipLines(anchor) {
+    if (anchor._haTipLines) return anchor._haTipLines;
+    if (anchor.hasAttribute('title')) {
+        anchor.dataset.haTip = anchor.getAttribute('title');
+        anchor.removeAttribute('title');
+    }
+    const text = anchor.dataset.haTip;
+    return text ? text.split('\n').map((line) => ({ text: line })) : null;
+}
+
+// After a re-render replaced the tiles: show the tooltip again for whatever is under the pointer
+function restoreHuntTooltip() {
+    if (!huntTooltipPointer) return;
+    const panel = document.getElementById(PANEL_ID);
+    const anchor = document.elementFromPoint(huntTooltipPointer.x, huntTooltipPointer.y)?.closest?.(HUNT_TOOLTIP_SELECTOR);
+    if (!panel || !anchor || !panel.contains(anchor)) return;
+    const lines = getHuntTooltipLines(anchor);
+    if (!lines) return;
+    huntTooltipAnchor = anchor;
+    showHuntTooltip(anchor, lines);
+}
+
+function onHuntPanelMouseOver(event) {
+    const panel = event.currentTarget;
+    huntTooltipPointer = { x: event.clientX, y: event.clientY };
+    const anchor = event.target.closest?.(HUNT_TOOLTIP_SELECTOR);
+    if (anchor === huntTooltipAnchor) {
+        if (anchor.hasAttribute('title')) getHuntTooltipLines(anchor);
+        return;
+    }
+    if (!anchor || !panel.contains(anchor)) {
+        hideHuntTooltip();
+        return;
+    }
+    const lines = getHuntTooltipLines(anchor);
+    if (!lines) {
+        hideHuntTooltip();
+        return;
+    }
+    huntTooltipAnchor = anchor;
+    showHuntTooltip(anchor, lines);
+}
+
 // Function to create inventory-style creature portrait like the game does
 function createInventoryStyleCreaturePortrait(creatureData) {
     const containerSlot = createContainerSlot('34px');
@@ -1927,11 +2039,13 @@ function createInventoryStyleCreaturePortrait(creatureData) {
     containerSlot.appendChild(img);
     containerSlot.appendChild(levelSpan);
 
-    const creatureFlags = [
-        creatureData.isShiny ? t('mods.huntAnalyzer.shiny') : '',
-        creatureData.isSealed ? t('mods.huntAnalyzer.sealed') : ''
-    ].filter(Boolean);
-    containerSlot.title = `${creatureData.originalName}${creatureFlags.length ? ` (${creatureFlags.join(', ')})` : ''}: ${formatExactInt(creatureData.count || 1)}`;
+    // Tier lines in rarity colours (the section header already says sealed/shiny, the tile the count);
+    // a tile with several tiers lists each one.
+    containerSlot.dataset.haTipLines = '1';
+    containerSlot._haTipLines = (creatureData.parts || [creatureData]).map((part) => ({
+        text: `${part.tierName}: ${formatExactInt(part.count || 1)}`,
+        rarity: part.tierLevel || 1
+    }));
     
     if (creatureData.isShiny) {
         const shinyIcon = document.createElement('img');
@@ -1951,6 +2065,52 @@ function createInventoryStyleCreaturePortrait(creatureData) {
     }
     
     return containerSlot;
+}
+
+const EXPAND_ALL_ID = 'mod-expand-all';
+
+function getConsolidatedLootAndCreatures() {
+    return [
+        consolidateLootEntries(Array.from(HuntAnalyzerState.data.aggregatedLoot.values())),
+        consolidateCreatureEntries(Array.from(HuntAnalyzerState.data.aggregatedCreatures.values()))
+    ];
+}
+
+function saveCollapseTiersSetting(value) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(HUNT_ANALYZER_SETTINGS_KEY) || '{}');
+        saved.collapseTiers = value;
+        localStorage.setItem(HUNT_ANALYZER_SETTINGS_KEY, JSON.stringify(saved));
+    } catch (error) {
+        console.warn('[Hunt Analyzer] Could not save the tier fold setting:', error);
+    }
+}
+
+// Search-bar button: shows every tier of every item and creature as its own tile, or folds each into one
+// tile. Hidden while nothing has more than one tier.
+function refreshExpandAllButton(consolidatedLoot, consolidatedCreatures) {
+    const button = document.getElementById(EXPAND_ALL_ID);
+    if (!button) return;
+    const hasTiers = [...consolidatedLoot, ...consolidatedCreatures].some((entry) => entry.parts);
+    const allOpen = !HuntAnalyzerState.settings.collapseTiers;
+    button.style.display = hasTiers ? '' : 'none';
+    button.textContent = t(allOpen ? 'mods.huntAnalyzer.collapseTiers' : 'mods.huntAnalyzer.expandTiers');
+    button.dataset.haTip = t(allOpen ? 'mods.huntAnalyzer.collapseAllCreatures' : 'mods.huntAnalyzer.expandAllCreatures');
+}
+
+function createExpandAllButton() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = EXPAND_ALL_ID;
+    button.className = `${window.BAPanelStyle.classes.button} -mb-px h-[19px] shrink-0`;
+    button.style.display = 'none';
+    button.style.marginLeft = '4px';
+    button.addEventListener('click', () => {
+        HuntAnalyzerState.settings.collapseTiers = !HuntAnalyzerState.settings.collapseTiers;
+        saveCollapseTiersSetting(HuntAnalyzerState.settings.collapseTiers);
+        renderAllSessions();
+    });
+    return button;
 }
 
 // Function to create inventory-style item portrait like the game does
@@ -3054,13 +3214,94 @@ function buildLootAggregateKey(item) {
 }
 
 function buildCreatureAggregateKey(creature) {
-    const isSealed = !!creature.isSealed;
     const shinyPart = creature.isShiny ? 'shiny' : 'normal';
-    // Sealed creatures should stack regardless of genes/tier roll.
-    if (isSealed) {
-        return `${creature.gameId}_sealed_${shinyPart}`;
+    return `${creature.gameId}_${creature.tierLevel}_${shinyPart}_${creature.isSealed ? 'sealed' : 'unsealed'}`;
+}
+
+// One tile per creature, kept apart by shiny/normal and sealed/unsealed, whatever its tier.
+function buildCreatureGroupKey(creature) {
+    return `${creature.gameId}_${creature.isShiny ? 'shiny' : 'normal'}_${creature.isSealed ? 'sealed' : 'unsealed'}_group`;
+}
+
+function mergeCreatureAggregateEntry(aggregateMap, creature, base = creature) {
+    return mergeAggregateEntry(aggregateMap, buildCreatureAggregateKey(creature), base);
+}
+
+// Folds the per-tier creature entries into one entry per creature for the panel grid. The tile shows the
+// best tier and the total; parts holds the per-tier entries (best first) for the + breakdown. A creature
+// with one entry stays as it is.
+function consolidateCreatureEntries(entries) {
+    const groups = new Map();
+    for (const entry of entries) {
+        const key = buildCreatureGroupKey(entry);
+        const group = groups.get(key);
+        if (group) group.push(entry); else groups.set(key, [entry]);
     }
-    return `${creature.gameId}_${creature.tierLevel}_${shinyPart}_unsealed`;
+    const result = [];
+    for (const [groupKey, parts] of groups) {
+        if (parts.length === 1) {
+            result.push({ ...parts[0], groupKey });
+            continue;
+        }
+        parts.sort((a, b) => (b.tierLevel || 0) - (a.tierLevel || 0));
+        const best = parts[0];
+        result.push({
+            ...best,
+            groupKey,
+            count: parts.reduce((sum, part) => sum + (part.count || 0), 0),
+            parts
+        });
+    }
+    return result;
+}
+
+// One tile per item name (equipment kept apart from same-named items), whatever its rarity or stat.
+function buildLootGroupKey(item) {
+    return `${item.originalName}_${item.isEquipment ? 'equipment' : 'item'}_loot_group`;
+}
+
+// Same idea as consolidateCreatureEntries for loot: best rarity frame, total count, parts best first.
+function consolidateLootEntries(entries) {
+    const groups = new Map();
+    for (const entry of entries) {
+        const key = buildLootGroupKey(entry);
+        const group = groups.get(key);
+        if (group) group.push(entry); else groups.set(key, [entry]);
+    }
+    const result = [];
+    for (const [groupKey, parts] of groups) {
+        if (parts.length === 1) {
+            result.push({ ...parts[0], groupKey });
+            continue;
+        }
+        // The tile takes the best rarity; among equals the most-dropped variant (its stat icon)
+        parts.sort(compareLootEntries);
+        parts.sort((a, b) => (b.rarity || 0) - (a.rarity || 0) || (b.count || 0) - (a.count || 0));
+        result.push({
+            ...parts[0],
+            groupKey,
+            count: parts.reduce((sum, part) => sum + (part.count || 0), 0),
+            parts
+        });
+    }
+    return result;
+}
+
+// Tiles in order; a tile that is not collapsed is replaced by its per-tier tiles
+function expandGroupedEntries(consolidated, kind) {
+    const collapsed = HuntAnalyzerState.settings.collapseTiers;
+    const result = [];
+    for (const entry of consolidated) {
+        if (entry.parts && !collapsed) {
+            const parts = entry.parts.map((part) => ({ ...part, isPart: true, parentEntry: entry }));
+            // While searching, show only the tiers that match (all of them if none does, e.g. a rate test)
+            const matching = isSearchActive() ? filterGridEntriesBySearch(parts, kind) : parts;
+            result.push(...(matching.length ? matching : parts));
+        } else {
+            result.push(entry);
+        }
+    }
+    return result;
 }
 
 function mergeAggregateEntry(aggregateMap, key, entry, { onMerged } = {}) {
@@ -3133,6 +3374,9 @@ function getFilteredDropRates() {
     return memoizeForSessions(`dropRates\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`, (sessions) => {
         const lootBattlesByKey = new Map();
         const creatureBattlesByKey = new Map();
+        // Battles in which the creature dropped at all, whatever its tier (the consolidated tile's rate)
+        const creatureGroupBattlesByKey = new Map();
+        const lootGroupBattlesByKey = new Map();
         const countBattle = (entries, buildKey, battlesByKey) => {
             const seen = new Set();
             for (const entry of entries || []) {
@@ -3147,9 +3391,11 @@ function getFilteredDropRates() {
             if (!sessionMatchesFilters(session)) continue;
             battles += 1;
             countBattle(session.loot, buildLootAggregateKey, lootBattlesByKey);
+            countBattle(session.loot, buildLootGroupKey, lootGroupBattlesByKey);
             countBattle(session.creatures, buildCreatureAggregateKey, creatureBattlesByKey);
+            countBattle(session.creatures, buildCreatureGroupKey, creatureGroupBattlesByKey);
         }
-        return { battles, lootBattlesByKey, creatureBattlesByKey };
+        return { battles, lootBattlesByKey, lootGroupBattlesByKey, creatureBattlesByKey, creatureGroupBattlesByKey };
     });
 }
 
@@ -3205,7 +3451,8 @@ function getDropRateSignature(dropBattles, battles) {
 // Cell kept across a battle: only its badge tooltip (drops/battles) moves on.
 function refreshCellRateTooltip(cell, dropBattles, battles) {
     const badge = cell.querySelector('[data-ha-rate]');
-    if (badge && battles && dropBattles) badge.title = getDropRateTooltip(dropBattles, battles);
+    // Not `title`: a native tooltip would pop up next to ours when the pointer rests on the badge
+    if (badge && battles && dropBattles) badge.dataset.haTip = getDropRateTooltip(dropBattles, battles);
 }
 
 function createBattleShareBadge(dropBattles, battles, options) {
@@ -3213,15 +3460,30 @@ function createBattleShareBadge(dropBattles, battles, options) {
     return createRateBadge(dropBattles / battles, getDropRateTooltip(dropBattles, battles), options);
 }
 
+// Battles a loot grid entry dropped in: a part counts its own tier, an item tile any of its tiers
+function getLootEntryDropBattles(lootEntry, { lootBattlesByKey, lootGroupBattlesByKey }) {
+    return (lootEntry.isPart
+        ? lootBattlesByKey.get(buildLootAggregateKey(lootEntry))
+        : lootGroupBattlesByKey.get(buildLootGroupKey(lootEntry))) || 0;
+}
+
 function createDropRateOverlay(lootEntry) {
-    const { battles, lootBattlesByKey } = getFilteredDropRates();
-    return createBattleShareBadge(lootBattlesByKey.get(buildLootAggregateKey(lootEntry)) || 0, battles);
+    const rates = getFilteredDropRates();
+    return createBattleShareBadge(getLootEntryDropBattles(lootEntry, rates), rates.battles);
+}
+
+// Battles a grid entry dropped in: a part counts its own tier, a creature tile any of its tiers
+function getCreatureEntryDropBattles(creatureEntry, { creatureBattlesByKey, creatureGroupBattlesByKey }) {
+    return (creatureEntry.isPart
+        ? creatureBattlesByKey.get(buildCreatureAggregateKey(creatureEntry))
+        : creatureGroupBattlesByKey.get(buildCreatureGroupKey(creatureEntry))) || 0;
 }
 
 function createCreatureDropRateOverlay(creatureEntry) {
-    const { battles, creatureBattlesByKey } = getFilteredDropRates();
+    const rates = getFilteredDropRates();
+    const { battles } = rates;
     return createBattleShareBadge(
-        creatureBattlesByKey.get(buildCreatureAggregateKey(creatureEntry)) || 0,
+        getCreatureEntryDropBattles(creatureEntry, rates),
         battles,
         { corner: creatureEntry.isSealed ? 'left' : 'right' }
     );
@@ -3439,7 +3701,7 @@ class DataProcessor {
       if (creature.isSealed) {
         HuntAnalyzerState.totals.sealed += 1;
       }
-      mergeAggregateEntry(aggregatedCreaturesForSession, buildCreatureAggregateKey(creature), { count: 1, ...creature });
+      mergeCreatureAggregateEntry(aggregatedCreaturesForSession, creature, { count: 1, ...creature });
     });
 
     // Update stamina spent
@@ -3562,11 +3824,7 @@ class DataProcessor {
         });
 
         sessionData.creatures.forEach((creature) => {
-            mergeAggregateEntry(
-                this.state.data.aggregatedCreatures,
-                buildCreatureAggregateKey(creature),
-                creature
-            );
+            mergeCreatureAggregateEntry(this.state.data.aggregatedCreatures, creature);
             if (creature.isShiny) HuntAnalyzerState.totals.shiny += creature.count;
             if (creature.isSealed) HuntAnalyzerState.totals.sealed += creature.count;
             HuntAnalyzerState.totals.creatures += creature.count || 0;
@@ -3863,6 +4121,7 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
         let record = cells.get(key);
         if (!record || record.signature !== signature) {
             const cell = buildCell(data);
+            moveNativeTitlesToHuntTooltip(cell);
             if (record?.cell.parentNode === grid) {
                 if (record.cell === anchor) anchor = cell;
                 grid.replaceChild(cell, record.cell);
@@ -3907,8 +4166,11 @@ const LOOT_GROUP_LABEL_KEYS = { 1: 'lootGroupRunes', 2: 'lootGroupEquipment', 3:
 // Panel order of the loot sections: Equipment, Items, Runes (the English titles' alphabetical order,
 // fixed so it does not change with the language), then the usual item order
 const LOOT_GROUP_PANEL_RANK = { 2: 1, 3: 2, 1: 3 };
+function compareLootGroups(a, b) {
+    return LOOT_GROUP_PANEL_RANK[getItemCategory(a)] - LOOT_GROUP_PANEL_RANK[getItemCategory(b)];
+}
 function compareLootEntriesByGroupName(a, b) {
-    return LOOT_GROUP_PANEL_RANK[getItemCategory(a)] - LOOT_GROUP_PANEL_RANK[getItemCategory(b)] || compareLootEntries(a, b);
+    return compareLootGroups(a, b) || compareLootEntries(a, b);
 }
 
 // Group objects are shared per language, so sorting and rendering never call t() per entry
@@ -3936,6 +4198,8 @@ function getLootGroup(item) {
 
 // Creature groups, same order as compareCreatureEntries: shiny, then sealed, then the rest.
 function getCreatureGroup(creature) {
+    // An expanded part stays under its tile's header
+    if (creature.parentEntry) creature = creature.parentEntry;
     if (creature.isShiny) return getCachedGroup(1, 'shiny');
     if (creature.isSealed) return getCachedGroup(2, 'sealed');
     return getCachedGroup(3, 'creatureGroupNormal');
@@ -3943,9 +4207,17 @@ function getCreatureGroup(creature) {
 
 // Search box. Words match the name; key:value terms narrow further, all terms must match, -term excludes.
 //   type:rune|equipment|item  type:shiny|sealed|normal   rarity:4  tier:3+  t5  t3+  t2-4   rate:<5   count:>10
+//   Plain words also match a rarity name (legendary, epic, rare, uncommon, common, ...) of any tier the
+//   entry dropped in, and shiny / sealed / normal; tier:epic+ and tier:rare-legendary take names too.
 // An unknown key, or a number test that is still being typed, never empties the lists: unknown keys are
 // matched as plain text and unfinished tests are ignored.
 const SEARCH_KEYS = { type: 'type', rarity: 'rarity', tier: 'rarity', rate: 'rate', count: 'count' };
+
+const RARITY_WORD_NUMBERS = { common: 1, uncommon: 2, rare: 3, epic: 4, mythic: 4, legendary: 5 };
+
+function normalizeRarityWords(value) {
+    return value.replace(/[a-z]+/g, (word) => RARITY_WORD_NUMBERS[word] ?? word);
+}
 
 function parseSearchQuery(text) {
     const terms = [];
@@ -3996,24 +4268,31 @@ function matchSearchTerm(term, facts) {
     let ok;
     if (term.key === null) {
         if (!term.value || term.value === '-') return null;
-        ok = facts.name.includes(term.value);
+        ok = facts.name.includes(term.value) || facts.words.includes(term.value);
     } else if (term.key === 'type') {
         if (!term.value) return null;
         ok = facts.types.some((type) => type.startsWith(term.value));
     } else {
-        const test = parseNumberTest(term.value);
+        const test = parseNumberTest(term.key === 'rarity' ? normalizeRarityWords(term.value) : term.value);
         if (!test) return null;
         ok = test(facts[term.key]);
     }
     return term.negate ? !ok : ok;
 }
 
+function getLootRarityText(item) {
+    return item._descriptiveRarity || window.inventoryDatabase?.rarityText?.[item.rarity] || '';
+}
+
 function getLootSearchFacts(item, dropBattles, battles) {
     const category = getItemCategory(item);
     const types = [['rune'], ['equipment', 'equip'], ['item', 'other']][category - 1].slice();
     types.push(t('mods.huntAnalyzer.' + LOOT_GROUP_LABEL_KEYS[category]).toLowerCase());
+    // Every rarity the item dropped in, not just its best one
+    const words = (item.parts || [item]).map((part) => String(getLootRarityText(part)).toLowerCase()).filter(Boolean);
     return {
         name: (item.originalName || '').toLowerCase(),
+        words,
         types,
         rarity: item.rarity || 0,
         count: item.count || 0,
@@ -4026,8 +4305,12 @@ function getCreatureSearchFacts(creature, dropBattles, battles) {
     if (creature.isShiny) types.push('shiny');
     if (creature.isSealed) types.push('sealed');
     if (!creature.isShiny && !creature.isSealed) types.push('normal', t('mods.huntAnalyzer.creatureGroupNormal').toLowerCase());
+    // Every tier the creature dropped in, not just its best one
+    const words = (creature.parts || [creature]).map((part) => String(part.tierName || '').toLowerCase());
+    words.push(...types.filter((type) => type === 'shiny' || type === 'sealed' || type === 'normal'));
     return {
         name: (creature.originalName || '').toLowerCase(),
+        words,
         types,
         rarity: creature.tierLevel || 0,
         count: creature.count || 0,
@@ -4043,13 +4326,15 @@ function isSearchActive() {
 function filterGridEntriesBySearch(entries, kind) {
     const terms = parseSearchQuery(HuntAnalyzerState.ui.searchQuery);
     if (!terms.length) return entries;
-    const { battles, lootBattlesByKey, creatureBattlesByKey } = getFilteredDropRates();
+    const rates = getFilteredDropRates();
+    const { battles } = rates;
     const isLoot = kind === 'loot';
-    const battlesByKey = isLoot ? lootBattlesByKey : creatureBattlesByKey;
-    const keyOf = isLoot ? buildLootAggregateKey : buildCreatureAggregateKey;
     const getFacts = isLoot ? getLootSearchFacts : getCreatureSearchFacts;
     return entries.filter((entry) => {
-        const facts = getFacts(entry, battlesByKey.get(keyOf(entry)) || 0, battles);
+        const dropBattles = isLoot
+            ? getLootEntryDropBattles(entry, rates)
+            : getCreatureEntryDropBattles(entry, rates);
+        const facts = getFacts(entry, dropBattles, battles);
         return terms.every((term) => matchSearchTerm(term, facts) !== false);
     });
 }
@@ -4071,28 +4356,40 @@ function renderAllSessions() {
         return;
     }
 
+    const hadTooltip = !!huntTooltipAnchor;
+    hideHuntTooltip();
     dataProcessor.aggregateData();
     updatePanelResourceTotalDisplays();
     refreshPanelSectionTitles();
 
-    const { battles, lootBattlesByKey, creatureBattlesByKey } = getFilteredDropRates();
+    const rates = getFilteredDropRates();
+    const { battles } = rates;
     const prefix = getGridSignaturePrefix();
+    const [consolidatedLoot, consolidatedCreatures] = getConsolidatedLootAndCreatures();
+    refreshExpandAllButton(consolidatedLoot, consolidatedCreatures);
 
     syncGrid(
         lootDiv,
-        sortGridEntries(filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedLoot.values()), 'loot'), getGridSortMode() === 'default' ? compareLootEntriesByGroupName : compareLootEntries, {
-            getRarity: (entry) => entry.rarity || 0
-        }),
+        expandGroupedEntries(sortGridEntries(filterGridEntriesBySearch(consolidatedLoot, 'loot'), compareLootEntriesByGroupName, {
+            getRarity: (entry) => entry.rarity || 0,
+            compareGroup: compareLootGroups
+        }), 'loot'),
         {
             emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
-            groupOf: getGridSortMode() === 'default' ? getLootGroup : null,
-            keyOf: buildLootAggregateKey,
-            signatureOf: (data, key) => `${prefix}|${data.count}|${getDropRateSignature(lootBattlesByKey.get(key) || 0, battles)}`,
-            refreshCell: (cell, data, key) => refreshCellRateTooltip(cell, lootBattlesByKey.get(key) || 0, battles),
+            groupOf: getLootGroup,
+            keyOf: (data) => (data.isPart || !data.parts ? buildLootAggregateKey(data) : data.groupKey),
+            signatureOf: (data) => `${prefix}|${data.count}|${data.rarity}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getLootEntryDropBattles(data, rates), battles)}`,
+            refreshCell: (cell, data) => refreshCellRateTooltip(cell, getLootEntryDropBattles(data, rates), battles),
             buildCell: (data) => {
                 const cell = createGridEntryCell();
                 const iconWrapper = createGridIconWrapper();
-                mountGridVisual(iconWrapper, resolveLootGridVisual(data), '🎲');
+                const lootVisual = resolveLootGridVisual(data);
+                if (lootVisual instanceof HTMLElement) {
+                    if (data.parts) setLootTierTooltip(lootVisual, data);
+                    // Game-made portraits (equipment, some runes) come without a tooltip of their own
+                    else if (!lootVisual.hasAttribute('title') && !lootVisual.dataset.haTip) lootVisual.title = `${data.originalName}: ${formatExactInt(data.count || 1)}`;
+                }
+                mountGridVisual(iconWrapper, lootVisual, '🎲');
                 cell.appendChild(iconWrapper);
                 return cell;
             }
@@ -4101,15 +4398,16 @@ function renderAllSessions() {
 
     syncGrid(
         creatureDiv,
-        sortGridEntries(filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedCreatures.values()), 'creature'), compareCreatureEntries, {
-            getRarity: (entry) => entry.tierLevel || 0
-        }),
+        expandGroupedEntries(sortGridEntries(filterGridEntriesBySearch(consolidatedCreatures, 'creature'), compareCreatureEntries, {
+            getRarity: (entry) => entry.tierLevel || 0,
+            compareGroup: compareCreatureGroups
+        }), 'creature'),
         {
             emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
-            groupOf: getGridSortMode() === 'default' ? getCreatureGroup : null,
-            keyOf: buildCreatureAggregateKey,
-            signatureOf: (data, key) => `${prefix}|${data.count}|${getDropRateSignature(creatureBattlesByKey.get(key) || 0, battles)}`,
-            refreshCell: (cell, data, key) => refreshCellRateTooltip(cell, creatureBattlesByKey.get(key) || 0, battles),
+            groupOf: getCreatureGroup,
+            keyOf: (data) => (data.isPart || !data.parts ? buildCreatureAggregateKey(data) : data.groupKey),
+            signatureOf: (data) => `${prefix}|${data.count}|${data.tierLevel}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getCreatureEntryDropBattles(data, rates), battles)}`,
+            refreshCell: (cell, data) => refreshCellRateTooltip(cell, getCreatureEntryDropBattles(data, rates), battles),
             buildCell: (data) => {
                 const cell = createGridEntryCell();
                 const iconWrapper = createGridIconWrapper();
@@ -4125,6 +4423,7 @@ function renderAllSessions() {
         }
     );
 
+    if (hadTooltip) restoreHuntTooltip();
     updatePanelDisplay(); // Update overall rates after rendering all sessions
 }
 
@@ -4635,7 +4934,7 @@ function ingestSessionIntoMapGroup(group, session, overallStartTime) {
     const creatureSeen = new Set();
     (session.creatures || []).forEach((creature) => {
         const key = buildCreatureAggregateKey(creature);
-        mergeAggregateEntry(group.creatures, key, creature);
+        mergeCreatureAggregateEntry(group.creatures, creature);
         countDropBattle(group.creatureBattlesByKey, key, creatureSeen);
         group.totalCreatures += creature.count;
         if (creature.isShiny) group.totalShiny += creature.count;
@@ -4745,9 +5044,14 @@ function formatLootSummaryLines(sortedLoot, mapData) {
     );
 }
 
+// "Shiny Sealed " before the creature name in the copied summary (words, no icons)
+function getCreatureSummaryPrefix(creature) {
+    return `${creature.isShiny ? `${t('mods.huntAnalyzer.shiny')} ` : ''}${creature.isSealed ? `${t('mods.huntAnalyzer.sealed')} ` : ''}`;
+}
+
 function formatCreatureSummaryLines(sortedCreatures, mapData) {
     const rateOf = (creature) => mapData.creatureBattlesByKey.get(buildCreatureAggregateKey(creature));
-    const markersOf = (creature) => `${creature.isSealed ? '⭐ ' : ''}${creature.isShiny ? '✨ ' : ''}`;
+    const markersOf = getCreatureSummaryPrefix;
     return formatGroupedSummaryLines(
         sortedCreatures,
         (creature) => `${markersOf(creature)}${creature.originalName}`,
@@ -4772,7 +5076,7 @@ function formatLootSummaryLine(item) {
 }
 
 function formatCreatureSummaryLine(creature) {
-    const markers = `${creature.isSealed ? '⭐ ' : ''}${creature.isShiny ? '✨ ' : ''}`;
+    const markers = getCreatureSummaryPrefix(creature);
     return `    ${markers}${creature.originalName} (${creature.tierName}): x${creature.count}`;
 }
 
@@ -5045,7 +5349,7 @@ function updateFilteredSectionTitle(titleId, labelKey, totalCount, shownCount = 
     if (count) {
         const searching = isSearchActive() && shownCount !== totalCount;
         count.textContent = searching ? `${formatCompactInt(shownCount)}/${formatCompactInt(totalCount)}` : formatCompactInt(totalCount);
-        count.title = searching ? `${formatExactInt(shownCount)}/${formatExactInt(totalCount)}` : formatExactInt(totalCount);
+        count.dataset.haTip = searching ? `${formatExactInt(shownCount)}/${formatExactInt(totalCount)}` : formatExactInt(totalCount);
     }
 }
 
@@ -5146,7 +5450,8 @@ function resolveLootGridVisual(data) {
         count: data.count,
         isEquipment: data.isEquipment,
         gameId: data.gameId,
-        stat: data.stat
+        stat: data.stat,
+        isPart: data.isPart
     });
 }
 
@@ -5478,14 +5783,16 @@ function applySearchQuery(value) {
 
 // Same markup as the game's own search fields: 18px bar, gray input, small clear button
 function createSearchInput() {
-    return window.BAPanelStyle.searchInput({
+    const { bar } = window.BAPanelStyle.searchInput({
         id: 'mod-search-input',
         placeholder: t('mods.huntAnalyzer.searchPlaceholder'),
         title: t('mods.huntAnalyzer.searchHelp'),
         clearTitle: t('mods.huntAnalyzer.searchClear'),
         value: HuntAnalyzerState.ui.searchQuery,
         onInput: applySearchQuery
-    }).bar;
+    });
+    bar.appendChild(createExpandAllButton());
+    return bar;
 }
 
 function createNativeSeparator() {
@@ -5645,6 +5952,8 @@ function createPanelContainer() {
     frame.className = `ha-panel-container ${window.BAPanelStyle.classes.frame}`;
     panel.appendChild(frame);
     panel._frame = frame;
+    panel.addEventListener('mouseover', onHuntPanelMouseOver);
+    panel.addEventListener('mouseleave', hideHuntTooltip);
     
     // Load saved panel settings
     const savedSettings = loadPanelSettings();
@@ -6262,7 +6571,7 @@ function refreshPanelSectionTitles() {
     let shownLootItems = totalLootItems;
     if (isSearchActive()) {
         shownLootItems = 0;
-        filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedLoot.values()), 'loot').forEach((data) => {
+        filterGridEntriesBySearch(consolidateLootEntries(Array.from(HuntAnalyzerState.data.aggregatedLoot.values())), 'loot').forEach((data) => {
             shownLootItems += data.count;
         });
     }
@@ -6275,7 +6584,7 @@ function refreshPanelSectionTitles() {
     let shownCreatureDrops = totalCreatureDrops;
     if (isSearchActive()) {
         shownCreatureDrops = 0;
-        filterGridEntriesBySearch(Array.from(HuntAnalyzerState.data.aggregatedCreatures.values()), 'creature').forEach((data) => {
+        filterGridEntriesBySearch(consolidateCreatureEntries(Array.from(HuntAnalyzerState.data.aggregatedCreatures.values())), 'creature').forEach((data) => {
             shownCreatureDrops += data.count;
         });
     }
@@ -7061,6 +7370,7 @@ async function cleanupHuntAnalyzer() {
 
     step('DOM', () => {
         document.getElementById(PANEL_ID)?.remove();
+        hideHuntTooltip();
         document.getElementById('hunt-analyzer-styles')?.remove();
         api?.ui?.removeButton?.(BUTTON_ID);
     });

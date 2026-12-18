@@ -10361,6 +10361,13 @@ function showSettingsModal() {
     const searchInput = document.createElement('input');
     searchInput.type = 'text';
     searchInput.autocomplete = 'off';
+    // Chrome ignores autocomplete="off" on a bare text input and fills the saved email into it
+    searchInput.name = 'ba-mod-settings-filter';
+    searchInput.setAttribute('data-lpignore', 'true');
+    searchInput.setAttribute('data-1p-ignore', 'true');
+    searchInput.setAttribute('data-form-type', 'other');
+    searchInput.readOnly = true;
+    searchInput.addEventListener('focus', () => { searchInput.readOnly = false; }, { once: true });
     searchInput.className = 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular selection:bg-whiteDarker selection:text-whiteExp placeholder:text-whiteDark/60 w-full !ring-transparent';
     searchInput.placeholder = t('mods.betterUI.settingsSearchPlaceholder');
     searchInput.style.paddingLeft = '9px'; // the pressed frame border covers the first glyph otherwise
@@ -10898,6 +10905,20 @@ function showSettingsModal() {
             </div>
             <div id="best-runs-admin-status" style="font-size: 12px; color: #9aa5b5; min-height: 18px;"></div>
           </div>
+          <div id="remote-control-admin-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); display: none;">
+            <h4 style="margin: 0 0 10px 0; color: #ff6b6b; font-size: 14px;">Remote control</h4>
+            <p style="margin: 0 0 12px 0; font-size: 11px; color: #888;">Control Raid Hunter on this PC from another device. Sign in once; only a refresh token is kept, never the password.</p>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+              <input type="text" id="remote-control-device" autocomplete="off" placeholder="Device name" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <input type="email" id="remote-control-email" autocomplete="off" placeholder="Admin email" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <input type="password" id="remote-control-password" autocomplete="off" placeholder="Password (not stored)" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <div style="display: flex; gap: 8px;">
+                <button type="button" id="remote-control-connect-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;">Connect</button>
+                <button type="button" id="remote-control-disconnect-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;">Disconnect</button>
+              </div>
+            </div>
+            <div id="remote-control-status" style="font-size: 12px; color: #9aa5b5; min-height: 18px;"></div>
+          </div>
         `;
         rightColumn.appendChild(advancedContent);
       } else if (categoryId === 'hunt-analyzer') {
@@ -10916,9 +10937,9 @@ function showSettingsModal() {
           <div class="ms-ha-field" style="margin-bottom: 15px;">
             <span style="color: #ccc;">${t('mods.betterUI.huntSortLabel')}</span>
             <select id="hunt-analyzer-sort-selector" style="${settingsSelectStyle}">
-              <option value="default">${t('mods.betterUI.huntSortDefault')}</option>
               <option value="quantity">${t('mods.betterUI.huntSortQuantity')}</option>
               <option value="rarity">${t('mods.betterUI.huntSortRarity')}</option>
+              <option value="default">${t('mods.betterUI.huntSortDefault')}</option>
             </select>
           </div>
 
@@ -12521,6 +12542,80 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         });
       }
 
+      // Admin-only remote control. The engine lives in Raid Hunter (window.RaidHunterRemote); this is its UI.
+      const remoteSection = content.querySelector('#remote-control-admin-section');
+      if (remoteSection) {
+        const remoteDevice = content.querySelector('#remote-control-device');
+        const remoteEmail = content.querySelector('#remote-control-email');
+        const remotePassword = content.querySelector('#remote-control-password');
+        const remoteConnectBtn = content.querySelector('#remote-control-connect-btn');
+        const remoteDisconnectBtn = content.querySelector('#remote-control-disconnect-btn');
+        const remoteStatus = content.querySelector('#remote-control-status');
+        let remoteUnsubscribe = null;
+        const remoteApi = () => window.RaidHunterRemote;
+        // Signed in: show device + status + Disconnect only. Signed out: show the sign-in form.
+        const refreshRemoteView = () => {
+          const signedIn = !!remoteApi()?.isSignedIn();
+          remoteEmail.style.display = signedIn ? 'none' : '';
+          remotePassword.style.display = signedIn ? 'none' : '';
+          remoteConnectBtn.style.display = signedIn ? 'none' : '';
+          remoteDisconnectBtn.style.display = signedIn ? '' : 'none';
+          remoteDevice.readOnly = signedIn;
+          remoteDevice.style.opacity = signedIn ? '0.6' : '1';
+        };
+        const showRemoteStatus = (text) => {
+          if (!remoteStatus.isConnected) {
+            if (remoteUnsubscribe) { remoteUnsubscribe(); remoteUnsubscribe = null; }
+            return;
+          }
+          remoteStatus.textContent = text;
+          refreshRemoteView();
+        };
+        const adminName = getCurrentPlayerName();
+        const adminApi = window.FirebaseAdminsAPI;
+        if (adminName && typeof adminApi?.isPlayerAdminAsync === 'function') {
+          adminApi.isPlayerAdminAsync(adminName).then((allowed) => {
+            if (!allowed || !remoteSection.isConnected) return;
+            remoteSection.style.display = 'block';
+            const api = remoteApi();
+            if (api) {
+              remoteDevice.value = api.getDevice();
+              showRemoteStatus(api.getStatus());
+              remoteUnsubscribe = api.onStatus(showRemoteStatus);
+            } else {
+              showRemoteStatus('Raid Hunter is not running');
+            }
+            refreshRemoteView();
+          }).catch(() => {});
+        }
+        applyAdvancedActionButtonStyle(remoteConnectBtn, { variant: 'green' });
+        applyAdvancedActionButtonStyle(remoteDisconnectBtn, { variant: 'red' });
+        remoteConnectBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const api = remoteApi();
+          if (!api) {
+            showRemoteStatus('Raid Hunter is not running');
+            return;
+          }
+          if (!remoteUnsubscribe) remoteUnsubscribe = api.onStatus(showRemoteStatus);
+          remoteConnectBtn.disabled = true;
+          try {
+            await api.connect(remoteDevice.value.trim(), remoteEmail.value.trim(), remotePassword.value);
+          } finally {
+            remotePassword.value = '';
+            remoteConnectBtn.disabled = false;
+            refreshRemoteView();
+          }
+        });
+        remoteDisconnectBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          remoteApi()?.disconnect();
+          refreshRemoteView();
+        });
+      }
+
       const perfOverlayCheckbox = content.querySelector('#perf-overlay-toggle');
       if (perfOverlayCheckbox) {
         createSettingsCheckboxHandler('showPerfOverlay', startPerfOverlay, stopPerfOverlay)(perfOverlayCheckbox);
@@ -12604,7 +12699,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
       const huntAnalyzerSortSelector = content.querySelector('#hunt-analyzer-sort-selector');
       if (huntAnalyzerSortSelector) {
         const savedSort = readHuntAnalyzerSettings().gridSortBy;
-        huntAnalyzerSortSelector.value = ['quantity', 'rarity'].includes(savedSort) ? savedSort : 'default';
+        huntAnalyzerSortSelector.value = ['rarity', 'default'].includes(savedSort) ? savedSort : 'quantity';
         huntAnalyzerSortSelector.addEventListener('change', () => {
           const newSort = huntAnalyzerSortSelector.value;
           updateHuntAnalyzerSettings((s) => { s.gridSortBy = newSort; });

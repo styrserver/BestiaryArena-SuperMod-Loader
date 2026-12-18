@@ -141,6 +141,54 @@
         );
     }
 
+    // One species' owned copies, best copy picked by overviewMonsterRank. Shared by the Overview cards and
+    // the tracker slot portraits so both frame a creature the same way.
+    function newOverviewGroup(gameId, owned = true) {
+        return {
+            gameId, monsters: [], owned,
+            anyAwakened: false, anyAwakenedShiny: false, anyCapped: false,
+            anyPerfect: false, anyPerfectShiny: false,
+            anyShiny: false, best: null
+        };
+    }
+
+    function addToOverviewGroup(group, m) {
+        const stats = {};
+        let sum = 0;
+        let allCapped = true;
+        for (const s of STATS) {
+            const v = Number(m[s] ?? 0);
+            stats[s] = v;
+            sum += v;
+            if (v !== CAP_VALUE) allCapped = false;
+        }
+        const tier = Number(m.tier ?? 0);
+        const expToLevel = globalThis.state?.utils?.expToCurrentLevel;
+        const level = Number(m.level ?? (typeof expToLevel === 'function' && m.exp ? Math.floor(expToLevel(Number(m.exp))) : 0)) || 0;
+        const awakened = tier === AWAKEN_TIER;
+        const mon = { id: m.id, tier, level, stats, sum, awakened, capped: allCapped, shiny: m.shiny === true };
+        group.monsters.push(mon);
+        if (mon.awakened) group.anyAwakened = true;
+        if (mon.awakened && mon.shiny) group.anyAwakenedShiny = true;
+        if (mon.awakened && mon.capped) group.anyCapped = true;
+        if (mon.awakened && mon.capped && mon.level >= 99) {
+            group.anyPerfect = true;
+            if (mon.shiny) group.anyPerfectShiny = true;
+        }
+        if (mon.shiny) group.anyShiny = true;
+        if (!group.best || overviewMonsterRank(mon) > overviewMonsterRank(group.best)) group.best = mon;
+    }
+
+    // The frame of a species' best creature: perfect shiny, perfect, awakened, else its gene-sum rarity.
+    function overviewBorderHtml(g) {
+        if (g.owned === false) return '';
+        if (g.anyPerfectShiny) return `<div role="none" class="rarity-shiny absolute inset-0 z-1 opacity-80"></div>`;
+        if (g.anyPerfect) return `<div role="none" class="rarity-hundo absolute inset-0 z-1 opacity-80"></div>`;
+        if (g.anyAwakened) return `<div role="none" class="rarity-awaken absolute inset-0 z-1 opacity-80"></div>`;
+        const rarity = getGeneSumRarity(Number(g.best?.sum) || 0).rarity;
+        return `<div role="none" class="has-rarity absolute inset-0 z-1 opacity-80" data-rarity="${rarity}"></div>`;
+    }
+
     const PANEL_DEFAULTS = { left: 100, top: 100, width: 380, height: 500, isOpen: false, activeTab: 'tracker', hideRaids: false };
     const PANEL_LAYOUT = {
         // Floor until tabs render; syncPanelMinWidthFromTabs() raises this to fit labels.
@@ -1214,6 +1262,21 @@
         });
     }
 
+    // Wraps a portrait in the Overview's rarity frame, picked from your best copy of the species.
+    function wrapPortraitWithRarity(portrait, gameId, size) {
+        const group = newOverviewGroup(gameId);
+        for (const m of globalThis.state?.player?.getSnapshot?.()?.context?.monsters || []) {
+            if (m && Number(m.gameId) === Number(gameId)) addToOverviewGroup(group, m);
+        }
+        if (!group.best) return portrait;
+        const wrap = document.createElement('div');
+        wrap.className = 'container-slot surface-darker relative overflow-hidden';
+        wrap.style.cssText = `width:${size + 2}px;height:${size + 2}px;flex:0 0 auto;box-sizing:border-box;display:flex;align-items:center;justify-content:center;`;
+        wrap.innerHTML = overviewBorderHtml(group);
+        wrap.appendChild(portrait);
+        return wrap;
+    }
+
     function createSlot({ gameId, name }, options = {}) {
         const awakened = findAwakenedTargetForGameId(gameId);
         const stats = awakened ? getMonsterGeneStatsLocal(awakened) : null;
@@ -1237,9 +1300,9 @@
         const portrait = document.createElement('img');
         portrait.src = `/assets/portraits/${gameId}.png`;
         portrait.alt = name;
-        portrait.style.cssText = `width:${portraitSize}px;height:${portraitSize}px;image-rendering:pixelated;flex:0 0 auto;`;
+        portrait.style.cssText = `width:${portraitSize}px;height:${portraitSize}px;image-rendering:pixelated;flex:0 0 auto;display:block;`;
         if (!awakened) portrait.style.filter = 'grayscale(100%) opacity(0.5)';
-        header.appendChild(portrait);
+        header.appendChild(wrapPortraitWithRarity(portrait, gameId, portraitSize));
 
         const nameSpan = document.createElement('span');
         nameSpan.textContent = name;
@@ -3802,42 +3865,12 @@
             const byGameId = new Map();
             for (const m of monsters) {
                 if (!m || m.gameId == null) continue;
-                const stats = {};
-                let sum = 0;
-                let allCapped = true;
-                for (const s of STATS) {
-                    const v = Number(m[s] ?? 0);
-                    stats[s] = v;
-                    sum += v;
-                    if (v !== CAP_VALUE) allCapped = false;
-                }
-                const tier = Number(m.tier ?? 0);
-                const expToLevel = globalThis.state?.utils?.expToCurrentLevel;
-                const level = Number(m.level ?? (typeof expToLevel === 'function' && m.exp ? Math.floor(expToLevel(Number(m.exp))) : 0)) || 0;
-                const awakened = tier === AWAKEN_TIER;
-
                 let group = byGameId.get(m.gameId);
                 if (!group) {
-                    group = {
-                        gameId: m.gameId, monsters: [], owned: true,
-                        anyAwakened: false, anyAwakenedShiny: false, anyCapped: false,
-                        anyPerfect: false, anyPerfectShiny: false,
-                        anyShiny: false, best: null
-                    };
+                    group = newOverviewGroup(m.gameId);
                     byGameId.set(m.gameId, group);
                 }
-                const mon = { id: m.id, tier, level, stats, sum, awakened, capped: allCapped, shiny: m.shiny === true };
-                group.monsters.push(mon);
-                if (mon.awakened) group.anyAwakened = true;
-                if (mon.awakened && mon.shiny) group.anyAwakenedShiny = true;
-                if (mon.awakened && mon.capped) group.anyCapped = true;
-                if (mon.awakened && mon.capped && mon.level >= 99) {
-                    group.anyPerfect = true;
-                    if (mon.shiny) group.anyPerfectShiny = true;
-                }
-                if (mon.shiny) group.anyShiny = true;
-
-                if (!group.best || overviewMonsterRank(mon) > overviewMonsterRank(group.best)) group.best = mon;
+                addToOverviewGroup(group, m);
             }
 
             // Species never owned (e.g. drop-only Demon/Paladin) still show, flagged not owned.
@@ -3847,12 +3880,7 @@
                     if (!isCreatureEligibleForAwaken(creatureName, true)) continue;
                     const gameId = findByName(creatureName)?.gameId;
                     if (gameId == null || byGameId.has(gameId)) continue;
-                    byGameId.set(gameId, {
-                        gameId, monsters: [], owned: false,
-                        anyAwakened: false, anyAwakenedShiny: false, anyCapped: false,
-                        anyPerfect: false, anyPerfectShiny: false,
-                        anyShiny: false, best: null
-                    });
+                    byGameId.set(gameId, newOverviewGroup(gameId, false));
                 }
             }
 
@@ -3972,20 +4000,7 @@
                     `<span style="line-height:0.9;font-size:14px;color:#fff;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000;">${level}</span>` +
                   `</div>`
                 : '';
-            let borderHtml;
-            if (g.anyPerfectShiny) {
-                borderHtml = `<div role="none" class="rarity-shiny absolute inset-0 z-1 opacity-80"></div>`;
-            } else if (g.anyPerfect) {
-                borderHtml = `<div role="none" class="rarity-hundo absolute inset-0 z-1 opacity-80"></div>`;
-            } else if (g.anyAwakened) {
-                borderHtml = `<div role="none" class="rarity-awaken absolute inset-0 z-1 opacity-80"></div>`;
-            } else if (notOwned) {
-                borderHtml = '';
-            } else {
-                const geneSum = Number(g.best?.sum) || 0;
-                const rarity = getGeneSumRarity(geneSum).rarity;
-                borderHtml = `<div role="none" class="has-rarity absolute inset-0 z-1 opacity-80" data-rarity="${rarity}"></div>`;
-            }
+            const borderHtml = overviewBorderHtml(g);
             return `<div class="at-row frame-pressed-1 surface-dark awaken-overview-row" data-gameid="${g.gameId}" data-name="${g.name.toLowerCase().replace(/"/g, '&quot;')}" data-awakened="${g.anyAwakened}" data-capped="${g.anyCapped}" data-perfect="${g.anyPerfect}" data-owned="${!notOwned}"${notOwned ? ` title="${t('mods.awakenTracker.badgeNotOwned')}" style="opacity:0.55;"` : ''}>` +
                 `<div class="container-slot surface-darker relative flex items-center justify-center overflow-hidden" style="width:34px;height:34px;flex-shrink:0;box-sizing:border-box;">` +
                     `${borderHtml}` +

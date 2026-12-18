@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "5.7.1",
+      "changes": [
+        {
+          "mod": "Awaken Tracker",
+          "type": "changed",
+          "text": "Tracker creature portraits now show the same rarity frame as the Overview, based on your best copy."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "added",
+          "text": "Search bar button to fold each creature and item into one tile with its best tier frame and total, and search now understands rarity names like legendary or common."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Tooltips share one style with rarity colours, and loot and creatures now sort by quantity within their sections by default."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "The settings search field no longer gets your email auto-filled by the browser."
+        }
+      ]
+    },
+    {
       "version": "5.7.0",
       "changes": [
         {
