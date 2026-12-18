@@ -5782,7 +5782,7 @@ if (typeof window !== 'undefined') {
 }
 
 // ---- Remote config interface ------------------------------------------------------------------------
-// Used by the admin-only phone page through Raid Hunter's remote engine (window.BARemoteMods). The
+// Used by the admin-only phone page through the SuperMod Remote engine in client.js (window.BARemoteMods). The
 // engine never writes this mod's storage itself: every incoming value goes through apply() below.
 const BBM_REMOTE_BOOLS = [
     ['autoNavigate', 'Auto-navigate to the boosted map'],
@@ -5848,14 +5848,20 @@ function bbmRemoteSchema() {
         { key: 'fallbackFloor', type: 'select', label: 'Fallback floor', options: floors },
         { key: 'fallbackSetupMethod', type: 'select', label: 'Fallback setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
         { key: 'fallbackAutoRefillStamina', type: 'select', label: 'Fallback auto-refill Stamina', options: ['inherit', 'on', 'off'] },
-        { type: 'heading', label: 'Maps to farm' },
-        { key: 'maps', type: 'boolmap', items: maps },
-        { type: 'heading', label: 'Equipment to farm' },
-        { key: 'equipment', type: 'boolmap', items: equipment },
-        { type: 'heading', label: 'Default floor per map' },
-        { key: 'mapFloors', type: 'nummap', items: maps, min: 0, max: 15 },
-        { type: 'heading', label: 'Per-map overrides and equipment rules' },
-        { key: 'mapSettingsJson', type: 'json', label: 'Raw JSON: { "<map id>": { setupMethod, autoRefillStamina, equipmentRules: [...] } }' }
+        { type: 'heading', label: 'Maps to farm (floor, gear = setup and stamina for that map)' },
+        {
+            key: 'maps', type: 'boolmap', items: maps,
+            pair: { key: 'mapFloors', min: 0, max: 15, prefix: 'F', title: 'Default floor for this map' },
+            detail: {
+                key: 'mapSettingsJson', full: false, title: 'Setup and stamina for this map',
+                fields: [
+                    { k: 'setupMethod', type: 'select', label: 'Setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
+                    { k: 'autoRefillStamina', type: 'tri', label: 'Auto-refill Stamina' }
+                ]
+            }
+        },
+        { type: 'heading', label: 'Equipment to farm (equipment rules per map are edited on the PC and kept as they are)' },
+        { key: 'equipment', type: 'boolmap', items: equipment }
     ];
 }
 
@@ -6048,10 +6054,7 @@ context.exports = {
             window.ModCoordination.unregisterMod('Better Boosted Maps');
         }
         
-        if (window.BARemoteMods) {
-            delete window.BARemoteMods.boostedMaps;
-            if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
-        }
+        if (window.SuperModRemote) window.SuperModRemote.unregisterMod('boostedMaps');
 
         // Clean up exposed state
         if (window.betterBoostedMapsState) {

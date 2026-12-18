@@ -12170,7 +12170,7 @@
     window.addEventListener('message', messageListener);
     
     // ---- Remote config interface ------------------------------------------------------------------
-    // Used by the admin-only phone page through Raid Hunter's remote engine (window.BARemoteMods).
+    // Used by the admin-only phone page through the SuperMod Remote engine in client.js (window.BARemoteMods).
     // Autoseller sells and consumes creatures and items for good, so the page asks for confirmation
     // before the risky changes (field.confirm below), and every value is checked here regardless.
     const AS_REMOTE_BOOLS = [
@@ -12215,6 +12215,8 @@
     }
 
     function asRemoteGetSchema() {
+        const creatures = getAllAutoplantCreatures();
+        const equipment = [...(window.equipmentDatabase?.ALL_EQUIPMENT || [])].sort((a, b) => String(a).localeCompare(String(b)));
         return [
             { key: 'autoMode', type: 'select', label: 'Auto mode', options: AS_REMOTE_MODES, optionLabels: ['Off', 'Autoplant', 'Autosell'],
                 confirm: { text: 'This switches Autoseller to Autosell, which sells creatures for good.', values: ['autosell'] } },
@@ -12223,15 +12225,37 @@
                 confirm: { text: 'This turns off protection for sealed tier 5 creatures, so they can be sold or injected.', when: false } },
             { type: 'heading', label: 'Gene thresholds' },
             ...AS_REMOTE_NUMBERS.map(([key, label, min, max]) => ({ key, type: 'number', label, min, max })),
-            { type: 'heading', label: 'Lists (names, one array per list)' },
-            { key: 'listsJson', type: 'json', label: 'Raw JSON of the ignore, sell, allow and deny lists',
+            { type: 'heading', label: 'Lists' },
+            { key: 'listsJson', type: 'namelists', catalogs: { creatures, equipment },
+                lists: [
+                    { id: 'autoplantIgnoreList', label: 'Autoplant: ignore (keep)', catalog: 'creatures' },
+                    { id: 'autoplantSellList', label: 'Autoplant: sell', catalog: 'creatures' },
+                    { id: 'autosqueezeIgnoreList', label: 'Auto-squeeze: ignore (keep)', catalog: 'creatures' },
+                    { id: 'autosqueezeSellList', label: 'Auto-squeeze: sell', catalog: 'creatures' },
+                    { id: 'autodusterIgnoreList', label: 'Auto-duster: ignore (keep)', catalog: 'equipment' },
+                    { id: 'autodusterSellList', label: 'Auto-duster: sell', catalog: 'equipment' },
+                    { id: 'sealedTier5SellAllowList', label: 'Sealed tier 5: allow selling', catalog: 'creatures' },
+                    { id: 'sealedTier5SellDenyList', label: 'Sealed tier 5: never sell', catalog: 'creatures' },
+                    { id: 'sealedTier5InjectDenyList', label: 'Sealed tier 5: never inject', catalog: 'creatures' }
+                ],
                 confirm: { text: 'You are changing the ignore, sell, allow or deny lists. A wrong entry can get creatures or items sold.' } },
-            { type: 'heading', label: 'Per-creature and per-equipment rules' },
-            { key: 'creatureKeepRangesJson', type: 'json', label: 'Keep ranges: { "<creature>": { "min": 0-100, "max": 0-100 } }',
+            { type: 'heading', label: 'Keep gene range per creature (checked = rule on)' },
+            { key: 'creatureKeepRangesJson', type: 'entrymap', catalog: creatures,
+                detail: { defaults: { min: 80, max: 100 }, fields: [
+                    { k: 'min', type: 'number', label: 'Keep from gene %', min: 0, max: 100 },
+                    { k: 'max', type: 'number', label: 'Keep up to gene %', min: 0, max: 100 }
+                ] },
                 confirm: { text: 'You are changing the per-creature gene ranges that protect creatures from being sold.' } },
-            { key: 'creatureKeepUpgradeLadderJson', type: 'json', label: 'Upgrade ladder: { "<creature>": true }',
+            { type: 'heading', label: 'Upgrade ladder (keep copies per gene band)' },
+            { key: 'creatureKeepUpgradeLadderJson', type: 'namelist', as: 'trueMap', catalog: creatures,
                 confirm: { text: 'You are changing the upgrade ladder that decides which copies are kept.' } },
-            { key: 'autodusterKeepStatsJson', type: 'json', label: 'Duster keep stats: { "<equipment>": { "ad": true, "ap": true, "hp": true } }',
+            { type: 'heading', label: 'Auto-duster: stats to keep per equipment (checked = custom rule)' },
+            { key: 'autodusterKeepStatsJson', type: 'entrymap', catalog: equipment,
+                detail: { defaults: { ad: false, ap: false, hp: false }, fields: [
+                    { k: 'ad', type: 'bool', label: 'Keep AD' },
+                    { k: 'ap', type: 'bool', label: 'Keep AP' },
+                    { k: 'hp', type: 'bool', label: 'Keep HP' }
+                ] },
                 confirm: { text: 'You are changing which equipment stats Auto-duster keeps.' } }
         ];
     }
@@ -12599,10 +12623,7 @@
                     delete window.__autosellerUpdatingCheckbox;
                     delete window.__autosellerLoaded;
                     delete window.autoseller;
-                    if (window.BARemoteMods) {
-                        delete window.BARemoteMods.autoseller;
-                        if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
-                    }
+                    if (window.SuperModRemote) window.SuperModRemote.unregisterMod('autoseller');
                     
                     // 9. Unregister from mod coordination system
                     if (window.ModCoordination) {

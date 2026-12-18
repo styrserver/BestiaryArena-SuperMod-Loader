@@ -9084,10 +9084,7 @@ function cleanupHuntingShopQuantity() {
 // Cleanup function for when mod is disabled
 function cleanupBetterTasker() {
     try {
-        if (window.BARemoteMods) {
-            delete window.BARemoteMods.betterTasker;
-            if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
-        }
+        if (window.SuperModRemote) window.SuperModRemote.unregisterMod('betterTasker');
         teardownBootGrace();
         clearPendingAutomationTimeouts();
         stopNextTaskTimerUpdates();
@@ -9296,7 +9293,7 @@ function updateExposedState() {
 }
 
 // ---- Remote config interface ------------------------------------------------------------------------
-// Used by the admin-only phone page through Raid Hunter's remote engine (window.BARemoteMods). The
+// Used by the admin-only phone page through the SuperMod Remote engine in client.js (window.BARemoteMods). The
 // engine never writes this mod's storage itself: every incoming value goes through apply() below.
 const BT_REMOTE_BOOLS = [
     ['autoCompleteTasks', 'Auto-complete tasks'],
@@ -9324,16 +9321,52 @@ function btRemoteGetConfig() {
     return config;
 }
 
+// Per-creature map choices never change in a session and cost a board lookup per map: build them once.
+// { maps: [{id, name}], byCreature: { <creature key>: [index into maps] } }
+let btRemoteMapTable = null;
+function btRemoteMaps() {
+    if (btRemoteMapTable) return btRemoteMapTable;
+    const maps = [];
+    const index = new Map();
+    const byCreature = {};
+    btRemoteCreatures().forEach(({ id, name }) => {
+        byCreature[id] = getAllMapOptions(name, true).map((m) => {
+            if (!index.has(m.id)) { index.set(m.id, maps.length); maps.push({ id: m.id, name: m.name }); }
+            return index.get(m.id) + 1; // +1: option 0 is "use the suggested map"
+        });
+    });
+    if (maps.length) btRemoteMapTable = { maps, byCreature };
+    return { maps, byCreature };
+}
+
 function btRemoteGetSchema() {
+    const { maps, byCreature } = btRemoteMaps();
+    const setupOptions = getAvailableSetupOptions();
+    const s = loadSettings();
     return [
         { key: 'state', type: 'select', label: 'Better Tasker', options: BT_REMOTE_STATES, optionLabels: ['Off', 'New Task+ only', 'Enabled'] },
         ...BT_REMOTE_BOOLS.map(([key, label]) => ({ key, type: 'bool', label })),
-        { key: 'setupMethod', type: 'select', label: 'Setup method', options: getAvailableSetupOptions() },
+        { key: 'setupMethod', type: 'select', label: 'Setup method', options: setupOptions },
         { key: 'defaultFloor', type: 'select', label: 'Default floor', options: Array.from({ length: 16 }, (_, i) => String(i)) },
-        { type: 'heading', label: 'Creatures to hunt' },
-        { key: 'creatures', type: 'boolmap', items: btRemoteCreatures() },
-        { type: 'heading', label: 'Per-creature overrides' },
-        { key: 'creatureOverridesJson', type: 'json', label: 'Raw JSON: { "creature-<name>": { mapId, floor, setupMethod, autoRefillStamina } }' }
+        { type: 'heading', label: 'Creatures to hunt (gear = map, floor, setup, stamina for that creature)' },
+        {
+            key: 'creatures', type: 'boolmap',
+            items: btRemoteCreatures().map(({ id, name }) => ({ id, name, o: { mapId: byCreature[id] || [] } })),
+            detail: {
+                key: 'creatureOverridesJson', full: true, title: 'Map, floor, setup and stamina for this creature',
+                defaults: {
+                    mapId: '', floor: String(getDefaultTaskerFloor(s)),
+                    setupMethod: resolveSetupOption(undefined, s.setupMethod), autoRefillStamina: !!s.autoRefillStamina
+                },
+                fields: [
+                    { k: 'mapId', type: 'select', label: 'Map', itemOptions: true, nullEmpty: true,
+                        options: ['', ...maps.map(m => m.id)], optionLabels: ['Use suggested map', ...maps.map(m => m.name)] },
+                    { k: 'floor', type: 'select', label: 'Floor', num: true, options: Array.from({ length: 16 }, (_, i) => String(i)), optionLabels: Array.from({ length: 16 }, (_, i) => 'Floor ' + i) },
+                    { k: 'setupMethod', type: 'select', label: 'Setup method', options: setupOptions },
+                    { k: 'autoRefillStamina', type: 'bool', label: 'Auto-refill Stamina' }
+                ]
+            }
+        }
     ];
 }
 

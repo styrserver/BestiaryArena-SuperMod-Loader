@@ -3794,17 +3794,12 @@ function getCreaturePickerNames(obtainableCreatures) {
   return getCyclopediaCreatureNames(creatureDatabase?.ALL_CREATURES || []);
 }
 
-/** Seasonal / event creatures — no scroll / shiny. They can awaken; trackers only count them while the event is live. */
-const EVENT_CREATURES = [
-  'Clot',
-  'Dwarf Merrymancer',
-  'Football Elemental',
-  'Goblin Gumslinger',
-  'Goblin Saboteur',
-  'Gummy Raider',
-  'Reindeer',
-  'Unionized Goblin'
-];
+/**
+ * Seasonal / event creatures — no scroll / shiny. They can awaken; trackers only count them while the event is live.
+ * Read from the game: every creature whose metadata `queryTags` hold "event". Empty until the registry is scanned
+ * (ensureMonsterMaps fills it in place, so exported references stay valid).
+ */
+const EVENT_CREATURES = [];
 
 function isEventCreatureName(creatureName) {
   const norm = String(creatureName ?? '').trim().toLowerCase();
@@ -4158,6 +4153,12 @@ function ensureMonsterMaps() {
   monsterNameMapCache = nameMap;
   monsterIdMapCache = idMap;
   populateGazerIds(scanned);
+  EVENT_CREATURES.length = 0;
+  for (const { monster } of scanned) {
+    if ((monster.metadata.queryTags || []).some((tag) => String(tag).toLowerCase() === 'event')) {
+      EVENT_CREATURES.push(monster.metadata.name);
+    }
+  }
 }
 
 /** Whether a game id is Mystic Gazer's (false until the registry has been scanned). */

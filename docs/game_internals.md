@@ -25,7 +25,7 @@ Source: `database/creature-database.js`.
 Data:
 
 - `ALL_CREATURES` — obtainable creatures only (built from `state.utils`; map-only species are in `UNOBTAINABLE_CREATURES`). These arrays are reassigned when the database hydrates, so read them at use time, never into a load-time constant.
-- `UNOBTAINABLE_CREATURES`, `NON_AWAKENABLE_CREATURES`, `NON_SCROLL_CREATURES`, `EVENT_CREATURES`
+- `UNOBTAINABLE_CREATURES`, `NON_AWAKENABLE_CREATURES`, `NON_SCROLL_CREATURES`, `EVENT_CREATURES` (read from the game: creatures whose metadata `queryTags` hold `"event"`; filled in place when the registry is scanned, so it is empty before that)
 - `CYCLOPEDIA_EXTRA_CREATURES`, `CYCLOPEDIA_HIDDEN_CREATURES`, `SHINY_ALIAS_CREATURES`, `BOSS_ALIAS_CREATURES` (display-only room bosses, e.g. Hemorrhage = nicknamed Clot; see "Villain / room-script creature mechanics" below)
 - `ALL_GAZER_GAME_IDS`, `MYSTIC_GAZER_GAME_ID`
 - `getMapMonsterBaseStats(name, speciesBaseStats)` (map-only creature stats computed from the species `baseStats`; see "Map creature stats" below), `getCreatureCombatData(gameId)` (ability constants snapshot; see "Per-creature ability constants"), `MONSTER_STAT_DISPLAY_CONFIG`

@@ -108,7 +108,6 @@ export function checkNames(game, files = { creature: readDb('creature-database.j
   const add = (source, list, kind, names) => lists.push({ source, list, kind, names: nonEmpty(list, names) });
   const listed = (source, text, declaration, list, kind) => add(source, list, kind, stringsIn(literalAfter(text, declaration)));
 
-  listed('creature-database.js', files.creature, 'const EVENT_CREATURES =', 'EVENT_CREATURES', 'creature');
   listed('creature-database.js', files.creature, 'const NON_SCROLL_CREATURES =', 'NON_SCROLL_CREATURES', 'creature');
   listed('creature-database.js', files.creature, 'const CYCLOPEDIA_HIDDEN_CREATURES =', 'CYCLOPEDIA_HIDDEN_CREATURES', 'creature');
   listed('creature-database.js', files.creature, 'const hardcodedUnobtainable =', 'hardcodedUnobtainable', 'creature');

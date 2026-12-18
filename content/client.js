@@ -789,6 +789,565 @@ window.BAProfileApi = window.BAProfileApi || (() => {
   return { fetch: fetchPaced, schedule, slowDown };
 })();
 
+// ============================================================================
+// SuperMod Remote (admin only): phone page <-> this PC through Firebase Auth + RTDB
+// ============================================================================
+// Security lives in the database rules (auth.uid must be in admin-uids). The engine only runs whitelisted
+// commands (getState, setConfig, plus the ones the main mod registers with setCore), re-validated here, and
+// keeps just a refresh token. Page: https://styrserver.github.io/rc-page/ (repo styrserver/rc-page).
+window.SuperModRemote = window.SuperModRemote || (() => {
+  const RC_DB_URL = 'https://vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app';
+  const RC_NAME_RE = /^[A-Za-z0-9_-]{1,40}$/; // device names and mod ids
+  const RC_API_KEY = 'AIzaSyCZCStP_M-QBWeKfRNOVg1R5JyTtMjLAPQ';
+  const RC_REFRESH_KEY = 'raidHunterRemoteRefreshToken';
+  const RC_DEVICE_KEY = 'raidHunterRemoteDeviceId';
+  const RC_NONCE_KEY = 'raidHunterRemoteLastNonce';
+  const RC_MAX_CMD_AGE_MS = 5 * 60 * 1000;
+  const RC_MAX_ARGS_CHARS = 60000;
+  const RC_STREAM_IDLE_MS = 90 * 1000;
+  const RC_STATE_CHECK_MS = 5 * 1000;
+  const RC_TOKEN_MARGIN_MS = 5 * 60 * 1000;
+  const RC_MAX_AUTH_FAILURES = 3;
+  const RC_STABLE_CONNECTION_MS = 30 * 1000;
+  const RC_INSTANCE_KEY = 'raidHunterRemoteInstanceId'; // sessionStorage: one id per game tab
+  const RC_HEARTBEAT_MS = 60 * 1000;
+  const RC_PRESENCE_STALE_MS = 3 * 60 * 1000;
+
+  let rcIdToken = null;
+  let rcIdTokenExpiresAt = 0;
+  let rcRunning = false;
+  let rcStreamAbort = null;
+  let rcIdleTimer = null;
+  let rcReconnectTimer = null;
+  let rcSleepResolve = null;
+  let rcBackoffMs = 1000;
+  let rcAuthFailures = 0;
+  let rcStateTimer = null;
+  let rcLastStateJson = '';
+  let rcLastQuickSig = '';
+  let rcLastResult = null;
+  let rcProcessing = false;
+  let rcRecheck = false;
+  let rcConnected = false;
+  let rcClaimed = false;
+  let rcHeartbeatTimer = null;
+  let rcStatusText = 'Not connected';
+  let rcCore = null;
+
+  function rcSetStatus(text) {
+      if (text !== rcStatusText && text !== 'Not connected') { // rcStop() sets that one before every real reason
+          const bad = /fail|denied|taken|signed out|reconnect|letters, digits/i.test(text);
+          (bad ? console.warn : console.log)('[SuperMod Remote] ' + text);
+      }
+      rcStatusText = text;
+      rcStatusListeners.forEach(listener => {
+          try { listener(text); } catch (_) { /* the listener's UI is gone */ }
+      });
+  }
+
+  function rcDeviceId() {
+      const stored = localStorage.getItem(RC_DEVICE_KEY);
+      return stored && RC_NAME_RE.test(stored) ? stored : 'main';
+  }
+
+  async function rcAuthPost(url, body, asForm) {
+      const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': asForm ? 'application/x-www-form-urlencoded' : 'application/json' },
+          body: asForm ? new URLSearchParams(body).toString() : JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+          const err = new Error(data?.error?.message || ('HTTP ' + res.status));
+          // 4xx (except rate limiting) means the credential is no good: stop, do not retry.
+          err.permanent = res.status >= 400 && res.status < 500 && res.status !== 429;
+          throw err;
+      }
+      return data;
+  }
+
+  function rcStoreToken(idToken, expiresInSeconds) {
+      rcIdToken = idToken;
+      rcIdTokenExpiresAt = Date.now() + Number(expiresInSeconds) * 1000;
+  }
+
+  async function rcSignIn(email, password) {
+      const data = await rcAuthPost(
+          'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + RC_API_KEY,
+          { email, password, returnSecureToken: true }
+      );
+      localStorage.setItem(RC_REFRESH_KEY, data.refreshToken);
+      rcStoreToken(data.idToken, data.expiresIn);
+  }
+
+  async function rcRefreshIdToken() {
+      const refresh = localStorage.getItem(RC_REFRESH_KEY);
+      if (!refresh) {
+          const err = new Error('No stored sign-in');
+          err.permanent = true;
+          throw err;
+      }
+      const data = await rcAuthPost(
+          'https://securetoken.googleapis.com/v1/token?key=' + RC_API_KEY,
+          { grant_type: 'refresh_token', refresh_token: refresh },
+          true
+      );
+      rcStoreToken(data.id_token, data.expires_in);
+      if (data.refresh_token && data.refresh_token !== refresh) {
+          localStorage.setItem(RC_REFRESH_KEY, data.refresh_token);
+      }
+  }
+
+  async function rcGetIdToken() {
+      if (!rcIdToken || Date.now() > rcIdTokenExpiresAt - RC_TOKEN_MARGIN_MS) {
+          await rcRefreshIdToken();
+      }
+      return rcIdToken;
+  }
+
+  async function rcDb(method, path, body) {
+      const token = await rcGetIdToken();
+      const hasBody = body !== undefined;
+      const res = await fetch(
+          RC_DB_URL + '/remote/' + rcDeviceId() + (path ? '/' + path : '') + '.json?auth=' + encodeURIComponent(token),
+          {
+              method,
+              headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+              body: hasBody ? JSON.stringify(body) : undefined
+          }
+      );
+      if (!res.ok) {
+          const error = new Error('Database ' + method + ' ' + (path || 'node') + ' failed: ' + res.status);
+          if (res.status === 401 || res.status === 403) error.accessDenied = true;
+          throw error;
+      }
+      return res.json().catch(() => null);
+  }
+
+  // ---- Presence: one PC per device name ---------------------------------------------------------------
+  // remote/{device}/presence = { id: this tab's id, at: server time }. The remote page reads it to know a PC
+  // is connected; a second PC asking for a name that is held (fresh heartbeat) is refused.
+  function rcInstanceId() {
+      let id = sessionStorage.getItem(RC_INSTANCE_KEY);
+      if (!id) {
+          id = crypto.randomUUID();
+          sessionStorage.setItem(RC_INSTANCE_KEY, id);
+      }
+      return id;
+  }
+
+  function rcInUseError() {
+      const err = new Error("Device name '" + rcDeviceId() + "' is already in use by another PC");
+      err.inUse = true;
+      return err;
+  }
+
+  async function rcClaimPresence() {
+      const current = await rcDb('GET', 'presence');
+      const fresh = current && Date.now() - Number(current.at || 0) < RC_PRESENCE_STALE_MS;
+      if (fresh && current.id !== rcInstanceId()) throw rcInUseError();
+      await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
+      // Read back: if two PCs claimed in the same instant, the one that was overwritten backs off.
+      const check = await rcDb('GET', 'presence');
+      if (!check || check.id !== rcInstanceId()) throw rcInUseError();
+      rcClaimed = true;
+      if (!rcHeartbeatTimer) rcHeartbeatTimer = setInterval(rcHeartbeat, RC_HEARTBEAT_MS);
+      window.addEventListener('pagehide', rcOnPageHide);
+  }
+
+  async function rcHeartbeat() {
+      if (!rcRunning || !rcClaimed) return;
+      try {
+          const owner = await rcDb('GET', 'presence/id');
+          if (owner && owner !== rcInstanceId()) {
+              rcStop();
+              rcSetStatus("Device name '" + rcDeviceId() + "' was taken by another PC");
+              return;
+          }
+          if (owner) await rcDb('PUT', 'presence/at', { '.sv': 'timestamp' });
+          else await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
+      } catch (error) {
+          console.warn('[SuperMod Remote] heartbeat failed:', error.message);
+      }
+  }
+
+  // Deletes this device's whole node (presence, state, command) so the page sees the PC as gone.
+  async function rcReleasePresence() {
+      if (!rcClaimed) return;
+      rcClaimed = false;
+      try {
+          if ((await rcDb('GET', 'presence/id')) === rcInstanceId()) await rcDb('DELETE', '');
+      } catch (error) {
+          console.warn('[SuperMod Remote] could not release the device name:', error.message);
+      }
+  }
+
+  // Closing the tab cannot await anything: a keepalive request still gets out.
+  function rcOnPageHide() {
+      if (!rcClaimed || !rcIdToken) return;
+      try {
+          fetch(RC_DB_URL + '/remote/' + rcDeviceId() + '.json?auth=' + encodeURIComponent(rcIdToken), { method: 'DELETE', keepalive: true });
+      } catch (_) { /* nothing more to do while unloading */ }
+  }
+
+  function rcBuildState() {
+      const configs = rcBuildConfigs();
+      const core = rcCore && rcCore.getState ? rcCore.getState() : {};
+      return {
+          // Only present when another mod registered; an older page simply ignores it.
+          ...(Object.keys(configs).length ? { configsJson: JSON.stringify(configs) } : {}),
+          ...core,
+          coreActive: !!rcCore,
+          result: rcLastResult
+      };
+  }
+
+  // Cheap fingerprint of everything the published state is built from. The 5s check compares this first, so
+  // the raid list and settings are only rebuilt when something actually changed.
+  // Other mods register a remote config interface in window.BARemoteMods (see Better_Boosted_Maps.js):
+  // { title, signature(), getConfig(), getSchema(), apply(config) -> { ok, msg } }.
+  function rcRegisteredMods() {
+      const registry = window.BARemoteMods;
+      if (!registry || typeof registry !== 'object') return [];
+      return Object.entries(registry).filter(([id, mod]) =>
+          RC_NAME_RE.test(id) && mod && typeof mod.apply === 'function' && typeof mod.getConfig === 'function');
+  }
+
+  function rcBuildConfigs() {
+      const out = {};
+      rcRegisteredMods().forEach(([id, mod]) => {
+          try {
+              out[id] = { title: String(mod.title || id), schema: mod.getSchema ? mod.getSchema() : [], config: mod.getConfig() };
+          } catch (error) {
+              console.warn('[SuperMod Remote] could not read ' + id + ':', error.message);
+          }
+      });
+      return out;
+  }
+
+  function rcQuickSignature() {
+      const modsSignature = rcRegisteredMods().map(([id, mod]) => id + ':' + (mod.signature ? mod.signature() : '')).join(';');
+      return [rcCore && rcCore.signature ? rcCore.signature() : '', modsSignature, rcLastResult?.nonce || ''].join('|');
+  }
+
+  // Writes only when something changed since the last write (no timer-driven traffic).
+  async function rcPublishState(force) {
+      if (!rcRunning || !rcConnected) return;
+      const quick = rcQuickSignature();
+      if (!force && quick === rcLastQuickSig) return;
+      const state = rcBuildState();
+      const signature = JSON.stringify(state);
+      if (!force && signature === rcLastStateJson) {
+          rcLastQuickSig = quick;
+          return;
+      }
+      try {
+          await rcDb('PUT', 'state', { ...state, updatedAt: { '.sv': 'timestamp' } });
+          rcLastStateJson = signature;
+          rcLastQuickSig = quick;
+      } catch (error) {
+          console.warn('[SuperMod Remote] state publish failed:', error.message);
+      }
+  }
+
+  function rcResult(nonce, ok, msg) {
+      return { nonce: nonce || null, ok, msg, at: Date.now() };
+  }
+  const rcFail = (nonce, msg) => rcResult(nonce, false, msg);
+  const rcOk = (nonce, msg) => rcResult(nonce, true, msg);
+
+  // Runs one validated command. Returns the result record, or null when the nonce was already handled.
+  function rcExecute(command) {
+      if (!command || typeof command !== 'object') return rcFail(null, 'bad command');
+      const { cmd, nonce, ts, args } = command;
+      if (typeof cmd !== 'string' || typeof nonce !== 'string' || typeof ts !== 'number') {
+          return rcFail(typeof nonce === 'string' ? nonce : null, 'bad command shape');
+      }
+      if (nonce === localStorage.getItem(RC_NONCE_KEY)) return null;
+      // At-most-once: remember the nonce before running anything.
+      localStorage.setItem(RC_NONCE_KEY, nonce);
+      if (Math.abs(Date.now() - ts) > RC_MAX_CMD_AGE_MS) return rcFail(nonce, 'stale command (check clocks)');
+
+      let parsedArgs = {};
+      if (args !== undefined && args !== null) {
+          if (typeof args !== 'string' || args.length > RC_MAX_ARGS_CHARS) return rcFail(nonce, 'bad args');
+          try { parsedArgs = JSON.parse(args); } catch (_) { return rcFail(nonce, 'args not JSON'); }
+          if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs)) return rcFail(nonce, 'bad args');
+      }
+
+      if (cmd === 'getState') {
+          return rcOk(nonce, 'state refreshed');
+      }
+
+      if (cmd === 'setConfig') {
+          const found = typeof parsedArgs.mod === 'string' ? rcRegisteredMods().find(([id]) => id === parsedArgs.mod) : null;
+          if (!found) return rcFail(nonce, 'unknown mod');
+          let outcome;
+          try {
+              outcome = found[1].apply(parsedArgs.config);
+          } catch (error) {
+              return rcFail(nonce, 'error: ' + error.message);
+          }
+          return outcome && outcome.ok ? rcOk(nonce, outcome.msg || 'config applied') : rcFail(nonce, (outcome && outcome.msg) || 'refused');
+      }
+
+      const handler = rcCore && rcCore.commands && Object.prototype.hasOwnProperty.call(rcCore.commands, cmd) ? rcCore.commands[cmd] : null;
+      if (handler) {
+          const outcome = handler(parsedArgs);
+          return outcome && outcome.ok ? rcOk(nonce, outcome.msg || 'done') : rcFail(nonce, (outcome && outcome.msg) || 'refused');
+      }
+      return rcFail(nonce, 'unknown command');
+  }
+
+  async function rcCheckCommand() {
+      if (rcProcessing) {
+          rcRecheck = true;
+          return;
+      }
+      rcProcessing = true;
+      try {
+          const command = await rcDb('GET', 'command');
+          if (!command) return;
+          let result;
+          try {
+              result = rcExecute(command);
+          } catch (error) {
+              result = rcFail(typeof command?.nonce === 'string' ? command.nonce : null, 'error: ' + error.message);
+          }
+          if (result) {
+              rcLastResult = result;
+              console.log('[SuperMod Remote] Command ' + (result.ok ? 'ok' : 'rejected') + ': ' + result.msg);
+          }
+          await rcDb('DELETE', 'command');
+          await rcPublishState(true);
+      } catch (error) {
+          console.warn('[SuperMod Remote] command check failed:', error.message);
+      } finally {
+          rcProcessing = false;
+          if (rcRecheck) {
+              rcRecheck = false;
+              rcCheckCommand();
+          }
+      }
+  }
+
+  function rcArmIdleTimer(controller) {
+      if (rcIdleTimer) clearTimeout(rcIdleTimer);
+      rcIdleTimer = setTimeout(() => {
+          rcIdleTimer = null;
+          controller.abort();
+      }, RC_STREAM_IDLE_MS);
+  }
+
+  // Server-sent events from the database: one open connection, no polling.
+  async function rcOpenStream() {
+      const token = await rcGetIdToken();
+      const controller = new AbortController();
+      rcStreamAbort = controller;
+      const res = await fetch(
+          RC_DB_URL + '/remote/' + rcDeviceId() + '/command.json?auth=' + encodeURIComponent(token),
+          { headers: { Accept: 'text/event-stream' }, signal: controller.signal }
+      );
+      if (res.status === 401 || res.status === 403) {
+          rcIdToken = null;
+          const err = new Error('access denied');
+          err.accessDenied = true;
+          throw err;
+      }
+      if (!res.ok || !res.body) throw new Error('stream failed: ' + res.status);
+
+      const connectedAt = Date.now();
+      rcAuthFailures = 0;
+      rcConnected = true;
+      rcSetStatus('Connected');
+      rcArmIdleTimer(controller);
+      rcCheckCommand(); // pick up a command that arrived while the PC was offline
+      rcPublishState(true);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      try {
+          while (rcRunning) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              rcArmIdleTimer(controller);
+              buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+              let end;
+              while ((end = buffer.indexOf('\n\n')) !== -1) {
+                  const block = buffer.slice(0, end);
+                  buffer = buffer.slice(end + 2);
+                  const match = /^event: (.+)$/m.exec(block);
+                  const eventName = match ? match[1].trim() : '';
+                  if (eventName === 'put' || eventName === 'patch') {
+                      // A deleted command arrives as data null: nothing to read.
+                      const dataLine = /^data: (.*)$/m.exec(block);
+                      let payload = null;
+                      try { payload = dataLine ? JSON.parse(dataLine[1]) : null; } catch (_) { /* unreadable: read it */ payload = {}; }
+                      if (!payload || payload.data !== null) rcCheckCommand();
+                  } else if (eventName === 'cancel' || eventName === 'auth_revoked') {
+                      rcIdToken = null; // token expired: reconnect with a fresh one
+                      controller.abort();
+                  }
+              }
+          }
+      } finally {
+          rcConnected = false;
+          if (Date.now() - connectedAt > RC_STABLE_CONNECTION_MS) rcBackoffMs = 1000;
+          if (rcIdleTimer) {
+              clearTimeout(rcIdleTimer);
+              rcIdleTimer = null;
+          }
+      }
+  }
+
+  function rcSleep(ms) {
+      return new Promise(resolve => {
+          rcSleepResolve = resolve;
+          rcReconnectTimer = setTimeout(() => {
+              rcReconnectTimer = null;
+              rcSleepResolve = null;
+              resolve();
+          }, ms);
+      });
+  }
+
+  async function rcRunLoop() {
+      while (rcRunning) {
+          try {
+              if (!rcClaimed) await rcClaimPresence();
+              await rcOpenStream();
+          } catch (error) {
+              if (!rcRunning) return;
+              if (error.inUse) {
+                  rcStop();
+                  rcSetStatus(error.message);
+                  return;
+              }
+              if (error.permanent) {
+                  await rcSignOut();
+                  rcSetStatus('Signed out: ' + error.message);
+                  return;
+              }
+              if (error.accessDenied) {
+                  rcAuthFailures += 1;
+                  if (rcAuthFailures >= RC_MAX_AUTH_FAILURES) {
+                      rcStop();
+                      rcSetStatus('Access denied: check the rules and admin-uids');
+                      return;
+                  }
+              } else if (error.name !== 'AbortError') {
+                  console.warn('[SuperMod Remote] connection lost:', error.message);
+              }
+          }
+          if (!rcRunning) return;
+          rcSetStatus('Reconnecting...');
+          await rcSleep(rcBackoffMs);
+          rcBackoffMs = Math.min(rcBackoffMs * 2, 60000);
+      }
+  }
+
+  function rcStart() {
+      if (rcRunning || !localStorage.getItem(RC_REFRESH_KEY)) return;
+      rcRunning = true;
+      rcAuthFailures = 0;
+      rcSetStatus('Connecting...');
+      if (!rcStateTimer) {
+          rcStateTimer = setInterval(() => rcPublishState(false), RC_STATE_CHECK_MS);
+      }
+      rcRunLoop();
+  }
+
+  function rcStop() {
+      rcRunning = false;
+      rcConnected = false;
+      if (rcStreamAbort) {
+          try { rcStreamAbort.abort(); } catch (_) { /* already closed */ }
+          rcStreamAbort = null;
+      }
+      if (rcIdleTimer) {
+          clearTimeout(rcIdleTimer);
+          rcIdleTimer = null;
+      }
+      if (rcReconnectTimer) {
+          clearTimeout(rcReconnectTimer);
+          rcReconnectTimer = null;
+      }
+      if (rcSleepResolve) {
+          rcSleepResolve();
+          rcSleepResolve = null;
+      }
+      if (rcStateTimer) {
+          clearInterval(rcStateTimer);
+          rcStateTimer = null;
+      }
+      if (rcHeartbeatTimer) {
+          clearInterval(rcHeartbeatTimer);
+          rcHeartbeatTimer = null;
+      }
+      window.removeEventListener('pagehide', rcOnPageHide);
+      rcClaimed = false;
+      rcIdToken = null;
+      rcIdTokenExpiresAt = 0;
+      rcLastStateJson = '';
+      rcLastQuickSig = '';
+      rcSetStatus('Not connected');
+  }
+
+  async function rcSignOut() {
+      await rcReleasePresence(); // needs the stored sign-in, so it runs before the token is removed
+      rcStop();
+      localStorage.removeItem(RC_REFRESH_KEY);
+  }
+
+  // Used by the Mod Settings admin section (the UI lives there, the engine stays here).
+  const rcStatusListeners = new Set();
+  const rcApi = {
+      getStatus: () => rcStatusText,
+      getDevice: rcDeviceId,
+      isSignedIn: () => !!localStorage.getItem(RC_REFRESH_KEY),
+      onStatus(listener) {
+          rcStatusListeners.add(listener);
+          return () => rcStatusListeners.delete(listener);
+      },
+      async connect(device, email, password) {
+          if (!RC_NAME_RE.test(device)) {
+              rcSetStatus('Device name: letters, digits, - and _ only');
+              return;
+          }
+          await rcReleasePresence();
+          rcStop();
+          localStorage.setItem(RC_DEVICE_KEY, device);
+          try {
+              // Already signed in (e.g. the name was taken and you pick another): no password needed.
+              if (email || !localStorage.getItem(RC_REFRESH_KEY)) {
+                  rcSetStatus('Signing in...');
+                  await rcSignIn(email, password);
+              }
+              rcStart();
+          } catch (error) {
+              rcSetStatus('Sign-in failed: ' + error.message);
+          }
+      },
+      isRunning: () => rcRunning,
+      disconnect: () => rcSignOut(),
+      // The main mod (Raid Hunter) plugs in its own state and commands: { signature(), getState(), commands: { name(args) -> {ok,msg} } }.
+      setCore(core) {
+          rcCore = core || null;
+          if (rcRunning) rcPublishState(true);
+      },
+      // Other mods: window.BARemoteMods[id] = { title, signature, getConfig, getSchema, apply }; unregister on cleanup.
+      unregisterMod(id) {
+          if (!window.BARemoteMods) return;
+          delete window.BARemoteMods[id];
+          if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
+      }
+  };
+
+  rcStart(); // a no-op unless an admin signed in before (stored refresh token)
+  return rcApi;
+})();
+
 (function() {
   if (window.BestiaryModAPI) return;
   

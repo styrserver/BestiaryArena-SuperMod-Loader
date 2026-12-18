@@ -10910,7 +10910,7 @@ function showSettingsModal() {
             <div id="best-runs-admin-status" style="font-size: 12px; color: #9aa5b5; min-height: 18px;"></div>
           </div>
           <div id="remote-control-admin-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); display: none;">
-            <h4 style="margin: 0 0 10px 0; color: #ff6b6b; font-size: 14px;">Remote control</h4>
+            <h4 style="margin: 0 0 10px 0; color: #ff6b6b; font-size: 14px;">SuperMod Remote</h4>
             <p style="margin: 0 0 12px 0; font-size: 11px; color: #888;">Control Raid Hunter on this PC from another device. Sign in once; only a refresh token is kept, never the password.</p>
             <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
               <input type="text" id="remote-control-device" autocomplete="off" placeholder="Device name" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
@@ -12546,7 +12546,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         });
       }
 
-      // Admin-only remote control. The engine lives in Raid Hunter (window.RaidHunterRemote); this is its UI.
+      // Admin-only SuperMod Remote. The engine lives in content/client.js (window.SuperModRemote); this is its UI.
       const remoteSection = content.querySelector('#remote-control-admin-section');
       if (remoteSection) {
         const remoteDevice = content.querySelector('#remote-control-device');
@@ -12556,7 +12556,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         const remoteDisconnectBtn = content.querySelector('#remote-control-disconnect-btn');
         const remoteStatus = content.querySelector('#remote-control-status');
         let remoteUnsubscribe = null;
-        const remoteApi = () => window.RaidHunterRemote;
+        const remoteApi = () => window.SuperModRemote;
         // Signed out: full sign-in form. Signed in but not connected (e.g. the device name is taken): device
         // name + Connect, no password. Connected: device name (locked) + Disconnect.
         const refreshRemoteView = () => {
@@ -12591,7 +12591,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
               showRemoteStatus(api.getStatus());
               remoteUnsubscribe = api.onStatus(showRemoteStatus);
             } else {
-              showRemoteStatus('Raid Hunter is not running');
+              showRemoteStatus('Remote engine is not available');
             }
             refreshRemoteView();
           }).catch(() => {});
@@ -12603,7 +12603,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           e.stopPropagation();
           const api = remoteApi();
           if (!api) {
-            showRemoteStatus('Raid Hunter is not running');
+            showRemoteStatus('Remote engine is not available');
             return;
           }
           if (!remoteUnsubscribe) remoteUnsubscribe = api.onStatus(showRemoteStatus);
@@ -22331,7 +22331,7 @@ function collectHardcodedNameLists() {
   // CYCLOPEDIA_HIDDEN_CREATURES is left to tools/check-database-names.mjs: it hides summons such as
   // Dwarf Henchman, which the game defines but getMonster() has no id for, so a registry scan cannot
   // tell them from removed creatures.
-  for (const list of ['EVENT_CREATURES', 'NON_SCROLL_CREATURES']) {
+  for (const list of ['NON_SCROLL_CREATURES']) {
     add('creature-database.js', list, 'creature', creatureDb?.[list]);
   }
   for (const list of ['SHINY_ALIAS_CREATURES', 'BOSS_ALIAS_CREATURES']) {
