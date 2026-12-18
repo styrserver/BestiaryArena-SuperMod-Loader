@@ -9084,6 +9084,10 @@ function cleanupHuntingShopQuantity() {
 // Cleanup function for when mod is disabled
 function cleanupBetterTasker() {
     try {
+        if (window.BARemoteMods) {
+            delete window.BARemoteMods.betterTasker;
+            if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
+        }
         teardownBootGrace();
         clearPendingAutomationTimeouts();
         stopNextTaskTimerUpdates();
@@ -9290,6 +9294,133 @@ function exposeTaskerState() {
 function updateExposedState() {
     exposeTaskerState();
 }
+
+// ---- Remote config interface ------------------------------------------------------------------------
+// Used by the admin-only phone page through Raid Hunter's remote engine (window.BARemoteMods). The
+// engine never writes this mod's storage itself: every incoming value goes through apply() below.
+const BT_REMOTE_BOOLS = [
+    ['autoCompleteTasks', 'Auto-complete tasks'],
+    ['autoRefillStamina', 'Auto-refill Stamina'],
+    ['fasterAutoplay', 'Faster Autoplay'],
+    ['enableDragonPlant', 'Enable Autoplant']
+];
+const BT_REMOTE_STATES = [TASKER_STATES.DISABLED, TASKER_STATES.NEW_TASK_ONLY, TASKER_STATES.ENABLED];
+
+function btRemoteCreatures() {
+    return getTaskerPickerCreatures()
+        .filter(name => !isTaskerUnselectableCreature(name))
+        .map(name => ({ id: getCreatureSettingsKey(name), name }));
+}
+
+function btRemoteGetConfig() {
+    const s = loadSettings();
+    const config = { state: taskerState };
+    BT_REMOTE_BOOLS.forEach(([key]) => { config[key] = !!s[key]; });
+    config.setupMethod = String(s.setupMethod || '');
+    config.defaultFloor = String(getDefaultTaskerFloor(s));
+    config.creatures = {};
+    btRemoteCreatures().forEach(({ id }) => { config.creatures[id] = s[id] !== false; });
+    config.creatureOverridesJson = JSON.stringify(s.creatureOverrides || {}, null, 1);
+    return config;
+}
+
+function btRemoteGetSchema() {
+    return [
+        { key: 'state', type: 'select', label: 'Better Tasker', options: BT_REMOTE_STATES, optionLabels: ['Off', 'New Task+ only', 'Enabled'] },
+        ...BT_REMOTE_BOOLS.map(([key, label]) => ({ key, type: 'bool', label })),
+        { key: 'setupMethod', type: 'select', label: 'Setup method', options: getAvailableSetupOptions() },
+        { key: 'defaultFloor', type: 'select', label: 'Default floor', options: Array.from({ length: 16 }, (_, i) => String(i)) },
+        { type: 'heading', label: 'Creatures to hunt' },
+        { key: 'creatures', type: 'boolmap', items: btRemoteCreatures() },
+        { type: 'heading', label: 'Per-creature overrides' },
+        { key: 'creatureOverridesJson', type: 'json', label: 'Raw JSON: { "creature-<name>": { mapId, floor, setupMethod, autoRefillStamina } }' }
+    ];
+}
+
+const btIsPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+function btRemoteSanitizeOverrides(raw, knownKeys) {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!btIsPlainObject(parsed)) throw new Error('overrides must be an object');
+    const rooms = globalThis.state?.utils?.ROOM_NAME || {};
+    const setupOptions = new Set(getAvailableSetupOptions());
+    const out = {};
+    Object.entries(parsed).forEach(([key, ov]) => {
+        if (!knownKeys.has(key)) throw new Error('unknown creature: ' + key);
+        if (!btIsPlainObject(ov)) throw new Error('override must be an object: ' + key);
+        const mapId = ov.mapId === undefined ? null : ov.mapId;
+        if (mapId !== null && (typeof mapId !== 'string' || !Object.prototype.hasOwnProperty.call(rooms, mapId))) throw new Error('unknown map: ' + key);
+        const floor = Number(ov.floor);
+        if (!Number.isInteger(floor) || floor < 0 || floor > 15) throw new Error('floor must be 0-15: ' + key);
+        if (typeof ov.setupMethod !== 'string' || !setupOptions.has(ov.setupMethod)) throw new Error('unknown setup method: ' + key);
+        out[key] = { mapId, floor, setupMethod: ov.setupMethod, autoRefillStamina: !!ov.autoRefillStamina };
+    });
+    return out;
+}
+
+function btRemoteApply(config) {
+    if (!btIsPlainObject(config)) return { ok: false, msg: 'config missing' };
+    if (activeTaskerModal) return { ok: false, msg: 'Close the Better Tasker window on the PC first' };
+    if (toggleTaskerInFlight) return { ok: false, msg: 'Better Tasker is busy switching state, try again' };
+    const creatures = btRemoteCreatures();
+    const knownKeys = new Set(creatures.map(c => c.id));
+    const next = { ...loadSettings() };
+    try {
+        BT_REMOTE_BOOLS.forEach(([key]) => {
+            if (config[key] === undefined) return;
+            if (typeof config[key] !== 'boolean') throw new Error(key + ' must be true/false');
+            next[key] = config[key];
+        });
+        if (config.setupMethod !== undefined) {
+            if (typeof config.setupMethod !== 'string' || (!getAvailableSetupOptions().includes(config.setupMethod) && config.setupMethod !== next.setupMethod)) {
+                throw new Error('unknown setup method');
+            }
+            next.setupMethod = config.setupMethod;
+        }
+        if (config.defaultFloor !== undefined) {
+            const n = Number(config.defaultFloor);
+            if (!Number.isInteger(n) || n < 0 || n > 15) throw new Error('defaultFloor must be 0-15');
+            next.defaultFloor = n;
+        }
+        if (config.creatures !== undefined) {
+            if (!btIsPlainObject(config.creatures)) throw new Error('creatures must be an object');
+            Object.entries(config.creatures).forEach(([id, value]) => {
+                if (!knownKeys.has(id)) throw new Error('unknown creature: ' + id);
+                if (typeof value !== 'boolean') throw new Error('creatures.' + id + ' must be true/false');
+                next[id] = value;
+            });
+        }
+        if (config.creatureOverridesJson !== undefined) {
+            if (typeof config.creatureOverridesJson !== 'string' || config.creatureOverridesJson.length > 40000) throw new Error('overrides too large');
+            next.creatureOverrides = btRemoteSanitizeOverrides(config.creatureOverridesJson, knownKeys);
+        }
+        if (config.state !== undefined && !BT_REMOTE_STATES.includes(config.state)) throw new Error('unknown state');
+    } catch (error) {
+        return { ok: false, msg: error.message };
+    }
+    localStorage.setItem('betterTaskerSettings', JSON.stringify(next));
+    scheduleCreatureFilterCheck();
+    if (config.state !== undefined && config.state !== taskerState) {
+        // The toggle cycles disabled -> enabled -> new_task_only -> disabled; step until the target is reached.
+        (async () => {
+            for (let i = 0; i < 3 && taskerState !== config.state; i++) await handleToggleTasker();
+        })().catch(error => console.error('[Better Tasker] Remote state change failed:', error));
+    }
+    return { ok: true, msg: 'Better Tasker settings applied' };
+}
+
+(window.BARemoteMods = window.BARemoteMods || {}).betterTasker = {
+    title: 'Tasker',
+    signature: () => [
+        localStorage.getItem('betterTaskerSettings') || '',
+        localStorage.getItem('betterTaskerState') || '',
+        taskerState,
+        localStorage.getItem('stored-setup-labels') || ''
+    ].join('|'),
+    getConfig: btRemoteGetConfig,
+    getSchema: btRemoteGetSchema,
+    apply: btRemoteApply
+};
 
 // Export functionality for external access
 context.exports = {

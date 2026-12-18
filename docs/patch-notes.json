@@ -4,6 +4,56 @@
   },
   "notes": [
     {
+      "version": "5.7.2",
+      "changes": [
+        {
+          "mod": "Bestiary Automator",
+          "type": "fixed",
+          "text": "Surprise Cube icons show again after the game's image update."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "fixed",
+          "text": "Mount and outfit pictures show again after the game's image update."
+        },
+        {
+          "mod": "Better Yasir",
+          "type": "fixed",
+          "text": "Item icons show again after the game's image update."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "added",
+          "text": "Map details now list the special villain rules of two more rooms."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Ability scene effects and item icons show again, and Codex progress counts correctly again, after the game update."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "fixed",
+          "text": "Item, effect and missile icons in every mod window show again after the game's image update."
+        },
+        {
+          "mod": "Outfiter",
+          "type": "added",
+          "text": "The newest mounts and outfits are listed, and the sleigh mounts show their new names."
+        },
+        {
+          "mod": "Outfiter",
+          "type": "fixed",
+          "text": "Mount and outfit pictures, including the extra mounts, show again after the game's image update."
+        },
+        {
+          "mod": "Quests",
+          "type": "fixed",
+          "text": "Effects and item icons show again after the game's image update."
+        }
+      ]
+    },
+    {
       "version": "5.7.1",
       "changes": [
         {

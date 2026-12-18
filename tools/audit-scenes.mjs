@@ -16,11 +16,9 @@
  * It reads code, not pixels: a wrong position, size or timing still needs a look at the scene in the Cyclopedia.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { ROOT, loadChunks, loadCreatureDatabase } from './lib.mjs';
+import { ROOT, loadChunks, loadCreatureDatabase, analyzeCreatures } from './lib.mjs';
 
-const { isCreatureBundle } = createRequire(import.meta.url)('../content/ba-combat.js');
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : fallback; };
 const FROM = Number(arg('--from', 1));
 const TO = Number(arg('--to', 999));
@@ -32,18 +30,19 @@ const overrideBlock = dbSource.slice(dbSource.indexOf('// BEGIN ABILITY_SCENE_OV
 const isNull = (id) => new RegExp(`^  ${id}: null`, 'm').test(overrideBlock); // a scene left out on purpose (a quote only, a creature that is not fought)
 const isHand = (id) => new RegExp(`^  ${id}: \\{`, 'm').test(overrideBlock);
 
-// the game's classes: the registry `{1:{constructor:X,metadata:Y},...}` names the class built for each id
-const bundle = (await loadChunks()).find(isCreatureBundle);
-if (!bundle) throw new Error('creature bundle not found in the downloaded chunks');
-const idClass = {};
-for (const m of bundle.matchAll(/[,{](\d+):\{constructor:([\w$]+),metadata:[\w$]+\}/g)) idClass[m[1]] = m[2];
-if (Object.keys(idClass).length < 100) throw new Error(`only ${Object.keys(idClass).length} creature classes found in the registry`);
+// the game's classes: the registry `{1:{constructor:X.Rat,metadata:X.RatData},...}` names the module and class built for each id
+const { moduleOf, registry } = analyzeCreatures(await loadChunks());
+const idClass = Object.fromEntries(Object.entries(registry).map(([id, r]) => [id, r.ctor]));
 
-function classBody(cls) {
-  const i = bundle.indexOf(`class ${cls} extends`);
+function classBody(cls, id) {
+  const src = moduleOf[id];
+  if (!src) return null;
+  // an exported class name (`Rat:function(){return v}`) -> the module's own variable; an inline creature's name already is one
+  const local = new RegExp(`[{,]${cls}:function\\(\\)\\{return ([\\w$]+)\\}`).exec(src.slice(0, 4000))?.[1] || cls;
+  const i = src.indexOf(`class ${local} extends`);
   if (i < 0) return null;
-  const cuts = [bundle.indexOf('}class ', i + 10), bundle.indexOf('}function', i + 10), bundle.indexOf('}let ', i + 10)].filter((x) => x > 0);
-  return bundle.slice(i, Math.min(...cuts, i + 24000));
+  const cuts = [src.indexOf('}class ', i + 10), src.indexOf('}function', i + 10), src.indexOf('}let ', i + 10)].filter((x) => x > 0);
+  return src.slice(i, Math.min(...cuts, i + 24000));
 }
 
 const FEATURES = [
@@ -65,7 +64,7 @@ const rows = [];
 for (const [id, cls] of Object.entries(idClass)) {
   const n = Number(id);
   if (n < FROM || n > TO) continue;
-  const body = classBody(cls);
+  const body = classBody(cls, id);
   const scene = db.getAbilityScene(n, false);
   const awakened = db.getAbilityScene(n, true);
   const name = scene?.name || db.getCreatureCombatData?.(n)?.name || `#${n}`;

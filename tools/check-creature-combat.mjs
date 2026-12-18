@@ -24,24 +24,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { recordRun } from './tool-runs.mjs';
-import { ROOT, loadChunks } from './lib.mjs';
+import { ROOT, loadChunks, analyzeCreatures, findCreatureNameSource } from './lib.mjs';
 
-const { isCreatureBundle, analyze, analyzeFull, parseNameToId } = createRequire(import.meta.url)('../content/ba-combat.js');
+const { parseNameToId } = createRequire(import.meta.url)('../content/ba-combat.js');
 
 const DB_PATH = join(ROOT, 'database', 'creature-database.js');
 /** Snapshot fields read from the creature class, not from constants: range, ranged flag, first-cast delay (ms). */
 const OPTIONAL_FIELDS = ['r', 'rc', 'ic', 's', 'am', 'aa', 'cb', 'cv', 'v'];
 const DATA_BLOCK = /(\/\/ BEGIN CREATURE_COMBAT_DATA\r?\n)[\s\S]*?(\/\/ END CREATURE_COMBAT_DATA)/;
 
-function findCreatureBundle(chunks) {
-  const src = chunks.find(isCreatureBundle);
-  if (!src) throw new Error('creature bundle not found in the downloaded chunks');
-  return src;
-}
-
 /** Every creature name the game knows: playable ones (name -> id table) plus all metadata entries (bosses, summons). */
 export function extractCreatureNames(chunks) {
-  const src = findCreatureBundle(chunks);
+  const src = findCreatureNameSource(chunks);
   const names = new Set(Object.keys(parseNameToId(src)));
   for (const m of src.matchAll(/name:"([^"]+)",roles:\[[^\]]*\],queryTags:/g)) names.add(m[1]);
   return names;
@@ -49,13 +43,21 @@ export function extractCreatureNames(chunks) {
 
 /** Summons the parser found but could not tie to an owner creature (not in the snapshot). */
 export function findUnlinkedSummons(chunks) {
-  return analyzeFull(findCreatureBundle(chunks)).unlinkedSummons;
+  return analyzeCreatures(chunks).unlinkedSummons;
 }
 
 /** Snapshot shape of every creature: { [gameId]: { n, ad, c, r?, rc?, ic? } } (class-level range, ranged flag, first-cast delay). The parsing lives in content/ba-combat.js. */
 export function extractCombatData(chunks) {
-  const entries = analyze(findCreatureBundle(chunks));
-  return Object.fromEntries(Object.entries(entries).map(([id, e]) => [id, { n: e.n, ad: e.ad, c: e.c, ...Object.fromEntries(OPTIONAL_FIELDS.filter((k) => e[k] != null).map((k) => [k, e[k]])) }]));
+  const { entries } = analyzeCreatures(chunks);
+  return Object.fromEntries(Object.entries(entries).map(([id, e]) => {
+    const row = { n: e.n, ad: e.ad, c: e.c, ...Object.fromEntries(OPTIONAL_FIELDS.filter((k) => e[k] != null).map((k) => [k, e[k]])) };
+    // Room obstacles (Trash, Ball) share a module with a creature, so the module-wise read links them to it as a summon.
+    if (row.s) {
+      const kept = row.s.filter((summon) => !OWNERLESS.has(summon.n));
+      if (kept.length) row.s = kept; else delete row.s;
+    }
+    return [id, row];
+  }));
 }
 
 function readSnapshot() {
@@ -94,27 +96,33 @@ function numberSpellings(value) {
  * value cannot be re-read automatically (it sits in an unnamed variable), but a number that vanished means the game changed it.
  */
 function diffExtras(chunks, extras) {
-  const src = findCreatureBundle(chunks);
-  const nameToId = parseNameToId(src);
-  const metas = [...src.matchAll(/name:"([^"]+)",roles:\[[^\]]*\],queryTags:/g)];
+  const nameToId = parseNameToId(findCreatureNameSource(chunks));
+  const { entries, moduleOf } = analyzeCreatures(chunks);
   const lines = [];
   for (const [id, row] of Object.entries(extras)) {
+    const mod = moduleOf[id];
+    if (!mod || !entries[id]) { lines.push(`EXTRA    ${id}: creature not found in the game`); continue; }
+    // The creature's own text: its metadata up to the next one in the same module (a module holds one creature, or the
+    // registry's inline ones). An event variant has no metadata of its own, so it gets its whole module.
+    const metas = [...mod.matchAll(/name:"([^"]+)",roles:\[[^\]]*\],queryTags:/g)];
     const k = metas.findIndex((m) => String(nameToId[m[1]]) === id);
-    if (k < 0) { lines.push(`EXTRA    ${id}: creature not found in the game`); continue; }
-    const seg = src.slice(metas[k].index, Math.min(k + 1 < metas.length ? metas[k + 1].index : src.length, metas[k].index + 30000));
+    const seg = k < 0 ? mod : mod.slice(metas[k].index, Math.min(k + 1 < metas.length ? metas[k + 1].index : mod.length, metas[k].index + 30000));
     for (const [key, value] of Object.entries(row)) {
       const found = numberSpellings(value).some((s) => new RegExp(String.raw`(?<![\w$.])${s.replace(/\./g, '\\.')}(?![\w$.])`).test(seg));
-      if (!found) lines.push(`EXTRA    ${id} ${metas[k][1]}: ${key} = ${value} no longer appears in the game's code, re-read it`);
+      if (!found) lines.push(`EXTRA    ${id} ${entries[id].n}: ${key} = ${value} no longer appears in the game's code, re-read it`);
     }
   }
   return lines;
 }
 
+/** An entry as comparable text: the order the constants were found in is not data. */
+const canonical = (e) => JSON.stringify({ ...e, c: Object.fromEntries(Object.entries(e.c || {}).sort(([a], [b]) => (a < b ? -1 : 1))) });
+
 function diff(game, snap) {
   const lines = [];
   for (const id of Object.keys(game)) {
     if (!snap[id]) { lines.push(`NEW      ${id} ${game[id].n}`); continue; }
-    if (JSON.stringify(game[id]) !== JSON.stringify(snap[id])) {
+    if (canonical(game[id]) !== canonical(snap[id])) {
       const keys = new Set([...Object.keys(game[id].c), ...Object.keys(snap[id].c)]);
       const changed = [...keys].filter((k) => game[id].c[k] !== snap[id].c[k])
         .map((k) => `${k}: ${snap[id].c[k]} -> ${game[id].c[k]}`);

@@ -1072,7 +1072,7 @@ const getSurpriseCubeDisplayName = (tier) => {
 };
 
 /** Official item art for all surprise cube tiers (tier accent via border/glow). */
-const SURPRISE_CUBE_TOAST_ICON_URL = 'https://bestiaryarena.com/assets/ITEM/23488.png';
+const SURPRISE_CUBE_TOAST_ICON_URL = 'https://bestiaryarena.com/assets/ITEM/23488.webp';
 
 const getInventoryTooltipForKey = (itemKey) => {
   const tt = typeof window !== 'undefined' ? window.inventoryTooltips : null;
@@ -1097,7 +1097,7 @@ const resolveInventoryIconAssetUrl = (icon) => {
   if (t.startsWith('sprite://')) {
     const id = t.replace(/^sprite:\/\//, '');
     if (/^\d+$/.test(id)) {
-      return `https://bestiaryarena.com/assets/ITEM/${id}.png`;
+      return `https://bestiaryarena.com/assets/ITEM/${id}.webp`;
     }
   }
   if (t.startsWith('/')) {
@@ -1216,7 +1216,7 @@ const makeCubeToastIconForItemKey = (rarityTier, itemKey) => {
     if (t.startsWith('sprite://')) {
       const id = t.replace(/^sprite:\/\//, '');
       if (id === '23488') {
-        appendPlainImg('https://bestiaryarena.com/assets/ITEM/23488.png');
+        appendPlainImg('https://bestiaryarena.com/assets/ITEM/23488.webp');
         return wrap;
       }
       if (/^\d+$/.test(id)) {

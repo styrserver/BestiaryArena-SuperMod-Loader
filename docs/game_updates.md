@@ -43,9 +43,9 @@ snapshot, same idea as `docs/game_updates.md`:
 - `m`: one entry per area mask the class uses. `rows`: `+` origin tile, `X` hit, `O` not hit. `a`:
   `target` (mask centred on the enemy, caster in the corner, projectile flies over) or `self` (mask
   centred on the caster, no projectile). Several masks render side by side. The grid is a square window sized to the ability (farthest hit tile + 1 tile of padding, at least 5 x 5, origin in the middle); tile numbers are the game board's (15 x 11, row by row, origin 82), blank outside the board.
-- `mi`: missiles `{ n, id }`. `id` is the sheet `/assets/MISSILE/{id}.png` (96x96: eight 32px direction frames in a 3x3 layout); the scene picks the frame facing from caster to target.
+- `mi`: missiles `{ n, id }`. `id` is the sheet `/assets/MISSILE/{id}.webp` (96x96: eight 32px direction frames in a 3x3 layout); the scene picks the frame facing from caster to target.
 - `fx`: effects the class publishes. `b: 1` (set by the tool for the game's `large*` effects) means one big burst on the origin
-  tile; any other effect (fire, ...) plays on every tile the mask covers. `id` is the sheet `/assets/EFFECT/{id}.png`; `f` its frame count
+  tile; any other effect (fire, ...) plays on every tile the mask covers. `id` is the sheet `/assets/EFFECT/{id}.webp`; `f` its frame count
   (PNG height / width: square frames, 64px wide for most sheets, 32px for some like `energy`, stacked vertically). Effect ids that have no sheet (for example
   99005 `corymVanguardFx`) are left out and printed as a `WARN`.
 - `fx.w: 'self'`: the effect plays on the caster (buffs); without it, on the target / the hit tiles. The tool reads
@@ -149,7 +149,7 @@ Hand-written `ABILITY_SCENE_OVERRIDES` still win over tags.
 
 ### Effect sheets: frame size and playback come from the game's stylesheet
 
-Every effect (`/assets/EFFECT/N.png`) has its frame size, frame order and timing in the game CSS (`.effect.id-N`,
+Every effect (`/assets/EFFECT/N.webp`) has its frame size, frame order and timing in the game CSS (`.effect.id-N`,
 `@keyframes effect-N`): e.g. `floorSpike` (294) is 64x64 frames over 1.2s (frame jumps at 0/17/25/67/75/83/92%), `smoke` (242)
 is 12 frames of 32x64 and plays frames 6-11 in 0.6s. A frame sits with its bottom-right on the tile (so a 64px frame spills one
 tile up and left). Nothing of this is hardcoded in the scenes:
@@ -256,6 +256,46 @@ Run from the project folder (the one that contains `tools/` and `database/`). Ne
 - **Exit 2, `creature bundle not found` / `only N creature entries found`.** The game's bundle
   layout changed, so the extractor's anchors no longer match. Fix `tools/check-creature-combat.mjs`;
   do not run `--update` until the check parses normally.
+- **The creature code is one webpack module per creature (King of the Hill update, 2026-12-18).** Until then the
+  whole creature layer was one module. Now the metadata (`name:"X",roles:[...],queryTags:`), the ability constants
+  (`A={...}`), the class and its exports (`{Name, NameData}`) live in each creature's own module, and an eager
+  registry module lists all ids (`1:{constructor:iv.Rat,metadata:iv.RatData},...`, with `alias=i(<moduleId>)` in its
+  header); some creatures are written inline in the registry module (Orc, Barrel Goblin, ...). The name -> id table
+  (`Rat:1,Minotaur:2`) is in another chunk. **Never join the chunks into one source:** minified names (`sV`, `r`, ...)
+  repeat between modules, so constants are read from the wrong scope (a trial join dropped `r`, `rc`, `am`, `cb` and
+  summons for dozens of creatures). `analyzeChunks(chunks)` in `content/ba-combat.js` (via `analyzeCreatures()` in
+  `tools/lib.mjs`) splits every chunk into modules, reads the registry, and analyses each creature module alone
+  (`analyzeFull` with `nameToId`, `baseOf`, `imported`). Event variants (`X={...alias.BaseData,name:"...",skill:p}`) take their
+  base from the module the alias points to, and tooltip constants imported as `alias.ABILITY.KEY` are resolved through that
+  module's exports. It needs the registry (at least 100 ids) and exits 2 with a message when it is not found.
+  If a creature looks wrong after a game update, open its module (`registry[id].moduleId`) and compare with the snapshot
+  before `--update`. Gazers (ids 93-97) have no `name:` metadata and no snapshot rows on purpose.
+  The **live** overrides (`isCreatureBundle`/`instrument`, Map Editor combat timing) still only know the old single-module
+  layout, so they most likely stay idle (not confirmed in the game); Cyclopedia falls back to its snapshot.
+- **Hundreds of `REMOVED effect sheet N` lines, or "effects or missiles with no sprite sheet" (same update).** The game now serves
+  `/assets/ITEM`, `EFFECT`, `MISSILE`, `playerMount`, `playerOutfit`, `playerOutfitMounted` and `OUTFIT` only as **`.webp`**
+  (`.png` is 404). `portraits`, `icons`, `spells`, `room-thumbnails` and `playerOutfitOverride` are still PNG. The tools
+  read both formats (`imageSize()` in `tools/effect-sheets.mjs`). The game's CSS also stopped repeating the default
+  32x32 frame: `.effect.id-1{--sHeight:192px}` means a 32x32 frame in a 32x192 sheet, so the parser fills in
+  `:where(.sprite.effect){--width:32px;--height:32px;--sWidth:32px;--sHeight:32px}` first. If the extension's own
+  sprites go blank after an update, check the file extension before anything else.
+- **Mod-built item / effect / missile icons draw as broken images (same update).** The stylesheet no longer maps those sprites
+  to files (only a handful of `.sprite.item.id-N` rules are left; outfits still have theirs). The game now writes a real
+  `src` (`/assets/ITEM/{id}.webp`, folder from the `item` / `effect` / `missile` class, id from `id-N`) on each image it
+  renders. Mod markup that copies the game's `<div class="sprite item id-N"><img class="spritesheet">` without a `src`
+  therefore shows a broken icon (the Cyclopedia scene floor tiles were the visible case). `window.BASpriteSrc`
+  (`content/client.js`) fills the `src` in for every such image, found at load and through a `MutationObserver`; it never
+  touches outfit images (class `actor`) or an image that already has a `src`. A new mod needs no extra code. If icons break
+  again, the helper's rule no longer matches what the game does: compare a game-made `.sprite .spritesheet[src]` with
+  `BASpriteSrc.urlFor`. `node tools/check-sprite-src.mjs` tests the helper offline.
+- **Cyclopedia Codex progress falls back to a rougher count ("Codex progress resolver failed").** The game's Codex
+  resolver now reads `ownedMonsters` (owned creatures already grouped per creature: `{ gameId, count, best: { rarityLevel,
+  tier, shiny, hundo, level } }`) where it used to read the raw `monsters` list and group it itself, so the old call threw
+  `Cannot read properties of undefined (reading 'map')`. `getCyclopediaCodexCatalog()` finds the game's own grouping
+  function by shape and uses it; `aggregateCyclopediaOwnedMonsters()` in `Cyclopedia.js` is a local copy of the same rule
+  (highest tier first with sealed last, then genes, shiny, exp) for when it cannot be found. Both resolver calls pass
+  `monsters` and `ownedMonsters`. `node tools/check-codex-resolver.mjs` tests the grouping offline and fails when the game's
+  resolver reads a key the mod does not pass or ranks copies differently.
 - **A creature shows constants that belong to something else.** Two metadata objects can share a name.
   Example: the "Old Minotaur Archer" boss (lifesteal below 25% HP) reuses the name "Minotaur Archer"
   but the playable one (id 34) stocks bolts. The extractor resolves this with the game's registry

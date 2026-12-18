@@ -6571,12 +6571,15 @@ const RC_REFRESH_KEY = 'raidHunterRemoteRefreshToken';
 const RC_DEVICE_KEY = 'raidHunterRemoteDeviceId';
 const RC_NONCE_KEY = 'raidHunterRemoteLastNonce';
 const RC_MAX_CMD_AGE_MS = 5 * 60 * 1000;
-const RC_MAX_ARGS_CHARS = 20000;
+const RC_MAX_ARGS_CHARS = 60000;
 const RC_STREAM_IDLE_MS = 90 * 1000;
 const RC_STATE_CHECK_MS = 5 * 1000;
 const RC_TOKEN_MARGIN_MS = 5 * 60 * 1000;
 const RC_MAX_AUTH_FAILURES = 3;
 const RC_STABLE_CONNECTION_MS = 30 * 1000;
+const RC_INSTANCE_KEY = 'raidHunterRemoteInstanceId'; // sessionStorage: one id per game tab
+const RC_HEARTBEAT_MS = 60 * 1000;
+const RC_PRESENCE_STALE_MS = 3 * 60 * 1000;
 
 let rcIdToken = null;
 let rcIdTokenExpiresAt = 0;
@@ -6594,6 +6597,8 @@ let rcLastResult = null;
 let rcProcessing = false;
 let rcRecheck = false;
 let rcConnected = false;
+let rcClaimed = false;
+let rcHeartbeatTimer = null;
 let rcStatusText = 'Not connected';
 
 function rcSetStatus(text) {
@@ -6667,15 +6672,85 @@ async function rcDb(method, path, body) {
     const token = await rcGetIdToken();
     const hasBody = body !== undefined;
     const res = await fetch(
-        RC_DB_URL + '/remote/' + rcDeviceId() + '/' + path + '.json?auth=' + encodeURIComponent(token),
+        RC_DB_URL + '/remote/' + rcDeviceId() + (path ? '/' + path : '') + '.json?auth=' + encodeURIComponent(token),
         {
             method,
             headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
             body: hasBody ? JSON.stringify(body) : undefined
         }
     );
-    if (!res.ok) throw new Error('Database ' + method + ' ' + path + ' failed: ' + res.status);
+    if (!res.ok) {
+        const error = new Error('Database ' + method + ' ' + (path || 'node') + ' failed: ' + res.status);
+        if (res.status === 401 || res.status === 403) error.accessDenied = true;
+        throw error;
+    }
     return res.json().catch(() => null);
+}
+
+// ---- Presence: one PC per device name ---------------------------------------------------------------
+// remote/{device}/presence = { id: this tab's id, at: server time }. The remote page reads it to know a PC
+// is connected; a second PC asking for a name that is held (fresh heartbeat) is refused.
+function rcInstanceId() {
+    let id = sessionStorage.getItem(RC_INSTANCE_KEY);
+    if (!id) {
+        id = crypto.randomUUID();
+        sessionStorage.setItem(RC_INSTANCE_KEY, id);
+    }
+    return id;
+}
+
+function rcInUseError() {
+    const err = new Error("Device name '" + rcDeviceId() + "' is already in use by another PC");
+    err.inUse = true;
+    return err;
+}
+
+async function rcClaimPresence() {
+    const current = await rcDb('GET', 'presence');
+    const fresh = current && Date.now() - Number(current.at || 0) < RC_PRESENCE_STALE_MS;
+    if (fresh && current.id !== rcInstanceId()) throw rcInUseError();
+    await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
+    // Read back: if two PCs claimed in the same instant, the one that was overwritten backs off.
+    const check = await rcDb('GET', 'presence');
+    if (!check || check.id !== rcInstanceId()) throw rcInUseError();
+    rcClaimed = true;
+    if (!rcHeartbeatTimer) rcHeartbeatTimer = setInterval(rcHeartbeat, RC_HEARTBEAT_MS);
+    window.addEventListener('pagehide', rcOnPageHide);
+}
+
+async function rcHeartbeat() {
+    if (!rcRunning || !rcClaimed) return;
+    try {
+        const owner = await rcDb('GET', 'presence/id');
+        if (owner && owner !== rcInstanceId()) {
+            rcStop();
+            rcSetStatus("Device name '" + rcDeviceId() + "' was taken by another PC");
+            return;
+        }
+        if (owner) await rcDb('PUT', 'presence/at', { '.sv': 'timestamp' });
+        else await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
+    } catch (error) {
+        console.warn('[Raid Hunter] Remote control: heartbeat failed:', error.message);
+    }
+}
+
+// Deletes this device's whole node (presence, state, command) so the page sees the PC as gone.
+async function rcReleasePresence() {
+    if (!rcClaimed) return;
+    rcClaimed = false;
+    try {
+        if ((await rcDb('GET', 'presence/id')) === rcInstanceId()) await rcDb('DELETE', '');
+    } catch (error) {
+        console.warn('[Raid Hunter] Remote control: could not release the device name:', error.message);
+    }
+}
+
+// Closing the tab cannot await anything: a keepalive request still gets out.
+function rcOnPageHide() {
+    if (!rcClaimed || !rcIdToken) return;
+    try {
+        fetch(RC_DB_URL + '/remote/' + rcDeviceId() + '.json?auth=' + encodeURIComponent(rcIdToken), { method: 'DELETE', keepalive: true });
+    } catch (_) { /* nothing more to do while unloading */ }
 }
 
 // Raids the PC's settings window lists (permanent raids + events running now), for the remote page.
@@ -6710,7 +6785,10 @@ function rcBuildLiveRaids() {
 }
 
 function rcBuildState() {
+    const configs = rcBuildConfigs();
     return {
+        // Only present when another mod registered; an older page simply ignores it.
+        ...(Object.keys(configs).length ? { configsJson: JSON.stringify(configs) } : {}),
         automation: isAutomationActive(),
         raiding: !!isCurrentlyRaiding,
         raid: currentRaidInfo?.name || null,
@@ -6725,8 +6803,30 @@ function rcBuildState() {
 
 // Cheap fingerprint of everything the published state is built from. The 5s check compares this first, so
 // the raid list and settings are only rebuilt when something actually changed.
+// Other mods register a remote config interface in window.BARemoteMods (see Better_Boosted_Maps.js):
+// { title, signature(), getConfig(), getSchema(), apply(config) -> { ok, msg } }.
+function rcRegisteredMods() {
+    const registry = window.BARemoteMods;
+    if (!registry || typeof registry !== 'object') return [];
+    return Object.entries(registry).filter(([id, mod]) =>
+        /^[A-Za-z0-9_-]{1,40}$/.test(id) && mod && typeof mod.apply === 'function' && typeof mod.getConfig === 'function');
+}
+
+function rcBuildConfigs() {
+    const out = {};
+    rcRegisteredMods().forEach(([id, mod]) => {
+        try {
+            out[id] = { title: String(mod.title || id), schema: mod.getSchema ? mod.getSchema() : [], config: mod.getConfig() };
+        } catch (error) {
+            console.warn('[Raid Hunter] Remote control: could not read ' + id + ':', error.message);
+        }
+    });
+    return out;
+}
+
 function rcQuickSignature() {
     const now = Date.now();
+    const modsSignature = rcRegisteredMods().map(([id, mod]) => id + ':' + (mod.signature ? mod.signature() : '')).join(';');
     const raids = globalThis.state?.raids?.getSnapshot?.()?.context?.list || [];
     const liveCount = raids.filter(raid => !(raid?.expiresAt && raid.expiresAt < now)).length;
     return [
@@ -6738,6 +6838,7 @@ function rcQuickSignature() {
         localStorage.getItem('stored-setup-labels') || '',
         raids.map(raid => raid.roomId + ':' + (raid.expiresAt || '')).join(','),
         liveCount,
+        modsSignature,
         rcLastResult?.nonce || ''
     ].join('|');
 }
@@ -6813,6 +6914,18 @@ function rcExecute(command) {
         const sanitized = sanitizeSettings({ ...loadSettings(), ...picked });
         localStorage.setItem('raidHunterSettings', JSON.stringify(sanitized));
         return rcOk(nonce, 'settings applied');
+    }
+
+    if (cmd === 'setConfig') {
+        const found = typeof parsedArgs.mod === 'string' ? rcRegisteredMods().find(([id]) => id === parsedArgs.mod) : null;
+        if (!found) return rcFail(nonce, 'unknown mod');
+        let outcome;
+        try {
+            outcome = found[1].apply(parsedArgs.config);
+        } catch (error) {
+            return rcFail(nonce, 'error: ' + error.message);
+        }
+        return outcome && outcome.ok ? rcOk(nonce, outcome.msg || 'config applied') : rcFail(nonce, (outcome && outcome.msg) || 'refused');
     }
 
     return rcFail(nonce, 'unknown command');
@@ -6930,11 +7043,17 @@ function rcSleep(ms) {
 async function rcRunLoop() {
     while (rcRunning) {
         try {
+            if (!rcClaimed) await rcClaimPresence();
             await rcOpenStream();
         } catch (error) {
             if (!rcRunning) return;
+            if (error.inUse) {
+                rcStop();
+                rcSetStatus(error.message);
+                return;
+            }
             if (error.permanent) {
-                rcSignOut();
+                await rcSignOut();
                 rcSetStatus('Signed out: ' + error.message);
                 return;
             }
@@ -6990,6 +7109,12 @@ function rcStop() {
         clearInterval(rcStateTimer);
         rcStateTimer = null;
     }
+    if (rcHeartbeatTimer) {
+        clearInterval(rcHeartbeatTimer);
+        rcHeartbeatTimer = null;
+    }
+    window.removeEventListener('pagehide', rcOnPageHide);
+    rcClaimed = false;
     rcIdToken = null;
     rcIdTokenExpiresAt = 0;
     rcLastStateJson = '';
@@ -6997,7 +7122,8 @@ function rcStop() {
     rcSetStatus('Not connected');
 }
 
-function rcSignOut() {
+async function rcSignOut() {
+    await rcReleasePresence(); // needs the stored sign-in, so it runs before the token is removed
     rcStop();
     localStorage.removeItem(RC_REFRESH_KEY);
 }
@@ -7025,16 +7151,21 @@ window.RaidHunterRemote = {
             rcSetStatus('Device name: letters, digits, - and _ only');
             return;
         }
+        await rcReleasePresence();
         rcStop();
         localStorage.setItem(RC_DEVICE_KEY, device);
-        rcSetStatus('Signing in...');
         try {
-            await rcSignIn(email, password);
+            // Already signed in (e.g. the name was taken and you pick another): no password needed.
+            if (email || !localStorage.getItem(RC_REFRESH_KEY)) {
+                rcSetStatus('Signing in...');
+                await rcSignIn(email, password);
+            }
             rcStart();
         } catch (error) {
             rcSetStatus('Sign-in failed: ' + error.message);
         }
     },
+    isRunning: () => rcRunning,
     disconnect: () => rcSignOut()
 };
 
@@ -7993,6 +8124,7 @@ function cleanupRaidHunter() {
         resetState('full');
         
         // 14. Close the remote-control stream and timers (keeps the stored sign-in)
+        rcReleasePresence(); // best effort, fire and forget
         rcStop();
         rcStatusListeners.clear();
         delete window.RaidHunterRemote;

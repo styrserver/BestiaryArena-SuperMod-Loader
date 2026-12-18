@@ -54,6 +54,26 @@ export async function loadChunks({ manifest = true } = {}) {
   return Promise.all([...paths].map((p) => fetchText(ORIGIN + p)));
 }
 
+/**
+ * Every creature of the game, read module by module: `{ entries, unlinkedSummons, moduleOf }` (see `analyzeChunks` in
+ * content/ba-combat.js). Since the King of the Hill update each creature is its own webpack module, and minified variable
+ * names repeat between modules, so the combat and scene parsers never read the chunks as one text. Throws when the
+ * game's creature registry or name table cannot be found, so a layout change exits 2 instead of reporting invented drift.
+ */
+export function analyzeCreatures(chunks) {
+  return createRequire(import.meta.url)('../content/ba-combat.js').analyzeChunks(chunks);
+}
+
+/** Creature names only: every chunk with a creature marker joined. Safe for name lists, never for constants. */
+export function findCreatureNameSource(chunks) {
+  const { isCreatureBundle } = createRequire(import.meta.url)('../content/ba-combat.js');
+  const whole = chunks.find(isCreatureBundle);
+  if (whole) return whole;
+  const joined = chunks.filter((src) => src.includes('queryTags:') || src.includes('Rat:1,Minotaur:2')).join('\n');
+  if (!isCreatureBundle(joined)) throw new Error('creature names not found in the downloaded chunks');
+  return joined;
+}
+
 /** Repo-relative paths of every .js/.mjs file under `dir` (recursive). */
 export function listScripts(dir, out = []) {
   for (const name of readdirSync(join(ROOT, dir))) {

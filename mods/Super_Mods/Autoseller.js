@@ -12169,6 +12169,186 @@
     };
     window.addEventListener('message', messageListener);
     
+    // ---- Remote config interface ------------------------------------------------------------------
+    // Used by the admin-only phone page through Raid Hunter's remote engine (window.BARemoteMods).
+    // Autoseller sells and consumes creatures and items for good, so the page asks for confirmation
+    // before the risky changes (field.confirm below), and every value is checked here regardless.
+    const AS_REMOTE_BOOLS = [
+        ['autoplantAutocollectChecked', 'Autoplant: auto-collect', null],
+        ['autoplantKeepGenesEnabled', 'Keep creatures at or above the gene threshold', null],
+        ['autoplantAlwaysDevourEnabled', 'Always devour creatures below the devour threshold',
+            'This turns on always-devouring creatures below the threshold. Devoured creatures are gone for good.'],
+        ['autosqueezeChecked', 'Auto-squeeze', 'This turns on Auto-squeeze, which consumes creatures for good.'],
+        ['autodusterChecked', 'Auto-duster', 'This turns on Auto-duster, which turns equipment into dust for good.'],
+        ['autoSellSealedCreaturesGlobal', 'Sell sealed creatures', 'This turns on selling sealed creatures. Sold creatures are gone for good.'],
+        ['autoInjectSealedCreaturesGlobal', 'Inject sealed creatures', 'This turns on injecting sealed creatures. This cannot be undone.']
+    ];
+    const AS_REMOTE_NUMBERS = [
+        ['autoplantGenesMin', 'Keep at or above this gene %', 0, 100],
+        ['autoplantAlwaysDevourBelow', 'Always devour below this gene %', 0, 100],
+        ['autosqueezeGenesMin', 'Auto-squeeze: gene % from', 0, 100],
+        ['autosqueezeGenesMax', 'Auto-squeeze: gene % to', 0, 100],
+        ['autosqueezeMinCount', 'Auto-squeeze: minimum count', 1, 1000],
+        ['autodusterGenesMin', 'Auto-duster: gene % from', 0, 100],
+        ['autodusterGenesMax', 'Auto-duster: gene % to', 0, 100]
+    ];
+    const AS_REMOTE_LISTS = [
+        'autoplantIgnoreList', 'autoplantSellList', 'autosqueezeIgnoreList', 'autosqueezeSellList',
+        'autodusterIgnoreList', 'autodusterSellList', 'sealedTier5SellAllowList', 'sealedTier5SellDenyList', 'sealedTier5InjectDenyList'
+    ];
+    const AS_REMOTE_MODES = ['', 'autoplant', 'autosell'];
+    const asIsPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+    function asRemoteGetConfig() {
+        const s = getSettings();
+        const config = { autoMode: s.autoMode || '' };
+        AS_REMOTE_BOOLS.forEach(([key]) => { config[key] = !!s[key]; });
+        config.protectSealedTier5 = s.protectSealedTier5 !== false;
+        AS_REMOTE_NUMBERS.forEach(([key]) => { config[key] = Number(s[key]); });
+        const lists = {};
+        AS_REMOTE_LISTS.forEach((key) => { lists[key] = Array.isArray(s[key]) ? s[key] : []; });
+        config.listsJson = JSON.stringify(lists, null, 1);
+        config.creatureKeepRangesJson = JSON.stringify(s.creatureKeepRanges || {}, null, 1);
+        config.creatureKeepUpgradeLadderJson = JSON.stringify(s.creatureKeepUpgradeLadder || {}, null, 1);
+        config.autodusterKeepStatsJson = JSON.stringify(s.autodusterKeepStats || {}, null, 1);
+        return config;
+    }
+
+    function asRemoteGetSchema() {
+        return [
+            { key: 'autoMode', type: 'select', label: 'Auto mode', options: AS_REMOTE_MODES, optionLabels: ['Off', 'Autoplant', 'Autosell'],
+                confirm: { text: 'This switches Autoseller to Autosell, which sells creatures for good.', values: ['autosell'] } },
+            ...AS_REMOTE_BOOLS.map(([key, label, warning]) => ({ key, type: 'bool', label, ...(warning ? { confirm: { text: warning, when: true } } : {}) })),
+            { key: 'protectSealedTier5', type: 'bool', label: 'Protect sealed tier 5 creatures',
+                confirm: { text: 'This turns off protection for sealed tier 5 creatures, so they can be sold or injected.', when: false } },
+            { type: 'heading', label: 'Gene thresholds' },
+            ...AS_REMOTE_NUMBERS.map(([key, label, min, max]) => ({ key, type: 'number', label, min, max })),
+            { type: 'heading', label: 'Lists (names, one array per list)' },
+            { key: 'listsJson', type: 'json', label: 'Raw JSON of the ignore, sell, allow and deny lists',
+                confirm: { text: 'You are changing the ignore, sell, allow or deny lists. A wrong entry can get creatures or items sold.' } },
+            { type: 'heading', label: 'Per-creature and per-equipment rules' },
+            { key: 'creatureKeepRangesJson', type: 'json', label: 'Keep ranges: { "<creature>": { "min": 0-100, "max": 0-100 } }',
+                confirm: { text: 'You are changing the per-creature gene ranges that protect creatures from being sold.' } },
+            { key: 'creatureKeepUpgradeLadderJson', type: 'json', label: 'Upgrade ladder: { "<creature>": true }',
+                confirm: { text: 'You are changing the upgrade ladder that decides which copies are kept.' } },
+            { key: 'autodusterKeepStatsJson', type: 'json', label: 'Duster keep stats: { "<equipment>": { "ad": true, "ap": true, "hp": true } }',
+                confirm: { text: 'You are changing which equipment stats Auto-duster keeps.' } }
+        ];
+    }
+
+    function asRemoteStringList(value, label) {
+        if (!Array.isArray(value) || value.length > 1000) throw new Error(label + ' must be a list of up to 1000 names');
+        const out = [];
+        value.forEach((name) => {
+            if (typeof name !== 'string' || !name.trim() || name.length > 120) throw new Error(label + ' has a bad entry');
+            if (!out.includes(name)) out.push(name);
+        });
+        return out;
+    }
+
+    function asRemoteParse(text, label) {
+        if (typeof text !== 'string' || text.length > 40000) throw new Error(label + ' is too large');
+        let parsed;
+        try { parsed = JSON.parse(text); } catch (_) { throw new Error(label + ' is not valid JSON'); }
+        if (!asIsPlainObject(parsed)) throw new Error(label + ' must be an object');
+        return parsed;
+    }
+
+    function asRemoteApply(config) {
+        if (!asIsPlainObject(config)) return { ok: false, msg: 'config missing' };
+        if (autosellerModalInstance) return { ok: false, msg: 'Close the Autoseller window on the PC first' };
+        const current = getSettings();
+        const patch = {};
+        try {
+            if (config.autoMode !== undefined) {
+                if (!AS_REMOTE_MODES.includes(config.autoMode)) throw new Error('unknown auto mode');
+                patch.autoMode = config.autoMode || null;
+            }
+            AS_REMOTE_BOOLS.concat([['protectSealedTier5']]).forEach(([key]) => {
+                if (config[key] === undefined) return;
+                if (typeof config[key] !== 'boolean') throw new Error(key + ' must be true/false');
+                patch[key] = config[key];
+            });
+            AS_REMOTE_NUMBERS.forEach(([key, , min, max]) => {
+                if (config[key] === undefined) return;
+                const n = Number(config[key]);
+                if (!Number.isInteger(n) || n < min || n > max) throw new Error(key + ' must be ' + min + '-' + max);
+                patch[key] = n;
+            });
+            const merged = { ...current, ...patch };
+            [['autosqueezeGenesMin', 'autosqueezeGenesMax'], ['autodusterGenesMin', 'autodusterGenesMax']].forEach(([lo, hi]) => {
+                if (Number(merged[lo]) > Number(merged[hi])) throw new Error(lo + ' cannot be above ' + hi);
+            });
+            if (config.listsJson !== undefined) {
+                const lists = asRemoteParse(config.listsJson, 'lists');
+                Object.keys(lists).forEach((key) => {
+                    if (!AS_REMOTE_LISTS.includes(key)) throw new Error('unknown list: ' + key);
+                    patch[key] = asRemoteStringList(lists[key], key);
+                });
+            }
+            if (config.creatureKeepRangesJson !== undefined) {
+                const ranges = asRemoteParse(config.creatureKeepRangesJson, 'keep ranges');
+                if (Object.keys(ranges).length > 1000) throw new Error('too many keep ranges');
+                const out = {};
+                Object.entries(ranges).forEach(([name, range]) => {
+                    const min = Number(range?.min), max = Number(range?.max);
+                    if (!name || name.length > 120 || !Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max > 100 || min > max) {
+                        throw new Error('bad keep range for ' + name);
+                    }
+                    out[name] = { min, max };
+                });
+                patch.creatureKeepRanges = out;
+            }
+            if (config.creatureKeepUpgradeLadderJson !== undefined) {
+                const ladder = asRemoteParse(config.creatureKeepUpgradeLadderJson, 'upgrade ladder');
+                if (Object.keys(ladder).length > 1000) throw new Error('too many ladder entries');
+                const out = {};
+                Object.entries(ladder).forEach(([name, on]) => {
+                    if (!name || name.length > 120 || typeof on !== 'boolean') throw new Error('bad ladder entry: ' + name);
+                    if (on) out[name] = true;
+                });
+                patch.creatureKeepUpgradeLadder = out;
+            }
+            if (config.autodusterKeepStatsJson !== undefined) {
+                const stats = asRemoteParse(config.autodusterKeepStatsJson, 'duster keep stats');
+                if (Object.keys(stats).length > 1000) throw new Error('too many duster entries');
+                const out = {};
+                Object.entries(stats).forEach(([name, flags]) => {
+                    if (!name || name.length > 120 || !asIsPlainObject(flags)) throw new Error('bad duster entry: ' + name);
+                    out[name] = {};
+                    Object.entries(flags).forEach(([stat, on]) => {
+                        if (!['ad', 'ap', 'hp'].includes(stat) || typeof on !== 'boolean') throw new Error('bad duster stat for ' + name);
+                        out[name][stat] = on;
+                    });
+                });
+                patch.autodusterKeepStats = out;
+            }
+        } catch (error) {
+            return { ok: false, msg: error.message };
+        }
+        if (!Object.keys(patch).length) return { ok: false, msg: 'no known settings' };
+        setSettings(patch);
+        if (patch.autoMode !== undefined && patch.autoMode !== current.autoMode) {
+            // Same follow-up the dragon-plant helpers below do when they switch the mode.
+            try {
+                applyLocalStorageToGameCheckbox();
+                if (patch.autoMode === 'autoplant') updatePlantMonsterFilter(getSettings().autoplantIgnoreList || []);
+                else if (current.autoMode === 'autoplant') removePlantMonsterFilter();
+            } catch (error) {
+                console.warn('[Autoseller] Remote mode change follow-up failed:', error.message);
+            }
+        }
+        return { ok: true, msg: 'Autoseller settings applied' };
+    }
+
+    (window.BARemoteMods = window.BARemoteMods || {}).autoseller = {
+        title: 'Autoseller',
+        signature: () => localStorage.getItem('autoseller-settings') || '',
+        getConfig: asRemoteGetConfig,
+        getSchema: asRemoteGetSchema,
+        apply: asRemoteApply
+    };
+
     if (typeof exports !== 'undefined') {
         exports = {
             openSettings: openAutosellerModal,
@@ -12419,6 +12599,10 @@
                     delete window.__autosellerUpdatingCheckbox;
                     delete window.__autosellerLoaded;
                     delete window.autoseller;
+                    if (window.BARemoteMods) {
+                        delete window.BARemoteMods.autoseller;
+                        if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
+                    }
                     
                     // 9. Unregister from mod coordination system
                     if (window.ModCoordination) {

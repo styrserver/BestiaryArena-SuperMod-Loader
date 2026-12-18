@@ -382,8 +382,9 @@
   // Drawn as the game does: the mount, then the rider against its bottom-right corner plus the offset.
   function drawOutfit(canvas, look, paint = drawCropped) {
     const onFoot = () => {
-      const folder = OVERRIDE_OUTFITS.has(look.outfitId) ? 'playerOutfitOverride' : 'playerOutfit';
-      loadOutfitFrame(`/assets/${folder}/${look.outfitId}.png`, look, (frame) => paint(canvas, frame));
+      // The override folder is still PNG; the regular outfit folder is WebP.
+      const url = OVERRIDE_OUTFITS.has(look.outfitId) ? `/assets/playerOutfitOverride/${look.outfitId}.png` : `/assets/playerOutfit/${look.outfitId}.webp`;
+      loadOutfitFrame(url, look, (frame) => paint(canvas, frame));
     };
     let offset = null;
     try {
@@ -392,8 +393,8 @@
       console.warn('[Better Codex] Mount data unavailable:', error);
     }
     if (!offset) return onFoot();
-    loadFrame(`/assets/playerMount/${look.mountId}.png`, (mount) => {
-      loadOutfitFrame(`/assets/playerOutfitMounted/${look.outfitId}.png`, look, (rider) => {
+    loadFrame(`/assets/playerMount/${look.mountId}.webp`, (mount) => {
+      loadOutfitFrame(`/assets/playerOutfitMounted/${look.outfitId}.webp`, look, (rider) => {
         mount.getContext('2d').drawImage(rider, mount.width - rider.width + offset.x, mount.height - rider.height + offset.y);
         paint(canvas, mount);
       }, onFoot);
@@ -760,7 +761,7 @@
     const paint = (target, frame) => drawSlot(target, frame, category, Number(id), data.offset);
     canvas.betterCodexDraw = category === 'outfit'
       ? () => drawOutfit(canvas, { ...player, outfitId: Number(id), mountId: null }, paint)
-      : () => loadFrame(`/assets/playerMount/${id}.png`, (frame) => paint(canvas, frame));
+      : () => loadFrame(`/assets/playerMount/${id}.webp`, (frame) => paint(canvas, frame));
     drawObserver.observe(canvas);
     const wrapper = element('div', 'pointer-events-none relative grid');
     wrapper.appendChild(canvas);
@@ -1254,7 +1255,7 @@
         target.style.height = `${target.height}px`;
       };
       if (card.category === 'outfit') drawOutfit(canvas, { ...look, outfitId: Number(card.id), mountId: null }, paint);
-      else loadFrame(`/assets/playerMount/${card.id}.png`, (frame) => paint(canvas, frame));
+      else loadFrame(`/assets/playerMount/${card.id}.webp`, (frame) => paint(canvas, frame));
       zoom.appendChild(canvas);
     } else {
       zoom.appendChild(cardImage(card, look));

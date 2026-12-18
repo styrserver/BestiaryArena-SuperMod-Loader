@@ -2120,7 +2120,7 @@ function buildCyclopediaSceneMates(geo, timeline, mates, createCaster) {
 }
 
 /**
- * One sprite from a game item sheet (`/assets/ITEM/{id}.png`: `frames` frames one tile tall and `wTiles` tiles wide, stacked vertically) that
+ * One sprite from a game item sheet (`/assets/ITEM/{id}.webp`: `frames` frames one tile tall and `wTiles` tiles wide, stacked vertically) that
  * steps through its frames once per `loopMs`, the way the game's own animated items do. Shared by ground items and overlays.
  */
 /** The blood sheet's crop (cropX, cropY in tiles) for a blood colour: the game's `bloodColor` table (`none` has no mark). */
@@ -2137,7 +2137,7 @@ function addCyclopediaBloodDecal(grid, D, id, col, row, fromMs, untilMs, color =
   holder.style.pointerEvents = 'none';
   holder.style.zIndex = String(CYCLOPEDIA_SCENE_Z.ground);
   const art = document.createElement('div');
-  art.style.cssText = `position:absolute;inset:0;opacity:0.4;background:url(${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${id}.png) -${cx * L.cell}px -${cy * L.cell}px / ${4 * L.cell}px ${3 * L.cell}px no-repeat;image-rendering:pixelated;`;
+  art.style.cssText = `position:absolute;inset:0;opacity:0.4;background:url(${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${id}.webp) -${cx * L.cell}px -${cy * L.cell}px / ${4 * L.cell}px ${3 * L.cell}px no-repeat;image-rendering:pixelated;`;
   holder.appendChild(art);
   holder.style.opacity = '0';
   showCyclopediaBetween(holder, D, fromMs, untilMs);
@@ -2152,7 +2152,7 @@ function createCyclopediaCorpseSprite(id) {
   const L = CYCLOPEDIA_SCENE_LAYOUT;
   const img = document.createElement('img');
   img.alt = '';
-  img.src = `${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${id}.png`;
+  img.src = `${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${id}.webp`;
   img.style.cssText = `position:absolute;left:0;top:0;width:${L.cell}px;height:${L.cell}px;image-rendering:pixelated;max-width:none;`;
   img.onload = () => {
     const [w, h] = [(img.naturalWidth / 32) * L.cell, (img.naturalHeight / 32) * L.cell];
@@ -2189,7 +2189,7 @@ function createCyclopediaItemSheet(id, frames = 1, loopMs = 1000, wTiles = 1, ke
   const h = L.cell * hTiles;
   const sheet = document.createElement('div');
   sheet.style.cssText = `position:absolute;left:${L.cell - w}px;top:${L.cell - h}px;width:${w}px;height:${h}px;`
-    + `background:url(${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${id}.png) 0 0 / ${w}px ${h * n}px no-repeat;image-rendering:pixelated;`;
+    + `background:url(${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${id}.webp) 0 0 / ${w}px ${h * n}px no-repeat;image-rendering:pixelated;`;
   if (keys) {
     // The game's own schedule for an item whose frames are not evenly timed (the firefly): frame f from percent p of the loop on.
     sheet.animate(
@@ -2604,7 +2604,7 @@ function placeCyclopediaMissileSprite(missile, url, dir, cell, col, row) {
 }
 
 /**
- * Projectiles (target-anchored only): the game's missile sheet (/assets/MISSILE/{id}.png, 96x96, eight 32px direction
+ * Projectiles (target-anchored only): the game's missile sheet (/assets/MISSILE/{id}.webp, 96x96, eight 32px direction
  * frames in a 3x3 layout), facing from the caster to the target, one after another.
  */
 function buildCyclopediaSceneMissiles(geo, timeline) {
@@ -2634,7 +2634,7 @@ function buildCyclopediaSceneMissiles(geo, timeline) {
  */
 function createCyclopediaMissile({ info, fromCol, fromRow, dx, dy, dir, leaveF, landF, goneF, duration }) {
   const L = CYCLOPEDIA_SCENE_LAYOUT;
-  const url = info.src ? `${CYCLOPEDIA_SCENE_ASSET_BASE}/${info.src}` : `${CYCLOPEDIA_SCENE_ASSET_BASE}/MISSILE/${info.id}.png`; // `src`: a sheet outside /assets/MISSILE (Thalas's arrows)
+  const url = info.src ? `${CYCLOPEDIA_SCENE_ASSET_BASE}/${info.src}` : `${CYCLOPEDIA_SCENE_ASSET_BASE}/MISSILE/${info.id}.webp`; // `src`: a sheet outside /assets/MISSILE (Thalas's arrows)
   cyclopediaSceneLog('missile', () => ({ name: info.n, id: info.id, url, octant: dir.octant, frame: [dir.col, dir.row] }));
   probeCyclopediaSceneAsset(`missile ${info.n}`, url, { w: 96, h: 96 });
   const missile = document.createElement('div');
@@ -2985,7 +2985,7 @@ function cyclopediaSceneEffectKeyframes(plan, startMs, durationMs, opacity = 1) 
 }
 
 /**
- * Effects: the game's sheets (/assets/EFFECT/{id}.png, square frames stacked vertically) on the timeline's schedule.
+ * Effects: the game's sheets (/assets/EFFECT/{id}.webp, square frames stacked vertically) on the timeline's schedule.
  * A burst effect (`b` in the data: the game's "large*" effects) is one big animation on the origin tile; any other
  * effect covers every tile of the hit area, each tile starting with its stage; an effect on the caster
  * (`w: 'self'`) plays on the caster tile.
@@ -3009,7 +3009,7 @@ function buildCyclopediaSceneEffects(geo, timeline, stageTiles) {
     // `tiles` = a list of [dCol, dRow] from the TARGET tile (an area spelled out, when the scene has several casts of different sizes).
     const spots = effect.tiles ? effect.tiles.map(([dx, dy]) => [midCol + dx, midRow + dy, 0]) : effect.to ? [[casterCol + effect.to[0], casterRow + effect.to[1], 0]] : onSelf ? [[casterCol, casterRow, 0]] : burst ? [[midCol, midRow, 0]] : areaSpots;
     // `src`: a sheet outside /assets/EFFECT (the awakened Monk's aura is /assets/misc/monk-aura-awaken.png); its size still comes from the stylesheet.
-    const effectUrl = effect.src ? `${CYCLOPEDIA_SCENE_ASSET_BASE}/${effect.src}` : `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${effect.id}.png`;
+    const effectUrl = effect.src ? `${CYCLOPEDIA_SCENE_ASSET_BASE}/${effect.src}` : `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${effect.id}.webp`;
     // An explicit `sz` is a hand-sized burst (centred, square frames); everything else is drawn the way the game's
     // stylesheet plays the sheet (frame size, frame order, timing, bottom-right on the tile).
     const plan = effect.sz ? null : cyclopediaSceneEffectPlan(effect.id, L.cell, frames, { ms: effect.ms, reverse: effect.reverse });
@@ -3507,7 +3507,7 @@ function createCyclopediaBarrelGrid(part, createCaster) {
   // The explosion: blue splash on the barrel, soup on the 3x3 around it (the game's hue-rotate tints).
   const burst = (eff, col, r, hue) => {
     const plan = cyclopediaSceneEffectPlan(eff.id, L.cell, eff.f || 1);
-    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${eff.id}.png`;
+    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${eff.id}.webp`;
     probeCyclopediaSceneAsset(`effect ${eff.n}`, url, plan.meta ? { w: Math.round(plan.sw / (L.cell / 32)) } : { ratio: eff.f || 1 });
     const el = document.createElement('div');
     el.style.cssText = cyclopediaSceneEffectCss(plan, url, col, r, L.cell, `z-index:${CYCLOPEDIA_SCENE_Z.effect};filter:hue-rotate(${hue}deg);`);
@@ -3610,7 +3610,7 @@ function createCyclopediaWallsGrid(part, createCaster) {
     if (poof) {
       const frames = poof.f || 1;
       const E = L.cell;
-      const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${poof.id}.png`;
+      const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${poof.id}.webp`;
       probeCyclopediaSceneAsset(`effect ${poof.n}`, url, { ratio: frames });
       const pEnd = Math.min(0.999, startF + (frames * TM.msPerFrame) / D);
       const fx = document.createElement('div');
@@ -3650,7 +3650,7 @@ function createCyclopediaWallsGrid(part, createCaster) {
   if (taunt) {
     const frames = taunt.f || 1;
     const E = L.cell * 2;
-    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${taunt.id}.png`;
+    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${taunt.id}.webp`;
     probeCyclopediaSceneAsset(`effect ${taunt.n}`, url, { ratio: frames });
     const startF = 300 / D;
     const tEnd = Math.min(0.999, startF + 600 / D);
@@ -3751,7 +3751,7 @@ function createCyclopediaArenaGrid(part, createCaster) {
   // timing come from the game's stylesheet (cyclopediaSceneEffectPlan).
   if (smoke) {
     const plan = cyclopediaSceneEffectPlan(smoke.id, L.cell, smoke.f || 1);
-    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${smoke.id}.png`;
+    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${smoke.id}.webp`;
     probeCyclopediaSceneAsset(`effect ${smoke.n}`, url, plan.meta ? { w: Math.round(plan.sw / (L.cell / 32)) } : { ratio: smoke.f || 1 });
     ring.forEach(([col, row]) => {
       const fx = document.createElement('div');
@@ -3772,7 +3772,7 @@ function createCyclopediaArenaGrid(part, createCaster) {
   // order and timing come from the game's stylesheet (cyclopediaSceneEffectPlan); the sprite sits bottom-right on the tile.
   if (spikes) {
     const plan = cyclopediaSceneEffectPlan(spikes.id, L.cell, spikes.f || 1);
-    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${spikes.id}.png`;
+    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${spikes.id}.webp`;
     probeCyclopediaSceneAsset(`effect ${spikes.n}`, url, plan.meta ? { w: Math.round(plan.sw / (L.cell / 32)) } : { ratio: spikes.f || 1 });
     const lastFrame = plan.schedule[plan.schedule.length - 1].frame;
     inner.forEach(([col, row]) => {
@@ -3951,7 +3951,7 @@ function createCyclopediaPushGrid(part, createCaster) {
   // Effects: `w: 'self'` ones play on the creature, the others on the tile the dummy is hit on.
   (part.effects || []).forEach((effect) => {
     const plan = cyclopediaSceneEffectPlan(effect.id, L.cell, effect.f || 1);
-    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${effect.id}.png`;
+    const url = `${CYCLOPEDIA_SCENE_ASSET_BASE}/EFFECT/${effect.id}.webp`;
     probeCyclopediaSceneAsset(`effect ${effect.n}`, url, plan.meta ? { w: Math.round(plan.sw / (L.cell / 32)) } : { ratio: effect.f || 1 });
     hits.filter((h) => h.onSelf === (effect.w === 'self') && (charge || !h.onSelf)).forEach((hit) => {
       const fx = document.createElement('div');
@@ -4126,7 +4126,7 @@ function attachCyclopediaAbilityScenePreview(iconFrame, getSceneData, monsterId,
       tree.style.cssText = `position:relative;width:${box}px;height:${box}px;`;
       const img = document.createElement('img');
       img.alt = '';
-      img.src = `${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${itemId}.png`;
+      img.src = `${CYCLOPEDIA_SCENE_ASSET_BASE}/ITEM/${itemId}.webp`;
       // Native placement: a 64px item sits with its BOTTOM-RIGHT on the tile (`absolute bottom-0 right-0`), so its art is
       // centred half a tile up-left of the tile centre (the box is centred on the tile).
       // Drawn smaller than native (64px art = 2 tiles) so it covers fewer neighbouring tiles; still bottom-right anchored.
@@ -14037,7 +14037,7 @@ function cyclopediaApplyItemSpriteBackground(root, spriteId, sizePx = CYCLOPEDIA
   const viewport = spriteImg?.parentElement;
   const px = `${sizePx}px`;
   if (viewport) {
-    viewport.style.backgroundImage = `url(/assets/ITEM/${id}.png)`;
+    viewport.style.backgroundImage = `url(/assets/ITEM/${id}.webp)`;
     viewport.style.backgroundSize = 'auto';
     viewport.style.backgroundPosition = '0 0';
     viewport.style.backgroundRepeat = 'no-repeat';
@@ -14263,7 +14263,7 @@ function cyclopediaCreateInventoryPortrait(itemKey, sizePx = CYCLOPEDIA_HOME_SEA
       const wrap = document.createElement('div');
       wrap.style.cssText = `width: ${px}; height: ${px}; flex: none; display: inline-flex; align-items: center; justify-content: center;`;
       const img = document.createElement('img');
-      img.src = '/assets/ITEM/23488.png';
+      img.src = '/assets/ITEM/23488.webp';
       img.alt = 'Surprise Cube';
       img.className = 'pixelated';
       img.width = sizePx;
@@ -14955,6 +14955,9 @@ function getCyclopediaCodexCatalog() {
       && CYCLOPEDIA_CODEX_VIEW.every((key) => Array.isArray(value[key])));
     if (!rows) return null;
     const resolver = Object.values(exp).find((value) => typeof value === 'function' && String(value).includes('Unknown codex card source')) ?? null;
+    // The game's own "owned creatures grouped per creature" builder (found by shape: it names rarityLevel and hundo).
+    const ownedMonsters = Object.values(exp).find((value) => typeof value === 'function' && value !== resolver
+      && String(value).includes('rarityLevel') && String(value).includes('hundo')) ?? null;
     let regions = null;
     for (const id of Object.keys(factories)) {
       if (!sourceHas(id, 'Up:function') || !sourceHas(id, 'xY:function')) continue;
@@ -14966,7 +14969,7 @@ function getCyclopediaCodexCatalog() {
         }
       } catch (_) { /* try the next candidate */ }
     }
-    const catalog = { rows, resolver, regions, ids: {}, packIds: {} };
+    const catalog = { rows, resolver, ownedMonsters, regions, ids: {}, packIds: {} };
     for (const [category, idKey] of Object.entries(CYCLOPEDIA_CODEX_STORED)) {
       // Rows with source "codex" are the cards stored in player.codex; the others (owned creatures, regions) are derived.
       const cards = rows[category].filter((row) => row?.card?.source === 'codex' && Number.isFinite(Number(row.card[idKey])));
@@ -14981,6 +14984,42 @@ function getCyclopediaCodexCatalog() {
     return null;
   }
 }
+
+// BEGIN CODEX_OWNED_MONSTERS
+/**
+ * Owned creatures grouped per creature id, the way the game's Codex resolver now wants them ("ownedMonsters"; before the
+ * King of the Hill update it took the raw list as "monsters" and grouped it itself): { gameId, count, best: { rarityLevel,
+ * tier, shiny, hundo, level } }, in first-seen order of the sorted list. The best copy is the highest tier (sealed last),
+ * then total genes, shiny, exp: the game's own rule, used when its builder cannot be found.
+ */
+function aggregateCyclopediaOwnedMonsters(monsters) {
+  const SEALED_TIER = 5;
+  const rank = (a, b) => (+(b.tier !== SEALED_TIER) - +(a.tier !== SEALED_TIER)) || (b.tier - a.tier)
+    || (b.totalGenes - a.totalGenes) || (+b.shiny - +a.shiny) || (b.exp - a.exp);
+  const groups = new Map();
+  for (const monster of [...(Array.isArray(monsters) ? monsters : [])].sort(rank)) {
+    const group = groups.get(monster.gameId);
+    if (group) group.count += 1;
+    else groups.set(monster.gameId, { count: 1, best: monster });
+  }
+  return [...groups].map(([gameId, { count, best }]) => ({
+    gameId,
+    count,
+    best: { rarityLevel: best.rarityLevel ?? 1, tier: best.tier, shiny: best.shiny, hundo: best.hundo, level: best.level }
+  }));
+}
+
+/** The game's builder when it works, else the local rule above. */
+function getCyclopediaCodexOwnedMonsters(catalog, monsters) {
+  if (typeof catalog?.ownedMonsters === 'function') {
+    try {
+      const built = catalog.ownedMonsters(monsters);
+      if (Array.isArray(built) && built.every((entry) => entry && 'gameId' in entry && 'count' in entry && entry.best)) return built;
+    } catch (_) { /* fall back to the local rule */ }
+  }
+  return aggregateCyclopediaOwnedMonsters(monsters);
+}
+// END CODEX_OWNED_MONSTERS
 
 const CYCLOPEDIA_CODEX_ROWS = [
   { key: 'codexOutfits', category: 'outfit', icon: '/assets/icons/outfits.png' },
@@ -15023,12 +15062,14 @@ function getCyclopediaCodexProgress(profileData) {
   try {
     if (catalog.resolver && own && catalog.regions) {
       const completedRegions = new Set(catalog.regions.Up.map((region) => region.id).filter((id) => catalog.regions.xY(id, ctx)));
-      resolve = catalog.resolver({ codex: ownCodex, monsters: ctx.monsters, equips: ctx.equips, rooms: ctx.rooms, completedRegions, highscoreRoomIds: new Set() });
+      resolve = catalog.resolver({ codex: ownCodex, monsters: ctx.monsters, ownedMonsters: getCyclopediaCodexOwnedMonsters(catalog, ctx.monsters), equips: ctx.equips, rooms: ctx.rooms, completedRegions, highscoreRoomIds: new Set() });
     } else if (catalog.resolver && !own && profileData?.codexData?.codex) {
       const data = profileData.codexData;
+      const visibleMonsters = (profileData.monsters ?? []).filter((monster) => !monster.hidden);
       resolve = catalog.resolver({
         codex: data.codex,
-        monsters: (profileData.monsters ?? []).filter((monster) => !monster.hidden),
+        monsters: visibleMonsters,
+        ownedMonsters: getCyclopediaCodexOwnedMonsters(catalog, visibleMonsters),
         equips: profileData.equips ?? [],
         rooms: data.rooms ?? {},
         completedRegions: new Set(data.completedRegionIds ?? []),
@@ -21145,7 +21186,7 @@ function createInventoryTabPage(selectedCreature, selectedEquipment, selectedInv
       return `
         <div class="container-slot surface-darker" style="width: ${size}px; height: ${size}px; overflow: visible;">
           <div class="has-rarity relative grid h-full place-items-center" data-rarity="${rarity}">
-            <img src="https://bestiaryarena.com/assets/ITEM/23488.png" alt="Surprise Cube" class="pixelated" width="${size}" height="${size}" style="image-rendering: pixelated; width: ${size}px; height: ${size}px;">
+            <img src="https://bestiaryarena.com/assets/ITEM/23488.webp" alt="Surprise Cube" class="pixelated" width="${size}" height="${size}" style="image-rendering: pixelated; width: ${size}px; height: ${size}px;">
           </div>
         </div>
       `;

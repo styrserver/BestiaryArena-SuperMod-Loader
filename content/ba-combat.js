@@ -124,6 +124,14 @@
     return limit;
   }
 
+  /** The attack delay in ms written in `seg` (which starts at offset `from` of `src`), or null. */
+  function readAttackDelay(src, seg, from) {
+    const delay = /attackDelayTicks:(?:\(0,[\w$]+\.HX\)\(([\d.e+-]+)\)|(\d+)|([A-Za-z_$][\w$]*)(?=[,}]))/.exec(seg);
+    // `attackDelayTicks:ar` with `ar=HX(1e3)` declared above (Goblin, Rotworm): read the variable
+    const viaVar = delay?.[3] ? declaredNumber(src, delay[3], from + delay.index) : null;
+    return delay ? (viaVar != null ? viaVar : delay[1] ? Number(delay[1]) : delay[2] ? Number(delay[2]) * MS_PER_TICK : null) : null;
+  }
+
   function parseNameToId(src) {
     const anchor = src.indexOf('Rat:1,Minotaur:2,"Minotaur Mage":3');
     if (anchor < 0) throw new Error('creature name -> id table not found');
@@ -144,11 +152,18 @@
     return analyzeFull(src).entries;
   }
 
-  function analyzeFull(src) {
-    const nameToId = parseNameToId(src);
+  /**
+   * `opts.nameToId`: the name -> id table when it is not inside `src`; `opts.minEntries`: how many creature metadata
+   * objects must be found (default 100, the size of the old single bundle; a module of one creature passes 1).
+   * Split layout: `opts.baseOf(metaExport)` gives the entry of the creature whose metadata another module exports (an event
+   * variant spreads it: `X={...alias.GoblinData,...}`), `opts.imported(text)` the constants `text` reads from other modules
+   * (`alias.ABILITY.KEY`).
+   */
+  function analyzeFull(src, opts = {}) {
+    const nameToId = opts.nameToId || parseNameToId(src);
     const objects = indexConstantObjects(src);
     const metas = [...src.matchAll(/name:"([^"]+)",roles:\[[^\]]*\],queryTags:/g)];
-    if (metas.length < 100) throw new Error(`only ${metas.length} creature entries found`);
+    if (metas.length < (opts.minEntries ?? 100)) throw new Error(`only ${metas.length} creature entries found`);
     const metaStarts = metas.map((m) => m.index);
 
     /** Constants and attack delay read from the metadata text starting at `from`. */
@@ -219,11 +234,8 @@
           break;
         }
       }
-      const delay = /attackDelayTicks:(?:\(0,[\w$]+\.HX\)\(([\d.e+-]+)\)|(\d+)|([A-Za-z_$][\w$]*)(?=[,}]))/.exec(seg);
-      // `attackDelayTicks:ar` with `ar=HX(1e3)` declared above (Goblin, Rotworm): read the variable
-      const viaVar = delay?.[3] ? declaredNumber(src, delay[3], from + delay.index) : null;
       return {
-        ad: delay ? (viaVar != null ? viaVar : delay[1] ? Number(delay[1]) : delay[2] ? Number(delay[2]) * MS_PER_TICK : null) : null,
+        ad: readAttackDelay(src, seg, from),
         c: constants,
         loc,
         v: Object.keys(variants).length ? variants : null
@@ -235,6 +247,8 @@
     metas.forEach((m, k) => {
       const end = k + 1 < metas.length ? metas[k + 1].index : src.length;
       const entry = { n: m[1], ...readEntry(m.index, end) };
+      // Constants the tooltip reads from another module (`alias.ABILITY.KEY`); a table of this module wins on a clash.
+      if (opts.imported) entry.c = { ...opts.imported(src.slice(m.index, Math.min(end, m.index + 14000))), ...entry.c };
       const owner = /(?:^|[,;{ ])([A-Za-z_$][\w$]*)=\{$/.exec(src.slice(Math.max(0, m.index - 24), m.index));
       if (owner) byVar.set(owner[1], entry);
       const id = nameToId[m[1]];
@@ -247,8 +261,17 @@
     // there is no constant object to override live. A class with several different literals (a ranged/melee
     // switch, a computed value) is left out.
     //   r: attack range   rc: true = ranged creature   ic: first ability cast delay in ms
-    const classes = [...src.matchAll(/class ([\w$]+) extends [\w$.]+\{constructor\(\w*\)\{super\(\{([^}]{0,80})\}/g)]
-      .map((m) => ({ name: m[1], index: m.index, metaVar: [...m[2].matchAll(/\.\.\.([\w$]+)/g)].map((x) => x[1]).find((v) => v !== 't') }));
+    // The metadata is spread into `super({...})`: `constructor(t){super({...t,...X})` (X a module variable), or since the
+    // King of the Hill update `constructor(e,s=X){super({...e,...s},e.world)` (X is the default of the second parameter).
+    const classes = [...src.matchAll(/class ([\w$]+) extends [\w$.]+\{constructor\(([^)]{0,80})\)\{super\(\{([^}]{0,80})\}/g)]
+      .map((m) => {
+        const params = m[2].split(',').map((p) => p.trim());
+        const first = params[0]?.split('=')[0].trim();
+        const defaults = new Map(params.map((p) => p.split('=')).filter((p) => p.length === 2).map(([k, v]) => [k.trim(), v.trim()]));
+        const spread = [...m[3].matchAll(/\.\.\.([\w$]+)/g)].map((x) => x[1]).find((v) => v !== first && v !== 't');
+        const fallback = spread && defaults.get(spread);
+        return { name: m[1], index: m.index, metaVar: fallback && /^[\w$]+$/.test(fallback) ? fallback : spread };
+      });
     const single = (body, re, read) => {
       const found = new Set();
       for (const m of body.matchAll(re)) found.add(read(m));
@@ -368,7 +391,7 @@
       // Or a class shared by several creatures that takes its metadata as a default parameter, `constructor(t,e=<metaVar>)`
       // (Dwarf Geomancer / Merrymancer).
       const sup = new RegExp(String.raw`super\(\{[^}]{0,80}\.\.\.${esc}[,}]`).exec(src)
-        || new RegExp(String.raw`constructor\([\w$]+,[\w$]+=${esc}\)`).exec(src);
+        || new RegExp(String.raw`constructor\([\w$]+,[\w$]+=${esc}[,)]`).exec(src);
       if (!sup) return;
       const start = classStartBefore(sup.index);
       if (start < 0) return;
@@ -498,9 +521,10 @@
     // Event variants are written as `X={...Base,queryTags:[...],skill:{...}}` (or with a few sprite fields before queryTags) (Clot = Slime, Reindeer =
     // Deer B, ...): they inherit Base's numbers and override whatever their own tooltip reads. The
     // variant's id comes from its own `name:"..."`, else from the first creature name its tooltip prints.
-    const spreads = [...src.matchAll(/(?:^|[,;{ ])([A-Za-z_$][\w$]*)=\{\.\.\.([A-Za-z_$][\w$]*),(?:[A-Za-z]+:[\w$.]+,){0,4}queryTags:/g)];
+    // `...alias.XData` is the metadata of a creature another module exports (resolved by `opts.baseOf`).
+    const spreads = [...src.matchAll(/(?:^|[,;{ ])([A-Za-z_$][\w$]*)=\{\.\.\.([A-Za-z_$][\w$]*)(?:\.([A-Za-z_$][\w$]*))?,(?:[A-Za-z]+:[\w$.]+,){0,4}queryTags:/g)];
     for (const sp of spreads) {
-      const base = byVar.get(sp[2]);
+      const base = sp[3] ? opts.baseOf?.(sp[3]) : byVar.get(sp[2]);
       if (!base) continue;
       const objStart = src.indexOf('{', sp.index);
       const from = sp.index + sp[0].length - 'queryTags:'.length;
@@ -511,10 +535,127 @@
       const id = nameToId[ownName];
       if (!id || out[id]) continue;
       const own = readEntry(from, objEnd);
+      // `skill:p`: the tooltip is a separate object defined before the variant (`p={...alias.GoblinData.skill,TooltipContent:...}`)
+      let text = head;
+      const skillVar = /\bskill:([A-Za-z_$][\w$]*)\b/.exec(head)?.[1];
+      const skillDef = skillVar && [...src.slice(0, sp.index).matchAll(new RegExp(String.raw`(?<![\w$])${skillVar.replace(/\$/g, '\\$')}=\{`, 'g'))].pop();
+      if (skillDef) {
+        const open = src.indexOf('{', skillDef.index);
+        const skillEnd = objectEnd(src, open);
+        Object.assign(own.c, readEntry(open, skillEnd).c, own.c);
+        text += src.slice(open, skillEnd);
+      }
+      if (opts.imported) Object.assign(own.c, opts.imported(text), own.c);
       out[id] = { n: ownName, ad: own.ad ?? base.ad, c: { ...base.c, ...own.c }, loc: { ...base.loc, ...own.loc } };
       for (const key of ['r', 'rc', 'ic', 's', 'sc', 'v']) if (base[key] != null) out[id][key] = base[key];
     }
     return { entries: out, objects, unlinkedSummons };
+  }
+
+  /** One chunk file as its webpack modules: `{ [moduleId]: source }`. A module runs from its `<id>:function(e,s,a){` header to the next one. */
+  function splitModules(chunk) {
+    const heads = [...chunk.matchAll(/[{,](\d{1,6}):function\(([\w$]+),([\w$]+)(?:,([\w$]+))?\)\{/g)];
+    const out = {};
+    heads.forEach((m, i) => { out[m[1]] = chunk.slice(m.index + 1, i + 1 < heads.length ? heads[i + 1].index + 1 : chunk.length); });
+    return out;
+  }
+
+  /**
+   * The game's creature registry: the module that holds `1:{constructor:iv.Rat,metadata:iv.RatData},2:{constructor:er.Minotaur,...}`
+   * for every game id. `alias.Name` points into another module (`alias=i(<moduleId>)` in the registry module's header); a bare
+   * name is a creature written inline in the registry module itself. -> { [gameId]: { moduleId, meta, ctor } }, `meta` = the
+   * metadata export (or inline variable) name, `ctor` the class's. Empty when no module has a registry.
+   */
+  function parseCreatureRegistry(modules) {
+    const row = /[{,](\d+):\{constructor:([\w$]+)(?:\.([\w$]+))?,metadata:([\w$]+)(?:\.([\w$]+))?\}/g;
+    for (const [registryId, src] of Object.entries(modules)) {
+      if (!/[{,]1:\{constructor:[\w$]+\.Rat,/.test(src)) continue;
+      const aliases = new Map([...src.matchAll(/(?<![\w$])([A-Za-z_$][\w$]*)=[A-Za-z_$][\w$]*\((\d{3,6})\)/g)].map((m) => [m[1], m[2]]));
+      const out = {};
+      for (const m of src.matchAll(row)) {
+        const moduleId = m[3] ? aliases.get(m[2]) : registryId;
+        if (moduleId) out[m[1]] = { moduleId, meta: m[5] || m[4], ctor: m[3] || m[2] };
+      }
+      return out;
+    }
+    return {};
+  }
+
+  /**
+   * A reader for the constants a module takes from other modules: `alias.ABILITY.KEY`, where `alias=i(<moduleId>)` is in the
+   * module header and `ABILITY` is an export of that module naming its constants object. -> `(text) => { KEY: number }`.
+   */
+  function makeImportedReader(src, modules) {
+    const aliases = new Map();
+    for (const m of src.slice(0, 3000).matchAll(/(?<![\w$])([A-Za-z_$][\w$]*)=[A-Za-z_$][\w$]*\((\d{3,6})\)/g)) {
+      if (modules[m[2]]) aliases.set(m[1], m[2]);
+    }
+    const tables = new Map(); // module id -> its constant objects
+    return (text) => {
+      const constants = {};
+      for (const r of text.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]{0,5})\.([A-Z][A-Z0-9_]+)\.([A-Z][A-Z0-9_]{2,})\b/g)) {
+        const moduleId = aliases.get(r[1]);
+        const mod = moduleId && modules[moduleId];
+        const local = mod && new RegExp(String.raw`[{,]${r[2]}:function\(\)\{return ([\w$]+)\}`).exec(mod.slice(0, 4000))?.[1];
+        if (!local) continue;
+        if (!tables.has(moduleId)) tables.set(moduleId, indexConstantObjects(mod));
+        const def = tables.get(moduleId).get(local)?.find((d) => r[3] in d.obj);
+        const field = def?.obj[r[3]];
+        const val = field && scalar(field.raw, mod, field.start);
+        if (!val) continue;
+        const isTicks = r[3].endsWith('_TICKS');
+        const msName = r[3].replace(/_TICKS$/, '_MS');
+        const name = isTicks && !(msName in def.obj) ? msName : r[3];
+        constants[name] = isTicks && !val.ms ? val.v * MS_PER_TICK : val.v;
+      }
+      return constants;
+    };
+  }
+
+  /**
+   * analyze() for the split layout: every creature is its own webpack module (metadata, constants, class), reached
+   * through the game's registry. Minified names repeat between modules, so each module is analysed alone, and a
+   * creature is taken only from the module the registry names for its id (the "Old Minotaur Archer" boss shares
+   * a name but not a module). Returns { entries, unlinkedSummons, moduleOf: id -> module source, registry: id -> { moduleId, meta, ctor } }.
+   */
+  function analyzeChunks(chunks) {
+    const tableSrc = chunks.find((src) => src.includes('Rat:1,Minotaur:2,"Minotaur Mage":3'));
+    if (!tableSrc) throw new Error('creature name -> id table not found');
+    const nameToId = parseNameToId(tableSrc);
+    const modules = {};
+    chunks.forEach((chunk) => Object.assign(modules, splitModules(chunk)));
+    const loaders = parseCreatureRegistry(modules);
+    if (Object.keys(loaders).length < 100) throw new Error(`only ${Object.keys(loaders).length} creatures in the game's registry`);
+    const byModule = new Map();
+    for (const [id, loader] of Object.entries(loaders)) {
+      if (!byModule.has(loader.moduleId)) byModule.set(loader.moduleId, []);
+      byModule.get(loader.moduleId).push(id);
+    }
+    const entries = {};
+    const moduleOf = {};
+    const unlinked = new Map();
+    const idByMeta = Object.fromEntries(Object.entries(loaders).map(([id, l]) => [l.meta, id]));
+    const baseOf = (meta) => entries[idByMeta[meta]];
+    // An event variant spreads a creature of another module, so it can only be read once that creature is: modules that
+    // still lack an entry (the variants) are read again, up to three rounds. Creatures the snapshot never listed (the Gazers)
+    // stay without one.
+    for (let round = 0; round < 3; round++) {
+      let grew = false;
+      for (const [moduleId, ids] of byModule) {
+        if (ids.every((id) => entries[id])) continue;
+        const src = modules[moduleId];
+        if (!src) throw new Error(`creature module ${moduleId} not found in the downloaded chunks`);
+        const result = analyzeFull(src, { nameToId, minEntries: 0, baseOf, imported: makeImportedReader(src, modules) });
+        unlinked.set(moduleId, result.unlinkedSummons);
+        for (const id of ids) {
+          moduleOf[id] = src;
+          if (!entries[id] && result.entries[id]) { entries[id] = result.entries[id]; grew = true; }
+        }
+      }
+      if (!grew) break;
+    }
+    const unlinkedSummons = [...unlinked.values()].flat();
+    return { entries, unlinkedSummons, moduleOf, registry: loaders };
   }
 
   /**
@@ -595,7 +736,7 @@
     return { m: masks, mi, fx, ...(sc.t && sc.t.length ? { t: sc.t } : {}), unknown };
   }
 
-  return { MS_PER_TICK, isCreatureBundle, analyze, analyzeFull, instrument, tableValue, parseNameToId, parseEffectIds, parseMissileIds, sceneRowFrom };
+  return { MS_PER_TICK, isCreatureBundle, analyze, analyzeFull, analyzeChunks, splitModules, parseCreatureRegistry, instrument, tableValue, parseNameToId, parseEffectIds, parseMissileIds, sceneRowFrom };
 });
 
 // ---- Part 2: live overrides (browser MAIN world only; skipped when required from Node) ----

@@ -5,17 +5,35 @@
  * (anchored bottom-right on the tile), `n` frames stacked in the sheet, played over `ms`:
  *   { from, to, steps }  `steps` equal steps from frame `from` to `to` (every frame once is from 0, to n, steps n)
  *   { keys: [[pct, frame], ...] }  frame jumps at `pct` % of `ms` (the game's step-end keyframes)
- * `sw` = sheet width when it is wider than one frame. The size rule is picked by the real PNG size (an id is also a
- * missile / item elsewhere in the CSS).
+ * `sw` = sheet width when it is wider than one frame. The size rule is picked by the real sheet size (an id is also a
+ * missile / item elsewhere in the CSS). The game serves the sheets as WebP (`/assets/EFFECT/{id}.webp`; they were PNG before the
+ * King of the Hill update).
  */
 
 export const EFFECT_SHEET_BLOCK = /(\/\/ BEGIN EFFECT_SHEET_DATA\r?\n)[\s\S]*?(\/\/ END EFFECT_SHEET_DATA)/;
 
-/** Meta for effect `id` from the stylesheet text `css`, given its PNG size `png = { w, h }`; null when not readable. */
+/** { w, h } of a PNG or WebP image, read from its header (no image decoder needed). */
+export function imageSize(buf) {
+  if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  if (buf.length > 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    const kind = buf.toString('ascii', 12, 16);
+    if (kind === 'VP8X') return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+    if (kind === 'VP8L') { const bits = buf.readUInt32LE(21); return { w: 1 + (bits & 0x3fff), h: 1 + ((bits >>> 14) & 0x3fff) }; }
+    if (kind === 'VP8 ') return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+  }
+  throw new Error('image is neither PNG nor WebP');
+}
+
+/** Meta for effect `id` from the stylesheet text `css`, given its sheet size `png = { w, h }`; null when not readable. */
 export function parseEffectSheetFromCss(css, id, png) {
+  // A rule only lists what differs from the game's defaults (`:where(.sprite.effect){--width:32px;--height:32px;--sWidth:32px;--sHeight:32px}`):
+  // `.effect.id-1{--sHeight:192px}` is a 32x32 frame in a 32x192 sheet. Older builds wrote all four; both are read. An effect's own
+  // `.effect.id-N` rules win over a bare `.id-N` (the same id is also a missile / item).
+  const DEFAULT_SIZE = { width: 32, height: 32, sWidth: 32, sHeight: 32 };
+  const rules = (selector) => [...css.matchAll(new RegExp(String.raw`${selector}\{([^}]*--(?:width|height|sWidth|sHeight):[^}]*)\}`, 'g'))];
   let size = null;
-  for (const m of css.matchAll(new RegExp(String.raw`(?:\.effect)?\.id-${id}\{([^}]*--sWidth:[^}]*)\}`, 'g'))) {
-    const v = Object.fromEntries([...m[1].matchAll(/--(\w+):([\d.]+)px/g)].map((x) => [x[1], Number(x[2])]));
+  for (const m of rules(String.raw`\.effect\.id-${id}`).length ? rules(String.raw`\.effect\.id-${id}`) : rules(String.raw`\.id-${id}`)) {
+    const v = { ...DEFAULT_SIZE, ...Object.fromEntries([...m[1].matchAll(/--(\w+):([\d.]+)px/g)].map((x) => [x[1], Number(x[2])])) };
     if (v.sWidth === png.w && v.sHeight === png.h) size = v;
   }
   if (!size) return null;
@@ -77,10 +95,10 @@ export async function fetchEffectSheets(origin, ids, css) {
   const data = {};
   const unreadable = [];
   for (const id of [...ids].sort((a, b) => a - b)) {
-    const res = await fetch(`${origin}/assets/EFFECT/${id}.png`);
+    const res = await fetch(`${origin}/assets/EFFECT/${id}.webp`);
     if (!res.ok) continue; // not a sprite sheet (e.g. 99005): reported with the other missing sheets
     const buf = Buffer.from(await res.arrayBuffer());
-    const meta = parseEffectSheetFromCss(css, id, { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
+    const meta = parseEffectSheetFromCss(css, id, imageSize(buf));
     if (meta) data[id] = meta; else unreadable.push(id);
   }
   return { data, unreadable };

@@ -157,7 +157,9 @@ const ROOM_SCRIPT_NOTES = {
   edanni14: 'Villains have 25 less magic resist, 25 less armor and 40 less AP.',
   edvamp2: 'Villain Vampire Brides from the bloody crypt spawn their heart at the pool when a pool tile is free.',
   vmama1: 'Villain spiders are awakened and raised to at least 1002 max HP.',
-  vmama2: 'Villain spiders are awakened and raised to at least 1002 max HP.'
+  vmama2: 'Villain spiders are awakened and raised to at least 1002 max HP.',
+  kxmas3: 'Villains have 35 more AD and 50 more AP.\nVillain Dwarf Merrymancers have another 40 more AD.',
+  vxmas2: 'Villain Goblin Gumslingers have 20 more AD.'
 };
 
 /**
@@ -180,7 +182,9 @@ const ROOM_SCRIPT_FINGERPRINTS = {
   vcage2: '135c53aa19d7',
   vcage3: '8ed65220ba40',
   crhw2: 'a0b818492577',
-  crhw3: 'b6589fc6ab0d'
+  crhw3: 'b6589fc6ab0d',
+  kxmas3: '131ca5ed01ad',
+  vxmas2: '0323738aa2a6'
 };
 // END ROOM_SCRIPT_FINGERPRINTS
 

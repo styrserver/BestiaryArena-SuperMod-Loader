@@ -1694,7 +1694,7 @@
         img.alt = 'Stone of Insight';
         img.setAttribute('data-cropped', 'false');
         img.className = 'spritesheet';
-        img.src = 'https://bestiaryarena.com/assets/ITEM/21383.png'; // Add the spritesheet source
+        img.src = 'https://bestiaryarena.com/assets/ITEM/21383.webp'; // Add the spritesheet source
         img.style.setProperty('--cropX', '0');
         img.style.setProperty('--cropY', '0');
         
@@ -2704,7 +2704,7 @@
                 img.alt = 'Dice Manipulator';
                 img.setAttribute('data-cropped', 'false');
                 img.className = 'spritesheet';
-                img.src = 'https://bestiaryarena.com/assets/ITEM/35909.png';
+                img.src = 'https://bestiaryarena.com/assets/ITEM/35909.webp';
                 img.style.setProperty('--cropX', '0');
                 img.style.setProperty('--cropY', '0');
                 

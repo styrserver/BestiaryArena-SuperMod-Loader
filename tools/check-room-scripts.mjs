@@ -19,8 +19,8 @@
  *                                                 maps-database.js (run only after you have
  *                                                 reviewed/updated the notes for every flagged script)
  *
- * Network and parsing failures exit 2, never "OK". Only the chunks the home page references are
- * scanned (lazily loaded chunks are not).
+ * Network and parsing failures exit 2, never "OK". The chunks in the build manifest are scanned too:
+ * the world module (`setupGameMap`) moved into a lazily loaded chunk in the King of the Hill update.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,7 +42,7 @@ function writeFingerprints(game) {
 async function main() {
   const update = process.argv.includes('--update');
   const db = loadMapsDatabase();
-  const game = await db.extractRoomScripts(await loadChunks({ manifest: false }));
+  const game = await db.extractRoomScripts(await loadChunks());
   const names = Object.keys(game);
   console.log(`Game has ${names.length} room scripts: ${names.join(', ')}`);
 

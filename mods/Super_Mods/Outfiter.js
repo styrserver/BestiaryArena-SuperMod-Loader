@@ -174,9 +174,9 @@ const MOUNTS = { // id -> [name, rarity] or [name, rarity, riderX, riderY]
   1106: ["Boreal Owl", 4],
   1150: ["Lacewing Moth", 4],
   1151: ["Hibernal Moth", 5],
-  1163: ["Cold Percht Sleigh", 3],
-  1164: ["Bright Percht Sleigh", 3],
-  1165: ["Dark Percht Sleigh", 3],
+  1163: ["Mint Sleigh I", 4],
+  1164: ["Vanilla Sleigh I", 4],
+  1165: ["Cocoa Sleigh I", 4],
   1167: ["Festive Snowman", 5],
   1168: ["Muffled Snowman", 5],
   1169: ["Caped Snowman", 5],
@@ -189,12 +189,12 @@ const MOUNTS = { // id -> [name, rarity] or [name, rarity, riderX, riderY]
   1191: ["Gryphon", 3],
   1208: ["Jousting Eagle", 5],
   1209: ["Cerberus Champion", 5],
-  1229: ["Cold Percht Sleigh Variant", 4],
-  1230: ["Bright Percht Sleigh Variant", 4],
-  1231: ["Dark Percht Sleigh Variant", 4],
-  1232: ["Cold Percht Sleigh Final", 5],
-  1233: ["Bright Percht Sleigh Final", 5],
-  1234: ["Dark Percht Sleigh Final", 5],
+  1229: ["Mint Sleigh II", 5],
+  1230: ["Vanilla Sleigh II", 5],
+  1231: ["Cocoa Sleigh II", 5],
+  1232: ["Mint Sleigh III", 5],
+  1233: ["Vanilla Sleigh III", 5],
+  1234: ["Cocoa Sleigh III", 5],
   1247: ["Battle Badger", 3],
   1248: ["Ether Badger", 3],
   1249: ["Zaoan Badger", 3],
@@ -270,9 +270,34 @@ const MOUNTS = { // id -> [name, rarity] or [name, rarity, riderX, riderY]
   1743: ["Bog Tyrant", 4],
   1744: ["Crimson Fang", 4],
   1778: ["Bumblebee", 5],
+  1813: ["Pallbearer", 4],
   1833: ["Night Locust", 4],
   1834: ["Leaf Locust", 4],
   1835: ["Pearl Locust", 4],
+  1836: ["Satin Moth", 1],
+  1842: ["Corpse Phoenix", 1],
+  1843: ["Death Phoenix", 1],
+  1844: ["Soul Phoenix", 1],
+  1873: ["Battle Werewolf", 5],
+  1882: ["Battlefrazzle", 5],
+  1908: ["Tidal Seawater Predator", 1],
+  1909: ["Ashen Coast Predator", 1],
+  1910: ["Crimson Bay Predator", 1],
+  1919: ["Flame Bear", 2],
+  1934: ["Reliable Ram", 2],
+  1962: ["Jaracal", 1],
+  1975: ["Radiant Nimbus", 5],
+  1978: ["Djinntaur", 4],
+  2005: ["Red Horsey", 1],
+  2006: ["Blue Horsey", 3],
+  2007: ["Green Horsey", 2],
+  2008: ["Pink Horsey", 4],
+  2009: ["Yellow Horsey", 5],
+  2010: ["Red Spidey", 1],
+  2011: ["Blue Spidey", 3],
+  2012: ["Green Spidey", 2],
+  2013: ["Pink Spidey", 4],
+  2014: ["Yellow Spidey", 5],
 };
 const MOUNTABLE_OUTFITS = { // id -> name (base ids; each one's alt variant is mountable too)
   128: "Citizen",
@@ -411,6 +436,7 @@ const MOUNTABLE_OUTFITS = { // id -> name (base ids; each one's alt variant is m
   1948: "Vampire Noble",
   1973: "Illuminated Warrior",
   1976: "Moon Guardian",
+  2026: "Omega Knight",
   20002: "Feral Trapper (II)",
   20004: "Feral Trapper (III)",
   20006: "Phoenix Evoker (I)",
@@ -434,7 +460,8 @@ const OUTFIT_IDS = [ // every outfit id in the game's outfit table
   1647, 1648, 1662, 1675, 1680, 1713, 1722, 1724, 1725, 1737, 1740, 1745, 1747, 1774,
   1776, 1809, 1810, 1814, 1816, 1824, 1826, 1827, 1831, 1837, 1845, 1847, 1848, 1850,
   1856, 1857, 1860, 1866, 1874, 1900, 1901, 1902, 1927, 1928, 1929, 1930, 1935, 1936,
-  1938, 1940, 1944, 1948, 1950, 1951, 1961, 1973, 1976, 20002, 20004, 20006, 20008, 20010,
+  1938, 1940, 1944, 1948, 1950, 1951, 1961, 1973, 1976, 1985, 1986, 1987, 1988, 1989,
+  1990, 2025, 2026, 20002, 20004, 20006, 20008, 20010,
 ];
 const OUTFIT_PALETTE = [ // colour index -> [r, g, b] (0-255), used to tint outfits
   [255, 255, 255],
@@ -714,19 +741,19 @@ const EXTRA_CARDS = {
   1810: { group: 'scaled', offset: { x: 5, y: -9 }, quote: { en: 'Older than the oldest demon tales, and still in a foul mood.',
     pt: 'Mais antigo que as mais antigas histórias de demônios, e ainda de mau humor.' } },
 };
-const NATIVE_OUTFIT_PATH = /^\/assets\/playerOutfit\/(\d+)\.png(?:[?#].*)?$/;
+const NATIVE_OUTFIT_PATH = /^\/assets\/playerOutfit\/(\d+)\.(?:png|webp)(?:[?#].*)?$/;
 const customOutfitIds = () => Object.keys(CUSTOM_OUTFITS).map(Number);
 
 // Entry for any mount id: the game's own table first, then the Sleqqus extras.
 function mountEntry(id) { return MOUNTS[id] ?? SLEQQUS_MOUNTS[id]; }
 function isSleqqusMount(id) { return !(id in MOUNTS) && id in SLEQQUS_MOUNTS; }
-function mountSpriteUrl(id) { return isSleqqusMount(id) ? SLEQQUS_MOUNTS[id][2] : `/assets/playerMount/${id}.png`; }
+function mountSpriteUrl(id) { return isSleqqusMount(id) ? SLEQQUS_MOUNTS[id][2] : `/assets/playerMount/${id}.webp`; }
 
 // Makes the game itself draw the Sleqqus mounts (profile, board): its outfit canvas only rides a mount
-// whose id is in the game's mount Map, and loads the sprite with `new Image().src = '/assets/playerMount/<id>.png'`.
+// whose id is in the game's mount Map, and loads the sprite with `new Image().src = '/assets/playerMount/<id>.webp'`.
 // So (1) add the ids to that Map, found in webpack's module cache by shape (an exported `G` Map holding
 // mount 368 plus an `X` name table), and (2) answer those sprite URLs from SLEQQUS_MOUNTS.
-const NATIVE_MOUNT_PATH = /^\/assets\/playerMount\/(\d+)\.png(?:[?#].*)?$/;
+const NATIVE_MOUNT_PATH = /^\/assets\/playerMount\/(\d+)\.(?:png|webp)(?:[?#].*)?$/;
 let nativeMountMap = null; // the game's id -> mount Map (what the outfit canvas reads)
 let nativeMountTable = null; // the game's name -> mount object (what the dialog's Mounts tab lists)
 let nativeMountsTimer = null;
@@ -1660,8 +1687,8 @@ async function renderOutfit(canvas, outfitId, colors, mountId) {
   }
   const mounted = mountId !== null && mountId !== undefined;
   const riderUrl = mounted
-    ? `/assets/playerOutfitMounted/${outfitId}.png`
-    : `/assets/${OUTFIT_SPRITE_OVERRIDES.has(outfitId) ? 'playerOutfitOverride' : 'playerOutfit'}/${outfitId}.png`;
+    ? `/assets/playerOutfitMounted/${outfitId}.webp`
+    : OUTFIT_SPRITE_OVERRIDES.has(outfitId) ? `/assets/playerOutfitOverride/${outfitId}.png` : `/assets/playerOutfit/${outfitId}.webp`; // the override folder is still PNG
   const [rider, mount] = await Promise.all([
     loadSprite(riderUrl),
     mounted ? loadSprite(mountSpriteUrl(mountId)) : null

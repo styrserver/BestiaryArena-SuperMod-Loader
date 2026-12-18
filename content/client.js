@@ -71,6 +71,70 @@ window.BAPlayerName = window.BAPlayerName || {
   }
 };
 
+// BEGIN BASpriteSrc
+// Since the King of the Hill update the game gives every item / effect / missile sprite image its own src
+// (/assets/ITEM/{id}.webp) and its stylesheet no longer maps those ids to files. Mods copy the game's markup
+// (<div class="sprite item id-N"><div class="viewport"><img class="spritesheet">) without a src, so those images
+// draw as broken icons. BASpriteSrc fills the src in from the id-N class, exactly as the game does. Outfit images
+// (class "actor") still draw through the game's CSS and are never touched; an image that already has a src (the
+// game's own, or one a mod set) is left alone. Mods need no change: the observer covers every site.
+window.BASpriteSrc = window.BASpriteSrc || (() => {
+  const FOLDERS = { item: 'ITEM', effect: 'EFFECT', missile: 'MISSILE' };
+  const MARK = 'data-ba-src'; // set on the images this helper filled in, so a re-scan may update them
+  let observer = null;
+
+  function urlFor(img) {
+    const sprite = img && img.closest ? img.closest('.sprite') : null;
+    if (!sprite) return null;
+    const kind = Object.keys(FOLDERS).find((name) => sprite.classList.contains(name));
+    let id = null;
+    for (const name of sprite.classList) {
+      const match = /^id-(\d+)$/.exec(name);
+      if (match) { id = match[1]; break; }
+    }
+    return kind && id ? `/assets/${FOLDERS[kind]}/${id}.webp` : null;
+  }
+
+  // True when the image got a new src.
+  function fix(img) {
+    if (!img || img.tagName !== 'IMG' || !img.classList.contains('spritesheet') || img.classList.contains('actor')) return false;
+    const current = img.getAttribute('src');
+    if (current && !img.hasAttribute(MARK)) return false;
+    const url = urlFor(img);
+    if (!url || current === url) return false;
+    img.setAttribute('src', url);
+    img.setAttribute(MARK, '1');
+    return true;
+  }
+
+  // Fixes `root` (an image) or every image below it; returns how many changed.
+  function scan(root) {
+    if (!root || root.nodeType !== 1) return 0;
+    if (root.tagName === 'IMG') return fix(root) ? 1 : 0;
+    let changed = 0;
+    root.querySelectorAll('img.spritesheet').forEach((img) => { if (fix(img)) changed++; });
+    return changed;
+  }
+
+  function start() {
+    if (observer || typeof MutationObserver !== 'function' || !document.documentElement) return;
+    observer = new MutationObserver((records) => {
+      for (const record of records) record.addedNodes.forEach(scan);
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    scan(document.documentElement);
+  }
+
+  function stop() {
+    if (observer) observer.disconnect();
+    observer = null;
+  }
+
+  start();
+  return { urlFor, fix, scan, start, stop };
+})();
+// END BASpriteSrc
+
 // Shared look for floating mod panels (Hunt Analyzer, Awaken Tracker, ...). The look comes from the game's own
 // classes (frame-1, frame-pressed-1, surface-*, pixel-font-14, text-*); BAPanelStyle only holds the class strings
 // and the layout CSS. Usage: BAPanelStyle.ensureStyles(); shell.className = 'ba-panel-shell';

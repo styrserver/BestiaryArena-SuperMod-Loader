@@ -5781,6 +5781,220 @@ if (typeof window !== 'undefined') {
     window.betterBoostedMapsResolveEquipmentRuleSettings = getEquipmentRuleAutomationSettingsForBoostedMap;
 }
 
+// ---- Remote config interface ------------------------------------------------------------------------
+// Used by the admin-only phone page through Raid Hunter's remote engine (window.BARemoteMods). The
+// engine never writes this mod's storage itself: every incoming value goes through apply() below.
+const BBM_REMOTE_BOOLS = [
+    ['autoNavigate', 'Auto-navigate to the boosted map'],
+    ['autoSetup', 'Auto-setup the board'],
+    ['autoRefillStamina', 'Auto-refill Stamina'],
+    ['fasterAutoplay', 'Faster Autoplay'],
+    ['enableAutoplant', 'Enable Autoplant'],
+    ['showNotification', 'Show notifications']
+];
+const BBM_REMOTE_TRI = { inherit: null, on: true, off: false };
+
+function bbmRemoteEquipmentKey(name) {
+    return String(name).toLowerCase().replace(/[^a-z0-9]/g, '-');
+}
+
+function bbmRemoteCatalog() {
+    const maps = [];
+    Object.entries(organizeMapsByRegion()).forEach(([group, list]) => {
+        list.forEach(({ id, name }) => maps.push({ id, name, group }));
+    });
+    const equipment = [...(window.equipmentDatabase?.ALL_EQUIPMENT || [])]
+        .sort((a, b) => a.localeCompare(b))
+        .map(name => ({ id: bbmRemoteEquipmentKey(name), name }));
+    return { maps, equipment };
+}
+
+function bbmRemoteTriToText(value) {
+    return value === true ? 'on' : value === false ? 'off' : 'inherit';
+}
+
+function bbmRemoteGetConfig() {
+    const s = loadSettings();
+    const { maps, equipment } = bbmRemoteCatalog();
+    const config = { enabled: !!modState.enabled };
+    BBM_REMOTE_BOOLS.forEach(([key]) => { config[key] = !!s[key]; });
+    config.setupMethod = String(s.setupMethod || '');
+    config.fallbackEnabled = !!s.fallbackEnabled;
+    config.fallbackRoomId = String(s.fallbackRoomId || '');
+    config.fallbackFloor = String(s.fallbackFloor ?? '0');
+    config.fallbackSetupMethod = String(s.fallbackSetupMethod || '');
+    config.fallbackAutoRefillStamina = bbmRemoteTriToText(s.fallbackAutoRefillStamina);
+    config.maps = {};
+    maps.forEach(({ id }) => { config.maps[id] = s.maps?.[id] !== false; });
+    config.equipment = {};
+    equipment.forEach(({ id }) => { config.equipment[id] = s.equipment?.[id] !== false; });
+    config.mapFloors = {};
+    maps.forEach(({ id }) => { config.mapFloors[id] = bbmClampRuleFloor(s.mapFloors?.[id]); });
+    config.mapSettingsJson = JSON.stringify(s.mapSettings || {}, null, 1);
+    return config;
+}
+
+function bbmRemoteSchema() {
+    const { maps, equipment } = bbmRemoteCatalog();
+    const setupOptions = getAvailableSetupOptions();
+    const floors = Array.from({ length: 16 }, (_, i) => String(i));
+    return [
+        { key: 'enabled', type: 'bool', label: 'Better Boosted Maps enabled' },
+        ...BBM_REMOTE_BOOLS.map(([key, label]) => ({ key, type: 'bool', label })),
+        { key: 'setupMethod', type: 'select', label: 'Setup method', options: setupOptions },
+        { type: 'heading', label: 'Fallback map' },
+        { key: 'fallbackEnabled', type: 'bool', label: 'Farm a fallback map when there is no usable boosted map' },
+        { key: 'fallbackRoomId', type: 'select', label: 'Fallback map', options: ['', ...maps.map(m => m.id)], optionLabels: ['(none)', ...maps.map(m => m.name)] },
+        { key: 'fallbackFloor', type: 'select', label: 'Fallback floor', options: floors },
+        { key: 'fallbackSetupMethod', type: 'select', label: 'Fallback setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
+        { key: 'fallbackAutoRefillStamina', type: 'select', label: 'Fallback auto-refill Stamina', options: ['inherit', 'on', 'off'] },
+        { type: 'heading', label: 'Maps to farm' },
+        { key: 'maps', type: 'boolmap', items: maps },
+        { type: 'heading', label: 'Equipment to farm' },
+        { key: 'equipment', type: 'boolmap', items: equipment },
+        { type: 'heading', label: 'Default floor per map' },
+        { key: 'mapFloors', type: 'nummap', items: maps, min: 0, max: 15 },
+        { type: 'heading', label: 'Per-map overrides and equipment rules' },
+        { key: 'mapSettingsJson', type: 'json', label: 'Raw JSON: { "<map id>": { setupMethod, autoRefillStamina, equipmentRules: [...] } }' }
+    ];
+}
+
+const bbmIsPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+// Per-map overrides: { roomId: { setupMethod?, autoRefillStamina?, equipmentRules?: [...] } }. Anything else is dropped.
+function bbmRemoteSanitizeMapSettings(raw, knownRoomIds) {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!bbmIsPlainObject(parsed)) throw new Error('mapSettings must be an object');
+    const out = {};
+    Object.entries(parsed).forEach(([roomId, ov]) => {
+        if (!knownRoomIds.has(roomId)) throw new Error('unknown map id: ' + roomId);
+        if (!bbmIsPlainObject(ov)) throw new Error('override must be an object: ' + roomId);
+        const clean = {};
+        if (ov.setupMethod !== undefined) {
+            if (typeof ov.setupMethod !== 'string' || ov.setupMethod.length > 80) throw new Error('bad setupMethod: ' + roomId);
+            clean.setupMethod = ov.setupMethod;
+        }
+        if (ov.autoRefillStamina !== undefined) clean.autoRefillStamina = !!ov.autoRefillStamina;
+        if (ov.equipmentRules !== undefined) {
+            if (!Array.isArray(ov.equipmentRules) || ov.equipmentRules.length > 30) throw new Error('bad equipmentRules: ' + roomId);
+            clean.equipmentRules = ov.equipmentRules.map(rule => {
+                if (!bbmIsPlainObject(rule) || !Array.isArray(rule.equipmentNames) || rule.equipmentNames.length === 0
+                    || rule.equipmentNames.length > 40 || !rule.equipmentNames.every(n => typeof n === 'string' && n.length <= 80)) {
+                    throw new Error('bad equipment rule: ' + roomId);
+                }
+                if (rule.setupMethod !== undefined && (typeof rule.setupMethod !== 'string' || rule.setupMethod.length > 80)) {
+                    throw new Error('bad rule setupMethod: ' + roomId);
+                }
+                const cleanRule = {
+                    equipmentNames: bbmNormalizeEquipmentRuleNames(rule.equipmentNames),
+                    equipmentStats: bbmNormalizeEquipmentRuleStatsArray(rule.equipmentStats),
+                    autoRefillStamina: !!rule.autoRefillStamina,
+                    floor: bbmClampRuleFloor(rule.floor)
+                };
+                if (rule.setupMethod !== undefined) cleanRule.setupMethod = rule.setupMethod;
+                return cleanRule;
+            });
+        }
+        if (Object.keys(clean).length) out[roomId] = clean;
+    });
+    return out;
+}
+
+function bbmRemoteApply(config) {
+    if (!bbmIsPlainObject(config)) return { ok: false, msg: 'config missing' };
+    if (modState.activeModal) return { ok: false, msg: 'Close the Better Boosted Maps window on the PC first' };
+    const { maps, equipment } = bbmRemoteCatalog();
+    const knownMaps = new Set(maps.map(m => m.id));
+    const knownEquipment = new Set(equipment.map(e => e.id));
+    const next = { ...loadSettings() };
+    try {
+        BBM_REMOTE_BOOLS.forEach(([key]) => {
+            if (config[key] === undefined) return;
+            if (typeof config[key] !== 'boolean') throw new Error(key + ' must be true/false');
+            next[key] = config[key];
+        });
+        if (config.fallbackEnabled !== undefined) {
+            if (typeof config.fallbackEnabled !== 'boolean') throw new Error('fallbackEnabled must be true/false');
+            next.fallbackEnabled = config.fallbackEnabled;
+        }
+        const setupOptions = new Set(getAvailableSetupOptions());
+        if (config.setupMethod !== undefined) {
+            if (typeof config.setupMethod !== 'string' || (!setupOptions.has(config.setupMethod) && config.setupMethod !== next.setupMethod)) {
+                throw new Error('unknown setup method');
+            }
+            next.setupMethod = config.setupMethod;
+        }
+        if (config.fallbackSetupMethod !== undefined) {
+            if (typeof config.fallbackSetupMethod !== 'string'
+                || (config.fallbackSetupMethod !== '' && !setupOptions.has(config.fallbackSetupMethod) && config.fallbackSetupMethod !== next.fallbackSetupMethod)) {
+                throw new Error('unknown fallback setup method');
+            }
+            next.fallbackSetupMethod = config.fallbackSetupMethod;
+        }
+        if (config.fallbackRoomId !== undefined) {
+            if (typeof config.fallbackRoomId !== 'string' || (config.fallbackRoomId !== '' && !knownMaps.has(config.fallbackRoomId))) {
+                throw new Error('unknown fallback map');
+            }
+            next.fallbackRoomId = config.fallbackRoomId;
+        }
+        if (config.fallbackFloor !== undefined) {
+            const n = Number(config.fallbackFloor);
+            if (!Number.isInteger(n) || n < 0 || n > 15) throw new Error('fallbackFloor must be 0-15');
+            next.fallbackFloor = String(n);
+        }
+        if (config.fallbackAutoRefillStamina !== undefined) {
+            if (!Object.prototype.hasOwnProperty.call(BBM_REMOTE_TRI, config.fallbackAutoRefillStamina)) throw new Error('bad fallbackAutoRefillStamina');
+            next.fallbackAutoRefillStamina = BBM_REMOTE_TRI[config.fallbackAutoRefillStamina];
+        }
+        const pickBoolMap = (field, known, current) => {
+            if (config[field] === undefined) return current;
+            if (!bbmIsPlainObject(config[field])) throw new Error(field + ' must be an object');
+            const out = { ...(current || {}) };
+            Object.entries(config[field]).forEach(([id, value]) => {
+                if (!known.has(id)) throw new Error('unknown ' + field + ' id: ' + id);
+                if (typeof value !== 'boolean') throw new Error(field + '.' + id + ' must be true/false');
+                out[id] = value;
+            });
+            return out;
+        };
+        next.maps = pickBoolMap('maps', knownMaps, next.maps);
+        next.equipment = pickBoolMap('equipment', knownEquipment, next.equipment);
+        if (config.mapFloors !== undefined) {
+            if (!bbmIsPlainObject(config.mapFloors)) throw new Error('mapFloors must be an object');
+            const floors = { ...(next.mapFloors || {}) };
+            Object.entries(config.mapFloors).forEach(([id, value]) => {
+                if (!knownMaps.has(id)) throw new Error('unknown mapFloors id: ' + id);
+                const n = Number(value);
+                if (!Number.isInteger(n) || n < 0 || n > 15) throw new Error('floor must be 0-15: ' + id);
+                floors[id] = n;
+            });
+            next.mapFloors = floors;
+        }
+        if (config.mapSettingsJson !== undefined) {
+            if (typeof config.mapSettingsJson !== 'string' || config.mapSettingsJson.length > 40000) throw new Error('mapSettings too large');
+            next.mapSettings = bbmRemoteSanitizeMapSettings(config.mapSettingsJson, knownMaps);
+        }
+        if (config.enabled !== undefined && typeof config.enabled !== 'boolean') throw new Error('enabled must be true/false');
+    } catch (error) {
+        return { ok: false, msg: error.message };
+    }
+    localStorage.setItem('betterBoostedMapsSettings', JSON.stringify(next));
+    if (config.enabled !== undefined && config.enabled !== modState.enabled) toggleBoostedMaps();
+    return { ok: true, msg: 'Better Boosted Maps settings applied' };
+}
+
+(window.BARemoteMods = window.BARemoteMods || {}).boostedMaps = {
+    title: 'Boosted Maps',
+    signature: () => [
+        localStorage.getItem('betterBoostedMapsSettings') || '',
+        localStorage.getItem('betterBoostedMapsEnabled') || '',
+        localStorage.getItem('stored-setup-labels') || ''
+    ].join('|'),
+    getConfig: bbmRemoteGetConfig,
+    getSchema: bbmRemoteSchema,
+    apply: bbmRemoteApply
+};
+
 context.exports = {
     toggle: toggleBoostedMaps,
     checkAndStartBoostedMapFarming: checkAndStartBoostedMapFarming,
@@ -5834,6 +6048,11 @@ context.exports = {
             window.ModCoordination.unregisterMod('Better Boosted Maps');
         }
         
+        if (window.BARemoteMods) {
+            delete window.BARemoteMods.boostedMaps;
+            if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
+        }
+
         // Clean up exposed state
         if (window.betterBoostedMapsState) {
             delete window.betterBoostedMapsState;

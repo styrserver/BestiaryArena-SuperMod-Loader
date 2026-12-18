@@ -1850,7 +1850,7 @@ const TESHA_ARROW_CLASS = 'quests-tesha-arrow';
 const JAKUNDAF_ARROW_CLASS = 'quests-jakundaf-arrow';
 const TILE_HIGHLIGHT_CLASS = 'quests-tile-highlight';
 const TILE_HIGHLIGHT_OVERLAY_CLASS = 'quests-tile-highlight-overlay';
-const TILE_HIGHLIGHT_OVERLAY_URL = 'https://bestiaryarena.com/assets/EFFECT/182.png';
+const TILE_HIGHLIGHT_OVERLAY_URL = 'https://bestiaryarena.com/assets/EFFECT/182.webp';
 const TILE_HIGHLIGHT_OVERLAY_FRAME_MS = 90;
 const TILE_HIGHLIGHT_TILE_ATTR = 'data-quests-tile-highlight';
 const QUEST_FIGHT_ICON_CLASS = 'quests-fight-icon';
@@ -6448,7 +6448,7 @@ function createNPCCooldownManager() {
       }
     };
 
-    // Effect spritesheets (game's native EFFECT/*.png assets) are a vertical strip of
+    // Effect spritesheets (game's native EFFECT/*.webp assets) are a vertical strip of
     // square frames — measure the loaded image to derive the frame count, same as
     // playSpikeSwordVanishEffect(), since frame counts differ per effect sprite.
     const armAnimation = () => {
@@ -6492,7 +6492,7 @@ function createNPCCooldownManager() {
       if (size < 32) {
         const iconImg = document.createElement('img');
         iconImg.src = productDef.iconUrl
-          || `https://bestiaryarena.com/assets/ITEM/${productDef.spriteId}.png`;
+          || `https://bestiaryarena.com/assets/ITEM/${productDef.spriteId}.webp`;
         iconImg.alt = productDef.name;
         iconImg.className = 'pixelated';
         iconImg.style.cssText = `width: ${size}px; height: ${size}px; image-rendering: pixelated; object-fit: contain;`;
@@ -18177,7 +18177,7 @@ function createNPCCooldownManager() {
         // instead, same rule createProductIcon() already follows.
         if (size < 32) {
           const iconImg = document.createElement('img');
-          iconImg.src = `https://bestiaryarena.com/assets/ITEM/${spriteId}.png`;
+          iconImg.src = `https://bestiaryarena.com/assets/ITEM/${spriteId}.webp`;
           iconImg.alt = String(spriteId);
           iconImg.className = 'pixelated';
           iconImg.style.cssText = `width: ${size}px; height: ${size}px; image-rendering: pixelated; object-fit: contain;`;
@@ -36661,7 +36661,7 @@ function createNPCCooldownManager() {
   // ============================================================
   const SPIKE_SWORD_TILE_INDEX = 42;
   const SPIKE_SWORD_SPRITE_CLASS = 'id-3271';
-  const SPIKE_SWORD_VANISH_EFFECT_URL = 'https://bestiaryarena.com/assets/EFFECT/13.png';
+  const SPIKE_SWORD_VANISH_EFFECT_URL = 'https://bestiaryarena.com/assets/EFFECT/13.webp';
   const SPIKE_SWORD_VANISH_EFFECT_CLASS = 'quests-spike-sword-vanish-effect';
   const SPIKE_SWORD_VANISH_FRAME_MS = 45;
   let spikeSwordEasterEggRightClickEnabled = false;
@@ -38115,7 +38115,7 @@ function createNPCCooldownManager() {
     tileElement.appendChild(highlight);
 
     // Layered on top of the highlight gif at half opacity, everywhere the glow appears.
-    // EFFECT/182.png is a native game effect spritesheet (a vertical strip of frames,
+    // EFFECT/182.webp is a native game effect spritesheet (a vertical strip of frames,
     // same family as the loot/fishing effect sprites) — it must be frame-animated via
     // the shared quests-tile-success-effect-play steps() keyframe, not stretched as a
     // single static image, or it renders as one squished frame.
@@ -41294,12 +41294,12 @@ function createNPCCooldownManager() {
     }
   }
 
-  const GHAZ_LAVAHOLE_EFFECT_URL = 'https://bestiaryarena.com/assets/EFFECT/4.png';
+  const GHAZ_LAVAHOLE_EFFECT_URL = 'https://bestiaryarena.com/assets/EFFECT/4.webp';
   const GHAZ_LAVAHOLE_EFFECT_STYLE_ID = 'quests-ghaz-lavahole-effect-styles';
   const GHAZ_LAVAHOLE_EFFECT_FRAME_COUNT = 7;
   const GHAZ_LAVAHOLE_EFFECT_CLASS = 'quests-ghaz-lavahole-effect';
 
-  const GHAZ_LAVAHOLE2_EFFECT_URL = 'https://bestiaryarena.com/assets/EFFECT/35.png';
+  const GHAZ_LAVAHOLE2_EFFECT_URL = 'https://bestiaryarena.com/assets/EFFECT/35.webp';
   const GHAZ_LAVAHOLE2_EFFECT_STYLE_ID = 'quests-ghaz-lavahole2-effect-styles';
   const GHAZ_LAVAHOLE2_EFFECT_FRAME_COUNT = 7;
   const GHAZ_LAVAHOLE2_EFFECT_CLASS = 'quests-ghaz-lavahole2-effect';
@@ -45352,7 +45352,7 @@ function createNPCCooldownManager() {
   }
 
   // Create fishing effect-sprite animation at the specified coordinates (game's native
-  // EFFECT/2.png), centered on the clicked water tile. Same vertical-strip steps()
+  // EFFECT/2.webp), centered on the clicked water tile. Same vertical-strip steps()
   // animation as playRightClickLootEffect() / playSpikeSwordVanishEffect().
   function createFishingAnimation(x, y) {
     ensureQuestTileSuccessEffectStyles();

@@ -11544,8 +11544,8 @@ function resolveCreatureIdByGameIdOrName(input) {
 
 /**
  * Outfit sprite field accepts a creature name/ID (resolved to that creature's own sprite),
- * or an explicit "outfit:<id>" to use a raw OUTFIT/<id>.png sprite that isn't necessarily
- * any creature's default look (e.g. "outfit:3" for https://bestiaryarena.com/assets/OUTFIT/3-moving.png).
+ * or an explicit "outfit:<id>" to use a raw OUTFIT/<id>.webp sprite that isn't necessarily
+ * any creature's default look (e.g. "outfit:3" for https://bestiaryarena.com/assets/OUTFIT/3-moving.webp).
  * The explicit form is required for that case — a bare number is resolved as a creature
  * gameId first (falling back to that same number only if no creature owns that gameId), so
  * "3" alone can silently resolve to a different creature's outfit instead of raw outfit 3.

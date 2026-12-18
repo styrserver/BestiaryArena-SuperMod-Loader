@@ -6055,6 +6055,10 @@ async function runsSiteLoadIndex(force) {
 // The solutions of one room and its floor sets ({ solutions, floorSets }), or null when the map is
 // not covered. A solution belongs to the floor set that contains its floor.
 function runsSiteMapFor(index, roomCode) {
+  // King of the Hill is fought against the reigning player's board, which changes every reign: a stored
+  // setup says nothing there, so the repository is never consulted for it. Only the game's own room
+  // type "king" counts; every other room keeps going through the repository.
+  if ((globalThis.state?.utils?.ROOMS || []).find?.((r) => r?.id === roomCode)?.type === 'king') return null;
   const name = globalThis.state?.utils?.ROOM_NAME?.[roomCode];
   const floorSets = name ? index.floorSets.get(name) : null;
   let solutions = floorSets ? index.byMap.get(name) : null;
@@ -12553,15 +12557,19 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         const remoteStatus = content.querySelector('#remote-control-status');
         let remoteUnsubscribe = null;
         const remoteApi = () => window.RaidHunterRemote;
-        // Signed in: show device + status + Disconnect only. Signed out: show the sign-in form.
+        // Signed out: full sign-in form. Signed in but not connected (e.g. the device name is taken): device
+        // name + Connect, no password. Connected: device name (locked) + Disconnect.
         const refreshRemoteView = () => {
-          const signedIn = !!remoteApi()?.isSignedIn();
+          const api = remoteApi();
+          const signedIn = !!api?.isSignedIn();
+          const running = !!api?.isRunning();
           remoteEmail.style.display = signedIn ? 'none' : '';
           remotePassword.style.display = signedIn ? 'none' : '';
-          remoteConnectBtn.style.display = signedIn ? 'none' : '';
+          remoteConnectBtn.style.display = running ? 'none' : '';
           remoteDisconnectBtn.style.display = signedIn ? '' : 'none';
-          remoteDevice.readOnly = signedIn;
-          remoteDevice.style.opacity = signedIn ? '0.6' : '1';
+          remoteDisconnectBtn.textContent = running ? 'Disconnect' : 'Sign out';
+          remoteDevice.readOnly = running;
+          remoteDevice.style.opacity = running ? '0.6' : '1';
         };
         const showRemoteStatus = (text) => {
           if (!remoteStatus.isConnected) {
@@ -12608,11 +12616,16 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             refreshRemoteView();
           }
         });
-        remoteDisconnectBtn.addEventListener('click', (e) => {
+        remoteDisconnectBtn.addEventListener('click', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          remoteApi()?.disconnect();
-          refreshRemoteView();
+          remoteDisconnectBtn.disabled = true;
+          try {
+            await remoteApi()?.disconnect();
+          } finally {
+            remoteDisconnectBtn.disabled = false;
+            refreshRemoteView();
+          }
         });
       }
 
@@ -15356,7 +15369,7 @@ function isEnemyByHealthBar(battleContainer) {
 // =======================
 // Skins enemies with the game's own native Demon outfit: swaps each enemy sprite's
 // `id-<outfitId>` class for Demon's, so the native sizing/animation CSS does the rest.
-// Native Demon art: https://bestiaryarena.com/assets/OUTFIT/35-idle.png
+// Native Demon art: https://bestiaryarena.com/assets/OUTFIT/35-idle.webp
 const EASTER_EGG_DEMON_OUTFIT_ID = 35;
 const EASTER_EGG_DEMON_ORIGINAL_ID_ATTR = 'easterEggOriginalIdClass';
 const EASTER_EGG_DEMON_CHANCE = 0.05;

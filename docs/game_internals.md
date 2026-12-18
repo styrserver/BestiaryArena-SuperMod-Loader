@@ -746,3 +746,81 @@ the loader should call them.
 - Exact `serverResults.rewardScreen` field list beyond the names above.
 - Server-side validation rules (the chunks hold only the client).
 - `serverSide.*` procedures other than `profilePageData`.
+
+### King of the Hill (pre-release, chunk review 2026-12-18)
+
+A new Christmas-event map where players fight the board of the **reigning king**, a player. The client code is in
+the bundle but the feature is **closed**: the event phase table (chunk with the Christmas config, keys `live`,
+`wind-down`, `closed`) is hard-wired to `closed`, so the room is hidden and the leaderboard is off. Everything
+below comes from the client source only; re-verify when it opens.
+
+#### Phases and flags
+
+| Phase | `kingOfTheHill` (room visible) | `kingOfTheHillLeaderboard` |
+| --- | --- | --- |
+| `live` | yes | yes |
+| `wind-down` | no | yes |
+| `closed` (shipped) | no | no |
+
+The room's `hidden()` is `!phase.kingOfTheHill`. The admin panel (chunk 15, tab "King of the Hill") warns
+"King of the Hill is closed: what is saved here applies once it opens".
+
+#### The room
+
+| Field | Value |
+| --- | --- |
+| `id` / name | `fking` / "King of the Hill" |
+| `type` | **`"king"`** (the only room found with this type; the others are `single`, `multi`, `raid`) |
+| Files | has **`defaultFile`** and **no `file`**: the board comes from the reign (see below) |
+| `defaultKing` | "Gamemaster" outfit, used while no player holds the hill |
+| `kingWalkTiles` | `[33, 34, 35]` (tiles the king sprite walks over on the board) |
+| `maxTeamSize` / `staminaCost` / `difficulty` | 4 / 9 / 3 |
+| Flags | `ladderDisabled`, `highscoresDisabled`, `codexAvailability: "hidden"` |
+| Unlock | quest log flag `xmas` |
+
+Mods that read `room.file.data` get `undefined` on this room. `Custom_Display`, `Challenges` and `Setup_Manager`
+guard for it; Board Analyzer's `capture()` rejects a room without `file.data.hitboxes`, so Fast simulation does not
+run there. `Map_Editor.js` (`{ ...room.file.data }` near the room-patch code) was not checked against this room.
+
+#### Reigns
+
+- A reign is `{ reignId, holder }` kept in a per-room store (`FC(roomId)`), where `holder` is
+  `{ king, defaultKing, actors }`. `king` is the crowned player (name and outfit look) or `null`; `actors` is the
+  king's team as `{ id, level, direction, shiny, equip }` by tile index.
+- The villains of the board are those `actors`, copied into the `defaultFile` actor slots (`U1`). The board
+  config pieces are `type: "file"`, `villain: true`. The room is therefore **different every reign**.
+- Starting a fight sends `kingReignId` with `game.gameServer`. The client compares the stored reign with the one
+  the board was built from; on a change it shows the toast "A new king took the hill!" and rebuilds the board
+  (`showNewKing`). Replaying the result without the reign throws "Can't setup a King of the Hill game without the
+  reign it was fought against".
+- The reign change is announced by the event `KING_OF_THE_HILL_REIGN_CHANGED`. How the store is filled from the
+  server (push or poll) was not resolved.
+- A reign lasts about an hour. Admin text: "Nobody won with a full team yet: the king would keep the hill for
+  another hour."
+
+#### Crowning
+
+Each reign draws one **strategy** when it starts, never the one the previous reign drew; it crowns the next
+king when the reign ends, among the players who won against the reign with a full team. Strategies (admin UI
+labels): `exotic` "Most exotic", `fastest` "Fastest", `floor` "Highest floor", `rankPoints` "Most rank points".
+Admins pick which strategies are allowed; **players never see the one that was drawn**. The admin panel shows the
+reigns, the strategy toggles and a "Next reign preview" (admin tRPC `kingOfTheHillReigns`,
+`kingOfTheHillStrategies`, `setKingOfTheHillStrategies`, `kingOfTheHillNextKingsPreview`; do not call).
+
+#### Drops and rewards
+
+- Drops (`Sm`): with no king, the room's normal pools. With a king, the monster pool is the king's own team
+  members that drop in a normal (non-raid, non-king) room and are not on the excluded list; the equipment pool is
+  the equipment on those actors whose codex availability is `obtainable`.
+- Trophy Room has a category `kingOfTheHillLeaderboards` ("Most reigns this Christmas", query
+  `game.getKingOfTheHillLeaderboards`), behind the `kingOfTheHillLeaderboard` flag.
+- The Christmas quest config has a task entry `{ reignsRequired: 10, tokenReward: 2000 }` (10 reigns).
+- Map info shows `king-banner.png` / `king-banner-mini.png` with the tooltip "This is the King of the Hill".
+
+#### Extension notes
+
+- Anything keyed on a room's board contents (best runs, setups, Board Analyzer, repository setups) is meaningless
+  here because the enemy team changes each reign. Test for `room.type === 'king'`, never for the room id.
+- Not yet handled by any mod; nothing in `database/` lists `fking` yet.
+- Check tools: if a game update moves the creature or room-script code, `check-all` fails with "creature bundle
+  not found" or "no chunk defines setupGameMap"; see `docs/game_updates.md`.

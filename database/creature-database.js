@@ -72,7 +72,7 @@ const CREATURE_COMBAT_DATA = {
   9: {"n":"Bear","ad":null,"c":{"COOLDOWN_MS":7500,"HEAL_BASE":5,"AD_RATIO":2,"STUN_MS":2000,"HEAL_AP_RATIO":0.15,"HEAL_TICK_FREQUENCY_MS":1250},"cb":"cooldown","cv":1},
   10: {"n":"Rotworm","ad":3000,"c":{}},
   11: {"n":"Spider","ad":3000,"c":{"BASE_DMG":10,"DMG_AP_RATIO":0.2,"BASE_DURATION":500,"COOLDOWN_MS":10000,"DURATION_AP_RATIO":50,"AWAKEN_FLAT_ARMOR":100,"MIN_COOLDOWN_MS":7000},"r":4,"rc":false,"cb":"cooldown"},
-  12: {"n":"Goblin","ad":1000,"c":{"FLAT_BONUS_AD_PER_LEVEL":3,"AWAKEN_ATTACK_SPEED_PER_LEVEL":0.01,"INITIAL_DISTANCE_LEVEL":1},"r":4,"rc":true},
+  12: {"n":"Goblin","ad":1000,"c":{"INITIAL_DISTANCE_LEVEL":1,"AWAKEN_ATTACK_SPEED_PER_LEVEL":0.01,"FLAT_BONUS_AD_PER_LEVEL":3},"r":4,"rc":true},
   13: {"n":"Wolf","ad":null,"c":{"BASE_EXECUTE_PERCENT":0.1,"CDR_MS":2000,"BUFF_FLAT_AP_PER_LUPINE":3,"BUFF_DURATION_MS":3000,"COOLDOWN_MS":10000,"CDR_TICKS":2000,"MIN_COOLDOWN_MS":3000},"cb":"cooldown"},
   14: {"n":"Troll","ad":3000,"c":{"SPAWN_COUNT":3,"AD_PER_USER_AP":0.1,"HP_PER_USER_AP":1,"AWAKEN_FLAT_STAT_BUFF":2,"COOLDOWN_MS":14000,"MIN_COOLDOWN_MS":5000},"s":[{"n":"Troll-Trained Salamander","st":{"hp":60,"ad":5,"ap":0,"armor":16,"magicResist":20,"speed":75}}],"cb":"cooldown"},
   15: {"n":"Poison Spider","ad":null,"c":{"TIMES":3,"DAMAGE_BASE":5,"DAMAGE_AP_RATIO":0.4,"AWAKEN_SPELL_VAMP_PERCENT":0.15,"COOLDOWN_MS":5000,"FLURRY_TICKS_INTERVAL":3,"MIN_COOLDOWN_MS":2500},"cb":"mana"},
@@ -91,17 +91,17 @@ const CREATURE_COMBAT_DATA = {
   28: {"n":"Mummy","ad":3000,"c":{"DURATION_MS":4000,"SLOW_PERCENT":0.5,"STEP_BASE_DAMAGE_PERCENT":0.05,"COOLDOWN_MS":2000,"BASE_DAMAGE":0,"DAMAGE_AP_RATIO":0.15,"STEP_AP_RATIO_PERCENT":0.001},"cb":"cooldown"},
   29: {"n":"Druid","ad":null,"c":{"HEAL_BASE":2,"HEAL_AP_RATIO":0.2,"AP_BASE":20,"AP_PER_AP":0.5,"BUFF_DURATION_MS":6000,"COOLDOWN_MS":4000,"AWAKEN_SPELL_FACTOR":0.5,"MIN_COOLDOWN_MS":1000},"aa":false,"cb":"cooldown"},
   30: {"n":"Fire Elemental","ad":null,"c":{"BASE_DMG":20,"DMG_AP_RATIO":1.3,"COOLDOWN_MS":4000,"MIN_COOLDOWN_MS":1500},"r":99,"rc":true,"aa":false,"cb":"mana"},
-  31: {"n":"Frost Troll","ad":4000,"c":{"SNOWBALL_DAMAGE_BASE":15,"SNOWBALL_DAMAGE_AP_RATIO":0.7,"SNOWMAN_DURABILITY":3,"AWAKEN_ATTACK_DELAY_DEBUFF_PERCENT":0.1,"AWAKEN_ATTACK_SPEED_DEBUFF_MS":3000,"COOLDOWN_MS":7000,"MIN_COOLDOWN_MS":1500},"s":[{"n":"Snowman","st":{"hp":999,"ad":0,"ap":0,"armor":999,"magicResist":999,"speed":0}}],"am":"snowball","cb":"mana"},
+  31: {"n":"Frost Troll","ad":4000,"c":{"SNOWBALL_DAMAGE_BASE":15,"SNOWBALL_DAMAGE_AP_RATIO":0.7,"SNOWMAN_DURABILITY":3,"AWAKEN_ATTACK_DELAY_DEBUFF_PERCENT":0.1,"AWAKEN_ATTACK_SPEED_DEBUFF_MS":3000,"COOLDOWN_MS":7000,"MIN_COOLDOWN_MS":1500},"r":2,"rc":false,"s":[{"n":"Snowman","st":{"hp":999,"ad":0,"ap":0,"armor":999,"magicResist":999,"speed":0},"aa":false}],"am":"snowball","cb":"mana"},
   32: {"n":"Winter Wolf","ad":null,"c":{"DAMAGE_BASE":15,"DAMAGE_AP_RATIO":0.5,"ATTACK_DELAY_DEBUFF_PERCENT":0.15,"ATTACK_SPEED_DEBUFF_MS":3000,"CDR_MS":2000,"PROC_EVERY_BITES":3,"COOLDOWN_MS":10000,"STUN_MS":1000,"CDR_TICKS":2000,"MIN_COOLDOWN_MS":3000},"cb":"cooldown"},
   33: {"n":"Water Elemental","ad":3000,"c":{"MAX_BOUNCES":5,"DMG_BASE":5,"DMG_RATIO":0.6,"FLAT_MR_BUFF":15,"BUFF_DURATION_MS":4000,"HEAL_BASE":8,"HEAL_RATIO":0.4,"COOLDOWN_MS":7000,"AWAKEN_BONUS_BOUNCES":1,"MIN_COOLDOWN_MS":2500},"r":99,"rc":false,"cb":"cooldown"},
   34: {"n":"Minotaur Archer","ad":5000,"c":{"BOLT_COUNT":1,"AMMO_DMG":4,"MAX_AMMO":6},"r":4,"rc":true,"am":"bolt"},
   35: {"n":"Minotaur Guard","ad":3000,"c":{"TAUNT_BASE_DURATION_MS":5000,"HEAL_BASE_PER_UNIT":5,"HEAL_PER_AP_PER_UNIT":0.6,"REFLECT_BASE_DMG":6,"REFLECT_DMG_PER_AP":0.3,"AWAKEN_ATTACK_SPEED_PERCENT":0.4,"AWAKEN_AD_DEBUFF_FLAT":-15,"AWAKEN_DEBUFF_DURATION_MS":2000,"COOLDOWN_MS":7000,"MIN_COOLDOWN_MS":2000},"cb":"cooldown"},
-  36: {"n":"Wyvern","ad":null,"c":{"DMG_BASE":5,"DMG_AP_RATIO":0.2,"HEAL_BASE":10,"HEAL_AP_RATIO":0.2,"AWAKEN_FLEE_STUN_MS":1000,"COOLDOWN_BASE_MS":3000,"PUSH_TARGET_SPEED":255,"FLEE_HP_PERCENT":0.3,"MIN_COOLDOWN_MS":2000},"cb":"mana"},
+  36: {"n":"Wyvern","ad":null,"c":{"DMG_BASE":5,"DMG_AP_RATIO":0.2,"HEAL_BASE":10,"HEAL_AP_RATIO":0.2,"AWAKEN_FLEE_STUN_MS":1000,"COOLDOWN_BASE_MS":3000,"PUSH_TARGET_SPEED":255,"FLEE_HP_PERCENT":0.3,"MIN_COOLDOWN_MS":2000},"ic":250,"cb":"mana"},
   37: {"n":"Deer","ad":null,"c":{"ATTACK_DELAY_PERCENT_BUFF_BASE":-0.25,"MAX_BUFF":-0.8,"BUFF_DURATION":3500,"AWAKEN_RANGE":3,"RANGE":2,"ATTACK_DELAY_PERCENT_BUFF_PER_AP":-0.0025},"aa":false},
   38: {"n":"Polar Bear","ad":null,"c":{"SLOW_PERCENT":-0.4,"DAMAGE_BASE":17,"DAMAGE_AP_RATIO":3,"CHARGE_MS":4500,"COOLDOWN_MS":4000,"MIN_COOLDOWN_MS":1000},"aa":false,"cb":"cooldown"},
   39: {"n":"Elf","ad":null,"c":{"WALL_DURATION_MS":6000,"COOLDOWN_MS_REDUCTION_PER_AP":60,"COOLDOWN_BASE_MS":16000,"MIN_COOLDOWN_MS":7000},"r":3,"rc":true,"am":"arrow","cb":"cooldown"},
   40: {"n":"Elf Scout","ad":null,"c":{"SLOW_BASE_PERCENT":0.05,"AD_PER_DISTANCE":6,"SLOW_PERCENT_PER_AP":0.003,"SLOW_DURATION_MS":2500},"am":"iceArrow"},
-  41: {"n":"Elf Arcanist","ad":3000,"c":{"BUFF_FLAT_AD":20,"BUFF_FLAT_AP":30,"BUFF_DURATION_MS":10000,"AWAKEN_ELVEN_ATTACK_DELAY_BUFF":-0.3,"CHANNEL_DURATION_MS":3500,"AUTO_ATTACK_DAMAGE_PER_AP":0.5},"aa":false},
+  41: {"n":"Elf Arcanist","ad":3000,"c":{"BUFF_FLAT_AD":20,"BUFF_FLAT_AP":30,"BUFF_DURATION_MS":10000,"AWAKEN_ELVEN_ATTACK_DELAY_BUFF":-0.3,"CHANNEL_DURATION_MS":3500,"AUTO_ATTACK_DAMAGE_PER_AP":0.5},"r":4,"rc":true,"aa":false},
   42: {"n":"Orc Berserker","ad":3000,"c":{"MIN_HP_PERCENT_TRIGGER":0.1,"BONUS_ATTACK_DELAY":-0.8,"LIFESTEAL":3,"BONUS_MOVE_SPEED":40,"COOLDOWN_MS":9000}},
   43: {"n":"Orc Leader","ad":null,"c":{"DEBUFF_ARMOR_BASE":2,"DEBUFF_ARMOR_PER_AP":0.1,"MOVE_SPEED_BUFF":40,"HEAL_PERCENT":0.25,"TAUNT_DURATION_MS":6000,"AWAKEN_MISSING_HP_HEAL_PERCENT":0.25,"COOLDOWN_MS":8500,"MIN_COOLDOWN_MS":2500},"r":99,"rc":false,"cb":"cooldown"},
   44: {"n":"Orc Shaman","ad":null,"c":{"AUTO_ATTACK_DMG_BASE":2,"AUTO_ATTACK_DMG_PER_AP":0.8,"CHANNEL_MS":3500,"ZOMBIE_HP_PERCENT_DMG_TICK_BASE":0.12,"ZOMBIE_HP_PERCENT_DMG_TICK_PER_AP":-0.0005,"ZOMBIE_TICKER_FREQUENCY_MS":1000},"r":3,"rc":true,"aa":false,"cb":"abilityPower"},
@@ -111,7 +111,7 @@ const CREATURE_COMBAT_DATA = {
   48: {"n":"Goblin Assassin","ad":1000,"c":{"STEROID_SPEED_FLAT_BONUS":60,"STEROID_DURATION_MS":3000,"TARGET_MIN_CURRENT_HP_PERCENT_EXECUTE":0.2,"COOLDOWN_MS":5000,"AWAKEN_DODGE_DURATION_MS":3000}},
   49: {"n":"Firestarter","ad":null,"c":{"FIRE_BASE_DMG":3,"FIRE_DMG_PER_AP":0.4,"FIRE_DURATION_MS":6000,"AWAKEN_EFFECT_DURATION_MS":5000,"AWAKEN_SPEED_BONUS":50},"r":3,"rc":true,"am":"fireArrow"},
   50: {"n":"Cyclops","ad":5000,"c":{"DMG_BASE":16,"DMG_AP_RATIO":0.4}},
-  51: {"n":"Warlock","ad":null,"c":{"HEAL_BASE":10,"HEAL_PER_AP":0.5,"MISSILE_DAMAGE_PER_AP":1.25,"AOE_DAMAGE_BASE":5,"AOE_DAMAGE_PER_AP":0.3,"AWAKEN_AP_PERCENT":0.3,"COOLDOWN_MS":6000,"ATTACK_SPELL_CD_MS":3500,"MIN_COOLDOWN_MS":2500,"MIN_ATTACK_CD_MS":1500},"r":99,"rc":true,"s":[{"n":"Stone Golem","st":{"hp":130,"ad":16,"ap":0,"armor":150,"magicResist":12,"speed":90}}],"aa":false,"cb":"cooldown"},
+  51: {"n":"Warlock","ad":null,"c":{"HEAL_BASE":10,"HEAL_PER_AP":0.5,"MISSILE_DAMAGE_PER_AP":1.25,"AOE_DAMAGE_BASE":5,"AOE_DAMAGE_PER_AP":0.3,"AWAKEN_AP_PERCENT":0.3,"COOLDOWN_MS":6000,"ATTACK_SPELL_CD_MS":3500,"MIN_COOLDOWN_MS":2500,"MIN_ATTACK_CD_MS":1500},"r":99,"rc":true,"ic":125,"s":[{"n":"Stone Golem","st":{"hp":130,"ad":16,"ap":0,"armor":150,"magicResist":12,"speed":90}}],"aa":false,"cb":"cooldown"},
   52: {"n":"Knight","ad":4000,"c":{"EXORI_BASE_DAMAGE":2,"EXORI_DMG_PER_AP":0.4,"BASE_HEAL":20,"MAX_HP_PERCENT_HEAL":0.08},"cb":"cooldown","v":{"EXORI_CD_MS":{"NONE":8000,"CLUB":8000,"SWORD":8000,"AXE":3000},"MIN_EXORI_CD_MS":{"NONE":5000,"CLUB":7000,"SWORD":5000,"AXE":1500}}},
   53: {"n":"Dwarf","ad":null,"c":{"BARREL_CHARGE_MS":3000,"BASE_DAMAGE":25,"DMG_AP_RATIO":1.5,"FLEE_SPEED_BOOST":30,"CAST_RANGE":2},"s":[{"n":"Barrel","st":{"hp":50,"ad":0,"ap":0,"armor":90,"magicResist":90,"speed":90}}],"aa":false},
   54: {"n":"Dwarf Soldier","ad":null,"c":{},"r":2,"rc":true},
@@ -134,18 +134,18 @@ const CREATURE_COMBAT_DATA = {
   71: {"n":"Corym Charlatan","ad":null,"c":{"SNATCH_BASE_DMG":20,"SNATCH_DMG_PER_AP":2,"HEAL_BASE":20,"HEAL_PER_AP":1,"COOLDOWN_MS":9000,"MIN_COOLDOWN_MS":1000},"cb":"cooldown"},
   72: {"n":"Corym Skirmisher","ad":null,"c":{"INVI_ON_HIT_ARMOR_REDUCTION":-3,"COOLDOWN_MS":8000,"INITIAL_COOLDOWN_MS":3000,"INVI_DURATION_MS":5000,"ARMOR_REDUCTION_DURATION_MS":3000,"MIN_COOLDOWN_MS":1000},"cb":"cooldown"},
   73: {"n":"Corym Vanguard","ad":4000,"c":{"BURST_AD_FLAT":1,"BURST_AD_RATIO":0.5,"IGNORED_MAX_DAMAGE":22,"IGNORE_DMG_HEAL_BASE":5,"BURST_STACKS":20,"AWAKEN_IGNORED_MIN_DAMAGE":140,"IGNORE_DMG_HEAL_PER_AP":0.1}},
-  74: {"n":"Black Knight","ad":500,"c":{"SPEAR_DMG_MULTIPLIER":5,"HP_MOUNT_THRESHOLD":0.25,"MOVEMENT_SPEED_BUFF":180},"am":"royalSpear"},
+  74: {"n":"Black Knight","ad":500,"c":{"SPEAR_DMG_MULTIPLIER":5,"HP_MOUNT_THRESHOLD":0.25,"MOVEMENT_SPEED_BUFF":180},"r":99,"rc":false,"am":"royalSpear"},
   75: {"n":"Dead Tree","ad":null,"c":{},"aa":false,"cb":"cooldown"},
-  76: {"n":"Giant Spider","ad":4000,"c":{"BASE_LIFESTEAL":0.5,"AWAKEN_EGG_HATCH_COOLDOWN_MS":12000,"COOLDOWN_MS":18000,"VMAMA_AWAKEN_EGG_HATCH_COOLDOWN_MS":6000,"MIN_COOLDOWN_MS":6000},"ic":1000,"s":[{"n":"Spider Egg","st":{"hp":160,"ad":0,"ap":0,"armor":20,"magicResist":30,"speed":90}}],"cb":"cooldown"},
+  76: {"n":"Giant Spider","ad":4000,"c":{"BASE_LIFESTEAL":0.5,"AWAKEN_EGG_HATCH_COOLDOWN_MS":12000,"COOLDOWN_MS":18000,"VMAMA_AWAKEN_EGG_HATCH_COOLDOWN_MS":6000,"MIN_COOLDOWN_MS":6000},"ic":1000,"s":[{"n":"Spider Egg","st":{"hp":160,"ad":0,"ap":0,"armor":20,"magicResist":30,"speed":90},"aa":false}],"cb":"cooldown"},
   77: {"n":"Swamp Troll","ad":3000,"c":{"SPAWN_COUNT":2,"SLUG_LIFESTEAL":1,"AWAKEN_EXTRA_SPAWN_COUNT":1,"COOLDOWN_MS":14000,"MIN_COOLDOWN_MS":5000},"ic":2000,"s":[{"n":"Slug","st":{"hp":60,"ad":5,"ap":0,"armor":16,"magicResist":20,"speed":75}}],"cb":"cooldown"},
   78: {"n":"Willi Wasp","ad":null,"c":{}},
   79: {"n":"Dharalion","ad":3000,"c":{"BUFF_FLAT_AP":30,"BUFF_FLAT_AD":20,"HEAL_PER_AP":4,"CHANNEL_DURATION_MS":3500,"TICK_FREQUENCY_MS":1500,"AUTO_ATTACK_DAMAGE_PER_AP":5},"r":4,"rc":true,"aa":false},
   80: {"n":"Yeti","ad":5000,"c":{"SLOW_PERCENT":0.25,"SNOW_DMG_BASE":2,"SNOW_DMG_PER_AP":0.1,"SNOW_HEAL_BASE":5,"SNOW_HEAL_PER_AP":0.05,"DURATION_MS":6000,"COOLDOWN_MS":8000,"INITIAL_COOLDOWN_MS":5000,"SLOW_DURATION_MS":2000,"RANGE":2,"MIN_COOLDOWN_MS":2000},"cb":"cooldown"},
-  81: {"n":"Regeneration Tank","ad":null,"c":{"COOLDOWN_MS":3000,"MIN_COOLDOWN_MS":1500,"HP_FLAT_COST":25,"DAMAGE_BASE":20,"DAMAGE_AP_RATIO":1,"HP_PERCENT_HEAL":0.25},"aa":false,"cb":"cooldown"},
+  81: {"n":"Regeneration Tank","ad":null,"c":{"HP_FLAT_COST":25,"DAMAGE_BASE":20,"DAMAGE_AP_RATIO":1,"HP_PERCENT_HEAL":0.25,"COOLDOWN_MS":3000,"MIN_COOLDOWN_MS":1500},"aa":false,"cb":"cooldown"},
   82: {"n":"Gummy Raider","ad":null,"c":{"HP_FLAT_COST":25,"DAMAGE_BASE":20,"DAMAGE_AP_RATIO":1,"HP_PERCENT_HEAL":0.25,"AWAKEN_ARMOR_PER_MISSING_HP_PERCENT":1,"COOLDOWN_MS":4000,"MIN_COOLDOWN_MS":2000}},
   83: {"n":"Monster Cauldron","ad":null,"c":{},"r":99,"rc":true,"am":"energyBeam","cb":"cooldown"},
   84: {"n":"Grynch Clan Commander","ad":null,"c":{"COOLDOWN_MS":12000,"MIN_COOLDOWN_MS":4000},"ic":1000,"cb":"cooldown"},
-  85: {"n":"Goblin Gumslinger","ad":1000,"c":{"FLAT_BONUS_AD_PER_LEVEL":3,"AWAKEN_ATTACK_SPEED_PER_LEVEL":0.01,"INITIAL_DISTANCE_LEVEL":1},"r":4,"rc":true},
+  85: {"n":"Goblin Gumslinger","ad":1000,"c":{"INITIAL_DISTANCE_LEVEL":1,"AWAKEN_ATTACK_SPEED_PER_LEVEL":0.01,"FLAT_BONUS_AD_PER_LEVEL":3},"r":4,"rc":true},
   86: {"n":"Goblin Saboteur","ad":1000,"c":{"STEROID_SPEED_FLAT_BONUS":60,"STEROID_DURATION_MS":3000,"TARGET_MIN_CURRENT_HP_PERCENT_EXECUTE":0.2,"COOLDOWN_MS":5000,"AWAKEN_DODGE_DURATION_MS":3000}},
   87: {"n":"Unionized Goblin","ad":1000,"c":{"ARMOR_BASE":30,"ARMOR_PER_AP":1,"MAX_HIT_DURABILITY":10,"COOLDOWN_MS":5000,"PROC_EVERY_ATTACKS":3,"MIN_COOLDOWN_MS":1500}},
   88: {"n":"Reindeer","ad":null,"c":{"ATTACK_DELAY_PERCENT_BUFF_BASE":-0.25,"MAX_BUFF":-0.8,"BUFF_DURATION":3500,"AWAKEN_RANGE":3,"RANGE":2,"ATTACK_DELAY_PERCENT_BUFF_PER_AP":-0.0025}},
@@ -168,8 +168,8 @@ const CREATURE_COMBAT_DATA = {
   110: {"n":"Werefox","ad":3000,"c":{"HEAL_BASE":1,"HEAL_PER_AP":0.05,"COOLDOWN_MS":9000,"EFFECT_DURATION_MS":3500,"ATTACK_DELAY_PERCENT":-0.6,"SPEED_BUFF":160,"SPLASH_DAMAGE_FACTOR":0.5,"MIN_COOLDOWN_MS":2500},"r":4,"rc":true,"ic":5000,"s":[{"n":"Werefox Statue","st":{"hp":280,"ad":0,"ap":0,"armor":300,"magicResist":300,"speed":90},"aa":false}],"am":"royalStar","cb":"cooldown"},
   111: {"n":"Hunter","ad":null,"c":{"TRAP_DAMAGE_BASE":10,"TRAP_DAMAGE_PER_AP":1,"TRAP_DURATION_MS":3500,"TRAP_BONUS_SPEED":40,"TRAP_BONUS_RANGE":4,"AWAKEN_HP_PERCENT":0.08,"TRAP_SETUP_MS":200,"COOLDOWN_MS":9000,"MIN_COOLDOWN_MS":2500},"r":3,"rc":true,"am":"arrow","cb":"cooldown"},
   112: {"n":"Cyclops Drone","ad":5000,"c":{"DMG_BASE":10,"DMG_AP_RATIO":0.6,"AWAKEN_MIN_ENEMIES_HIT":3,"BRIEF_STUN_MS":500,"BOUNCE_MS":1000,"COOLDOWN_MS":7000,"AWAKEN_COOLDOWN_REDUCTION_PERCENT":0.5,"PUSH_TARGET_SPEED":1360,"SHAKE_MS":125,"MIN_COOLDOWN_MS":3000},"cb":"cooldown"},
-  113: {"n":"Behemoth","ad":4000,"c":{"SPIKE_BASE_DMG":10,"SPIKE_DAMAGE_PER_AD":0.5,"ARENA_FADE_OUT_MS":300,"COOLDOWN_MS":11000,"INITIAL_COOLDOWN_MS":4500,"ARENA_DURATION_MS":5000,"MIN_COOLDOWN_MS":7000,"AWAKEN_DAMAGE_REDUCTION":0.5},"r":99,"rc":false,"am":"boulder","cb":"cooldown"},
-  114: {"n":"Cyclops Smith","ad":4000,"c":{"MAX_BOUNCES":4,"DMG_BASE":1,"DMG_AD_RATIO":1,"HEAL_PER_AP":0.2,"HEAL_BASE":10,"COOLDOWN_MS":5000,"MIN_COOLDOWN_MS":2000},"cb":"cooldown"},
+  113: {"n":"Behemoth","ad":4000,"c":{"SPIKE_BASE_DMG":10,"SPIKE_DAMAGE_PER_AD":0.5,"ARENA_FADE_OUT_MS":300,"COOLDOWN_MS":11000,"INITIAL_COOLDOWN_MS":4500,"ARENA_DURATION_MS":5000,"MIN_COOLDOWN_MS":7000,"AWAKEN_DAMAGE_REDUCTION":0.5},"am":"boulder","cb":"cooldown"},
+  114: {"n":"Cyclops Smith","ad":4000,"c":{"MAX_BOUNCES":4,"DMG_BASE":1,"DMG_AD_RATIO":1,"HEAL_PER_AP":0.2,"HEAL_BASE":10,"COOLDOWN_MS":5000,"MIN_COOLDOWN_MS":2000},"r":4,"rc":false,"cb":"cooldown"},
   115: {"n":"Cake Drake","ad":null,"c":{"DMG_BASE":10,"DMG_PER_AP":0.5,"STAT_REDUCTION_BASE_PERCENT":-0.35,"DEBUFF_DURATION_MS":1500,"COOLDOWN_MS":1450,"MIN_COOLDOWN_MS":1000,"DMG_MULTIPLIER_A":1,"DMG_MULTIPLIER_B":1,"DEBUFF_RANGE":99,"STAT_REDUCTION_AP_RATIO_PERCENT":-0.003},"aa":false,"cb":"cooldown"},
   116: {"n":"Hero","ad":null,"c":{"IGNORED_ARMOR_PER_STACK":10,"LIFESTEAL_PER_STACK":0.15,"LAST_ALIVE_LIFESTEAL_PERCENT":0.3,"LIFESTEAL_BASE":0.1,"LIFESTEAL_MAX":1},"r":2,"rc":true,"am":"arrow","cb":"cooldown"},
   117: {"n":"Astronis","ad":null,"c":{"ATTACK_DELAY_MS":3000,"COOLDOWN_MS":1500,"FLAT_ATTACK_BONUS":20,"ICE_RAPIER_MULTIPLIER":2}},
@@ -177,7 +177,7 @@ const CREATURE_COMBAT_DATA = {
   119: {"n":"Ti","ad":null,"c":{},"r":7,"rc":true,"am":"burstArrow"},
   120: {"n":"Mateusz Dragon Wielki","ad":null,"c":{"HEAL_BASE":10,"HEAL_PER_AP":3,"COOLDOWN_MS":6500,"MIN_COOLDOWN_MS":2500},"aa":false,"cb":"cooldown"},
   121: {"n":"The Pale Count","ad":null,"c":{"BAT_PARENT_AD_PERCENT":0.1,"BAT_LIFESTEAL_PERCENT":0.1,"BAT_LIFESTEAL_PER_AP":0.01,"COOLDOWN_MS":8000,"INITIAL_COOLDOWN_MS":6000,"DURATION_MS":7000,"TILES_SPAWNED_PERCENT":0.4,"MIN_COOLDOWN_MS":6000},"s":[{"n":"Bat","st":{"hp":140,"ad":0,"ap":0,"armor":16,"magicResist":23,"speed":190}}],"cb":"cooldown"},
-  122: {"n":"Vampire Bride","ad":null,"c":{"HEART_BASE_DMG":0,"HEART_DMG_PER_AD":1,"SPELLVAMP_BASE_PERCENT":2.5,"COOLDOWN_MS":3000,"CHARGE_MS":800,"SPELLVAMP_PER_AP":0.0015,"MIN_COOLDOWN_MS":1000},"s":[{"n":"Bride's Heart","st":{"hp":0,"ad":0,"ap":0,"armor":0,"magicResist":0,"speed":190}}],"cb":"cooldown"},
+  122: {"n":"Vampire Bride","ad":null,"c":{"HEART_BASE_DMG":0,"HEART_DMG_PER_AD":1,"SPELLVAMP_BASE_PERCENT":2.5,"COOLDOWN_MS":3000,"CHARGE_MS":800,"SPELLVAMP_PER_AP":0.0015,"MIN_COOLDOWN_MS":1000},"s":[{"n":"Bride's Heart","st":{"hp":0,"ad":0,"ap":0,"armor":0,"magicResist":0,"speed":190},"aa":false}],"cb":"cooldown"},
   123: {"n":"Paladin","ad":null,"c":{"PASS_THROUGH_BASE":5,"PASS_THROUGH_AP_RATIO":0.15,"ARMOR_PER_ENEMY":6},"r":2,"rc":true,"am":"assassinStar"},
   124: {"n":"Dark Apprentice","ad":null,"c":{"COOLDOWN_MS":3000,"MIN_COOLDOWN_MS":1500,"DMG_BASE":5,"DMG_PER_AP":0.6,"AWAKEN_DMG_INCREMENT":0.2}},
   125: {"n":"Dark Magician","ad":null,"c":{"AWAKEN_DMG_INCREMENT":0.2,"DMG_BASE":5,"DMG_PER_AP":0.6,"COOLDOWN_MS":3000,"MIN_COOLDOWN_MS":1500}},
@@ -187,7 +187,8 @@ const CREATURE_COMBAT_DATA = {
   129: {"n":"Rostein","ad":null,"c":{}},
   130: {"n":"Shooter","ad":null,"c":{"SD_BASE_DMG":40,"SD_DMG_AP_RATIO":0.6,"AUTO_ATTACK_RANGE":9},"am":"bolt","cb":"cooldown"},
   131: {"n":"Healer","ad":null,"c":{"HEAL_BASE":90,"HEAL_AP_RATIO":0.8},"aa":false,"cb":"cooldown"},
-  132: {"n":"Demon","ad":null,"c":{"BASE_DMG":15,"DMG_AP_RATIO":0.5,"FIREBALL_BASE_DMG":5,"FIREBALL_DMG_AP_RATIO":0.3,"FIREBALL_COOLDOWN_MS":5000,"COOLDOWN_MS":4000,"CONVERT_BRAIN_DURATION_MS":2000,"RANGE":8,"FIREBALL_RANGE":4,"MIN_COOLDOWN_MS":1500,"CONVERT_BRAIN_FADE_OUT_MS":300},"ic":1000,"cb":"cooldown"}
+  132: {"n":"Demon","ad":null,"c":{"BASE_DMG":15,"DMG_AP_RATIO":0.5,"FIREBALL_BASE_DMG":5,"FIREBALL_DMG_AP_RATIO":0.3,"FIREBALL_COOLDOWN_MS":5000,"COOLDOWN_MS":4000,"CONVERT_BRAIN_DURATION_MS":2000,"RANGE":8,"FIREBALL_RANGE":4,"MIN_COOLDOWN_MS":1500,"CONVERT_BRAIN_FADE_OUT_MS":300},"ic":1000,"cb":"cooldown"},
+  134: {"n":"Barrel Goblin","ad":null,"c":{"IDLE_COOLDOWN_MS":5000,"POISON_TICK_FREQUENCY_MS":2000,"INSIDE_BARREL_DAMAGE_REDUCTION_RATIO":0.95},"aa":false,"cb":"cooldown"}
 };
 // END CREATURE_COMBAT_DATA
 
@@ -316,7 +317,6 @@ const ABILITY_SCENE_DATA = {
   14: {"n":"Troll","sc":{"m":[{"a":"self","rows":["XXXXX","XXXXX","XX+XX","XXXXX","XXXXX"]}],"mi":[],"fx":[{"n":"teleportBlue","id":226,"f":11},{"n":"heal","id":13,"f":22,"w":"self"}]}},
   15: {"n":"Poison Spider","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"voidSpark","id":221,"f":16},{"n":"paralize","id":14,"f":22,"w":"self"}]}},
   16: {"n":"Snake","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"energy","id":12,"f":17},{"n":"smoke","id":242,"f":24},{"n":"blackBlood","id":202,"f":6}]}},
-  17: {"n":"Bug","sc":{"m":[{"a":"target","rows":["XXX","X+X","XXX"]},{"a":"target","rows":["OXXXO","XOOOX","XO+OX","XOOOX","OXXXO"]}],"mi":[{"n":"fire","id":4}],"fx":[{"n":"fire","id":16,"f":9}]}},
   20: {"n":"Fire Devil","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"fire","id":4}],"fx":[{"n":"largeFireExplosion","id":7,"f":14,"b":1},{"n":"fire","id":16,"f":9}]}},
   21: {"n":"Demon Skeleton","sc":{"m":[{"a":"self","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"teleportRed","id":223,"f":11,"w":"self"}]}},
   22: {"n":"Ghost","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"holyArrow","id":38}],"fx":[{"n":"poof","id":3,"f":8,"w":"self"},{"n":"spiritLeaving","id":206,"f":15,"w":"self"},{"n":"holyAttack","id":50,"f":25},{"n":"holyAttack","id":50,"f":25,"w":"self"}]}},
@@ -367,7 +367,6 @@ const ABILITY_SCENE_DATA = {
   72: {"n":"Corym Skirmisher","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"rot","id":39}],"fx":[{"n":"magicPoof","id":241,"f":9},{"n":"poof","id":3,"f":8},{"n":"scratchWhite","id":282,"f":8}]}},
   73: {"n":"Corym Vanguard","sc":{"m":[{"a":"self","rows":["+"],"g":1}],"mi":[],"fx":[]}},
   74: {"n":"Black Knight","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"royalSpear","id":21}],"fx":[{"n":"gaffirSmoke","id":262,"f":12}]}},
-  76: {"n":"Giant Spider","sc":{"m":[{"a":"self","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"whiteGibs","id":276,"f":8,"w":"self"},{"n":"whiteConfetti","id":263,"f":9,"w":"self"},{"n":"teleportPurple","id":222,"f":11,"w":"self"}]}},
   77: {"n":"Swamp Troll","sc":{"m":[{"a":"self","rows":["XXXXX","XXXXX","XX+XX","XXXXX","XXXXX"]}],"mi":[],"fx":[{"n":"earthPoof","id":21,"f":12},{"n":"heal","id":13,"f":22,"w":"self"}]}},
   79: {"n":"Dharalion","sc":{"m":[{"a":"target","rows":["XXX","X+X","XXX"]}],"mi":[{"n":"sd","id":32},{"n":"smallSd","id":11}],"fx":[{"n":"blackSmoke","id":158,"f":7},{"n":"bats","id":67,"f":21},{"n":"curse","id":39,"f":3}]}},
   81: {"n":"Regeneration Tank","sc":{"m":[{"a":"self","rows":["XXX","X+X","XXX"]},{"a":"self","rows":["XXXXX","XOOOX","XO+OX","XOOOX","XXXXX"]}],"mi":[],"fx":[{"n":"poof","id":3,"f":8},{"n":"heal","id":13,"f":22,"w":"self"},{"n":"teleportBlue","id":226,"f":11}]}},
@@ -377,7 +376,7 @@ const ABILITY_SCENE_DATA = {
   86: {"n":"Goblin Saboteur","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"magicPoof","id":241,"f":9,"w":"self"},{"n":"chip","id":4,"f":9},{"n":"dodge","id":231,"f":4},{"n":"raiseStat","id":260,"f":10}]}},
   87: {"n":"Unionized Goblin","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"raiseStat","id":260,"f":10},{"n":"poof","id":3,"f":8,"w":"self"},{"n":"dodge","id":231,"f":4,"w":"self"}]}},
   89: {"n":"Dwarf Merrymancer","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"poof","id":3,"f":8}],"t":["perimeter"]}},
-  90: {"n":"The Percht Queen","sc":{"m":[{"a":"self","rows":["XXXXXXX","XXX+XXX","XXXXXXX","XXXXXXX"]}],"mi":[],"fx":[{"n":"teleportBlue","id":226,"f":11},{"n":"poof","id":3,"f":8}]}},
+  90: {"n":"The Percht Queen","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"teleportBlue","id":226,"f":11},{"n":"poof","id":3,"f":8}]}},
   91: {"n":"Grynch Clan Mastermind","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"smallSd","id":11}],"fx":[{"n":"raiseStat","id":260,"f":10}]}},
   92: {"n":"Beer Barrel","sc":{"m":[{"a":"self","rows":["OOXXXOOOOO","OXXXXXOOOO","XXXXXXXOOO","XXXXXXXOOO","XXXXXXXXOO","XXXXXXXXXO","XXX+XXXXXX","XXXXXXXXXO","XXXXXXXXOO","XXXXXXXOOO","XXXXXXXOOO","OXXXXXOOOO","OOXXXOOOOO"]}],"mi":[],"fx":[{"n":"largeFireExplosion","id":7,"f":14,"b":1}]}},
   98: {"n":"Green Djinn","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"energy","id":36}],"fx":[{"n":"magicSparkle","id":32,"f":14},{"n":"magicPoof","id":241,"f":9},{"n":"energy","id":12,"f":17}]}},
@@ -390,7 +389,7 @@ const ABILITY_SCENE_DATA = {
   105: {"n":"Bonelord","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"bookMagicFast","id":297,"f":19,"w":"self"},{"n":"cooldownRefresh","id":232,"f":14}]}},
   106: {"n":"Omruc","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"arrow","id":3},{"n":"poisonArrow","id":6}],"fx":[{"n":"magicPoof","id":241,"f":9},{"n":"magicPoof","id":241,"f":9,"w":"self"}]}},
   107: {"n":"Morguthis","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"teleportRed","id":223,"f":11}]}},
-  108: {"n":"Rahemos","sc":{"m":[{"a":"target","rows":["XXX","X+X","XXX"]}],"mi":[],"fx":[{"n":"musicNotesYellow","id":22,"f":11},{"n":"greenFireworks","id":196,"f":10},{"n":"poof","id":3,"f":8}]}},
+  108: {"n":"Rahemos","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"musicNotesYellow","id":22,"f":11},{"n":"greenFireworks","id":196,"f":10},{"n":"poof","id":3,"f":8}]}},
   109: {"n":"Football Elemental","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[],"fx":[{"n":"splash","id":54,"f":9}]}},
   110: {"n":"Werefox","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"royalStar","id":59}],"fx":[{"n":"haste","id":15,"f":22},{"n":"haste","id":15,"f":22,"w":"self"},{"n":"magicPoof","id":241,"f":9}]}},
   111: {"n":"Hunter","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"arrow","id":3}],"fx":[{"n":"musicNotesYellow","id":22,"f":11,"w":"self"},{"n":"poof","id":3,"f":8},{"n":"raiseStat","id":260,"f":10,"w":"self"}]}},
@@ -408,7 +407,8 @@ const ABILITY_SCENE_DATA = {
   128: {"n":"Orshabaal","sc":{"m":[{"a":"target","rows":["OOOOOXOOOOO","OOOXXXXXOOO","OOXXXXXXXOO","OXXXXXXXXXO","OXXXXXXXXXO","XXXXX+XXXXX","OXXXXXXXXXO","OXXXXXXXXXO","OOXXXXXXXOO","OOOXXXXXOOO","OOOOOXOOOOO"]}],"mi":[{"n":"fire","id":4}],"fx":[{"n":"largeFireExplosion","id":7,"f":14,"b":1},{"n":"fire","id":16,"f":9}]}},
   130: {"n":"Shooter","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"bolt","id":2},{"n":"sd","id":32}],"fx":[]}},
   131: {"n":"Healer","sc":{"m":[{"a":"target","rows":["+"],"g":1}],"mi":[{"n":"energyBeam","id":5}],"fx":[]}},
-  132: {"n":"Demon","sc":{"m":[{"a":"target","rows":["OOXXXOO","OXXXXXO","XXXXXXX","XXX+XXX","XXXXXXX","OXXXXXO","OOXXXOO"]}],"mi":[],"fx":[]}}
+  132: {"n":"Demon","sc":{"m":[{"a":"target","rows":["OOXXXOO","OXXXXXO","XXXXXXX","XXX+XXX","XXXXXXX","OXXXXXO","OOXXXOO"]}],"mi":[],"fx":[]}},
+  134: {"n":"Barrel Goblin","sc":{"m":[{"a":"self","rows":["XXX","X+X","XXX"]}],"mi":[],"fx":[{"n":"earth","id":9,"f":8}]}}
 };
 // END ABILITY_SCENE_DATA
 
@@ -2914,7 +2914,7 @@ function measureSceneEffectFrames(sheet) {
     console.log('[CreatureDB][ability-scene] measured effect sheet', { sheet, frames: sceneEffectFrames.get(sheet) });
   };
   img.onerror = () => console.warn('[CreatureDB][ability-scene] effect sheet not loadable', sheet);
-  img.src = `/assets/EFFECT/${sheet}.png`;
+  img.src = `/assets/EFFECT/${sheet}.webp`;
 }
 
 /** { n, c, row } for a creature from the live game data, or null (hook missing / game not loaded / no scene). */
@@ -2955,7 +2955,7 @@ function probeSceneMissileSheet(sheet) {
   const img = new Image();
   img.onload = () => sceneMissileSheets.set(sheet, true);
   img.onerror = () => console.warn('[CreatureDB][ability-scene] missile sheet not loadable', sheet);
-  img.src = `/assets/MISSILE/${sheet}.png`;
+  img.src = `/assets/MISSILE/${sheet}.webp`;
 }
 
 /**

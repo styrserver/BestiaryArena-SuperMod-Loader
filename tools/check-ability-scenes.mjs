@@ -23,20 +23,20 @@
  *
  * Network and parsing failures exit 2, never "OK".
  * Snapshot row: { n: name, sc: { m: [{ a: 'target'|'self', rows, g? }], mi: [{ n, id }], fx: [{ n, id, f, b?, w? }] } }
- * where fx.id is the /assets/EFFECT/{id}.png sheet, fx.f its frame count (square frames, as wide as the sheet, stacked vertically),
+ * where fx.id is the /assets/EFFECT/{id}.webp sheet, fx.f its frame count (square frames, as wide as the sheet, stacked vertically),
  * fx.b = 1 a one-burst effect, fx.w = 'self' an effect on the caster (default: on the target / its tiles),
  * and m.g = 1 a generic one-tile mask (the class has no area mask),
- * and mi.id is the /assets/MISSILE/{id}.png sheet (96x96: eight 32px direction frames in a 3x3 layout).
+ * and mi.id is the /assets/MISSILE/{id}.webp sheet (96x96: eight 32px direction frames in a 3x3 layout).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { recordRun } from './tool-runs.mjs';
-import { EFFECT_SHEET_BLOCK, fetchEffectSheets, serializeEffectSheets, readEffectSheetSnapshot } from './effect-sheets.mjs';
-import { ORIGIN, ROOT, loadChunks, loadCss } from './lib.mjs';
+import { EFFECT_SHEET_BLOCK, fetchEffectSheets, serializeEffectSheets, readEffectSheetSnapshot, imageSize } from './effect-sheets.mjs';
+import { ORIGIN, ROOT, loadChunks, loadCss, analyzeCreatures } from './lib.mjs';
 
-const { isCreatureBundle, analyze, sceneRowFrom } = createRequire(import.meta.url)('../content/ba-combat.js');
+const { sceneRowFrom } = createRequire(import.meta.url)('../content/ba-combat.js');
 
 const DB_PATH = join(ROOT, 'database', 'creature-database.js');
 const DATA_BLOCK = /(\/\/ BEGIN ABILITY_SCENE_DATA\r?\n)[\s\S]*?(\/\/ END ABILITY_SCENE_DATA)/;
@@ -51,7 +51,7 @@ export function extractEffectIds(chunks) {
   throw new Error('effect id table ({bleed:1,drown:2,...}) not found in the downloaded chunks');
 }
 
-/** Missile name -> sprite id, from the game's missile table (`{spear:1,bolt:2,...}`; sheet /assets/MISSILE/{id}.png). */
+/** Missile name -> sprite id, from the game's missile table (`{spear:1,bolt:2,...}`; sheet /assets/MISSILE/{id}.webp). */
 export function extractMissileIds(chunks) {
   for (const src of chunks) {
     const m = /\{spear:1,bolt:2,[^}]*\}/.exec(src);
@@ -61,14 +61,15 @@ export function extractMissileIds(chunks) {
   throw new Error('missile id table ({spear:1,bolt:2,...}) not found in the downloaded chunks');
 }
 
-/** Frame count of an effect sheet: PNG height / width (read from the IHDR chunk, no image decoder needed). */
+/** Frame count of an effect sheet: sheet height / width (read from the image header, no image decoder needed). */
 async function fetchFrameCount(id) {
-  const res = await fetch(`${ORIGIN}/assets/EFFECT/${id}.png`);
+  const res = await fetch(`${ORIGIN}/assets/EFFECT/${id}.webp`);
   if (res.status === 404) return null; // not every effect id is a sprite sheet (e.g. 99005)
   if (!res.ok) throw new Error(`effect sheet ${id} -> HTTP ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   // Frames are squares as wide as the sheet (64px for most, 32px for some, e.g. energy), stacked vertically.
-  return Math.max(1, Math.round(buf.readUInt32BE(20) / buf.readUInt32BE(16)));
+  const { w, h } = imageSize(buf);
+  return Math.max(1, Math.round(h / w));
 }
 
 /** Every effect sheet id the scenes can draw: the snapshot's, plus the hand-written overrides and templates in creature-database.js. */
@@ -97,7 +98,7 @@ export function findCreatureAssets(chunks, scenes) {
     return id;
   };
   const out = {};
-  for (const [id, e] of Object.entries(analyze(chunks.find(isCreatureBundle)))) {
+  for (const [id, e] of Object.entries(analyzeCreatures(chunks).entries)) {
     const used = new Set([...(scenes[id]?.sc.fx || []).map((x) => x.n), ...(scenes[id]?.sc.mi || []).map((x) => x.n)]);
     const found = [];
     for (const name of e.refs || []) {
@@ -111,8 +112,7 @@ export function findCreatureAssets(chunks, scenes) {
 }
 
 export async function extractSceneData(chunks) {
-  const bundle = chunks.find(isCreatureBundle);
-  if (!bundle) throw new Error('creature bundle not found in the downloaded chunks');
+  const { entries: creatures } = analyzeCreatures(chunks);
   const effectIds = extractEffectIds(chunks);
   const missileIds = extractMissileIds(chunks);
   const frames = new Map();
@@ -120,8 +120,8 @@ export async function extractSceneData(chunks) {
   const unknown = new Set();
   const names = {};
   const unresolvedScans = [];
-  const missileSheets = new Map(); // missile id -> whether /assets/MISSILE/{id}.png exists
-  for (const [id, e] of Object.entries(analyze(bundle))) {
+  const missileSheets = new Map(); // missile id -> whether /assets/MISSILE/{id}.webp exists
+  for (const [id, e] of Object.entries(creatures)) {
     names[id] = e.n;
     if (!e.sc) continue;
     // The class scans an area through a mask the parser could not resolve: a generic one-tile scene would be wrong,
@@ -140,7 +140,7 @@ export async function extractSceneData(chunks) {
     const mi = [];
     for (const { n: name, id: sheet } of row.mi) {
       if (!missileSheets.has(sheet)) {
-        missileSheets.set(sheet, (await fetch(`${ORIGIN}/assets/MISSILE/${sheet}.png`, { method: 'HEAD' })).ok);
+        missileSheets.set(sheet, (await fetch(`${ORIGIN}/assets/MISSILE/${sheet}.webp`, { method: 'HEAD' })).ok);
       }
       if (!missileSheets.get(sheet)) unknown.add(`missile ${name}(${sheet})`);
       else mi.push({ n: name, id: sheet });
