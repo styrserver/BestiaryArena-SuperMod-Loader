@@ -1616,16 +1616,19 @@ function formatIdleLabel(idleText) {
 }
 
 // Rounds to an integer; from 1000 up renders as k (and from 1,000,000 as kk when allowKK) with up to
-// one locale-aware fraction digit and no trailing zeros, e.g. 1k, 1,8k or 1.8k.
+// one locale-aware fraction digit (only below 10) and no trailing zeros, e.g. 1k, 1,8k, 127k.
 function formatScaledInt(value, allowKK) {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return String(value);
   const abs = Math.abs(n);
   if (abs < 1000) return String(n);
   const sign = n < 0 ? '-' : '';
-  // Compare the k value after 1-decimal rounding, so 999,999 becomes 1kk rather than 1 000k.
-  const [divisor, suffix] = allowKK && Math.round(abs / 100) >= 10000 ? [1000000, 'kk'] : [1000, 'k'];
-  const scaled = (abs / divisor).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  // Compare the k value after rounding, so 999,999 becomes 1kk rather than 1 000k.
+  const [divisor, suffix] = allowKK && Math.round(abs / 1000) >= 1000 ? [1000000, 'kk'] : [1000, 'k'];
+  const raw = abs / divisor;
+  // One decimal only below 10 (1,8k); from 10 up none (127k), so wide numbers stay short.
+  const digits = Math.round(raw * 10) / 10 < 10 ? 1 : 0;
+  const scaled = raw.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: digits });
   return `${sign}${scaled}${suffix}`;
 }
 
@@ -7374,6 +7377,9 @@ async function cleanupHuntAnalyzer() {
         document.getElementById('hunt-analyzer-styles')?.remove();
         api?.ui?.removeButton?.(BUTTON_ID);
     });
+    step('remote tab', () => {
+        if (window.SuperModRemote) window.SuperModRemote.unregisterMod('huntAnalyzer');
+    });
     step('window globals', () => {
         const providerAt = window.BestiaryPerfReportProviders?.indexOf(huntAnalyzerPerfReport) ?? -1;
         if (providerAt >= 0) window.BestiaryPerfReportProviders.splice(providerAt, 1);
@@ -7458,6 +7464,49 @@ const HUNT_ANALYZER_WINDOW_EXPORTS = {
 Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
 // Removed again in cleanupHuntAnalyzer()
 (window.BestiaryPerfReportProviders = window.BestiaryPerfReportProviders || []).push(huntAnalyzerPerfReport);
+
+// Read-only tab for the admin phone page (window.BARemoteMods in client.js). The page draws headings as
+// text, so the numbers travel in the schema; there is nothing to edit and apply() refuses everything.
+function huntRemoteStats() {
+    const totals = HuntAnalyzerState.totals;
+    const hours = getFilteredTimeHours();
+    let gold = 0;
+    try { gold = getFilteredGoldBreakdown().total; } catch (_) { gold = Number(totals.gold) || 0; }
+    return { totals, hours, gold };
+}
+
+function huntRemoteSchema() {
+    const { totals, hours, gold } = huntRemoteStats();
+    const n = (value) => Math.round(Number(value) || 0).toLocaleString('en-US');
+    const perHour = (value) => (hours > 0 ? n(value / hours) + '/h' : '-');
+    const wins = Number(totals.wins) || 0;
+    const losses = Number(totals.losses) || 0;
+    const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
+    const line = (label, value) => ({ type: 'heading', label: label + ': ' + value });
+    return [
+        { type: 'heading', label: 'Read-only: Hunt Analyzer stats from the PC' },
+        line('Battles', n(HuntAnalyzerState.session.count)),
+        line('Wins / losses', n(wins) + ' / ' + n(losses) + ' (' + winRate + ')'),
+        line('Play time', hours > 0 ? Math.round(hours * 10) / 10 + ' h' : '-'),
+        line('Gold', n(gold) + ' (' + perHour(gold) + ')'),
+        line('Experience', n(totals.experience) + ' (' + perHour(totals.experience) + ')'),
+        line('Creatures', n(totals.creatures) + ' (' + perHour(totals.creatures) + ')'),
+        line('Equipment', n(totals.equipment) + ' (' + perHour(totals.equipment) + ')'),
+        line('Runes', n(totals.runes)),
+        line('Dust', n(totals.dust)),
+        line('Shiny / sealed', n(totals.shiny) + ' / ' + n(totals.sealed)),
+        line('Stamina spent / recovered', n(totals.staminaSpent) + ' / ' + n(totals.staminaRecovered)),
+        line('Dragon Plant collects', n(totals.dragonPlantCollects))
+    ];
+}
+
+(window.BARemoteMods = window.BARemoteMods || {}).huntAnalyzer = {
+    title: 'Hunt Analyzer',
+    signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, Math.floor(getFilteredTimeHours() * 12)]),
+    getConfig: () => ({}),
+    getSchema: huntRemoteSchema,
+    apply: () => ({ ok: false, msg: 'Hunt Analyzer is read-only' })
+};
 
 exports = {
     cleanup: cleanupHuntAnalyzer,

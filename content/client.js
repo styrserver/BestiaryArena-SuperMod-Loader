@@ -850,6 +850,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   const RC_STATE_CHECK_MS = 5 * 1000;
   const RC_TOKEN_MARGIN_MS = 5 * 60 * 1000;
   const RC_MAX_AUTH_FAILURES = 3;
+  const RC_PERMANENT_AUTH = new Set(['INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND', 'INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD', 'EMAIL_NOT_FOUND', 'INVALID_EMAIL']);
   const RC_STABLE_CONNECTION_MS = 30 * 1000;
   const RC_INSTANCE_KEY = 'raidHunterRemoteInstanceId'; // localStorage: one id per browser profile (PC)
   const RC_LOCK_NAME = 'ba-supermod-remote'; // Web Lock: only one tab per profile may hold the device name
@@ -876,7 +877,10 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   let rcConnected = false;
   let rcClaimed = false;
   let rcHeartbeatTimer = null;
+  let rcHeartbeatBusy = false; // a slow network must not stack heartbeats
   let rcStreamAliveAt = 0; // last time the command stream delivered any bytes
+  // Engine health for the heartbeat's remote/{device}/diag record: what the command path is doing, readable without the PC.
+  const rcDiag = { build: 'hb-poll-1', checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '' };
   let rcStatusText = 'Not connected';
   let rcCore = null;
   // Bumped by every start and stop: a loop from an earlier start sees a different number and ends, so a
@@ -948,8 +952,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
           const err = new Error(rcAuthMessage(data?.error?.message || ('HTTP ' + res.status)));
-          // 4xx (except rate limiting) means the credential is no good: stop, do not retry.
-          err.permanent = res.status >= 400 && res.status < 500 && res.status !== 429;
+          // Only codes that say the credential itself is dead sign the PC out; any other 4xx may be transient, so the loop retries.
+          err.permanent = RC_PERMANENT_AUTH.has(String(data?.error?.message || '').split(' ')[0].split(':')[0]);
           throw err;
       }
       return data;
@@ -1087,7 +1091,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   }
 
   async function rcHeartbeat() {
-      if (!rcRunning || !rcClaimed) return;
+      if (!rcRunning || !rcClaimed || rcHeartbeatBusy) return;
+      rcHeartbeatBusy = true;
       try {
           const owner = await rcDb('GET', 'presence/id');
           if (owner && owner !== rcInstanceId()) {
@@ -1096,7 +1101,13 @@ window.SuperModRemote = window.SuperModRemote || (() => {
               return;
           }
           if (owner) await rcDb('PUT', 'presence/at', { '.sv': 'timestamp' });
-          else await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
+          else {
+              // The node was wiped (an old PC closing after a take-over): publish state and presence again.
+              await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
+              rcLastStateJson = '';
+              rcLastQuickSig = '';
+              rcPublishState(true);
+          }
           // A half-open stream (network change, sleep, a throttled background tab) looks connected but delivers
           // nothing while the heartbeat still works. Drop it so the loop reconnects, and read the command
           // directly now: a command the stream missed must not wait for the 90 s idle timer.
@@ -1105,8 +1116,20 @@ window.SuperModRemote = window.SuperModRemote || (() => {
               rcStreamAbort.abort();
           }
           rcCheckCommand();
+          const now = Date.now();
+          rcDb('PUT', 'diag', {
+              ...rcDiag,
+              connected: rcConnected,
+              processing: rcProcessing,
+              recheck: rcRecheck,
+              streamQuietS: rcStreamAliveAt ? Math.round((now - rcStreamAliveAt) / 1000) : null,
+              hidden: document.hidden,
+              at: { '.sv': 'timestamp' }
+          }).catch(error => console.warn('[SuperMod Remote] diag write failed:', error.message));
       } catch (error) {
           console.warn('[SuperMod Remote] heartbeat failed:', error.message);
+      } finally {
+          rcHeartbeatBusy = false;
       }
   }
 
@@ -1247,13 +1270,17 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           return;
       }
       rcProcessing = true;
+      rcDiag.checkStartedAt = Date.now();
       try {
           // The ETag lets the DELETE below remove only this command: one the phone wrote meanwhile stays (412) and is read next.
           const res = await rcRequest('GET', 'command', undefined, { 'X-Firebase-ETag': 'true' });
           if (!res.ok) throw rcHttpError('GET', 'command', res);
           const etag = res.headers.get('ETag');
           const command = await res.json().catch(() => null);
+          rcDiag.lastCheckAt = Date.now();
+          rcDiag.lastCheckError = '';
           if (!command) return;
+          rcDiag.lastCommandAt = Date.now();
           let result;
           try {
               result = rcExecute(command);
@@ -1270,9 +1297,11 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           else if (!removed.ok) throw rcHttpError('DELETE', 'command', removed);
           await rcPublishState(true);
       } catch (error) {
+          rcDiag.lastCheckError = String(error && error.message || error).slice(0, 120);
           rcReport('command check failed', error);
       } finally {
           rcProcessing = false;
+          rcDiag.checkStartedAt = 0;
           if (rcRecheck) {
               rcRecheck = false;
               rcCheckCommand();
@@ -1313,6 +1342,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
 
       const connectedAt = Date.now();
       rcStreamAliveAt = connectedAt;
+      rcDiag.streamOpens += 1;
       rcAuthFailures = 0;
       rcConnected = true;
       rcSetStatus('Connected');
@@ -1407,6 +1437,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
               } else if (error.name !== 'AbortError') {
                   console.warn('[SuperMod Remote] connection lost:', error.message);
               }
+              rcDiag.streamErrors += 1;
+              rcDiag.lastStreamError = String(error && error.message || error).slice(0, 120);
           }
           if (!alive()) return;
           rcSetStatus('Reconnecting...');

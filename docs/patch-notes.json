@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.7.9",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Large numbers drop the decimal from 10k up (127k instead of 127,1k)."
+        }
+      ]
+    },
+    {
       "version": "5.7.8",
       "changes": [
         {

@@ -1251,6 +1251,95 @@
 
   init();
 
+  // =======================
+  // 7. Remote config (admin phone page, via window.BARemoteMods in client.js)
+  // =======================
+
+  const REMOTE_MAX_QUEUE = 200;
+  const REMOTE_MAX_ELIGIBLE = 400;
+
+  function remoteLabel(monster) {
+    const tier = getMonsterTier(monster);
+    const stars = tier === AWAKENED_TIER ? ' awakened' : tier > 0 && tier < SEALED_TIER ? ' ' + tier + '*' : '';
+    return getMonsterName(monster) + ' L' + getMonsterLevel(monster) + stars + ' #' + monster.id;
+  }
+
+  function remoteIsEligible(monster, inDaycare) {
+    return !isMonsterMaxed(monster) && !isGazer(monster) && !isSealed(monster) && !inDaycare.has(String(monster.id));
+  }
+
+  function remoteGetConfig() {
+    const inDaycare = getMonsterIdsCurrentlyInDaycare();
+    const byId = new Map(getOwnedMonsters().map((m) => [String(m.id), m]));
+    const queue = {};
+    config.queue.forEach((id) => { if (byId.has(String(id))) queue[String(id)] = true; });
+    getOwnedMonsters().forEach((m) => {
+      if (!(String(m.id) in queue) && remoteIsEligible(m, inDaycare) && Object.keys(queue).length < REMOTE_MAX_ELIGIBLE) queue[String(m.id)] = false;
+    });
+    return { autoHandleDaycare: !!config.autoHandleDaycare, queue };
+  }
+
+  function remoteSchema() {
+    const inDaycare = getMonsterIdsCurrentlyInDaycare();
+    const byId = new Map(getOwnedMonsters().map((m) => [String(m.id), m]));
+    const queued = config.queue.map((id) => byId.get(String(id))).filter(Boolean);
+    const queuedIds = new Set(queued.map((m) => String(m.id)));
+    const eligible = getOwnedMonsters()
+      .filter((m) => !queuedIds.has(String(m.id)) && remoteIsEligible(m, inDaycare))
+      .sort((a, b) => getMonsterLevel(b) - getMonsterLevel(a) || getMonsterTier(b) - getMonsterTier(a))
+      .slice(0, REMOTE_MAX_ELIGIBLE);
+    const items = [
+      ...queued.map((m) => ({ id: String(m.id), name: remoteLabel(m), group: 'In the queue (fill order; new ones go to the end)' })),
+      ...eligible.map((m) => ({ id: String(m.id), name: remoteLabel(m), group: 'Eligible creatures' }))
+    ];
+    return [
+      { key: 'autoHandleDaycare', type: 'bool', label: 'Autohandle Daycare' },
+      { type: 'heading', label: 'Queue (reordering is done on the PC)' },
+      { key: 'queue', type: 'boolmap', items }
+    ];
+  }
+
+  function remoteApply(next) {
+    try {
+      if (!next || typeof next !== 'object' || Array.isArray(next)) throw new Error('bad config');
+      if (next.autoHandleDaycare !== undefined && typeof next.autoHandleDaycare !== 'boolean') throw new Error('autoHandleDaycare must be true/false');
+      if (getDaycareDialogState() !== 'closed') throw new Error('close the Daycare window on the PC first');
+      let queue = config.queue.slice();
+      if (next.queue !== undefined) {
+        const wanted = next.queue;
+        if (!wanted || typeof wanted !== 'object' || Array.isArray(wanted)) throw new Error('queue must be an object');
+        const inDaycare = getMonsterIdsCurrentlyInDaycare();
+        const byId = new Map(getOwnedMonsters().map((m) => [String(m.id), m]));
+        Object.entries(wanted).forEach(([id, on]) => {
+          if (typeof on !== 'boolean') throw new Error('queue values must be true/false');
+          const monster = byId.get(id);
+          if (!monster) throw new Error('unknown creature: ' + id);
+          if (on && !queue.some((q) => String(q) === id) && !remoteIsEligible(monster, inDaycare)) throw new Error('not eligible for Daycare: ' + remoteLabel(monster));
+        });
+        queue = queue.filter((id) => wanted[String(id)] !== false);
+        Object.entries(wanted).forEach(([id, on]) => {
+          if (on && !queue.some((q) => String(q) === id)) queue.push(id);
+        });
+        if (queue.length > REMOTE_MAX_QUEUE) throw new Error('queue is limited to ' + REMOTE_MAX_QUEUE + ' creatures');
+      }
+      if (next.autoHandleDaycare !== undefined) config.autoHandleDaycare = next.autoHandleDaycare;
+      config.queue = queue;
+    } catch (error) {
+      return { ok: false, msg: error.message };
+    }
+    saveConfig();
+    refreshPanelContent();
+    return { ok: true, msg: 'Better Daycare settings applied' };
+  }
+
+  (window.BARemoteMods = window.BARemoteMods || {}).daycare = {
+    title: 'Daycare',
+    signature: () => JSON.stringify([config.autoHandleDaycare, config.queue, getMonsterIdsCurrentlyInDaycare().size, getOwnedMonsters().length]),
+    getConfig: remoteGetConfig,
+    getSchema: remoteSchema,
+    apply: remoteApply
+  };
+
   exports = {
     getQueue: () => config.queue.slice(),
     updateConfig: (newConfig) => {
@@ -1265,6 +1354,7 @@
       stopAutomationLoop();
       stopDialogWatcher();
       stopDaycareSlotWatcher();
+      if (window.SuperModRemote) window.SuperModRemote.unregisterMod('daycare');
       try {
         window.ModCoordination?.unregisterMod(MOD_NAME);
       } catch (_) {}
