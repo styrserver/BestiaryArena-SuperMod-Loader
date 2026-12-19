@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.7.8",
+      "changes": [
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Arrow keys set as hotkeys no longer change floors when the floor selector still has focus after a mouse click."
+        }
+      ]
+    },
+    {
       "version": "5.7.7",
       "changes": [
         {

@@ -2892,6 +2892,24 @@ function isMapEditorOpenForHotkeyBlocking() {
   }
 }
 
+/**
+ * An arrow key bound to a hotkey must never also drive the control that still has focus
+ * (e.g. the floor changer after a mouse click, which would change floor and reset the board).
+ * Blur that control and swallow the native arrow behaviour; the hotkey handlers run as usual.
+ */
+function lockArrowHotkeyFromFocusedControl(event, pressedId) {
+  if (!pressedId.startsWith('arrow')) return;
+  const bound = Object.keys(config).some(
+    (key) => key.startsWith('hotkey') && sanitizeStoredHotkey(config[key], '') === pressedId
+  );
+  if (!bound) return;
+  const target = event.target;
+  if (!(target instanceof Element) || target === document.body || target === document.documentElement) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (typeof target.blur === 'function') target.blur();
+}
+
 function handleGlobalHotkeys(event) {
   if (!event || event.repeat) return;
   // Ignore synthetic keyboard events dispatched by mods/scripts.
@@ -2910,6 +2928,7 @@ function handleGlobalHotkeys(event) {
 
   const pressedId = normalizeHotkeyIdentifierFromKey(event.key);
   if (!pressedId) return;
+  lockArrowHotkeyFromFocusedControl(event, pressedId);
   if (isBattleActiveForHotkeys() && !isHotkeyAllowlistedDuringBattle(pressedId)) return;
 
   for (const { configKey, open } of NAV_HOTKEY_ENTRIES) {

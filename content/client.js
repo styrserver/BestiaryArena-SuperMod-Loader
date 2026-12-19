@@ -855,6 +855,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   const RC_LOCK_NAME = 'ba-supermod-remote'; // Web Lock: only one tab per profile may hold the device name
   const RC_HEARTBEAT_MS = 20 * 1000;
   const RC_PRESENCE_STALE_MS = 60 * 1000;
+  const RC_STREAM_QUIET_MS = 45 * 1000; // the database sends a keep-alive about every 30 s; silence longer than this means a dead stream
   const RC_REQUEST_TIMEOUT_MS = 15 * 1000; // one database call; a hung request must not block command handling
 
   let rcIdToken = null;
@@ -875,6 +876,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   let rcConnected = false;
   let rcClaimed = false;
   let rcHeartbeatTimer = null;
+  let rcStreamAliveAt = 0; // last time the command stream delivered any bytes
   let rcStatusText = 'Not connected';
   let rcCore = null;
   // Bumped by every start and stop: a loop from an earlier start sees a different number and ends, so a
@@ -1095,6 +1097,14 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           }
           if (owner) await rcDb('PUT', 'presence/at', { '.sv': 'timestamp' });
           else await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
+          // A half-open stream (network change, sleep, a throttled background tab) looks connected but delivers
+          // nothing while the heartbeat still works. Drop it so the loop reconnects, and read the command
+          // directly now: a command the stream missed must not wait for the 90 s idle timer.
+          if (rcConnected && rcStreamAbort && Date.now() - rcStreamAliveAt > RC_STREAM_QUIET_MS) {
+              console.warn('[SuperMod Remote] command stream silent for ' + Math.round((Date.now() - rcStreamAliveAt) / 1000) + ' s: reconnecting');
+              rcStreamAbort.abort();
+          }
+          rcCheckCommand();
       } catch (error) {
           console.warn('[SuperMod Remote] heartbeat failed:', error.message);
       }
@@ -1302,6 +1312,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       if (!res.ok || !res.body) throw new Error('stream failed: ' + res.status);
 
       const connectedAt = Date.now();
+      rcStreamAliveAt = connectedAt;
       rcAuthFailures = 0;
       rcConnected = true;
       rcSetStatus('Connected');
@@ -1316,6 +1327,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           while (rcRunning && gen === rcLoopGen) {
               const { value, done } = await reader.read();
               if (done) break;
+              rcStreamAliveAt = Date.now();
               rcArmIdleTimer(controller);
               buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
               let end;

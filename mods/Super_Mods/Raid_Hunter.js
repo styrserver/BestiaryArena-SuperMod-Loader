@@ -6593,15 +6593,29 @@ function rcBuildLiveRaids() {
     return live;
 }
 
+// Floor and setup of the raid being run now, for the remote Summary. Floor is the live board floor (auto-floor
+// mode moves it), setup is the label Raid Hunter uses for that raid. Both null when not raiding.
+function rcBuildRaidDetail() {
+    const name = isCurrentlyRaiding ? currentRaidInfo?.name : null;
+    if (!name) return { floor: null, setup: null };
+    let floor = null;
+    let setup = null;
+    try { floor = getCurrentFloor(); } catch (error) { console.warn('[Raid Hunter] Remote control: floor unavailable:', error.message); }
+    try { setup = getRaidSetupMethod(name); } catch (error) { console.warn('[Raid Hunter] Remote control: setup unavailable:', error.message); }
+    return { floor, setup };
+}
+
 const RC_CORE = {
     // Cheap fingerprint of everything getState() is built from: the engine rebuilds only when it changes.
     signature() {
+        const detail = rcBuildRaidDetail();
         const raids = globalThis.state?.raids?.getSnapshot?.()?.context?.list || [];
         const now = Date.now();
         return [
             isAutomationActive(),
             isCurrentlyRaiding,
             currentRaidInfo?.name || '',
+            detail.floor, detail.setup,
             localStorage.getItem('raidHunterSettings') || '',
             localStorage.getItem('stored-setups') || '',
             localStorage.getItem('stored-setup-labels') || '',
@@ -6610,10 +6624,13 @@ const RC_CORE = {
         ].join('|');
     },
     getState() {
+        const detail = rcBuildRaidDetail();
         return {
             automation: isAutomationActive(),
             raiding: !!isCurrentlyRaiding,
             raid: currentRaidInfo?.name || null,
+            raidFloor: detail.floor,
+            raidSetup: detail.setup,
             // JSON strings: raid names used as keys can contain characters Firebase rejects in keys.
             settingsJson: JSON.stringify(loadSettings()),
             catalogJson: JSON.stringify(rcBuildCatalog()),
