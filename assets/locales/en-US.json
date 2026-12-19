@@ -528,7 +528,7 @@
       "huntVisSealedTotal": "Sealed Total",
       "huntVisRunesTotal": "Runes Total",
       "muteAllGameSoundsLabel": "Mute all game sounds",
-      "muteAllGameSoundsTooltip": "Mutes this browser tab so all in-game sounds are silenced. Unchecking restores sound unless you muted the tab yourself.",
+      "muteAllGameSoundsTooltip": "Silences all in-game sounds (also mutes the browser tab where supported). Unchecking restores sound unless you muted the tab yourself.",
       "temporarySandboxFloorSlider": "Temporary Sandbox Floor Slider",
       "temporarySandboxFloorSliderWarning": "Enable temporary sandbox floor slider",
       "temporarySandboxFloorSliderLink": "Post your records here",

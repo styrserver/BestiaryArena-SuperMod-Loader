@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.7.7",
+      "changes": [
+        {
+          "mod": "Better Tasker",
+          "type": "changed",
+          "text": "New Task+ now also claims the finished task's reward before taking the next task."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Mute all game sounds now also works on iPhone."
+        }
+      ]
+    },
+    {
       "version": "5.7.6",
       "changes": [
         {

@@ -8329,8 +8329,16 @@ function scheduleTaskCheck() {
         
         // Only check if there's no active task
         if (hasActiveTask) {
-            // New Task+ has no game-state subscription to notice the task being finished
+            // New Task+ has no game-state subscription to notice the task being finished:
+            // poll, and claim the reward (no hunting) once the task is ready
             if (taskerState === TASKER_STATES.NEW_TASK_ONLY) {
+                if (task.ready && !isManualPlayPaused() && !taskCompletionInProgress && !pendingTaskCompletion) {
+                    console.log('[Better Tasker] Scheduler: New Task+ - task ready, claiming reward');
+                    void handlePostGameTaskCompletion(false).finally(() => {
+                        if (taskerState === TASKER_STATES.NEW_TASK_ONLY) retryTaskCheckLater();
+                    });
+                    return;
+                }
                 retryTaskCheckLater();
             }
             return;

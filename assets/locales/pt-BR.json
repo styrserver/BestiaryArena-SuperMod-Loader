@@ -528,7 +528,7 @@
       "huntVisSealedTotal": "Selado Total",
       "huntVisRunesTotal": "Runas Total",
       "muteAllGameSoundsLabel": "Silenciar todos os sons do jogo",
-      "muteAllGameSoundsTooltip": "Silencia esta aba do navegador para que todos os sons do jogo fiquem mudos. Desmarcar restaura o som, a menos que você tenha silenciado a aba manualmente.",
+      "muteAllGameSoundsTooltip": "Silencia todos os sons do jogo (também silencia a aba do navegador onde houver suporte). Desmarcar restaura o som, a menos que você tenha silenciado a aba manualmente.",
       "temporarySandboxFloorSlider": "Controle Deslizante de Andar Sandbox Temporário",
       "temporarySandboxFloorSliderWarning": "Ativar controle deslizante de andar sandbox temporário",
       "temporarySandboxFloorSliderLink": "Poste seus recordes aqui",

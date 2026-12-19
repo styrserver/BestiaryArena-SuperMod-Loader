@@ -20397,7 +20397,33 @@ function requestTabMuted(muted) {
   });
 }
 
+// In-page mute for browsers without tab muting (iOS/Orion). The game's sounds are synthesized WebAudio
+// nodes wired to ctx.destination, so while muted we simply refuse that one connection.
+let pageMuteOriginalConnect = null;
+let pageMuteWrapper = null;
+
+function setPageSoundMute(muted) {
+  if (typeof AudioNode === 'undefined') return;
+  if (!muted) {
+    if (pageMuteWrapper && AudioNode.prototype.connect === pageMuteWrapper) {
+      AudioNode.prototype.connect = pageMuteOriginalConnect;
+    }
+    pageMuteWrapper = null;
+    pageMuteOriginalConnect = null;
+    return;
+  }
+  if (pageMuteWrapper) return;
+  const original = AudioNode.prototype.connect;
+  pageMuteOriginalConnect = original;
+  pageMuteWrapper = function (destination, ...rest) {
+    if (typeof AudioDestinationNode !== 'undefined' && destination instanceof AudioDestinationNode) return destination;
+    return original.call(this, destination, ...rest);
+  };
+  AudioNode.prototype.connect = pageMuteWrapper;
+}
+
 function enableMuteAllGameSounds() {
+  setPageSoundMute(true);
   requestTabMuted(true)
     .then((response) => {
       if (response && response.success) {
@@ -20411,6 +20437,7 @@ function enableMuteAllGameSounds() {
 }
 
 function disableMuteAllGameSounds() {
+  setPageSoundMute(false);
   requestTabMuted(false)
     .then((response) => {
       if (response && response.success) {

@@ -3593,7 +3593,9 @@ function notifyGameOfStorageKey(key) {
 // Localised: mods.betterSetups.privateRuns.{ticks,rank,floor} and .none{Ticks,Rank,Floor}.
 function getPrivateRunsTitle(category, best) {
   if (!best) return t(`mods.betterSetups.privateRuns.none${category[0].toUpperCase()}${category.slice(1)}`);
-  return tReplace(`mods.betterSetups.privateRuns.${category}`, { ticks: best.run.ticks, points: best.run.rankPoints, floor: best.floor });
+  // Mod_Settings RUNS_SITE_NO_TICKS (999999) marks a stored run with no tick count: show "?", not the placeholder.
+  const ticks = best.run.ticks >= 999999 ? '?' : best.run.ticks;
+  return tReplace(`mods.betterSetups.privateRuns.${category}`, { ticks, points: best.run.rankPoints, floor: best.floor });
 }
 
 function applyPrivateRunsTitle(button, title) {
