@@ -4385,20 +4385,32 @@ async function deleteFirebaseJsonPath(url) {
   }
 }
 
-/** Wipe player-skills and player-equipment for all players (full trees). */
+/**
+ * Wipe player-skills and player-equipment for all players. Deletes one player entry at a time:
+ * the database rules refuse a delete of a whole collection.
+ */
 async function resetAllPlayersGuildProgressData() {
   const base = GUILD_CONFIG.firebaseUrl;
-  const paths = [
-    `${base}/player-skills.json`,
-    `${base}/player-equipment.json`
-  ];
   const failures = [];
   let deleted = 0;
-  for (const path of paths) {
-    if (await deleteFirebaseJsonPath(path)) {
-      deleted += 1;
-    } else {
-      failures.push(path);
+  for (const collection of ['player-skills', 'player-equipment']) {
+    let keys;
+    try {
+      const response = await fetch(`${base}/${collection}.json?shallow=true`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      keys = Object.keys((await response.json()) || {});
+    } catch (error) {
+      console.error('[Guilds] Could not list', collection, error);
+      failures.push(`${base}/${collection}.json`);
+      continue;
+    }
+    for (const key of keys) {
+      const path = `${base}/${collection}/${encodeURIComponent(key)}.json`;
+      if (await deleteFirebaseJsonPath(path)) {
+        deleted += 1;
+      } else {
+        failures.push(path);
+      }
     }
   }
   return { deleted, failures, success: failures.length === 0 };

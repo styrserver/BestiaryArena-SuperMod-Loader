@@ -190,6 +190,19 @@ function isEventEquipmentName(equipmentName) {
   return EVENT_EQUIPMENT.some((name) => name.toLowerCase() === norm);
 }
 
+/**
+ * Equipment names to show in a list: everything except event items that are out of season and not owned.
+ * For display only (saved lists keep every name). Hides nothing while the event or player data is unreadable.
+ */
+function getListedEquipmentNames(equipmentNames = equipmentDatabase?.ALL_EQUIPMENT || []) {
+  const inSeason = globalThis.mapsDatabase?.getRunningEventEquipmentNames?.();
+  const equips = globalThis.state?.player?.getSnapshot?.()?.context?.equips;
+  if (!inSeason || !Array.isArray(equips)) return [...equipmentNames];
+  const ownedIds = new Set(equips.map((equip) => Number(equip?.gameId)));
+  return equipmentNames.filter((name) => !isEventEquipmentName(name) || inSeason.has(name)
+    || ownedIds.has(getEquipmentNameMap().get(name.toLowerCase())?.gameId));
+}
+
 /** Equipment that counts toward BIS collection progress (catalog minus event items). */
 function getBisProgressEquipmentNames(allEquipmentNames) {
   const base = Array.isArray(allEquipmentNames)
@@ -326,6 +339,7 @@ function buildEquipmentDatabase() {
       getEquipmentCooldownReductionPercent,
       isEventEquipmentName,
       getBisProgressEquipmentNames,
+      getListedEquipmentNames,
       getEquipmentNameMap,
       getAllEquipment,
       clampEquipmentTier,
@@ -366,6 +380,7 @@ function buildEquipmentDatabase() {
     getEquipmentCooldownReductionPercent,
     isEventEquipmentName,
     getBisProgressEquipmentNames,
+    getListedEquipmentNames,
     getEquipmentNameMap,
     getAllEquipment,
     clampEquipmentTier,
@@ -412,6 +427,7 @@ const placeholderDatabase = {
   getEquipmentCooldownReductionPercent,
   isEventEquipmentName,
   getBisProgressEquipmentNames,
+  getListedEquipmentNames,
   getEquipmentNameMap,
   getAllEquipment,
   clampEquipmentTier,
@@ -439,6 +455,7 @@ waitForGameState(() => {
     globalWindow.equipmentDatabase.getEquipmentCooldownReductionPercent = getEquipmentCooldownReductionPercent;
     globalWindow.equipmentDatabase.isEventEquipmentName = isEventEquipmentName;
     globalWindow.equipmentDatabase.getBisProgressEquipmentNames = getBisProgressEquipmentNames;
+    globalWindow.equipmentDatabase.getListedEquipmentNames = getListedEquipmentNames;
     globalWindow.equipmentDatabase.getEquipmentNameMap = getEquipmentNameMap;
     globalWindow.equipmentDatabase.getAllEquipment = getAllEquipment;
     globalWindow.equipmentDatabase.clampEquipmentTier = clampEquipmentTier;

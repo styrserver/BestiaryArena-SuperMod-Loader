@@ -390,6 +390,12 @@ function getRoomInfoForMapName(mapName) {
   }
 }
 
+// King of the Hill: the enemy team is the current king's, so a saved best run would mean nothing next reign.
+// Takes a room id or a map name.
+function isKingOfTheHillMap(map) {
+  return (globalThis.mapsDatabase?.getMapById?.(map) || getRoomInfoForMapName(map))?.type === 'king';
+}
+
 function isMultiFloorRoom(room) {
   return !!room && room.type === 'multi' && Array.isArray(room.floorFiles);
 }
@@ -1404,6 +1410,10 @@ async function addRun(runData) {
       return false;
     }
 
+    if (isKingOfTheHillMap(runData.mapId || runData.mapName)) {
+      return false;
+    }
+
     if (runData.seed === undefined || runData.seed === null) {
       console.warn('[RunTracker] Invalid run data: missing seed', runData);
       return false;
@@ -1877,6 +1887,10 @@ async function addReplayData(replayData) {
     
     if (!replayData || !replayData.seed || !replayData.mapKey) {
       console.warn('[RunTracker] Invalid replay data:', replayData);
+      return false;
+    }
+
+    if (isKingOfTheHillMap(replayData.map)) {
       return false;
     }
     

@@ -224,8 +224,6 @@ Add these under your Realtime Database rules (Firebase Console → Realtime Data
 ```json
 {
   "rules": {
-    ".read": true,
-    ".write": true,
     "messages": {
       "$player": {
         ".indexOn": ["timestamp"]
@@ -238,7 +236,7 @@ Add these under your Realtime Database rules (Firebase Console → Realtime Data
 }
 ```
 
-Adjust read/write rules to match your security model. The `.indexOn` entries are required for:
+Give `.write` to single entries (for example `all-chat/$messageId`), never to a whole collection: with a collection-level `.write`, one request can delete everything below it. The `.indexOn` entries are required for:
 
 - **Private inbox polling**: `orderBy="timestamp"` with `startAt` / `limitToLast` on `/messages/{hashedPlayer}` — index must be on **`messages/$player`**, not on `messages` itself (inbox messages are grandchildren of `messages`)
 - **All Chat polling**: `orderBy="timestamp"` with `startAt` / `limitToLast` on `/all-chat` — index on `all-chat` is correct (messages are direct children)
@@ -312,8 +310,9 @@ Mute/ban checks are enforced client-side when sending (same trust model as other
 ```json
 "chat-moderation": {
   ".read": true,
-  ".write": true
+  "muted": { "$player": { ".write": "auth != null && root.child('admin-uids').child(auth.uid).val() === true" } },
+  "banned": { "$player": { ".write": "auth != null && root.child('admin-uids').child(auth.uid).val() === true" } }
 }
 ```
 
-Without these rules, mute/ban return **401** and the admin menu only offers delete actions. Harden writes later if you add authenticated admin claims.
+Everyone can read the records (clients check them before sending). Mute, unmute, ban and unban need a signed-in Firebase admin account; without it the menu action shows a sign-in message.

@@ -10911,17 +10911,28 @@ function showSettingsModal() {
           </div>
           <div id="remote-control-admin-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); display: none;">
             <h4 style="margin: 0 0 10px 0; color: #ff6b6b; font-size: 14px;">SuperMod Remote</h4>
-            <p style="margin: 0 0 12px 0; font-size: 11px; color: #888;">Control Raid Hunter on this PC from another device. Sign in once; only a refresh token is kept, never the password.</p>
-            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
-              <input type="text" id="remote-control-device" autocomplete="off" placeholder="Device name" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
-              <input type="email" id="remote-control-email" autocomplete="off" placeholder="Admin email" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
-              <input type="password" id="remote-control-password" autocomplete="off" placeholder="Password (not stored)" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
-              <div style="display: flex; gap: 8px;">
+            <p style="margin: 0 0 8px 0; font-size: 11px; color: #888;">Control Raid Hunter, Tasker, Boosted Maps and Autoseller on this PC from your phone. Sign in once; only a refresh token is kept, never the password.</p>
+            <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 12px; color: #9aa5b5;">
+              <span style="flex: 1; min-width: 0;">Phone page: <a id="remote-control-page-link" href="https://styrserver.github.io/rc-page/" target="_blank" rel="noopener" style="color: #ffe066; pointer-events: auto;">styrserver.github.io/rc-page</a></span>
+              <button type="button" id="remote-control-copy-btn" class="btn btn-secondary" style="flex: none; pointer-events: auto;">Copy link</button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px;">
+              <label for="remote-control-device" style="font-size: 12px; color: #bbb;">Device name</label>
+              <input type="text" id="remote-control-device" autocomplete="off" spellcheck="false" placeholder="e.g. main" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <div style="font-size: 11px; color: #888; margin-bottom: 4px;">Type this name on the phone. Letters, digits, - and _.</div>
+              <label for="remote-control-email" class="remote-control-signin" style="font-size: 12px; color: #bbb;">Admin email</label>
+              <input type="email" id="remote-control-email" class="remote-control-signin" autocomplete="username" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <label for="remote-control-password" class="remote-control-signin" style="font-size: 12px; color: #bbb;">Password (not stored)</label>
+              <input type="password" id="remote-control-password" class="remote-control-signin" autocomplete="current-password" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <div id="remote-control-takeover-note" style="display: none; font-size: 11px; color: #ffd93d;">This name is used by another PC. Take over disconnects that PC and connects this one.</div>
+              <div style="display: flex; gap: 8px; margin-top: 4px;">
                 <button type="button" id="remote-control-connect-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;">Connect</button>
-                <button type="button" id="remote-control-disconnect-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;">Disconnect</button>
+                <button type="button" id="remote-control-disconnect-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;" title="Stop the remote on this PC; stays signed in">Disconnect</button>
+                <button type="button" id="remote-control-signout-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;" title="Stop the remote and forget the sign-in">Sign out</button>
               </div>
             </div>
             <div id="remote-control-status" style="font-size: 12px; color: #9aa5b5; min-height: 18px;"></div>
+            <div id="remote-control-info" style="font-size: 11px; color: #888; margin-top: 4px; white-space: pre-line;"></div>
           </div>
         `;
         rightColumn.appendChild(advancedContent);
@@ -12554,29 +12565,61 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         const remotePassword = content.querySelector('#remote-control-password');
         const remoteConnectBtn = content.querySelector('#remote-control-connect-btn');
         const remoteDisconnectBtn = content.querySelector('#remote-control-disconnect-btn');
+        const remoteSignOutBtn = content.querySelector('#remote-control-signout-btn');
+        const remoteCopyBtn = content.querySelector('#remote-control-copy-btn');
+        const remoteTakeoverNote = content.querySelector('#remote-control-takeover-note');
+        const remoteInfo = content.querySelector('#remote-control-info');
         const remoteStatus = content.querySelector('#remote-control-status');
         let remoteUnsubscribe = null;
+        // Leaving the tab or closing the modal drops the status listener.
+        modSettingsModalWatchCleanups.push(() => {
+          if (remoteUnsubscribe) { remoteUnsubscribe(); remoteUnsubscribe = null; }
+        });
         const remoteApi = () => window.SuperModRemote;
-        // Signed out: full sign-in form. Signed in but not connected (e.g. the device name is taken): device
-        // name + Connect, no password. Connected: device name (locked) + Disconnect.
+        // Signed out: sign-in form + Connect. Signed in, not running: device name + Connect + Sign out (no password).
+        // Running: device name (locked) + Disconnect (keeps the sign-in) + Sign out.
         const refreshRemoteView = () => {
           const api = remoteApi();
           const signedIn = !!api?.isSignedIn();
           const running = !!api?.isRunning();
-          remoteEmail.style.display = signedIn ? 'none' : '';
-          remotePassword.style.display = signedIn ? 'none' : '';
+          const takeOver = !!api?.canTakeOver?.();
+          content.querySelectorAll('.remote-control-signin').forEach((el) => { el.style.display = signedIn ? 'none' : ''; });
           remoteConnectBtn.style.display = running ? 'none' : '';
-          remoteDisconnectBtn.style.display = signedIn ? '' : 'none';
-          remoteDisconnectBtn.textContent = running ? 'Disconnect' : 'Sign out';
+          remoteConnectBtn.textContent = takeOver ? 'Take over' : 'Connect';
+          remoteTakeoverNote.style.display = takeOver ? '' : 'none';
+          remoteDisconnectBtn.style.display = running ? '' : 'none';
+          remoteSignOutBtn.style.display = signedIn ? '' : 'none';
           remoteDevice.readOnly = running;
           remoteDevice.style.opacity = running ? '0.6' : '1';
+          // While connected: who can be controlled and what the phone did last.
+          const info = running && api?.getInfo ? api.getInfo() : null;
+          const lines = [];
+          if (info?.connected) {
+            if (info.mods.length) lines.push('The phone can change: ' + info.mods.join(', '));
+            const last = info.lastResult;
+            if (last && last.at) {
+              const mins = Math.max(0, Math.round((Date.now() - last.at) / 60000));
+              lines.push('Last phone command: ' + (last.ok ? '' : 'refused, ') + last.msg + ' (' + (mins < 1 ? 'just now' : mins + ' min ago') + ')');
+            }
+          }
+          remoteInfo.textContent = lines.join('\n');
+        };
+        // Green = connected, yellow = on the way, red = needs you; anything else stays grey.
+        const remoteStatusColor = (text) => {
+          if (/^connected/i.test(text)) return '#4ade80';
+          if (/fail|denied|taken|in use|signed out:|not available|letters, digits|another tab/i.test(text)) return '#ff6b6b';
+          if (/connecting|reconnecting|signing in/i.test(text)) return '#ffd93d';
+          return '#9aa5b5';
         };
         const showRemoteStatus = (text) => {
           if (!remoteStatus.isConnected) {
             if (remoteUnsubscribe) { remoteUnsubscribe(); remoteUnsubscribe = null; }
             return;
           }
-          remoteStatus.textContent = text;
+          const api = remoteApi();
+          const shown = /^connected$/i.test(text) && api ? 'Connected as "' + api.getDevice() + '"' : text;
+          remoteStatus.textContent = shown;
+          remoteStatus.style.color = remoteStatusColor(text);
           refreshRemoteView();
         };
         const adminName = getCurrentPlayerName();
@@ -12597,7 +12640,40 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           }).catch(() => {});
         }
         applyAdvancedActionButtonStyle(remoteConnectBtn, { variant: 'green' });
-        applyAdvancedActionButtonStyle(remoteDisconnectBtn, { variant: 'red' });
+        applyAdvancedActionButtonStyle(remoteDisconnectBtn);
+        applyAdvancedActionButtonStyle(remoteSignOutBtn, { variant: 'red' });
+        applyAdvancedActionButtonStyle(remoteCopyBtn);
+        const onRemoteCopy = async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const url = content.querySelector('#remote-control-page-link').href;
+          try {
+            await navigator.clipboard.writeText(url);
+            remoteCopyBtn.textContent = 'Copied';
+          } catch (_) {
+            remoteCopyBtn.textContent = 'Copy failed';
+          }
+          setTimeout(() => { if (remoteCopyBtn.isConnected) remoteCopyBtn.textContent = 'Copy link'; }, 2000);
+        };
+        remoteCopyBtn.addEventListener('click', onRemoteCopy);
+        // Enter in the sign-in fields or the device name presses Connect (when it is shown).
+        const onRemoteEnter = (e) => {
+          if (e.key !== 'Enter' || remoteConnectBtn.style.display === 'none') return;
+          e.preventDefault();
+          remoteConnectBtn.click();
+        };
+        [remoteDevice, remoteEmail, remotePassword].forEach((el) => el.addEventListener('keydown', onRemoteEnter));
+        remoteSignOutBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          remoteSignOutBtn.disabled = true;
+          try {
+            await remoteApi()?.signOut?.();
+          } finally {
+            remoteSignOutBtn.disabled = false;
+            refreshRemoteView();
+          }
+        });
         remoteConnectBtn.addEventListener('click', async (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -12609,7 +12685,9 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           if (!remoteUnsubscribe) remoteUnsubscribe = api.onStatus(showRemoteStatus);
           remoteConnectBtn.disabled = true;
           try {
-            await api.connect(remoteDevice.value.trim(), remoteEmail.value.trim(), remotePassword.value);
+            // Signed in: the sign-in fields are hidden, so ignore anything a browser autofilled into them.
+            const signedIn = !!api.isSignedIn();
+            await api.connect(remoteDevice.value.trim(), signedIn ? '' : remoteEmail.value.trim(), signedIn ? '' : remotePassword.value, !!api.canTakeOver?.());
           } finally {
             remotePassword.value = '';
             remoteConnectBtn.disabled = false;

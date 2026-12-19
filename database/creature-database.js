@@ -3812,8 +3812,8 @@ const LIVE_EVENT_CACHE_MS = 5000;
 let liveEventCache = { at: 0, names: [] };
 
 /**
- * EVENT_CREATURES that stand on a currently live event raid (any floor). Live = the game's
- * raid list holds a room that mapsDatabase.isDynamicEventMap classes as a seasonal event.
+ * EVENT_CREATURES that belong to a seasonal event running now (mapsDatabase.getRunningEventGameIds),
+ * whether or not the raid they stand on is open at the moment.
  * Cached for a few seconds: callers loop over many creatures.
  */
 function getLiveEventCreatureNames() {
@@ -3822,22 +3822,16 @@ function getLiveEventCreatureNames() {
   const names = new Set();
   try {
     const state = globalThis.state;
-    const mapsDb = globalThis.mapsDatabase;
-    const roomIds = (state?.raids?.getSnapshot?.()?.context?.list || [])
-      .map((raid) => String(raid?.roomId || '').trim())
-      .filter(Boolean);
+    const runningIds = globalThis.mapsDatabase?.getRunningEventGameIds?.() || [];
     const eventIds = new Set();
     for (const name of EVENT_CREATURES) {
       const gameId = findMonsterByName(name)?.gameId;
       if (gameId != null) eventIds.add(Number(gameId));
     }
-    for (const roomId of roomIds) {
-      if (typeof mapsDb?.isDynamicEventMap !== 'function' || !mapsDb.isDynamicEventMap(roomId)) continue;
-      for (const gameId of mapsDb.getRoomBoardGameIds?.(roomId) || []) {
-        if (!eventIds.has(gameId)) continue;
-        const name = state.utils?.getMonster?.(gameId)?.metadata?.name;
-        if (name) names.add(name);
-      }
+    for (const gameId of runningIds) {
+      if (!eventIds.has(gameId)) continue;
+      const name = state.utils?.getMonster?.(gameId)?.metadata?.name;
+      if (name) names.add(name);
     }
   } catch (_) { /* state not ready: treat as no live event */ }
   liveEventCache = { at: now, names: [...names] };

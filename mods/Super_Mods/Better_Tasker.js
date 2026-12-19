@@ -9377,6 +9377,9 @@ function btRemoteSanitizeOverrides(raw, knownKeys) {
     if (!btIsPlainObject(parsed)) throw new Error('overrides must be an object');
     const rooms = globalThis.state?.utils?.ROOM_NAME || {};
     const setupOptions = new Set(getAvailableSetupOptions());
+    // The page always sends every override: a stored one whose setup was deleted since must still pass unchanged,
+    // or it would block every other Tasker change from the phone.
+    const stored = loadSettings().creatureOverrides || {};
     const out = {};
     Object.entries(parsed).forEach(([key, ov]) => {
         if (!knownKeys.has(key)) throw new Error('unknown creature: ' + key);
@@ -9385,7 +9388,9 @@ function btRemoteSanitizeOverrides(raw, knownKeys) {
         if (mapId !== null && (typeof mapId !== 'string' || !Object.prototype.hasOwnProperty.call(rooms, mapId))) throw new Error('unknown map: ' + key);
         const floor = Number(ov.floor);
         if (!Number.isInteger(floor) || floor < 0 || floor > 15) throw new Error('floor must be 0-15: ' + key);
-        if (typeof ov.setupMethod !== 'string' || !setupOptions.has(ov.setupMethod)) throw new Error('unknown setup method: ' + key);
+        if (typeof ov.setupMethod !== 'string' || (!setupOptions.has(ov.setupMethod) && ov.setupMethod !== stored[key]?.setupMethod)) {
+            throw new Error('unknown setup method: ' + key);
+        }
         out[key] = { mapId, floor, setupMethod: ov.setupMethod, autoRefillStamina: !!ov.autoRefillStamina };
     });
     return out;

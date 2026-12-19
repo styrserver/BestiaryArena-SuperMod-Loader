@@ -80,7 +80,7 @@ const BUTTON_STYLES = {
     REGULAR: 'frame-1-regular active:frame-pressed-1-regular surface-regular'
 };
 
-// Equipment that cannot be on boosted maps
+// Equipment that cannot be on boosted maps (event items: see isExcludedEquipment)
 const EXCLUDED_EQUIPMENT = [
     'Amazon Armor',
     'Amazon Helmet',
@@ -89,14 +89,16 @@ const EXCLUDED_EQUIPMENT = [
     'Fireborn Giant Armor',
     'Hailstorm Rod',
     'Jester Hat',
-    'Orclops Santa',
     'Paladin Armor',
     'Rubber Cap',
     'Steel Boots',
-    'Windborn Colossus Armor',
-    'Witch Hat'
+    'Windborn Colossus Armor'
 ];
 window.betterBoostedMapsExcludedEquipment = [...EXCLUDED_EQUIPMENT];
+
+function isExcludedEquipment(name) {
+    return EXCLUDED_EQUIPMENT.includes(name) || window.equipmentDatabase?.isEventEquipmentName?.(name) === true;
+}
 
 // Boosted map / equipment index from equipment-database.js (HARDCODED_BOOSTED_MAP)
 let _bbmBoostedMapIndex = null;
@@ -1253,7 +1255,7 @@ function bbmEquipmentSettingsSlug(name) {
 }
 
 function bbmEquipmentRuleWarningInfo(equipmentName, settings) {
-    if (EXCLUDED_EQUIPMENT.includes(equipmentName)) {
+    if (isExcludedEquipment(equipmentName)) {
         return {
             warn: true,
             title: t('mods.betterBoostedMaps.ruleEquipmentExcludedTooltip')
@@ -1427,7 +1429,7 @@ function shouldFarmBoostedMap() {
 
         // Check if equipment is excluded
         const equipmentName = getEquipmentName(boostedData.equipId);
-        if (EXCLUDED_EQUIPMENT.includes(equipmentName)) {
+        if (isExcludedEquipment(equipmentName)) {
             console.log(`[Better Boosted Maps] Equipment "${equipmentName}" is excluded from boosted maps`);
             return bbmResolveFallbackFarmCheck(`Equipment "${equipmentName}" is excluded`, settings);
         }
@@ -2679,7 +2681,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             let purgedInvalid = false;
             const allowedNames = new Set(equipmentNamesList);
             [...draft.names].forEach(n => {
-                if (EXCLUDED_EQUIPMENT.includes(n) || !allowedNames.has(n)) {
+                if (isExcludedEquipment(n) || !allowedNames.has(n)) {
                     draft.names.delete(n);
                     purgedInvalid = true;
                 }
@@ -2705,7 +2707,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                 return;
             }
             filtered.forEach(eqName => {
-                const excluded = EXCLUDED_EQUIPMENT.includes(eqName);
+                const excluded = isExcludedEquipment(eqName);
                 const claimedHere = draft.names.has(eqName);
                 const blockedClaim =
                     typeof opts.claimedElsewhere === 'function'
@@ -4670,7 +4672,7 @@ function createEquipmentTab(settings) {
         allEquipment.forEach(equipName => {
             const equipId = equipName.toLowerCase().replace(/[^a-z0-9]/g, '-');
             const isDisabled =
-                bbmIsHardcodedBoostedMapDisabled(equipName) || EXCLUDED_EQUIPMENT.includes(equipName);
+                bbmIsHardcodedBoostedMapDisabled(equipName) || isExcludedEquipment(equipName);
             const equipDiv = createCheckboxSetting(
                 `boosted-maps-equipment-${equipId}`,
                 equipName,

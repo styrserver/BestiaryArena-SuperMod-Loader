@@ -370,8 +370,11 @@ function diffRoomScripts(gameScripts) {
   return problems;
 }
 
+/** Rules of the rooms with `type: 'king'`: built into the game client, not a room script. */
+const KING_ROOM_NOTE = "Christmas event map: only open during the event.\nThe enemies are the reigning king's own team, with their levels and equipment. They change with every new king.\nWithout a king, the Gamemaster's team holds the hill.\nWhile a player is king, drops come from their team: creatures that also drop on normal maps and equipment that is normally obtainable.\nThis map has no highscores.";
+
 /**
- * Room-script notes that apply to a room, read from its live floor files.
+ * Room-script notes that apply to a room (plus the fixed King of the Hill note), read from its live floor files.
  * @param {Object|string} roomOrId - Room object, or room ID
  * @returns {{ text: string, firstFloor: number|null, lastFloor: number|null }[]} One entry per run
  *   of consecutive floors sharing the same note (floors are 0-based, as in the game UI);
@@ -380,6 +383,7 @@ function diffRoomScripts(gameScripts) {
 function getRoomScriptNotes(roomOrId) {
   const room = typeof roomOrId === 'string' ? getMapById(roomOrId) : roomOrId;
   if (!room) return [];
+  if (room.type === 'king') return [{ text: KING_ROOM_NOTE, firstFloor: null, lastFloor: null }];
   if (!Array.isArray(room.floorFiles)) {
     const text = ROOM_SCRIPT_NOTES[room.file?.name];
     return text ? [{ text, firstFloor: null, lastFloor: null }] : [];
@@ -721,14 +725,109 @@ function getEventRaidSetIds(mapId) {
   return rooms.filter((room) => room.raid === true && getEventFlag(room.id) === flag).map((room) => room.id);
 }
 
+const EVENT_CONFIG_MAX_TRIES = 3;
+let eventConfig = null; // { events: [{ flag, endsAt, equipNames }], phases: [() => flags] } once found
+let eventConfigTries = 0;
+
+/**
+ * The game's seasonal event settings, from the webpack module that exports HW_EVENT / XMAS_EVENT. Each event has
+ * `passPurchaseKey` ("XMAS_PASS_2026", whose prefix is the rooms' quest-log flag) and `mainRaidEndsAt`; each event
+ * also has a phase getter (live / wind-down / closed) that returns switches such as `raidPool`.
+ * Only a hit is cached; null when the module cannot be read.
+ */
+function getEventConfig() {
+  if (eventConfig) return eventConfig;
+  if (eventConfigTries >= EVENT_CONFIG_MAX_TRIES || !Array.isArray(globalThis.state?.utils?.ROOMS)) return null;
+  eventConfigTries++;
+  try {
+    const registry = globalThis.webpackChunk_N_E;
+    if (!Array.isArray(registry) || typeof registry.push !== 'function') return null;
+    let webpackRequire = null;
+    registry.push([['maps-event-probe-' + Date.now()], {}, (req) => { webpackRequire = req; }]);
+    const factories = webpackRequire?.m || {};
+    const moduleId = Object.keys(factories).find((id) => {
+      const source = String(factories[id]);
+      return source.includes('mainRaidEndsAt:') && source.includes('passPurchaseKey:');
+    });
+    if (moduleId === undefined) return null;
+    const values = Object.values(webpackRequire(moduleId) || {});
+    const events = values
+      .filter((value) => typeof value?.passPurchaseKey === 'string' && Number.isFinite(value.mainRaidEndsAt))
+      .map((value) => ({ flag: value.passPurchaseKey.split('_')[0].toLowerCase(), endsAt: value.mainRaidEndsAt,
+        equipNames: Array.isArray(value.edition?.equipNames) ? value.edition.equipNames : [] }));
+    if (events.length === 0) return null;
+    // Phase getters look like `()=>table[phase()]`; nothing else is called.
+    const phases = values.filter((value) => typeof value === 'function'
+      && /^\(\)=>[\w$]+\[[\w$]+\(\)\]$/.test(String(value)) && typeof value()?.raidPool === 'boolean');
+    eventConfig = { events, phases };
+    return eventConfig;
+  } catch (error) {
+    console.warn('[maps-database] Event settings unavailable:', error);
+    return null;
+  }
+}
+
+/**
+ * Quest-log flags ('xmas', 'halloween', ...) of the seasonal events running now. An event runs when one of its raids
+ * is open, or when the game's settings say so: its main raid has not ended and an event phase has raids switched on.
+ * (The phase getters are minified, so they cannot be matched to one event; the end date tells the events apart.)
+ * @returns {Set<string>}
+ */
+function getRunningEventFlags() {
+  const flags = new Set();
+  const config = getEventConfig();
+  if (config && (config.phases.length === 0 || config.phases.some((phase) => phase().raidPool))) {
+    for (const event of config.events) if (event.endsAt > Date.now()) flags.add(event.flag);
+  }
+  for (const raid of globalThis.state?.raids?.getSnapshot?.()?.context?.list || []) {
+    const flag = raid?.roomId ? getEventFlag(raid.roomId) : null;
+    if (flag) flags.add(flag);
+  }
+  return flags;
+}
+
+/**
+ * Equipment of the seasonal events running now (`edition.equipNames` in the game's event settings).
+ * @returns {Set<string>|null} null when it cannot be told: settings unreadable, or a running event has none
+ */
+function getRunningEventEquipmentNames() {
+  const config = getEventConfig();
+  if (!config) return null;
+  const names = new Set();
+  for (const flag of getRunningEventFlags()) {
+    const event = config.events.find((entry) => entry.flag === flag);
+    if (!event) return null;
+    for (const name of event.equipNames) names.add(name);
+  }
+  return names;
+}
+
+/**
+ * gameIds of every creature on the boards, or in the extra drops, of the running events' raids (all floors).
+ * @returns {Set<number>}
+ */
+function getRunningEventGameIds() {
+  const ids = new Set();
+  const flags = getRunningEventFlags();
+  const rooms = globalThis.state?.utils?.ROOMS;
+  if (flags.size === 0 || !Array.isArray(rooms)) return ids;
+  for (const room of rooms) {
+    if (room?.raid !== true || !flags.has(getEventFlag(room.id))) continue;
+    addRoomActorGameIds(room, ids);
+    for (const gameId of getExtraMonsterDropGameIds(room)) ids.add(gameId);
+  }
+  return ids;
+}
+
 /**
  * Check if a map is a dynamic event map.
- * Dynamic event maps are raids not present in the static raid list.
+ * Dynamic event maps are raids not present in the static raid list, plus King of the Hill (type 'king', not a raid).
  * @param {string} mapId - The map ID to check
  * @returns {boolean} True if the map is a dynamic event map
  */
 function isDynamicEventMap(mapId) {
   if (!mapId) return false;
+  if (getMapById(mapId)?.type === 'king') return true;
   if (!isRaid(mapId)) return false;
 
   // Live: the game unlocks event raids on a seasonal quest-log flag, permanent ones on progress only.
@@ -932,6 +1031,9 @@ mapsDatabase.isMapRaidComprehensive = isMapRaidComprehensive;
 mapsDatabase.isDynamicEventMap = isDynamicEventMap;
 mapsDatabase.getEventFlag = getEventFlag;
 mapsDatabase.getEventRaidSetIds = getEventRaidSetIds;
+mapsDatabase.getRunningEventFlags = getRunningEventFlags;
+mapsDatabase.getRunningEventGameIds = getRunningEventGameIds;
+mapsDatabase.getRunningEventEquipmentNames = getRunningEventEquipmentNames;
 mapsDatabase.getRegionsInOrder = getRegionsInOrder;
 mapsDatabase.getCanonicalTableRowOrder = getCanonicalTableRowOrder;
 mapsDatabase.buildMapOrderIndex = buildMapOrderIndex;

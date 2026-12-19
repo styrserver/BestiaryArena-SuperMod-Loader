@@ -837,11 +837,13 @@ window.BAProfileApi = window.BAProfileApi || (() => {
 // keeps just a refresh token. Page: https://styrserver.github.io/rc-page/ (repo styrserver/rc-page).
 window.SuperModRemote = window.SuperModRemote || (() => {
   const RC_DB_URL = 'https://vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app';
-  const RC_NAME_RE = /^[A-Za-z0-9_-]{1,40}$/; // device names and mod ids
+  // Device names and mod ids. A leading "__" is reserved: the phone page writes remote/__clock to read server time.
+  const RC_NAME_RE = /^(?!__)[A-Za-z0-9_-]{1,40}$/;
   const RC_API_KEY = 'AIzaSyCZCStP_M-QBWeKfRNOVg1R5JyTtMjLAPQ';
   const RC_REFRESH_KEY = 'raidHunterRemoteRefreshToken';
   const RC_DEVICE_KEY = 'raidHunterRemoteDeviceId';
   const RC_NONCE_KEY = 'raidHunterRemoteLastNonce';
+  const RC_PAUSED_KEY = 'raidHunterRemotePaused'; // set by Disconnect: stay off across reloads, keep the sign-in
   const RC_MAX_CMD_AGE_MS = 5 * 60 * 1000;
   const RC_MAX_ARGS_CHARS = 60000;
   const RC_STREAM_IDLE_MS = 90 * 1000;
@@ -849,9 +851,11 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   const RC_TOKEN_MARGIN_MS = 5 * 60 * 1000;
   const RC_MAX_AUTH_FAILURES = 3;
   const RC_STABLE_CONNECTION_MS = 30 * 1000;
-  const RC_INSTANCE_KEY = 'raidHunterRemoteInstanceId'; // sessionStorage: one id per game tab
-  const RC_HEARTBEAT_MS = 60 * 1000;
-  const RC_PRESENCE_STALE_MS = 3 * 60 * 1000;
+  const RC_INSTANCE_KEY = 'raidHunterRemoteInstanceId'; // localStorage: one id per browser profile (PC)
+  const RC_LOCK_NAME = 'ba-supermod-remote'; // Web Lock: only one tab per profile may hold the device name
+  const RC_HEARTBEAT_MS = 20 * 1000;
+  const RC_PRESENCE_STALE_MS = 60 * 1000;
+  const RC_REQUEST_TIMEOUT_MS = 15 * 1000; // one database call; a hung request must not block command handling
 
   let rcIdToken = null;
   let rcIdTokenExpiresAt = 0;
@@ -873,6 +877,19 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   let rcHeartbeatTimer = null;
   let rcStatusText = 'Not connected';
   let rcCore = null;
+  // Bumped by every start and stop: a loop from an earlier start sees a different number and ends, so a
+  // stop followed at once by a start (Take over, a new device name) never leaves two loops running.
+  let rcLoopGen = 0;
+  let rcLastReported = '';
+
+  // Real failures go to the popup Error Log, once per distinct message (a dead network repeats every few seconds).
+  function rcReport(where, error) {
+      const message = where + ': ' + (error && error.message || error);
+      console.warn('[SuperMod Remote] ' + message);
+      if (message === rcLastReported) return;
+      rcLastReported = message;
+      try { window.BestiaryLoaderErrorLog?.report('SuperMod Remote', message); } catch (_) { /* logger not loaded */ }
+  }
 
   function rcSetStatus(text) {
       if (text !== rcStatusText && text !== 'Not connected') { // rcStop() sets that one before every real reason
@@ -880,9 +897,33 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           (bad ? console.warn : console.log)('[SuperMod Remote] ' + text);
       }
       rcStatusText = text;
+      rcNotify();
+  }
+
+  // Tells the Mod Settings UI to redraw (status text, or getInfo() such as the last command result).
+  function rcNotify() {
       rcStatusListeners.forEach(listener => {
-          try { listener(text); } catch (_) { /* the listener's UI is gone */ }
+          try { listener(rcStatusText); } catch (_) { /* the listener's UI is gone */ }
       });
+  }
+
+  // Firebase Auth error codes in plain words (the code is kept in brackets for support).
+  const RC_AUTH_MESSAGES = {
+      INVALID_LOGIN_CREDENTIALS: 'wrong email or password',
+      INVALID_PASSWORD: 'wrong email or password',
+      EMAIL_NOT_FOUND: 'wrong email or password',
+      INVALID_EMAIL: 'that is not a valid email address',
+      MISSING_EMAIL: 'enter the email',
+      MISSING_PASSWORD: 'enter the password',
+      USER_DISABLED: 'this account is disabled',
+      TOKEN_EXPIRED: 'the sign-in expired, sign in again',
+      USER_NOT_FOUND: 'the account no longer exists',
+      INVALID_REFRESH_TOKEN: 'the sign-in expired, sign in again'
+  };
+  function rcAuthMessage(code) {
+      const key = String(code || '').split(' ')[0].split(':')[0];
+      if (key.startsWith('TOO_MANY_ATTEMPTS')) return 'too many attempts, wait a few minutes and try again';
+      return RC_AUTH_MESSAGES[key] ? RC_AUTH_MESSAGES[key] + ' (' + key + ')' : String(code || 'unknown error');
   }
 
   function rcDeviceId() {
@@ -891,14 +932,20 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   }
 
   async function rcAuthPost(url, body, asForm) {
-      const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': asForm ? 'application/x-www-form-urlencoded' : 'application/json' },
-          body: asForm ? new URLSearchParams(body).toString() : JSON.stringify(body)
-      });
+      let res;
+      try {
+          res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': asForm ? 'application/x-www-form-urlencoded' : 'application/json' },
+              body: asForm ? new URLSearchParams(body).toString() : JSON.stringify(body),
+              signal: AbortSignal.timeout(RC_REQUEST_TIMEOUT_MS)
+          });
+      } catch (_) {
+          throw new Error('no connection to Google sign-in, check the network'); // not permanent: the loop retries
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-          const err = new Error(data?.error?.message || ('HTTP ' + res.status));
+          const err = new Error(rcAuthMessage(data?.error?.message || ('HTTP ' + res.status)));
           // 4xx (except rate limiting) means the credential is no good: stop, do not retry.
           err.permanent = res.status >= 400 && res.status < 500 && res.status !== 429;
           throw err;
@@ -945,22 +992,33 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       return rcIdToken;
   }
 
-  async function rcDb(method, path, body) {
+  async function rcRequest(method, path, body, extraHeaders) {
       const token = await rcGetIdToken();
       const hasBody = body !== undefined;
-      const res = await fetch(
+      return fetch(
           RC_DB_URL + '/remote/' + rcDeviceId() + (path ? '/' + path : '') + '.json?auth=' + encodeURIComponent(token),
           {
               method,
-              headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
-              body: hasBody ? JSON.stringify(body) : undefined
+              headers: { ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...(extraHeaders || {}) },
+              body: hasBody ? JSON.stringify(body) : undefined,
+              signal: AbortSignal.timeout(RC_REQUEST_TIMEOUT_MS)
           }
       );
-      if (!res.ok) {
-          const error = new Error('Database ' + method + ' ' + (path || 'node') + ' failed: ' + res.status);
-          if (res.status === 401 || res.status === 403) error.accessDenied = true;
-          throw error;
+  }
+
+  function rcHttpError(method, path, res) {
+      const error = new Error('Database ' + method + ' ' + (path || 'node') + ' failed: ' + res.status);
+      if (res.status === 401 || res.status === 403) {
+          error.accessDenied = true;
+          rcIdToken = null; // a revoked or expired token: the next call refreshes it
+          if (rcStreamAbort) rcStreamAbort.abort(); // the run loop reconnects and counts the denial
       }
+      return error;
+  }
+
+  async function rcDb(method, path, body) {
+      const res = await rcRequest(method, path, body);
+      if (!res.ok) throw rcHttpError(method, path, res);
       return res.json().catch(() => null);
   }
 
@@ -968,12 +1026,35 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   // remote/{device}/presence = { id: this tab's id, at: server time }. The remote page reads it to know a PC
   // is connected; a second PC asking for a name that is held (fresh heartbeat) is refused.
   function rcInstanceId() {
-      let id = sessionStorage.getItem(RC_INSTANCE_KEY);
+      let id = localStorage.getItem(RC_INSTANCE_KEY);
       if (!id) {
           id = crypto.randomUUID();
-          sessionStorage.setItem(RC_INSTANCE_KEY, id);
+          localStorage.setItem(RC_INSTANCE_KEY, id);
       }
       return id;
+  }
+
+  // The browser frees the lock when the tab closes or crashes, so a dead tab never blocks its own PC.
+  let rcLockRelease = null;
+  async function rcAcquireTabLock() {
+      if (rcLockRelease || !navigator.locks) return;
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 1500); // covers a lock released a moment ago by rcStop()
+      try {
+          await new Promise((resolve, reject) => {
+              navigator.locks.request(RC_LOCK_NAME, { signal: abort.signal }, () => {
+                  resolve();
+                  return new Promise(release => { rcLockRelease = release; });
+              }).catch(reject);
+          });
+      } catch (error) {
+          if (error.name !== 'AbortError') throw error;
+          const busy = new Error('Already connected in another tab of this browser');
+          busy.tabBusy = true;
+          throw busy;
+      } finally {
+          clearTimeout(timer);
+      }
   }
 
   function rcInUseError() {
@@ -982,10 +1063,18 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       return err;
   }
 
+  // Set after a refusal so the UI can offer "Take over"; the old holder's heartbeat then stops itself.
+  let rcNameInUse = false;
+  let rcForceClaim = false;
+
   async function rcClaimPresence() {
+      const force = rcForceClaim;
+      rcForceClaim = false;
+      await rcAcquireTabLock();
       const current = await rcDb('GET', 'presence');
       const fresh = current && Date.now() - Number(current.at || 0) < RC_PRESENCE_STALE_MS;
-      if (fresh && current.id !== rcInstanceId()) throw rcInUseError();
+      if (!force && fresh && current.id !== rcInstanceId()) throw rcInUseError();
+      rcNameInUse = false;
       await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
       // Read back: if two PCs claimed in the same instant, the one that was overwritten backs off.
       const check = await rcDb('GET', 'presence');
@@ -1018,7 +1107,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       try {
           if ((await rcDb('GET', 'presence/id')) === rcInstanceId()) await rcDb('DELETE', '');
       } catch (error) {
-          console.warn('[SuperMod Remote] could not release the device name:', error.message);
+          rcReport('could not release the device name', error);
       }
   }
 
@@ -1089,7 +1178,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           rcLastStateJson = signature;
           rcLastQuickSig = quick;
       } catch (error) {
-          console.warn('[SuperMod Remote] state publish failed:', error.message);
+          rcReport('state publish failed', error);
       }
   }
 
@@ -1149,7 +1238,11 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       }
       rcProcessing = true;
       try {
-          const command = await rcDb('GET', 'command');
+          // The ETag lets the DELETE below remove only this command: one the phone wrote meanwhile stays (412) and is read next.
+          const res = await rcRequest('GET', 'command', undefined, { 'X-Firebase-ETag': 'true' });
+          if (!res.ok) throw rcHttpError('GET', 'command', res);
+          const etag = res.headers.get('ETag');
+          const command = await res.json().catch(() => null);
           if (!command) return;
           let result;
           try {
@@ -1159,12 +1252,15 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           }
           if (result) {
               rcLastResult = result;
+              rcNotify();
               console.log('[SuperMod Remote] Command ' + (result.ok ? 'ok' : 'rejected') + ': ' + result.msg);
           }
-          await rcDb('DELETE', 'command');
+          const removed = await rcRequest('DELETE', 'command', undefined, etag ? { 'if-match': etag } : undefined);
+          if (removed.status === 412) rcRecheck = true;
+          else if (!removed.ok) throw rcHttpError('DELETE', 'command', removed);
           await rcPublishState(true);
       } catch (error) {
-          console.warn('[SuperMod Remote] command check failed:', error.message);
+          rcReport('command check failed', error);
       } finally {
           rcProcessing = false;
           if (rcRecheck) {
@@ -1183,14 +1279,20 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   }
 
   // Server-sent events from the database: one open connection, no polling.
-  async function rcOpenStream() {
+  async function rcOpenStream(gen) {
       const token = await rcGetIdToken();
+      if (gen !== rcLoopGen) return;
       const controller = new AbortController();
       rcStreamAbort = controller;
+      rcArmIdleTimer(controller); // also covers a connect that never gets an answer
       const res = await fetch(
           RC_DB_URL + '/remote/' + rcDeviceId() + '/command.json?auth=' + encodeURIComponent(token),
           { headers: { Accept: 'text/event-stream' }, signal: controller.signal }
       );
+      if (gen !== rcLoopGen) {
+          controller.abort();
+          return;
+      }
       if (res.status === 401 || res.status === 403) {
           rcIdToken = null;
           const err = new Error('access denied');
@@ -1211,7 +1313,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       const decoder = new TextDecoder();
       let buffer = '';
       try {
-          while (rcRunning) {
+          while (rcRunning && gen === rcLoopGen) {
               const { value, done } = await reader.read();
               if (done) break;
               rcArmIdleTimer(controller);
@@ -1235,11 +1337,14 @@ window.SuperModRemote = window.SuperModRemote || (() => {
               }
           }
       } finally {
-          rcConnected = false;
-          if (Date.now() - connectedAt > RC_STABLE_CONNECTION_MS) rcBackoffMs = 1000;
-          if (rcIdleTimer) {
-              clearTimeout(rcIdleTimer);
-              rcIdleTimer = null;
+          controller.abort(); // an old loop leaving must also close its own connection
+          if (gen === rcLoopGen) { // otherwise a newer loop owns the connection state and timers now
+              rcConnected = false;
+              if (Date.now() - connectedAt > RC_STABLE_CONNECTION_MS) rcBackoffMs = 1000;
+              if (rcIdleTimer) {
+                  clearTimeout(rcIdleTimer);
+                  rcIdleTimer = null;
+              }
           }
       }
   }
@@ -1255,15 +1360,23 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       });
   }
 
-  async function rcRunLoop() {
-      while (rcRunning) {
+  async function rcRunLoop(gen) {
+      const alive = () => rcRunning && gen === rcLoopGen;
+      while (alive()) {
           try {
               if (!rcClaimed) await rcClaimPresence();
-              await rcOpenStream();
+              if (!alive()) return;
+              await rcOpenStream(gen);
           } catch (error) {
-              if (!rcRunning) return;
+              if (!alive()) return;
+              if (error.tabBusy) {
+                  rcStop();
+                  rcSetStatus(error.message);
+                  return;
+              }
               if (error.inUse) {
                   rcStop();
+                  rcNameInUse = true;
                   rcSetStatus(error.message);
                   return;
               }
@@ -1283,9 +1396,10 @@ window.SuperModRemote = window.SuperModRemote || (() => {
                   console.warn('[SuperMod Remote] connection lost:', error.message);
               }
           }
-          if (!rcRunning) return;
+          if (!alive()) return;
           rcSetStatus('Reconnecting...');
           await rcSleep(rcBackoffMs);
+          if (!alive()) return;
           rcBackoffMs = Math.min(rcBackoffMs * 2, 60000);
       }
   }
@@ -1298,10 +1412,11 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       if (!rcStateTimer) {
           rcStateTimer = setInterval(() => rcPublishState(false), RC_STATE_CHECK_MS);
       }
-      rcRunLoop();
+      rcRunLoop(++rcLoopGen);
   }
 
   function rcStop() {
+      rcLoopGen += 1;
       rcRunning = false;
       rcConnected = false;
       if (rcStreamAbort) {
@@ -1329,6 +1444,10 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           rcHeartbeatTimer = null;
       }
       window.removeEventListener('pagehide', rcOnPageHide);
+      if (rcLockRelease) {
+          rcLockRelease();
+          rcLockRelease = null;
+      }
       rcClaimed = false;
       rcIdToken = null;
       rcIdTokenExpiresAt = 0;
@@ -1341,6 +1460,16 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       await rcReleasePresence(); // needs the stored sign-in, so it runs before the token is removed
       rcStop();
       localStorage.removeItem(RC_REFRESH_KEY);
+      localStorage.removeItem(RC_PAUSED_KEY);
+      rcNotify(); // signed-in state changed even when the status text did not
+  }
+
+  // Disconnect without signing out: the name is freed and the remote stays off (also after a reload) until Connect.
+  async function rcPause() {
+      await rcReleasePresence();
+      rcStop();
+      localStorage.setItem(RC_PAUSED_KEY, '1');
+      rcSetStatus('Disconnected (still signed in)');
   }
 
   // Used by the Mod Settings admin section (the UI lives there, the engine stays here).
@@ -1353,17 +1482,26 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           rcStatusListeners.add(listener);
           return () => rcStatusListeners.delete(listener);
       },
-      async connect(device, email, password) {
+      canTakeOver: () => rcNameInUse && !rcRunning,
+      async connect(device, email, password, takeOver) {
           if (!RC_NAME_RE.test(device)) {
-              rcSetStatus('Device name: letters, digits, - and _ only');
+              rcSetStatus('Device name: letters, digits, - and _ only (not starting with __)');
+              return;
+          }
+          const needsSignIn = !!email || !localStorage.getItem(RC_REFRESH_KEY);
+          if (needsSignIn && (!email || !password)) {
+              rcSetStatus('Sign-in failed: enter the email and the password');
               return;
           }
           await rcReleasePresence();
           rcStop();
+          rcNameInUse = false;
+          rcForceClaim = !!takeOver;
           localStorage.setItem(RC_DEVICE_KEY, device);
+          localStorage.removeItem(RC_PAUSED_KEY);
           try {
               // Already signed in (e.g. the name was taken and you pick another): no password needed.
-              if (email || !localStorage.getItem(RC_REFRESH_KEY)) {
+              if (needsSignIn) {
                   rcSetStatus('Signing in...');
                   await rcSignIn(email, password);
               }
@@ -1373,7 +1511,20 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           }
       },
       isRunning: () => rcRunning,
-      disconnect: () => rcSignOut(),
+      isConnected: () => rcConnected,
+      isPaused: () => !!localStorage.getItem(RC_PAUSED_KEY),
+      // Admin sign-in for other admin-only database writes (chat moderation). Null when not signed in;
+      // works while disconnected, throws when the stored sign-in can not be refreshed.
+      getIdToken: async () => (localStorage.getItem(RC_REFRESH_KEY) ? rcGetIdToken() : null),
+      disconnect: () => rcPause(),
+      signOut: () => rcSignOut(),
+      // What the Mod Settings UI shows while connected.
+      getInfo() {
+          const mods = [];
+          if (rcCore) mods.push('Raid Hunter');
+          rcRegisteredMods().forEach(([id, mod]) => mods.push(String(mod.title || id)));
+          return { device: rcDeviceId(), connected: rcConnected, mods, lastResult: rcLastResult ? { ...rcLastResult } : null };
+      },
       // The main mod (Raid Hunter) plugs in its own state and commands: { signature(), getState(), commands: { name(args) -> {ok,msg} } }.
       setCore(core) {
           rcCore = core || null;
@@ -1389,7 +1540,9 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       }
   };
 
-  rcStart(); // a no-op unless an admin signed in before (stored refresh token)
+  // A no-op unless an admin signed in before (stored refresh token) and did not press Disconnect.
+  if (!localStorage.getItem(RC_PAUSED_KEY)) rcStart();
+  else rcStatusText = 'Disconnected (still signed in)';
   return rcApi;
 })();
 

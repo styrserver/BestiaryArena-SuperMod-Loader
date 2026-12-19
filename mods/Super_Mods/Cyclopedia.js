@@ -10323,13 +10323,11 @@ function createBox({
       // Add raid icon for static raids, or event icon for dynamic event maps
       if (type === 'map') {
         const mapId = mapIds?.[itemIndex];
-        if (mapId && isMapRaid(mapId)) {
+        const isDynamicEvent = !!mapId && isDynamicEventMap(mapId);
+        if (mapId && (isDynamicEvent || isMapRaid(mapId))) {
           // Find the contentContainer (first child div created by createListItem)
           const contentContainer = item.firstElementChild;
           if (contentContainer && contentContainer.tagName === 'DIV') {
-            // Check if it's a dynamic event or static raid
-            const isDynamicEvent = isDynamicEventMap(mapId);
-            
             // Create icon
             const icon = document.createElement('img');
             if (isDynamicEvent) {
@@ -15647,6 +15645,107 @@ function setupMapsStatsPhoneLayout(statsContainer, { rows, row1Cols, row2Cols })
   registerModalObserver(mapsStatsPhoneObserver, 'mapsStatsPhone');
 }
 
+/** King of the Hill rooms have no highscores: the game stores placeholder bests (9600 ticks, rank 0) for them. */
+function isKingOfTheHillRoom(room) {
+  return room?.type === 'king';
+}
+
+const KING_PAGE_TIMER_KEY = 'kingOfTheHillPage';
+
+/**
+ * Maps-tab page of a King of the Hill room: current king, time left, reigns beaten and the map rules, plus the king's
+ * team in `creaturesHost`. Read live from `state.raids` (`kingOfTheHill`: { roomId, reignId, endsAt, holder }).
+ * @param {Object} room
+ * @param {HTMLElement} creaturesHost - refilled when the reign changes
+ * @param {Object} mapsTabNav
+ * @returns {HTMLElement}
+ */
+function createKingOfTheHillSection(room, creaturesHost, mapsTabNav) {
+  const root = document.createElement('div');
+  root.className = 'cyclopedia-map-stats-panel';
+  root.style.cssText = 'display: flex; flex-direction: column; width: 100%; min-width: 0; height: 100%; box-sizing: border-box;';
+
+  const columns = document.createElement('div');
+  columns.style.cssText = `display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px 8px; flex-shrink: 0; padding: 12px 8px 16px; border-bottom: 6px solid transparent; border-image: url("${START_PAGE_CONFIG.FRAME_IMAGE_URL}") 6 6 6 6 fill stretch;`;
+  const addColumn = (iconSrc, label) => {
+    const col = document.createElement('div');
+    col.style.cssText = `min-width: 0; text-align: center; font-size: 14px; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.WARNING};`;
+    const title = document.createElement('h3');
+    title.className = FONT_CONSTANTS.SIZES.TITLE;
+    title.style.cssText = `margin: 0 0 12px 0; font-weight: normal; color: ${COLOR_CONSTANTS.TEXT}; display: flex; align-items: center; justify-content: center; gap: 6px;`;
+    const icon = document.createElement('img');
+    icon.src = iconSrc;
+    icon.alt = '';
+    icon.className = 'pixelated';
+    icon.style.cssText = 'height: 16px; width: auto;';
+    const text = document.createElement('span');
+    text.textContent = label;
+    title.append(icon, text);
+    const value = document.createElement('div');
+    value.style.cssText = 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap;';
+    const note = document.createElement('div');
+    note.style.cssText = `margin-top: 4px; font-size: 11px; color: ${COLOR_CONSTANTS.SOFT};`;
+    col.append(title, value, note);
+    columns.appendChild(col);
+    return { value, note };
+  };
+  const king = addColumn('/assets/icons/king-banner-mini.png', 'Current King');
+  const time = addColumn(CYCLOPEDIA_ASSETS.speed, 'Next King In');
+  const beaten = addColumn(CYCLOPEDIA_ASSETS.matchCount, 'Reigns Beaten');
+
+  const rules = document.createElement('div');
+  rules.style.cssText = `flex: 1 1 0; min-height: 0; overflow: hidden auto; padding: 10px; font-size: 11px; line-height: 1.4; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.SOFT}; scrollbar-width: thin; scrollbar-color: #484848 #222;`;
+  appendSpecialAbilitySection(rules, getMapMechanicGroups(room.id), false);
+  root.append(columns, rules);
+
+  let kingName = '';
+  king.value.addEventListener('click', () => { if (kingName) NavigationHandler.navigateToProfile(kingName); });
+
+  let shownReignId;
+  const renderReign = (reign) => {
+    kingName = reign?.holder?.king?.name || '';
+    king.value.textContent = kingName || (reign ? 'No king yet' : 'The hill is closed');
+    king.value.title = kingName ? `Open ${kingName}'s profile` : '';
+    king.value.style.cursor = kingName ? 'pointer' : '';
+    king.value.style.textDecoration = kingName ? 'underline' : '';
+    const actors = reign?.holder?.actors || room.defaultFile?.data?.actors || [];
+    creaturesHost.replaceChildren(createCreatureListSection(actors, room.id, mapsTabNav));
+  };
+  const update = () => {
+    const reign = globalThis.state?.raids?.getSnapshot?.()?.context?.kingOfTheHill?.find((r) => r.roomId === room.id);
+    const reignId = reign?.reignId ?? null;
+    if (reignId !== shownReignId) {
+      shownReignId = reignId;
+      renderReign(reign);
+    }
+    const msLeft = reign ? +new Date(reign.endsAt) - Date.now() : NaN;
+    time.value.textContent = !Number.isFinite(msLeft) ? '-' : msLeft > 0 ? FormatUtils.time(msLeft) : 'Any moment';
+    // The quest-log key is the event flag the room unlocks on.
+    const questLog = globalThis.state?.player?.getSnapshot?.()?.context?.questLog;
+    const defeated = questLog?.[mapsDbRef.getEventFlag?.(room.id)]?.defeatedReigns;
+    beaten.value.textContent = FormatUtils.number(Number(defeated?.count) || 0);
+    const beatCurrent = !!reign && defeated?.lastReignId === reignId;
+    beaten.note.textContent = !reign ? '' : beatCurrent ? 'Current reign beaten' : 'Current reign not beaten yet';
+    beaten.note.style.color = beatCurrent ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.SOFT;
+  };
+  update();
+
+  // One page at a time. Stops when another map is shown; closing the Cyclopedia clears cyclopediaState.timers.
+  clearInterval(cyclopediaState.timers.get(KING_PAGE_TIMER_KEY));
+  let wasConnected = false;
+  const timerId = setInterval(() => {
+    if (root.isConnected) {
+      wasConnected = true;
+      update();
+    } else if (wasConnected) {
+      clearInterval(timerId);
+      if (cyclopediaState.timers.get(KING_PAGE_TIMER_KEY) === timerId) cyclopediaState.timers.delete(KING_PAGE_TIMER_KEY);
+    }
+  }, 1000);
+  cyclopediaState.timers.set(KING_PAGE_TIMER_KEY, timerId);
+  return root;
+}
+
 // Helper function to create statistics section
 function createStatisticsSection(selectedMap, leaderboardData) {
   const statsLineTruncate = 'width: 100%; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box;';
@@ -18342,7 +18441,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   // Calculate statistics
   // Filter out raid maps and dynamic event maps from the count
   // Dynamic events (raids not in STATIC_RAID_EVENTS) should be excluded from statistics
-  const nonRaidMaps = mapsInRegion.filter(map => !isMapRaid(map.id));
+  const nonRaidMaps = mapsInRegion.filter(map => !isMapRaid(map.id) && !isDynamicEventMap(map.id));
   const staticRaidMaps = mapsInRegion.filter(map => isMapRaid(map.id) && !isDynamicEventMap(map.id));
   const dynamicEventMaps = mapsInRegion.filter(map => isDynamicEventMap(map.id));
   const raidMaps = mapsInRegion.filter(map => isMapRaid(map.id)); // All raids (static + dynamic) for display
@@ -19228,8 +19327,10 @@ function createMapsTabPage(selectedCreature, selectedEquipment, selectedInventor
             }))
           : null;
         const roomActors = isMultiFloorRoom ? null : (roomData?.file?.data?.actors ?? null);
-        const creaturesContainer = createCreatureListSection(roomActors, selectedMap, mapsTabNav, floorGroups);
-        contentContainer.appendChild(creaturesContainer);
+        const isKingRoom = isKingOfTheHillRoom(roomData);
+        if (!isKingRoom) {
+          contentContainer.appendChild(createCreatureListSection(roomActors, selectedMap, mapsTabNav, floorGroups));
+        }
         
         // Add both divs to col2 content area (Map Information - left column, small)
         col2Content.appendChild(mapInfoDiv);
@@ -19239,11 +19340,13 @@ function createMapsTabPage(selectedCreature, selectedEquipment, selectedInventor
         creatureInfoDiv.appendChild(contentContainer);
         
         // Column 3: Statistics (right column, large)
-        const statsContainer = createStatisticsSection(
-          selectedMap,
-          MapsTabDOMOptimizer.leaderboardBundle
-        );
-        col3Content.appendChild(statsContainer);
+        if (isKingRoom) {
+          creatureInfoTitle.textContent = "King's Team";
+          col3TitleP.textContent = 'King of the Hill';
+          col3Content.appendChild(createKingOfTheHillSection(roomData, contentContainer, mapsTabNav));
+        } else {
+          col3Content.appendChild(createStatisticsSection(selectedMap, MapsTabDOMOptimizer.leaderboardBundle));
+        }
         
         // Tables are populated automatically when createStatisticsSection is called
         requestAnimationFrame(() => {

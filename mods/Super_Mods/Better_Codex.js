@@ -14,6 +14,8 @@
   const TRACK_INTERVAL = 5 * 60 * 1000;
   // After an auto-accept, the next offer check comes this soon, to work through waiting offers.
   const FOLLOW_UP_MS = 15 * 1000;
+  // Opening the Codex or the Trades window checks offers at once, at most this often.
+  const OPEN_CHECK_GAP = 10 * 1000;
   // Least time between two tracked-card requests, to leave room in the request limit all mods share.
   const TRACK_GAP = 1000;
   const RATE_LIMIT_RETRY = 60 * 1000;
@@ -100,6 +102,11 @@
   let sparesTimer = null;
   let trackTimer = null;
   let followTimer = null;
+  let codexWasOpen = false;
+  let tradesWasOpen = false;
+  let lastOpenCheck = 0;
+  // Newest finished trade a blocked auto-accept has already asked the game to apply.
+  let blockedByTrade = null;
   let checkingTracked = false;
   let lastTrackedRequest = 0;
   let rateLimitedDelay = 0;
@@ -2141,6 +2148,47 @@
   // The most players kept.
   const PLAYERS_KEPT = 200;
 
+  // How long a listed name counts as checked, and the least time between two checks.
+  const NAME_CHECK_MS = 24 * 60 * 60 * 1000;
+  const NAME_CHECK_GAP = 1000;
+  let checkingNames = false;
+
+  // Whether a list entry's name is gone: no such player, or it now belongs to another player (other id).
+  // Null when the answer cannot be trusted. Network and server errors throw.
+  async function isNameGone(entry) {
+    const player = await fetchPlayer(entry.name);
+    if (player) return entry.id !== undefined && entry.id !== null && String(player.id) !== String(entry.id);
+    // Only a 404 counts, and only while your own profile still loads: a broken profile page must not empty the list.
+    if (!unknownNames.has(entry.name.toLowerCase())) return null;
+    const own = globalThis.state?.player?.getSnapshot?.()?.context?.name;
+    return own && await fetchPlayer(own) ? true : null;
+  }
+
+  // Ignore and Decline entries with an id stay after a rename: they still match that player's offers, and
+  // dropping them would let auto-accept trade with someone you blocked. Without an id the rule is dead.
+  const removableWhenGone = (entry) => entry.mode === 'accept' || entry.id === undefined || entry.id === null;
+
+  // Checks the removable listed names not checked in the last day, one at a time, while keepGoing() holds.
+  // onGone(entry) removes one; onChecked(entry) records the time. Stops at the first error.
+  async function checkListedNames(keepGoing, onGone, onChecked) {
+    if (checkingNames) return;
+    checkingNames = true;
+    try {
+      const due = readAuto().players.filter((entry) => entry?.name && removableWhenGone(entry) && !(Date.now() - entry.checkedAt < NAME_CHECK_MS));
+      for (const entry of due) {
+        if (!keepGoing()) return;
+        const gone = await isNameGone(entry);
+        if (disposed) return;
+        if (gone !== null) (gone ? onGone : onChecked)(entry);
+        await new Promise((resolve) => setTimeout(resolve, NAME_CHECK_GAP));
+      }
+    } catch (error) {
+      console.warn('[Better Codex] Listed name check stopped:', error);
+    } finally {
+      checkingNames = false;
+    }
+  }
+
   // A player is matched by id when both the list entry and the offer carry one, so a renamed player keeps
   // their rule and a new owner of an old name does not inherit it. Otherwise by name, case-insensitive and
   // whole, so "Ann" never matches "Anna". Null: no rule.
@@ -2423,6 +2471,28 @@
     }
   }
 
+  // Looks at the offers again soon, not at the next five-minute check.
+  function followUp() {
+    if (!followTimer) followTimer = setTimeout(() => {
+      followTimer = null;
+      if (!disposed) checkOffers();
+    }, FOLLOW_UP_MS);
+  }
+
+  // Runs on every DOM change: acts only when the Codex or the Trades window has just opened.
+  function checkOffersOnOpen() {
+    const codexOpen = !!document.getElementById(SEARCH_ID)?.closest('[role="dialog"]');
+    const tradesOpen = !!document.querySelector('[role="dialog"] [id$="-trigger-offers"]');
+    const opened = (codexOpen && !codexWasOpen) || (tradesOpen && !tradesWasOpen);
+    codexWasOpen = codexOpen;
+    tradesWasOpen = tradesOpen;
+    if (!opened || Date.now() - lastOpenCheck < OPEN_CHECK_GAP || !globalThis.state?.player?.getSnapshot?.()?.context?.loaded) return;
+    lastOpenCheck = Date.now();
+    // An accept that failed once (a server hiccup) is tried again.
+    failedAccepts.clear();
+    checkOffers();
+  }
+
   async function handleOffers() {
     try {
       const context = globalThis.state?.player?.getSnapshot?.()?.context;
@@ -2435,6 +2505,16 @@
       let done = null;
       const declined = [];
       const judged = readAuto().accept && !trades.length ? received : [];
+      if (readAuto().accept && trades.length && received.length) {
+        console.log('[Better Codex] Offers not judged yet: a finished trade has not reached your Codex');
+        // Once per finished trade, so a trade the game never applies does not repeat this forever.
+        const newest = String(trades.map((trade) => trade.id).sort((a, b) => b - a)[0]);
+        if (blockedByTrade !== newest) {
+          blockedByTrade = newest;
+          refreshGameTrades();
+          followUp();
+        }
+      }
       for (const offer of judged) {
         // Read each time: it may have been switched off while waiting.
         const settings = readAuto();
@@ -2461,11 +2541,8 @@
           await acceptOffer(offer);
           await recordAutoTrade(offer, context.lastTradeId);
           done = { type: 'success', message: offerSummary('acceptedToast', offer, verdict) };
-          // More offers may be waiting: look again soon, not at the next five-minute check.
-          if (!followTimer) followTimer = setTimeout(() => {
-            followTimer = null;
-            if (!disposed) checkOffers();
-          }, FOLLOW_UP_MS);
+          // More offers may be waiting.
+          followUp();
         } catch (error) {
           console.warn('[Better Codex] Accepting offer', offer.id, 'failed:', error);
           failedAccepts.add(offerKey(offer));
@@ -2684,7 +2761,7 @@
         if (disposed) return;
         if (!player) return showNotice(t('noSuchPlayer').replace('{name}', typed));
         showNotice('');
-        addEntries([{ name: player.name, id: player.id, mode: 'ignore' }]);
+        addEntries([{ name: player.name, id: player.id, mode: 'ignore', checkedAt: Date.now() }]);
         name.field.value = '';
       } catch (error) {
         console.warn('[Better Codex] Player check failed:', error);
@@ -2694,6 +2771,27 @@
         add.disabled = false;
       }
     };
+    const sameEntry = (a, b) => a.name === b.name && String(a.id) === String(b.id);
+    const removed = [];
+    panel.checkNames = () => checkListedNames(
+      () => panel.isConnected && panel.style.display !== 'none',
+      (gone) => {
+        // Row handlers hold list indexes, so the list is drawn again at once.
+        pendingAccept = null;
+        // The stored mode decides: it may have been changed to Ignore or Decline while the name was checked.
+        const kept = readAuto().players.filter((entry) => !(sameEntry(entry, gone) && removableWhenGone(entry)));
+        if (kept.length === readAuto().players.length) return;
+        changed({ players: kept });
+        renderPlayers();
+        removed.push(gone.name);
+        console.log('[Better Codex] Removed from the player list, name no longer exists:', gone.name);
+        showNotice(t('namesRemoved').replace('{names}', removed.join(', ')), '#ffc107');
+        notice.title = notice.textContent;
+      },
+      (checked) => writeAuto({
+        players: readAuto().players.map((entry) => (sameEntry(entry, checked) ? { ...entry, checkedAt: Date.now() } : entry))
+      })
+    );
     add.addEventListener('click', addPlayer);
     name.field.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') addPlayer();
@@ -2878,6 +2976,7 @@
     const panel = buildAutoPanel(close.className);
     button.addEventListener('click', () => {
       panel.style.display = panel.style.display === 'none' ? '' : 'none';
+      if (panel.style.display !== 'none') panel.checkNames();
     });
     autoNodes = [button, panel];
     paintAutoButton(button);
@@ -3284,6 +3383,7 @@
   }
 
   function sync() {
+    checkOffersOnOpen();
     // This runs on every DOM change, and everything below lives in a window.
     if (!document.querySelector('[role="dialog"]')) {
       releaseCodex();

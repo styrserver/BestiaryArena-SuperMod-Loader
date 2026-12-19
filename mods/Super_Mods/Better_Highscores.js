@@ -719,7 +719,7 @@
 
   function showRestoreButton() {
     removeRestoreButton();
-    if (!isBetterHighscoresHidden()) {
+    if (!isBetterHighscoresHidden() || isKingMap()) {
       return;
     }
 
@@ -1873,8 +1873,13 @@
     return BetterHighscoresState.powerSavingSuppressed === true;
   }
 
+  // King of the Hill rooms have no tick / rank / floor records to show.
+  function isKingMap() {
+    return globalThis.mapsDatabase?.getMapById?.(getCurrentMapCode())?.type === 'king';
+  }
+
   function isLeaderboardSuppressed() {
-    return isCustomBattleSuppressed() || isPowerSavingSuppressed();
+    return isCustomBattleSuppressed() || isPowerSavingSuppressed() || isKingMap();
   }
 
   function applyLeaderboardSuppressionVisibility() {
@@ -3018,6 +3023,8 @@
     }
 
     if (isLeaderboardSuppressed()) {
+      // Remember the king map, so leaving it counts as a map change and redraws the panel.
+      if (isKingMap()) currentMapCode = getCurrentMapCode();
       removeExistingContainers();
       removeRestoreButton();
       return;

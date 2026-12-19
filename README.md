@@ -224,6 +224,7 @@ Adds player trading to the native Codex dialog, retitled "Better Codex" with you
 - Player search: when a search matches no cards but is a player's exact name, that player is shown with their outfit and mount, account details and Codex counts (the name links to their profile), the cards you can get from them (click one to ask for it) and give them, with their other missing cards folded away
 - Waiting offers: a toast when someone has sent you a trade offer (one offer toast at a time)
 - Auto-accept (in the Trades window, off by default): accepts incoming offers that pass your rules, after you confirm turning it on; it never gives away a foil card (receiving one is fine). It can also decline offers that fail those rules (offers with any foil are left for you). The Codex's Trades button turns rainbow while auto-accept is on, and trades it made are tagged "(Auto)" in History
+- Waiting offers are checked every 5 minutes and when you open the Codex or Trades window. Opening the auto-accept panel removes Accept players whose name no longer exists
 - Notify me: switch it on for a card you are missing to mark it with an exclamation mark (grey while watching, gold once found) and get a toast when a player has a spare (checked every 5 minutes while the game is open)
 - "Only missing cards" in the trade window is remembered
 - Trade player: opens the game's own trade window over the Codex
@@ -318,6 +319,7 @@ A comprehensive game data viewer and player profile manager with advanced featur
 - **Player Profiles**: Search and view detailed player profiles with statistics and achievements
 - **Rankings**: Season-aware player rankings via the Bestiary Arena Rankings API (paginated table, sort, and search)
 - **Run Tracking**: View and analyze personal run history with RunTracker integration
+- **King of the Hill**: Event map page with the current king, their team, the time left, your beaten reigns and the map rules
 - **Phone layout**: On narrow screens (iPhone and other phones) the tab buttons wrap onto two rows and each tab's columns stack vertically instead of being squeezed side by side (see [Mobile guide](docs/mobile.md#cyclopedia-on-narrow-screens))
 
 #### Depot Manager
@@ -475,7 +477,7 @@ A powerful tool that allows players to:
 - Save and load custom setups
 - Perfect for testing different monster and equipment combinations without having to collect and level them in-game
 
-#### Highscores
+#### Highscore Improvements
 Enhances the game's highscore display with additional statistics, improved sorting options, and visual enhancements:
 - Detailed performance analysis
 - Potential time improvements compared to top scores

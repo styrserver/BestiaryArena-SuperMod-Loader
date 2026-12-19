@@ -5001,20 +5001,12 @@ function getEquipmentName(gameId) {
   return 'Equipment ' + gameId;
 }
 
-function getNonAwakenableCreatureNames() {
-  var db = (typeof window !== 'undefined' && window.creatureDatabase) ? window.creatureDatabase : null;
-  if (db && Array.isArray(db.NON_AWAKENABLE_CREATURES) && db.NON_AWAKENABLE_CREATURES.length) {
-    return db.NON_AWAKENABLE_CREATURES;
-  }
-  return ['Dwarf Merrymancer', 'Goblin Gumslinger', 'Goblin Saboteur', 'Gummy Raider', 'Reindeer', 'Unionized Goblin'];
-}
-
 function isCreatureAwakenable(gameId) {
   var name = getCreatureName(gameId);
   if (!name) return false;
   var lname = name.toLowerCase();
   if (lname.indexOf('gazer') !== -1) return false;
-  var blocked = getNonAwakenableCreatureNames();
+  var blocked = window.creatureDatabase?.NON_AWAKENABLE_CREATURES || [];
   for (var i = 0; i < blocked.length; i++) {
     if (blocked[i].toLowerCase() === lname) return false;
   }
@@ -6690,21 +6682,37 @@ async function clearAllSoloChallengeRecords() {
   return { deleted: deleted, failures: failures, success: failures.length === 0 };
 }
 
-/** Wipe multiplayer queue, matches, player-match links, and ELO ratings on Firebase. */
+/**
+ * Wipe multiplayer queue, matches, player-match links, and ELO ratings on Firebase. Deletes one entry
+ * at a time: the database rules refuse a delete of a whole collection.
+ */
 async function clearAllMultiplayerChallengeRecords() {
-  var paths = [
-    getMultiplayerQueuePath() + '.json',
-    getMultiplayerMatchesPath() + '.json',
-    getMultiplayerPlayerMatchesPath() + '.json',
-    getMultiplayerRatingsPath() + '.json'
+  var collections = [
+    getMultiplayerQueuePath(),
+    getMultiplayerMatchesPath(),
+    getMultiplayerPlayerMatchesPath(),
+    getMultiplayerRatingsPath()
   ];
   var failures = [];
   var deleted = 0;
-  for (var j = 0; j < paths.length; j++) {
-    if (await deleteChallengeFirebaseJsonPath(paths[j])) {
-      deleted += 1;
-    } else {
-      failures.push(paths[j]);
+  for (var j = 0; j < collections.length; j++) {
+    var keys;
+    try {
+      var response = await fetch(collections[j] + '.json?shallow=true');
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      keys = Object.keys((await response.json()) || {});
+    } catch (error) {
+      console.error('[Challenges Mod] Could not list', collections[j], error);
+      failures.push(collections[j] + '.json');
+      continue;
+    }
+    for (var k = 0; k < keys.length; k++) {
+      var path = collections[j] + '/' + encodeURIComponent(keys[k]) + '.json';
+      if (await deleteChallengeFirebaseJsonPath(path)) {
+        deleted += 1;
+      } else {
+        failures.push(path);
+      }
     }
   }
   return { deleted: deleted, failures: failures, success: failures.length === 0 };

@@ -9,6 +9,7 @@
  * the database files themselves (nothing is duplicated here) and flags names the game no longer has:
  *
  *   STALE    list entry whose name is not in the game
+ *   EVENT    (never fails) each seasonal event in the game's settings and when its main raid ends
  *   RENAMED  EVENT_TO_ROOM_MAPPING entry whose room id exists but now has a different name
  *   LOOSE    (--verbose only, never fails) creature not in the creature table but still named in the
  *            game's text: room-script spawns (Orc Warrior, Squidgy Slime) and boss nicknames (Tentugly)
@@ -133,6 +134,27 @@ export function checkNames(game, files = { creature: readDb('creature-database.j
   }).map((p) => `${p.kind.padEnd(8)} ${p.message}`);
 }
 
+/**
+ * The event settings mapsDatabase.getRunningEventFlags reads. Returns one line per event, or a STALE line when the
+ * shape changed (the mods then only see an event while one of its raids is open).
+ */
+export function checkEventSettings(chunks, now = Date.now()) {
+  const src = chunks.find((c) => c.includes('mainRaidEndsAt:') && c.includes('passPurchaseKey:'));
+  const events = [...(src || '').matchAll(/passPurchaseKey:"([A-Z]+)_PASS_[^,]*,mainRaidEndsAt:Date\.parse\("([^"]+)"\)/g)]
+    .map((m) => ({ flag: m[1].toLowerCase(), endsAt: Date.parse(m[2]) }));
+  const stale = (what) => `STALE    event settings: ${what} (mapsDatabase.getEventConfig)`;
+  if (!events.length) return [stale('no event with passPurchaseKey and mainRaidEndsAt')];
+  const problems = [];
+  if (!/=\(\)=>[\w$]+\[[\w$]+\(\)\]/.test(src) || !src.includes('raidPool:')) problems.push(stale('phase getters with raidPool not found'));
+  if (!/edition:[\w$]+/.test(src) || !src.includes('equipNames:[')) problems.push(stale('edition.equipNames not found'));
+  const all = chunks.join('\n');
+  for (const { flag, endsAt } of events) {
+    if (!new RegExp(`return!!\\w+\\.${flag}\\}`).test(all)) problems.push(stale(`no room unlocks on "${flag}"`));
+    console.log(`EVENT    ${flag}: main raid ${endsAt > now ? 'ends' : 'ended'} ${new Date(endsAt).toISOString()}`);
+  }
+  return problems;
+}
+
 async function main() {
   const chunks = await loadChunks();
   const allText = chunks.join('\n');
@@ -143,7 +165,7 @@ async function main() {
     hasString: (name) => allText.includes(JSON.stringify(name)) || allText.includes(`'${name}'`)
   };
   if (game.creatures.size < 100) throw new Error(`only ${game.creatures.size} creature names found`);
-  const lines = [...checkNames(game)];
+  const lines = [...checkNames(game), ...checkEventSettings(chunks)];
   const failing = lines.filter((l) => !l.startsWith('LOOSE'));
   const shown = process.argv.includes('--verbose') ? lines : failing;
   await recordRun('databaseNames', failing.length ? 'drift' : 'ok');

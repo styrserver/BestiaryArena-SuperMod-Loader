@@ -47716,11 +47716,29 @@ function createNPCCooldownManager() {
   }
 
   // Resets EVERY player's Orshabaal wins (shared, global — not just you): bumps the wins epoch
-  // to a server timestamp and deletes the whole leaderboard. Each client zeroes its own count
+  // to a server timestamp and deletes every leaderboard row. Each client zeroes its own count
   // on next login, before counting its next kill, or within ~5 min while a raid is live.
+  // Rows are deleted one at a time: the database rules refuse a delete of the whole leaderboard.
+  // The epoch write needs the admin sign-in (Mod Settings → SuperMod Remote): the rules accept nothing else.
+  // It runs first, so a refused reset throws before any row is deleted.
   async function orshabaalDevResetAllWins() {
-    await FirebaseService.put(ORSHABAAL_WINS_EPOCH_PATH, { '.sv': 'timestamp' }, 'dev reset all orshabaal wins');
-    await FirebaseService.delete(ORSHABAAL_LEADERBOARD_PATH, 'dev clear orshabaal leaderboard');
+    const token = await window.SuperModRemote?.getIdToken?.();
+    if (!token) throw new Error('Admin sign-in needed: Mod Settings → Advanced → SuperMod Remote');
+    const epochResponse = await fetch(`${ORSHABAAL_WINS_EPOCH_PATH}.json?auth=${encodeURIComponent(token)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ '.sv': 'timestamp' })
+    });
+    if (epochResponse.status === 401 || epochResponse.status === 403) {
+      throw new Error('This account is not a Firebase admin (admin-uids)');
+    }
+    await FirebaseService.handleResponse(epochResponse, 'dev reset all orshabaal wins');
+    const rows = await fetch(`${ORSHABAAL_LEADERBOARD_PATH}.json?shallow=true`)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    for (const key of Object.keys(rows || {})) {
+      await FirebaseService.delete(`${ORSHABAAL_LEADERBOARD_PATH}/${encodeURIComponent(key)}`, 'dev clear orshabaal leaderboard row');
+    }
     orshabaalLeaderboardCache = null;
     await syncOrshabaalWinsEpoch();
     const summary = { epoch: orshabaalWinsEpoch, ...orshabaalDevWinsSummary() };

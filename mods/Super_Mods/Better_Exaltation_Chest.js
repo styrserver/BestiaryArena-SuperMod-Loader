@@ -48,20 +48,17 @@
   // Tier star icons for disenchant messages (T1–T5 etc.: slot-star-1.png, slot-star-2.png, ...)
   const TIER_ICON_BASE = 'https://bestiaryarena.com/assets/icons/slot-star-';
   
-  // Equipment that cannot be obtained from exaltation chests
+  // Equipment that cannot be obtained from exaltation chests (event items: see excludeEventEquipment)
   const EXCLUDED_EQUIPMENT = [
     'Amazon Armor',
     'Amazon Helmet',
     'Amazon Shield',
     'Earthborn Titan Armor',
     'Fireborn Giant Armor',
-    'Grey Tome',
     'Hailstorm Rod',
-    'Orclops Santa',
     'Paladin Armor',
     'Rainbow Shield',
-    'Windborn Colossus Armor',
-    'Witch Hat'
+    'Windborn Colossus Armor'
   ];
   window.betterExaltationChestExcludedEquipment = [...EXCLUDED_EQUIPMENT];
 

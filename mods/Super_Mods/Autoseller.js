@@ -3686,7 +3686,7 @@
         return placeholder;
     }
 
-    function getAutosellerActiveRaidEventCreatures() {
+    function getAutosellerLiveEventCreatures() {
         return window.creatureDatabase?.getLiveEventCreatureNames?.() || [];
     }
 
@@ -3711,7 +3711,7 @@
     // Helper function to get all creatures for Autoplant
     function getAllAutoplantCreatures() {
         const db = window.creatureDatabase;
-        const activeRaidEventCreatures = getAutosellerActiveRaidEventCreatures();
+        const liveEventCreatures = getAutosellerLiveEventCreatures();
         let pickerNames;
         if (typeof db?.getAutoscrollAutosellerCreaturePickerNames === 'function') {
             pickerNames = db.getAutoscrollAutosellerCreaturePickerNames();
@@ -3726,7 +3726,7 @@
             pickerNames = (db?.ALL_CREATURES || []).filter((name) => !String(name).toLowerCase().includes('gazer'));
         }
         const onMaps = filterCreaturesOnMaps(Array.isArray(pickerNames) ? pickerNames : []);
-        return [...new Set([...onMaps, ...activeRaidEventCreatures])].sort((a, b) => a.localeCompare(b));
+        return [...new Set([...onMaps, ...liveEventCreatures])].sort((a, b) => a.localeCompare(b));
     }
 
     function resolveAutosellerCurrentRoomId() {
@@ -5476,7 +5476,10 @@
 
         for (const [ignoreKey, allItems] of listPairs) {
             if (!Array.isArray(allItems) || allItems.length === 0) continue;
-            const { keepList, sellList, sellListKey } = loadAndMigrateFilterLists(ignoreKey, allItems);
+            const migrated = loadAndMigrateFilterLists(ignoreKey, allItems);
+            const sellListKey = migrated.sellListKey;
+            // Event creatures hidden while their event is off must keep their saved Keep/Sell side.
+            const { keepList, sellList } = mergeHiddenEventCreatureSelections(ignoreKey, migrated.keepList, migrated.sellList);
             const currentKeep = settings[ignoreKey] || [];
             const currentSell = settings[sellListKey] || [];
             if (!arraysEqual(currentKeep, keepList) || !arraysEqual(currentSell, sellList)) {
@@ -5684,6 +5687,8 @@
         // Function to render the equipment columns
         function renderEquipmentColumns() {
             const mapPrioritySets = getCurrentMapPriorityNameSets();
+            // Display only: the saved lists keep the hidden out-of-season event items.
+            const listed = (names) => window.equipmentDatabase?.getListedEquipmentNames?.(names) || names;
             // Get or create the columns container
             let columnsContainer = container.querySelector('.equipment-columns-container');
             
@@ -5715,7 +5720,7 @@
             // Available equipment column (keep ranges inactive here)
             const availableBox = createAutoplantCreaturesBox({
                 title: actionTitle,
-                items: availableEquipment,
+                items: listed(availableEquipment),
                 selectedCreature: null,
                 isIgnoreList: false,
                 enableContextMenu: enableContextMenu,
@@ -5738,7 +5743,7 @@
             // Selected equipment column (keep ranges active here)
             const selectedBox = createAutoplantCreaturesBox({
                 title: t('mods.autoseller.actionTitleKeep'),
-                items: selectedEquipment,
+                items: listed(selectedEquipment),
                 selectedCreature: null,
                 isIgnoreList: true,
                 enableContextMenu: enableContextMenu,
@@ -11974,7 +11979,9 @@
             const availableCreatures = getAllAutoplantCreatures();
             const availableEquipment = window.equipmentDatabase?.ALL_EQUIPMENT;
 
-            if (!availableCreatures || !availableEquipment || availableCreatures.length === 0 || availableEquipment.length === 0) {
+            // EVENT_CREATURES fills in late; without it hidden event creatures would be pruned/reset to Keep.
+            if (!availableCreatures || !availableEquipment || availableCreatures.length === 0 || availableEquipment.length === 0
+                || getEventCreatureNameSet().size === 0) {
                 cleanupRetryCount++;
                 if (cleanupRetryCount >= MAX_CLEANUP_RETRIES) {
                     console.warn('[Autoseller] Database cleanup timed out after 30 seconds - skipping cleanup to prevent data loss');

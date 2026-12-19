@@ -435,6 +435,8 @@ Data:
 
 Functions: `getAllEquipment()` (raw uncached scan), `getEquipmentNameMap()` (cached lowercase name →
 `{ gameId, item }`), `isEventEquipmentName(name)`, `getBisProgressEquipmentNames()`,
+`getListedEquipmentNames(names?)` (drops event items that are out of season and not owned; display only, never use it for
+saved lists),
 `getEquipmentCdrPercentByGameIdMap()`, `getEquipmentCooldownReductionPercent(...)`,
 `clampEquipmentTier(tier)` (1–5), `getEquipmentTierColorLabel(...)`,
 `mountEquipmentEffectComponent(...)` (see [game_state.md](game_state.md#state-api)).
@@ -466,6 +468,11 @@ Rooms and filters:
   fallback), so a new event or permanent raid needs no list edit.
 - `getEventRaidSetIds(mapId)` → the room ids released together with an event raid (same flag), including itself;
   `[mapId]` for anything without a flag. Raid Hunter lists a whole set while any map of it is running.
+- `getRunningEventFlags()` → `Set` of the flags of the events running now. Read from the game's own event settings
+  (webpack module exporting `HW_EVENT` / `XMAS_EVENT`: `passPurchaseKey` prefix = flag, `mainRaidEndsAt`, and the phase
+  getters' `raidPool` switch), plus the flag of any open event raid. `getRunningEventGameIds()` → the creatures of those
+  events' raids; `getRunningEventEquipmentNames()` → their equipment (`edition.equipNames`), or `null` when it cannot be
+  told; `creatureDatabase.getLiveEventCreatureNames()` uses it. Checked by `tools/check-database-names.mjs`.
 
 Board monsters (see [game_state.md](game_state.md#state-api) for the floor rules):
 
@@ -747,12 +754,12 @@ the loader should call them.
 - Server-side validation rules (the chunks hold only the client).
 - `serverSide.*` procedures other than `profilePageData`.
 
-### King of the Hill (pre-release, chunk review 2026-12-18)
+### King of the Hill (chunk review 2026-12-18, live since 2026-12-19)
 
 A new Christmas-event map where players fight the board of the **reigning king**, a player. The client code is in
-the bundle but the feature is **closed**: the event phase table (chunk with the Christmas config, keys `live`,
-`wind-down`, `closed`) is hard-wired to `closed`, so the room is hidden and the leaderboard is off. Everything
-below comes from the client source only; re-verify when it opens.
+the bundle, switched by the event phase table (chunk with the Christmas config, keys `live`, `wind-down`,
+`closed`). It was `closed` on 2026-12-18 and `live` in the bundle of 2026-12-19. Everything below comes from the
+client source only.
 
 #### Phases and flags
 
@@ -760,7 +767,7 @@ below comes from the client source only; re-verify when it opens.
 | --- | --- | --- |
 | `live` | yes | yes |
 | `wind-down` | no | yes |
-| `closed` (shipped) | no | no |
+| `closed` | no | no |
 
 The room's `hidden()` is `!phase.kingOfTheHill`. The admin panel (chunk 15, tab "King of the Hill") warns
 "King of the Hill is closed: what is saved here applies once it opens".
@@ -793,8 +800,10 @@ run there. `Map_Editor.js` (`{ ...room.file.data }` near the room-patch code) wa
   the board was built from; on a change it shows the toast "A new king took the hill!" and rebuilds the board
   (`showNewKing`). Replaying the result without the reign throws "Can't setup a King of the Hill game without the
   reign it was fought against".
-- The reign change is announced by the event `KING_OF_THE_HILL_REIGN_CHANGED`. How the store is filled from the
-  server (push or poll) was not resolved.
+- The reign change is announced by the event `KING_OF_THE_HILL_REIGN_CHANGED`.
+- The store is `state.raids`: `getSnapshot().context.kingOfTheHill` is a list of `{ roomId, reignId, endsAt, holder }`,
+  refilled with the raid list (`game.getLatestRaids`). The player's progress is `questLog.xmas.defeatedReigns`
+  (`{ count, lastReignId }`). `player.rooms.fking` only holds placeholder bests (9600 ticks, rank 0), never real ones.
 - A reign lasts about an hour. Admin text: "Nobody won with a full team yet: the king would keep the hill for
   another hour."
 
@@ -821,6 +830,9 @@ reigns, the strategy toggles and a "Next reign preview" (admin tRPC `kingOfTheHi
 
 - Anything keyed on a room's board contents (best runs, setups, Board Analyzer, repository setups) is meaningless
   here because the enemy team changes each reign. Test for `room.type === 'king'`, never for the room id.
-- Not yet handled by any mod; nothing in `database/` lists `fking` yet.
+- `mapsDatabase.isDynamicEventMap('fking')` is true although the room is not a raid, so totals and usage stats skip it.
+- Handled by `Better_Highscores` (panel hidden), `RunTracker` (runs and replays not saved) and the Cyclopedia page
+  (`createKingOfTheHillSection`). The page reads `kingOfTheHill` and `questLog.<event flag>.defeatedReigns` live; its
+  rules text is `KING_ROOM_NOTE` in `maps-database.js`.
 - Check tools: if a game update moves the creature or room-script code, `check-all` fails with "creature bundle
   not found" or "no chunk defines setupGameMap"; see `docs/game_updates.md`.

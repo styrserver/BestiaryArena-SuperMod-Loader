@@ -4,6 +4,66 @@
   },
   "notes": [
     {
+      "version": "5.7.6",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "changed",
+          "text": "Out-of-season event equipment you don't own is hidden from the lists."
+        },
+        {
+          "mod": "Autoseller",
+          "type": "fixed",
+          "text": "Event creatures stay listed for the whole event, not only while their raid is open, and keep their Keep/Sell choice between events."
+        },
+        {
+          "mod": "Better Boosted Maps",
+          "type": "changed",
+          "text": "All event equipment is now left out of the equipment choices."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "added",
+          "text": "Opening the auto-accept panel removes Accept players whose name no longer exists. Ignore and Decline players stay."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "changed",
+          "text": "Opening the Codex or Trades window checks waiting offers at once, and auto-accept recovers sooner from a failed or unfinished trade."
+        },
+        {
+          "mod": "Better Highscores",
+          "type": "changed",
+          "text": "The panel is hidden on King of the Hill maps."
+        },
+        {
+          "mod": "Better Teleporter",
+          "type": "changed",
+          "text": "King of the Hill is marked as an event map."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "King of the Hill has its own page with the current king, their team, the time left, your beaten reigns and the map rules. It is marked as an event map and no longer counts in totals or usage."
+        },
+        {
+          "mod": "Highscore Improvements",
+          "type": "fixed",
+          "text": "King of the Hill no longer counts in your improvement stats."
+        },
+        {
+          "mod": "RunTracker",
+          "type": "changed",
+          "text": "King of the Hill runs are no longer saved, as the enemy team changes with every king."
+        },
+        {
+          "mod": "Usage List",
+          "type": "fixed",
+          "text": "King of the Hill setups no longer count as usage."
+        }
+      ]
+    },
+    {
       "version": "5.7.5",
       "changes": [
         {

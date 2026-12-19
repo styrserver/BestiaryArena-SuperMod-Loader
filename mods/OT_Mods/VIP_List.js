@@ -3836,7 +3836,7 @@ function markChatModerationDenied(status) {
     if (chatModerationAccess !== 'denied') {
       console.warn(
         '[VIP List] /chat-moderation is blocked by Firebase rules (HTTP ' + status + '). ' +
-        'Add read/write rules for chat-moderation in Firebase Console (see docs/chat_documentation.md). ' +
+        'Add the read rule for chat-moderation in Firebase Console (see docs/chat_documentation.md). ' +
         'Delete Message still works; mute/ban need that path.'
       );
     }
@@ -3953,6 +3953,27 @@ async function assertCurrentPlayerCanSendChat(channel) {
   }
 }
 
+/**
+ * Writes to /chat-moderation with the admin sign-in (Mod Settings → SuperMod Remote); the database rules
+ * accept nothing else. Null when not signed in, or when the account is not an admin. A refused write never
+ * marks the path as denied: reads stay open, and mute/ban checks depend on them.
+ */
+async function writeChatModeration(path, method, body) {
+  let token = null;
+  try {
+    token = await window.SuperModRemote?.getIdToken?.();
+  } catch (error) {
+    console.warn('[VIP List] Admin sign-in could not be refreshed:', error.message);
+  }
+  if (!token) return null;
+  const response = await fetch(`${path}.json?auth=${encodeURIComponent(token)}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return response.status === 401 || response.status === 403 ? null : response;
+}
+
 async function muteChatPlayer(playerName, durationMs = null) {
   if (!(await canCurrentPlayerRunAllChatCleanup())) {
     return { success: false, error: 'Not authorized' };
@@ -3965,20 +3986,14 @@ async function muteChatPlayer(playerName, durationMs = null) {
   const admin = getCurrentPlayerName();
   const until = typeof durationMs === 'number' && durationMs > 0 ? Date.now() + durationMs : null;
   try {
-    const response = await fetch(`${path}.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        muted: true,
-        name: playerName,
-        by: admin,
-        at: Date.now(),
-        until
-      })
+    const response = await writeChatModeration(path, 'PUT', {
+      muted: true,
+      name: playerName,
+      by: admin,
+      at: Date.now(),
+      until
     });
-    if (markChatModerationDenied(response.status)) {
-      return { success: false, error: t('mods.vipList.adminModerationRulesRequired') };
-    }
+    if (!response) return { success: false, error: t('mods.vipList.adminSignInRequired') };
     if (!response.ok) return { success: false, error: `HTTP ${response.status}` };
     invalidateChatModerationCache(playerName);
     return { success: true, until };
@@ -3998,10 +4013,8 @@ async function unmuteChatPlayer(playerName, options = {}) {
   const path = getChatModerationPlayerPath('muted', playerName);
   if (!path) return { success: false, error: 'Moderation API unavailable' };
   try {
-    const response = await fetch(`${path}.json`, { method: 'DELETE' });
-    if (markChatModerationDenied(response.status)) {
-      return { success: false, error: t('mods.vipList.adminModerationRulesRequired') };
-    }
+    const response = await writeChatModeration(path, 'DELETE');
+    if (!response) return { success: false, error: t('mods.vipList.adminSignInRequired') };
     if (!response.ok && response.status !== 404) {
       return { success: false, error: `HTTP ${response.status}` };
     }
@@ -4024,19 +4037,13 @@ async function banChatPlayer(playerName) {
   if (!path) return { success: false, error: 'Moderation API unavailable' };
   const admin = getCurrentPlayerName();
   try {
-    const response = await fetch(`${path}.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        banned: true,
-        name: playerName,
-        by: admin,
-        at: Date.now()
-      })
+    const response = await writeChatModeration(path, 'PUT', {
+      banned: true,
+      name: playerName,
+      by: admin,
+      at: Date.now()
     });
-    if (markChatModerationDenied(response.status)) {
-      return { success: false, error: t('mods.vipList.adminModerationRulesRequired') };
-    }
+    if (!response) return { success: false, error: t('mods.vipList.adminSignInRequired') };
     if (!response.ok) return { success: false, error: `HTTP ${response.status}` };
     invalidateChatModerationCache(playerName);
     return { success: true };
@@ -4055,10 +4062,8 @@ async function unbanChatPlayer(playerName) {
   const path = getChatModerationPlayerPath('banned', playerName);
   if (!path) return { success: false, error: 'Moderation API unavailable' };
   try {
-    const response = await fetch(`${path}.json`, { method: 'DELETE' });
-    if (markChatModerationDenied(response.status)) {
-      return { success: false, error: t('mods.vipList.adminModerationRulesRequired') };
-    }
+    const response = await writeChatModeration(path, 'DELETE');
+    if (!response) return { success: false, error: t('mods.vipList.adminSignInRequired') };
     if (!response.ok && response.status !== 404) {
       return { success: false, error: `HTTP ${response.status}` };
     }
