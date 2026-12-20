@@ -995,10 +995,11 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   let rcConnected = false;
   let rcClaimed = false;
   let rcHeartbeatTimer = null;
+  let rcHeartbeatCount = 0;
   let rcHeartbeatBusy = false; // a slow network must not stack heartbeats
   let rcStreamAliveAt = 0; // last time the command stream delivered any bytes
   // Engine health for the heartbeat's remote/{device}/diag record: what the command path is doing, readable without the PC.
-  const rcDiag = { build: 'hb-poll-3', step: '', lastCheckMs: 0, lastCheckStatus: 0, checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '', buildMs: 0, stateKb: 0 };
+  const rcDiag = { build: 'hb-poll-6', step: '', lastCheckMs: 0, lastCheckStatus: 0, checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, lastCommandVia: '', lastCommandWaitMs: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '', buildMs: 0, stateKb: 0 };
   let rcStatusText = 'Not connected';
   let rcCore = null;
   // Bumped by every start and stop: a loop from an earlier start sees a different number and ends, so a
@@ -1125,6 +1126,10 @@ window.SuperModRemote = window.SuperModRemote || (() => {
               method,
               headers: { ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...(extraHeaders || {}) },
               body: hasBody ? JSON.stringify(body) : undefined,
+              // The open command stream is a GET of the same URL as the command read. Chrome's HTTP cache lets only one
+              // request per URL in flight, so the read queued behind the endless stream and timed out (PUT/DELETE and
+              // other URLs were fine). no-store skips the cache and its lock.
+              cache: 'no-store',
               signal: AbortSignal.timeout(RC_REQUEST_TIMEOUT_MS)
           }
       );
@@ -1233,7 +1238,11 @@ window.SuperModRemote = window.SuperModRemote || (() => {
               console.warn('[SuperMod Remote] command stream silent for ' + Math.round((Date.now() - rcStreamAliveAt) / 1000) + ' s: reconnecting');
               rcStreamAbort.abort();
           }
-          rcCheckCommand();
+          // The stream delivers commands; the poll is only the safety net for a stream that has gone quiet.
+          if (!rcConnected || Date.now() - rcStreamAliveAt > RC_HEARTBEAT_MS * 1.5) rcCheckCommand('poll');
+          // diag is for reading from outside, so a write every third beat (one minute) is enough.
+          rcHeartbeatCount += 1;
+          if (rcHeartbeatCount % 3 !== 1) return;
           const now = Date.now();
           rcDb('PUT', 'diag', {
               ...rcDiag,
@@ -1387,10 +1396,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       return rcFail(nonce, 'unknown command');
   }
 
-  const RC_PLAIN_KEY = 'superModRemotePlainCommands';
-  const rcPlainCommands = () => localStorage.getItem(RC_PLAIN_KEY) === '1';
-
-  async function rcCheckCommand() {
+  async function rcCheckCommand(via) {
       if (rcProcessing) {
           rcRecheck = true;
           return;
@@ -1400,19 +1406,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       rcDiag.step = 'GET command';
       try {
           // The ETag lets the DELETE below remove only this command: one the phone wrote meanwhile stays (412) and is read next.
-          // Some browsers (the owner's PC showed "The operation timed out.") never answer a request with the custom
-          // ETag header, while plain requests work. After one such timeout this browser reads and deletes plainly.
-          let res = null;
-          if (!rcPlainCommands()) {
-              try {
-                  res = await rcRequest('GET', 'command', undefined, { 'X-Firebase-ETag': 'true' });
-              } catch (error) {
-                  if (!/timeout|timed out|abort/i.test((error && error.name || '') + ' ' + (error && error.message || ''))) throw error;
-                  localStorage.setItem(RC_PLAIN_KEY, '1');
-                  rcReport('ETag request timed out, switching to plain command reads', error);
-              }
-          }
-          if (!res) res = await rcRequest('GET', 'command');
+          const res = await rcRequest('GET', 'command', undefined, { 'X-Firebase-ETag': 'true' });
           rcDiag.lastCheckStatus = res.status;
           if (!res.ok) throw rcHttpError('GET', 'command', res);
           const etag = res.headers.get('ETag');
@@ -1423,6 +1417,10 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           rcDiag.lastCheckError = '';
           if (!command) return;
           rcDiag.lastCommandAt = Date.now();
+          // How long the command waited and what found it: a stream push is about 1 s, a heartbeat poll up to 20 s.
+          rcDiag.lastCommandVia = via || 'recheck';
+          rcDiag.lastCommandWaitMs = typeof command.ts === 'number' ? Math.max(0, rcDiag.lastCommandAt - command.ts) : -1;
+          console.log('[SuperMod Remote] Command ' + String(command.cmd).slice(0, 30) + ' read via ' + rcDiag.lastCommandVia + ' after ' + rcDiag.lastCommandWaitMs + ' ms');
           let result;
           try {
               result = rcExecute(command);
@@ -1436,7 +1434,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           }
           rcDiag.step = 'DELETE command';
           let removed;
-          if (etag && !rcPlainCommands()) removed = await rcRequest('DELETE', 'command', undefined, { 'if-match': etag });
+          if (etag) removed = await rcRequest('DELETE', 'command', undefined, { 'if-match': etag });
           else if ((await rcDb('GET', 'command/nonce')) === command.nonce) removed = await rcRequest('DELETE', 'command');
           else removed = { status: 412 }; // a newer command arrived meanwhile: keep it and read it next
           if (removed.status === 412) rcRecheck = true;
@@ -1495,7 +1493,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       rcConnected = true;
       rcSetStatus('Connected');
       rcArmIdleTimer(controller);
-      rcCheckCommand(); // pick up a command that arrived while the PC was offline
+      rcCheckCommand('open'); // pick up a command that arrived while the PC was offline
       rcPublishState(true);
 
       const reader = res.body.getReader();
@@ -1519,7 +1517,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
                       const dataLine = /^data: (.*)$/m.exec(block);
                       let payload = null;
                       try { payload = dataLine ? JSON.parse(dataLine[1]) : null; } catch (_) { /* unreadable: read it */ payload = {}; }
-                      if (!payload || payload.data !== null) rcCheckCommand();
+                      if (!payload || payload.data !== null) rcCheckCommand('stream');
                   } else if (eventName === 'cancel' || eventName === 'auth_revoked') {
                       rcIdToken = null; // token expired: reconnect with a fresh one
                       controller.abort();
@@ -1724,13 +1722,19 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           // Next tick: a mod registering while its file is still loading has not set up its state yet.
           if (rcRunning) setTimeout(() => rcPublishState(true), 0);
       },
-      // Other mods: window.BARemoteMods[id] = { title, signature, getConfig, getSchema, apply }; unregister on cleanup.
+      // Other mods: registerMod(id, { title, signature, getConfig, getSchema, apply }); unregisterMod(id) on cleanup.
+      registerMod(id, definition) {
+          (window.BARemoteMods = window.BARemoteMods || {})[id] = definition;
+          if (rcRunning) setTimeout(() => rcPublishState(false), 0);
+      },
       unregisterMod(id) {
           if (!window.BARemoteMods) return;
           delete window.BARemoteMods[id];
           if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
       }
   };
+
+  localStorage.removeItem('superModRemotePlainCommands'); // left by the old timeout workaround
 
   // A no-op unless an admin signed in before (stored refresh token) and did not press Disconnect.
   if (!localStorage.getItem(RC_PAUSED_KEY)) rcStart();

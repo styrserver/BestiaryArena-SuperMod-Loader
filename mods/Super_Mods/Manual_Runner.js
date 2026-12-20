@@ -1597,11 +1597,16 @@ function updateMainButtonSealedWarning() {
       ? t('mods.manualRunner.autosellWarningTooltip')
       : (t('mods.manualRunner.buttonTooltip') || 'Run manual mode until victory (restarts on defeat)');
 
-    if (typeof api !== 'undefined' && api?.ui?.updateButton) {
-      api.ui.updateButton(BUTTON_ID, { text: displayText, tooltip });
-    } else {
-      button.textContent = displayText;
-      button.title = tooltip;
+    // Rewriting the title every second revives the native tooltip while the custom one is showing.
+    const labelKey = `${displayText}\n${tooltip}`;
+    if (button._mrLabelKey !== labelKey || !button.childNodes.length) {
+      button._mrLabelKey = labelKey;
+      if (typeof api !== 'undefined' && api?.ui?.updateButton) {
+        api.ui.updateButton(BUTTON_ID, { text: displayText, tooltip });
+      } else {
+        button.textContent = displayText;
+        button.title = tooltip;
+      }
     }
 
     const updatedButton = document.getElementById(BUTTON_ID);

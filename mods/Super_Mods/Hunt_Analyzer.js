@@ -7621,7 +7621,7 @@ function huntRemoteSchema() {
     const wins = Number(totals.wins) || 0;
     const losses = Number(totals.losses) || 0;
     const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
-    const line = (label, value) => ({ type: 'heading', label: label + ': ' + value });
+    const line = (label, value) => ({ type: 'stat', label: label + ': ' + value });
     return [
         { type: 'heading', label: 'Hunt Analyzer stats from the PC (totals follow the PC panel filter)' },
         line('Battles', n(HuntAnalyzerState.session.count)),
@@ -7643,7 +7643,7 @@ function huntRemoteSchema() {
 // One consolidated loot report over every battle that matches the phone's own map/floor filter (it does not move
 // the PC panel's filters). Same lines as the copied summary: counts, per-tier breakdown, share of battles. Capped
 // so the state the PC publishes stays small; the PC's panel and its copied summary hold everything.
-// The phone page splits a heading at its first ": " into a left label and a right value.
+// The phone page splits a stat row at its first ": " into a left label and a right value.
 const REMOTE_FILTER_KEY = 'huntAnalyzerRemoteFilter';
 const REMOTE_MAX_LOOT_LINES = 60;
 const REMOTE_MAX_CREATURE_LINES = 40;
@@ -7692,11 +7692,12 @@ function huntRemoteLootSchema(n) {
         return merged;
     });
     const heading = (label) => ({ type: 'heading', label });
-    const row = (label, value) => heading(label + ': ' + value);
+    const row = (label, value) => ({ type: 'stat', label: label + ': ' + value });
+    // Summary lines read "Name: value" (a row) or are a bare group name (a title).
     const capped = (lines, max) => {
         const shown = lines.slice(0, max).map((text) => text.trim());
         if (lines.length > shown.length) shown.push(`... +${lines.length - shown.length} more`);
-        return shown.map(heading);
+        return shown.map((text) => (/^[^:]{1,40}:\s.+$/.test(text) ? { type: 'stat', label: text } : heading(text)));
     };
     const floorLabel = filter.floor === 'ALL' ? 'all floors' : getFloorFilterLabel(filter.floor === 'UNKNOWN' ? 'UNKNOWN' : Number(filter.floor));
     const out = [
@@ -7729,13 +7730,13 @@ function huntRemoteApply(config) {
     return { ok: true, msg: 'Loot report filter applied' };
 }
 
-(window.BARemoteMods = window.BARemoteMods || {}).huntAnalyzer = {
+window.SuperModRemote?.registerMod('huntAnalyzer', {
     title: 'Hunt Analyzer',
     signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, Math.floor(getFilteredTimeHours() * 12), localStorage.getItem(REMOTE_FILTER_KEY)]),
     getConfig: huntRemoteGetFilter,
     getSchema: huntRemoteSchema,
     apply: huntRemoteApply
-};
+});
 
 exports = {
     cleanup: cleanupHuntAnalyzer,

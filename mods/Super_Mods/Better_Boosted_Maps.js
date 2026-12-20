@@ -5991,7 +5991,7 @@ function bbmRemoteApply(config) {
     return { ok: true, msg: 'Better Boosted Maps settings applied' };
 }
 
-(window.BARemoteMods = window.BARemoteMods || {}).boostedMaps = {
+window.SuperModRemote?.registerMod('boostedMaps', {
     title: 'Boosted Maps',
     signature: () => [
         localStorage.getItem('betterBoostedMapsSettings') || '',
@@ -6001,7 +6001,7 @@ function bbmRemoteApply(config) {
     getConfig: bbmRemoteGetConfig,
     getSchema: bbmRemoteSchema,
     apply: bbmRemoteApply
-};
+});
 
 context.exports = {
     toggle: toggleBoostedMaps,

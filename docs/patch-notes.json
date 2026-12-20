@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.8.1",
+      "changes": [
+        {
+          "mod": "Autoscroller",
+          "type": "fixed",
+          "text": "On phones the creature list fills the window width with more creatures per row."
+        },
+        {
+          "mod": "Dice Roller",
+          "type": "fixed",
+          "text": "On phones the creature list fills the window width with more creatures per row."
+        },
+        {
+          "mod": "Manual Runner",
+          "type": "fixed",
+          "text": "The button warning no longer shows two tooltips at once."
+        }
+      ]
+    },
+    {
       "version": "5.8.0",
       "changes": [
         {

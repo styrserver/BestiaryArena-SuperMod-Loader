@@ -9450,12 +9450,12 @@ function btRemoteApply(config) {
         // The toggle cycles disabled -> enabled -> new_task_only -> disabled; step until the target is reached.
         (async () => {
             for (let i = 0; i < 3 && taskerState !== config.state; i++) await handleToggleTasker();
-        })().catch(error => console.error('[Better Tasker] Remote state change failed:', error));
+        })().catch(error => console.error('[SuperMod Remote] Better Tasker state change failed:', error));
     }
     return { ok: true, msg: 'Better Tasker settings applied' };
 }
 
-(window.BARemoteMods = window.BARemoteMods || {}).betterTasker = {
+window.SuperModRemote?.registerMod('betterTasker', {
     title: 'Tasker',
     signature: () => [
         localStorage.getItem('betterTaskerSettings') || '',
@@ -9466,7 +9466,7 @@ function btRemoteApply(config) {
     getConfig: btRemoteGetConfig,
     getSchema: btRemoteGetSchema,
     apply: btRemoteApply
-};
+});
 
 // Export functionality for external access
 context.exports = {

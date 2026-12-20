@@ -6466,7 +6466,7 @@ function rcBuildCatalog() {
             raids.forEach(name => catalog.push({ n: name, r: region, e: !isStaticRaidEventName(name) }));
         });
     } catch (error) {
-        console.warn('[Raid Hunter] Remote control: raid list unavailable:', error.message);
+        console.warn('[SuperMod Remote] Raid Hunter raid list unavailable:', error.message);
     }
     return catalog;
 }
@@ -6484,7 +6484,7 @@ function rcBuildLiveRaids() {
             live.push({ n: name, x: raid?.expiresAt || null });
         });
     } catch (error) {
-        console.warn('[Raid Hunter] Remote control: live raids unavailable:', error.message);
+        console.warn('[SuperMod Remote] Raid Hunter live raids unavailable:', error.message);
     }
     return live;
 }
@@ -6496,8 +6496,8 @@ function rcBuildRaidDetail() {
     if (!name) return { floor: null, setup: null };
     let floor = null;
     let setup = null;
-    try { floor = getCurrentFloor(); } catch (error) { console.warn('[Raid Hunter] Remote control: floor unavailable:', error.message); }
-    try { setup = getRaidSetupMethod(name); } catch (error) { console.warn('[Raid Hunter] Remote control: setup unavailable:', error.message); }
+    try { floor = getCurrentFloor(); } catch (error) { console.warn('[SuperMod Remote] Raid Hunter floor unavailable:', error.message); }
+    try { setup = getRaidSetupMethod(name); } catch (error) { console.warn('[SuperMod Remote] Raid Hunter setup unavailable:', error.message); }
     return { floor, setup };
 }
 

@@ -1310,6 +1310,7 @@
   function createScrollArea() {
     // Grid of creature buttons inside the game's own scroll area (scrollbar shows only while it scrolls)
     const scrollArea = window.BAPanelStyle.slotGrid({ columns: 5 });
+    scrollArea.style.gridTemplateColumns = getCreatureGridColumns();
     scrollArea.style.padding = '2px';
 
     const scrollFlexWrapper = window.BAPanelStyle.scrollArea(scrollArea);
@@ -1464,7 +1465,7 @@
       
       scrollArea.innerHTML = '';
       scrollArea.style.display = 'grid';
-      scrollArea.style.gridTemplateColumns = 'repeat(5, 34px)';
+      scrollArea.style.gridTemplateColumns = getCreatureGridColumns();
       scrollArea.style.gridAutoRows = '34px';
       scrollArea.style.gap = '4px';
       
@@ -1517,7 +1518,7 @@
       
               // Ensure grid layout is maintained after clearing
         scrollArea.style.display = 'grid';
-        scrollArea.style.gridTemplateColumns = 'repeat(5, 34px)';
+        scrollArea.style.gridTemplateColumns = getCreatureGridColumns();
         scrollArea.style.gridAutoRows = '34px';
         scrollArea.style.gap = '4px';
       
@@ -3748,6 +3749,11 @@
     stackedHeights: [340, 400, 380]
   };
 
+  // Desktop: 5 fixed slot columns. Phone (stacked layout): as many 34px columns as fit the width.
+  function getCreatureGridColumns() {
+    return getDiceRollerModalDimensions().width < DICE_ROLLER_MODAL_CONFIG.phoneMaxWidth ? 'repeat(auto-fill, 34px)' : 'repeat(5, 34px)';
+  }
+
   function getDiceRollerModalDimensions() {
     const pad = DICE_ROLLER_MODAL_CONFIG.viewportPadding * 2;
     return {
@@ -3876,6 +3882,8 @@
         });
       }
 
+      const creatureGrid = contentRoot.querySelector('.dice-roller-modal-col1 div[style*="display: grid"]');
+      if (creatureGrid) creatureGrid.style.gridTemplateColumns = getCreatureGridColumns();
       applyDiceRollerColumnStyles(contentRoot.querySelector('.dice-roller-modal-col1'), col1Width);
       applyDiceRollerColumnStyles(contentRoot.querySelector('.dice-roller-modal-col2'), col2Width);
       applyDiceRollerColumnStyles(contentRoot.querySelector('.dice-roller-modal-col3'), col3Width);

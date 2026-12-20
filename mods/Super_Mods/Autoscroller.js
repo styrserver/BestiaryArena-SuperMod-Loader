@@ -2407,6 +2407,7 @@
     box.appendChild(searchContainer);
 
     const scrollContainer = window.BAPanelStyle.slotGrid({ columns: 5 });
+    scrollContainer.className = 'autoscroller-creature-grid';
     scrollContainer.style.padding = '2px';
     const pickerScroll = window.BAPanelStyle.scrollArea(scrollContainer);
     pickerScroll.style.flex = '1 1 0';
@@ -2630,6 +2631,9 @@
       // Phone: stack the columns (explicit heights, the boxes size by flex share) and scroll the window.
       // Desktop: the row layout above; styles are always set both ways so a resize restores it exactly.
       const stacked = width < AUTOSCROLLER_MODAL_CONFIG.phoneMaxWidth;
+      // Phone: as many 34px creature columns as fit; desktop: 5
+      const creatureGrid = contentRoot.querySelector('.autoscroller-creature-grid');
+      if (creatureGrid) creatureGrid.style.gridTemplateColumns = stacked ? 'repeat(auto-fill, 34px)' : 'repeat(5, 34px)';
       contentRoot.style.flexDirection = stacked ? 'column' : 'row';
       contentRoot.style.overflowY = stacked ? 'auto' : 'hidden';
       contentRoot.style.overflowX = 'hidden';

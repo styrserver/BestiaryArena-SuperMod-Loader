@@ -1332,13 +1332,13 @@
     return { ok: true, msg: 'Better Daycare settings applied' };
   }
 
-  (window.BARemoteMods = window.BARemoteMods || {}).daycare = {
+  window.SuperModRemote?.registerMod('daycare', {
     title: 'Daycare',
     signature: () => JSON.stringify([config.autoHandleDaycare, config.queue, getMonsterIdsCurrentlyInDaycare().size, getOwnedMonsters().length]),
     getConfig: remoteGetConfig,
     getSchema: remoteSchema,
     apply: remoteApply
-  };
+  });
 
   exports = {
     getQueue: () => config.queue.slice(),

@@ -12385,19 +12385,19 @@
                 if (patch.autoMode === 'autoplant') updatePlantMonsterFilter(getSettings().autoplantIgnoreList || []);
                 else if (current.autoMode === 'autoplant') removePlantMonsterFilter();
             } catch (error) {
-                console.warn('[Autoseller] Remote mode change follow-up failed:', error.message);
+                console.warn('[SuperMod Remote] Autoseller mode change follow-up failed:', error.message);
             }
         }
         return { ok: true, msg: 'Autoseller settings applied' };
     }
 
-    (window.BARemoteMods = window.BARemoteMods || {}).autoseller = {
+    window.SuperModRemote?.registerMod('autoseller', {
         title: 'Autoseller',
         signature: () => localStorage.getItem('autoseller-settings') || '',
         getConfig: asRemoteGetConfig,
         getSchema: asRemoteGetSchema,
         apply: asRemoteApply
-    };
+    });
 
     if (typeof exports !== 'undefined') {
         exports = {
