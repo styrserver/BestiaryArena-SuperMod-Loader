@@ -250,7 +250,8 @@ function normalizeName(name) {
 /**
  * Determines the category of an item for sorting purposes
  * @param {Object} item - The item object
- * @returns {number} Category priority: 1=Runes, 2=Equipment, 3=Everything else
+ * @returns {number} Category priority: 1=Runes, 2=Equipment, 3=Everything else, 4=Codex cards
+ *   (4 so the numbers saved in search facts and group labels stay as they were)
  */
 const itemCategoryCache = new WeakMap();
 const RUNE_NAME_RE = /\brune/i;
@@ -261,8 +262,8 @@ const EQUIPMENT_STAT_ORDER = { ad: 1, ap: 2, hp: 3 };
 function getItemCategory(item) {
     let category = itemCategoryCache.get(item);
     if (category === undefined) {
-        // 1 = Runes, 2 = Equipment, 3 = Everything else
-        category = RUNE_NAME_RE.test(item.originalName || '') ? 1 : (item.isEquipment ? 2 : 3);
+        // 1 = Runes, 2 = Equipment, 3 = Everything else, 4 = Codex cards
+        category = item.isCard ? 4 : (RUNE_NAME_RE.test(item.originalName || '') ? 1 : (item.isEquipment ? 2 : 3));
         itemCategoryCache.set(item, category);
     }
     return category;
@@ -916,6 +917,7 @@ function slimLootItemForPersistence(item) {
         stat: item.stat != null ? item.stat : null
     };
     if (item._descriptiveRarity) out._descriptiveRarity = item._descriptiveRarity;
+    if (item.isCard) out.isCard = true;
     if (!isNumericHuntSpriteId(item.spriteId)) {
         const src = item.src || item.spriteSrc;
         if (src) out.src = src;
@@ -3168,6 +3170,112 @@ function getCreatureDetails(monsterDrop) {
     };
 }
 
+// Reward-screen fields the analyzer reads or deliberately ignores (the game's reward dialog destructures the same
+// list). Every other field is a drop type added after this was written: see collectExtraRewardDrops().
+// tools/check-reward-screen.mjs compares this list with the live game after each update.
+const KNOWN_REWARD_KEYS = new Set([
+    'victory', 'roomId', 'isBoosted', 'isTickHighscore', 'isRankHighscore', 'isFloorHighscore', 'rank', 'bestTick',
+    'bestRank', 'floor', 'bestFloor', 'gameTicks', 'monsterDrop', 'monsterContainerIsFull', 'equipDrop',
+    'equipContainerIsFull', 'loot', 'party', 'expReward', 'defeatedEnemies', 'nextSuggestedRoomId', 'monsters'
+]);
+// <category>CardDrop -> { category, id }. The game keeps the same open-ended registry, so a new card type needs no code here.
+const REWARD_CARD_KEY = /^(\w+?)CardDrop$/;
+const REWARD_CARD_ICONS = { mount: '/assets/icons/mount.png', outfit: '/assets/icons/outfits.png', backpack: '/assets/icons/bag.png' };
+const REWARD_DROP_KEY = /(Drops?|Rewards?)$/;
+const reportedRewardKeys = new Set();
+
+// Card names (mount, outfit and backpack cards carry none) come from the game's own name tables, found by a known
+// entry like Better Codex does. A miss falls back to "<category> card #<id>" and is retried a few times.
+const REWARD_CARD_TABLES = {
+    outfit: ['Rift Warrior":{id:', 'id'],
+    mount: ['Widow Queen":{id:', 'id'],
+    backpack: ['Raccoon Backpack":{spriteId:', 'spriteId']
+};
+let rewardCardNames = null;
+let rewardCardLookupTries = 0;
+
+function getRewardCardNames() {
+    if (rewardCardNames) return rewardCardNames;
+    if (rewardCardLookupTries >= 5) return null;
+    rewardCardLookupTries++;
+    try {
+        const registry = window.webpackChunk_N_E;
+        let webpackRequire = null;
+        registry.push([['hunt-analyzer-cards-' + Date.now()], {}, (req) => { webpackRequire = req; }]);
+        const names = {};
+        for (const [category, [marker, idField]] of Object.entries(REWARD_CARD_TABLES)) {
+            const id = Object.keys(webpackRequire.m).find((key) => String(webpackRequire.m[key]).includes(marker));
+            const table = new Map();
+            if (id !== undefined) {
+                Object.values(webpackRequire(id)).forEach((value) => {
+                    if (!value || typeof value !== 'object') return;
+                    (value instanceof Map ? Array.from(value.values()) : Object.values(value)).forEach((entry) => {
+                        if (entry?.name && entry[idField] !== undefined) {
+                            table.set(Number(entry[idField]), { name: entry.name, rarity: Number(entry.rarity) || null });
+                        }
+                    });
+                });
+            }
+            names[category] = table;
+        }
+        // Cached only when every table was read; otherwise the next card tries again.
+        if (Object.values(names).every((table) => table.size > 0)) rewardCardNames = names;
+        return names;
+    } catch (error) {
+        console.warn('[Hunt Analyzer] Card names unavailable:', error);
+        return null;
+    }
+}
+
+function cardLootEntry(category, id) {
+    const info = getRewardCardNames()?.[category]?.get(Number(id));
+    const isItemSprite = category === 'backpack' && Number.isFinite(Number(id));
+    return {
+        count: 1,
+        originalName: info?.name || `${category} card #${id}`,
+        rarity: info?.rarity || 4,
+        // Backpack cards are item sprites; others get their category icon, which needs a non-numeric id.
+        spriteId: isItemSprite ? Number(id) : `${category}-card-${id}`,
+        src: isItemSprite ? undefined : (REWARD_CARD_ICONS[category] || '/assets/icons/unknown.png'),
+        isEquipment: false,
+        isCard: true,
+        stat: null
+    };
+}
+
+// Drops on the reward screen that no other code here reads: codex cards and any field the game adds later.
+// Returns loot-shaped entries so counting, rates, persistence and display work unchanged.
+function collectExtraRewardDrops(rewardScreen) {
+    const entries = [];
+    for (const [key, value] of Object.entries(rewardScreen || {})) {
+        if (value == null || KNOWN_REWARD_KEYS.has(key)) continue;
+        const card = REWARD_CARD_KEY.exec(key);
+        if (card) {
+            entries.push(cardLootEntry(card[1], value));
+            continue;
+        }
+        if (!reportedRewardKeys.has(key)) {
+            reportedRewardKeys.add(key);
+            let sample = '';
+            try { sample = JSON.stringify(value).slice(0, 200); } catch { /* not serialisable */ }
+            window.BestiaryLoaderErrorLog?.report?.('Hunt_Analyzer', `Unknown rewardScreen field "${key}"`, sample);
+        }
+        if (!REWARD_DROP_KEY.test(key)) continue;
+        const count = typeof value === 'number' ? value : (Array.isArray(value) ? value.length : 1);
+        if (!(count > 0)) continue;
+        entries.push({
+            count,
+            originalName: key,
+            rarity: 1,
+            spriteId: `reward-${key}`,
+            src: '/assets/icons/unknown.png',
+            isEquipment: false,
+            stat: null
+        });
+    }
+    return entries;
+}
+
 function getRewardMonsterDrops(serverResults) {
     if (!serverResults || typeof serverResults !== 'object') return [];
     const rewardScreen = serverResults.rewardScreen || {};
@@ -3693,6 +3801,11 @@ class DataProcessor {
     }
     HuntAnalyzerState.totals.staminaRecovered += sessionStaminaRecovered;
 
+    // Codex cards and drop fields added by game updates
+    for (const entry of collectExtraRewardDrops(rewardScreen)) {
+      mergeAggregateEntry(aggregatedLootForSession, buildLootAggregateKey(entry), entry);
+    }
+
     // Process Creature Drop(s) - manual mode can provide rewardScreen.monsters/next.monsterDrop.
     getRewardMonsterDrops(serverResults).forEach((monsterDrop) => {
       const creature = getCreatureDetails(monsterDrop);
@@ -4165,10 +4278,10 @@ function createGridGroupHeader() {
 }
 
 // Loot groups, same split as the default sort (getItemCategory). Only shown while that sort is active.
-const LOOT_GROUP_LABEL_KEYS = { 1: 'lootGroupRunes', 2: 'lootGroupEquipment', 3: 'lootGroupItems' };
-// Panel order of the loot sections: Equipment, Items, Runes (the English titles' alphabetical order,
-// fixed so it does not change with the language), then the usual item order
-const LOOT_GROUP_PANEL_RANK = { 2: 1, 3: 2, 1: 3 };
+const LOOT_GROUP_LABEL_KEYS = { 1: 'lootGroupRunes', 2: 'lootGroupEquipment', 3: 'lootGroupItems', 4: 'lootGroupCards' };
+// Panel order of the loot sections: Equipment, Cards, Items, Runes (equipment and cards first as on the
+// game's own reward screen, fixed so it does not change with the language), then the usual item order
+const LOOT_GROUP_PANEL_RANK = { 2: 1, 4: 2, 3: 3, 1: 4 };
 function compareLootGroups(a, b) {
     return LOOT_GROUP_PANEL_RANK[getItemCategory(a)] - LOOT_GROUP_PANEL_RANK[getItemCategory(b)];
 }
@@ -4289,7 +4402,7 @@ function getLootRarityText(item) {
 
 function getLootSearchFacts(item, dropBattles, battles) {
     const category = getItemCategory(item);
-    const types = [['rune'], ['equipment', 'equip'], ['item', 'other']][category - 1].slice();
+    const types = [['rune'], ['equipment', 'equip'], ['item', 'other'], ['card', 'codex']][category - 1].slice();
     types.push(t('mods.huntAnalyzer.' + LOOT_GROUP_LABEL_KEYS[category]).toLowerCase());
     // Every rarity the item dropped in, not just its best one
     const words = (item.parts || [item]).map((part) => String(getLootRarityText(part)).toLowerCase()).filter(Boolean);
@@ -7496,9 +7609,41 @@ function huntRemoteSchema() {
         line('Dust', n(totals.dust)),
         line('Shiny / sealed', n(totals.shiny) + ' / ' + n(totals.sealed)),
         line('Stamina spent / recovered', n(totals.staminaSpent) + ' / ' + n(totals.staminaRecovered)),
-        line('Dragon Plant collects', n(totals.dragonPlantCollects))
+        line('Dragon Plant collects', n(totals.dragonPlantCollects)),
+        ...huntRemoteMapSchema(n)
     ];
 }
+
+// Same numbers as the copied summary's "Map Analysis", one block per map (busiest first). The list is capped so
+// the state the PC publishes stays small; the PC's panel and its copied summary hold everything.
+const REMOTE_MAX_MAPS = 8;
+const REMOTE_MAX_DROP_LINES = 25;
+function huntRemoteMapSchema(n) {
+    const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
+    const mapGroups = memoizeForSessions(`remoteMaps\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`,
+        (sessions) => buildMapGroupsFromSessions(sessions.filter(sessionMatchesFilters)));
+    const names = Object.keys(mapGroups).sort((a, b) => mapGroups[b].sessions - mapGroups[a].sessions);
+    const heading = (label) => ({ type: 'heading', label });
+    const capped = (lines) => {
+        const shown = lines.slice(0, REMOTE_MAX_DROP_LINES).map((text) => text.trim());
+        if (lines.length > shown.length) shown.push(`... +${lines.length - shown.length} more`);
+        return shown.map(heading);
+    };
+    const out = [];
+    names.slice(0, REMOTE_MAX_MAPS).forEach((name) => {
+        const map = mapGroups[name];
+        const rate = getWinRatePercent(map.wins, map.losses);
+        out.push(heading(`${name}: ${n(map.sessions)} battles, ${rate}% wins, gold ${n(map.totalGold)}, exp ${n(map.totalExperience)}`));
+        out.push(heading(`Equipment ${n(map.totalEquipment)} | Creatures ${n(map.totalCreatures)}${formatShinySealedSuffix(map.totalShiny, map.totalSealed, 'shiny', 'sealed')}`));
+        const loot = Array.from(map.loot.values()).sort(compareLootEntries);
+        if (loot.length) out.push(heading('Loot'), ...capped(formatLootSummaryLines(loot, map)));
+        const creatures = Array.from(map.creatures.values()).sort(compareCreatureEntries);
+        if (creatures.length) out.push(heading('Creatures'), ...capped(formatCreatureSummaryLines(creatures, map)));
+    });
+    if (names.length > REMOTE_MAX_MAPS) out.push(heading(`... +${names.length - REMOTE_MAX_MAPS} more maps`));
+    return out;
+}
+
 
 (window.BARemoteMods = window.BARemoteMods || {}).huntAnalyzer = {
     title: 'Hunt Analyzer',

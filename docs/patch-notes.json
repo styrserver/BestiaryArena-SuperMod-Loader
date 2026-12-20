@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.7.11",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "added",
+          "text": "Tracks codex card drops (mounts, backpacks) in their own Cards group, and any new drop type the game adds."
+        }
+      ]
+    },
+    {
       "version": "5.7.10",
       "changes": [
         {
