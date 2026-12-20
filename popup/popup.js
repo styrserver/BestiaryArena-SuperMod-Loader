@@ -127,7 +127,7 @@ function getStoredColorMode() {
     const stored = localStorage.getItem(COLOR_MODE_STORAGE_KEY);
     if (stored === 'dark' || stored === 'light') return stored;
   } catch (_) {}
-  return 'light'; // default when unset
+  return 'dark'; // default when unset
 }
 
 function applyColorMode(mode, { persist = true } = {}) {
@@ -168,7 +168,7 @@ function applyPopupTheme(themeName) {
   document.documentElement.setAttribute('data-theme', themeName || 'default');
 }
 
-// Apply stored mode ASAP to avoid a dark flash (light is default)
+// Apply stored mode ASAP to avoid a dark flash (dark is default)
 applyColorMode(getStoredColorMode(), { persist: false });
 
 
@@ -1606,8 +1606,8 @@ function fitCategoryFilterLabels() {
   const applyFit = () => {
     buttons.forEach((btn) => {
       if (btn.offsetParent === null && btn.clientWidth === 0) return;
-      const maxSize = 11;
-      const minSize = 7;
+      const maxSize = 15;
+      const minSize = 12;
       let size = maxSize;
       btn.style.fontSize = `${size}px`;
       // Shrink until the label fits the equal-width tab

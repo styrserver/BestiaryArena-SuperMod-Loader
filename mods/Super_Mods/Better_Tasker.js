@@ -4833,10 +4833,10 @@ function createMonsterSelectionSettings() {
         const hasUnselected = totalCreatures > 0 && selectedCount < totalCreatures;
         warning.style.display = hasUnselected ? 'block' : 'none';
         if (hasUnselected) {
-            warning.textContent = tReplace('mods.betterTasker.warningUnselectedCreatures', {
+            window.BANativeIcon.setText(warning, tReplace('mods.betterTasker.warningUnselectedCreatures', {
                 selectedCount: selectedCount,
                 totalCreatures: totalCreatures
-            });
+            }));
         }
     };
     

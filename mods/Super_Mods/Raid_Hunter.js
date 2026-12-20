@@ -9,7 +9,9 @@ const {
   hasSavedSetup,
   readAutomatorConfig,
   isDocumentHidden,
-  isElementVisible
+  isElementVisible,
+  getRegionsWithRoomsInOrder,
+  getRealRegionName
 } = window.BAAutomation;
 
 
@@ -5161,129 +5163,12 @@ function createOtherSettings() {
 }
 
 // Raid list shown in the settings modal (and mirrored to the remote page): every permanent raid plus the
-// event raids running now, grouped by region.
+// event raids running now, grouped by region. Order comes straight from the game: REGIONS in game order,
+// each region's rooms array in game order.
 function buildRaidListGroups() {
-    // Build static raid groups from maps-database EVENT_TO_ROOM_MAPPING + live REGIONS.
-    // Do not hardcode region→raid lists here; mapping is the single source of truth.
-    function getRegionNameForRoomId(roomId) {
-        try {
-            const regions = globalThis.state?.utils?.REGIONS;
-            if (!regions || !Array.isArray(regions)) return null;
-            
-            for (const region of regions) {
-                if (region.rooms && Array.isArray(region.rooms)) {
-                    const hasRoom = region.rooms.some(room => room.id === roomId);
-                    if (hasRoom) {
-                        if (typeof globalThis.mapsDatabase?.getRegionDisplayNameFromRegion === 'function') {
-                            return globalThis.mapsDatabase.getRegionDisplayNameFromRegion(region);
-                        }
-                        if (typeof globalThis.mapsDatabase?.getRegionDisplayName === 'function' && region.id) {
-                            return globalThis.mapsDatabase.getRegionDisplayName(region.id);
-                        }
-                        return region.name || region.id || null;
-                    }
-                }
-            }
-        } catch (error) {
-            console.error('[Raid Hunter] Error getting region for room:', error);
-        }
-        return null;
-    }
-
-    function buildStaticRaidGroupsFromMapping() {
-        const groups = {};
-        const mapping = getEventToRoomMapping();
-
-        for (const [eventName, roomId] of Object.entries(mapping)) {
-            if (!eventName || !roomId) continue;
-            const regionName = getRegionNameForRoomId(roomId) || 'Other';
-            if (!groups[regionName]) {
-                groups[regionName] = [];
-            }
-            if (!groups[regionName].includes(eventName)) {
-                groups[regionName].push(eventName);
-            }
-        }
-        return groups;
-    }
-
-    const raidGroups = buildStaticRaidGroupsFromMapping();
-    
-    // Enhanced: Add ALL raid maps from game state that aren't already in the static mapping
-    // This ensures all raid maps are visible, with Event badges for non-core raids
-    try {
-        const knownStatic = new Set(Object.values(raidGroups).flat());
-        const regions = globalThis.state?.utils?.REGIONS;
-
-        if (regions && Array.isArray(regions)) {
-            for (const region of regions) {
-                if (region.rooms && Array.isArray(region.rooms)) {
-                    const regionName = (typeof globalThis.mapsDatabase?.getRegionDisplayNameFromRegion === 'function'
-                        ? globalThis.mapsDatabase.getRegionDisplayNameFromRegion(region)
-                        : null) || region.name || region.id;
-
-                    // Initialize region if it doesn't exist
-                    if (!raidGroups[regionName]) {
-                        raidGroups[regionName] = [];
-                    }
-
-                    // Add all raid maps from this region that aren't already listed
-                    for (const room of region.rooms) {
-                        if (room.raid === true) {
-                            const raidName = getEventNameForRoomId(room.id);
-                            if (raidName && !raidName.startsWith('Unknown') && !raidGroups[regionName].includes(raidName)) {
-                                raidGroups[regionName].push(raidName);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Also add any currently active raids (fallback for edge cases)
-        const raidState = globalThis.state?.raids?.getSnapshot?.();
-        const list = raidState?.context?.list || [];
-
-        for (const raid of list) {
-            const raidName = getEventNameForRoomId(raid.roomId);
-            if (!raidName || raidName.startsWith('Unknown') || knownStatic.has(raidName)) {
-                continue; // Skip already added or invalid raids
-            }
-
-            // Get the region for this raid
-            const regionName = getRegionNameForRoomId(raid.roomId);
-
-            if (regionName && raidGroups[regionName]) {
-                // Add to the correct region
-                if (!raidGroups[regionName].includes(raidName)) {
-                    raidGroups[regionName].push(raidName);
-                }
-            } else if (regionName) {
-                if (!raidGroups[regionName]) {
-                    raidGroups[regionName] = [];
-                }
-                if (!raidGroups[regionName].includes(raidName)) {
-                    raidGroups[regionName].push(raidName);
-                }
-            } else {
-                // Fallback: Unknown region
-                if (!raidGroups['Other']) {
-                    raidGroups['Other'] = [];
-                }
-                if (!raidGroups['Other'].includes(raidName)) {
-                    raidGroups['Other'].push(raidName);
-                }
-            }
-        }
-    } catch (error) {
-        console.error('[Raid Hunter] Error populating all raid maps:', error);
-    }
-
-    // Hide every event raid that is not running now (the list above adds every raid room of the game,
-    // so finished events stayed listed forever). Running = in the game's raid list and not expired.
-    // Hiding only affects this list: autoSaveSettings keeps the saved state of hidden event raids.
-    const raidStateForFilter = globalThis.state?.raids?.getSnapshot?.();
-    const activeRaidList = raidStateForFilter?.context?.list || [];
+    // Running = in the game's raid list and not expired. Permanent raids are always listed; finished
+    // events are hidden (autoSaveSettings keeps their saved state).
+    const activeRaidList = globalThis.state?.raids?.getSnapshot?.()?.context?.list || [];
     const now = Date.now();
     const activeRaidNames = new Set(
         activeRaidList
@@ -5292,15 +5177,26 @@ function buildRaidListGroups() {
             .filter(Boolean)
     );
     const isRaidListed = (raidName) => {
-        if (isStaticRaidEventName(raidName)) return true; // permanent raids are always listed
+        if (!raidName || raidName.startsWith('Unknown')) return false;
+        if (isStaticRaidEventName(raidName)) return true;
         return getRaidEventSetNames(raidName).some(name => activeRaidNames.has(name));
     };
 
-    Object.keys(raidGroups).forEach(region => {
-        raidGroups[region] = raidGroups[region].filter(isRaidListed);
-    });
+    const groups = {};
+    const placed = new Set();
+    for (const region of getRegionsWithRoomsInOrder()) {
+        const raids = (region.rooms || [])
+            .filter(room => room?.raid === true)
+            .map(room => getEventNameForRoomId(room.id))
+            .filter(isRaidListed);
+        raids.forEach(name => placed.add(name));
+        if (raids.length) groups[getRealRegionName(region)] = raids;
+    }
 
-    return raidGroups;
+    // A running raid whose room is in no region goes last, so it is never hidden.
+    const orphans = [...activeRaidNames].filter(name => !placed.has(name) && isRaidListed(name));
+    if (orphans.length) groups['Other'] = orphans;
+    return groups;
 }
 
 // Create Raid Map Selection section

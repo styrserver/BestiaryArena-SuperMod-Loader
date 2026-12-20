@@ -3669,7 +3669,7 @@ function createConfigPanel(startAnalysisCallback) {
   const hasAlly = hasAllyCreaturesOnBoard();
   if (!hasAlly) {
     const warningMsg = document.createElement('div');
-    warningMsg.textContent = t('mods.boardAnalyzer.noAllyWarning');
+    window.BANativeIcon.setText(warningMsg, t('mods.boardAnalyzer.noAllyWarning'));
     warningMsg.style.cssText = 'color: #e74c3c; margin-top: 8px; padding: 8px; background-color: rgba(231, 76, 60, 0.1); border-radius: 4px; font-size: 0.9em;';
     content.appendChild(warningMsg);
   }
@@ -3684,7 +3684,7 @@ function createConfigPanel(startAnalysisCallback) {
         if (!hasAllyCreaturesOnBoard()) {
           api.ui.components.createModal({
             title: t('mods.boardAnalyzer.cannotStartTitle'),
-            content: t('mods.boardAnalyzer.noAllyWarning'),
+            content: window.BANativeIcon.stripWarning(t('mods.boardAnalyzer.noAllyWarning')),
             buttons: [{ text: t('controls.ok'), primary: true }]
           });
           return;

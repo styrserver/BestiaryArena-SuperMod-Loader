@@ -1301,10 +1301,10 @@ function formatSecondsForLog(ms) {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-// One prefix for all battle-timing lines. The normal path logs one line per battle (in
-// applyBattleDuration); everything else here only logs when timing goes wrong.
+// One prefix for all battle-timing lines. Problems (skipped or unfinished battle, bad duration) warn; the normal
+// one-line-per-battle summary (in applyBattleDuration) is verbose-only.
 function logBattleTiming(message, ...details) {
-  console.log(`[Hunt Analyzer] Battle timing: ${message}`, ...details);
+  console.warn(`[Hunt Analyzer] Battle timing: ${message}`, ...details);
 }
 
 // newGame: start timing this battle and stop it when its world reports the end.
@@ -1387,8 +1387,8 @@ function applyBattleDuration(battle) {
   const skipAfterMs = typeof skipAt === 'number' && skipAt >= battle.startMs && skipAt <= battle.endMs
     ? skipAt - battle.startMs
     : null;
-  logBattleTiming(
-    `battle=${formatSecondsForLog(ms)} idleBefore=${formatOptional(battle.idleBeforeMs)} ` +
+  console.debug(
+    `[Hunt Analyzer] Battle timing: battle=${formatSecondsForLog(ms)} idleBefore=${formatOptional(battle.idleBeforeMs)} ` +
     `resultAfter=${formatOptional(battle.resultAfterMs)} skipClickAfter=${formatOptional(skipAfterMs)} ` +
     `endAfterSkip=${formatOptional(skipAfterMs == null ? null : battle.endMs - skipAt)} | totals: battle=${formatOptional(battleTotalMs)} idle=${formatOptional(idleTotalMs)}`
   );
@@ -1762,7 +1762,7 @@ function isHuntAnalyzerAnalysisBlockingActive() {
 function pauseHuntAnalyzerForAnalysis() {
   if (huntAnalyzerPausedForAnalysis) return;
   huntAnalyzerPausedForAnalysis = true;
-  console.log('[Hunt Analyzer] Board Analyzer active - pausing panel updates and tracking');
+  console.debug('[Hunt Analyzer] Board Analyzer active - pausing panel updates and tracking');
 
   huntAnalyzerPausedUpdateInterval = !!updateIntervalId;
   if (updateIntervalId) {
@@ -1790,7 +1790,7 @@ function pauseHuntAnalyzerForAnalysis() {
 function resumeHuntAnalyzerAfterAnalysis() {
   if (!huntAnalyzerPausedForAnalysis) return;
   huntAnalyzerPausedForAnalysis = false;
-  console.log('[Hunt Analyzer] Analysis finished - resuming Hunt Analyzer');
+  console.debug('[Hunt Analyzer] Analysis finished - resuming Hunt Analyzer');
 
   const panel = document.getElementById(PANEL_ID);
   if (panel?.getAttribute(HUNT_ANALYZER_ANALYSIS_HIDDEN_ATTR) === '1') {
@@ -2428,7 +2428,7 @@ const _saveTimings = { recent: [], slowest: [] };
 function recordSaveTiming(kind, battles, manifestMs, blockedMs, queueMs = 0) {
     const text = `${kind} rewrite, ${battles} battles, manifest ${manifestMs.toFixed(1)}ms, ` +
         `blocked ${blockedMs.toFixed(1)}ms` + (kind === 'full' ? `, queue ${queueMs.toFixed(1)}ms` : '');
-    console.log(`[Hunt Analyzer] Save timing: ${text}`);
+    console.debug(`[Hunt Analyzer] Save timing: ${text}`);
     const sample = { ts: Date.now(), cost: blockedMs + queueMs, text };
     _saveTimings.recent = [..._saveTimings.recent, sample].slice(-SAVE_TIMING_KEEP);
     _saveTimings.slowest = [..._saveTimings.slowest, sample].sort((a, b) => b.cost - a.cost).slice(0, SAVE_TIMING_KEEP);
@@ -4183,7 +4183,7 @@ function getAvailableFloorFilterValues() {
 // Existing cells are reused and re-ordered instead of recreating every portrait on each battle.
 // groupOf(data) -> { id, label } puts a Codex-style header (title between separator lines) in front of each
 // run of entries from the same group; no headers when everything is in one group.
-function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCell, groupOf, emptyText }) {
+function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCell, groupOf, emptyText, collapseKind }) {
     if (!container._haGrid || container._haGrid.parentNode !== container) {
         container.innerHTML = '';
         container._haGrid = createUnifiedGridContainer();
@@ -4221,9 +4221,10 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
             if (group.id !== lastGroupId) {
                 let header = container._haHeaders.get(group.id);
                 if (!header) {
-                    header = createGridGroupHeader();
+                    header = createGridGroupHeader(container, collapseKind, group.id);
                     container._haHeaders.set(group.id, header);
                 }
+                updateGroupToggle(header, isGroupCollapsed(collapseKind, group.id));
                 header._haTitle.textContent = `${group.label} (${(groupTotals.get(group.id) || 0).toLocaleString()})`;
                 header.style.paddingTop = lastGroupId === null ? '0' : '';
                 seenHeaders.add(group.id);
@@ -4247,6 +4248,8 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
         } else if (refreshCell) {
             refreshCell(record.cell, data, key);
         }
+        record.cell._haGroup = showHeaders ? groups[index].id : null;
+        record.cell.style.display = showHeaders && isGroupCollapsed(collapseKind, groups[index].id) ? 'none' : '';
         place(record.cell);
     }
     for (const [id, header] of container._haHeaders) {
@@ -4269,11 +4272,38 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
     }
 }
 
-function createGridGroupHeader() {
-    // Same as the Loot / Creatures section title: separator, title, separator
+// Groups (Equipment, Sealed, ...) the user folded away, saved as "<loot|creature>:<group id>"
+const COLLAPSED_GROUPS_KEY = 'huntAnalyzerCollapsedGroups';
+const collapsedGroups = (() => {
+    try { return new Set(JSON.parse(localStorage.getItem(COLLAPSED_GROUPS_KEY) || '[]')); } catch (_) { return new Set(); }
+})();
+function isGroupCollapsed(kind, groupId) {
+    return collapsedGroups.has(`${kind}:${groupId}`);
+}
+function updateGroupToggle(header, collapsed) {
+    window.BAPanelStyle.setIcon(header._haToggle, collapsed ? 'plus' : 'minus');
+    header._haToggle.title = collapsed ? t('mods.huntAnalyzer.expandGroup') : t('mods.huntAnalyzer.collapseGroup');
+}
+function createGridGroupHeader(container, kind, groupId) {
+    // Same as the Loot / Creatures section title: separator, title, separator, with a fold button after the last separator
     const { header, title } = window.BAPanelStyle.titledSeparator();
     header.style.gridColumn = '1 / -1';
     header._haTitle = title;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.style.cssText = 'flex:none;padding:0;border:0;background:none;color:inherit;cursor:pointer;display:inline-flex;';
+    toggle.addEventListener('click', () => {
+        const key = `${kind}:${groupId}`;
+        const collapsed = !collapsedGroups.delete(key);
+        if (collapsed) collapsedGroups.add(key);
+        try { localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsedGroups])); } catch (_) { /* ignore */ }
+        for (const record of container._haCells.values()) {
+            if (record.cell._haGroup === groupId) record.cell.style.display = collapsed ? 'none' : '';
+        }
+        updateGroupToggle(header, collapsed);
+    });
+    header._haToggle = toggle;
+    header.appendChild(toggle);
     return header;
 }
 
@@ -4493,6 +4523,7 @@ function renderAllSessions() {
         {
             emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
             groupOf: getLootGroup,
+            collapseKind: 'loot',
             keyOf: (data) => (data.isPart || !data.parts ? buildLootAggregateKey(data) : data.groupKey),
             signatureOf: (data) => `${prefix}|${data.count}|${data.rarity}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getLootEntryDropBattles(data, rates), battles)}`,
             refreshCell: (cell, data) => refreshCellRateTooltip(cell, getLootEntryDropBattles(data, rates), battles),
@@ -4521,6 +4552,7 @@ function renderAllSessions() {
         {
             emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
             groupOf: getCreatureGroup,
+            collapseKind: 'creature',
             keyOf: (data) => (data.isPart || !data.parts ? buildCreatureAggregateKey(data) : data.groupKey),
             signatureOf: (data) => `${prefix}|${data.count}|${data.tierLevel}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getCreatureEntryDropBattles(data, rates), battles)}`,
             refreshCell: (cell, data) => refreshCellRateTooltip(cell, getCreatureEntryDropBattles(data, rates), battles),
@@ -4703,7 +4735,7 @@ function reconcilePendingEventsIntoSessions(events, { idKey, capturedKey, getCap
             if (captured.length >= capacity) continue;
             captured.push(toEntry(event));
             changed = true;
-            console.log(`[Hunt Analyzer] Reconciled ${describe(event)} into session: room=${session.roomName || 'Unknown'} (id=${event[idKey] || 'n/a'})`);
+            console.debug(`[Hunt Analyzer] Reconciled ${describe(event)} into session: room=${session.roomName || 'Unknown'} (id=${event[idKey] || 'n/a'})`);
             return false;
         }
         return true;
@@ -4794,7 +4826,7 @@ const HUNT_ANALYZER_TRACKED_TRPC_ROUTES = [
         handle(payload, requestJson) {
             const dustDiff = parsePossibleGoldValue(payload.dustDiff);
             if (dustDiff <= 0) {
-                console.log(`[Hunt Analyzer] equipToDust dustDiff invalid (${payload.dustDiff}); skipping`);
+                console.warn(`[Hunt Analyzer] equipToDust dustDiff invalid (${payload.dustDiff}); skipping`);
                 return;
             }
             const equipmentId = typeof requestJson === 'string'
@@ -4822,7 +4854,7 @@ function installCreatureSellTrackingFetchHook() {
                 response.clone().json().then((data) => {
                     const payload = Array.isArray(data) ? data[0]?.result?.data?.json : null;
                     if (!payload) {
-                        console.log(`[Hunt Analyzer] ${route.path} payload missing; skipping`);
+                        console.warn(`[Hunt Analyzer] ${route.path} payload missing; skipping`);
                         return;
                     }
                     route.handle(payload, readTrpcRequestJson(args));
@@ -5417,15 +5449,9 @@ function generateSummaryLogText() {
 // Helper function to create a unified grid container for both loot and creature displays
 // Returns a styled grid container element
 function createUnifiedGridContainer() {
-    const gridContainer = document.createElement('div');
-    gridContainer.style.display = 'grid';
-    // Native inventory spacing: 34px slots, 4px gaps, left aligned
-    gridContainer.style.gridTemplateColumns = 'repeat(auto-fill, 34px)';
-    gridContainer.style.justifyContent = 'start';
-    // Rows only need the cell's top padding (room for the rate badge) between them
-    gridContainer.style.columnGap = '4px';
-    gridContainer.style.rowGap = '0';
-    return gridContainer;
+    // Shared slot spacing (BAPanelStyle.slotGrid). Rows only need the cell's top padding (room for the rate
+    // badge) between them.
+    return window.BAPanelStyle.slotGrid({ rowGap: '0', autoRows: false });
 }
 
 function createGridEntryCell() {
@@ -7092,7 +7118,7 @@ function createModeMapTracker() {
             if (now - mapDebugLastLogTime > 5000 && mapDebugLogCount < 10) {
                 mapDebugLastLogTime = now;
                 mapDebugLogCount++;
-                console.log('[Hunt Analyzer] Map debug: no roomId in context', {
+                console.debug('[Hunt Analyzer] Map debug: no roomId in context', {
                     keys: Object.keys(ctx || {}),
                     selectedMap: ctx.selectedMap,
                     area: ctx.area,
@@ -7169,7 +7195,7 @@ async function initializeHuntAnalyzerPersistence() {
         await completeHuntAnalyzerPersistenceLoad();
         autoReopenHuntAnalyzer();
     } else {
-        console.log('[Hunt Analyzer] API not ready, retrying persistence initialization...');
+        console.debug('[Hunt Analyzer] API not ready, retrying persistence initialization...');
         scheduleTrackedTimeout(initializeHuntAnalyzerPersistence, 100);
     }
 }

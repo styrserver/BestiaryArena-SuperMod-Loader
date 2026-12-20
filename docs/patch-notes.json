@@ -4,6 +4,51 @@
   },
   "notes": [
     {
+      "version": "5.8.0",
+      "changes": [
+        {
+          "mod": "Autoscroller",
+          "type": "changed",
+          "text": "The window uses the game's own frames, buttons, search box, scrollbars and pixel font, with a readable creature list and grouped rules, green Start and red Stop buttons, and stacks on phones."
+        },
+        {
+          "mod": "Autoseller",
+          "type": "changed",
+          "text": "Number fields and checkboxes use the game's look, like the Autoscroller."
+        },
+        {
+          "mod": "Dice Roller",
+          "type": "changed",
+          "text": "The window uses the game's own frames, buttons, search box, scrollbar and pixel font, like the Autoscroller, with green Autoroll and red Stop buttons, and stacks on phones. Tier mode now shows roll progress and results in the status line."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "added",
+          "text": "A fold button next to each loot and creature category title hides or shows that category."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "changed",
+          "text": "The mod button bar uses the game's own button look and pixel font, and warning signs in mod windows use the game's exclamation icon."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "The stamina timer shows a clock icon, lined up with the stamina value."
+        },
+        {
+          "mod": "Popup",
+          "type": "changed",
+          "text": "The popup now looks like the game: pixel font, bevelled frames, dark theme by default, square toggles, aligned mod cards, clearer mod descriptions, and search and tabs that stay visible while scrolling."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "changed",
+          "text": "The raid list is sorted by region and map like the game."
+        }
+      ]
+    },
+    {
       "version": "5.7.12",
       "changes": [
         {

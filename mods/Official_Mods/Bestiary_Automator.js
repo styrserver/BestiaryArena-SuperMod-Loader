@@ -3981,7 +3981,7 @@ const createConfigPanel = () => {
   // Warning if autorefillstamina is enabled but no potions are selected
   const warningMsg = document.createElement('div');
   warningMsg.id = 'potion-warning-message';
-  warningMsg.textContent = t('mods.automator.noPotionWarning');
+  window.BANativeIcon.setText(warningMsg, t('mods.automator.noPotionWarning'));
   warningMsg.style.cssText = 'color: #e74c3c; margin: 0; padding: 4px 6px; background-color: rgba(231, 76, 60, 0.1); border-radius: 4px; font-size: 0.85em;';
   warningMsg.style.display = (config.autoRefillStamina && !hasAnyPotionSelected()) ? 'block' : 'none';
   
@@ -4223,7 +4223,7 @@ const createConfigPanel = () => {
     const warningSymbol = document.createElement('span');
     warningSymbol.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
     warningSymbol.style.cssText = 'margin-right: 8px; cursor: help; font-size: 16px; color: #ffaa00;';
-    warningSymbol.title = warningText;
+    warningSymbol.title = window.BANativeIcon.stripWarning(warningText);
     
     const labelElement = document.createElement('label');
     labelElement.htmlFor = id;

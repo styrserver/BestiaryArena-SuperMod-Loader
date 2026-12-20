@@ -73,7 +73,6 @@
   };
   
   const API_ENDPOINT = 'https://bestiaryarena.com/api/trpc/inventory.diceManipulator?batch=1';
-  const FRAME_IMAGE_URL = window.BAAssets.url('4-frame');
   
   const PerformanceMonitor = {
     timers: new Map(),
@@ -148,37 +147,30 @@
     return 'GREY';
   }
   
+  // Selected mode button (Genes / Tier): pressed frame with gold text, like an active tab
+  function setModeSelected(btn, on) {
+    btn.classList.toggle('frame-pressed-1', on);
+    btn.classList.toggle('frame-1', !on);
+    btn.style.color = on ? '#ffe066' : '';
+  }
+
   function injectDiceRollerButtonStyles() {
+    window.BAPanelStyle.ensureStyles();
     if (!document.getElementById('diceroller-btn-css')) {
       const style = document.createElement('style');
       style.id = 'diceroller-btn-css';
       style.textContent = `
         .diceroller-btn {
-          background: url('${window.BAAssets.url('background-regular')}') repeat !important;
-          border: 6px solid transparent !important;
-          border-color: #ffe066 !important;
-          border-image: url('${window.BAAssets.url('4-frame')}') 6 fill stretch !important;
-          color: var(--theme-text, #e6d7b0) !important;
-          font-weight: 700 !important;
-          border-radius: 0 !important;
-          box-sizing: border-box !important;
-          transition: color 0.2s, border-image 0.1s !important;
-          font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif !important;
-          outline: none !important;
-          position: relative !important;
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          font-size: 16px !important;
-          padding: 7px 24px !important;
-          cursor: pointer !important;
-          flex: 1 1 0 !important;
-          min-width: 0 !important;
-          margin: 0 !important;
-        }
-        .diceroller-btn.pressed,
-        .diceroller-btn:active {
-          border-image: url('${window.BAAssets.url('1-frame-pressed')}') 6 fill stretch !important;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          box-sizing: border-box;
+          cursor: pointer;
+          flex: 1 1 0;
+          min-width: 0;
+          margin: 0;
+          padding: 4px 12px;
+          font-size: 12px;
         }
       `;
       document.head.appendChild(style);
@@ -207,10 +199,10 @@
         background: rgba(0, 0, 0, 0.8);
         color: white;
         padding: 10px 20px;
-        border-radius: 5px;
+        border-radius: 0;
         z-index: 1000;
         font-size: 12px;
-        font-family: Arial, sans-serif;
+        
       `;
       loadingDiv.textContent = message;
       
@@ -381,7 +373,7 @@
     setTimeout(() => {
       if (statusDiv && statusDiv.textContent === errorText) {
         statusDiv.textContent = originalText;
-        statusDiv.style.color = '#ffffff';
+        statusDiv.style.color = '';
       }
     }, duration);
   };
@@ -1241,10 +1233,7 @@
     box.style.padding = '0';
     box.style.minHeight = '0';
     box.style.height = '100%';
-    box.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-    box.style.border = '4px solid transparent';
-    box.style.borderImage = `url("${FRAME_IMAGE_URL}") 6 fill stretch`;
-    box.style.borderRadius = '6px';
+    box.className = 'frame-pressed-1 surface-dark';
     box.style.overflow = 'hidden';
     
     const titleEl = document.createElement('h2');
@@ -1272,8 +1261,8 @@
     contentWrapper.style.overflowY = 'auto';
     contentWrapper.style.display = 'flex';
     contentWrapper.style.flexDirection = 'column';
-    contentWrapper.style.alignItems = 'center';
-    contentWrapper.style.justifyContent = 'center';
+    contentWrapper.style.alignItems = 'stretch';
+    contentWrapper.style.justifyContent = 'flex-start';
     contentWrapper.style.padding = '0';
     
     if (typeof content === 'string') {
@@ -1291,252 +1280,49 @@
   // Create search bar component
   function createSearchBar() {
     const searchContainer = document.createElement('div');
-    searchContainer.style.cssText = `
-      display: flex;
-      align-items: center;
-      padding: 4px 6px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 3px;
-      margin: 4px 0;
-      width: 90%;
-      margin-left: 4px;
-      margin-right: auto;
-      box-sizing: border-box;
-    `;
+    searchContainer.style.cssText = 'display:flex;align-items:center;gap:2px;margin:2px;width:calc(100% - 4px);box-sizing:border-box;flex-shrink:0;';
     
-    const searchInnerContainer = document.createElement('div');
-    searchInnerContainer.style.cssText = `
-      width: 100%;
-      display: flex;
-      align-items: center;
-    `;
-    
-    const searchInput = document.createElement('input');
-    searchInput.id = 'dice-roller-search';
-    searchInput.placeholder = t('common.searchCreatures');
-    searchInput.title = t('mods.diceRoller.searchTooltip');
-    searchInput.style.cssText = `
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 3px 6px;
-      border-radius: 2px;
-      font-size: 12px;
-      width: 100%;
-      font-family: inherit;
-      outline: none;
-      box-sizing: border-box;
-    `;
-    
-    addTrackedEventListener(searchInput, 'focus', () => {
-      searchInput.style.borderColor = 'rgba(255, 255, 255, 0.4)';
+    const { bar, input: searchInput } = window.BAPanelStyle.searchInput({
+      placeholder: t('common.search'),
+      title: t('mods.diceRoller.searchTooltip'),
+      clearTitle: t('common.clear'),
+      id: 'dice-roller-search'
     });
+    bar.style.flex = '1 1 0';
+    bar.style.minWidth = '0';
     
-    addTrackedEventListener(searchInput, 'blur', () => {
-      searchInput.style.borderColor = 'rgba(255, 255, 255, 0.2)';
-    });
-    
-    // Add tier filter button
+    // Tier filter button
     const filterBtn = document.createElement('button');
     filterBtn.id = 'dice-roller-filter';
+    filterBtn.type = 'button';
     filterBtn.textContent = t('common.all');
-    filterBtn.style.cssText = `
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 3px 8px;
-      border-radius: 2px;
-      font-size: 12px;
-      cursor: pointer;
-      font-family: inherit;
-      outline: none;
-      white-space: nowrap;
-      min-width: 50px;
-      margin-left: 4px;
-      flex-shrink: 0;
-    `;
+    filterBtn.setAttribute('data-filter-value', 'all');
+    filterBtn.className = 'focus-style-visible text-whiteRegular frame-1 active:frame-pressed-1 surface-regular';
+    filterBtn.style.cssText = 'padding:0 8px;height:19px;font-size:12px;cursor:pointer;white-space:nowrap;min-width:50px;flex-shrink:0;';
     
-    addTrackedEventListener(filterBtn, 'mouseenter', () => {
-      filterBtn.style.background = 'rgba(255, 255, 255, 0.2)';
-      filterBtn.style.borderColor = 'rgba(255, 255, 255, 0.4)';
-    });
-    
-    addTrackedEventListener(filterBtn, 'mouseleave', () => {
-      filterBtn.style.background = 'rgba(255, 255, 255, 0.1)';
-      filterBtn.style.borderColor = 'rgba(255, 255, 255, 0.2)';
-    });
-    
-    searchInnerContainer.appendChild(searchInput);
-    searchInnerContainer.appendChild(filterBtn);
-    searchContainer.appendChild(searchInnerContainer);
+    searchContainer.appendChild(bar);
+    searchContainer.appendChild(filterBtn);
     
     return { searchContainer, searchInput, filterBtn };
   }
 
   // Create scroll area with custom scrollbar
   function createScrollArea() {
-    const scrollFlexWrapper = document.createElement('div');
-    scrollFlexWrapper.style.display = 'flex';
-    scrollFlexWrapper.style.flexDirection = 'row';
-    scrollFlexWrapper.style.alignItems = 'stretch';
-    scrollFlexWrapper.style.position = 'relative';
+    // Grid of creature buttons inside the game's own scroll area (scrollbar shows only while it scrolls)
+    const scrollArea = window.BAPanelStyle.slotGrid({ columns: 5 });
+    scrollArea.style.padding = '2px';
+
+    const scrollFlexWrapper = window.BAPanelStyle.scrollArea(scrollArea);
     scrollFlexWrapper.style.width = '100%';
-    scrollFlexWrapper.style.height = 'calc(100% - 40px)';
-
-    const scrollArea = document.createElement('div');
-    scrollArea.style.flex = '1 1 0';
-    scrollArea.style.height = '100%';
-    scrollArea.style.minHeight = '0';
-    scrollArea.style.width = 'auto';
-    scrollArea.style.overflowY = 'auto';
-    scrollArea.style.display = 'grid';
-    scrollArea.style.gridTemplateColumns = 'repeat(6, 1fr)';
-    scrollArea.style.gridAutoRows = '34px';
-    scrollArea.style.gap = '0';
-    scrollArea.style.padding = '5px 20px 5px 5px';
-    scrollArea.style.background = 'rgba(40,40,40,0.96)';
-    scrollArea.style.scrollbarWidth = 'none';
-    scrollArea.style.msOverflowStyle = 'none';
-    scrollArea.style.setProperty('scrollbar-width', 'none', 'important');
-    scrollArea.style.setProperty('-webkit-scrollbar', 'none', 'important');
-    scrollArea.style.setProperty('-webkit-scrollbar-track', 'none', 'important');
-    scrollArea.style.setProperty('-webkit-scrollbar-thumb', 'none', 'important');
-    scrollArea.style.setProperty('-webkit-scrollbar-corner', 'none', 'important');
-
+    scrollFlexWrapper.style.flex = '1 1 0';
+    scrollFlexWrapper.style.minHeight = '0';
     return { scrollFlexWrapper, scrollArea };
-  }
-
-  // Create custom scrollbar
-  function createCustomScrollbar(scrollArea) {
-    const customScrollbar = document.createElement('div');
-    customScrollbar.setAttribute('data-orientation', 'vertical');
-    customScrollbar.className = 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 data-[orientation="horizontal"]:h-3 data-[orientation="vertical"]:h-full data-[orientation="vertical"]:w-3 data-[orientation="horizontal"]:flex-col';
-    customScrollbar.style.position = 'absolute';
-    customScrollbar.style.top = '0';
-    customScrollbar.style.right = '4px';
-    customScrollbar.style.bottom = '0';
-    customScrollbar.style.width = '12px';
-    customScrollbar.style.height = '100%';
-    customScrollbar.style.background = 'rgba(30, 30, 30, 0.95)';
-    customScrollbar.style.border = '2px solid transparent';
-    customScrollbar.style.borderImage = `url("${FRAME_IMAGE_URL}") 6 fill stretch`;
-    customScrollbar.style.borderRadius = '4px';
-    customScrollbar.style.zIndex = '2';
-    customScrollbar.style.setProperty('--radix-scroll-area-thumb-height', '82.27611940298507px');
-    
-    const thumb = document.createElement('div');
-    thumb.setAttribute('data-state', 'visible');
-    thumb.setAttribute('data-orientation', 'vertical');
-    thumb.className = 'relative flex-1 data-[orientation="vertical"]:scrollbar-vertical data-[orientation="horizontal"]:scrollbar-horizontal';
-    thumb.style.width = 'var(--radix-scroll-area-thumb-width)';
-    thumb.style.height = 'var(--radix-scroll-area-thumb-height)';
-    thumb.style.transform = 'translate3d(0px, 0px, 0px)';
-    thumb.style.backgroundRepeat = 'no-repeat';
-    thumb.style.backgroundSize = 'contain';
-    thumb.style.backgroundPosition = 'center center';
-    thumb.style.minHeight = '24px';
-    thumb.style.borderRadius = '3px';
-    thumb.style.boxShadow = '0 2px 4px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1)';
-    thumb.style.border = '1px solid #555';
-    thumb.style.margin = '3px 2px';
-    thumb.style.background = 'linear-gradient(180deg, #444 0%, #333 50%, #222 100%)';
-    thumb.style.transition = 'background 0.2s ease, box-shadow 0.2s ease';
-    
-    // Add hover effects
-    addTrackedEventListener(thumb, 'mouseenter', () => {
-      thumb.style.background = 'linear-gradient(180deg, #555 0%, #444 50%, #333 100%)';
-      thumb.style.boxShadow = '0 3px 6px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.2)';
-      thumb.style.border = '1px solid #666';
-    });
-    
-    addTrackedEventListener(thumb, 'mouseleave', () => {
-      thumb.style.background = 'linear-gradient(180deg, #444 0%, #333 50%, #222 100%)';
-      thumb.style.boxShadow = '0 2px 4px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1)';
-      thumb.style.border = '1px solid #555';
-    });
-
-    customScrollbar.appendChild(thumb);
-    
-    return { customScrollbar, thumb };
-  }
-
-  // Setup scrollbar functionality
-  function setupScrollbarFunctionality(scrollArea, customScrollbar, thumb) {
-    function updateThumb() {
-      const contentHeight = scrollArea.scrollHeight;
-      const visibleHeight = scrollArea.clientHeight;
-      const scrollTop = scrollArea.scrollTop;
-      const trackHeight = scrollArea.offsetHeight;
-      const thumbHeight = Math.max((visibleHeight / contentHeight) * trackHeight, 24);
-      const maxScroll = contentHeight - visibleHeight;
-      const maxThumbTop = trackHeight - thumbHeight;
-      const thumbTop = maxScroll > 0 ? (scrollTop / maxScroll) * maxThumbTop : 0;
-      thumb.style.height = thumbHeight + 'px';
-      thumb.style.transform = `translate3d(0px, ${thumbTop}px, 0px)`;
-    }
-    
-    addTrackedEventListener(scrollArea, 'scroll', updateThumb);
-    addTrackedEventListener(window, 'resize', updateThumb);
-    
-    const resizeObserver = addTrackedObserver(new ResizeObserver(updateThumb));
-    resizeObserver.observe(scrollArea);
-    
-    // Drag logic
-    let isDragging = false;
-    let dragStartY = 0;
-    let dragStartScroll = 0;
-    
-    addTrackedEventListener(thumb, 'mousedown', e => {
-      isDragging = true;
-      dragStartY = e.clientY;
-      dragStartScroll = scrollArea.scrollTop;
-      document.body.style.userSelect = 'none';
-      e.preventDefault();
-    });
-    
-    addTrackedEventListener(document, 'mousemove', e => {
-      if (!isDragging) return;
-      const contentHeight = scrollArea.scrollHeight;
-      const visibleHeight = scrollArea.clientHeight;
-      const trackHeight = scrollArea.offsetHeight;
-      const thumbHeight = thumb.offsetHeight;
-      const maxScroll = contentHeight - visibleHeight;
-      const maxThumbTop = trackHeight - thumbHeight;
-      const deltaY = e.clientY - dragStartY;
-      const scrollDelta = (deltaY / maxThumbTop) * maxScroll;
-      scrollArea.scrollTop = dragStartScroll + scrollDelta;
-    });
-    
-    addTrackedEventListener(document, 'mouseup', () => {
-      isDragging = false;
-      document.body.style.userSelect = '';
-    });
-    
-    // Track click logic
-    addTrackedEventListener(customScrollbar, 'mousedown', e => {
-      if (e.target !== thumb) {
-        const rect = customScrollbar.getBoundingClientRect();
-        const clickY = e.clientY - rect.top;
-        const trackHeight = customScrollbar.offsetHeight;
-        const thumbHeight = thumb.offsetHeight;
-        const maxThumbTop = trackHeight - thumbHeight;
-        const thumbTop = Math.max(0, Math.min(clickY - thumbHeight / 2, maxThumbTop));
-        const contentHeight = scrollArea.scrollHeight;
-        const visibleHeight = scrollArea.clientHeight;
-        const maxScroll = contentHeight - visibleHeight;
-        const newScroll = (thumbTop / maxThumbTop) * maxScroll;
-        scrollArea.scrollTop = newScroll;
-      }
-    });
-    
-    setTimeout(updateThumb, 0);
   }
 
   // Render creature list
   function renderCreatureList(scrollArea, monsters, onSelect, updateDetailsOnly, selectedGameId, getSelectedDiceTier, getAvailableStats, selectedDice, lastStatusMessage) {
     if (!monsters.length) {
-      scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 6;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
+      scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
       return;
     }
     
@@ -1597,27 +1383,15 @@
     // Create scroll area
     const { scrollFlexWrapper, scrollArea } = createScrollArea();
     
-    // Create custom scrollbar
-    const { customScrollbar, thumb } = createCustomScrollbar(scrollArea);
-    
-    // Setup scrollbar functionality
-    setupScrollbarFunctionality(scrollArea, customScrollbar, thumb);
-    
-    // Add scrollArea to wrapper
-    scrollFlexWrapper.appendChild(scrollArea);
-    
     // Render initial creature list (filter out shiny, sealed, and awakened creatures)
     try {
       const allMonsters = safeGetMonsters();
       const filteredMonsters = allMonsters.filter(monster => !shouldHideCreature(monster));
       renderCreatureList(scrollArea, filteredMonsters, onSelect, updateDetailsOnly, selectedGameId, getSelectedDiceTier, getAvailableStats, selectedDice, lastStatusMessage);
     } catch (e) {
-      scrollArea.innerHTML = `<div style="color:#f66;text-align:center;padding:16px;grid-column: span 5;">${t('mods.diceRoller.errorLoadingCreatures')}</div>`;
+      scrollArea.innerHTML = `<div style="color:#f66;text-align:center;padding:16px;grid-column: 1 / -1;">${t('mods.diceRoller.errorLoadingCreatures')}</div>`;
     }
     
-    // Add scrollArea to wrapper and custom scrollbar
-    scrollFlexWrapper.appendChild(scrollArea);
-    scrollFlexWrapper.appendChild(customScrollbar);
     // Setup search and filter functionality
     let searchTimeout = null;
     let currentFilter = 'all';
@@ -1655,6 +1429,7 @@
       
       filterBtn.textContent = t(filterLabelKeys[selectedFilter]);
       currentFilter = selectedFilter.toLowerCase();
+      filterBtn.setAttribute('data-filter-value', currentFilter);
       
       // Apply filter with current search term
       applyCreatureSearch(scrollArea, currentSearchTerm, currentFilter);
@@ -1683,17 +1458,17 @@
     addTrackedEventListener(scrollArea, 'searchCleared', () => {
       const monsters = safeGetMonsters();
       if (!monsters.length) {
-        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 6;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
+        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
         return;
       }
       
       scrollArea.innerHTML = '';
       scrollArea.style.display = 'grid';
-      scrollArea.style.gridTemplateColumns = 'repeat(6, 1fr)';
+      scrollArea.style.gridTemplateColumns = 'repeat(5, 34px)';
       scrollArea.style.gridAutoRows = '34px';
-      scrollArea.style.gap = '0';
+      scrollArea.style.gap = '4px';
       
-      renderCreatureList(scrollArea, monsters, onSelect, updateDetailsOnly, selectedGameId, getSelectedDiceTier, getAvailableStats, selectedDice, lastStatusMessage);
+      renderCreatureList(scrollArea, monsters.filter(monster => !shouldHideCreature(monster)), onSelect, updateDetailsOnly, selectedGameId, getSelectedDiceTier, getAvailableStats, selectedDice, lastStatusMessage);
     });
     
     // Clean up search timeout on cleanup
@@ -1733,7 +1508,7 @@
       const allMonsters = safeGetMonsters();
       const monsters = allMonsters.filter(monster => !shouldHideCreature(monster));
       if (!monsters.length) {
-        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 6;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
+        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
         return;
       }
       
@@ -1742,9 +1517,9 @@
       
               // Ensure grid layout is maintained after clearing
         scrollArea.style.display = 'grid';
-        scrollArea.style.gridTemplateColumns = 'repeat(6, 1fr)';
+        scrollArea.style.gridTemplateColumns = 'repeat(5, 34px)';
         scrollArea.style.gridAutoRows = '34px';
-        scrollArea.style.gap = '0';
+        scrollArea.style.gap = '4px';
       
       // Optimized sorting with pre-calculated values
       const sortedMonsters = [...monsters].map(monster => ({
@@ -1791,7 +1566,6 @@
     });
     
     col.appendChild(scrollFlexWrapper);
-    col.appendChild(customScrollbar);
     return col;
   }
 
@@ -1810,7 +1584,8 @@
     
     const searchTerm = searchValue.toLowerCase().trim();
     
-    if (searchTerm && searchTerm.length > 0) {
+    // A tier filter alone (empty search box) must filter too
+    if (searchTerm.length > 0 || filterValue !== 'all') {
       // Performance optimization: Use requestAnimationFrame for smooth UI updates
       requestAnimationFrame(() => {
         const performanceLabel = filterValue === 'all' ? 'creature-search' : 'creature-search-filter';
@@ -1831,7 +1606,7 @@
             monsters
               .map(monster => enrichCreatureData(monster))
               .filter(monster => {
-                const searchMatch = SearchMatcher.matchesSearch(monster, searchTerm);
+                const searchMatch = !searchTerm || SearchMatcher.matchesSearch(monster, searchTerm);
                 const filterMatch = matchesTierFilter(monster, filterValue);
                 const isVisibleCreature = !shouldHideCreature(monster);
                 const overallMatch = searchMatch && filterMatch && isVisibleCreature;
@@ -1855,7 +1630,7 @@
             color: #888;
             text-align: center;
             padding: 20px;
-            grid-column: span 6;
+            grid-column: 1 / -1;
             font-style: italic;
             font-size: 12px;
           `;
@@ -1998,9 +1773,8 @@
       lockStatusDiv.style.marginTop = '2px';
       lockStatusDiv.style.marginBottom = '2px';
       lockStatusDiv.style.padding = '1px 6px';
-      lockStatusDiv.style.borderRadius = '3px';
-      lockStatusDiv.style.fontSize = '10px';
-      lockStatusDiv.style.fontFamily = 'Arial, sans-serif';
+      lockStatusDiv.style.borderRadius = '0';
+      lockStatusDiv.style.fontSize = '12px';
       lockStatusDiv.style.fontWeight = 'normal';
       lockStatusDiv.style.cursor = 'pointer';
       lockStatusDiv.style.transition = 'all 0.2s ease';
@@ -2132,7 +1906,7 @@
       img.height = 40;
       img.style.display = 'block';
       img.style.margin = '0 auto';
-      img.style.borderRadius = '6px';
+      img.style.borderRadius = '0';
       img.style.position = 'relative';
       img.style.zIndex = '1';
       img.style.maxWidth = '100%';
@@ -2172,10 +1946,8 @@
       const nameDiv = document.createElement('div');
       const creatureName = getCreatureDisplayName(creature);
       nameDiv.textContent = creatureName;
-      nameDiv.style.fontSize = '13px';
-      nameDiv.style.fontWeight = 'bold';
+      nameDiv.style.fontSize = '12px';
       nameDiv.style.color = '#ffffff';
-      nameDiv.style.fontFamily = 'Arial, sans-serif';
       nameDiv.style.lineHeight = '1.2';
       nameDiv.style.overflow = 'hidden';
       nameDiv.style.textOverflow = 'ellipsis';
@@ -2186,9 +1958,8 @@
       // Level
       const levelDiv = document.createElement('div');
       levelDiv.textContent = t('mods.diceRoller.levelLabel').replace('{level}', getLevelFromExp(creature.exp));
-      levelDiv.style.fontSize = '11px';
+      levelDiv.style.fontSize = '12px';
       levelDiv.style.color = '#cccccc';
-      levelDiv.style.fontFamily = 'Arial, sans-serif';
       levelDiv.style.lineHeight = '1.2';
       nameLevelContainer.appendChild(levelDiv);
       
@@ -2235,12 +2006,8 @@
           if (targetInput) {
             if (checkbox.checked) {
               targetInput.disabled = false;
-              targetInput.style.color = 'black';
-              targetInput.style.background = '';
             } else {
               targetInput.disabled = true;
-              targetInput.style.color = '#888';
-              targetInput.style.background = '#ddd';
             }
           }
         });
@@ -2259,9 +2026,10 @@
         // Checkbox
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
+        checkbox.classList.add('ba-check');
         checkbox.checked = !!diceRulesConfig[key].active;
         checkbox.setAttribute('data-stat', key);
-        checkbox.style.margin = '0 2px 0 0';
+        checkbox.style.margin = '0 4px 0 0';
         // Append elements in correct order
         row.appendChild(checkbox);
         // Icon
@@ -2278,8 +2046,7 @@
         // Current stat value (dynamic)
         const statValue = document.createElement('span');
         statValue.textContent = creature[key] ?? 0;
-        statValue.style.fontWeight = 'bold';
-        statValue.style.fontSize = '13px';
+        statValue.style.fontSize = '12px';
         statValue.style.minWidth = '18px';
         statValue.style.textAlign = 'right';
         statValue.style.display = 'inline-block';
@@ -2308,7 +2075,7 @@
         barOuter.style.width = '100%';
         barOuter.style.background = '#111';
         barOuter.style.border = '1px solid #222';
-        barOuter.style.borderRadius = '2px';
+        barOuter.style.borderRadius = '0';
         barOuter.style.position = 'relative';
         // Bar fill wrapper
         const barFillWrap = document.createElement('div');
@@ -2321,7 +2088,7 @@
         barFill.style.width = barWidth + '%';
         barFill.style.background = barColor;
         barFill.style.height = '100%';
-        barFill.style.borderRadius = '2px';
+        barFill.style.borderRadius = '0';
         barFillWrap.appendChild(barFill);
         barOuter.appendChild(barFillWrap);
         // Bar right effect (optional, for particles)
@@ -2344,14 +2111,13 @@
         // Target input
         let targetInput = document.createElement('input');
         targetInput.type = 'number';
+        targetInput.classList.add('ba-num');
         targetInput.min = '1';
         targetInput.max = '20';
         targetInput.value = diceRulesConfig[key].target;
         targetInput.style.width = '38px';
         targetInput.style.textAlign = 'center';
         targetInput.disabled = !checkbox.checked;
-        targetInput.style.color = checkbox.checked ? 'black' : '#888';
-        targetInput.style.background = checkbox.checked ? '' : '#ddd';
         targetInput.style.overflow = 'hidden';
         targetInput.style.textOverflow = 'ellipsis';
         targetInput.style.whiteSpace = 'nowrap';
@@ -2462,8 +2228,6 @@
           
           // Update input and checkmark in place
           targetInput.disabled = !checkbox.checked;
-          targetInput.style.color = checkbox.checked ? 'black' : '#888';
-          targetInput.style.background = checkbox.checked ? '' : '#ddd';
           updateCheckmark();
           updateCheckboxStates();
           
@@ -2507,7 +2271,7 @@
         statRow.style.gap = '3px';
         statRow.style.width = '100%';
         statRow.style.padding = '1px 3px';
-        statRow.style.borderRadius = '2px';
+        statRow.style.borderRadius = '0';
         statRow.style.background = 'rgba(255, 255, 255, 0.05)';
         statRow.style.border = '1px solid rgba(255, 255, 255, 0.1)';
         
@@ -2525,10 +2289,8 @@
         // Stat value
         const statValue = document.createElement('span');
         statValue.textContent = creature[key] ?? 0;
-        statValue.style.fontWeight = 'bold';
-        statValue.style.fontSize = '11px';
+        statValue.style.fontSize = '12px';
         statValue.style.color = '#ffffff';
-        statValue.style.fontFamily = 'Arial, sans-serif';
         statValue.style.textAlign = 'right';
         statValue.style.minWidth = '18px';
         statRow.appendChild(statValue);
@@ -2563,12 +2325,10 @@
         tierBtn.style.width = '100%';
         tierBtn.style.height = '18px';
         tierBtn.style.border = '1px solid #444';
-        tierBtn.style.borderRadius = '2px';
+        tierBtn.style.borderRadius = '0';
         tierBtn.style.background = window.DiceRollerSelectedTier.includes(tierKey) ? tier.color : '#333';
         tierBtn.style.color = window.DiceRollerSelectedTier.includes(tierKey) ? '#000' : '#fff';
-        tierBtn.style.fontSize = '11px';
-        tierBtn.style.fontWeight = 'bold';
-        tierBtn.style.fontFamily = 'Arial, sans-serif';
+        tierBtn.style.fontSize = '12px';
         tierBtn.style.cursor = 'pointer';
         tierBtn.style.transition = 'all 0.2s ease';
         tierBtn.style.textShadow = window.DiceRollerSelectedTier.includes(tierKey) ? 'none' : '1px 1px 2px rgba(0,0,0,0.8)';
@@ -2777,8 +2537,7 @@
       const countBelow = document.createElement('span');
       countBelow.style.display = 'block';
       countBelow.style.textAlign = 'center';
-      countBelow.style.fontFamily = 'Arial, sans-serif';
-      countBelow.style.fontSize = '11px';
+      countBelow.style.fontSize = '12px';
       countBelow.style.marginTop = '4px';
       countBelow.setAttribute('translate', 'no');
       countBelow.setAttribute('data-dice-roller-tier-count', String(i));
@@ -3292,6 +3051,8 @@
     col.style.flexDirection = 'column';
     col.style.height = '100%';
     col.style.width = '100%';
+    col.style.boxSizing = 'border-box';
+    col.style.padding = '0 8px';
     col.style.justifyContent = 'stretch';
     col.style.alignItems = 'center';
     // Row 1: creature details (50%)
@@ -3307,7 +3068,9 @@
     const separator1 = document.createElement('div');
     separator1.className = 'separator my-2.5';
     separator1.setAttribute('role', 'none');
-    separator1.style.margin = '8px 0px';
+    separator1.style.margin = '4px 0';
+    separator1.style.setProperty('width', '100%', 'important');
+    separator1.style.alignSelf = 'center';
     col.appendChild(separator1);
     
     // Row 2: Status messages (25%) - MOVED FROM ROW 3
@@ -3327,25 +3090,23 @@
     
     // Dice Manipulator status
     const diceStatusDiv = document.createElement('div');
-    diceStatusDiv.style.fontSize = '10px';
-    diceStatusDiv.style.color = '#ffffff';
+    diceStatusDiv.className += ' pixel-font-14';
+    diceStatusDiv.style.color = 'rgb(230, 215, 176)';
     diceStatusDiv.style.textAlign = 'left';
     diceStatusDiv.style.padding = '2px 0';
     diceStatusDiv.style.minHeight = '16px';
-    diceStatusDiv.style.fontFamily = 'Arial, sans-serif';
     diceStatusDiv.style.fontWeight = 'normal';
     diceStatusDiv.style.lineHeight = '1.2';
-    diceStatusDiv.textContent = 'Dice Manipulator: 0';
+    diceStatusDiv.textContent = t('mods.diceRoller.diceManipulator') + ': 0';
     row2.appendChild(diceStatusDiv);
     
     // Autoroll count status
     const rollCountDiv = document.createElement('div');
-    rollCountDiv.style.fontSize = '10px';
-    rollCountDiv.style.color = '#ffffff';
+    rollCountDiv.className += ' pixel-font-14';
+    rollCountDiv.style.color = 'rgb(230, 215, 176)';
     rollCountDiv.style.textAlign = 'left';
     rollCountDiv.style.padding = '2px 0';
     rollCountDiv.style.minHeight = '16px';
-    rollCountDiv.style.fontFamily = 'Arial, sans-serif';
     rollCountDiv.style.fontWeight = 'normal';
     rollCountDiv.style.lineHeight = '1.2';
     rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', 0);
@@ -3354,16 +3115,17 @@
     // Stats being rolled status
     const statsStatusDiv = document.createElement('div');
     statsStatusDiv.className = 'dice-roller-status-area';
-    statsStatusDiv.style.fontSize = '10px';
-    statsStatusDiv.style.color = '#ffffff';
+    statsStatusDiv.className += ' pixel-font-14';
+    statsStatusDiv.style.color = 'rgb(230, 215, 176)';
     statsStatusDiv.style.textAlign = 'left';
     statsStatusDiv.style.padding = '2px 0';
     statsStatusDiv.style.minHeight = '16px';
-    statsStatusDiv.style.fontFamily = 'Arial, sans-serif';
     statsStatusDiv.style.fontWeight = 'normal';
     statsStatusDiv.style.lineHeight = '1.2';
     statsStatusDiv.textContent = t('mods.diceRoller.statsNone');
     row2.appendChild(statsStatusDiv);
+    // Latest tier-mode roll message (progress, target reached, errors); shown instead of the mode line until the next autoroll starts
+    let lastRollMessage = '';
     
     // Function to update status displays
     function updateStatusDisplays() {
@@ -3387,21 +3149,15 @@
               return `<span style="color: ${tier.color};">${getTierLabel(tier).split(' ')[0]}</span>`;
             }).join(', ');
             diceStatusDiv.innerHTML = t('mods.diceRoller.targetTiers').replace('{tiers}', tierNames);
-            statsStatusDiv.textContent = t('mods.diceRoller.modeTierUpgrade');
+            statsStatusDiv.textContent = lastRollMessage || t('mods.diceRoller.modeTierUpgrade');
           } else {
             diceStatusDiv.innerHTML = t('mods.diceRoller.targetTiers').replace('{tiers}', `<span style="color: #888888;">${t('mods.diceRoller.none')}</span>`);
-            statsStatusDiv.textContent = t('mods.diceRoller.modeTierUpgrade');
+            statsStatusDiv.textContent = lastRollMessage || t('mods.diceRoller.modeTierUpgrade');
           }
         } else {
           // In genes mode, show dice manipulator information
           // Get dice manipulator name based on tier
-          const diceNames = {
-            1: '(Common)',
-            2: '(Uncommon)', 
-            3: '(Rare)',
-            4: '(Mythic)',
-            5: '(Legendary)'
-          };
+          const diceNames = {1: `(${t('mods.diceRoller.diceCommon')})`, 2: `(${t('mods.diceRoller.diceUncommon')})`, 3: `(${t('mods.diceRoller.diceRare')})`, 4: `(${t('mods.diceRoller.diceMythic')})`, 5: `(${t('mods.diceRoller.diceLegendary')})`};
           const rarityColors = {
             1: '#888888', // Grey for Common
             2: '#4CAF50', // Green for Uncommon
@@ -3409,9 +3165,9 @@
             4: '#9C27B0', // Purple for Mythic
             5: '#FF9800'  // Orange/Gold for Legendary
           };
-          const rarityName = diceNames[selectedDiceTier] || '(Unknown)';
+          const rarityName = diceNames[selectedDiceTier] || `(${t('mods.diceRoller.diceUnknown')})`;
           const rarityColor = rarityColors[selectedDiceTier] || '#888888';
-          diceStatusDiv.innerHTML = `Dice Manipulator <span style="color: ${rarityColor};">${rarityName}</span>`;
+          diceStatusDiv.innerHTML = `${t('mods.diceRoller.diceManipulator')} <span style="color: ${rarityColor};">${rarityName}</span>`;
           
           // Update stats being rolled
           const availableStats = getAvailableStats();
@@ -3447,7 +3203,9 @@
     const separator2 = document.createElement('div');
     separator2.className = 'separator my-2.5';
     separator2.setAttribute('role', 'none');
-    separator2.style.margin = '8px 0px';
+    separator2.style.margin = '4px 0';
+    separator2.style.setProperty('width', '100%', 'important');
+    separator2.style.alignSelf = 'center';
     col.appendChild(separator2);
     
     // Row 3: Autoroll/Stop buttons (15%) - MOVED FROM ROW 2
@@ -3471,7 +3229,7 @@
     // Autoroll button
     const autoRollBtn = document.createElement('button');
     autoRollBtn.textContent = t('mods.diceRoller.autoroll');
-    autoRollBtn.className = 'diceroller-btn';
+    autoRollBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.buttonPrimary;
     autoRollBtn.setAttribute('data-button-type', 'autoroll');
     autoRollBtn.style.width = '120px';
     autoRollBtn.style.padding = '6px 28px';
@@ -3483,7 +3241,7 @@
     // Stop button
     const stopBtn = document.createElement('button');
     stopBtn.textContent = t('common.stop');
-    stopBtn.className = 'diceroller-btn';
+    stopBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.buttonDanger;
     stopBtn.style.setProperty('width', '60px', 'important');
     stopBtn.style.setProperty('min-width', '60px', 'important');
     stopBtn.style.setProperty('max-width', '60px', 'important');
@@ -3507,7 +3265,7 @@
       const modal = DOMCache.get('div[role="dialog"][data-state="open"]');
       if (!modal || !modal.contains(col)) return;
       row1 = refreshModalCreatureDetailsRow(col, row1, activeId, selectedDice, latestMonsterStats);
-      const scrollArea = modal.querySelector('.column-content-wrapper div[style*="overflow-y: auto"]');
+      const scrollArea = modal.querySelector('.column-content-wrapper .ba-scroll-viewport > div');
       refreshModalCreatureList(scrollArea);
     }
     
@@ -3584,7 +3342,7 @@
         autorollAttempt = 0;
         autoRollBtn.textContent = t('mods.diceRoller.autorolling');
         autoRollBtn.disabled = true;
-        stopBtn.style.display = 'inline-block';
+        stopBtn.style.display = 'inline-flex';
         
         // Disable tier selection buttons during autoroll
         const disableTierButtons = () => {
@@ -3598,6 +3356,7 @@
         disableTierButtons();
         // Only reset count if this is a new autoroll (not continuing)
         if (autorollAttempt === 0) {
+          lastRollMessage = '';
           rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', 0);
         }
                   if (targetsSet) {
@@ -3636,6 +3395,7 @@
               }
               try {
                 const result = await autoroll(selectedGameId, selectedDiceTier, availableStats, msg => { 
+                  lastRollMessage = msg || '';
                   // Update status displays after each roll
                   updateStatusDisplays();
                 }, (latestMonsterStats) => {
@@ -3754,7 +3514,7 @@
               if (stopWhenChangingDice) {
                 // Show message in stats area temporarily
                 const originalText = statsStatusDiv.textContent;
-                statsStatusDiv.textContent = msg + '. Autoroll stopped.';
+                statsStatusDiv.textContent = t('mods.diceRoller.targetsReachedStopped').replace('{message}', msg);
                 setTimeout(() => {
                   statsStatusDiv.textContent = originalText;
                 }, 3000);
@@ -3781,7 +3541,7 @@
               } else if (continuouslyChangeDice) {
                 // Show message in stats area temporarily
                 const originalText = statsStatusDiv.textContent;
-                statsStatusDiv.textContent = msg + '. Continuing with new stats...';
+                statsStatusDiv.textContent = t('mods.diceRoller.targetsReachedContinuing').replace('{message}', msg);
                 setTimeout(() => {
                   statsStatusDiv.textContent = originalText;
                 }, 2000);
@@ -3849,6 +3609,7 @@
           autoRollBtn.disabled = true;
           try {
             await autoroll(selectedGameId, selectedDiceTier, availableStats, msg => { 
+              lastRollMessage = msg || '';
               // Update status displays after roll
               updateStatusDisplays();
             }, (latestMonsterStats) => {
@@ -3948,7 +3709,7 @@
       return;
     }
     
-    const detailsBox = detailsH2.closest('div[style*="flex: 0 0"]');
+    const detailsBox = detailsH2.closest('.dice-roller-modal-col3');
     if (!detailsBox) {
       return;
     }
@@ -3974,15 +3735,17 @@
   let diceRollerModalLayoutCleanup = null;
 
   const DICE_ROLLER_MODAL_CONFIG = {
-    width: 710,
+    width: 696, // col1 + col2 + col3 + two 8px gaps + inset; last column absorbs any slack
     height: 500,
-    col1Width: 240,
+    col1Width: 210, // 5 slot columns + scrollbar
     col2Width: 230,
     col3Width: 205,
     contentInset: 35,
     viewportPadding: 16,
     minWidth: 280,
-    minHeight: 280
+    minHeight: 280,
+    phoneMaxWidth: 560, // under this the three columns stack and the window scrolls
+    stackedHeights: [340, 400, 380]
   };
 
   function getDiceRollerModalDimensions() {
@@ -4088,9 +3851,9 @@
         minHeight: '0',
         height: '100%',
         maxHeight: 'none',
-        width: `${contentWidth}px`,
-        minWidth: `${contentWidth}px`,
-        maxWidth: `${contentWidth}px`,
+        width: '100%',
+        minWidth: '0',
+        maxWidth: 'none',
         boxSizing: 'border-box',
         overflow: 'hidden',
         display: 'flex',
@@ -4108,13 +3871,39 @@
           width: '100%',
           height: '100%',
           minHeight: '0',
-          flex: '1 1 0'
+          flex: '1 1 0',
+          gap: '8px'
         });
       }
 
       applyDiceRollerColumnStyles(contentRoot.querySelector('.dice-roller-modal-col1'), col1Width);
       applyDiceRollerColumnStyles(contentRoot.querySelector('.dice-roller-modal-col2'), col2Width);
       applyDiceRollerColumnStyles(contentRoot.querySelector('.dice-roller-modal-col3'), col3Width);
+      // Last column takes whatever width is left, so the modal never has a dead zone on the right
+      const col3El = contentRoot.querySelector('.dice-roller-modal-col3');
+      if (col3El) {
+        col3El.style.flex = '1 1 0';
+        col3El.style.maxWidth = 'none';
+        col3El.style.width = 'auto';
+      }
+
+      // Phone: stack the columns (explicit heights, the boxes size by flex share) and scroll the window.
+      // Desktop: the row layout above; styles are always set both ways so a resize restores it exactly.
+      const stacked = width < DICE_ROLLER_MODAL_CONFIG.phoneMaxWidth;
+      if (columnsWrapper) {
+        columnsWrapper.style.flexDirection = stacked ? 'column' : 'row';
+        columnsWrapper.style.overflowY = stacked ? 'auto' : 'visible';
+        columnsWrapper.style.overflowX = 'hidden';
+      }
+      ['col1', 'col2', 'col3'].forEach((name, i) => {
+        const el = contentRoot.querySelector('.dice-roller-modal-' + name);
+        if (!el || !stacked) return;
+        el.style.width = '100%';
+        el.style.minWidth = '0';
+        el.style.maxWidth = 'none';
+        el.style.flex = '0 0 auto';
+        el.style.height = DICE_ROLLER_MODAL_CONFIG.stackedHeights[i] + 'px';
+      });
     }
   }
 
@@ -4181,7 +3970,7 @@
         // --- Preserve scroll position ---
         let oldScrollTop = 0;
         // Try to find the scroll area in the current DOM before clearing
-        const oldScrollArea = contentDiv.querySelector('.column-content-wrapper > div[style*="overflow-y: auto"]');
+        const oldScrollArea = contentDiv.querySelector('.ba-scroll-viewport');
         if (oldScrollArea) {
           oldScrollTop = oldScrollArea.scrollTop;
         }
@@ -4242,6 +4031,8 @@
             col.style.flexDirection = 'column';
             col.style.height = '100%';
             col.style.width = '100%';
+            col.style.boxSizing = 'border-box';
+            col.style.padding = '0 8px';
             col.style.justifyContent = 'stretch';
             col.style.alignItems = 'center';
             // Row 1: dice manipulators (always show)
@@ -4258,9 +4049,7 @@
             const descriptionText = document.createElement('div');
             descriptionText.textContent = t('mods.diceRoller.selectDiceDescription');
             descriptionText.style.color = '#888888';
-            descriptionText.style.fontStyle = 'italic';
-            descriptionText.style.fontSize = '11px';
-            descriptionText.style.fontFamily = 'Arial, sans-serif';
+            descriptionText.style.fontSize = '12px';
             descriptionText.style.textAlign = 'center';
             descriptionText.style.lineHeight = '1.3';
             descriptionText.style.padding = '4px 8px';
@@ -4333,7 +4122,9 @@
             const separator1 = document.createElement('div');
             separator1.className = 'separator my-2.5';
             separator1.setAttribute('role', 'none');
-            separator1.style.margin = '0px 0px';
+            separator1.style.margin = '4px 0';
+            separator1.style.setProperty('width', '100%', 'important');
+            separator1.style.alignSelf = 'center';
             col.appendChild(separator1);
             
             // Row 2: Placeholder
@@ -4365,7 +4156,7 @@
             // Genes button
             const genesBtn = document.createElement('button');
             genesBtn.textContent = t('mods.diceRoller.modeGenes');
-            genesBtn.className = 'diceroller-btn';
+            genesBtn.className = 'diceroller-btn focus-style-visible text-whiteRegular frame-1 active:frame-pressed-1 surface-regular';
             genesBtn.setAttribute('data-state', selectedButton === 'genes' ? 'selected' : 'closed');
             genesBtn.style.setProperty('width', '60px', 'important');
             genesBtn.style.setProperty('min-width', '60px', 'important');
@@ -4374,7 +4165,7 @@
             genesBtn.style.margin = '0 4px';
             genesBtn.style.boxSizing = 'border-box';
             genesBtn.style.setProperty('font-size', '12px', 'important');
-            genesBtn.style.boxShadow = selectedButton === 'genes' ? '0 0 0 2px #00ff00' : 'none';
+            setModeSelected(genesBtn, selectedButton === 'genes');
             genesBtn.onclick = () => {
               // Update global mode state
               window.DiceRollerMode = 'genes';
@@ -4382,9 +4173,9 @@
               
               // Update button states
               genesBtn.setAttribute('data-state', 'selected');
-              genesBtn.style.boxShadow = '0 0 0 2px #00ff00';
+              setModeSelected(genesBtn, true);
               tierBtn.setAttribute('data-state', 'closed');
-              tierBtn.style.boxShadow = 'none';
+              setModeSelected(tierBtn, false);
               
               // Re-enable checkboxes for genes mode and set defaults
               stopCheckbox.disabled = false;
@@ -4428,7 +4219,7 @@
             // Tier button
             const tierBtn = document.createElement('button');
             tierBtn.textContent = t('mods.diceRoller.modeTier');
-            tierBtn.className = 'diceroller-btn';
+            tierBtn.className = 'diceroller-btn focus-style-visible text-whiteRegular frame-1 active:frame-pressed-1 surface-regular';
             tierBtn.setAttribute('data-state', selectedButton === 'tier' ? 'selected' : 'closed');
             tierBtn.style.setProperty('width', '60px', 'important');
             tierBtn.style.setProperty('min-width', '60px', 'important');
@@ -4437,7 +4228,7 @@
             tierBtn.style.margin = '0 4px';
             tierBtn.style.boxSizing = 'border-box';
             tierBtn.style.setProperty('font-size', '12px', 'important');
-            tierBtn.style.boxShadow = selectedButton === 'tier' ? '0 0 0 2px #00ff00' : 'none';
+            setModeSelected(tierBtn, selectedButton === 'tier');
             tierBtn.onclick = () => {
               // Update global mode state
               window.DiceRollerMode = 'tier';
@@ -4445,9 +4236,9 @@
               
               // Update button states
               tierBtn.setAttribute('data-state', 'selected');
-              tierBtn.style.boxShadow = '0 0 0 2px #00ff00';
+              setModeSelected(tierBtn, true);
               genesBtn.setAttribute('data-state', 'closed');
-              genesBtn.style.boxShadow = 'none';
+              setModeSelected(genesBtn, false);
               
               // For tier mode: transform "Stop when changing dice" to "Continuously use same dice"
               stopCheckbox.disabled = false;
@@ -4504,7 +4295,9 @@
             const separator2 = document.createElement('div');
             separator2.className = 'separator my-2.5';
             separator2.setAttribute('role', 'none');
-            separator2.style.margin = '0px 0px';
+            separator2.style.margin = '4px 0';
+            separator2.style.setProperty('width', '100%', 'important');
+            separator2.style.alignSelf = 'center';
             col.appendChild(separator2);
             
             // Row 3: Dice Rules (checkboxes)
@@ -4549,8 +4342,10 @@
             stopCheckboxWrapper.style.display = 'flex';
             stopCheckboxWrapper.style.alignItems = 'center';
             stopCheckboxWrapper.style.gap = '6px';
+            stopCheckboxWrapper.style.fontSize = '12px';
             const stopCheckbox = document.createElement('input');
             stopCheckbox.type = 'checkbox';
+            stopCheckbox.classList.add('ba-check');
             stopCheckbox.checked = window.DiceRollerMode === 'tier' ? !!render.continuouslyUseSameDice : !!render.stopWhenChangingDice;
 
             // Transform checkbox behavior in tier mode
@@ -4619,15 +4414,17 @@
             });
             
             stopCheckboxWrapper.appendChild(stopCheckbox);
-            stopCheckboxWrapper.appendChild(document.createTextNode(window.DiceRollerMode === 'tier' ? 'Roll until target tier' : 'Stop when changing dice'));
+            stopCheckboxWrapper.appendChild(document.createTextNode(window.DiceRollerMode === 'tier' ? t('mods.diceRoller.rollUntilTargetTier') : t('mods.diceRoller.stopWhenChangingDice')));
             row3.appendChild(stopCheckboxWrapper);
             // Checkbox 2: Continuously change dice
             const contCheckboxWrapper = document.createElement('label');
             contCheckboxWrapper.style.display = 'flex';
             contCheckboxWrapper.style.alignItems = 'center';
             contCheckboxWrapper.style.gap = '6px';
+            contCheckboxWrapper.style.fontSize = '12px';
             const contCheckbox = document.createElement('input');
             contCheckbox.type = 'checkbox';
+            contCheckbox.classList.add('ba-check');
             contCheckbox.checked = !!render.continuouslyChangeDice;
             // In tier mode, respect the render state but ensure one is always selected
             if (window.DiceRollerMode === 'tier') {
@@ -4661,7 +4458,7 @@
             };
             contCheckboxWrapper.appendChild(contCheckbox);
             // Set checkbox label based on current mode
-            const checkboxLabel = window.DiceRollerMode === 'genes' ? 'Continuously change dice' : 'Smart stat & dice roller';
+            const checkboxLabel = window.DiceRollerMode === 'genes' ? t('mods.diceRoller.continuouslyChangeDice') : t('mods.diceRoller.smartRoller');
             contCheckboxWrapper.appendChild(document.createTextNode(checkboxLabel));
             row3.appendChild(contCheckboxWrapper);
             
@@ -4670,6 +4467,7 @@
             speedWrapper.style.display = 'flex';
             speedWrapper.style.alignItems = 'center';
             speedWrapper.style.gap = '6px';
+            speedWrapper.style.fontSize = '12px';
             speedWrapper.style.marginTop = '8px';
             
             const speedLabel = document.createElement('span');
@@ -4678,17 +4476,13 @@
             
             const speedInput = document.createElement('input');
             speedInput.type = 'number';
+            speedInput.classList.add('ba-num');
             speedInput.min = '100';
             speedInput.max = '2000';
             speedInput.step = '100';
             speedInput.value = render.autorollSpeed;
             speedInput.style.width = '60px';
-            speedInput.style.padding = '2px 4px';
-            speedInput.style.fontSize = '12px';
-            speedInput.style.fontFamily = 'Arial, sans-serif';
-            speedInput.style.fontWeight = 'bold';
-            speedInput.style.textAlign = 'left';
-            speedInput.style.color = '#000';
+            
                           speedInput.onchange = () => {
                 render.autorollSpeed = Math.max(100, Math.min(2000, parseInt(speedInput.value) || 400));
                 window.DiceRollerAutorollSpeed = render.autorollSpeed; // Update global variable
@@ -4698,7 +4492,7 @@
                 if (render.autorollSpeed < 400) {
                   speedInput.style.color = '#ff6b6b';
                 } else {
-                  speedInput.style.color = '#000';
+                  speedInput.style.color = '';
                 }
               };
             
@@ -4718,13 +4512,9 @@
             // Add rate-limit warning below speed input
             const rateLimitWarning = document.createElement('div');
             rateLimitWarning.textContent = t('common.rateLimitTooltip');
-            rateLimitWarning.style.fontSize = '11px';
-            rateLimitWarning.style.fontStyle = 'italic';
+            rateLimitWarning.style.fontSize = '12px';
             rateLimitWarning.style.color = '#ff9800';
             rateLimitWarning.style.marginTop = '2px';
-            rateLimitWarning.style.marginLeft = '2px';
-            rateLimitWarning.style.paddingLeft = '12px';
-            rateLimitWarning.style.paddingRight = '12px';
             row3.appendChild(rateLimitWarning);
             
             col.appendChild(row3);
@@ -4748,6 +4538,7 @@
         columnsWrapper.style.width = '100%';
         columnsWrapper.style.height = '100%';
         columnsWrapper.style.minHeight = '0';
+        columnsWrapper.style.gap = '8px';
         columnsWrapper.appendChild(col1);
         columnsWrapper.appendChild(col2);
         columnsWrapper.appendChild(col3);
@@ -4759,7 +4550,7 @@
         // --- Restore scroll position ---
         // Wait for the new scroll area to be in the DOM
         setTimeout(() => {
-          const newScrollArea = contentDiv.querySelector('.column-content-wrapper > div[style*="overflow-y: auto"]');
+          const newScrollArea = contentDiv.querySelector('.ba-scroll-viewport');
           if (newScrollArea) {
             newScrollArea.scrollTop = oldScrollTop;
           }

@@ -55,7 +55,6 @@
   
   const SCROLL_CONFIG = {
     SUMMON_SCROLL_API_URL: 'https://bestiaryarena.com/api/trpc/inventory.summonScroll?batch=1',
-    FRAME_IMAGE_URL: window.BAAssets.url('4-frame'),
     GREEN_BACKGROUND_URL: window.BAAssets.url('background-green'),
     SCROLL_RARITIES: {
       GREY: 1,
@@ -89,13 +88,13 @@
       warning: '#ff9800'
     },
     fonts: {
-      small: '11px',
-      medium: '12px', 
-      large: '14px'
+      small: '12px',
+      medium: '12px',
+      large: '12px'
     },
     spacing: {
       inputPadding: '2px 4px',
-      borderRadius: '2px',
+      borderRadius: '0',
       gap: '8px',
       marginBottom: '5px'
     }
@@ -108,13 +107,7 @@
     },
     
     applyInputStyles: (element) => {
-      Object.assign(element.style, {
-        padding: THEME.spacing.inputPadding,
-        border: `1px solid ${THEME.colors.border}`,
-        borderRadius: THEME.spacing.borderRadius,
-        background: THEME.colors.background,
-        color: THEME.colors.primary
-      });
+      element.className = 'ba-num focus-style-visible text-whiteRegular';
     },
     
     applyLabelStyles: (element, fontSize = 'large') => {
@@ -178,12 +171,9 @@
     },
 
     createCheckbox: (styles = {}) => {
-      return DOMUtils.createElement('input', '', {
-        width: '16px',
-        height: '16px',
-        margin: '0',
-        ...styles
-      });
+      const checkbox = DOMUtils.createElement('input', 'ba-check focus-style-visible', styles);
+      checkbox.type = 'checkbox';
+      return checkbox;
     },
 
     applyModalColumnStyles: (element, width) => {
@@ -221,7 +211,6 @@
   };
   
   const SUMMON_SCROLL_API_URL = SCROLL_CONFIG.SUMMON_SCROLL_API_URL;
-  const FRAME_IMAGE_URL = SCROLL_CONFIG.FRAME_IMAGE_URL;
   
   // Lazy-loaded creature list to reduce initial memory footprint
   let ALL_CREATURES_CACHE = null;
@@ -1239,7 +1228,8 @@
   function buildStatusMessage(options = {}) {
     const { includeStats = false, includeRateLimitInfo = false, scrollLimitReached = false } = options;
     
-    const tierName = STRING_CACHE.tierNames[selectedScrollTier - 1] || 'unknown';
+    const tierKey = STRING_CACHE.tierNames[selectedScrollTier - 1];
+    const tierName = tierKey ? t('mods.autoscroller.tierName' + tierKey[0].toUpperCase() + tierKey.slice(1)) : '?';
     const totalFound = Array.from(autoscrollStats.foundCreatures.values()).reduce((sum, count) => sum + count, 0);
     const reachedCreature = findReachedCreature();
     
@@ -1953,7 +1943,7 @@
         console.warn(`[Autoscroller] Stopping autoscroll due to errors: ${errorResult.reason}`);
         const statusElement = getAutoscrollStatusElement();
         if (statusElement) {
-          statusElement.textContent = `Stopped - ${errorResult.reason === 'circuit_breaker' ? 'Too many errors' : 'Error limit reached'}`;
+          statusElement.textContent = t(errorResult.reason === 'circuit_breaker' ? 'mods.autoscroller.stoppedTooManyErrors' : 'mods.autoscroller.stoppedErrorLimit');
         }
         stopAutoscroll();
         return;
@@ -2064,7 +2054,7 @@
     const { autoscrollBtn, stopBtn } = getAutoscrollButtons();
     
     if (autoscrollBtn) {
-      autoscrollBtn.style.display = 'block';
+      autoscrollBtn.style.display = 'inline-flex';
       if (window.updateAutoscrollButtonAppearance) {
         window.updateAutoscrollButtonAppearance();
       }
@@ -2072,7 +2062,8 @@
     
     if (stopBtn) {
       stopBtn.textContent = t('common.reset');
-      stopBtn.style.display = 'block';
+      stopBtn.className = 'autoscroller-btn ' + window.BAPanelStyle.classes.button;
+      stopBtn.style.display = 'inline-flex';
     }
     
     // Maintain scroll tier border
@@ -2085,36 +2076,24 @@
   }
   
   function injectAutoscrollerButtonStyles() {
+    window.BAPanelStyle.ensureStyles();
     if (!document.getElementById('autoscroller-btn-css')) {
       const style = document.createElement('style');
       style.id = 'autoscroller-btn-css';
       style.textContent = `
         .autoscroller-btn {
-          background: url('${window.BAAssets.url('background-regular')}') repeat !important;
-          border: 6px solid transparent !important;
-          border-color: #ffe066 !important;
-          border-image: url('${window.BAAssets.url('4-frame')}') 6 fill stretch !important;
-          color: var(--theme-text, #e6d7b0) !important;
-          font-weight: 700 !important;
-          border-radius: 0 !important;
-          box-sizing: border-box !important;
-          transition: color 0.2s, border-image 0.1s !important;
-          font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif !important;
-          outline: none !important;
-          position: relative !important;
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          font-size: 16px !important;
-          padding: 7px 24px !important;
-          cursor: pointer !important;
-          flex: 1 1 0 !important;
-          min-width: 0 !important;
-          margin: 0 !important;
-        }
-        .autoscroller-btn.pressed,
-        .autoscroller-btn:active {
-          border-image: url('${window.BAAssets.url('1-frame-pressed')}') 6 fill stretch !important;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          box-sizing: border-box;
+          cursor: pointer;
+          flex-direction: row;
+          flex: 0 0 auto;
+          height: 24px;
+          white-space: nowrap;
+          margin: 0;
+          padding: 0 12px;
+          font-size: 14px;
         }
       `;
       document.head.appendChild(style);
@@ -2346,46 +2325,16 @@
   }
 
   function createAutoscrollerCreatureSearchBar() {
+    const { bar, input } = window.BAPanelStyle.searchInput({
+      placeholder: t('common.search'),
+      title: t('mods.autoscroller.searchTooltip'),
+      clearTitle: t('common.clear'),
+      id: 'autoscroller-creature-search'
+    });
     const searchContainer = document.createElement('div');
-    searchContainer.style.cssText = `
-      display: flex;
-      align-items: center;
-      padding: 4px 6px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 3px;
-      margin: 4px 5px;
-      width: calc(100% - 10px);
-      box-sizing: border-box;
-      flex-shrink: 0;
-    `;
-
-    const searchInput = document.createElement('input');
-    searchInput.id = 'autoscroller-creature-search';
-    searchInput.placeholder = t('common.searchCreatures');
-    searchInput.title = t('mods.autoscroller.searchTooltip');
-    searchInput.style.cssText = `
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 3px 6px;
-      border-radius: 2px;
-      font-size: 12px;
-      width: 100%;
-      font-family: inherit;
-      outline: none;
-      box-sizing: border-box;
-    `;
-
-    eventHandlers.add(searchInput, 'focus', () => {
-      searchInput.style.borderColor = 'rgba(255, 255, 255, 0.4)';
-    });
-    eventHandlers.add(searchInput, 'blur', () => {
-      searchInput.style.borderColor = 'rgba(255, 255, 255, 0.2)';
-    });
-
-    searchContainer.appendChild(searchInput);
-    return { searchContainer, searchInput };
+    searchContainer.style.cssText = 'margin: 2px; flex-shrink: 0;';
+    searchContainer.appendChild(bar);
+    return { searchContainer, searchInput: input };
   }
 
   function renderSpeciesPickerGrid(scrollContainer, creatures, selectedSet, onToggleCreature) {
@@ -2407,7 +2356,7 @@
 
     if (!matching.length) {
       const noResults = document.createElement('div');
-      noResults.style.cssText = 'color:#888;text-align:center;padding:16px;grid-column:span 5;font-style:italic;font-size:12px;';
+      noResults.style.cssText = 'color:#A9B0BC;text-align:center;padding:16px;grid-column:1 / -1;';
       noResults.textContent = t('mods.autoscroller.noCreaturesMatching').replace('{search}', searchValue);
       scrollContainer.appendChild(noResults);
       return;
@@ -2434,10 +2383,7 @@
     box.style.padding = '0';
     box.style.minHeight = '0';
     box.style.height = '100%';
-    box.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-    box.style.border = '4px solid transparent';
-    box.style.borderImage = `url("${FRAME_IMAGE_URL}") 6 fill stretch`;
-    box.style.borderRadius = '6px';
+    box.className = 'frame-pressed-1 surface-dark';
     box.style.overflow = 'hidden';
 
     const titleEl = document.createElement('h2');
@@ -2460,18 +2406,11 @@
     const { searchContainer, searchInput } = createAutoscrollerCreatureSearchBar();
     box.appendChild(searchContainer);
 
-    const scrollContainer = document.createElement('div');
-    scrollContainer.style.flex = '1 1 0';
-    scrollContainer.style.minHeight = '0';
-    scrollContainer.style.overflowY = 'auto';
-    scrollContainer.style.display = 'grid';
-    scrollContainer.style.gridTemplateColumns = 'repeat(5, 34px)';
-    scrollContainer.style.justifyContent = 'start';
-    scrollContainer.style.gridAutoRows = '34px';
-    scrollContainer.style.gap = '0';
-    scrollContainer.style.padding = '5px';
-    scrollContainer.style.background = 'rgba(40,40,40,0.96)';
-    scrollContainer.style.scrollbarWidth = 'none';
+    const scrollContainer = window.BAPanelStyle.slotGrid({ columns: 5 });
+    scrollContainer.style.padding = '2px';
+    const pickerScroll = window.BAPanelStyle.scrollArea(scrollContainer);
+    pickerScroll.style.flex = '1 1 0';
+    pickerScroll.style.minHeight = '0';
 
     renderSpeciesPickerGrid(scrollContainer, allCreatures, selectedSet, handleToggleCreature);
 
@@ -2487,7 +2426,7 @@
       debouncedSearch(e.target.value);
     });
 
-    box.appendChild(scrollContainer);
+    box.appendChild(pickerScroll);
     return box;
   }
 
@@ -2504,10 +2443,7 @@
     box.style.padding = '0';
     box.style.minHeight = '0';
     box.style.height = '100%';
-    box.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-    box.style.border = '4px solid transparent';
-    box.style.borderImage = `url("${FRAME_IMAGE_URL}") 6 fill stretch`;
-    box.style.borderRadius = '6px';
+    box.className = 'frame-pressed-1 surface-dark';
     box.style.overflow = 'hidden';
     
     const titleEl = document.createElement('h2');
@@ -2536,7 +2472,7 @@
     contentWrapper.style.display = 'flex';
     contentWrapper.style.flexDirection = 'column';
     contentWrapper.style.alignItems = 'stretch';
-    contentWrapper.style.justifyContent = 'center';
+    contentWrapper.style.justifyContent = 'flex-start';
     contentWrapper.style.padding = '0';
     
     if (typeof content === 'string') {
@@ -2556,15 +2492,17 @@
   let autoscrollerModalLayoutCleanup = null;
 
   const AUTOSCROLLER_MODAL_CONFIG = {
-    width: 770,
-    height: 500,
-    col1Width: 190,
-    col2Width: 250,
-    col3Width: 280,
+    width: 797, // col1 + col2 + col3 + two 8px gaps + inset; last column absorbs any slack
+    height: 520,
+    col1Width: 210, // 5 slot columns + scrollbar
+    col2Width: 272,
+    col3Width: 264,
     contentInset: 35,
     viewportPadding: 16,
     minWidth: 280,
-    minHeight: 280
+    minHeight: 280,
+    phoneMaxWidth: 560, // under this the three columns stack and the window scrolls
+    stackedHeights: [340, 440, 420]
   };
 
   function getAutoscrollerModalDimensions() {
@@ -2673,14 +2611,37 @@
         minHeight: '0',
         height: '100%',
         maxHeight: 'none',
-        width: `${contentWidth}px`,
-        minWidth: `${contentWidth}px`,
-        maxWidth: `${contentWidth}px`
+        width: '100%',
+        minWidth: '0',
+        maxWidth: 'none'
       });
 
       applyAutoscrollerColumnStyles(contentRoot.querySelector('.autoscroller-modal-col1'), col1Width);
       applyAutoscrollerColumnStyles(contentRoot.querySelector('.autoscroller-modal-col2'), col2Width);
       applyAutoscrollerColumnStyles(contentRoot.querySelector('.autoscroller-modal-col3'), col3Width);
+      // Last column takes whatever width is left, so the modal never has a dead zone on the right
+      const col3El = contentRoot.querySelector('.autoscroller-modal-col3');
+      if (col3El) {
+        col3El.style.flex = '1 1 0';
+        col3El.style.maxWidth = 'none';
+        col3El.style.width = 'auto';
+      }
+
+      // Phone: stack the columns (explicit heights, the boxes size by flex share) and scroll the window.
+      // Desktop: the row layout above; styles are always set both ways so a resize restores it exactly.
+      const stacked = width < AUTOSCROLLER_MODAL_CONFIG.phoneMaxWidth;
+      contentRoot.style.flexDirection = stacked ? 'column' : 'row';
+      contentRoot.style.overflowY = stacked ? 'auto' : 'hidden';
+      contentRoot.style.overflowX = 'hidden';
+      ['col1', 'col2', 'col3'].forEach((name, i) => {
+        const el = contentRoot.querySelector('.autoscroller-modal-' + name);
+        if (!el || !stacked) return;
+        el.style.width = '100%';
+        el.style.minWidth = '0';
+        el.style.maxWidth = 'none';
+        el.style.flex = '0 0 auto';
+        el.style.height = AUTOSCROLLER_MODAL_CONFIG.stackedHeights[i] + 'px';
+      });
     }
   }
 
@@ -2798,7 +2759,7 @@
         });
         col2.classList.add('autoscroller-modal-col2');
         DOMUtils.applyModalColumnStyles(col2, `${AUTOSCROLLER_MODAL_CONFIG.col2Width}px`);
-        col2.style.justifyContent = 'center';
+        col2.querySelector('.column-content-wrapper')?.classList.add('ba-scroll-native');
         
         const col3 = createBox({
           title: t('mods.autoscroller.sectionAutoscrolling'),
@@ -2818,21 +2779,54 @@
       
       function getRulesColumn() {
         const div = document.createElement('div');
-        div.style.padding = '10px';
+        div.style.padding = '6px 8px';
         div.style.display = 'flex';
         div.style.flexDirection = 'column';
-        div.style.gap = '10px';
-        
-        const totalOptionDiv = document.createElement('div');
-        totalOptionDiv.style.display = 'flex';
-        totalOptionDiv.style.flexDirection = 'column';
-        totalOptionDiv.style.gap = '4px';
-        StyleUtils.applySectionStyles(totalOptionDiv);
-        
-        const totalCheckboxRow = document.createElement('div');
-        totalCheckboxRow.style.display = 'flex';
-        totalCheckboxRow.style.alignItems = 'center';
-        totalCheckboxRow.style.gap = '8px';
+        div.style.gap = '4px';
+        div.style.flex = '1 0 auto';
+        div.style.boxSizing = 'border-box';
+
+        // Titled group (game inset frame), same structure as the other panels' sections
+        const makeSection = (titleKey) => {
+          const section = document.createElement('div');
+          section.style.cssText = 'box-sizing:border-box;display:flex;flex-direction:column;gap:10px;';
+          if (div.childElementCount) {
+            const divider = document.createElement('div');
+            divider.className = 'separator my-2.5';
+            divider.setAttribute('role', 'none');
+            divider.style.margin = '8px 0';
+            div.appendChild(divider);
+          }
+          const heading = document.createElement('div');
+          heading.textContent = t(titleKey);
+          heading.style.cssText = 'color:#ffe066;text-align:center;';
+          section.appendChild(heading);
+          div.appendChild(section);
+          return section;
+        };
+        const stopSection = makeSection('mods.autoscroller.sectionStop');
+        const optionsSection = makeSection('mods.autoscroller.sectionOptions');
+
+        // One grid per section with the same columns (checkbox | label | field | unit/info), so every
+        // field lines up in one column across rows and sections.
+        const makeGrid = (section) => {
+          const grid = document.createElement('div');
+          grid.style.cssText = 'display:grid;grid-template-columns:16px minmax(0,1fr) 54px 34px;column-gap:6px;row-gap:8px;align-items:center;';
+          section.appendChild(grid);
+          return grid;
+        };
+        const gridCell = (grid, node, span) => {
+          const cell = node || document.createElement('span');
+          if (span) cell.style.gridColumn = span;
+          grid.appendChild(cell);
+          return cell;
+        };
+        const stopGrid = makeGrid(stopSection);
+        const optionsGrid = makeGrid(optionsSection);
+        const fitField = (input) => {
+          input.style.width = '100%';
+          input.style.height = '20px';
+        };
         
         const totalCheckbox = DOMUtils.createCheckbox();
         totalCheckbox.type = 'checkbox';
@@ -2845,40 +2839,17 @@
         StyleUtils.applyLabelStyles(totalLabel);
         totalLabel.style.cursor = 'pointer';
         
-        totalCheckboxRow.appendChild(totalCheckbox);
-        totalCheckboxRow.appendChild(totalLabel);
-        totalOptionDiv.appendChild(totalCheckboxRow);
-        
-        const totalInputRow = document.createElement('div');
-        totalInputRow.style.display = 'flex';
-        totalInputRow.style.alignItems = 'center';
-        totalInputRow.style.gap = '8px';
-        totalInputRow.style.marginLeft = '24px';
-        
-        const totalInput = DOMUtils.createInput('number', {
-          width: '50px',
-          height: '20px',
-          textAlign: 'center'
-        });
+        const totalInput = DOMUtils.createInput('number');
+        fitField(totalInput);
         totalInput.id = 'total-creatures-input';
         totalInput.min = '1';
         totalInput.value = stopConditions.totalCreaturesTarget || '15';
         totalInput.disabled = !stopConditions.useTotalCreatures;
         
-        const totalCreaturesText = document.createElement('span');
-        totalCreaturesText.textContent = 'creatures';
-        StyleUtils.applyThemeColor(totalCreaturesText, 'primary');
-        
-        totalInputRow.appendChild(totalInput);
-        totalInputRow.appendChild(totalCreaturesText);
-        totalOptionDiv.appendChild(totalInputRow);
-        div.appendChild(totalOptionDiv);
-        
-        const tierOptionDiv = document.createElement('div');
-        tierOptionDiv.style.display = 'flex';
-        tierOptionDiv.style.alignItems = 'center';
-        tierOptionDiv.style.gap = '8px';
-        StyleUtils.applySectionStyles(tierOptionDiv);
+        gridCell(stopGrid, totalCheckbox);
+        gridCell(stopGrid, totalLabel);
+        gridCell(stopGrid, totalInput);
+        gridCell(stopGrid);
         
         const tierCheckbox = DOMUtils.createCheckbox();
         tierCheckbox.type = 'checkbox';
@@ -2891,15 +2862,8 @@
         StyleUtils.applyLabelStyles(tierLabel);
         tierLabel.style.cursor = 'pointer';
         
-        tierOptionDiv.appendChild(tierCheckbox);
-        tierOptionDiv.appendChild(tierLabel);
-        div.appendChild(tierOptionDiv);
-        
-        const tierInputsContainer = document.createElement('div');
-        tierInputsContainer.style.marginLeft = '24px';
-        tierInputsContainer.style.display = 'flex';
-        tierInputsContainer.style.flexDirection = 'column';
-        tierInputsContainer.style.gap = '6px';
+        gridCell(stopGrid, tierCheckbox);
+        gridCell(stopGrid, tierLabel, '2 / 5');
         
         const rarities = [
           { name: 'grey', color: '#888888' },
@@ -2912,19 +2876,9 @@
         const tierInputs = [];
         
         rarities.forEach((rarity, index) => {
-          const ruleDiv = document.createElement('div');
-          ruleDiv.style.display = 'flex';
-          ruleDiv.style.alignItems = 'center';
-          ruleDiv.style.gap = '8px';
-          ruleDiv.style.fontSize = '12px';
-          
-          const input = DOMUtils.createInput('number', {
-            width: '50px',
-            height: '20px',
-            fontSize: THEME.fonts.small,
-            textAlign: 'center'
-          });
-          input.className = 'tier-input';
+          const input = DOMUtils.createInput('number');
+          fitField(input);
+          input.classList.add('tier-input');
           input.min = '0';
           const defaultValues = [0, 5, 4, 3, 2];
           input.value = stopConditions.tierTargets[index] || defaultValues[index];
@@ -2932,15 +2886,15 @@
           const creatureText = document.createElement('span');
           creatureText.textContent = `${rarity.name} creatures.`;
           creatureText.style.color = rarity.color;
-          creatureText.style.fontWeight = 'bold';
+          creatureText.style.whiteSpace = 'nowrap';
           
-          ruleDiv.appendChild(input);
-          ruleDiv.appendChild(creatureText);
-          tierInputsContainer.appendChild(ruleDiv);
+          gridCell(stopGrid);
+          gridCell(stopGrid, creatureText);
+          gridCell(stopGrid, input);
+          gridCell(stopGrid);
           tierInputs.push(input);
         });
         
-        div.appendChild(tierInputsContainer);
         
         totalCheckbox.addEventListener('change', () => {
           if (totalCheckbox.checked) {
@@ -2997,13 +2951,6 @@
         tierInputs.forEach(input => input.disabled = !stopConditions.useTierSystem);
         
         // Add autosell checkbox
-        const autosellDiv = document.createElement('div');
-        autosellDiv.style.display = 'flex';
-        autosellDiv.style.alignItems = 'center';
-        autosellDiv.style.gap = '8px';
-        autosellDiv.style.marginTop = '4px';
-        StyleUtils.applySectionStyles(autosellDiv);
-        
         const autosellCheckbox = DOMUtils.createCheckbox();
         autosellCheckbox.type = 'checkbox';
         autosellCheckbox.id = 'autosell-checkbox';
@@ -3018,15 +2965,13 @@
         
         const autosellWarningIcon = document.createElement('span');
         autosellWarningIcon.id = 'autoscroller-autosell-warning';
-        autosellWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
+        autosellWarningIcon.replaceChildren(window.BANativeIcon.el('info', 11));
         autosellWarningIcon.style.cursor = 'help';
         autosellWarningIcon.style.color = '#ffcc66';
-        autosellWarningIcon.style.fontSize = '12px';
         
-        autosellDiv.appendChild(autosellCheckbox);
-        autosellDiv.appendChild(autosellLabel);
-        autosellDiv.appendChild(autosellWarningIcon);
-        div.appendChild(autosellDiv);
+        gridCell(optionsGrid, autosellCheckbox);
+        gridCell(optionsGrid, autosellLabel, '2 / 4');
+        gridCell(optionsGrid, autosellWarningIcon);
         updateAutosellOptionLabel(autosellLabel, autosellWarningIcon);
         
         // Add event listener for autosell checkbox
@@ -3039,31 +2984,18 @@
           }
         });
         
-        const speedWrapper = document.createElement('div');
-        speedWrapper.style.display = 'flex';
-        speedWrapper.style.alignItems = 'center';
-        speedWrapper.style.gap = '6px';
-        speedWrapper.style.marginTop = '4px';
-        speedWrapper.style.marginBottom = '5px';
-        
         const speedLabel = document.createElement('span');
         speedLabel.textContent = t('mods.autoscroller.speedLabel');
         StyleUtils.applyLabelStyles(speedLabel);
-        speedWrapper.appendChild(speedLabel);
+        gridCell(optionsGrid, speedLabel, '1 / 3');
         
-        const speedInput = DOMUtils.createInput('number', {
-          width: '60px',
-          height: '20px',
-          fontFamily: 'Arial, sans-serif'
-        });
+        const speedInput = DOMUtils.createInput('number');
+        fitField(speedInput);
         speedInput.id = 'autoscroll-speed-input';
         speedInput.min = '100';
         speedInput.max = '2000';
         speedInput.step = '100';
         speedInput.value = userDefinedSpeed;
-        speedInput.style.fontWeight = 'bold';
-        speedInput.style.textAlign = 'left';
-        speedInput.style.color = 'rgb(230, 215, 176)';
         speedInput.onchange = () => {
           userDefinedSpeed = Math.max(100, Math.min(2000, parseInt(speedInput.value) || 400));
           speedInput.value = userDefinedSpeed;
@@ -3072,7 +3004,7 @@
           if (userDefinedSpeed < 400) {
             speedInput.style.color = '#ff6b6b';
           } else {
-            speedInput.style.color = 'rgb(230, 215, 176)';
+            speedInput.style.color = '';
           }
         };
         
@@ -3080,40 +3012,32 @@
         if (userDefinedSpeed < 400) {
           speedInput.style.color = '#ff6b6b';
         }
-        speedWrapper.appendChild(speedInput);
+        gridCell(optionsGrid, speedInput);
         
         const speedUnit = document.createElement('span');
         speedUnit.textContent = 'ms';
         StyleUtils.applyThemeColor(speedUnit, 'white');
-        speedWrapper.appendChild(speedUnit);
+        const speedEnd = document.createElement('span');
+        speedEnd.style.cssText = 'display:flex;align-items:center;gap:4px;';
+        speedEnd.appendChild(speedUnit);
         
         // Add info tooltip after "ms"
         const speedTooltip = DOMUtils.createElement('span', '', {
           cursor: 'help'
         });
-        speedTooltip.textContent = 'ⓘ';
+        speedTooltip.replaceChildren(window.BANativeIcon.el('info', 11));
         speedTooltip.title = t('common.rateLimitTooltip');
-        speedWrapper.appendChild(speedTooltip);
-        
-        div.appendChild(speedWrapper);
+        speedEnd.appendChild(speedTooltip);
+        gridCell(optionsGrid, speedEnd);
         
         // Scroll Limit section
-        const scrollLimitWrapper = document.createElement('div');
-        scrollLimitWrapper.style.display = 'flex';
-        scrollLimitWrapper.style.alignItems = 'center';
-        scrollLimitWrapper.style.gap = '6px';
-        scrollLimitWrapper.style.marginTop = '4px';
-        
         const scrollLimitLabel = document.createElement('span');
         scrollLimitLabel.textContent = t('mods.autoscroller.scrollLimitLabel');
         StyleUtils.applyLabelStyles(scrollLimitLabel);
-        scrollLimitWrapper.appendChild(scrollLimitLabel);
+        gridCell(optionsGrid, scrollLimitLabel, '1 / 3');
         
-        const scrollLimitInput = DOMUtils.createInput('number', {
-          width: '60px',
-          height: '20px',
-          textAlign: 'center'
-        });
+        const scrollLimitInput = DOMUtils.createInput('number');
+        fitField(scrollLimitInput);
         scrollLimitInput.id = 'scroll-limit-input';
         scrollLimitInput.min = '0';
         scrollLimitInput.max = '999';
@@ -3123,15 +3047,14 @@
           scrollLimitInput.value = scrollLimit;
           saveStateToStorage();
         };
-        scrollLimitWrapper.appendChild(scrollLimitInput);
+        gridCell(optionsGrid, scrollLimitInput);
         
         const scrollLimitHint = document.createElement('span');
-        scrollLimitHint.textContent = '(0 = unlimited)';
-        scrollLimitHint.style.fontSize = '11px';
-        StyleUtils.applyThemeColor(scrollLimitHint, 'primary');
-        scrollLimitWrapper.appendChild(scrollLimitHint);
+        scrollLimitHint.style.cursor = 'help';
+        scrollLimitHint.replaceChildren(window.BANativeIcon.el('info', 11));
+        scrollLimitHint.title = t('mods.autoscroller.scrollLimitTooltip');
+        gridCell(optionsGrid, scrollLimitHint);
         
-        div.appendChild(scrollLimitWrapper);
         
         return div;
       }
@@ -3150,7 +3073,9 @@
         const separator1 = document.createElement('div');
         separator1.className = 'separator my-2.5';
         separator1.setAttribute('role', 'none');
-        separator1.style.margin = '6px 0px';
+        separator1.style.margin = '6px 0';
+        separator1.style.setProperty('width', 'calc(100% - 8px)', 'important');
+        separator1.style.alignSelf = 'center';
         
         const controlsRow = document.createElement('div');
         controlsRow.style.flex = '0 0 40%';
@@ -3166,18 +3091,13 @@
         title.style.margin = '0 0 8px 0';
         title.style.padding = '0';
         title.style.fontSize = '14px';
-        title.style.fontWeight = 'bold';
         title.style.color = 'rgb(255, 255, 255)';
         title.style.textAlign = 'center';
         controlsRow.appendChild(title);
         
         const gridContainer = document.createElement('div');
-        gridContainer.style.flex = '1 1 0';
-        gridContainer.style.minHeight = '0';
-        gridContainer.style.overflowY = 'auto';
-        gridContainer.style.padding = '4px 0';
-        gridContainer.style.width = '100%';
-        gridContainer.style.maxWidth = '100%';
+        gridContainer.style.padding = '4px 14px 4px 0';
+        gridContainer.style.boxSizing = 'border-box';
         
         function renderSelectedCreatures() {
           gridContainer.innerHTML = '';
@@ -3186,8 +3106,7 @@
             const emptyMsg = document.createElement('div');
             emptyMsg.textContent = t('mods.autoscroller.noCreaturesSelected');
             emptyMsg.style.textAlign = 'center';
-            emptyMsg.style.color = '#888888';
-            emptyMsg.style.fontStyle = 'italic';
+            emptyMsg.style.color = '#A9B0BC';
             emptyMsg.style.padding = '20px 0';
             gridContainer.appendChild(emptyMsg);
             return;
@@ -3196,12 +3115,11 @@
           selectedCreatures.forEach(creatureName => {
             const creatureRow = document.createElement('div');
             creatureRow.style.display = 'grid';
-            creatureRow.style.gridTemplateColumns = '16px 30px 1fr 20px 20px 20px 20px 20px';
+            creatureRow.style.gridTemplateColumns = '14px 26px minmax(0, 1fr) repeat(5, 22px)';
             creatureRow.style.gap = '1px';
             creatureRow.style.padding = '2px 4px';
             creatureRow.style.alignItems = 'center';
-            creatureRow.style.borderRadius = '1px';
-            creatureRow.style.background = 'rgba(255,255,255,0.02)';
+            creatureRow.style.background = 'rgba(255,255,255,0.04)';
             creatureRow.style.marginBottom = '1px';
             creatureRow.style.width = '100%';
             creatureRow.style.maxWidth = '100%';
@@ -3260,18 +3178,12 @@
             const totalCell = document.createElement('div');
             totalCell.textContent = totalCount;
             totalCell.style.color = 'rgb(255, 255, 255)';
-            totalCell.style.fontWeight = 'bold';
-            totalCell.style.fontSize = '10px';
-            totalCell.style.fontFamily = 'Arial, sans-serif';
             totalCell.style.textAlign = 'center';
             creatureRow.appendChild(totalCell);
             
             const nameCell = document.createElement('div');
             nameCell.textContent = creatureName;
             nameCell.style.color = 'rgb(230, 215, 176)';
-            nameCell.style.fontWeight = 'bold';
-            nameCell.style.fontSize = '10px';
-            nameCell.style.fontFamily = 'Arial, sans-serif';
             nameCell.style.textAlign = 'left';
             nameCell.style.overflow = 'hidden';
             nameCell.style.textOverflow = 'ellipsis';
@@ -3283,9 +3195,6 @@
               const countCell = document.createElement('div');
               countCell.textContent = count;
               countCell.style.color = tierColors[index];
-              countCell.style.fontWeight = 'bold';
-              countCell.style.fontSize = '9px';
-              countCell.style.fontFamily = 'Arial, sans-serif';
               countCell.style.textAlign = 'center';
               creatureRow.appendChild(countCell);
             });
@@ -3298,12 +3207,17 @@
           
           window.AutoscrollerRenderSelectedCreatures = renderSelectedCreatures;
         
-        controlsRow.appendChild(gridContainer);
+        const gridScroll = window.BAPanelStyle.scrollArea(gridContainer);
+        gridScroll.style.flex = '1 1 0';
+        gridScroll.style.minHeight = '0';
+        controlsRow.appendChild(gridScroll);
         
         const separator2 = document.createElement('div');
         separator2.className = 'separator my-2.5';
         separator2.setAttribute('role', 'none');
-        separator2.style.margin = '6px 0px';
+        separator2.style.margin = '6px 0';
+        separator2.style.setProperty('width', 'calc(100% - 8px)', 'important');
+        separator2.style.alignSelf = 'center';
         
         const statusRow = document.createElement('div');
         statusRow.style.flex = '0 0 20%';
@@ -3312,7 +3226,7 @@
         statusRow.style.alignItems = 'center';
         statusRow.style.justifyContent = 'center';
         statusRow.style.padding = '4px';
-        statusRow.style.fontSize = '12px';
+        statusRow.style.overflowY = 'auto'; // a long message (limit + shinies + sold) scrolls instead of spilling out
         statusRow.style.color = 'rgb(230, 215, 176)';
         statusRow.style.textAlign = 'center';
         
@@ -3320,7 +3234,10 @@
         const statusText = document.createElement('div');
         statusText.textContent = t('mods.autoscroller.ready');
         statusText.id = 'autoscroll-status';
+        statusText.className = 'pixel-font-14';
         statusText.style.whiteSpace = 'pre-line'; // Allow line breaks with \n
+        statusText.style.lineHeight = '1.5';
+        statusText.style.margin = 'auto'; // centred, but never cut off at the top when it overflows
         statusRow.appendChild(statusText);
         
         const buttonRow = document.createElement('div');
@@ -3338,32 +3255,17 @@
         buttonWrapper.style.alignItems = 'center';
         
         const autoscrollBtn = document.createElement('button');
-        autoscrollBtn.className = 'autoscroller-btn';
+        autoscrollBtn.className = 'autoscroller-btn ' + window.BAPanelStyle.classes.buttonPrimary;
         autoscrollBtn.style.width = '140px'; // Compact width for short hunt label
-        autoscrollBtn.style.setProperty('padding', '6px 8px', 'important');
         autoscrollBtn.style.margin = '0 4px';
         autoscrollBtn.style.boxSizing = 'border-box';
-        autoscrollBtn.style.setProperty('font-size', '12px', 'important');
         autoscrollBtn.style.setProperty('min-width', '140px', 'important'); // Ensure consistent width
         
         // Helper functions for button state management
         const showButtonError = (errorMessage, duration = 2000) => {
-          const originalContent = isShinyHuntMode() ? autoscrollBtn.innerHTML : autoscrollBtn.textContent;
-          const isShinyMode = isShinyHuntMode();
-          
-          if (isShinyMode) {
-            autoscrollBtn.innerHTML = errorMessage;
-          } else {
-            autoscrollBtn.textContent = errorMessage;
-          }
-          
-          setTimeout(() => {
-            if (isShinyMode) {
-              autoscrollBtn.innerHTML = originalContent;
-            } else {
-              autoscrollBtn.textContent = originalContent;
-            }
-          }, duration);
+          const originalNodes = Array.from(autoscrollBtn.childNodes);
+          autoscrollBtn.textContent = errorMessage;
+          setTimeout(() => autoscrollBtn.replaceChildren(...originalNodes), duration);
         };
 
         // Function to update button appearance based on conditions
@@ -3371,19 +3273,22 @@
           updateAutosellOptionLabel();
           if (isShinyHuntMode()) {
             // Create late-game hunt button with protected-creature icons
-            autoscrollBtn.innerHTML = `
-              <img src="https://bestiaryarena.com/assets/icons/shiny-star.png" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 4px;" alt="⭐">
-              <img src="https://bestiaryarena.com/assets/icons/star-tier-5.png" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 4px;" alt="Tier 5">
-              Hunt
-              <img src="https://bestiaryarena.com/assets/icons/star-tier-6.png" style="width: 10px; height: 10px; vertical-align: middle; margin-left: 4px;" alt="Tier 6">
-              <img src="https://bestiaryarena.com/assets/icons/shiny-star.png" style="width: 10px; height: 10px; vertical-align: middle; margin-left: 4px;" alt="⭐">
-            `;
+            // One nowrap row, so the icons never become separate flex items of the button
+            const huntLabel = document.createElement('span');
+            huntLabel.style.cssText = 'display:inline-flex;align-items:center;gap:4px;white-space:nowrap;';
+            huntLabel.append(
+              window.BANativeIcon.el('shiny-star', 10),
+              window.BANativeIcon.el('star-tier-5', 10),
+              document.createTextNode('Hunt'),
+              window.BANativeIcon.el('star-tier-6', 10),
+              window.BANativeIcon.el('shiny-star', 10)
+            );
+            autoscrollBtn.replaceChildren(huntLabel);
             autoscrollBtn.style.removeProperty('background');
             autoscrollBtn.style.removeProperty('background-size');
             autoscrollBtn.style.removeProperty('animation');
             autoscrollBtn.style.removeProperty('color');
             autoscrollBtn.style.removeProperty('text-shadow');
-            autoscrollBtn.style.setProperty('border-color', '#8B5CF6', 'important');
           } else {
             autoscrollBtn.textContent = t('mods.autoscroller.autoscrollButton');
             autoscrollBtn.style.removeProperty('background');
@@ -3391,7 +3296,6 @@
             autoscrollBtn.style.removeProperty('animation');
             autoscrollBtn.style.removeProperty('color');
             autoscrollBtn.style.removeProperty('text-shadow');
-            autoscrollBtn.style.removeProperty('border-color');
           }
         };
         
@@ -3405,14 +3309,12 @@
         
         const stopBtn = document.createElement('button');
         stopBtn.textContent = t('common.reset');
-        stopBtn.className = 'autoscroller-btn';
+        stopBtn.className = 'autoscroller-btn ' + window.BAPanelStyle.classes.button; // red while it reads Stop
         stopBtn.style.setProperty('width', '60px', 'important');
         stopBtn.style.setProperty('min-width', '60px', 'important');
         stopBtn.style.setProperty('max-width', '60px', 'important');
-        stopBtn.style.padding = '6px 12px';
         stopBtn.style.margin = '0 4px';
         stopBtn.style.boxSizing = 'border-box';
-        stopBtn.style.setProperty('font-size', '12px', 'important');
         buttonWrapper.appendChild(stopBtn);
         
         const handleAutoscrollClick = async () => {
@@ -3453,8 +3355,9 @@
             autoscrolling = true;
             autoscrollBtn.textContent = t('mods.autoscroller.autoscrolling');
             stopBtn.textContent = t('common.stop');
+            stopBtn.className = 'autoscroller-btn ' + window.BAPanelStyle.classes.buttonDanger;
             autoscrollBtn.style.display = 'none';
-            stopBtn.style.display = 'block';
+            stopBtn.style.display = 'inline-flex';
             
             // Maintain scroll tier border
             updateSelectedScrollTierBorder();
@@ -3604,20 +3507,15 @@
           const countBelow = document.createElement('span');
           countBelow.style.display = 'block';
           countBelow.style.textAlign = 'center';
-          countBelow.style.fontFamily = 'Arial, sans-serif';
-          countBelow.style.fontSize = '11px';
+          countBelow.style.fontSize = '12px';
           countBelow.style.marginTop = '4px';
           countBelow.setAttribute('translate', 'no');
           if (count === 0) {
             countBelow.textContent = '0';
             countBelow.style.color = '#888';
-            countBelow.style.fontStyle = 'italic';
-            countBelow.style.fontWeight = 'normal';
           } else {
             countBelow.textContent = formatItemCount(count);
             countBelow.style.color = '#fff';
-            countBelow.style.fontStyle = 'normal';
-            countBelow.style.fontWeight = 'bold';
           }
           wrapper.appendChild(countBelow);
           

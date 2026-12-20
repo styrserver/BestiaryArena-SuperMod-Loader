@@ -74,6 +74,23 @@ window.BANativeIcon = window.BANativeIcon || {
     img.alt = "";
     img.style.cssText = "width:" + w + "px;height:" + h + "px;image-rendering:pixelated;vertical-align:middle;display:inline-block;flex-shrink:0;" + (gap ? "margin-right:" + gap + "px;" : "");
     return img;
+  },
+  // Text with a warning sign (U+26A0) as DOM nodes: each sign becomes the game's exclamation icon.
+  textNodes(text, size = 14, gap = 4) {
+    const parts = String(text ?? '').split(/\s*\u26A0\uFE0F?\s*/);
+    const nodes = [];
+    parts.forEach((part, i) => {
+      if (i > 0) nodes.push(this.el('exclamationmark', size, gap));
+      if (part) nodes.push(document.createTextNode(part));
+    });
+    return nodes;
+  },
+  setText(element, text, size = 14, gap = 4) {
+    element.replaceChildren(...this.textNodes(text, size, gap));
+  },
+  // Plain text with the warning sign removed (tooltips, modal bodies that cannot hold an icon)
+  stripWarning(text) {
+    return String(text ?? '').replace(/\s*\u26A0\uFE0F?\s*/g, ' ').trim();
   }
 };
 
@@ -181,7 +198,8 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
     'chevron-down': ['m6 9 6 6 6-6'],
     'chevron-up': ['m18 15-6-6-6 6'],
     columns: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M12 3v18'],
-    rows: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M3 12h18']
+    rows: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M3 12h18'],
+    clock: ['M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20z', 'M12 6v6l4 2']
   };
   const CSS = `
     .ba-panel-shell {
@@ -318,6 +336,54 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       scrollbar-width: thin;
       scrollbar-color: rgba(255, 255, 255, 0.3) rgba(0, 0, 0, 0.35);
     }
+    /* Shared form controls (add the class to a checkbox or number input): square inset checkbox and inset number
+       field in the game's look. !important so they win over a mod's older inline border/background/font styles. */
+    .ba-check {
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      flex-shrink: 0;
+      width: 16px !important;
+      height: 16px !important;
+      margin: 0;
+      cursor: pointer;
+      background-color: #1e2023 !important;
+      border: 2px solid #5a5f67 !important;
+      border-radius: 0 !important;
+      box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.6);
+    }
+    .ba-check:checked {
+      background-image: linear-gradient(#98c379, #98c379);
+      background-size: 8px 8px;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+    .ba-check:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .ba-num {
+      -moz-appearance: textfield;
+      appearance: textfield;
+      box-sizing: border-box;
+      text-align: center;
+      background: #1e2023 !important;
+      border: 2px solid #1a1c1f !important;
+      border-radius: 0 !important;
+      box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45), inset -2px -2px 0 rgba(255, 255, 255, 0.12);
+      color: #e6d7b0;
+      font-weight: normal !important;
+      font-size: 14px !important;
+      padding: 0 4px;
+    }
+    .ba-num:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .ba-num::-webkit-inner-spin-button,
+    .ba-num::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
     /* Tab bar and close button helpers (BAPanelStyle.tabBar / closeButton) */
     .ba-panel-tabs {
       display: flex;
@@ -371,7 +437,10 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       shell: 'ba-panel-shell',
       frame: 'ba-panel-container frame-1 surface-regular pixel-font-14 text-whiteRegular',
       inset: 'frame-pressed-1 surface-dark',
-      button: 'ba-panel-button ' + BUTTON
+      button: 'ba-panel-button ' + BUTTON,
+      // The game's green (start / confirm) and red (stop / delete) button variants
+      buttonPrimary: 'ba-panel-button ' + BUTTON.replace('frame-1 active:frame-pressed-1 surface-regular', 'frame-1-green active:frame-pressed-1-green surface-green'),
+      buttonDanger: 'ba-panel-button ' + BUTTON.replace('frame-1 active:frame-pressed-1 surface-regular', 'frame-1-red active:frame-pressed-1-red surface-red')
     },
     // Close (X) button in the game's button look. onClick receives the click event.
     closeButton({ title = '', onClick, className = '' } = {}) {
@@ -591,14 +660,19 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
         if (onInput) onInput(next);
       };
       input.addEventListener('input', () => setQuery(input.value));
+      // Clearing fires a real input event, so mods that listen on the input (not onInput) reset their filter too
+      const clearQuery = () => {
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
       clearButton.addEventListener('click', () => {
-        setQuery('');
+        clearQuery();
         input.focus();
       });
       ['keydown', 'keyup', 'keypress'].forEach((type) => {
         input.addEventListener(type, (event) => {
           event.stopPropagation();
-          if (type === 'keydown' && event.key === 'Escape' && input.value) setQuery('');
+          if (type === 'keydown' && event.key === 'Escape' && input.value) clearQuery();
         });
       });
 
@@ -692,6 +766,22 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       syncLabel();
       populate();
       return { element: container, close, populate, syncLabel };
+    },
+    // The one spacing for grids of 34px item/creature slots (inventory, Hunt Analyzer, pickers): 34px cells,
+    // 4px gaps, left aligned, as many columns as fit. autoRows:false lets cells size their own rows.
+    slotGrid({ rowGap = '4px', autoRows = true, columns = 0 } = {}) {
+      const grid = document.createElement('div');
+      grid.style.display = 'grid';
+      grid.style.gridTemplateColumns = `repeat(${columns || 'auto-fill'}, 34px)`;
+      grid.style.justifyContent = 'start';
+      grid.style.columnGap = '4px';
+      grid.style.rowGap = rowGap;
+      if (autoRows) grid.style.gridAutoRows = '34px';
+      return grid;
+    },
+    // Inner width of n slot columns (for sizing a column that holds a slotGrid)
+    slotGridWidth(n) {
+      return n * 34 + (n - 1) * 4;
     },
     ensureStyles() {
       let el = document.getElementById(STYLE_ID);
@@ -2063,24 +2153,10 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   const MOD_BAR_SAFE_BOTTOM = `calc(${MOD_TOGGLE_MARGIN}px + env(safe-area-inset-bottom, 0px))`;
   const MOD_BAR_SAFE_RIGHT = `calc(${MOD_TOGGLE_MARGIN}px + env(safe-area-inset-right, 0px))`;
 
-  const MOD_BUTTON_GAME_STYLE = `
-    padding: 2px 5px;
-    border: 4px solid transparent;
-    border-radius: 0;
-    cursor: pointer;
-    background: url('${window.BAAssets.url('background-regular')}') repeat;
-    color: #ffe066;
-    font-weight: 700;
-    font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-    box-sizing: border-box;
-    border-image: url('${window.BAAssets.url('4-frame')}') 4 fill stretch;
-    transition: color 0.2s, border-image 0.1s;
-    outline: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-  `;
+  // The look (frame, surface, pixel font, text colour) comes from the game's own button classes, the same
+  // ones the floating mod panels use (BAPanelStyle.classes.button); only layout is set inline.
+  const MOD_BUTTON_GAME_STYLE = 'cursor: pointer; outline: none; box-sizing: border-box;';
+  const modButtonClass = () => window.BAPanelStyle.classes.button;
 
   const MOD_BUTTON_ICON_REGISTRY = {
     'hero-editor-button': 'native:nickname-change',
@@ -2157,13 +2233,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       button.replaceChildren(window.BANativeIcon.el(icon.slice(7), 20));
     } else if (displayMode !== 'icon' && /\u26A0\uFE0F?/.test(text)) {
       // A warning sign in a label becomes the game's own icon.
-      const parts = text.split(/\s*\u26A0\uFE0F?\s*/);
-      const nodes = [];
-      parts.forEach((part, i) => {
-        if (i > 0) nodes.push(window.BANativeIcon.el('exclamationmark', 16, 4));
-        if (part) nodes.push(document.createTextNode((i > 0 ? ' ' : '') + part + (i < parts.length - 1 ? ' ' : '')));
-      });
-      button.replaceChildren(...nodes);
+      window.BANativeIcon.setText(button, text, 16, 4);
     } else {
       button.textContent = displayMode === 'icon' ? icon : text;
     }
@@ -2171,12 +2241,18 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     if (displayMode === 'icon') {
       button.style.minWidth = '35px';
       button.style.minHeight = '35px';
-      button.style.padding = '2px 5px';
     } else {
       button.style.minWidth = '';
       button.style.minHeight = '';
-      button.style.padding = '2px 7px';
     }
+  }
+
+  // The bar buttons now size to their text, so the show/hide button copies their height (35px floor in icon mode).
+  function syncModToggleHeight() {
+    const toggle = document.getElementById('bestiary-mod-buttons-toggle');
+    const first = document.querySelector('#bestiary-mod-buttons button[id]');
+    if (!toggle || !first || !first.offsetHeight) return;
+    toggle.style.height = toggle.style.minHeight = first.offsetHeight + 'px';
   }
 
   function storeModButtonMetadata(button, text, icon, tooltip) {
@@ -2200,6 +2276,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
 
     const buttons = container.querySelectorAll('button[id]');
     buttons.forEach(applyModButtonLabel);
+    syncModToggleHeight();
     return buttons.length;
   }
 
@@ -2371,6 +2448,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     buttonsContainer.style.alignItems = layout === 'vertical' ? 'flex-end' : 'stretch';
     applyModButtonsContainerPosition(buttonsContainer, layout);
     updateModButtonsToggleAppearance(toggleButton, layout);
+    syncModToggleHeight();
   }
 
   function cycleModButtonsLayout(toggleButton, buttonsContainer) {
@@ -2400,6 +2478,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     // Create toggle button — pinned to the bottom-right corner
     const toggleButton = document.createElement('button');
     toggleButton.id = 'bestiary-mod-buttons-toggle';
+    toggleButton.className = modButtonClass();
     toggleButton.style.cssText = MOD_TOGGLE_BUTTON_STYLE;
     
     // Cycle layout: horizontal -> vertical -> hidden -> horizontal
@@ -2416,6 +2495,9 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     document.body.appendChild(toggleButton);
 
     applyModButtonsLayout(toggleButton, container, getSavedModButtonsLayout());
+    // Button heights settle once the game's font and classes have applied
+    window.addEventListener('load', syncModToggleHeight, { once: true });
+    document.fonts?.ready?.then(syncModToggleHeight);
     document.addEventListener('bestiary-translations-loaded', () => {
       updateModButtonsToggleAppearance(toggleButton, toggleButton._layout || 'horizontal');
     });
@@ -3173,6 +3255,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
         button.title = tooltip || text;
         button.setAttribute('data-mod-id', modId || '');
 
+        button.className = modButtonClass();
         button.style.cssText = MOD_BUTTON_GAME_STYLE;
         applyModButtonLabel(button);
         
@@ -3184,6 +3267,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
         button.addEventListener('click', button._clickHandler);
         
         container.appendChild(button);
+        syncModToggleHeight();
         
         return button;
       },

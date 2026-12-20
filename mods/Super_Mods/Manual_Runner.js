@@ -4589,10 +4589,11 @@ function createConfigPanel() {
   
   // Add warning message if no ally creatures
   if (!hasAlly) {
-    content.appendChild(createTextElement('div', {
-      text: t('mods.boardAnalyzer.noAllyWarning'),
+    const noAllyWarning = createTextElement('div', {
       style: 'color: #e74c3c; margin-top: 8px; padding: 8px; background-color: rgba(231, 76, 60, 0.1); border-radius: 4px; font-size: 0.9em;'
-    }));
+    });
+    window.BANativeIcon.setText(noAllyWarning, t('mods.boardAnalyzer.noAllyWarning'));
+    content.appendChild(noAllyWarning);
   }
   
   // Create buttons array - use closure to access hideInput directly
@@ -4607,7 +4608,7 @@ function createConfigPanel() {
           console.log('[Manual Runner] No ally creatures on board, cannot start');
           api.ui.components.createModal({
             title: t('mods.manualRunner.cannotStartTitle'),
-            content: t('mods.boardAnalyzer.noAllyWarning'),
+            content: window.BANativeIcon.stripWarning(t('mods.boardAnalyzer.noAllyWarning')),
             buttons: [{ text: t('controls.ok'), primary: true }]
           });
           return;

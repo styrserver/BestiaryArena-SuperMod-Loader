@@ -2981,6 +2981,8 @@
             ...options.styles
         };
         
+        window.BAPanelStyle.ensureStyles();
+        const inputKindClass = options.type === 'number' ? ' ba-num' : options.type === 'checkbox' ? ' ba-check' : '';
         return createElement('input', {
             attributes: {
                 type: options.type || 'text',
@@ -2991,7 +2993,7 @@
                 ...(options.autocomplete && { autocomplete: options.autocomplete })
             },
             styles: defaultStyles,
-            className: options.className || UI_CONSTANTS.COMMON_STYLES.PIXEL_FONT,
+            className: (options.className || UI_CONSTANTS.COMMON_STYLES.PIXEL_FONT) + inputKindClass,
             events: options.events || {},
             ...options
         });
@@ -3157,6 +3159,7 @@
         
         const inputMin = document.createElement('input');
         inputMin.type = 'number';
+        inputMin.classList.add('ba-num');
         inputMin.min = opts.inputMin;
         inputMin.max = opts.inputMax;
         inputMin.value = opts.defaultMin;
@@ -3182,6 +3185,7 @@
         
         const inputMax = document.createElement('input');
         inputMax.type = 'number';
+        inputMax.classList.add('ba-num');
         inputMax.min = opts.inputMin;
         inputMax.max = opts.inputMax;
         inputMax.value = opts.defaultMax;
@@ -3232,6 +3236,7 @@
         
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
+        checkbox.classList.add('ba-check');
         checkbox.id = checkboxId;
         checkbox.checked = checked;
         checkbox.style.cursor = 'pointer';
@@ -3258,6 +3263,7 @@
         if (input) {
             inputElement = document.createElement('input');
             inputElement.type = 'number';
+            inputElement.classList.add('ba-num');
             inputElement.min = input.min;
             inputElement.max = input.max;
             inputElement.step = '1';
@@ -3310,6 +3316,7 @@
         
         const minCountInput = document.createElement('input');
         minCountInput.type = 'number';
+        minCountInput.classList.add('ba-num');
         minCountInput.min = 1;
         minCountInput.max = 20;
         minCountInput.value = opts.defaultMinCount || 1;
@@ -4521,6 +4528,7 @@
         // Min input
         const minInput = document.createElement('input');
         minInput.type = 'number';
+        minInput.classList.add('ba-num');
         minInput.min = '0';
         minInput.max = '100';
         minInput.step = '1';
@@ -4547,6 +4555,7 @@
         // Max input
         const maxInput = document.createElement('input');
         maxInput.type = 'number';
+        maxInput.classList.add('ba-num');
         maxInput.min = '0';
         maxInput.max = '100';
         maxInput.step = '1';
@@ -4585,6 +4594,7 @@
 
         const sealedToggle = document.createElement('input');
         sealedToggle.type = 'checkbox';
+        sealedToggle.classList.add('ba-check');
         sealedToggle.style.cursor = 'pointer';
 
         const sealedToggleLabel = document.createElement('label');
@@ -4625,6 +4635,7 @@
 
             sealedSellDenyToggle = document.createElement('input');
             sealedSellDenyToggle.type = 'checkbox';
+            sealedSellDenyToggle.classList.add('ba-check');
             sealedSellDenyToggle.checked = sealedSellBlocked;
             sealedSellDenyToggle.style.cursor = 'pointer';
 
@@ -4653,6 +4664,7 @@
 
             sealedInjectToggle = document.createElement('input');
             sealedInjectToggle.type = 'checkbox';
+            sealedInjectToggle.classList.add('ba-check');
             sealedInjectToggle.checked = !sealedInjectAllowed;
             sealedInjectToggle.style.cursor = 'pointer';
 
@@ -4683,6 +4695,7 @@
 
             upgradeLadderToggle = document.createElement('input');
             upgradeLadderToggle.type = 'checkbox';
+            upgradeLadderToggle.classList.add('ba-check');
             upgradeLadderToggle.checked = isCreatureKeepUpgradeLadderEnabled(creatureName);
             upgradeLadderToggle.style.cursor = 'pointer';
 
@@ -5044,6 +5057,7 @@
             
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
+            checkbox.classList.add('ba-check');
             checkbox.id = `autoduster-stat-${statType.key}`;
             // Inverted logic: checked = disenchant (keepStats[statType.key] === false), unchecked = keep (keepStats[statType.key] === true)
             checkbox.checked = keepStats[statType.key] === false; // Default to false (unchecked = keep) if not set
@@ -5997,6 +6011,7 @@
             // Create a dummy checkbox for compatibility with existing code
             checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
+            checkbox.classList.add('ba-check');
             checkbox.id = opts.persistKey + '-checkbox';
             checkbox.checked = isEnabled;
             // Sync checkbox with button state
@@ -6040,6 +6055,7 @@
                 
                 const genesInputMin = document.createElement('input');
                 genesInputMin.type = 'number';
+                genesInputMin.classList.add('ba-num');
                 genesInputMin.min = opts.inputMin || 80;
                 genesInputMin.max = opts.inputMax || 100;
                 genesInputMin.step = '1';
@@ -6063,6 +6079,7 @@
                 
                 const genesInputMax = document.createElement('input');
                 genesInputMax.type = 'number';
+                genesInputMax.classList.add('ba-num');
                 genesInputMax.min = opts.inputMin || 80;
                 genesInputMax.max = opts.inputMax || 100;
                 genesInputMax.step = '1';
@@ -8578,6 +8595,7 @@
             content._menuColorObserver = menuColorObserver;
             content._setupCheckboxListeners = setupCheckboxListeners;
             
+            window.BAPanelStyle.ensureStyles();
             let modalInstance = api.ui.components.createModal({
                 title: t('mods.autoseller.modalTitle'),
                 width: modalDimensions.width,

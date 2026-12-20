@@ -888,10 +888,11 @@ function setupModSettingsModalResponsiveLayout(modalRef, elements) {
 const TIMER_STYLES = {
   opacity: '0.7',
   fontSize: '0.75em',
-  display: 'inline',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '3px',
   whiteSpace: 'nowrap',
-  verticalAlign: 'baseline',
-  marginLeft: '2px'
+  marginLeft: '5px'
 };
 
 // Throttle settings
@@ -19179,7 +19180,7 @@ function updateTimerDisplay(readyTime) {
         parentSpan.style.display = 'inline-flex';
         parentSpan.style.flexWrap = 'nowrap';
         parentSpan.style.whiteSpace = 'nowrap';
-        parentSpan.style.alignItems = 'baseline';
+        parentSpan.style.alignItems = 'center';
         
         // Insert at the end of the parent span to keep it inline with stamina values
         parentSpan.appendChild(timerState.element);
@@ -19188,7 +19189,12 @@ function updateTimerDisplay(readyTime) {
   }
   
   // Update timer text
-  const setStaminaTimerText = (el, text) => el.replaceChildren(document.createTextNode(' '), window.BANativeIcon.el('mini-stamina', 12, 3), document.createTextNode(text));
+  const setStaminaTimerText = (el, text) => {
+    const icon = document.createElement('span');
+    icon.style.cssText = 'display:inline-flex;flex-shrink:0;';
+    window.BAPanelStyle.setIcon(icon, 'clock', 12);
+    el.replaceChildren(icon, document.createTextNode(text));
+  };
   if (readyTime === t('mods.betterUI.staminaFullText')) {
     setStaminaTimerText(timerState.element, t('mods.betterUI.staminaFullText'));
   } else {

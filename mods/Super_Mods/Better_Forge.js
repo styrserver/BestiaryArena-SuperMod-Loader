@@ -5481,7 +5481,7 @@
       if (!col2 || !statusText) return;
       
       if (customMessage) {
-        statusText.textContent = customMessage;
+        window.BANativeIcon.setText(statusText, customMessage);
         if (isSuccess) {
           statusText.style.color = '#4ade80';
         } else if (isWarning || customMessage.includes('WARNING')) {
