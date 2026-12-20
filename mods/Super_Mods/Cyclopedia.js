@@ -4361,17 +4361,20 @@ const GAME_DATA = {
 function renderCyclopediaProfileLoadingHtml() {
   return `
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1 1 0; width: 100%; min-width: 0; min-height: 0; color: ${COLOR_CONSTANTS.TEXT}; text-align: center; padding: 20px; box-sizing: border-box;">
-        <div style="font-size: 24px; margin-bottom: 16px;">📚</div>
+        <div style="font-size: 24px; margin-bottom: 16px;">${window.BANativeIcon.html('codex', 24)}</div>
         <div class="${FONT_CONSTANTS.SIZES.TITLE}" style="margin-bottom: 8px;">${CYCLOPEDIA_UI.loadingTitle}</div>
         <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="color: ${COLOR_CONSTANTS.WARNING};">${CYCLOPEDIA_UI.loadingSubtitle}</div>
       </div>`;
 }
 
 /** Centered icon + title + message (+ hint / extra block) panel for a column's loading, empty or error state. */
+// Status-panel emoji that have a game icon.
+const NATIVE_STATUS_ICONS = { '⚠️': 'exclamationmark', '📚': 'codex', '📊': 'highscore' };
+
 function renderCyclopediaStatusHtml({ icon, iconSize = 24, title, message = '', hint = '', extraHtml = '', error = false }) {
   return `
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: ${error ? COLOR_CONSTANTS.ERROR : COLOR_CONSTANTS.TEXT}; text-align: center; padding: 20px;">
-        <div style="font-size: ${iconSize}px; margin-bottom: 16px;">${icon}</div>
+        <div style="font-size: ${iconSize}px; margin-bottom: 16px;">${NATIVE_STATUS_ICONS[icon] ? window.BANativeIcon.html(NATIVE_STATUS_ICONS[icon], iconSize) : icon}</div>
         <div class="${FONT_CONSTANTS.SIZES.TITLE}" style="margin-bottom: 8px;">${title}</div>
         ${message ? `<div class="${FONT_CONSTANTS.SIZES.SMALL}" style="margin-bottom: ${hint || extraHtml ? 16 : 0}px; color: ${COLOR_CONSTANTS.WARNING};">${message}</div>` : ''}
         ${extraHtml}
@@ -4389,7 +4392,7 @@ function renderCyclopediaProfileErrorHtml(message, options = {}) {
     : '';
   return `
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: ${COLOR_CONSTANTS.ERROR}; text-align: center; padding: 20px;">
-        <div style="font-size: 48px; margin-bottom: 16px;">⚠️</div>
+        <div style="font-size: 48px; margin-bottom: 16px;">${window.BANativeIcon.html('exclamationmark', 48)}</div>
         <div class="${FONT_CONSTANTS.SIZES.TITLE}" style="margin-bottom: 8px;">${CYCLOPEDIA_UI.errorTitle}</div>
         <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="margin-bottom: 16px; color: ${COLOR_CONSTANTS.WARNING};">${message}</div>
         ${hint}
@@ -7760,7 +7763,7 @@ function getCyclopediaRunWarningState(run, options = {}) {
 
 function decorateCyclopediaRunWarningCell(cell, textElement, row, warningState) {
   const warningIcon = document.createElement('span');
-  warningIcon.innerHTML = '⚠️';
+  warningIcon.innerHTML = window.BANativeIcon.html('exclamationmark', 16);
   warningIcon.title = `This run might be invalid (${warningState.reasons.join(', ')})`;
   warningIcon.style.cursor = 'help';
   warningIcon.style.position = 'absolute';
@@ -16942,7 +16945,7 @@ function createStatisticsSection(selectedMap, leaderboardData) {
               }
             } else {
               // Enter confirmation mode
-              deleteCell.innerHTML = '❌';
+              deleteCell.innerHTML = window.BANativeIcon.html('no', 14);
               deleteCell.style.color = '#ff6666';
               deleteCell.setAttribute('data-confirming', 'true');
               deleteCell.title = 'Click again to confirm deletion';
@@ -22689,7 +22692,7 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
       `;
 
       const infoIcon = document.createElement('div');
-      infoIcon.innerHTML = 'ℹ️';
+      infoIcon.innerHTML = window.BANativeIcon.html('info', 14);
       infoIcon.style.cssText = `
         width: 16px;
         height: 16px;
@@ -22891,12 +22894,12 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
       <div style="font-size: 13px; font-weight: bold; color: #c0c0c0; margin-bottom: 8px;">Current total</div>
       <div style="display: flex; flex-direction: column; gap: 4px;">
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #FF9800;">🐚</span>
+          <span style="color: #FF9800;">${window.BANativeIcon.html('shell-count', 14)}</span>
           <span>Daily Seashell</span>
           <span style="color: #909090;">[Count]x</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #8BC34A;">🎯</span>
+          <span style="color: #8BC34A;">${window.BANativeIcon.html('match-count', 14)}</span>
           <span>Hunting tasks</span>
           <span style="color: #909090;">[Count]x</span>
         </div>
@@ -22917,22 +22920,22 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
       <div style="font-size: 13px; font-weight: bold; color: #c0c0c0; margin-bottom: 8px;">Progress</div>
       <div style="display: flex; flex-direction: column; gap: 4px;">
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #60c060;">✅</span>
+          <span style="color: #60c060;">${window.BANativeIcon.html('yes', 14)}</span>
           <span>Perfect Creatures</span>
           <span style="color: #909090;">[Progress]</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #60c060;">✅</span>
+          <span style="color: #60c060;">${window.BANativeIcon.html('yes', 14)}</span>
           <span>BIS Equipments</span>
           <span style="color: #909090;">[Progress]</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #60c060;">✅</span>
+          <span style="color: #60c060;">${window.BANativeIcon.html('yes', 14)}</span>
           <span>Explored maps</span>
           <span style="color: #909090;">[Progress]</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #60c060;">✅</span>
+          <span style="color: #60c060;">${window.BANativeIcon.html('yes', 14)}</span>
           <span>Bag Outfits</span>
           <span style="color: #909090;">[Progress]</span>
         </div>
@@ -22945,12 +22948,12 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
       <div style="font-size: 13px; font-weight: bold; color: #c0c0c0; margin-bottom: 8px;">Rankings</div>
       <div style="display: flex; flex-direction: column; gap: 4px;">
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #FFD700;">⭐</span>
+          <span style="color: #FFD700;">${window.BANativeIcon.html('star-tier', 14)}</span>
           <span>Rank points</span>
           <span style="color: #909090;">[Points]</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c0c0c0;">
-          <span style="color: #FFD700;">⏱️</span>
+          <span style="color: #FFD700;">${window.BANativeIcon.html('speed', 14)}</span>
           <span>Time sum</span>
           <span style="color: #909090;">[Time]</span>
         </div>

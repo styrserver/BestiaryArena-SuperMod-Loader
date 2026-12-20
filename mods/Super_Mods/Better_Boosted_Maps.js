@@ -2776,7 +2776,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                 rowEl.appendChild(iconHold);
                 if (wInfo.warn) {
                     const warn = document.createElement('span');
-                    warn.textContent = '⚠';
+                    warn.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
                     warn.style.cssText = 'font-size: 11px; cursor: help; color: #ffc107; flex-shrink: 0;';
                     warn.title = wInfo.title;
                     rowEl.appendChild(warn);

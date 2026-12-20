@@ -3415,7 +3415,7 @@ function createConfigPanel(startAnalysisCallback) {
   fastLabel.title = t('mods.boardAnalyzer.fastSimulationTooltip');
 
   const fastWarning = document.createElement('span');
-  fastWarning.textContent = '⚠️';
+  fastWarning.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
   fastWarning.setAttribute('role', 'img');
   fastWarning.setAttribute('aria-label', t('mods.boardAnalyzer.fastSimulationWarning'));
   fastWarning.tabIndex = 0;

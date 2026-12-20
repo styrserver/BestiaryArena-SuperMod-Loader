@@ -49,6 +49,34 @@ if (typeof browserAPI === 'undefined') {
   };
 })();
 
+// Game-shipped icons (https://bestiaryarena.com/assets/icons/<name>.png) used instead of OS emoji.
+window.BANativeIcon = window.BANativeIcon || {
+  // Native pixel sizes [w, h]; icons are not square, so never force width = height.
+  sizes: { exclamationmark: [4, 9], yes: [12, 9], no: [10, 8], goldpile: [12, 12], "rune-recycle": [32, 32], "star-tier": [9, 10], speed: [11, 11], fight: [18, 16], autoplay: [9, 10], stamina: [8, 12], highscore: [11, 11], creature: [10, 10], "nickname-change": [32, 32], "star-tier-awaken": [9, 10], info: [11, 11], "shell-count": [11, 11], "match-count": [11, 11], "mini-stamina": [10, 12], codex: [32, 32], taskrank: [10, 10], map: [10, 10] },
+  url(name) { return "https://bestiaryarena.com/assets/icons/" + name + ".png"; },
+  // size = target height-ish in px: small icons scale by a whole number, large ones shrink to fit.
+  dims(name, size = 16) {
+    const [w, h] = this.sizes[name] || [size, size];
+    const m = Math.max(w, h);
+    const k = m >= size ? size / m : Math.max(1, Math.round(size / m));
+    return [Math.round(w * k), Math.round(h * k)];
+  },
+  html(name, size = 16, gap = 0) {
+    const [w, h] = this.dims(name, size);
+    return '<img src="' + this.url(name) + '" width="' + w + '" height="' + h + '" alt="" style="width:' + w + 'px;height:' + h + 'px;image-rendering:pixelated;vertical-align:middle;display:inline-block;flex-shrink:0;' + (gap ? 'margin-right:' + gap + 'px;' : '') + '">';
+  },
+  el(name, size = 16, gap = 0) {
+    const [w, h] = this.dims(name, size);
+    const img = document.createElement("img");
+    img.src = this.url(name);
+    img.width = w;
+    img.height = h;
+    img.alt = "";
+    img.style.cssText = "width:" + w + "px;height:" + h + "px;image-rendering:pixelated;vertical-align:middle;display:inline-block;flex-shrink:0;" + (gap ? "margin-right:" + gap + "px;" : "");
+    return img;
+  }
+};
+
 // The game's serverSide.profilePageData API only matches a player name in its exact case, while the profile
 // page route matches any case. Run every name a user typed through BAPlayerName.resolve() before looking it
 // up. An unknown name or a failed request returns the typed name, so the caller's "not found" still applies.
@@ -880,7 +908,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   let rcHeartbeatBusy = false; // a slow network must not stack heartbeats
   let rcStreamAliveAt = 0; // last time the command stream delivered any bytes
   // Engine health for the heartbeat's remote/{device}/diag record: what the command path is doing, readable without the PC.
-  const rcDiag = { build: 'hb-poll-3', step: '', lastCheckMs: 0, lastCheckStatus: 0, checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '' };
+  const rcDiag = { build: 'hb-poll-3', step: '', lastCheckMs: 0, lastCheckStatus: 0, checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '', buildMs: 0, stateKb: 0 };
   let rcStatusText = 'Not connected';
   let rcCore = null;
   // Bumped by every start and stop: a loop from an earlier start sees a different number and ends, so a
@@ -1200,8 +1228,13 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       if (!rcRunning || !rcConnected) return;
       const quick = rcQuickSignature();
       if (!force && quick === rcLastQuickSig) return;
+      const buildStartedAt = Date.now();
       const state = rcBuildState();
       const signature = JSON.stringify(state);
+      // Read from remote/{device}/diag when a Refresh gets no answer: a slow or huge state is the usual cause.
+      rcDiag.buildMs = Date.now() - buildStartedAt;
+      rcDiag.stateKb = Math.round(signature.length / 1024);
+      if (rcDiag.buildMs > 1000 || rcDiag.stateKb > 500) rcReport('state is heavy', rcDiag.buildMs + ' ms, ' + rcDiag.stateKb + ' KB');
       if (!force && signature === rcLastStateJson) {
           rcLastQuickSig = quick;
           return;
@@ -2050,25 +2083,25 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   `;
 
   const MOD_BUTTON_ICON_REGISTRY = {
-    'hero-editor-button': '✏️',
+    'hero-editor-button': 'native:nickname-change',
     'board-analyzer-button': '📊',
-    'tick-tracker-button': '⏱️',
+    'tick-tracker-button': 'native:speed',
     'tick-tracker-config-button': '⚙️',
     'turbo-mod-button': '⚡',
-    'mod-awaken-tracker-button': '🌟',
+    'mod-awaken-tracker-button': 'native:star-tier-awaken',
     'setup-manager-button': '📁',
-    'highscore-button': '🏆',
+    'highscore-button': 'native:highscore',
     'bestiary-automator-config-button': '🤖',
     'team-copier-button': '📋',
-    'manual-runner-button': '🏃',
-    'manual-runner': '🏃',
-    'mod-autoplay-button': '📈',
-    'stamina-optimizer-button': '💪',
+    'manual-runner-button': 'native:fight',
+    'manual-runner': 'native:fight',
+    'mod-autoplay-button': 'native:autoplay',
+    'stamina-optimizer-button': 'native:stamina',
     'custom-display-perf-toggle': '🚀',
     'custom-display-grid-toggle': '▦',
     'custom-display-config-button': '⚙️',
     'item-tier-list-button': '📦',
-    'tier-list-button': '👾'
+    'tier-list-button': 'native:creature'
   };
 
   function getModButtonDisplayMode() {
@@ -2120,7 +2153,20 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     const modId = button.getAttribute('data-mod-id');
     const icon = resolveModButtonIcon(button.id, button._buttonIcon, modId);
 
-    button.textContent = displayMode === 'icon' ? icon : text;
+    if (displayMode === 'icon' && typeof icon === 'string' && icon.startsWith('native:')) {
+      button.replaceChildren(window.BANativeIcon.el(icon.slice(7), 20));
+    } else if (displayMode !== 'icon' && /\u26A0\uFE0F?/.test(text)) {
+      // A warning sign in a label becomes the game's own icon.
+      const parts = text.split(/\s*\u26A0\uFE0F?\s*/);
+      const nodes = [];
+      parts.forEach((part, i) => {
+        if (i > 0) nodes.push(window.BANativeIcon.el('exclamationmark', 16, 4));
+        if (part) nodes.push(document.createTextNode((i > 0 ? ' ' : '') + part + (i < parts.length - 1 ? ' ' : '')));
+      });
+      button.replaceChildren(...nodes);
+    } else {
+      button.textContent = displayMode === 'icon' ? icon : text;
+    }
 
     if (displayMode === 'icon') {
       button.style.minWidth = '35px';

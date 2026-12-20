@@ -7079,7 +7079,7 @@ async function openGuildPanel(viewGuildId = null) {
   `;
 
   const pointsIcon = document.createElement('span');
-  pointsIcon.textContent = '⭐';
+  pointsIcon.replaceChildren(window.BANativeIcon.el('star-tier', 14));
   pointsIcon.style.cssText = 'font-size: 14px;';
 
   const currentPoints = document.createElement('div');

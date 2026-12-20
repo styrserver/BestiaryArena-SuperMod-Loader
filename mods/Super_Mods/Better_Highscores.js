@@ -2688,7 +2688,7 @@
 
   function createLegacyWarningIcon() {
     const warningIcon = document.createElement('span');
-    warningIcon.innerHTML = '⚠️';
+    warningIcon.innerHTML = window.BANativeIcon.html('exclamationmark', 16);
     warningIcon.title = t('mods.betterHighscores.legacy');
     Object.assign(warningIcon.style, {
       cursor: 'help',

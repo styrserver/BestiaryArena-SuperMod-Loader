@@ -3345,7 +3345,7 @@
               warn.dataset.betterYasirFooterPoWarn = 'true';
               warn.setAttribute('aria-hidden', 'true');
               warn.className = 'better-yasir-footer-po-warn';
-              warn.textContent = '⚠️';
+              warn.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
               warn.style.cssText =
                 'font-size:12px;line-height:1;display:inline-flex;align-items:center;margin-right:3px;color:#ffc107;flex-shrink:0;';
               btn.insertBefore(warn, btn.firstChild);

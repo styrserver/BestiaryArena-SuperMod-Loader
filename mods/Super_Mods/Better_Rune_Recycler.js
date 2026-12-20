@@ -1261,11 +1261,11 @@
     const cyclesLabelStat = t('mods.betterRuneRecycler.cycles');
     summaryDiv.innerHTML = `
       <div style="display: flex; justify-content: space-between; font-size: 15px;">
-        <span style="color: rgba(255,255,255,0.8);">💰 ${goldLabel}</span>
+        <span style="color: rgba(255,255,255,0.8);">${window.BANativeIcon.html('goldpile', 14)} ${goldLabel}</span>
         <span id="gold-spent-stat" style="color: rgb(255,255,255); font-weight: bold;">0</span>
       </div>
       <div style="display: flex; justify-content: space-between; font-size: 15px;">
-        <span style="color: rgba(255,255,255,0.8);">🔄 ${cyclesLabelStat}</span>
+        <span style="color: rgba(255,255,255,0.8);">${window.BANativeIcon.html('rune-recycle', 14)} ${cyclesLabelStat}</span>
         <span id="cycles-completed-stat" style="color: rgb(255,255,255); font-weight: bold;">0</span>
       </div>
     `;

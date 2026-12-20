@@ -3018,7 +3018,7 @@
         
         const autosellWarningIcon = document.createElement('span');
         autosellWarningIcon.id = 'autoscroller-autosell-warning';
-        autosellWarningIcon.textContent = '⚠';
+        autosellWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
         autosellWarningIcon.style.cursor = 'help';
         autosellWarningIcon.style.color = '#ffcc66';
         autosellWarningIcon.style.fontSize = '12px';

@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.7.12",
+      "changes": [
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "Warning, check and cross icons, and several mod button icons, now use the game's own icons instead of emoji."
+        }
+      ]
+    },
+    {
       "version": "5.7.11",
       "changes": [
         {

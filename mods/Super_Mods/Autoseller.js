@@ -3058,7 +3058,7 @@
             },
             children: [
                 createElement('span', {
-                    text: '⚠️',
+                    html: window.BANativeIcon.html('exclamationmark', 16),
                     className: 'pixel-font-16',
                     styles: {
                         color: '#ff6b6b',
@@ -3559,7 +3559,7 @@
             }
         });
         const globalInjectWarningIcon = document.createElement('span');
-        globalInjectWarningIcon.textContent = '⚠️';
+        globalInjectWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
         globalInjectWarningIcon.style.fontSize = '11px';
         globalInjectWarningIcon.style.cursor = 'help';
         globalInjectWarningIcon.title = t('mods.autoseller.autoInjectWarningTooltip') || 'Auto-inject first tries sealed creatures into awakened same-creature targets (costs gold), then auto-sell/devour only if genes do not increase the awakened creature.';

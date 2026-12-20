@@ -435,7 +435,7 @@
       // Create warning symbol element
       const warningSymbol = document.createElement('div');
       warningSymbol.className = 'warning-symbol';
-      warningSymbol.textContent = '⚠️';
+      warningSymbol.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
       warningSymbol.style.cssText = `
         position: absolute;
         top: 50%;

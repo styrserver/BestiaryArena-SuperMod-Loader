@@ -4768,7 +4768,7 @@ function createMonsterSelectionSettings() {
         `;
         
         if (!isUnselectable) {
-            warningSymbol.textContent = '⚠️';
+            warningSymbol.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
             warningSymbol.setAttribute('title', t('mods.betterTasker.warningUnselected'));
         } else {
             // Keep blank space for alignment

@@ -4511,7 +4511,7 @@ function createConfigPanel() {
   sellLabel.htmlFor = sellInput.id;
   sellLabel.textContent = t('mods.manualRunner.enableAutoSell');
   const sellWarningIcon = document.createElement('span');
-  sellWarningIcon.textContent = '⚠';
+  sellWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
   sellWarningIcon.title = t('mods.manualRunner.autosellSealedTooltip');
   sellWarningIcon.setAttribute('aria-label', t('mods.manualRunner.autosellSealedAria'));
   sellWarningIcon.style.cssText = 'display: none; color: #f1c40f; font-weight: bold; cursor: help; margin-left: 2px;';
@@ -4542,7 +4542,7 @@ function createConfigPanel() {
   injectLabel.htmlFor = injectInput.id;
   injectLabel.textContent = t('mods.manualRunner.enableAutoInjectSealed') || 'Auto-inject sealed creatures';
   const injectWarningIcon = document.createElement('span');
-  injectWarningIcon.textContent = '⚠';
+  injectWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
   injectWarningIcon.title =
     t('mods.manualRunner.autoInjectWarningTooltip') ||
     'Injects sealed drops into matching awakened creatures (costs gold). Runs before autosell when both are enabled.';

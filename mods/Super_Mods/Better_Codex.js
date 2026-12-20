@@ -2612,7 +2612,9 @@
     };
     showToggle();
     // Styled as Mod Settings styles its warnings, and first so it is seen before anything is switched on.
-    const warning = element('div', '', `⚠️ ${t('foilRule')} ⚠️`);
+    const warning = element('div', '', '');
+    warning.replaceChildren(window.BANativeIcon.el('exclamationmark', 16, 4), document.createTextNode(t('foilRule')), window.BANativeIcon.el('exclamationmark', 16));
+    warning.firstChild.style.marginRight = '4px'; warning.lastChild.style.marginLeft = '4px';
     warning.style.cssText = 'color:#ffc107;background:rgba(255,193,7,0.1);border:1px solid rgba(255,193,7,0.3);padding:6px;font-weight:bold;text-align:center;';
     // Two columns: the name, and a button cycling Ignore -> Decline -> Accept.
     const columns = 'display:grid;gap:4px;grid-template-columns:minmax(0,1fr) 84px;align-items:center;';

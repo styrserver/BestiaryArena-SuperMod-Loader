@@ -4221,7 +4221,7 @@ const createConfigPanel = () => {
     
     // Create warning symbol with tooltip
     const warningSymbol = document.createElement('span');
-    warningSymbol.textContent = '⚠️';
+    warningSymbol.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
     warningSymbol.style.cssText = 'margin-right: 8px; cursor: help; font-size: 16px; color: #ffaa00;';
     warningSymbol.title = warningText;
     

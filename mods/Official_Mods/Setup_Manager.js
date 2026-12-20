@@ -1993,7 +1993,7 @@ function createCurrentBoardCard(mapId) {
     duplicateWarning.title = duplicateName
       ? tReplace('mods.setupManager.duplicateSetupNamed', { name: duplicateName })
       : t('mods.setupManager.duplicateSetup');
-    duplicateWarning.textContent = '⚠️';
+    duplicateWarning.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
     duplicateWarning.style.cssText = `
       cursor: help;
       color: #f0c36d;
@@ -3342,7 +3342,7 @@ function addWarningSymbolToPortrait(portrait) {
     // Create warning symbol element
     const warningSymbol = document.createElement('div');
     warningSymbol.className = 'warning-symbol';
-    warningSymbol.textContent = '⚠️';
+    warningSymbol.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
     warningSymbol.title = t('mods.setupManager.modifiedMonsterWarning');
     warningSymbol.style.cssText = `
       position: absolute;

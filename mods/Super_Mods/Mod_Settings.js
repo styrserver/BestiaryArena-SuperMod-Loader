@@ -3213,23 +3213,23 @@ function getModsGatedHotkeyLabelHtml(row) {
   switch (row.configKey) {
     case 'hotkeyReturnToMap':
       return `
-                  <span id="hotkey-return-to-map-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">⚠️</span>
+                  <span id="hotkey-return-to-map-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
                   ${t('mods.betterUI.hotkeyLabelReturnToMap')}
                   <span style="cursor: help; margin-left: 6px; color: #ffffff; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border: 1px solid #ffffff; border-radius: 50%; line-height: 1;" title="${t('mods.betterUI.hotkeyReturnToMapShiftHint')}">i</span>
                 `;
     case 'hotkeyToggleTurboMode':
       return `
-                  <span id="hotkey-toggle-turbo-mode-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">⚠️</span>
+                  <span id="hotkey-toggle-turbo-mode-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
                   ${t('mods.betterUI.hotkeyLabelToggleTurbo')}
                 `;
     case 'hotkeyOpenCyclopedia':
       return `
-                  <span id="hotkey-open-cyclopedia-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">⚠️</span>
+                  <span id="hotkey-open-cyclopedia-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
                   ${t('mods.betterUI.hotkeyLabelCyclopedia')}
                 `;
     case 'hotkeyOpenBetterTeleporter':
       return `
-                  <span id="hotkey-open-better-teleporter-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">⚠️</span>
+                  <span id="hotkey-open-better-teleporter-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
                   <span id="hotkey-open-better-teleporter-name">${t('mods.betterUI.hotkeyLabelBetterTeleporter')}</span>
                 `;
     default:
@@ -9300,7 +9300,7 @@ async function exportConfiguration(modal) {
     // Show success message using toast
     try {
       createToast({
-        message: `<span class="text-valid">✅ ${t('mods.betterUI.backupExportSuccess')}</span><br><span class="text-whiteHighlight">📦 ${t('mods.betterUI.backupWhatWasSaved')}</span><br>• ${summary.join('<br>• ')}`,
+        message: `<span class="text-valid">${window.BANativeIcon.html('yes', 14)} ${t('mods.betterUI.backupExportSuccess')}</span><br><span class="text-whiteHighlight">📦 ${t('mods.betterUI.backupWhatWasSaved')}</span><br>• ${summary.join('<br>• ')}`,
         type: 'success',
         duration: 8000
       });
@@ -9335,7 +9335,7 @@ async function exportConfiguration(modal) {
     // Show error message using toast
     try {
       createToast({
-        message: `<span class="text-invalid">❌ ${t('mods.betterUI.backupExportFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupExportFailed', { error: error.message })}</span>`,
+        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupExportFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupExportFailed', { error: error.message })}</span>`,
         type: 'error',
         duration: 6000
       });
@@ -9404,7 +9404,7 @@ async function importConfiguration(modal) {
         // Ask inside the settings modal, under the Import button.
         const confirmed = await confirmInSettingsModal(document.getElementById('import-config-btn'), {
           html: `<div style="white-space: pre-line; color: #a6adc8; margin-bottom: 10px;">${escapeHtmlForToast(confirmMessage)}</div>
-            <strong>⚠️ ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.backupImportOverwriteWarning')}`,
+            <strong>${window.BANativeIcon.html('exclamationmark', 14)} ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.backupImportOverwriteWarning')}`,
           confirmLabel: t('mods.betterUI.backupImportButton')
         });
         
@@ -9575,7 +9575,7 @@ async function importConfiguration(modal) {
             // The settings modal closes and the page reloads right after import, so warn with a toast.
             // Type 'error' because muted mods still show those: a partly failed import must not be silenceable.
             createToast({
-              message: `<span class="text-invalid">⚠️ ${escapeHtmlForToast(tReplace('mods.betterUI.backupGameDataImportWarning', { error: error.message }))}</span>`,
+              message: `<span class="text-invalid">${window.BANativeIcon.html('exclamationmark', 14)} ${escapeHtmlForToast(tReplace('mods.betterUI.backupGameDataImportWarning', { error: error.message }))}</span>`,
               type: 'error',
               duration: 10000
             });
@@ -9615,7 +9615,7 @@ async function importConfiguration(modal) {
         // Show success message using toast
         try {
           createToast({
-            message: `<span class="text-valid">✅ ${t('mods.betterUI.backupImportSuccess')}</span><br><span class="text-whiteHighlight">📦 ${t('mods.betterUI.backupWhatWasRestored')}</span><br>• ${importSummary.join('<br>• ')}<br><br><span class="text-warning">🔄 ${t('mods.betterUI.backupRefreshingSoon')}</span>`,
+            message: `<span class="text-valid">${window.BANativeIcon.html('yes', 14)} ${t('mods.betterUI.backupImportSuccess')}</span><br><span class="text-whiteHighlight">📦 ${t('mods.betterUI.backupWhatWasRestored')}</span><br>• ${importSummary.join('<br>• ')}<br><br><span class="text-warning">🔄 ${t('mods.betterUI.backupRefreshingSoon')}</span>`,
             type: 'success',
             duration: 10000
           });
@@ -9654,7 +9654,7 @@ async function importConfiguration(modal) {
         // Show error message using toast
         try {
           createToast({
-            message: `<span class="text-invalid">❌ ${t('mods.betterUI.backupImportFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupImportFailed', { error: error.message })}</span>`,
+            message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupImportFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupImportFailed', { error: error.message })}</span>`,
             type: 'error',
             duration: 6000
           });
@@ -9675,7 +9675,7 @@ async function importConfiguration(modal) {
     console.error('[Mod Settings] Error setting up import:', error);
     try {
       createToast({
-        message: `<span class="text-invalid">❌ ${t('mods.betterUI.backupImportSetupErrorTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupImportSetupFailed', { error: error.message })}</span>`,
+        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupImportSetupErrorTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupImportSetupFailed', { error: error.message })}</span>`,
         type: 'error',
         duration: 6000
       });
@@ -9692,8 +9692,8 @@ async function resetAllSettings(modal) {
     const confirmed = await confirmInSettingsModal(document.getElementById('reset-all-settings-btn'), {
       html: `<div style="color: #a6adc8; margin-bottom: 10px;">${t('mods.betterUI.resetAllIntro')}</div>
         <div style="color: #4dabf7; margin-bottom: 10px;"><strong>💾 ${t('mods.betterUI.resetAllRecommendationLabel')}</strong> ${t('mods.betterUI.resetAllRecommendation')}</div>
-        <div style="color: #ffc107; margin-bottom: 10px;"><strong>⚠️ ${t('mods.betterUI.resetAllNoteLabel')}</strong> ${t('mods.betterUI.resetAllNote')}</div>
-        <div><strong>⚠️ ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.resetAllWarning')}</div>`,
+        <div style="color: #ffc107; margin-bottom: 10px;"><strong>${window.BANativeIcon.html('exclamationmark', 14)} ${t('mods.betterUI.resetAllNoteLabel')}</strong> ${t('mods.betterUI.resetAllNote')}</div>
+        <div><strong>${window.BANativeIcon.html('exclamationmark', 14)} ${t('mods.betterUI.backupWarningLabel')}</strong> ${t('mods.betterUI.resetAllWarning')}</div>`,
       confirmLabel: t('mods.betterUI.resetAllSettings')
     });
     
@@ -9770,7 +9770,7 @@ async function resetAllSettings(modal) {
     // Show success message
     try {
       createToast({
-        message: `<span class="text-valid">✅ ${t('mods.betterUI.resetAllSuccess')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.resetAllSuccessDetail')}</span><br><span class="text-warning">⚠️ ${tReplace('mods.betterUI.resetAllModsPreserved', { count: preservedManualMods.length + preservedLocalMods.length })}</span><br><br><span class="text-warning">🔄 ${t('mods.betterUI.backupRefreshingSoon')}</span>`,
+        message: `<span class="text-valid">${window.BANativeIcon.html('yes', 14)} ${t('mods.betterUI.resetAllSuccess')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.resetAllSuccessDetail')}</span><br><span class="text-warning">⚠️ ${tReplace('mods.betterUI.resetAllModsPreserved', { count: preservedManualMods.length + preservedLocalMods.length })}</span><br><br><span class="text-warning">🔄 ${t('mods.betterUI.backupRefreshingSoon')}</span>`,
         type: 'success',
         duration: 10000
       });
@@ -9809,7 +9809,7 @@ async function resetAllSettings(modal) {
     // Show error message
     try {
       createToast({
-        message: `<span class="text-invalid">❌ ${t('mods.betterUI.resetAllFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.resetAllFailed', { error: error.message })}</span>`,
+        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.resetAllFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.resetAllFailed', { error: error.message })}</span>`,
         type: 'error',
         duration: 6000
       });
@@ -10016,7 +10016,9 @@ function withLeadingWarningEmoji(text) {
  * Use for Mod Settings checkboxes/titles that carry a caution tooltip.
  */
 function warningLabelSpanHtml(labelText, { title = '', extraStyle = '', extraAttrs = '' } = {}) {
-  const text = withLeadingWarningEmoji(labelText);
+  const cleaned = stripLeadingWarningEmoji(labelText);
+  const icon = window.BANativeIcon.html('exclamationmark', 16, 4);
+  const text = cleaned ? `${icon}${cleaned}` : icon;
   const titleAttr = title ? ` title="${title}"` : '';
   const attrs = extraAttrs ? ` ${extraAttrs}` : '';
   const style = `cursor: help; font-size: 16px; color: ${WARNING_LABEL_COLOR};${extraStyle ? ` ${extraStyle}` : ''}`;
@@ -10602,7 +10604,7 @@ function showSettingsModal() {
               <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;" title="${t('mods.betterUI.outfiterDescription')}">
                 <input type="checkbox" id="outfiter-toggle" style="transform: scale(1.2);">
                 <span>${t('mods.betterUI.outfiterLabel')}</span>
-                <span id="outfiter-refresh-warning" hidden title="${t('mods.betterUI.outfiterNeedsRefresh')}" style="cursor: help;">⚠️</span>
+                <span id="outfiter-refresh-warning" hidden title="${t('mods.betterUI.outfiterNeedsRefresh')}" style="cursor: help;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               </label>
             </div>
             ${uiCheckboxRowHtml('welcome-page-toggle', 'mods.betterUI.welcomePageLabel')}
@@ -10810,7 +10812,7 @@ function showSettingsModal() {
           ${settingsCheckboxRowHtml('mute-all-game-sounds-toggle', `${warningLabelSpanHtml(t('mods.betterUI.muteAllGameSoundsLabel'), { title: t('mods.betterUI.muteAllGameSoundsTooltip') })}`)}
           <div style="margin-bottom: 15px;">
             <label id="run-tracker-toggle-label" style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-              <span id="run-tracker-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">⚠️</span>
+              <span id="run-tracker-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               <input type="checkbox" id="run-tracker-toggle" style="transform: scale(1.2);">
               ${warningLabelSpanHtml(t('mods.betterUI.disableRunTracker'), { title: t('mods.betterUI.disableRunTrackerWarning') })}
             </label>
@@ -10819,7 +10821,7 @@ function showSettingsModal() {
           ${settingsCheckboxRowHtml('enable-easter-eggs-toggle', `${warningLabelSpanHtml(t('mods.betterUI.enableEasterEggs'), { title: t('mods.betterUI.enableEasterEggsWarning') })}`)}
           <div id="turbo-speed-settings-section" style="${settingsSectionWrapperStyle}">
             <h4 style="${settingsSectionTitleStyle} display: flex; align-items: center; gap: 6px;">
-              <span id="turbo-speed-settings-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px;">⚠️</span>
+              <span id="turbo-speed-settings-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               ${t('mods.turbo.configTitle')}
               ${warningLabelSpanHtml('', { title: tReplace('mods.betterUI.turboSpeedTooltip', { ms: TURBO_DEFAULT_TICK_INTERVAL_MS }) })}
             </h4>
@@ -10846,8 +10848,8 @@ function showSettingsModal() {
           <div id="firebase-runs-settings-section" style="margin-top: 20px; padding-top: 0;">
             <div style="margin-bottom: 15px; text-align: center;">
               <h4 style="margin: 0 0 15px 0; color: #ffaa00; font-size: 14px; cursor: help; display: inline-flex; align-items: center; gap: 6px; justify-content: center;" title="${t('mods.betterUI.firebaseBestRunsUploadTooltip')}">
-                <span id="firebase-runs-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px;">⚠️</span>
-                ${withLeadingWarningEmoji(t('mods.betterUI.firebaseBestRunsUploadTitle'))}
+                <span id="firebase-runs-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
+                ${window.BANativeIcon.html('exclamationmark', 16, 4)}${stripLeadingWarningEmoji(t('mods.betterUI.firebaseBestRunsUploadTitle'))}
               </h4>
             </div>
           ${settingsCheckboxRowHtml('firebase-runs-upload-toggle', `<span>${t('mods.betterUI.firebaseBestRunsUploadLabel')}</span>`)}
@@ -11024,7 +11026,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           ${settingsCheckboxRowHtml('disable-quest-helpers-toggle', `${warningLabelSpanHtml(t('mods.betterUI.disableQuestHelpers'), { title: t('mods.betterUI.disableQuestHelpersWarning') })}`)}
           <div id="ot-mods-quests-section" style="${settingsSectionWrapperStyle}">
             <h4 style="${settingsSectionTitleStyle} display: flex; align-items: center; gap: 6px;">
-              <span id="reset-all-quests-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px;">⚠️</span>
+              <span id="reset-all-quests-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               ${t('mods.betterUI.otModsQuestsSectionTitle')}
             </h4>
             <p style="margin: 0 0 12px 0; color: #9aa5b5; font-size: 12px; line-height: 1.4;">
@@ -11042,7 +11044,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         modCoordinationContent.innerHTML = `
           <div style="margin-bottom: 15px;">
             <div style="display: flex; align-items: flex-start; gap: 8px; padding: 10px; background: rgba(255, 193, 7, 0.1); border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 4px; margin-bottom: 15px;">
-              <span style="font-size: 18px; color: #ffc107; flex-shrink: 0;">⚠️</span>
+              <span style="font-size: 18px; color: #ffc107; flex-shrink: 0;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               <p style="color: #ffc107; margin: 0; font-size: 13px; line-height: 1.4;">
                 ${t('mods.betterUI.modCoordinationWarning')}
               </p>
@@ -11130,7 +11132,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             <h4 style="${settingsSectionTitleStyle}">${t('mods.betterUI.backupExportOptions')}</h4>
             
             <label id="export-run-data-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 8px;">
-              <span id="export-run-data-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">⚠️</span>
+              <span id="export-run-data-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               <input type="checkbox" id="export-run-data" checked style="cursor: pointer; transform: scale(1.2);">
               <span>${t('mods.betterUI.backupIncludeRunData')}</span>
             </label>
@@ -11138,7 +11140,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             </div>
             
             <label id="export-hunt-analyzer-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 8px;">
-              <span id="export-hunt-analyzer-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">⚠️</span>
+              <span id="export-hunt-analyzer-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               <input type="checkbox" id="export-hunt-analyzer" checked style="cursor: pointer; transform: scale(1.2);">
               <span>${t('mods.betterUI.backupIncludeHuntData')}</span>
             </label>
@@ -11366,14 +11368,14 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             }
             window.depotManager.resetDepotCreatureIds();
             createToast({
-              message: `<span class="text-valid">✅ ${t('mods.betterUI.depotResetToastSuccess')}</span>`,
+              message: `<span class="text-valid">${window.BANativeIcon.html('yes', 14)} ${t('mods.betterUI.depotResetToastSuccess')}</span>`,
               type: 'success',
               duration: 2500
             });
           } catch (error) {
             console.error('[Mod Settings] Failed to reset Depot Manager:', error);
             createToast({
-              message: `<span class="text-invalid">❌ ${t('mods.betterUI.depotResetToastFailed')}</span>`,
+              message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.depotResetToastFailed')}</span>`,
               type: 'error',
               duration: 2500
             });
@@ -12011,7 +12013,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
               resetAllQuestsStatus.style.color = '#7dcea0';
             }
             createToast({
-              message: `<span class="text-valid">✅ ${t('mods.betterUI.resetAllQuestsSuccess')}</span>`,
+              message: `<span class="text-valid">${window.BANativeIcon.html('yes', 14)} ${t('mods.betterUI.resetAllQuestsSuccess')}</span>`,
               type: 'success',
               duration: 3000
             });
@@ -12022,7 +12024,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
               resetAllQuestsStatus.style.color = '#dc3545';
             }
             createToast({
-              message: `<span class="text-invalid">❌ ${t('mods.betterUI.resetAllQuestsFailed')}</span>`,
+              message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.resetAllQuestsFailed')}</span>`,
               type: 'error',
               duration: 3000
             });
@@ -19186,10 +19188,11 @@ function updateTimerDisplay(readyTime) {
   }
   
   // Update timer text
+  const setStaminaTimerText = (el, text) => el.replaceChildren(document.createTextNode(' '), window.BANativeIcon.el('mini-stamina', 12, 3), document.createTextNode(text));
   if (readyTime === t('mods.betterUI.staminaFullText')) {
-    timerState.element.textContent = ` 🕐${t('mods.betterUI.staminaFullText')}`;
+    setStaminaTimerText(timerState.element, t('mods.betterUI.staminaFullText'));
   } else {
-    timerState.element.textContent = ` 🕐${readyTime}`;
+    setStaminaTimerText(timerState.element, readyTime);
   }
 }
 

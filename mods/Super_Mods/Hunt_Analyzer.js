@@ -2004,7 +2004,7 @@ function onHuntPanelMouseOver(event) {
     huntTooltipPointer = { x: event.clientX, y: event.clientY };
     const anchor = event.target.closest?.(HUNT_TOOLTIP_SELECTOR);
     if (anchor === huntTooltipAnchor) {
-        if (anchor.hasAttribute('title')) getHuntTooltipLines(anchor);
+        if (anchor && anchor.hasAttribute('title')) getHuntTooltipLines(anchor);
         return;
     }
     if (!anchor || !panel.contains(anchor)) {
@@ -7597,7 +7597,7 @@ function huntRemoteSchema() {
     const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
     const line = (label, value) => ({ type: 'heading', label: label + ': ' + value });
     return [
-        { type: 'heading', label: 'Read-only: Hunt Analyzer stats from the PC' },
+        { type: 'heading', label: 'Hunt Analyzer stats from the PC (totals follow the PC panel filter)' },
         line('Battles', n(HuntAnalyzerState.session.count)),
         line('Wins / losses', n(wins) + ' / ' + n(losses) + ' (' + winRate + ')'),
         line('Play time', hours > 0 ? Math.round(hours * 10) / 10 + ' h' : '-'),
@@ -7610,47 +7610,105 @@ function huntRemoteSchema() {
         line('Shiny / sealed', n(totals.shiny) + ' / ' + n(totals.sealed)),
         line('Stamina spent / recovered', n(totals.staminaSpent) + ' / ' + n(totals.staminaRecovered)),
         line('Dragon Plant collects', n(totals.dragonPlantCollects)),
-        ...huntRemoteMapSchema(n)
+        ...huntRemoteLootSchema(n)
     ];
 }
 
-// Same numbers as the copied summary's "Map Analysis", one block per map (busiest first). The list is capped so
-// the state the PC publishes stays small; the PC's panel and its copied summary hold everything.
-const REMOTE_MAX_MAPS = 8;
-const REMOTE_MAX_DROP_LINES = 25;
-function huntRemoteMapSchema(n) {
-    const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
-    const mapGroups = memoizeForSessions(`remoteMaps\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`,
-        (sessions) => buildMapGroupsFromSessions(sessions.filter(sessionMatchesFilters)));
-    const names = Object.keys(mapGroups).sort((a, b) => mapGroups[b].sessions - mapGroups[a].sessions);
+// One consolidated loot report over every battle that matches the phone's own map/floor filter (it does not move
+// the PC panel's filters). Same lines as the copied summary: counts, per-tier breakdown, share of battles. Capped
+// so the state the PC publishes stays small; the PC's panel and its copied summary hold everything.
+// The phone page splits a heading at its first ": " into a left label and a right value.
+const REMOTE_FILTER_KEY = 'huntAnalyzerRemoteFilter';
+const REMOTE_MAX_LOOT_LINES = 60;
+const REMOTE_MAX_CREATURE_LINES = 40;
+
+function huntRemoteGetFilter() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(REMOTE_FILTER_KEY) || '{}');
+        return { map: typeof saved.map === 'string' ? saved.map : 'ALL', floor: typeof saved.floor === 'string' ? saved.floor : 'ALL' };
+    } catch (_) {
+        return { map: 'ALL', floor: 'ALL' };
+    }
+}
+
+function huntRemoteSessionMatches(session, filter) {
+    if (filter.map !== 'ALL' && session?.roomName !== filter.map) return false;
+    if (filter.floor === 'ALL') return true;
+    if (filter.floor === 'UNKNOWN') return !Number.isInteger(session?.floor);
+    return session?.floor === Number(filter.floor);
+}
+
+// Maps (most battles first) and floors the stored battles cover, for the phone's two selects
+function huntRemoteFilterChoices() {
+    return memoizeForSessions('remoteChoices', (sessions) => {
+        const maps = new Map();
+        const floors = new Set();
+        let unknownFloor = false;
+        for (const session of sessions) {
+            if (session.roomName) maps.set(session.roomName, (maps.get(session.roomName) || 0) + 1);
+            if (Number.isInteger(session.floor)) floors.add(session.floor); else unknownFloor = true;
+        }
+        return {
+            maps: Array.from(maps.keys()).sort((x, y) => maps.get(y) - maps.get(x)),
+            floors: [...Array.from(floors).sort((x, y) => x - y).map(String), ...(unknownFloor ? ['UNKNOWN'] : [])]
+        };
+    });
+}
+
+function huntRemoteLootSchema(n) {
+    const filter = huntRemoteGetFilter();
+    const choices = huntRemoteFilterChoices();
+    const group = memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}`, (sessions) => {
+        const merged = createEmptyMapGroupStats(HuntAnalyzerState.session.startTime);
+        sessions.forEach((session) => {
+            if (huntRemoteSessionMatches(session, filter)) ingestSessionIntoMapGroup(merged, session, HuntAnalyzerState.session.startTime);
+        });
+        return merged;
+    });
     const heading = (label) => ({ type: 'heading', label });
-    const capped = (lines) => {
-        const shown = lines.slice(0, REMOTE_MAX_DROP_LINES).map((text) => text.trim());
+    const row = (label, value) => heading(label + ': ' + value);
+    const capped = (lines, max) => {
+        const shown = lines.slice(0, max).map((text) => text.trim());
         if (lines.length > shown.length) shown.push(`... +${lines.length - shown.length} more`);
         return shown.map(heading);
     };
-    const out = [];
-    names.slice(0, REMOTE_MAX_MAPS).forEach((name) => {
-        const map = mapGroups[name];
-        const rate = getWinRatePercent(map.wins, map.losses);
-        out.push(heading(`${name}: ${n(map.sessions)} battles, ${rate}% wins, gold ${n(map.totalGold)}, exp ${n(map.totalExperience)}`));
-        out.push(heading(`Equipment ${n(map.totalEquipment)} | Creatures ${n(map.totalCreatures)}${formatShinySealedSuffix(map.totalShiny, map.totalSealed, 'shiny', 'sealed')}`));
-        const loot = Array.from(map.loot.values()).sort(compareLootEntries);
-        if (loot.length) out.push(heading('Loot'), ...capped(formatLootSummaryLines(loot, map)));
-        const creatures = Array.from(map.creatures.values()).sort(compareCreatureEntries);
-        if (creatures.length) out.push(heading('Creatures'), ...capped(formatCreatureSummaryLines(creatures, map)));
-    });
-    if (names.length > REMOTE_MAX_MAPS) out.push(heading(`... +${names.length - REMOTE_MAX_MAPS} more maps`));
+    const floorLabel = filter.floor === 'ALL' ? 'all floors' : getFloorFilterLabel(filter.floor === 'UNKNOWN' ? 'UNKNOWN' : Number(filter.floor));
+    const out = [
+        { key: 'map', type: 'select', label: 'Map', options: ['ALL', ...choices.maps], optionLabels: ['All maps', ...choices.maps] },
+        { key: 'floor', type: 'select', label: 'Floor', options: ['ALL', ...choices.floors],
+            optionLabels: ['All floors', ...choices.floors.map((f) => (f === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(Number(f))))] },
+        row('Loot report', `${filter.map === 'ALL' ? 'all maps' : filter.map}, ${floorLabel}`),
+        row('Battles', n(group.sessions)),
+        row('Wins / losses', `${n(group.wins)} / ${n(group.losses)} (${getWinRatePercent(group.wins, group.losses)}%)`),
+        row('Gold', n(group.totalGold)),
+        row('Experience', n(group.totalExperience)),
+        row('Equipment', n(group.totalEquipment)),
+        row('Creatures', n(group.totalCreatures)),
+        row('Shiny / sealed', `${n(group.totalShiny)} / ${n(group.totalSealed)}`)
+    ];
+    const loot = Array.from(group.loot.values()).sort(compareLootEntries);
+    if (loot.length) out.push(heading('Loot'), ...capped(formatLootSummaryLines(loot, group), REMOTE_MAX_LOOT_LINES));
+    const creatures = Array.from(group.creatures.values()).sort(compareCreatureEntries);
+    if (creatures.length) out.push(heading('Creatures'), ...capped(formatCreatureSummaryLines(creatures, group), REMOTE_MAX_CREATURE_LINES));
     return out;
 }
 
+function huntRemoteApply(config) {
+    const choices = huntRemoteFilterChoices();
+    const current = huntRemoteGetFilter();
+    const next = { map: config?.map ?? current.map, floor: config?.floor ?? current.floor };
+    if (next.map !== 'ALL' && !choices.maps.includes(next.map)) return { ok: false, msg: 'Unknown map' };
+    if (next.floor !== 'ALL' && !choices.floors.includes(next.floor)) return { ok: false, msg: 'Unknown floor' };
+    localStorage.setItem(REMOTE_FILTER_KEY, JSON.stringify(next));
+    return { ok: true, msg: 'Loot report filter applied' };
+}
 
 (window.BARemoteMods = window.BARemoteMods || {}).huntAnalyzer = {
     title: 'Hunt Analyzer',
-    signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, Math.floor(getFilteredTimeHours() * 12)]),
-    getConfig: () => ({}),
+    signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, Math.floor(getFilteredTimeHours() * 12), localStorage.getItem(REMOTE_FILTER_KEY)]),
+    getConfig: huntRemoteGetFilter,
     getSchema: huntRemoteSchema,
-    apply: () => ({ ok: false, msg: 'Hunt Analyzer is read-only' })
+    apply: huntRemoteApply
 };
 
 exports = {
