@@ -371,7 +371,7 @@ function diffRoomScripts(gameScripts) {
 }
 
 /** Rules of the rooms with `type: 'king'`: built into the game client, not a room script. */
-const KING_ROOM_NOTE = "Christmas event map: only open during the event.\nThe enemies are the reigning king's own team, with their levels and equipment. They change with every new king.\nWithout a king, the Gamemaster's team holds the hill.\nWhile a player is king, drops come from their team: creatures that also drop on normal maps and equipment that is normally obtainable.\nThis map has no highscores.";
+const KING_ROOM_NOTE = "Christmas event map: only open during the event.\nThe enemies are the reigning king's own team, with their levels and equipment. They change with every new king.\nWithout a king, the Gamemaster's team holds the hill.\nWhile a player is king, drops come from their team: creatures that also drop on normal maps and equipment that is normally obtainable.\nA new king is crowned about every hour, from the players who beat the hill with a full team. The board rebuilds when that happens.\nThis map has no highscores.";
 
 /**
  * Room-script notes that apply to a room (plus the fixed King of the Hill note), read from its live floor files.

@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.7.10",
+      "changes": [
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "Better on phones: wider window, bigger tab buttons, owned-creature genes show on tap, and the list shrinks in landscape."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "added",
+          "text": "King of the Hill page shows total reigns won, whether you beat the current king, and more rules."
+        }
+      ]
+    },
+    {
       "version": "5.7.9",
       "changes": [
         {

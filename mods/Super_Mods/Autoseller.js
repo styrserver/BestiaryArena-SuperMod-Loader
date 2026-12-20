@@ -12231,7 +12231,8 @@
             { key: 'protectSealedTier5', type: 'bool', label: 'Protect sealed tier 5 creatures',
                 confirm: { text: 'This turns off protection for sealed tier 5 creatures, so they can be sold or injected.', when: false } },
             { type: 'heading', label: 'Gene thresholds' },
-            ...AS_REMOTE_NUMBERS.map(([key, label, min, max]) => ({ key, type: 'number', label, min, max })),
+            ...AS_REMOTE_NUMBERS.map(([key, label, min, max]) => ({ key, type: 'number', label, min, max,
+                ...(/^auto(squeeze|duster)GenesMin$/.test(key) ? { notAbove: key.replace('Min', 'Max') } : {}) })),
             { type: 'heading', label: 'Lists' },
             { key: 'listsJson', type: 'namelists', catalogs: { creatures, equipment },
                 lists: [

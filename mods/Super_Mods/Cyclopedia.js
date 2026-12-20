@@ -10874,7 +10874,8 @@ let cyclopediaModalInProgress = false;
 let lastModalCall = 0;
 
 function getCyclopediaModalDimensions() {
-  const pad = LAYOUT_CONSTANTS.MODAL_VIEWPORT_PADDING * 2;
+  // Phones: tighter margin so the modal gets the width (320-400px screens).
+  const pad = (window.innerWidth < 600 ? 8 : LAYOUT_CONSTANTS.MODAL_VIEWPORT_PADDING) * 2;
   return {
     width: Math.max(
       LAYOUT_CONSTANTS.MODAL_MIN_WIDTH,
@@ -11076,6 +11077,8 @@ function setupCyclopediaPhoneShellLayout(root, leftCol, rightCol, { listHeight =
     const width = root.clientWidth;
     if (!width) return;
     const isPhone = width < PHONE_SHELL_MAX_WIDTH;
+    // Short (landscape) phones: a 260px list floor would leave no room for the detail pane.
+    if (isPhone && phone) leftCol.style.minHeight = root.clientHeight < 420 ? '120px' : PHONE_SHELL_LIST_MIN_HEIGHT;
     if (isPhone === phone) return;
     phone = isPhone;
 
@@ -11090,7 +11093,7 @@ function setupCyclopediaPhoneShellLayout(root, leftCol, rightCol, { listHeight =
         minWidth: '0',
         maxWidth: '100%',
         height: listHeight,
-        minHeight: PHONE_SHELL_LIST_MIN_HEIGHT,
+        minHeight: root.clientHeight < 420 ? '120px' : PHONE_SHELL_LIST_MIN_HEIGHT,
         borderRight: 'none',
         borderBottom: '6px solid transparent',
         borderImage: frameBorderImage
@@ -11890,6 +11893,13 @@ function createOwnedCreatureTile(monster, status, selected, onClick) {
   button.addEventListener('click', onClick);
   button.addEventListener('mouseenter', () => showOwnedGenesTooltip(button, monster));
   button.addEventListener('mouseleave', hideOwnedGenesTooltip);
+  // Touch has no hover: show the genes while pressed and for a moment after the tap.
+  let genesTouchTimer = null;
+  button.addEventListener('touchstart', () => {
+    showOwnedGenesTooltip(button, monster);
+    clearTimeout(genesTouchTimer);
+    genesTouchTimer = setTimeout(hideOwnedGenesTooltip, 2500);
+  }, { passive: true });
   return button;
 }
 
@@ -15666,10 +15676,10 @@ function createKingOfTheHillSection(room, creaturesHost, mapsTabNav) {
   root.style.cssText = 'display: flex; flex-direction: column; width: 100%; min-width: 0; height: 100%; box-sizing: border-box;';
 
   const columns = document.createElement('div');
-  columns.style.cssText = `display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px 8px; flex-shrink: 0; padding: 12px 8px 16px; border-bottom: 6px solid transparent; border-image: url("${START_PAGE_CONFIG.FRAME_IMAGE_URL}") 6 6 6 6 fill stretch;`;
-  const addColumn = (iconSrc, label) => {
+  columns.style.cssText = `display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 16px 4px; flex-shrink: 0; padding: 20px 4px 22px; border-bottom: 6px solid transparent; border-image: url("${START_PAGE_CONFIG.FRAME_IMAGE_URL}") 6 6 6 6 fill stretch;`;
+  const addColumn = (iconSrc, label, parent = columns, valueSize = 16) => {
     const col = document.createElement('div');
-    col.style.cssText = `min-width: 0; text-align: center; font-size: 14px; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.WARNING};`;
+    col.style.cssText = `min-width: 0; text-align: center; font-size: ${valueSize}px; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.WARNING};`;
     const title = document.createElement('h3');
     title.className = FONT_CONSTANTS.SIZES.TITLE;
     title.style.cssText = `margin: 0 0 12px 0; font-weight: normal; color: ${COLOR_CONSTANTS.TEXT}; display: flex; align-items: center; justify-content: center; gap: 6px;`;
@@ -15684,30 +15694,75 @@ function createKingOfTheHillSection(room, creaturesHost, mapsTabNav) {
     const value = document.createElement('div');
     value.style.cssText = 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap;';
     const note = document.createElement('div');
-    note.style.cssText = `margin-top: 4px; font-size: 11px; color: ${COLOR_CONSTANTS.SOFT};`;
+    note.style.cssText = `margin-top: 6px; font-size: 12px; color: ${COLOR_CONSTANTS.SOFT};`;
     col.append(title, value, note);
-    columns.appendChild(col);
+    parent.appendChild(col);
     return { value, note };
   };
   const king = addColumn('/assets/icons/king-banner-mini.png', 'Current King');
   const time = addColumn(CYCLOPEDIA_ASSETS.speed, 'Next King In');
   const beaten = addColumn(CYCLOPEDIA_ASSETS.matchCount, 'Reigns Beaten');
 
+  // Fixed facts of the room, from its own data.
+  const facts = document.createElement('div');
+  facts.style.cssText = columns.style.cssText.replace('padding: 20px 4px 22px', 'padding: 16px 4px 18px');
+  const stamina = addColumn(CYCLOPEDIA_ASSETS.stamina, 'Stamina', facts);
+  const teamSize = addColumn('/assets/icons/creature.png', 'Team Size', facts);
+  const scores = addColumn(CYCLOPEDIA_ASSETS.highscore, 'Highscores', facts);
+  stamina.value.textContent = room.staminaCost > 0 ? FormatUtils.number(room.staminaCost) : '-';
+  stamina.note.textContent = 'Per fight';
+  teamSize.value.textContent = room.maxTeamSize > 0 ? `Up to ${room.maxTeamSize}` : '-';
+  teamSize.note.textContent = 'Full team can win the crown';
+  scores.value.textContent = 'None';
+  scores.note.textContent = 'Reigns instead';
+
   const rules = document.createElement('div');
-  rules.style.cssText = `flex: 1 1 0; min-height: 0; overflow: hidden auto; padding: 10px; font-size: 11px; line-height: 1.4; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.SOFT}; scrollbar-width: thin; scrollbar-color: #484848 #222;`;
+  rules.style.cssText = `flex: 1 1 0; min-height: 0; overflow: hidden auto; padding: 10px; font-size: 14px; line-height: 1.5; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.SOFT}; scrollbar-width: thin; scrollbar-color: #484848 #222;`;
   appendSpecialAbilitySection(rules, getMapMechanicGroups(room.id), false);
-  root.append(columns, rules);
+  // Rules fold away on phones so the stats stay in view.
+  const rulesWrap = document.createElement('details');
+  rulesWrap.open = window.innerWidth >= 600;
+  rulesWrap.style.cssText = 'flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;';
+  const rulesTitle = document.createElement('summary');
+  rulesTitle.textContent = 'Rules';
+  rulesTitle.className = FONT_CONSTANTS.SIZES.TITLE;
+  rulesTitle.style.cssText = `cursor: pointer; padding: 8px 10px 0; color: ${COLOR_CONSTANTS.TEXT}; font-weight: normal; list-style-position: inside;`;
+  rules.style.flex = '1 1 auto';
+  rulesWrap.append(rulesTitle, rules);
+  root.append(columns, facts, rulesWrap);
+
+  // The king's outfit above the name (needs the Outfiter mod's renderer; without it nothing is drawn).
+  const outfitSlot = document.createElement('div');
+  outfitSlot.style.cssText = 'position: relative; width: 32px; height: 32px; margin: 0 auto 6px; display: none;';
+  king.value.before(outfitSlot);
+  const renderKingOutfit = (holder) => {
+    outfitSlot.replaceChildren();
+    outfitSlot.style.display = 'none';
+    const k = holder?.king;
+    if (k?.outfitId == null || typeof window.Outfiter?.renderOutfit !== 'function') return;
+    const canvas = document.createElement('canvas');
+    window.Outfiter.renderOutfit(canvas, k.outfitId, { head: k.head, body: k.body, legs: k.legs, feet: k.feet }, k.mountId ?? null)
+      .then((drawn) => {
+        if (!drawn || !outfitSlot.isConnected || holder?.king !== k) return;
+        canvas.className = 'pixelated absolute bottom-0 right-0';
+        outfitSlot.appendChild(canvas);
+        outfitSlot.style.display = '';
+      })
+      .catch(() => {});
+  };
 
   let kingName = '';
   king.value.addEventListener('click', () => { if (kingName) NavigationHandler.navigateToProfile(kingName); });
 
   let shownReignId;
+  let kingFlashTimer = null;
   const renderReign = (reign) => {
     kingName = reign?.holder?.king?.name || '';
-    king.value.textContent = kingName || (reign ? 'No king yet' : 'The hill is closed');
+    king.value.textContent = kingName || (reign ? 'Gamemaster' : 'The hill is closed');
     king.value.title = kingName ? `Open ${kingName}'s profile` : '';
     king.value.style.cursor = kingName ? 'pointer' : '';
     king.value.style.textDecoration = kingName ? 'underline' : '';
+    renderKingOutfit(reign?.holder);
     const actors = reign?.holder?.actors || room.defaultFile?.data?.actors || [];
     creaturesHost.replaceChildren(createCreatureListSection(actors, room.id, mapsTabNav));
   };
@@ -15715,18 +15770,26 @@ function createKingOfTheHillSection(room, creaturesHost, mapsTabNav) {
     const reign = globalThis.state?.raids?.getSnapshot?.()?.context?.kingOfTheHill?.find((r) => r.roomId === room.id);
     const reignId = reign?.reignId ?? null;
     if (reignId !== shownReignId) {
+      const isChange = shownReignId !== undefined && reign;
       shownReignId = reignId;
       renderReign(reign);
+      if (isChange) {
+        // A new king took the hill while the page is open: show it in yellow for a few seconds.
+        king.value.style.color = '#ffe066';
+        clearTimeout(kingFlashTimer);
+        kingFlashTimer = setTimeout(() => { king.value.style.color = ''; }, 4000);
+      }
     }
     const msLeft = reign ? +new Date(reign.endsAt) - Date.now() : NaN;
-    time.value.textContent = !Number.isFinite(msLeft) ? '-' : msLeft > 0 ? FormatUtils.time(msLeft) : 'Any moment';
+    time.value.textContent = !Number.isFinite(msLeft) ? '-' : msLeft > 0 ? FormatUtils.time(msLeft) : 'Crowning...';
     // The quest-log key is the event flag the room unlocks on.
     const questLog = globalThis.state?.player?.getSnapshot?.()?.context?.questLog;
     const defeated = questLog?.[mapsDbRef.getEventFlag?.(room.id)]?.defeatedReigns;
     beaten.value.textContent = FormatUtils.number(Number(defeated?.count) || 0);
+    // Under the king's name: whether the player already beat this king.
     const beatCurrent = !!reign && defeated?.lastReignId === reignId;
-    beaten.note.textContent = !reign ? '' : beatCurrent ? 'Current reign beaten' : 'Current reign not beaten yet';
-    beaten.note.style.color = beatCurrent ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.SOFT;
+    king.note.textContent = !reign ? '' : beatCurrent ? 'Current reign beaten' : 'Current reign not beaten';
+    king.note.style.color = beatCurrent ? COLOR_CONSTANTS.PERSONAL : '#ff6b6b';
   };
   update();
 
@@ -24287,7 +24350,10 @@ function openCyclopediaModal(options) {
             font-size: 14px !important; margin-left: 0 !important;
           }
           nav.cyclopedia-subnav.cyclopedia-subnav-phone > button.cyclopedia-btn[data-tab="home"],
-          nav.cyclopedia-subnav.cyclopedia-subnav-phone > button.cyclopedia-btn[data-tab="wiki"] { flex: 0 0 42px !important; }`);
+          nav.cyclopedia-subnav.cyclopedia-subnav-phone > button.cyclopedia-btn[data-tab="wiki"] { flex: 0 0 42px !important; }
+          @media (pointer: coarse) {
+            [data-cyclopedia-dialog="1"] button.cyclopedia-btn:not([data-tab="home"]):not([data-tab="wiki"]) { min-height: 36px; }
+          }`);
         injectCyclopediaBoxStyles();
         injectCyclopediaSelectedCss();
         injectCyclopediaMapsRowStyles();

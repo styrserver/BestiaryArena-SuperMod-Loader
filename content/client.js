@@ -880,7 +880,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   let rcHeartbeatBusy = false; // a slow network must not stack heartbeats
   let rcStreamAliveAt = 0; // last time the command stream delivered any bytes
   // Engine health for the heartbeat's remote/{device}/diag record: what the command path is doing, readable without the PC.
-  const rcDiag = { build: 'hb-poll-1', checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '' };
+  const rcDiag = { build: 'hb-poll-3', step: '', lastCheckMs: 0, lastCheckStatus: 0, checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '' };
   let rcStatusText = 'Not connected';
   let rcCore = null;
   // Bumped by every start and stop: a loop from an earlier start sees a different number and ends, so a
@@ -1264,6 +1264,9 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       return rcFail(nonce, 'unknown command');
   }
 
+  const RC_PLAIN_KEY = 'superModRemotePlainCommands';
+  const rcPlainCommands = () => localStorage.getItem(RC_PLAIN_KEY) === '1';
+
   async function rcCheckCommand() {
       if (rcProcessing) {
           rcRecheck = true;
@@ -1271,13 +1274,29 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       }
       rcProcessing = true;
       rcDiag.checkStartedAt = Date.now();
+      rcDiag.step = 'GET command';
       try {
           // The ETag lets the DELETE below remove only this command: one the phone wrote meanwhile stays (412) and is read next.
-          const res = await rcRequest('GET', 'command', undefined, { 'X-Firebase-ETag': 'true' });
+          // Some browsers (the owner's PC showed "The operation timed out.") never answer a request with the custom
+          // ETag header, while plain requests work. After one such timeout this browser reads and deletes plainly.
+          let res = null;
+          if (!rcPlainCommands()) {
+              try {
+                  res = await rcRequest('GET', 'command', undefined, { 'X-Firebase-ETag': 'true' });
+              } catch (error) {
+                  if (!/timeout|timed out|abort/i.test((error && error.name || '') + ' ' + (error && error.message || ''))) throw error;
+                  localStorage.setItem(RC_PLAIN_KEY, '1');
+                  rcReport('ETag request timed out, switching to plain command reads', error);
+              }
+          }
+          if (!res) res = await rcRequest('GET', 'command');
+          rcDiag.lastCheckStatus = res.status;
           if (!res.ok) throw rcHttpError('GET', 'command', res);
           const etag = res.headers.get('ETag');
+          rcDiag.step = 'read body';
           const command = await res.json().catch(() => null);
           rcDiag.lastCheckAt = Date.now();
+          rcDiag.lastCheckMs = rcDiag.lastCheckAt - rcDiag.checkStartedAt;
           rcDiag.lastCheckError = '';
           if (!command) return;
           rcDiag.lastCommandAt = Date.now();
@@ -1292,16 +1311,22 @@ window.SuperModRemote = window.SuperModRemote || (() => {
               rcNotify();
               console.log('[SuperMod Remote] Command ' + (result.ok ? 'ok' : 'rejected') + ': ' + result.msg);
           }
-          const removed = await rcRequest('DELETE', 'command', undefined, etag ? { 'if-match': etag } : undefined);
+          rcDiag.step = 'DELETE command';
+          let removed;
+          if (etag && !rcPlainCommands()) removed = await rcRequest('DELETE', 'command', undefined, { 'if-match': etag });
+          else if ((await rcDb('GET', 'command/nonce')) === command.nonce) removed = await rcRequest('DELETE', 'command');
+          else removed = { status: 412 }; // a newer command arrived meanwhile: keep it and read it next
           if (removed.status === 412) rcRecheck = true;
           else if (!removed.ok) throw rcHttpError('DELETE', 'command', removed);
+          rcDiag.step = 'publish state';
           await rcPublishState(true);
       } catch (error) {
-          rcDiag.lastCheckError = String(error && error.message || error).slice(0, 120);
+          rcDiag.lastCheckError = rcDiag.step + ': ' + String(error && error.message || error).slice(0, 100);
           rcReport('command check failed', error);
       } finally {
           rcProcessing = false;
           rcDiag.checkStartedAt = 0;
+          rcDiag.step = '';
           if (rcRecheck) {
               rcRecheck = false;
               rcCheckCommand();

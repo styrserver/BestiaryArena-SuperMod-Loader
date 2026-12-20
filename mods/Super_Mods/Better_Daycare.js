@@ -1295,7 +1295,7 @@
     return [
       { key: 'autoHandleDaycare', type: 'bool', label: 'Autohandle Daycare' },
       { type: 'heading', label: 'Queue (reordering is done on the PC)' },
-      { key: 'queue', type: 'boolmap', items }
+      { key: 'queue', type: 'boolmap', items, maxOn: REMOTE_MAX_QUEUE }
     ];
   }
 
