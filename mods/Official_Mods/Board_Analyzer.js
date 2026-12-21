@@ -1905,7 +1905,7 @@ const FAST_YIELD_BUDGET_MS = 10;
 const FAST_TICKS_PER_BLOCK = 32;
 // A verified room/floor is remembered across sessions for a day, keyed by the game's build id.
 // Bump the revision whenever getNativeCombat()/createFastRunner() change behavior.
-const FAST_ENGINE_REVISION = 1;
+const FAST_ENGINE_REVISION = 2;
 const FAST_VERIFIED_STORAGE_KEY = 'board-analyzer-fast-verified';
 const FAST_VERIFIED_TTL_MS = 24 * 60 * 60 * 1000;
 const verifiedFastEngines = new Map(); // `${gameVersion}|${roomId}|${floor}` -> boolean
@@ -1932,7 +1932,13 @@ function getNativeCombat(game = globalThis.state, chunks = globalThis.webpackChu
   }
   const worldModule = findModule(source => source.includes('this.serverPlay=') && source.includes('this.spawnMonster='),
     exports => Object.values(exports).some(value => typeof value === 'function' && value.toString().includes('this.tickEngine=')));
-  const World = Object.values(worldModule).find(value => typeof value === 'function' && value.toString().includes('this.tickEngine='));
+  const BaseWorld = Object.values(worldModule).find(value => typeof value === 'function' && value.toString().includes('this.tickEngine='));
+  // The base class needs resolveMonster/resolveEquipment; the game builds worlds through a subclass that supplies them.
+  const resolverModule = typeof BaseWorld === 'function'
+    ? findModule(source => source.includes('super({...') && source.includes('resolveMonster:') && source.includes('resolveEquipment:'),
+      exports => Object.values(exports).some(value => typeof value === 'function' && Object.getPrototypeOf(value) === BaseWorld))
+    : null;
+  const World = resolverModule && Object.values(resolverModule).find(value => typeof value === 'function' && Object.getPrototypeOf(value) === BaseWorld);
   const levelSource = Function.prototype.toString.call(game.utils.expToCurrentLevel);
   const rules = findModule(source => source.includes(levelSource), exports => Object.values(exports).includes(game.utils.expToCurrentLevel));
   const maps = findModule(source => source.includes('floorFiles:') && source.includes('maxGameDurationTicks:'),

@@ -90,6 +90,11 @@ function buildChecks(chunks) {
   const spawn = /this\.spawnMonster=\w+=>\{let\{([^}]*)\}=\w+/.exec(world)?.[1] ?? '';
   check('spawnMonster reads gameId, direction, tileIndex, villain, level, genes, tier, nickname, equip, shiny, awaken',
     ['gameId', 'direction', 'tileIndex', 'villain', 'level', 'genes', 'tier', 'nickname', 'equip', 'shiny', 'awaken'].every((k) => spawn.includes(`${k}:`)));
+  check('World constructor takes resolveMonster / resolveEquipment and spawnMonster calls this.resolveMonster(gameId)',
+    /constructor\(\{[^}]*resolveMonster:\w+,resolveEquipment:\w+\}\)/.test(world) && /this\.resolveMonster=\w+,this\.resolveEquipment=\w+/.test(world)
+    && /new\(this\.resolveMonster\(\w+\)\)\.constructor\(/.test(world));
+  check('a World subclass supplies resolveMonster and resolveEquipment (the class getNativeCombat() builds)',
+    modules(['super({...', 'resolveMonster:', 'resolveEquipment:']).some((body) => /class \w+ extends \w+\.\w+\{constructor\(\w+\)\{super\(\{\.\.\.\w+,resolveMonster:\w+\.\w+,resolveEquipment:\w+\.\w+\}\)\}\}/.test(body)));
   check('World exposes calculateExtraRankPoints and onGameEnd', /this\.calculateExtraRankPoints=\(\)=>0/.test(world) && /this\.onGameEnd=/.test(world));
 
   // Exports getNativeCombat() reads by name.

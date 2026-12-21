@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.8.3",
+      "changes": [
+        {
+          "mod": "Board Analyzer",
+          "type": "fixed",
+          "text": "Fast simulation works again after the latest game update."
+        }
+      ]
+    },
+    {
       "version": "5.8.2",
       "changes": [
         {
