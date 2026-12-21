@@ -22954,6 +22954,47 @@ function scheduleAdminRoomScriptCheck() {
   }, ROOM_SCRIPT_CHECK_DELAY_MS);
 }
 
+// Tell players when a newer SuperMod Loader version exists. One toast per version; clicking it opens the
+// extension popup (or the store page when the browser refuses).
+const EXT_UPDATE_TOAST_KEY = 'ba-ext-update-toasted';
+const EXT_UPDATE_CHECK_DELAY_MS = 30000;
+let extUpdateCheckTimer = null;
+
+async function runExtensionUpdateCheck() {
+  const util = window.BestiaryModAPI?.util;
+  if (typeof util?.checkExtensionUpdate !== 'function') return;
+  const { latest, newer } = await util.checkExtensionUpdate();
+  if (!newer) return;
+  try {
+    if (localStorage.getItem(EXT_UPDATE_TOAST_KEY) === latest) return;
+    localStorage.setItem(EXT_UPDATE_TOAST_KEY, latest);
+  } catch (_) { /* storage unavailable: toast on every load */ }
+  window.BAToast?.show({
+    mod: t('mods.betterUI.modName'),
+    message: tReplace('mods.betterUI.extensionUpdateToast', { version: latest }),
+    type: 'info',
+    duration: 15000,
+    onClick: () => {
+      util.openExtensionPopup().catch((error) => console.warn('[Mod Settings] Could not open the extension:', error));
+    }
+  });
+}
+
+function scheduleExtensionUpdateCheck() {
+  if (extUpdateCheckTimer) return;
+  extUpdateCheckTimer = setTimeout(() => {
+    extUpdateCheckTimer = null;
+    runExtensionUpdateCheck().catch((error) => console.warn('[Mod Settings] Extension update check failed:', error));
+  }, EXT_UPDATE_CHECK_DELAY_MS);
+}
+
+function cancelExtensionUpdateCheck() {
+  if (extUpdateCheckTimer) {
+    clearTimeout(extUpdateCheckTimer);
+    extUpdateCheckTimer = null;
+  }
+}
+
 function cancelAdminRoomScriptCheck() {
   if (roomScriptCheckTimer) {
     clearTimeout(roomScriptCheckTimer);
@@ -22974,6 +23015,7 @@ exports = {
       window.BestiaryRunsSite = runsSiteApi;
       runsSiteRefreshAdmin();
       scheduleAdminRoomScriptCheck();
+      scheduleExtensionUpdateCheck();
       return true;
     } catch (error) {
       console.error('[Mod Settings] Initialization error:', error);
@@ -22984,6 +23026,7 @@ exports = {
   cleanup: function() {
     try {
       cancelAdminRoomScriptCheck();
+      cancelExtensionUpdateCheck();
       stopModRateSampling();
       if (window.BestiaryRunsSite === runsSiteApi) delete window.BestiaryRunsSite;
       cleanupBetterUI();

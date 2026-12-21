@@ -3124,6 +3124,20 @@ window.SuperModRemote = window.SuperModRemote || (() => {
        * is returned instead (rejects only when nothing has ever loaded).
        * @returns {Promise<object>} the payload (`result.data.json`)
        */
+      // Newer extension version on GitHub main? Resolves { current, latest, newer }.
+      checkExtensionUpdate: async function() {
+        const response = await sendMessageToExtension({ action: 'checkExtensionUpdate' });
+        if (!response?.success) throw new Error(response?.error || 'Update check failed');
+        return response;
+      },
+
+      // Opens the extension popup, or the store page when the browser refuses. Resolves 'popup' | 'store'.
+      openExtensionPopup: async function() {
+        const response = await sendMessageToExtension({ action: 'openExtensionPopup' });
+        if (!response?.success) throw new Error(response?.error || 'Could not open the extension');
+        return response.opened;
+      },
+
       // Private runs repository (Firebase admins only): one file from a GitHub repo, read with the
       // admin's own token through the background worker. Returns the file text.
       fetchRunsRepoFile: async function(repo, path, token) {

@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.8.4",
+      "changes": [
+        {
+          "mod": "Mod Settings",
+          "type": "added",
+          "text": "A toast tells you when a new SuperMod version is available; click it to open the extension."
+        }
+      ]
+    },
+    {
       "version": "5.8.3",
       "changes": [
         {

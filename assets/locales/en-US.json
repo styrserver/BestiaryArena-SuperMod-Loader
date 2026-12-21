@@ -351,6 +351,7 @@
     },
     "betterUI": {
       "modName": "Mod Settings",
+      "extensionUpdateToast": "SuperMod update {version} available. Click to open",
       "tblLeagueModName": "Tibia Ball League",
       "settingsTitle": "Mod Settings",
       "settingsHeaderButton": "Mod Settings",

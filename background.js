@@ -547,7 +547,70 @@ async function fetchRunsRepoFile(repo, path, token) {
   return res.text();
 }
 
+// Extension update check: the repo's main manifest.json against the installed version. main can be a
+// little ahead of the stores (review delay), so this only says a newer version exists.
+const EXT_UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/styrserver/BestiaryArena-SuperMod-Loader/main/manifest.json';
+const EXT_UPDATE_CACHE_KEY = 'extUpdateCheck';
+const EXT_UPDATE_CACHE_MS = 6 * 60 * 60 * 1000;
+const EXT_STORE_URL_CHROME = 'https://chromewebstore.google.com/detail/bestiaryarena-supermod-lo/hloidpjbdbbhhkihgeeddnofmpgbffjd';
+const EXT_STORE_URL_FIREFOX = 'https://addons.mozilla.org/en-US/firefox/addon/bestiaryarena-supermod-loader/';
+
+function isNewerVersion(latest, current) {
+  const a = String(latest).split('.').map(Number);
+  const b = String(current).split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] || 0) - (b[i] || 0);
+    if (diff) return diff > 0;
+  }
+  return false;
+}
+
+async function checkExtensionUpdate() {
+  const current = browserAPI.runtime.getManifest().version;
+  const stored = (await browserAPI.storage.local.get(EXT_UPDATE_CACHE_KEY))[EXT_UPDATE_CACHE_KEY];
+  let latest = stored?.latest;
+  if (!latest || Date.now() - stored.at > EXT_UPDATE_CACHE_MS) {
+    try {
+      const res = await fetch(EXT_UPDATE_MANIFEST_URL, { credentials: 'omit', cache: 'no-cache' });
+      if (!res.ok) throw new Error(`GitHub → ${res.status}`);
+      latest = (await res.json()).version;
+      await browserAPI.storage.local.set({ [EXT_UPDATE_CACHE_KEY]: { at: Date.now(), latest } });
+    } catch (error) {
+      console.warn('[Background] Extension update check failed:', error);
+      if (!latest) return { current, latest: null, newer: false };
+    }
+  }
+  return { current, latest, newer: isNewerVersion(latest, current) };
+}
+
+// openPopup() needs a recent user gesture on older Chrome and in Firefox; when it is refused the store page opens.
+async function openExtensionPopupOrStore() {
+  try {
+    await browserAPI.action.openPopup();
+    return 'popup';
+  } catch (error) {
+    console.info('[Background] openPopup refused, opening the store page:', error?.message || error);
+    const isFirefox = !!browserAPI.runtime.getManifest().browser_specific_settings?.gecko;
+    await browserAPI.tabs.create({ url: isFirefox ? EXT_STORE_URL_FIREFOX : EXT_STORE_URL_CHROME });
+    return 'store';
+  }
+}
+
 browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'checkExtensionUpdate') {
+    checkExtensionUpdate()
+      .then(result => sendResponse({ success: true, ...result }))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+
+  if (message.action === 'openExtensionPopup') {
+    openExtensionPopupOrStore()
+      .then(opened => sendResponse({ success: true, opened }))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+
   if (message.action === 'fetchRunsRepoFile') {
     fetchRunsRepoFile(message.repo, message.path, message.token)
       .then(text => sendResponse({ success: true, text }))

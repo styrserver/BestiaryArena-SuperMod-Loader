@@ -686,6 +686,7 @@ pageLoggerScript.onerror = function(error) {
 // Anything else is refused, so a page script cannot register, enable or remove remote scripts. Add an action
 // here when a bundled mod needs a new one (tools/check-mod-lists.mjs checks the two stay in step).
 const PAGE_ACTIONS = new Set([
+  'checkExtensionUpdate',
   'fetchRunsRepoFile',
   'getActiveScripts',
   'getLocalModConfig',
@@ -696,6 +697,7 @@ const PAGE_ACTIONS = new Set([
   'getModCounts',
   'getVersion',
   'injectContentScript',
+  'openExtensionPopup',
   'registerLocalMods',
   'setTabMuted',
   'updateScriptConfig'
