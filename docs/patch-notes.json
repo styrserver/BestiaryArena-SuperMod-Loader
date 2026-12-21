@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "5.8.6",
+      "changes": [
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "The new-version notice now appears right on load, in tabs left open, and daily until you update."
+        }
+      ]
+    },
+    {
       "version": "5.8.5",
       "changes": [
         {

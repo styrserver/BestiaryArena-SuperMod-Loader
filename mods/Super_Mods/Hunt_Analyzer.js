@@ -2020,6 +2020,10 @@ function onHuntPanelMouseOver(event) {
     showHuntTooltip(anchor, lines);
 }
 
+function getCreaturePortraitSrc({ gameId, isShiny }) {
+    return window.creatureDatabase?.getMonsterPortraitUrl(gameId, isShiny) || `/assets/portraits/${gameId}${isShiny ? '-shiny' : ''}.png`;
+}
+
 // Function to create inventory-style creature portrait like the game does
 function createInventoryStyleCreaturePortrait(creatureData) {
     const containerSlot = createContainerSlot('34px', 'container-slot surface-darker relative flex items-center justify-center overflow-hidden');
@@ -2027,8 +2031,7 @@ function createInventoryStyleCreaturePortrait(creatureData) {
     containerSlot.appendChild(createRarityBorder(creatureData.tierLevel || 1));
 
     const img = document.createElement('img');
-    img.src = window.creatureDatabase?.getMonsterPortraitUrl(creatureData.gameId, creatureData.isShiny) ||
-        `/assets/portraits/${creatureData.gameId}${creatureData.isShiny ? '-shiny' : ''}.png`;
+    img.src = getCreaturePortraitSrc(creatureData);
     img.alt = creatureData.originalName;
     img.className = 'pixelated ml-auto';
     img.style.cssText = 'width:32px;height:32px;object-fit:contain;';
@@ -3490,32 +3493,35 @@ function createCountOverlay(count) {
 // dropped. Keyed like aggregatedLoot / aggregatedCreatures, so a grid entry can look up its own rate.
 function getFilteredDropRates() {
     const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
-    return memoizeForSessions(`dropRates\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`, (sessions) => {
-        const lootBattlesByKey = new Map();
-        const creatureBattlesByKey = new Map();
-        // Battles in which the creature dropped at all, whatever its tier (the consolidated tile's rate)
-        const creatureGroupBattlesByKey = new Map();
-        const lootGroupBattlesByKey = new Map();
-        const countBattle = (entries, buildKey, battlesByKey) => {
-            const seen = new Set();
-            for (const entry of entries || []) {
-                const key = buildKey(entry);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                battlesByKey.set(key, (battlesByKey.get(key) || 0) + 1);
-            }
-        };
-        let battles = 0;
-        for (const session of sessions) {
-            if (!sessionMatchesFilters(session)) continue;
-            battles += 1;
-            countBattle(session.loot, buildLootAggregateKey, lootBattlesByKey);
-            countBattle(session.loot, buildLootGroupKey, lootGroupBattlesByKey);
-            countBattle(session.creatures, buildCreatureAggregateKey, creatureBattlesByKey);
-            countBattle(session.creatures, buildCreatureGroupKey, creatureGroupBattlesByKey);
+    return memoizeForSessions(`dropRates\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`,
+        (sessions) => tallyDropBattles(sessions, sessionMatchesFilters));
+}
+
+function tallyDropBattles(sessions, matches) {
+    const lootBattlesByKey = new Map();
+    const creatureBattlesByKey = new Map();
+    // Battles in which the creature dropped at all, whatever its tier (the consolidated tile's rate)
+    const creatureGroupBattlesByKey = new Map();
+    const lootGroupBattlesByKey = new Map();
+    const countBattle = (entries, buildKey, battlesByKey) => {
+        const seen = new Set();
+        for (const entry of entries || []) {
+            const key = buildKey(entry);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            battlesByKey.set(key, (battlesByKey.get(key) || 0) + 1);
         }
-        return { battles, lootBattlesByKey, lootGroupBattlesByKey, creatureBattlesByKey, creatureGroupBattlesByKey };
-    });
+    };
+    let battles = 0;
+    for (const session of sessions) {
+        if (!matches(session)) continue;
+        battles += 1;
+        countBattle(session.loot, buildLootAggregateKey, lootBattlesByKey);
+        countBattle(session.loot, buildLootGroupKey, lootGroupBattlesByKey);
+        countBattle(session.creatures, buildCreatureAggregateKey, creatureBattlesByKey);
+        countBattle(session.creatures, buildCreatureGroupKey, creatureGroupBattlesByKey);
+    }
+    return { battles, lootBattlesByKey, lootGroupBattlesByKey, creatureBattlesByKey, creatureGroupBattlesByKey };
 }
 
 function formatDropRatePercent(rate) {
@@ -7628,12 +7634,12 @@ function huntRemoteSchema() {
 }
 
 // One consolidated loot report over every battle that matches the phone's own map/floor filter (it does not move
-// the PC panel's filters). Same lines as the copied summary: counts, per-tier breakdown, share of battles. Capped
-// so the state the PC publishes stays small; the PC's panel and its copied summary hold everything.
+// the PC panel's filters). Loot and creatures travel as 'slots' fields: the panel's tiles (one per item or creature,
+// parts = its tiers) as data, drawn by the page. Capped so the state the PC publishes stays small.
 // The phone page splits a stat row at its first ": " into a left label and a right value.
 const REMOTE_FILTER_KEY = 'huntAnalyzerRemoteFilter';
-const REMOTE_MAX_LOOT_LINES = 60;
-const REMOTE_MAX_CREATURE_LINES = 40;
+const REMOTE_MAX_LOOT_SLOTS = 100;
+const REMOTE_MAX_CREATURE_SLOTS = 60;
 
 function huntRemoteGetFilter() {
     try {
@@ -7668,24 +7674,104 @@ function huntRemoteFilterChoices() {
     });
 }
 
+// Pixel size of one frame of an item sprite, from the game's own CSS (most are 32x32, some 64); null = 32x32.
+const remoteSpriteSizes = new Map();
+function huntRemoteSpriteSize(spriteId) {
+    if (!remoteSpriteSizes.has(spriteId)) {
+        const probe = document.createElement('div');
+        probe.className = `sprite item id-${spriteId}`;
+        probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;';
+        document.body.appendChild(probe);
+        const css = getComputedStyle(probe);
+        const size = ['--width', '--height'].map((name) => parseInt(css.getPropertyValue(name), 10) || 32);
+        probe.remove();
+        remoteSpriteSizes.set(spriteId, size.some((px) => px !== 32) ? size : null);
+    }
+    return remoteSpriteSizes.get(spriteId);
+}
+
+// The page only loads paths on the game's own site; '' shows its placeholder.
+const huntRemoteImagePath = (src) => String(src || '').replace(/^https:\/\/bestiaryarena\.com/, '');
+
+// Where the page gets a loot tile's picture: { id, size? } item sprite, { card, id } Codex art, or { src } game path.
+function huntRemoteLootArt(item) {
+    let spriteId = item.spriteId;
+    if (item.isEquipment) {
+        try {
+            const sprite = globalThis.state?.utils?.getEquipment?.(item.gameId || item.spriteId)?.metadata?.spriteId;
+            if (typeof sprite === 'number') spriteId = sprite;
+        } catch (_) { /* unknown equipment: keep the stored sprite */ }
+    }
+    if (isNumericHuntSpriteId(spriteId)) {
+        const size = huntRemoteSpriteSize(Number(spriteId));
+        return { id: Number(spriteId), ...(size ? { size } : {}) };
+    }
+    const card = item.isCard && /^(mount|outfit)-card-(\d+)$/.exec(String(spriteId));
+    if (card) return { card: card[1], id: Number(card[2]) };
+    return { src: huntRemoteImagePath(item.src || item.spriteSrc) };
+}
+
+// Tiles -> 'slots' fields, one per group (Equipment, Cards, ... / Shiny, Sealed, Normal), in the given order.
+function huntRemoteSlotFields(entries, max, groupOf, toSlot) {
+    const fields = new Map();
+    entries.slice(0, max).forEach((entry) => {
+        const { id, label } = groupOf(entry);
+        if (!fields.has(id)) fields.set(id, { type: 'slots', label, items: [] });
+        fields.get(id).items.push(toSlot(entry));
+    });
+    const out = Array.from(fields.values());
+    if (entries.length > max) out.push({ type: 'stat', label: `Not shown: ${entries.length - max} more` });
+    return out;
+}
+
+function huntRemoteLootSlots(group, rates) {
+    const rateOf = (battles) => (battles && rates.battles ? formatDropRatePercent(battles / rates.battles) : '');
+    // A tile with one tier only names it: its count and rate are the tile's own.
+    const tiersOf = (entry, nameOf, rarityOf, battlesOf) => (entry.parts
+        ? { parts: entry.parts.map((part) => ({ name: nameOf(part), count: part.count || 1, rarity: rarityOf(part), rate: rateOf(battlesOf(part)) })) }
+        : { tier: nameOf(entry) });
+    const lootTierName = (item) => (item.rarity > 0
+        ? `${getLootRarityText(item) || `Rarity ${item.rarity}`}${item.isEquipment && item.stat ? ` (${String(item.stat).toUpperCase()})` : ''}`
+        : '');
+    const loot = consolidateLootEntries(Array.from(group.loot.values()))
+        .sort((a, b) => compareLootGroups(a, b) || (b.count || 0) - (a.count || 0) || compareLootEntries(a, b));
+    const creatures = consolidateCreatureEntries(Array.from(group.creatures.values()))
+        .sort((a, b) => compareCreatureGroups(a, b) || (b.count || 0) - (a.count || 0) || compareCreatureEntries(a, b));
+    const lootFields = huntRemoteSlotFields(loot, REMOTE_MAX_LOOT_SLOTS, getLootGroup, (item) => ({
+        name: item.originalName,
+        count: item.count || 1,
+        rarity: item.rarity || 0,
+        rate: isGoldOrDustLootItem(item) ? '' : rateOf(rates.lootGroupBattlesByKey.get(buildLootGroupKey(item))),
+        art: huntRemoteLootArt(item),
+        ...(item.isEquipment && item.stat ? { stat: STAT_ICON_SRC_BY_TYPE[String(item.stat).toLowerCase()] || STAT_ICON_SRC_BY_TYPE.ad } : {}),
+        ...tiersOf(item, lootTierName, (part) => part.rarity || 0, (part) => rates.lootBattlesByKey.get(buildLootAggregateKey(part)))
+    }));
+    const creatureFields = huntRemoteSlotFields(creatures, REMOTE_MAX_CREATURE_SLOTS, getCreatureGroup, (creature) => ({
+        name: creature.originalName,
+        count: creature.count || 1,
+        rarity: creature.tierLevel || 1,
+        rate: rateOf(rates.creatureGroupBattlesByKey.get(buildCreatureGroupKey(creature))),
+        art: { src: huntRemoteImagePath(getCreaturePortraitSrc(creature)) },
+        ...(creature.isShiny ? { shiny: true } : {}),
+        ...(creature.isSealed ? { sealed: true } : {}),
+        ...tiersOf(creature, (part) => part.tierName, (part) => part.tierLevel || 1, (part) => rates.creatureBattlesByKey.get(buildCreatureAggregateKey(part)))
+    }));
+    return { lootFields, creatureFields };
+}
+
 function huntRemoteLootSchema(n) {
     const filter = huntRemoteGetFilter();
     const choices = huntRemoteFilterChoices();
-    const group = memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}`, (sessions) => {
+    const { group, lootFields, creatureFields } = memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}`, (sessions) => {
         const merged = createEmptyMapGroupStats(HuntAnalyzerState.session.startTime);
         sessions.forEach((session) => {
             if (huntRemoteSessionMatches(session, filter)) ingestSessionIntoMapGroup(merged, session, HuntAnalyzerState.session.startTime);
         });
-        return merged;
+        const rates = tallyDropBattles(sessions, (session) => huntRemoteSessionMatches(session, filter));
+        return { group: merged, ...huntRemoteLootSlots(merged, rates) };
     });
     const heading = (label) => ({ type: 'heading', label });
     const row = (label, value) => ({ type: 'stat', label: label + ': ' + value });
-    // Summary lines read "Name: value" (a row) or are a bare group name (a title).
-    const capped = (lines, max) => {
-        const shown = lines.slice(0, max).map((text) => text.trim());
-        if (lines.length > shown.length) shown.push(`... +${lines.length - shown.length} more`);
-        return shown.map((text) => (/^[^:]{1,40}:\s.+$/.test(text) ? { type: 'stat', label: text } : heading(text)));
-    };
     const floorLabel = filter.floor === 'ALL' ? 'all floors' : getFloorFilterLabel(filter.floor === 'UNKNOWN' ? 'UNKNOWN' : Number(filter.floor));
     const out = [
         { key: 'map', type: 'select', label: 'Map', options: ['ALL', ...choices.maps], optionLabels: ['All maps', ...choices.maps] },
@@ -7700,10 +7786,8 @@ function huntRemoteLootSchema(n) {
         row('Creatures', n(group.totalCreatures)),
         row('Shiny / sealed', `${n(group.totalShiny)} / ${n(group.totalSealed)}`)
     ];
-    const loot = Array.from(group.loot.values()).sort(compareLootEntries);
-    if (loot.length) out.push(heading('Loot'), ...capped(formatLootSummaryLines(loot, group), REMOTE_MAX_LOOT_LINES));
-    const creatures = Array.from(group.creatures.values()).sort(compareCreatureEntries);
-    if (creatures.length) out.push(heading('Creatures'), ...capped(formatCreatureSummaryLines(creatures, group), REMOTE_MAX_CREATURE_LINES));
+    if (lootFields.length) out.push(heading('Loot'), ...lootFields);
+    if (creatureFields.length) out.push(heading('Creatures'), ...creatureFields);
     return out;
 }
 

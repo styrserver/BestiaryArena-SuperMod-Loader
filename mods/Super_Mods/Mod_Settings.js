@@ -22954,10 +22954,13 @@ function scheduleAdminRoomScriptCheck() {
   }, ROOM_SCRIPT_CHECK_DELAY_MS);
 }
 
-// Tell players when a newer SuperMod Loader version exists. One toast per version; clicking it opens the
-// extension popup (or the store page when the browser refuses).
+// Tell players when a newer SuperMod Loader version exists. One toast per day until they update, because the
+// stores can lag behind GitHub main (review delay); clicking it opens the extension popup (or the store page
+// when the browser refuses).
 const EXT_UPDATE_TOAST_KEY = 'ba-ext-update-toasted';
-const EXT_UPDATE_CHECK_DELAY_MS = 30000;
+// Re-check for tabs left open. background.js caches the answer for 6 hours, so most of these make no request;
+// a 6-hour interval here would land just inside that cache and only fetch every 12 hours.
+const EXT_UPDATE_RECHECK_MS = 60 * 60 * 1000;
 let extUpdateCheckTimer = null;
 
 async function runExtensionUpdateCheck() {
@@ -22966,9 +22969,10 @@ async function runExtensionUpdateCheck() {
   const { latest, newer } = await util.checkExtensionUpdate();
   if (!newer) return;
   try {
-    if (localStorage.getItem(EXT_UPDATE_TOAST_KEY) === latest) return;
-    localStorage.setItem(EXT_UPDATE_TOAST_KEY, latest);
-  } catch (_) { /* storage unavailable: toast on every load */ }
+    const toasted = `${latest}|${new Date().toDateString()}`;
+    if (localStorage.getItem(EXT_UPDATE_TOAST_KEY) === toasted) return;
+    localStorage.setItem(EXT_UPDATE_TOAST_KEY, toasted);
+  } catch (_) { /* storage unavailable: toast on every check */ }
   window.BAToast?.show({
     mod: t('mods.betterUI.modName'),
     message: tReplace('mods.betterUI.extensionUpdateToast', { version: latest }),
@@ -22980,17 +22984,18 @@ async function runExtensionUpdateCheck() {
   });
 }
 
-function scheduleExtensionUpdateCheck() {
+function startExtensionUpdateChecks() {
   if (extUpdateCheckTimer) return;
-  extUpdateCheckTimer = setTimeout(() => {
-    extUpdateCheckTimer = null;
+  const check = () => {
     runExtensionUpdateCheck().catch((error) => console.warn('[Mod Settings] Extension update check failed:', error));
-  }, EXT_UPDATE_CHECK_DELAY_MS);
+  };
+  extUpdateCheckTimer = setInterval(check, EXT_UPDATE_RECHECK_MS);
+  check();
 }
 
 function cancelExtensionUpdateCheck() {
   if (extUpdateCheckTimer) {
-    clearTimeout(extUpdateCheckTimer);
+    clearInterval(extUpdateCheckTimer);
     extUpdateCheckTimer = null;
   }
 }
@@ -23015,7 +23020,7 @@ exports = {
       window.BestiaryRunsSite = runsSiteApi;
       runsSiteRefreshAdmin();
       scheduleAdminRoomScriptCheck();
-      scheduleExtensionUpdateCheck();
+      startExtensionUpdateChecks();
       return true;
     } catch (error) {
       console.error('[Mod Settings] Initialization error:', error);
