@@ -11,9 +11,7 @@
   const STORAGE_KEY = 'better-highscores-settings';
   const LEGACY_BETTER_UI_STORAGE_KEY = 'better-ui-config';
   const CONTEXT_MENU_COLORS = {
-    accent: '#e5c07b',
-    white: '#ffffff',
-    darkGray: '#232323'
+    accent: '#e5c07b'
   };
 
   const DEFAULT_SETTINGS = {
@@ -105,7 +103,6 @@
   let openContextMenu = null;
   let restoreButton = null;
   let modDisposed = false;
-  let overlayPositionHandler = null;
   const OVERLAY_EDGE_GAP_PX = 9;
   // Native board layers use z-index 0-99 and the floating HUD navbar (inventory,
   // quest log) is .z-floatingHud at z-index 120. Stay above the board but below
@@ -227,7 +224,7 @@
 
   function getContainerPositionStyles() {
     return {
-      position: 'fixed',
+      position: 'absolute',
       display: 'inline-block',
       width: 'fit-content',
       height: 'fit-content',
@@ -258,6 +255,11 @@
     syncOverlayPosition(container);
   }
 
+  // Overlay placement: every overlay lives *inside* the board container (like Quests' boss HP bar),
+  // absolutely positioned at its top or bottom centre. The browser moves it with the board, so a
+  // window resize, the game re-scaling the board or mod bars above it changing height need no
+  // tracking. syncOverlayPosition() only (re)attaches to the current board element and applies the
+  // placement setting; board/game state updates call it, which also covers React replacing the board.
   function getBoardAnchor() {
     return document.querySelector('.relative.z-0.select-none');
   }
@@ -269,21 +271,19 @@
 
     const anchor = getBoardAnchor();
     if (!anchor) {
+      // No board on screen (e.g. another page): park on <body>, hidden, until it comes back.
+      if (container.parentElement !== document.body) document.body.appendChild(container);
       container.style.visibility = 'hidden';
       return;
     }
-
-    const rect = anchor.getBoundingClientRect();
-    if (rect.width < 8 || rect.height < 8) {
-      container.style.visibility = 'hidden';
-      return;
+    if (container.parentElement !== anchor) {
+      anchor.appendChild(container);
     }
 
     const gap = OVERLAY_EDGE_GAP_PX;
-    const placement = getBetterHighscoresPlacement();
     const styles = {
-      position: 'fixed',
-      left: `${rect.left + (rect.width / 2)}px`,
+      position: 'absolute',
+      left: '50%',
       right: 'auto',
       visibility: '',
       transform: getContainerTransform(),
@@ -292,16 +292,19 @@
       pointerEvents: 'auto'
     };
 
-    if (placement === 'bottom') {
+    if (getBetterHighscoresPlacement() === 'bottom') {
       styles.top = 'auto';
-      styles.bottom = `${Math.max(gap, window.innerHeight - rect.bottom + gap)}px`;
+      styles.bottom = `${gap}px`;
     } else {
-      let top = rect.top + gap;
+      let top = gap;
       // The World Raid overlay shares the board's top-centre slot with Quests' boss HP bar
-      // (#quests-boss-hp-bar-<id>) — sit just below it instead of on top of it.
+      // (#quests-boss-hp-bar-<id>, also inside the board) — sit just below it instead of on top of it.
       if (container._worldRaid) {
-        const hpRect = document.querySelector('[id^="quests-boss-hp-bar-"]')?.getBoundingClientRect();
-        if (hpRect && hpRect.height > 0) top = Math.max(top, hpRect.bottom + 4);
+        const hpBar = anchor.querySelector('[id^="quests-boss-hp-bar-"]');
+        if (hpBar && hpBar.offsetHeight > 0) {
+          const hpBottom = hpBar.getBoundingClientRect().bottom - anchor.getBoundingClientRect().top;
+          top = Math.max(top, Math.round(hpBottom + 4));
+        }
       }
       styles.top = `${top}px`;
       styles.bottom = 'auto';
@@ -310,49 +313,12 @@
     Object.assign(container.style, styles);
   }
 
-  function ensureOverlayPositionListener() {
-    if (overlayPositionHandler) {
-      return;
-    }
-
-    overlayPositionHandler = () => {
-      if (leaderboardContainer) {
-        syncOverlayPosition(leaderboardContainer);
-      }
-      if (restoreButton) {
-        syncOverlayPosition(restoreButton);
-      }
-      if (worldRaidOverlay) {
-        syncOverlayPosition(worldRaidOverlay);
-      }
-    };
-
-    window.addEventListener('resize', overlayPositionHandler);
-    window.addEventListener('scroll', overlayPositionHandler, true);
-  }
-
-  function removeOverlayPositionListener() {
-    if (!overlayPositionHandler) {
-      return;
-    }
-
-    window.removeEventListener('resize', overlayPositionHandler);
-    window.removeEventListener('scroll', overlayPositionHandler, true);
-    overlayPositionHandler = null;
-  }
-
   function mountOverlay(container) {
     if (!container) {
       return false;
     }
 
-    if (container.parentElement !== document.body) {
-      document.body.appendChild(container);
-    }
-
-    ensureOverlayPositionListener();
     applyContainerStyles(container);
-    requestAnimationFrame(() => syncOverlayPosition(container));
     return true;
   }
 
@@ -374,15 +340,13 @@
     return {
       position: 'relative',
       boxSizing: 'border-box',
-      border: '4px solid transparent',
-      borderImage: 'url("' + window.BAAssets.url('4-frame') + '") 4 stretch',
-      borderRadius: '4px',
       padding: '4px',
       color: 'white',
       fontFamily: "'Courier New', monospace",
       fontSize: '11px',
       zIndex: '1',
-      display: 'inline-flex',
+      // Block-level flex: inline-flex sits in a line box and leaves a 3px strip of background above the frame.
+      display: 'flex',
       alignItems: 'center',
       justifyContent: 'flex-start',
       flexWrap: 'nowrap',
@@ -398,6 +362,9 @@
       return;
     }
 
+    // Game frame border via class (never a copied frame image); the background lives on _backgroundDiv
+    // (surface-regular) so the opacity setting fades only the background.
+    contentDiv.classList.add('frame-1');
     Object.assign(contentDiv.style, getContentContainerStyles());
   }
 
@@ -407,13 +374,14 @@
     }
   }
 
+  // Settings menu look = game classes via window.BAPanelStyle (content/client.js); inline styles are layout only.
   function createSettingsRow(labelText) {
     const row = document.createElement('div');
-    row.style.cssText = 'display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;';
+    row.style.cssText = 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap;';
     const label = document.createElement('span');
-    label.className = 'pixel-font-14';
+    label.className = 'pixel-font-14 text-whiteRegular';
     label.textContent = labelText;
-    label.style.cssText = `color: ${CONTEXT_MENU_COLORS.white}; font-size: 13px; min-width: 110px;`;
+    label.style.minWidth = '110px';
     row.appendChild(label);
     return { row, label };
   }
@@ -426,10 +394,10 @@
     slider.max = String(max);
     slider.step = '1';
     slider.value = String(value);
-    slider.style.cssText = 'flex: 1; min-width: 120px; cursor: pointer; accent-color: #e5c07b;';
+    slider.style.cssText = `flex: 1; min-width: 120px; cursor: pointer; accent-color: ${CONTEXT_MENU_COLORS.accent};`;
     const valueLabel = document.createElement('span');
-    valueLabel.className = 'pixel-font-14';
-    valueLabel.style.cssText = `color: ${CONTEXT_MENU_COLORS.white}; font-size: 13px; min-width: 42px; text-align: right;`;
+    valueLabel.className = 'pixel-font-14 text-whiteRegular';
+    valueLabel.style.cssText = 'min-width: 42px; text-align: right;';
     valueLabel.textContent = `${value}%`;
     slider.addEventListener('input', () => {
       valueLabel.textContent = `${slider.value}%`;
@@ -442,17 +410,17 @@
 
   function createSettingsCheckboxRow(labelText, checked, onChange) {
     const row = document.createElement('div');
-    row.style.cssText = 'display: flex; align-items: center; gap: 8px; margin-bottom: 10px;';
+    row.style.cssText = 'display: flex; align-items: center; gap: 8px;';
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
+    checkbox.className = 'ba-check';
     checkbox.checked = checked;
-    checkbox.style.cssText = 'width: 18px; height: 18px; accent-color: #e5c07b; cursor: pointer;';
 
     const label = document.createElement('label');
-    label.className = 'pixel-font-14';
+    label.className = 'pixel-font-14 text-whiteRegular';
     label.textContent = labelText;
-    label.style.cssText = `color: ${CONTEXT_MENU_COLORS.white}; font-size: 13px; cursor: pointer; flex: 1;`;
+    label.style.cssText = 'cursor: pointer; flex: 1;';
 
     checkbox.addEventListener('change', () => onChange(checkbox.checked));
     label.addEventListener('click', (e) => {
@@ -502,28 +470,39 @@
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 10000000; background: transparent; pointer-events: auto;';
 
+    const PS = window.BAPanelStyle;
+    PS.ensureStyles();
+
+    // shell > frame > header (inset) + body (inset) + footer, per the panel standard.
     const menu = document.createElement('div');
-    menu.style.cssText = `
-      position: fixed;
-      left: 0;
-      top: 0;
-      z-index: 10000001;
-      min-width: 280px;
-      background: url('${window.BAAssets.url('background-dark')}') repeat;
-      border: 4px solid transparent;
-      border-image: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-      border-radius: 6px;
-      padding: 12px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    `;
+    menu.className = PS.classes.shell;
+    menu.style.cssText = 'left: 0; top: 0; z-index: 10000001; min-width: 280px;';
 
+    const frame = document.createElement('div');
+    frame.className = PS.classes.frame;
+    // Visible so the placement dropdown list is never clipped by the frame.
+    frame.style.cssText = 'overflow: visible; padding: 2px; gap: 2px;';
+    menu.appendChild(frame);
+
+    const header = document.createElement('div');
+    header.className = PS.classes.inset;
+    header.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 2px 6px;';
     const title = document.createElement('div');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.textContent = t('mods.betterUI.betterHighscoresSettingsTitle');
-    title.style.cssText = `color: ${CONTEXT_MENU_COLORS.accent}; font-weight: bold; margin-bottom: 12px; text-align: center;`;
-    menu.appendChild(title);
+    header.appendChild(title);
+    header.appendChild(PS.closeButton({
+      title: t('mods.betterUI.betterHighscoresContextMenuClose'),
+      onClick: () => closeMenu()
+    }));
+    frame.appendChild(header);
 
-    menu.appendChild(createSettingsSliderRow(
+    const body = document.createElement('div');
+    body.className = PS.classes.inset;
+    body.style.cssText = 'display: flex; flex-direction: column; gap: 8px; padding: 6px;';
+    frame.appendChild(body);
+
+    body.appendChild(createSettingsSliderRow(
       t('mods.betterUI.betterHighscoresBackgroundOpacity'),
       0,
       100,
@@ -535,7 +514,7 @@
       }
     ));
 
-    menu.appendChild(createSettingsSliderRow(
+    body.appendChild(createSettingsSliderRow(
       t('mods.betterUI.betterHighscoresScale'),
       75,
       125,
@@ -547,47 +526,31 @@
       }
     ));
 
-    const placementRow = document.createElement('div');
-    placementRow.style.cssText = 'display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;';
-    const placementLabel = document.createElement('label');
-    placementLabel.className = 'pixel-font-14';
-    placementLabel.textContent = t('mods.betterUI.betterHighscoresPlacement');
-    placementLabel.style.cssText = `color: ${CONTEXT_MENU_COLORS.white}; font-size: 13px; font-weight: bold;`;
-    const placementSelect = document.createElement('select');
-    placementSelect.className = 'pixel-font-14';
-    placementSelect.style.cssText = `
-      width: 100%;
-      padding: 6px;
-      background: ${CONTEXT_MENU_COLORS.darkGray};
-      border: 1px solid ${CONTEXT_MENU_COLORS.accent};
-      color: ${CONTEXT_MENU_COLORS.white};
-      border-radius: 3px;
-      font-size: 13px;
-      cursor: pointer;
-      box-sizing: border-box;
-    `;
-    const topOption = document.createElement('option');
-    topOption.value = 'top';
-    topOption.textContent = t('mods.betterUI.betterHighscoresPlacementTop');
-    const bottomOption = document.createElement('option');
-    bottomOption.value = 'bottom';
-    bottomOption.textContent = t('mods.betterUI.betterHighscoresPlacementBottom');
-    placementSelect.appendChild(topOption);
-    placementSelect.appendChild(bottomOption);
-    placementSelect.value = modSettings.placement;
-    placementSelect.addEventListener('change', () => {
-      modSettings.placement = placementSelect.value === 'bottom' ? 'bottom' : 'top';
-      saveSettings();
-      updatePlacement();
-      if (openContextMenu?.repositionMenu) {
-        openContextMenu.repositionMenu();
+    const placementOptions = [
+      { value: 'top', label: t('mods.betterUI.betterHighscoresPlacementTop') },
+      { value: 'bottom', label: t('mods.betterUI.betterHighscoresPlacementBottom') }
+    ];
+    const { row: placementRow } = createSettingsRow(t('mods.betterUI.betterHighscoresPlacement'));
+    const placementDropdown = PS.dropdown({
+      tooltip: t('mods.betterUI.betterHighscoresPlacement'),
+      flex: '1',
+      getOptions: () => placementOptions,
+      getSelected: () => getBetterHighscoresPlacement(),
+      getLabel: (value) => (placementOptions.find((o) => o.value === value) || placementOptions[0]).label,
+      onSelect: (value) => {
+        modSettings.placement = value === 'bottom' ? 'bottom' : 'top';
+        saveSettings();
+        updatePlacement();
+        placementDropdown.syncLabel();
+        if (openContextMenu?.repositionMenu) {
+          openContextMenu.repositionMenu();
+        }
       }
     });
-    placementRow.appendChild(placementLabel);
-    placementRow.appendChild(placementSelect);
-    menu.appendChild(placementRow);
+    placementRow.appendChild(placementDropdown.element);
+    body.appendChild(placementRow);
 
-    menu.appendChild(createSettingsCheckboxRow(
+    body.appendChild(createSettingsCheckboxRow(
       t('mods.betterUI.betterHighscoresShowNavButton'),
       modSettings.showNavButton !== false,
       (checked) => {
@@ -605,7 +568,7 @@
         handleSectionVisibilityToggle(settingKey, value, sectionCheckboxes);
       });
       sectionCheckboxes.push(checkbox);
-      menu.appendChild(row);
+      body.appendChild(row);
     };
 
     appendSectionCheckbox(
@@ -624,48 +587,18 @@
       modSettings.showFloor !== false
     );
 
-    const buttonContainer = document.createElement('div');
-    buttonContainer.style.cssText = 'display: flex; gap: 6px; justify-content: center; flex-wrap: wrap;';
-
+    const footer = document.createElement('div');
+    footer.style.cssText = 'display: flex; justify-content: flex-end;';
     const resetButton = document.createElement('button');
-    resetButton.className = 'pixel-font-14';
+    resetButton.type = 'button';
+    resetButton.className = PS.classes.button;
     resetButton.textContent = t('mods.betterUI.betterHighscoresReset');
-    resetButton.style.cssText = `
-      min-width: 70px;
-      height: 28px;
-      padding: 0 8px;
-      background: #3a2a1a;
-      color: #e5c07b;
-      border: 1px solid #555;
-      border-radius: 3px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: bold;
-    `;
     resetButton.addEventListener('click', () => {
       resetSettingsToDefault();
       closeMenu();
     });
-
-    const closeButton = document.createElement('button');
-    closeButton.className = 'pixel-font-14';
-    closeButton.textContent = t('mods.betterUI.betterHighscoresContextMenuClose');
-    closeButton.style.cssText = `
-      width: 70px;
-      height: 28px;
-      background: #1a1a1a;
-      color: #888888;
-      border: 1px solid #555;
-      border-radius: 3px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: bold;
-    `;
-    closeButton.addEventListener('click', closeMenu);
-
-    buttonContainer.appendChild(resetButton);
-    buttonContainer.appendChild(closeButton);
-    menu.appendChild(buttonContainer);
+    footer.appendChild(resetButton);
+    frame.appendChild(footer);
 
     function closeMenu() {
       overlay.removeEventListener('mousedown', overlayClickHandler);
@@ -690,7 +623,11 @@
     };
 
     menu.addEventListener('mousedown', (e) => e.stopPropagation());
-    menu.addEventListener('click', (e) => e.stopPropagation());
+    menu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // A click anywhere else in the menu closes an open placement list (the dropdown button stops its own click).
+      placementDropdown.close();
+    });
     menu.addEventListener('contextmenu', (e) => e.preventDefault());
 
     document.body.appendChild(overlay);
@@ -731,25 +668,10 @@
 
     restoreButton =document.createElement('button');
     restoreButton.type = 'button';
-    restoreButton.className = 'better-highscores-restore-btn';
+    restoreButton.className = `better-highscores-restore-btn ${window.BAPanelStyle.classes.button}`;
     restoreButton.title = t('mods.betterUI.betterHighscoresShowPanel');
     restoreButton.innerHTML = `<img src="https://bestiaryarena.com/assets/icons/achievement.png" alt="${t('mods.betterUI.betterHighscoresButton')}" width="12" height="12" class="pixelated"><span>${t('mods.betterUI.betterHighscoresShowPanel')}</span>`;
-    Object.assign(restoreButton.style, {
-      cursor: 'pointer',
-      padding: '4px 8px',
-      background: 'url("' + window.BAAssets.url('background-regular') + '")',
-      backgroundSize: 'auto',
-      backgroundRepeat: 'repeat',
-      border: '4px solid transparent',
-      borderImage: 'url("' + window.BAAssets.url('4-frame') + '") 4 stretch',
-      borderRadius: '4px',
-      color: 'white',
-      fontFamily: "'Courier New', monospace",
-      fontSize: '11px',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '4px'
-    });
+    restoreButton.style.cursor = 'pointer';
     restoreButton.addEventListener('click', (e) => {
       e.stopPropagation();
       setHighscoresHidden(false);
@@ -781,21 +703,7 @@
       height: 'auto'
     },
              CONTAINER_STYLE: {
-      background: 'url("' + window.BAAssets.url('background-regular') + '")',
-      backgroundSize: 'auto',
-      backgroundRepeat: 'repeat',
-      border: '4px solid transparent',
-      borderImage: 'url("' + window.BAAssets.url('4-frame') + '") 4 stretch',
-      borderRadius: '4px',
-      padding: '4px',
-      color: 'white',
-      fontFamily: "'Courier New', monospace",
-      fontSize: '11px',
-      zIndex: String(BETTER_HIGHSCORES_Z_INDEX),
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      gap: '6px'
+      zIndex: String(BETTER_HIGHSCORES_Z_INDEX)
     },
     COLORS: {
       GOLD: '#ffd700',
@@ -816,9 +724,7 @@
 
   const ASSETS = {
     ACHIEVEMENT_ICON: 'https://bestiaryarena.com/assets/icons/achievement.png',
-    HIGHSCORE_ICON: 'https://bestiaryarena.com/assets/icons/highscore.png',
-    BACKGROUND: window.BAAssets.url('background-regular'),
-    FRAME: window.BAAssets.url('4-frame')
+    HIGHSCORE_ICON: 'https://bestiaryarena.com/assets/icons/highscore.png'
   };
 
   const SECTION_WRAPPER_STYLE = {
@@ -1151,13 +1057,10 @@
     wrapper.className = WORLD_RAID_OVERLAY_CLASS;
 
     const backgroundDiv = document.createElement('div');
+    backgroundDiv.className = 'surface-regular';
     Object.assign(backgroundDiv.style, {
       position: 'absolute', top: '0', left: '0', right: '0', bottom: '0',
-      background: `url("${ASSETS.BACKGROUND}")`,
-      backgroundSize: 'auto',
-      backgroundRepeat: 'repeat',
       opacity: getBackgroundOpacity(),
-      borderRadius: '4px',
       zIndex: '0',
       pointerEvents: 'none'
     });
@@ -1842,18 +1745,17 @@
       return false;
     }
 
+    // Intentional removals null the reference, so a detached container here means the game
+    // replaced the board element it lived in: move it into the new board.
     if (!document.contains(leaderboardContainer)) {
-      leaderboardContainer = null;
-      return false;
+      if (!getBoardAnchor()) {
+        leaderboardContainer = null;
+        return false;
+      }
+      console.log('[Better Highscores] Re-attached leaderboard container to the new board');
     }
 
-    if (leaderboardContainer.parentElement !== document.body) {
-      mountOverlay(leaderboardContainer);
-      console.log('[Better Highscores] Re-attached orphaned leaderboard container');
-    } else {
-      syncOverlayPosition(leaderboardContainer);
-    }
-
+    syncOverlayPosition(leaderboardContainer);
     return true;
   }
 
@@ -2479,9 +2381,9 @@
 
   // ── Player profile hover tooltip ─────────────────────────────────────────
   // Hovering a leaderboard entry shows the holder's name as a link to their
-  // profile. Fixed outer wrapper (pointer-events:none) around a panel styled
-  // like the highscores panel itself (background-regular texture + 4-frame
-  // border), shown 150ms after the mouse enters (matches Mod Settings). One
+  // profile. Fixed outer wrapper (pointer-events:none) around a panel in the
+  // game's tooltip look (BAPanelStyle inset classes), shown 150ms after the
+  // mouse enters (matches Mod Settings). One
   // shared element on <body> (the panel is a body overlay); torn down in
   // cleanup() and hidden whenever the panel is detached/rebuilt.
   const PROFILE_URL_BASE = 'https://bestiaryarena.com/profile/';
@@ -2504,17 +2406,12 @@
     el.style.cssText = 'position: fixed; display: none; z-index: 10000; pointer-events: none;';
 
     const content = document.createElement('div');
-    // Same background + frame border as the highscores panel itself.
+    // Game tooltip look (same as Hunt Analyzer's): pressed frame on the dark surface.
+    content.className = `${window.BAPanelStyle.classes.inset} pixel-font-14 text-whiteRegular`;
     Object.assign(content.style, {
       pointerEvents: 'auto', // interactive (link)
       display: 'flex',
-      background: `url("${ASSETS.BACKGROUND}") repeat`,
-      backgroundSize: 'auto',
-      border: '4px solid transparent',
-      borderImage: `url("${ASSETS.FRAME}") 4 stretch`,
-      borderRadius: '4px',
-      padding: '2px 6px',
-      color: 'white'
+      padding: '2px 6px'
     });
     // Leaving the tooltip (unless heading back onto the score) hides it at once.
     content.addEventListener('mouseleave', (e) => {
@@ -2958,17 +2855,14 @@
     
     // Create background div with opacity
     const backgroundDiv = document.createElement('div');
+    backgroundDiv.className = 'surface-regular';
     Object.assign(backgroundDiv.style, {
       position: 'absolute',
       top: '0',
       left: '0',
       right: '0',
       bottom: '0',
-      background: 'url("' + window.BAAssets.url('background-regular') + '")',
-      backgroundSize: 'auto',
-      backgroundRepeat: 'repeat',
       opacity: opacity,
-      borderRadius: '4px',
       zIndex: '0',
       pointerEvents: 'none'
     });
@@ -3390,7 +3284,6 @@
           );
         }
 
-        ensureOverlayPositionListener();
 
         initTblFloorLeague();
       } else {
@@ -3442,7 +3335,6 @@
     modDisposed = true;
 
     window.removeEventListener('ba-power-saving-mode-changed', onPowerSavingModeChanged);
-    removeOverlayPositionListener();
     cleanupTblFloorLeague();
     stopWorldRaidTicker();
     closeBetterHighscoresContextMenu();

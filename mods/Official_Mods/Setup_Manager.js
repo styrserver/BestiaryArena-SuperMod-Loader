@@ -1417,7 +1417,6 @@ function ensureSetupReorderStyles() {
       min-width: 0;
       padding: 2px 0;
       line-height: 1;
-      font-size: 11px;
     }
     .setup-manager-reorder-btn:disabled {
       opacity: 0.35;
@@ -1501,7 +1500,8 @@ function createSetupReorderArrowButton(direction, onClick) {
   button.type = 'button';
   button.className = `${SETUP_MANAGER_BUTTON_CLASS.secondary} setup-manager-reorder-btn pixel-font-14`;
   button.dataset.reorderDir = direction;
-  button.textContent = direction === 'up' ? '▲' : '▼';
+  // The game's own chevron icon instead of tiny ▲/▼ text.
+  window.BAPanelStyle.setIcon(button, direction === 'up' ? 'chevron-up' : 'chevron-down');
   button.title = direction === 'up'
     ? t('mods.setupManager.moveSetupUp')
     : t('mods.setupManager.moveSetupDown');
@@ -1697,7 +1697,7 @@ function createEditableSetupNameRow(mapId, setupName, { matchesAutoSetup = false
 
   if (matchesAutoSetup) {
     const matchBadge = document.createElement('span');
-    matchBadge.className = 'pixel-font-12 text-whiteRegular shrink-0';
+    matchBadge.className = 'pixel-font-14 text-whiteRegular shrink-0';
     matchBadge.textContent = t('mods.setupManager.autoSetupMatchSuffix');
     matchBadge.style.opacity = '0.85';
     matchBadge.style.whiteSpace = 'nowrap';
@@ -1969,7 +1969,7 @@ function createCurrentBoardCard(mapId) {
   const indicatorColor = isMaxCreatures ? '#4caf50' : '#ff4444';
 
   const countIndicator = document.createElement('div');
-  countIndicator.className = 'pixel-font-12 text-whiteRegular shrink-0';
+  countIndicator.className = 'pixel-font-14 text-whiteRegular shrink-0';
   countIndicator.textContent = formatSetupCreatureCount(creatureCount, maxCount);
   countIndicator.style.cssText = `
     text-align: center;
@@ -2190,7 +2190,7 @@ function createSetupCard(mapId, setupName, setupData, { matchesAutoSetup = false
     ? setupData.maxTeamSize
     : getMaxTeamSize(mapId);
   const countIndicator = document.createElement('div');
-  countIndicator.className = 'pixel-font-12 text-whiteRegular shrink-0';
+  countIndicator.className = 'pixel-font-14 text-whiteRegular shrink-0';
   countIndicator.textContent = formatSetupCreatureCount(setupCreatureCount, maxCount);
 
   // Color code: green if equals max, red otherwise
@@ -2280,7 +2280,7 @@ function showSetupManagerModal() {
     content.style.height = '100%';
 
     const newSetupHeader = document.createElement('div');
-    newSetupHeader.className = 'pixel-font-12 text-whiteRegular mb-1 shrink-0';
+    newSetupHeader.className = 'pixel-font-14 text-whiteRegular mb-1 shrink-0';
     newSetupHeader.textContent = t('mods.setupManager.newSetup');
     applySetupManagerViewportWidth(newSetupHeader);
     content.appendChild(newSetupHeader);
@@ -2291,7 +2291,7 @@ function showSetupManagerModal() {
     content.appendChild(newSetupScroll.element);
 
     const listHeader = document.createElement('div');
-    listHeader.className = 'pixel-font-12 text-whiteRegular mb-1 shrink-0';
+    listHeader.className = 'pixel-font-14 text-whiteRegular mb-1 shrink-0';
     listHeader.textContent = t('mods.setupManager.savedSetups');
     applySetupManagerViewportWidth(listHeader);
     content.appendChild(listHeader);
@@ -2509,15 +2509,10 @@ function getMapShortcutPreviewRowMaxWidth() {
 const MAP_SHORTCUTS_EDGE_GAP_PX = 4;
 // Above board map labels (z-1..z-10), below native game modals (z-modals = 200).
 const MAP_SHORTCUTS_Z_INDEX = 101;
-const MAP_SHORTCUT_PREVIEW_MEDIA = {
-  FRAME_BORDER: window.BAAssets.url('3-frame'),
-  BACKGROUND_DARK: window.BAAssets.url('background-dark')
-};
 
 let activeMapShortcutPreview = null;
 let activeMapShortcutPreviewTimer = null;
 let activeMapShortcutPreviewAnchor = null;
-let mapShortcutsPositionHandler = null;
 
 function isAutosetupEnabled() {
   try {
@@ -2536,6 +2531,10 @@ function getMapMainContainer() {
     document.body;
 }
 
+// The shortcuts bar lives *inside* the board container (absolute, bottom centre), like Quests'
+// boss HP bar, so the browser moves it with the board: window resizes, the game re-scaling the
+// board and mod bars above it changing height need no tracking. This only (re)attaches it to the
+// current board element; the board subscription calls it again when the game replaces the board.
 function syncMapShortcutsPosition() {
   if (!mapShortcutsContainer) {
     return;
@@ -2543,46 +2542,29 @@ function syncMapShortcutsPosition() {
 
   const mainContainer = getMapMainContainer();
   if (!mainContainer || mainContainer === document.body) {
+    // No board on screen: park on <body>, hidden, until it comes back.
+    if (mapShortcutsContainer.parentElement !== document.body) {
+      document.body.appendChild(mapShortcutsContainer);
+    }
+    mapShortcutsContainer.style.visibility = 'hidden';
     return;
   }
-
-  const rect = mainContainer.getBoundingClientRect();
-  const gap = MAP_SHORTCUTS_EDGE_GAP_PX;
+  if (mapShortcutsContainer.parentElement !== mainContainer) {
+    mainContainer.appendChild(mapShortcutsContainer);
+  }
 
   Object.assign(mapShortcutsContainer.style, {
-    position: 'fixed',
-    left: `${rect.left + (rect.width / 2)}px`,
+    position: 'absolute',
+    left: '50%',
     right: 'auto',
     top: 'auto',
-    bottom: `${Math.max(gap, window.innerHeight - rect.bottom + gap)}px`,
+    bottom: `${MAP_SHORTCUTS_EDGE_GAP_PX}px`,
     transform: 'translateX(-50%)',
     transformOrigin: 'bottom center',
     zIndex: String(MAP_SHORTCUTS_Z_INDEX),
-    pointerEvents: 'auto'
+    pointerEvents: 'auto',
+    visibility: ''
   });
-}
-
-function ensureMapShortcutsPositionListener() {
-  if (mapShortcutsPositionHandler) {
-    return;
-  }
-
-  mapShortcutsPositionHandler = () => {
-    syncMapShortcutsPosition();
-  };
-
-  window.addEventListener('resize', mapShortcutsPositionHandler);
-  window.addEventListener('scroll', mapShortcutsPositionHandler, true);
-}
-
-function removeMapShortcutsPositionListener() {
-  if (!mapShortcutsPositionHandler) {
-    return;
-  }
-
-  window.removeEventListener('resize', mapShortcutsPositionHandler);
-  window.removeEventListener('scroll', mapShortcutsPositionHandler, true);
-  mapShortcutsPositionHandler = null;
 }
 
 function truncateShortcutLabel(label, maxLength = MAP_SHORTCUT_NAME_MAX_LENGTH) {
@@ -2633,24 +2615,6 @@ function getMapShortcutEntriesSignature(entries) {
 function getMapShortcutsContainerSignature(container) {
   const buttons = container?.querySelectorAll(`.${MAP_SHORTCUT_BUTTON_CLASS}`) || [];
   return Array.from(buttons).map((button) => button.dataset.setupName || '').join('|');
-}
-
-function getMapShortcutButtonStyles() {
-  return {
-    cursor: 'pointer',
-    padding: '3px 8px',
-    background: 'url("' + window.BAAssets.url('background-regular') + '")',
-    backgroundSize: 'auto',
-    backgroundRepeat: 'repeat',
-    border: '4px solid transparent',
-    borderImage: 'url("' + window.BAAssets.url('4-frame') + '") 4 stretch',
-    borderRadius: '4px',
-    color: 'white',
-    fontFamily: "'Courier New', monospace",
-    fontSize: '11px',
-    lineHeight: '1.2',
-    whiteSpace: 'nowrap'
-  };
 }
 
 function appendSavedSetupPieceToPreviewContent(content, piece) {
@@ -2859,7 +2823,8 @@ function showMapShortcutPreview(anchorButton) {
   const previewMaxWidth = getMapShortcutPreviewRowMaxWidth() + (MAP_SHORTCUT_PREVIEW_PADDING * 2);
 
   const preview = document.createElement('div');
-  preview.className = MAP_SHORTCUT_PREVIEW_CLASS;
+  // Game tooltip look (BAPanelStyle inset classes), never a copied frame image.
+  preview.className = `${MAP_SHORTCUT_PREVIEW_CLASS} ${window.BAPanelStyle.classes.inset}`;
   preview.style.cssText = `
     position: fixed;
     z-index: ${MAP_SHORTCUTS_Z_INDEX + 1};
@@ -2869,10 +2834,6 @@ function showMapShortcutPreview(anchorButton) {
     box-sizing: border-box;
     pointer-events: none;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    border: 4px solid transparent;
-    border-image: url("${MAP_SHORTCUT_PREVIEW_MEDIA.FRAME_BORDER}") 6 fill;
-    background: url("${MAP_SHORTCUT_PREVIEW_MEDIA.BACKGROUND_DARK}") repeat;
-    border-radius: 4px;
   `;
   preview.appendChild(previewContent);
   document.body.appendChild(preview);
@@ -2924,14 +2885,16 @@ function attachMapShortcutHoverPreview(button) {
 function createMapShortcutButton(mapId, setupName, label, { matchesAutoSetup = false } = {}) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = `${MAP_SHORTCUT_BUTTON_CLASS} pixel-font-14`;
+  // Game button look (BAPanelStyle), never copied frame images.
+  button.className = `${MAP_SHORTCUT_BUTTON_CLASS} ${window.BAPanelStyle.classes.button}`;
   button.textContent = label;
   button.dataset.mapId = mapId;
   button.dataset.setupName = setupName;
   if (matchesAutoSetup || setupName === 'Auto-Setup') {
     button.dataset.matchesAutoSetup = 'true';
   }
-  Object.assign(button.style, getMapShortcutButtonStyles());
+  button.style.cursor = 'pointer';
+  button.style.whiteSpace = 'nowrap';
 
   attachMapShortcutHoverPreview(button);
 
@@ -2963,7 +2926,7 @@ function applyMapShortcutsCollapsedState(wrapper) {
   }
 
   if (toggleButton) {
-    toggleButton.textContent = minimized ? '▲' : '▼';
+    window.BAPanelStyle.setIcon(toggleButton, minimized ? 'chevron-up' : 'chevron-down');
     toggleButton.title = minimized
       ? t('mods.setupManager.mapShortcutsExpand')
       : t('mods.setupManager.mapShortcutsCollapse');
@@ -2982,33 +2945,12 @@ function setMapShortcutsMinimized(minimized) {
 function createMapShortcutsToggleButton() {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = MAP_SHORTCUTS_TOGGLE_CLASS;
+  // Small game button with a chevron icon (set by applyMapShortcutsCollapsedState).
+  button.className = `${MAP_SHORTCUTS_TOGGLE_CLASS} ${window.BAPanelStyle.classes.button}`;
   Object.assign(button.style, {
     cursor: 'pointer',
-    padding: '0',
-    margin: '0',
-    minWidth: '0',
-    width: 'auto',
-    height: 'auto',
-    background: 'none',
-    border: 'none',
-    borderRadius: '0',
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontFamily: "'Courier New', monospace",
-    fontSize: '11px',
-    lineHeight: '1',
-    textShadow: '1px 1px 0 #000',
-    opacity: '0.85'
-  });
-
-  button.addEventListener('mouseenter', () => {
-    button.style.opacity = '1';
-    button.style.color = 'rgba(255, 255, 255, 0.95)';
-  });
-
-  button.addEventListener('mouseleave', () => {
-    button.style.opacity = '0.85';
-    button.style.color = 'rgba(255, 255, 255, 0.7)';
+    height: '19px',
+    padding: '0 6px'
   });
 
   button.addEventListener('click', (event) => {
@@ -3065,7 +3007,6 @@ function removeMapShortcuts() {
   }
 
   mapShortcutsMapId = null;
-  removeMapShortcutsPositionListener();
 }
 
 function updateMapShortcuts() {
@@ -3098,7 +3039,7 @@ function updateMapShortcuts() {
   const entries = getMapShortcutEntries(mapId);
   const canReuseContainer = mapShortcutsContainer &&
     mapShortcutsMapId === mapId &&
-    document.body.contains(mapShortcutsContainer);
+    mapShortcutsContainer.isConnected;
 
   if (canReuseContainer) {
     const entriesSignature = getMapShortcutEntriesSignature(entries);
@@ -3113,10 +3054,7 @@ function updateMapShortcuts() {
   removeMapShortcuts();
   mapShortcutsContainer = createMapShortcutsBar(mapId);
   mapShortcutsMapId = mapId;
-  ensureMapShortcutsPositionListener();
-  document.body.appendChild(mapShortcutsContainer);
   syncMapShortcutsPosition();
-  requestAnimationFrame(syncMapShortcutsPosition);
 }
 
 function setPowerSavingSuppressed(suppressed) {
@@ -3171,13 +3109,17 @@ function initMapShortcuts() {
     const mapId = getCurrentMapId();
     if (mapId !== mapShortcutsMapId) {
       updateMapShortcuts();
+    } else if (mapShortcutsContainer &&
+      (!mapShortcutsContainer.isConnected || mapShortcutsContainer.parentElement === document.body)) {
+      // The game replaced the board element the bar lived in (or it was parked while no board
+      // was on screen): move it into the current board.
+      syncMapShortcutsPosition();
     }
   });
 }
 
 function cleanupMapShortcuts() {
   hideMapShortcutPreview();
-  removeMapShortcutsPositionListener();
 
   if (window.__setupManagerShortcutsHoverListenerAdded) {
     window.removeEventListener('betterUISetupShortcutsAndHoverChanged', onShortcutsHoverChanged);

@@ -24906,7 +24906,7 @@ function createNPCCooldownManager() {
     style.id = 'quests-tile-hint-styles';
     style.textContent = `
       #${HONEYFLOWER_TILE_HINT_ID} {
-        position: fixed;
+        position: absolute;
         pointer-events: none;
         z-index: 20000;
         max-width: 176px;
@@ -24926,7 +24926,7 @@ function createNPCCooldownManager() {
         font-size: 11px;
       }
       #${CROSSING_THE_LINE_TILE_HINT_ID} {
-        position: fixed;
+        position: absolute;
         pointer-events: none;
         z-index: 20000;
         max-width: 220px;
@@ -24996,17 +24996,22 @@ function createNPCCooldownManager() {
       });
     }
 
+    // The hint lives inside the board container (like the boss HP bar) at board-local coordinates,
+    // so it moves with the board when the window, the game's board scale or mod bars above it
+    // change. Only a resize can move a tile *within* the board, so that is the one listener.
+    function getBoardRoot() {
+      return document.querySelector('.relative.z-0.select-none');
+    }
+
     function bindLayoutListeners() {
       if (layoutBound) return;
       window.addEventListener('resize', scheduleReposition);
-      window.addEventListener('scroll', scheduleReposition, true);
       layoutBound = true;
     }
 
     function unbindLayoutListeners() {
       if (!layoutBound) return;
       window.removeEventListener('resize', scheduleReposition);
-      window.removeEventListener('scroll', scheduleReposition, true);
       if (raf != null) {
         cancelAnimationFrame(raf);
         raf = null;
@@ -25042,9 +25047,22 @@ function createNPCCooldownManager() {
         return;
       }
 
+      const board = getBoardRoot();
+      if (!board) {
+        hint.style.display = 'none';
+        return;
+      }
+      if (hint.parentElement !== board) board.appendChild(hint);
+
+      // Screen px -> board px (the board may be scaled with a CSS transform).
+      const boardRect = board.getBoundingClientRect();
+      const scaleX = board.offsetWidth ? boardRect.width / board.offsetWidth : 1;
+      const scaleY = board.offsetHeight ? boardRect.height / board.offsetHeight : 1;
+      const anchorX = rect.left + rect.width / 2;
+      const anchorY = placement === 'top' ? rect.top : rect.top + rect.height / 2;
       hint.style.display = 'block';
-      hint.style.left = `${rect.left + rect.width / 2}px`;
-      hint.style.top = placement === 'top' ? `${rect.top}px` : `${rect.top + rect.height / 2}px`;
+      hint.style.left = `${(anchorX - boardRect.left) / (scaleX || 1)}px`;
+      hint.style.top = `${(anchorY - boardRect.top) / (scaleY || 1)}px`;
     }
 
     function ensure() {
@@ -25054,7 +25072,7 @@ function createNPCCooldownManager() {
         hint = document.createElement('div');
         hint.id = id;
         hint.className = className;
-        document.body.appendChild(hint);
+        (getBoardRoot() || document.body).appendChild(hint);
       }
       return hint;
     }

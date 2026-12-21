@@ -2022,27 +2022,19 @@ function onHuntPanelMouseOver(event) {
 
 // Function to create inventory-style creature portrait like the game does
 function createInventoryStyleCreaturePortrait(creatureData) {
-    const containerSlot = createContainerSlot('34px');
-    containerSlot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden';
-
+    const containerSlot = createContainerSlot('34px', 'container-slot surface-darker relative flex items-center justify-center overflow-hidden');
     // Same as the Cyclopedia owned-creature tiles: frame colour from the gene total
-    const rarityDiv = createRarityBorder(creatureData.tierLevel || 1);
+    containerSlot.appendChild(createRarityBorder(creatureData.tierLevel || 1));
 
     const img = document.createElement('img');
     img.src = window.creatureDatabase?.getMonsterPortraitUrl(creatureData.gameId, creatureData.isShiny) ||
         `/assets/portraits/${creatureData.gameId}${creatureData.isShiny ? '-shiny' : ''}.png`;
     img.alt = creatureData.originalName;
     img.className = 'pixelated ml-auto';
-    img.style.width = '32px';
-    img.style.height = '32px';
-    img.style.objectFit = 'contain';
-
-    // Same count badge as the item slots
-    const levelSpan = createCountOverlay(creatureData.count || 1);
-
-    containerSlot.appendChild(rarityDiv);
+    img.style.cssText = 'width:32px;height:32px;object-fit:contain;';
     containerSlot.appendChild(img);
-    containerSlot.appendChild(levelSpan);
+    // Same count badge as the item slots
+    containerSlot.appendChild(createCountOverlay(creatureData.count || 1));
 
     // Tier lines in rarity colours (the section header already says sealed/shiny, the tile the count);
     // a tile with several tiers lists each one.
@@ -2054,7 +2046,7 @@ function createInventoryStyleCreaturePortrait(creatureData) {
     
     if (creatureData.isShiny) {
         const shinyIcon = document.createElement('img');
-        shinyIcon.src = 'https://bestiaryarena.com/assets/icons/shiny-star.png';
+        shinyIcon.src = '/assets/icons/shiny-star.png';
         shinyIcon.alt = t('mods.huntAnalyzer.shiny');
         shinyIcon.style.cssText = 'position: absolute; bottom: 1px; right: 0; z-index: 3; image-rendering: pixelated;';
         containerSlot.appendChild(shinyIcon);
@@ -2118,80 +2110,96 @@ function createExpandAllButton() {
     return button;
 }
 
-// Function to create inventory-style item portrait like the game does
-function createInventoryStyleItemPortrait(itemData) {
-    // For sprite items, use the proper sprite system like Cyclopedia
-    if (itemData.spriteId && (typeof itemData.spriteId === 'number' || /^\d+$/.test(itemData.spriteId))) {
-        try {
-            // Use the sprite system with proper DOM structure
-            const spriteDiv = createItemSprite(itemData.spriteId, itemData.originalName, itemData.rarity || 1, itemData.stat, !!itemData.isCard);
-
-            // Add count overlay to sprite container (bottom left like creatures)
-            const countSpan = createCountOverlay(itemData.count);
-            
-            // Make sure the sprite container has relative positioning for the count overlay
-            spriteDiv.style.position = 'relative';
-            spriteDiv.title = `${itemData.originalName}: ${formatExactInt(itemData.count || 1)}`;
-            spriteDiv.appendChild(countSpan);
-            const dropRate = createDropRateOverlay(itemData);
-            if (dropRate) spriteDiv.appendChild(dropRate);
-            return spriteDiv;
-        } catch (error) {
-            console.warn('[Hunt Analyzer] Error creating sprite, falling back to image:', error);
-        }
+// Outfit and mount sheets for a card id; null for other categories. Same sources Better Codex draws from
+// (these four outfit sheets live in the game's PNG override folder).
+const CARD_ART_OVERRIDE_OUTFITS = new Set([145, 149, 1210, 1211]);
+function getCardArtUrl(category, id) {
+    if (category === 'mount') return `/assets/playerMount/${id}.webp`;
+    if (category === 'outfit') {
+        return CARD_ART_OVERRIDE_OUTFITS.has(id) ? `/assets/playerOutfitOverride/${id}.png` : `/assets/playerOutfit/${id}.webp`;
     }
-    
-    // Fallback to image-based approach for non-sprite items
-    const containerSlot = createContainerSlot('34px');
-    
-    // Rarity border
-    const rarityDiv = createRarityBorder(itemData.rarity || 1);
-    
-    // Item image
-    const img = document.createElement('img');
-    if (itemData.src) {
-        img.src = itemData.src;
-    } else if (itemData.spriteSrc) {
-        img.src = itemData.spriteSrc;
-    } else {
-        // Try API component as fallback
+    return null;
+}
+
+// Codex card art: the sheet unscaled in a clipped 32px window, moved so the visible art is centred, as the Codex slot
+// draws it. An outfit sheet's left half is the outfit (the right half is the colour mask).
+function drawCardArt(canvas, url, isOutfit) {
+    const art = new Image();
+    art.onload = () => {
         try {
-            const apiElement = api.ui.components.createItemPortrait({
-                itemId: itemData.spriteId,
-                tier: itemData.rarity || 1
-            });
-            const apiImg = apiElement.querySelector('img');
-            if (apiImg && apiImg.src && apiImg.src.trim() !== '') {
-                img.src = apiImg.src;
-            } else {
-                img.src = '/assets/icons/unknown.png';
+            const width = isOutfit ? Math.floor(art.width / 2) : art.width;
+            canvas.width = width;
+            canvas.height = art.height;
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            context.drawImage(art, 0, 0, width, art.height, 0, 0, width, art.height);
+            const data = context.getImageData(0, 0, width, art.height).data;
+            let left = width, top = art.height, right = -1, bottom = -1;
+            for (let y = 0; y < art.height; y++) {
+                for (let x = 0; x < width; x++) {
+                    if (!data[4 * (y * width + x) + 3]) continue;
+                    left = Math.min(left, x); right = Math.max(right, x);
+                    top = Math.min(top, y); bottom = Math.max(bottom, y);
+                }
             }
+            if (right < 0) {
+                console.warn('[Hunt Analyzer] Card art is fully transparent:', url);
+                return;
+            }
+            canvas.style.translate = `${Math.round((width - left - right - 1) / 2)}px ${Math.round((art.height - top - bottom - 1) / 2)}px`;
         } catch (error) {
-            console.warn('[Hunt Analyzer] Error creating API portrait:', error);
-            img.src = '/assets/icons/unknown.png';
+            console.warn('[Hunt Analyzer] Card art failed:', url, error);
         }
-    }
-    
-    img.alt = itemData.originalName;
-    img.style.width = '100%';
-    img.style.height = '100%';
-    img.style.maxWidth = '34px';
-    img.style.maxHeight = '34px';
-    img.style.objectFit = 'contain';
-    img.style.imageRendering = 'pixelated';
-    img.style.borderRadius = '3px';
-    
-    // Count overlay (bottom left like creatures)
-    const countSpan = createCountOverlay(itemData.count);
-    
-    containerSlot.title = `${itemData.originalName}: ${formatExactInt(itemData.count || 1)}`;
-    containerSlot.appendChild(rarityDiv);
-    containerSlot.appendChild(img);
-    containerSlot.appendChild(countSpan);
-    const dropRate = createDropRateOverlay(itemData);
-    if (dropRate) containerSlot.appendChild(dropRate);
+    };
+    art.onerror = () => console.warn('[Hunt Analyzer] Card art did not load:', url);
+    art.src = url;
+}
 
-    return containerSlot;
+// Hover text, count badge and drop-rate badge shared by every loot tile.
+function finishLootSlot(slot, itemData) {
+    slot.title = `${itemData.originalName}: ${formatExactInt(itemData.count || 1)}`;
+    slot.appendChild(createCountOverlay(itemData.count));
+    const dropRate = createDropRateOverlay(itemData);
+    if (dropRate) slot.appendChild(dropRate);
+    return slot;
+}
+
+// Outfit and mount card tile, built like the Codex slot: a 34px slot with a clipped 32px art window.
+function createCardPortrait(itemData) {
+    const [, category, id] = /^(\w+)-card-(\d+)$/.exec(String(itemData.spriteId)) || [];
+    const containerSlot = createContainerSlot('34px');
+    containerSlot.appendChild(createRarityBorder(itemData.rarity || 4));
+    const artUrl = getCardArtUrl(category, Number(id));
+    if (artUrl) {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'pixelated';
+        canvas.style.cssText = 'position:relative;image-rendering:pixelated;';
+        const artWindow = document.createElement('div');
+        artWindow.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-columns:32px;grid-template-rows:32px;place-content:center;place-items:center;overflow:hidden;z-index:2;pointer-events:none;';
+        artWindow.appendChild(canvas);
+        containerSlot.appendChild(artWindow);
+        drawCardArt(canvas, artUrl, category === 'outfit');
+    } else {
+        console.warn('[Hunt Analyzer] Card has no art source:', itemData.spriteId);
+    }
+    return finishLootSlot(containerSlot, itemData);
+}
+
+// Loot tile: game item sprite for numeric sprite ids, Codex art for outfit/mount cards, else a plain icon image.
+function createInventoryStyleItemPortrait(itemData) {
+    const numericSprite = isNumericHuntSpriteId(itemData.spriteId);
+    // Backpack cards are the backpack's own item sprite; outfit and mount cards draw their Codex art
+    if (itemData.isCard && !numericSprite) return createCardPortrait(itemData);
+    if (numericSprite) {
+        return finishLootSlot(createItemSprite(itemData.spriteId, itemData.originalName, itemData.rarity || 1, itemData.stat), itemData);
+    }
+    const containerSlot = createContainerSlot('34px');
+    containerSlot.appendChild(createRarityBorder(itemData.rarity || 1));
+    const img = document.createElement('img');
+    img.src = itemData.src || itemData.spriteSrc || '/assets/icons/unknown.png';
+    img.alt = itemData.originalName;
+    img.style.cssText = 'width:100%;height:100%;max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated;border-radius:3px;';
+    containerSlot.appendChild(img);
+    return finishLootSlot(containerSlot, itemData);
 }
 
 // Primary stat of an equipment definition from state.utils.getEquipment().
@@ -3060,23 +3068,22 @@ function addStatIconToPortrait(portrait, stat) {
     portrait.appendChild(createStatIcon(stat));
 }
 
-function createItemSprite(itemId, tooltipKey = '', rarity = 1, stat = null, centered = false) {
+function createItemSprite(itemId, tooltipKey = '', rarity = 1, stat = null) {
     // Create the main container following Cyclopedia pattern
-    const containerSlot = createContainerSlot('34px', 'container-slot surface-darker');
-    containerSlot.title = tooltipKey || `#${itemId}`;
+    // Positioned, so the count and rate badges sit on the tile
+    const containerSlot = createContainerSlot('34px');
 
     // Create rarity container
     const rarityContainer = createRarityBorder(rarity, 'has-rarity relative grid h-full place-items-center');
 
     // Create sprite container
     const spriteContainer = document.createElement('div');
-    // Card art (backpacks) is drawn as the Codex does: centred in the slot, not anchored to the bottom right.
-    spriteContainer.className = centered ? 'relative grid size-full place-items-center' : 'relative size-sprite';
-    spriteContainer.style.overflow = centered ? 'hidden' : 'visible';
+    spriteContainer.className = 'relative size-sprite';
+    spriteContainer.style.overflow = 'visible';
 
     // Create sprite element
     const spriteElement = document.createElement('div');
-    spriteElement.className = centered ? `sprite item relative id-${itemId}` : `sprite item id-${itemId} absolute bottom-0 right-0`;
+    spriteElement.className = `sprite item id-${itemId} absolute bottom-0 right-0`;
 
     // Create viewport
     const viewport = document.createElement('div');
@@ -4533,12 +4540,9 @@ function renderAllSessions() {
                 const cell = createGridEntryCell();
                 const iconWrapper = createGridIconWrapper();
                 const lootVisual = resolveLootGridVisual(data);
-                if (lootVisual instanceof HTMLElement) {
-                    if (data.parts) setLootTierTooltip(lootVisual, data);
-                    // Game-made portraits (equipment, some runes) come without a tooltip of their own
-                    else if (!lootVisual.hasAttribute('title') && !lootVisual.dataset.haTip) lootVisual.title = `${data.originalName}: ${formatExactInt(data.count || 1)}`;
-                }
-                mountGridVisual(iconWrapper, lootVisual, '🎲');
+                // Every loot tile carries "<name>: <count>"; a tile folding several tiers lists them instead
+                if (data.parts) setLootTierTooltip(lootVisual, data);
+                iconWrapper.appendChild(lootVisual);
                 cell.appendChild(iconWrapper);
                 return cell;
             }
@@ -5563,20 +5567,12 @@ function resolveLootGridVisual(data) {
                     });
 
                     if (equipmentPortrait?.nodeType) {
-                        const stat = data.stat || getEquipmentStatFromData(equipData);
-                        const dropRate = createDropRateOverlay(data);
-                        if (equipmentPortrait.tagName === 'BUTTON' && equipmentPortrait.firstChild?.nodeType) {
-                            const portrait = equipmentPortrait.firstChild;
-                            const portraitCount = createCountOverlay(data.count);
-                            portraitCount.title = formatExactInt(data.count || 1);
-                            portrait.appendChild(portraitCount);
-                            if (dropRate) portrait.appendChild(dropRate);
-                            addStatIconToPortrait(portrait, stat);
-                            return portrait;
-                        }
-                        if (dropRate) equipmentPortrait.appendChild(dropRate);
-                        addStatIconToPortrait(equipmentPortrait, stat);
-                        return equipmentPortrait;
+                        // The game wraps the portrait in a button; the tile is the portrait inside it
+                        const portrait = equipmentPortrait.tagName === 'BUTTON' && equipmentPortrait.firstChild?.nodeType
+                            ? equipmentPortrait.firstChild
+                            : equipmentPortrait;
+                        addStatIconToPortrait(portrait, data.stat || getEquipmentStatFromData(equipData));
+                        return finishLootSlot(portrait, data);
                     }
                 }
             }
@@ -5585,18 +5581,7 @@ function resolveLootGridVisual(data) {
         }
     }
 
-    return createInventoryStyleItemPortrait({
-        spriteId: data.spriteId,
-        src: data.src,
-        spriteSrc: data.src,
-        originalName: data.originalName,
-        rarity: data.rarity,
-        count: data.count,
-        isEquipment: data.isEquipment,
-        gameId: data.gameId,
-        stat: data.stat,
-        isPart: data.isPart
-    });
+    return createInventoryStyleItemPortrait(data);
 }
 
 function resolveCreatureGridVisual(data) {

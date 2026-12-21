@@ -4,6 +4,41 @@
   },
   "notes": [
     {
+      "version": "5.8.5",
+      "changes": [
+        {
+          "mod": "Better Highscores",
+          "type": "changed",
+          "text": "Panel, settings menu, tooltip and buttons now use the game's own style."
+        },
+        {
+          "mod": "Better Highscores",
+          "type": "fixed",
+          "text": "Panel stays in place on the board when the window or the mod button bar changes size."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Outfit and mount card drops show their own art, centred in the slot."
+        },
+        {
+          "mod": "Quests",
+          "type": "fixed",
+          "text": "Tile hints stay on their tile when the window or the mod button bar changes size."
+        },
+        {
+          "mod": "Setup Manager",
+          "type": "changed",
+          "text": "Map shortcuts, their preview and the setup list's labels and reorder buttons now use the game's own style."
+        },
+        {
+          "mod": "Setup Manager",
+          "type": "fixed",
+          "text": "Map shortcuts stay in place on the board when the window or the mod button bar changes size."
+        }
+      ]
+    },
+    {
       "version": "5.8.4",
       "changes": [
         {
