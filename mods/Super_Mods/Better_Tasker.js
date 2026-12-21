@@ -938,9 +938,12 @@ async function waitForRoomSelection(roomId) {
     return matched;
 }
 
-async function findButtonWithRetries(findFn, label = 'button') {
+// Better Setups' private setups wait for a network lookup (up to PRIVATE_RUNS_MAX_WAIT_MS = 6 s): retry 7 s.
+const PRIVATE_SETUP_MIN_ATTEMPTS = 14;
+
+async function findButtonWithRetries(findFn, label = 'button', minAttempts = 0) {
     const hidden = isDocumentHidden();
-    const maxAttempts = hidden ? DOM_ACTION_MAX_ATTEMPTS_HIDDEN : DOM_ACTION_MAX_ATTEMPTS;
+    const maxAttempts = Math.max(minAttempts, hidden ? DOM_ACTION_MAX_ATTEMPTS_HIDDEN : DOM_ACTION_MAX_ATTEMPTS);
     const delayMs = hidden ? DOM_ACTION_RETRY_DELAY_HIDDEN_MS : DOM_ACTION_RETRY_DELAY_MS;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -5421,7 +5424,8 @@ async function navigateToSuggestedMapAndStartAutoplay(suggestedMapElement = null
                 console.log(`[Better Tasker] Looking for ${setupMethod} button...`);
                 const setupButton = await findButtonWithRetries(
                     () => findSetupButton(setupMethod),
-                    `${setupMethod} button`
+                    `${setupMethod} button`,
+                    PRIVATE_SETUP_MIN_ATTEMPTS
                 );
                 if (!setupButton) {
                     console.log(`[Better Tasker] ${setupMethod} button not found`);
@@ -5605,7 +5609,8 @@ async function navigateToSuggestedMapAndStartAutoplay(suggestedMapElement = null
                 console.log(`[Better Tasker] Looking for ${setupMethod} button...`);
                 const setupButton = await findButtonWithRetries(
                     () => findSetupButton(setupMethod),
-                    `${setupMethod} button`
+                    `${setupMethod} button`,
+                    PRIVATE_SETUP_MIN_ATTEMPTS
                 );
                 if (!setupButton) {
                     console.log(`[Better Tasker] ${setupMethod} button not found`);

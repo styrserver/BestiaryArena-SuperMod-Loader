@@ -2124,8 +2124,8 @@ function createInventoryStyleItemPortrait(itemData) {
     if (itemData.spriteId && (typeof itemData.spriteId === 'number' || /^\d+$/.test(itemData.spriteId))) {
         try {
             // Use the sprite system with proper DOM structure
-            const spriteDiv = createItemSprite(itemData.spriteId, itemData.originalName, itemData.rarity || 1, itemData.stat);
-            
+            const spriteDiv = createItemSprite(itemData.spriteId, itemData.originalName, itemData.rarity || 1, itemData.stat, !!itemData.isCard);
+
             // Add count overlay to sprite container (bottom left like creatures)
             const countSpan = createCountOverlay(itemData.count);
             
@@ -3060,7 +3060,7 @@ function addStatIconToPortrait(portrait, stat) {
     portrait.appendChild(createStatIcon(stat));
 }
 
-function createItemSprite(itemId, tooltipKey = '', rarity = 1, stat = null) {
+function createItemSprite(itemId, tooltipKey = '', rarity = 1, stat = null, centered = false) {
     // Create the main container following Cyclopedia pattern
     const containerSlot = createContainerSlot('34px', 'container-slot surface-darker');
     containerSlot.title = tooltipKey || `#${itemId}`;
@@ -3070,12 +3070,13 @@ function createItemSprite(itemId, tooltipKey = '', rarity = 1, stat = null) {
 
     // Create sprite container
     const spriteContainer = document.createElement('div');
-    spriteContainer.className = 'relative size-sprite';
-    spriteContainer.style.overflow = 'visible';
+    // Card art (backpacks) is drawn as the Codex does: centred in the slot, not anchored to the bottom right.
+    spriteContainer.className = centered ? 'relative grid size-full place-items-center' : 'relative size-sprite';
+    spriteContainer.style.overflow = centered ? 'hidden' : 'visible';
 
     // Create sprite element
     const spriteElement = document.createElement('div');
-    spriteElement.className = `sprite item id-${itemId} absolute bottom-0 right-0`;
+    spriteElement.className = centered ? `sprite item relative id-${itemId}` : `sprite item id-${itemId} absolute bottom-0 right-0`;
 
     // Create viewport
     const viewport = document.createElement('div');
@@ -3514,7 +3515,8 @@ function formatDropRatePercent(rate) {
     const percent = rate * 100;
     if (percent >= 10) return `${Math.round(percent)}%`;
     if (percent >= 0.1) return `${percent.toFixed(1)}%`;
-    return '<0.1%';
+    // "<0.1%" is wider than a 34px tile and spills onto its neighbours; "<.1%" fits.
+    return '<.1%';
 }
 
 // Red (rare) -> yellow -> green (common). Square-root scale so the many low rates still spread

@@ -807,6 +807,42 @@ run there. `Map_Editor.js` (`{ ...room.file.data }` near the room-patch code) wa
 - A reign lasts about an hour. Admin text: "Nobody won with a full team yet: the king would keep the hill for
   another hour."
 
+#### Placing the king on the board (chunk review 2026-12-21)
+
+The king is **not a board actor**. He is a DOM decoration drawn over the board, so he is absent from
+`world.grid.actors`, hitboxes and the tile layers. Only his team (the reign `actors`) are real villains. Source:
+the game page chunk (`/game`, components `T`, `A`, `V`, `G`, `B`) and the room list chunk.
+
+| Step | What the game does |
+| --- | --- |
+| Which king | `context.kingOfTheHillReign.holder.king ?? holder.defaultKing ?? null`. Only built when `selectedRoom.type === "king"`; the decoration props are `{ king, walkTiles: room.kingWalkTiles }`. |
+| King shape | `{ name, look, alt, sprite? }`. `look` is `{ outfitId, head, body, legs, feet, mountId }` (the Gamemaster default has `mountId: null`). `sprite` is optional and keyed by state (`idle`, `moving`), each `{ src, size, frameDurationsMs, pingPong }`. |
+| Look | With a usable `sprite`: the animated spritesheet component (`sprite outfit idle|moving <direction>`, `--size`, `--sWidth`, `--sHeight`). Without one, or after `onSpriteError`: a 64x64 canvas (`C9`, scaled with `calc(64px*var(--zoomFactor))`) that tints `outfitId` with `head/body/legs/feet` and, if `mountId` resolves, draws the mounted rider over the mount sprite (same compositing as the player outfit; see Codex notes in [game_state.md](game_state.md)). |
+| Position | Absolutely placed on the board grid at a tile index, `right`/`bottom` animated with a `600 ms linear` transition. `z-index` comes from the tile (`N7`) while standing and from the step pair (`WH`) while moving. |
+| Walk | Path is `kingWalkTiles` (`[33, 34, 35]`). Starts on the middle tile, facing `south`. Rests 2-5 s, then steps 600 ms: from an end tile always inward, from the middle 50/50 left or right. Direction is computed from the tile delta. |
+| Facing | The animated `sprite` path has directions. Its sheet has one column per direction (`north 0, east 1, south 2, west 3`, `--sWidth = 4 * size`) and one row per frame; the game's CSS shifts the sheet by the direction class (`.outfit.east .actor { translate: -1 * size }`, and so on). Rest direction is `south`; while moving it is computed from the tile step (`getAnimationDirection`: angle to east / north / west / south). The canvas fallback never changes direction. |
+| Sprite source | The `sprite` object is in the reign data (`game.getLatestRaids` -> `kingOfTheHill[].holder.king.sprite`), and **the server renders it for any look**: `https://api.bestiaryarena.com/sprites/<version>/playerLook/<outfitId>-<head>-<body>-<legs>-<feet>-<mountId>/{idle,moving}.png` (mount `0` = none, a wrong mount id is a 404). `idle.png` is 256x64 (4 directions, 1 frame); `moving.png` is 256x512 (4 directions, 8 frames of 300 ms, squeezed into the 600 ms step). The version (`1.815cd7ca5119` on 2026-12-21) changes with the server, so read it from the live king's `sprite.idle.src`. Files are immutable-cached and loaded as plain images (no CORS). The Mod Settings Easter egg builds the same URL for the player's own look.
+| Pause | The walk hook gets `isPaused: battleWinner !== null`. The king keeps walking **during** the fight and stands still, facing south, once the battle has a winner. |
+| Pool | A red blood-pool sprite (`POOL.LARGE` = 2886, red crop) is drawn on his tile in the background scene stack **only after he has died** (the player won). While he is alive there is no pool. |
+| HUD | The same actor HUD component as creatures (`F`, `color: "villain"` = `#ff6666`; allies use `#60c060`): a 192px-wide centred column whose bottom edge sits on the tile's top edge (`translate: calc(x*32px*zoom + 16px*zoom - 50%) clamp(-6px, calc(y*32px*zoom - 100%), 999999px)`), z-index 20000 (`ACTOR_HUD_ALIVE`). Name: 16px outlined pixel font, centred. Bar: fixed 27px x 4px (not zoomed), 1px black border, black background, fill `width = hp%`. HP percent before a battle: 100%. In battle: the HP of the villain actors (`world.grid.actors.filter(a => a.villain)`), never below `1 / (zw - 2)`. |
+| Battle end | `villains` win: orange fireworks on him, he stays. `nonVillains` win: grim-reaper effect, he dies 500 ms later (sprite removed, bleed effect), walking stops and he faces south. |
+
+Board config and the player's place on it:
+
+- The reign `actors` are turned into the room file by `U1({ room, actors })`: a copy of `defaultFile` whose
+  `data.actors` is `null` everywhere except the reign tiles. That null-padded array is the game's own room-file
+  data. Never feed it to board state (see the sparse-layer rule in `.claude/CLAUDE.md`).
+- Each actor becomes a `{ type: "file", tileIndex, villain: true, gameId, level, direction, shiny, equip, nickname }`
+  board piece. Their equip is the king's own item (`{ ...equip, id: null }`), or the boosted-map item if one applies.
+- The player's own team goes on the **other** tiles. Dropping a piece on a villain tile is rejected with the "error"
+  sound unless in sandbox mode (`!L && piece?.villain`). `b()` drops any setup entry whose tile is a villain tile, and
+  a floor or reign change keeps the villains and removes player pieces that collide with them or sit on `blocked`.
+- A stale board is detected by comparing `kingOfTheHillReign.reignId` with the stored reign (`S()`); `showNewKing`
+  rebuilds the board config, resets autoplay to `initial` and stops the autoplay session. Not applied in sandbox.
+- `maxTeamSize` 4 is checked at load: the default file must hold exactly 4 villains, or the room list throws.
+- Mods that draw over the board must treat the king as a DOM overlay, not an actor: nothing in the engine or
+  hitboxes knows about him.
+
 #### Crowning
 
 Each reign draws one **strategy** when it starts, never the one the previous reign drew; it crowns the next

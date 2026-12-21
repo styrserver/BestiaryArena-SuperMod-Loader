@@ -2249,10 +2249,20 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       button.style.minWidth = '';
       button.style.minHeight = '';
     }
+    snapModButtonWidth(button);
+  }
+
+  // Text-sized buttons get fractional widths, and the game's border-image frame then leaves a thin seam on the
+  // right edge. Round the width up to a whole pixel.
+  function snapModButtonWidth(button) {
+    button.style.width = '';
+    const w = button.getBoundingClientRect().width;
+    if (w && w !== Math.ceil(w)) button.style.width = Math.ceil(w) + 'px';
   }
 
   // The bar buttons now size to their text, so the show/hide button copies their height (35px floor in icon mode).
   function syncModToggleHeight() {
+    document.querySelectorAll('#bestiary-mod-buttons button[id]').forEach(snapModButtonWidth);
     const toggle = document.getElementById('bestiary-mod-buttons-toggle');
     const first = document.querySelector('#bestiary-mod-buttons button[id]');
     if (!toggle || !first || !first.offsetHeight) return;
@@ -2296,22 +2306,36 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     z-index: ${MOD_BAR_Z_INDEX};
   `;
 
-  function applyModButtonsContainerPosition(buttonsContainer, layout) {
+  const MOD_BAR_CORNERS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
+  const MOD_BUTTONS_CORNER_CONFIG_KEY = 'modButtonBarCorner';
+
+  function modBarInset(side, px) {
+    return `calc(${px}px + env(safe-area-inset-${side}, 0px))`;
+  }
+
+  // Pins the toggle to one screen corner; the button bar then sits next to it.
+  function applyModToggleCorner(toggleButton, corner) {
+    const [v, h] = corner.split('-');
+    toggleButton.style.top = toggleButton.style.bottom = toggleButton.style.left = toggleButton.style.right = 'auto';
+    toggleButton.style[v] = modBarInset(v, MOD_TOGGLE_MARGIN);
+    toggleButton.style[h] = modBarInset(h, MOD_TOGGLE_MARGIN);
+  }
+
+  function applyModButtonsContainerPosition(buttonsContainer, layout, corner) {
     const toggleOffset = MOD_TOGGLE_MARGIN + MOD_TOGGLE_SIZE + MOD_TOGGLE_GAP;
+    const [v, h] = corner.split('-');
 
     buttonsContainer.style.position = 'fixed';
     buttonsContainer.style.zIndex = String(MOD_BAR_Z_INDEX - 1);
+    buttonsContainer.style.top = buttonsContainer.style.bottom = buttonsContainer.style.left = buttonsContainer.style.right = 'auto';
+    buttonsContainer.style.transformOrigin = `${h} center`;
 
     if (layout === 'vertical') {
-      buttonsContainer.style.bottom = `calc(${toggleOffset}px + env(safe-area-inset-bottom, 0px))`;
-      buttonsContainer.style.right = MOD_BAR_SAFE_RIGHT;
-      buttonsContainer.style.top = 'auto';
-      buttonsContainer.style.left = 'auto';
+      buttonsContainer.style[v] = modBarInset(v, toggleOffset);
+      buttonsContainer.style[h] = modBarInset(h, MOD_TOGGLE_MARGIN);
     } else {
-      buttonsContainer.style.bottom = MOD_BAR_SAFE_BOTTOM;
-      buttonsContainer.style.right = `calc(${toggleOffset}px + env(safe-area-inset-right, 0px))`;
-      buttonsContainer.style.top = 'auto';
-      buttonsContainer.style.left = 'auto';
+      buttonsContainer.style[v] = modBarInset(v, MOD_TOGGLE_MARGIN);
+      buttonsContainer.style[h] = modBarInset(h, toggleOffset);
     }
   }
 
@@ -2402,6 +2426,32 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     }
   }
 
+  function getSavedModButtonsCorner() {
+    const fromConfig = window.betterUIConfig?.[MOD_BUTTONS_CORNER_CONFIG_KEY];
+    if (MOD_BAR_CORNERS.includes(fromConfig)) return fromConfig;
+    try {
+      const parsed = JSON.parse(localStorage.getItem('better-ui-config') || '{}');
+      if (MOD_BAR_CORNERS.includes(parsed[MOD_BUTTONS_CORNER_CONFIG_KEY])) {
+        return parsed[MOD_BUTTONS_CORNER_CONFIG_KEY];
+      }
+    } catch (error) {
+      // Ignore malformed config
+    }
+    return 'bottom-right';
+  }
+
+  function saveModButtonsCorner(corner) {
+    if (!MOD_BAR_CORNERS.includes(corner)) return;
+    try {
+      const parsed = JSON.parse(localStorage.getItem('better-ui-config') || '{}');
+      parsed[MOD_BUTTONS_CORNER_CONFIG_KEY] = corner;
+      localStorage.setItem('better-ui-config', JSON.stringify(parsed));
+      if (window.betterUIConfig) window.betterUIConfig[MOD_BUTTONS_CORNER_CONFIG_KEY] = corner;
+    } catch (error) {
+      // Ignore save errors
+    }
+  }
+
   // translateKey returns the raw key until translations load; fall back to English then.
   function modUiText(key, fallback) {
     const value = translateKey(key);
@@ -2430,10 +2480,12 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     }
 
     toggleButton._layout = layout;
+    const corner = toggleButton._corner || (toggleButton._corner = getSavedModButtonsCorner());
+    applyModToggleCorner(toggleButton, corner);
 
     if (layout === 'hidden') {
       buttonsContainer.style.opacity = '0';
-      buttonsContainer.style.transform = 'translateX(100%)';
+      buttonsContainer.style.transform = corner.endsWith('left') ? 'translateX(-100%)' : 'translateX(100%)';
       updateModButtonsToggleAppearance(toggleButton, layout);
 
       toggleButton._hideTimeout = setTimeout(() => {
@@ -2449,8 +2501,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     buttonsContainer.style.opacity = '1';
     buttonsContainer.style.transform = 'translateX(0)';
     buttonsContainer.style.flexDirection = layout === 'vertical' ? 'column' : 'row';
-    buttonsContainer.style.alignItems = layout === 'vertical' ? 'flex-end' : 'stretch';
-    applyModButtonsContainerPosition(buttonsContainer, layout);
+    buttonsContainer.style.alignItems = layout === 'vertical' ? (corner.endsWith('left') ? 'flex-start' : 'flex-end') : 'stretch';
+    applyModButtonsContainerPosition(buttonsContainer, layout, corner);
     updateModButtonsToggleAppearance(toggleButton, layout);
     syncModToggleHeight();
   }
@@ -2461,6 +2513,62 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     const nextLayout = MOD_BUTTON_LAYOUT_STATES[(currentIndex + 1) % MOD_BUTTON_LAYOUT_STATES.length];
     applyModButtonsLayout(toggleButton, buttonsContainer, nextLayout);
     saveModButtonsLayout(nextLayout);
+  }
+
+  const MOD_CORNER_MENU_ID = 'bestiary-mod-buttons-corner-menu';
+  const MOD_CORNER_LABELS = {
+    'bottom-right': ['common.modButtonsCornerBottomRight', 'Bottom right'],
+    'bottom-left': ['common.modButtonsCornerBottomLeft', 'Bottom left'],
+    'top-right': ['common.modButtonsCornerTopRight', 'Top right'],
+    'top-left': ['common.modButtonsCornerTopLeft', 'Top left']
+  };
+
+  function closeModCornerMenu() {
+    document.getElementById(MOD_CORNER_MENU_ID)?.remove();
+    document.removeEventListener('pointerdown', onModCornerMenuOutside, true);
+    document.removeEventListener('keydown', onModCornerMenuKey, true);
+    window.removeEventListener('blur', closeModCornerMenu);
+  }
+
+  function onModCornerMenuOutside(e) {
+    if (!e.target.closest?.('#' + MOD_CORNER_MENU_ID)) closeModCornerMenu();
+  }
+
+  function onModCornerMenuKey(e) {
+    if (e.key === 'Escape') closeModCornerMenu();
+  }
+
+  function openModCornerMenu(toggleButton, buttonsContainer, x, y) {
+    closeModCornerMenu();
+    const menu = document.createElement('div');
+    menu.id = MOD_CORNER_MENU_ID;
+    menu.style.cssText = `position: fixed; z-index: 2147483647; display: flex; flex-direction: column;
+      min-width: 130px; padding: 4px; background: #1c1c1c; border: 1px solid #555; box-shadow: 0 2px 8px rgba(0,0,0,.6);`;
+
+    MOD_BAR_CORNERS.forEach((corner) => {
+      const [key, fallback] = MOD_CORNER_LABELS[corner];
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = (toggleButton._corner === corner ? '\u25CF ' : '') + modUiText(key, fallback);
+      item.style.cssText = 'text-align: left; padding: 4px 8px; background: transparent; border: 0; color: #e6d7b0; cursor: pointer; font: inherit; font-size: 14px; white-space: nowrap;';
+      item.addEventListener('mouseenter', () => { item.style.background = '#333'; });
+      item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
+      item.addEventListener('click', () => {
+        toggleButton._corner = corner;
+        saveModButtonsCorner(corner);
+        applyModButtonsLayout(toggleButton, buttonsContainer, toggleButton._layout || 'horizontal');
+        closeModCornerMenu();
+      });
+      menu.appendChild(item);
+    });
+
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = Math.max(0, Math.min(x, window.innerWidth - rect.width)) + 'px';
+    menu.style.top = Math.max(0, Math.min(y, window.innerHeight - rect.height)) + 'px';
+    document.addEventListener('pointerdown', onModCornerMenuOutside, true);
+    document.addEventListener('keydown', onModCornerMenuKey, true);
+    window.addEventListener('blur', closeModCornerMenu);
   }
 
   // Managed mod buttons container
@@ -2494,6 +2602,13 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       }
     });
     
+    // Right-click: choose which screen corner the toggle and bar sit in
+    toggleButton.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const buttonsContainer = document.getElementById('bestiary-mod-buttons');
+      if (buttonsContainer) openModCornerMenu(toggleButton, buttonsContainer, e.clientX, e.clientY);
+    });
+
     // Add elements to the DOM separately so the toggle stays fixed in the corner
     document.body.appendChild(container);
     document.body.appendChild(toggleButton);

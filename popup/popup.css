@@ -90,8 +90,15 @@
   --ba-shadow: rgba(0, 0, 0, 0.55);
 }
 
+/* The pixel font has no bold face: browser-default bold on headings is faked and blurry. */
+h1, h2, h3, h4, h5, h6, b, strong, th {
+  font-weight: normal;
+}
+
 button, input, select, textarea {
   font-family: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
 }
 
 html {
@@ -108,11 +115,13 @@ html.popup-mobile-host {
 body {
   margin: 0;
   font-family: var(--ba-font);
+  letter-spacing: 0.0625rem;
+  word-spacing: -0.1875rem;
   background-color: var(--ba-panel-bg, #282C34);
   background-image: none;
   color: var(--theme-text, #ABB2BF);
-  font-size: 15px;
-  line-height: 1.3;
+  font-size: 14px;
+  line-height: 1.25;
   width: var(--popup-width, 600px);
   height: var(--popup-height, 600px);
   max-width: 600px;
@@ -182,8 +191,8 @@ header {
   border-radius: 0;
   box-shadow: var(--ba-bevel-raised);
   font-family: var(--ba-font);
-  font-size: 15px;
-  line-height: 1.1;
+  font-size: 14px;
+  line-height: 1.25;
   cursor: pointer;
   transition: filter 0.15s, color 0.15s, background 0.15s, border-color 0.15s;
 }
@@ -222,11 +231,11 @@ header {
 .lang-btn { min-width: 36px; padding: 4px 6px; --btn-bg-hover: var(--ba-button-bg-hover); }
 .lang-btn .lang-flag { display: block; width: 20px; height: 14px; object-fit: cover; image-rendering: auto; pointer-events: none; }
 .lang-btn.active { --btn-bg: var(--ba-green-fill); --btn-bg-hover: var(--ba-green-fill); --btn-fg: var(--ba-border-green); --btn-fg-hover: var(--ba-border-green); --btn-border: var(--ba-border-green); }
-.patch-notes-nav-btn { width: 28px; padding: 0; font-size: 15px; }
-.patch-notes-close { --btn-bg: transparent; --btn-bg-hover: var(--ba-entry-bg); padding: 0 6px; min-width: 28px; font-size: 18px; box-shadow: none; }
-.primary-button { --btn-bg: var(--ba-green-fill); --btn-bg-hover: var(--ba-green-fill); --btn-fg: var(--ba-border-green); --btn-fg-hover: var(--ba-border-green); --btn-border: var(--ba-border-green); font-size: 15px !important; color: var(--ba-border-green) !important; margin-right: 4px; padding: 4px 12px; }
+.patch-notes-nav-btn { width: 28px; padding: 0; font-size: 14px; }
+.patch-notes-close { --btn-bg: transparent; --btn-bg-hover: var(--ba-entry-bg); padding: 0 6px; min-width: 28px; font-size: 16px; box-shadow: none; }
+.primary-button { --btn-bg: var(--ba-green-fill); --btn-bg-hover: var(--ba-green-fill); --btn-fg: var(--ba-border-green); --btn-fg-hover: var(--ba-border-green); --btn-border: var(--ba-border-green); font-size: 14px !important; color: var(--ba-border-green) !important; margin-right: 4px; padding: 4px 12px; }
 .primary-button.active { box-shadow: var(--ba-bevel-pressed); }
-.welcome-btn { --btn-bg: var(--ba-blue-fill); --btn-bg-hover: var(--ba-blue-fill); --btn-fg: var(--ba-border-blue); --btn-fg-hover: var(--ba-border-blue); --btn-border: var(--ba-border-blue); font-size: 15px; }
+.welcome-btn { --btn-bg: var(--ba-blue-fill); --btn-bg-hover: var(--ba-blue-fill); --btn-fg: var(--ba-border-blue); --btn-fg-hover: var(--ba-border-blue); --btn-border: var(--ba-border-blue); font-size: 14px; }
 .welcome-btn.secondary-btn { --btn-bg: var(--ba-button-bg); --btn-bg-hover: var(--ba-button-bg-hover); --btn-fg: var(--theme-text, #ABB2BF); --btn-fg-hover: var(--theme-text, #ABB2BF); --btn-border: var(--ba-border); }
 .community-mod-install.community-mod-pending { --btn-bg: var(--ba-button-bg); --btn-bg-hover: var(--ba-button-bg-hover); --btn-fg: var(--theme-text, #ABB2BF); --btn-border: var(--ba-border); color: var(--theme-text, #ABB2BF) !important; }
 
@@ -268,7 +277,7 @@ header {
 }
 
 .patch-notes-title {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-accent, #E5C07B);
   margin: 0;
 }
@@ -282,7 +291,7 @@ header {
 .patch-notes-version-label {
   min-width: 92px;
   text-align: center;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text, #e6d7b0);
 }
 
@@ -307,7 +316,7 @@ header {
 }
 
 .patch-note-version-title {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-accent, #ffe066);
   margin-bottom: 8px;
 }
@@ -334,7 +343,7 @@ header {
   border-radius: 0;
   padding: 4px 6px;
   color: var(--theme-text, #e6d7b0);
-  font-size: 15px;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
@@ -374,7 +383,7 @@ header {
 }
 
 .patch-note-summary-type-chip {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .patch-note-summary-type-chip.added {
@@ -423,7 +432,7 @@ header {
 }
 
 .patch-note-type-label {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .patch-note-type-block.added .patch-note-type-label {
@@ -444,7 +453,7 @@ header {
 
 .patch-note-type-text {
   color: var(--theme-text, #e6d7b0);
-  line-height: 1.5;
+  line-height: 1.25;
 }
 
 .patch-note-summary-separator {
@@ -474,7 +483,7 @@ header {
 }
 
 .patch-note-chevron {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .patch-note-toggle[aria-expanded="true"] .patch-note-chevron {
@@ -489,8 +498,8 @@ header {
   background: rgba(255, 224, 102, 0.06);
   border-radius: 0;
   color: var(--theme-text, #e6d7b0);
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.25;
 }
 
 h1, h2 {
@@ -499,7 +508,7 @@ h1, h2 {
 
 h1 {
   font-family: var(--ba-font);
-  font-size: 17px;
+  font-size: 16px;
   color: var(--theme-header, #8a6d1d);
   margin-bottom: 0;
   overflow: hidden;
@@ -510,7 +519,7 @@ h1 {
 
 h2 {
   font-family: var(--ba-font);
-  font-size: 17px;
+  font-size: 16px;
   color: var(--theme-section-title, #ffe066);
   margin-bottom: 12px;
 }
@@ -522,7 +531,7 @@ h2 {
 label {
   display: block;
   margin-bottom: 2px;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #9da3ae);
 }
 
@@ -532,7 +541,7 @@ input[type="text"], textarea {
   color: var(--theme-text, #ABB2BF);
   border: 2px solid var(--ba-border-pressed);
   border-radius: 0;
-  font-size: 15px;
+  font-size: 14px;
   box-shadow: var(--ba-bevel-pressed);
   padding: 4px 8px;
   font-family: var(--ba-font);
@@ -646,7 +655,7 @@ main {
   color: var(--theme-text, #ABB2BF);
   border: 2px solid var(--ba-border-pressed);
   border-radius: 0;
-  font-size: 15px;
+  font-size: 14px;
   padding: 4px 8px;
   box-shadow: var(--ba-bevel-pressed);
   transition: border-color 0.15s;
@@ -671,7 +680,7 @@ main {
   border-radius: 0;
   padding: 2px 4px;
   min-height: 26px;
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
   font-family: var(--ba-font);
   box-shadow: var(--ba-bevel-raised);
@@ -734,7 +743,7 @@ html.popup-mobile-host .mods-grid {
   html.popup-mobile-host h1 {
     white-space: normal;
     text-align: left;
-    line-height: 1.2;
+    line-height: 1.25;
   }
 }
 
@@ -790,7 +799,7 @@ html.popup-mobile-host .mods-grid {
 }
 
 .mod-card-title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: normal;
   color: var(--ba-card-title, var(--theme-text, #E6E8EC));
   margin: 0;
@@ -800,11 +809,11 @@ html.popup-mobile-host .mods-grid {
 
 .mod-card-category {
   display: inline-block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: normal;
   white-space: nowrap;
   flex-shrink: 0;
-  line-height: 21px; /* same as one title line, so it lines up with the first line of the title */
+  line-height: 20px; /* same as one title line, so it lines up with the first line of the title */
   color: var(--cat-color);
 }
 
@@ -814,7 +823,7 @@ html.popup-mobile-host .mods-grid {
 }
 
 .mod-card-description {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--ba-card-body, var(--theme-text-secondary, #C0C5CE));
   line-height: 1.25;
   margin: 0 0 4px;
@@ -825,7 +834,7 @@ html.popup-mobile-host .mods-grid {
 .mod-card-author-credit {
   display: block;
   margin: -4px 0 6px;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--ba-card-body, var(--theme-text-secondary, #C0C5CE));
   text-decoration: none;
   text-align: right;
@@ -852,7 +861,7 @@ html.popup-mobile-host .mods-grid {
 }
 
 .mod-card-toggle-label {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--ba-card-body, var(--theme-text-secondary, #C0C5CE));
 }
 
@@ -860,7 +869,7 @@ html.popup-mobile-host .mods-grid {
   background: transparent;
   border: none;
   color: var(--ba-border-red, #E06C75);
-  font-size: 18px;
+  font-size: 16px;
   cursor: pointer;
   padding: 0;
   width: 20px;
@@ -917,7 +926,7 @@ html.popup-mobile-host .mods-grid {
 }
 
 .collapse-icon {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #b0b0b0);
 }
 
@@ -931,7 +940,7 @@ details[open] .collapse-icon {
 }
 
 .form-hint {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #aaa);
   margin-bottom: 6px;
   line-height: 1.25;
@@ -942,7 +951,7 @@ details[open] .collapse-icon {
   padding: 2px 4px;
   border-radius: 0;
   font-family: 'Consolas', 'Fira Mono', 'Menlo', 'Monaco', monospace;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 /* Category boxes (Original / Super / OT / Community) share one structure:
@@ -992,7 +1001,7 @@ details[open] .collapse-icon {
 
 .mod-group-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 16px;
   color: var(--cat-color, var(--theme-accent, #E5C07B));
 }
 
@@ -1002,6 +1011,14 @@ details[open] .collapse-icon {
   border: none;
   border-top: 1px solid rgba(128, 128, 128, 0.25);
   background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+#community-mods .collapsible-content input[type="text"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 #community-mods .collapsible-header {
@@ -1017,7 +1034,7 @@ details[open] .collapse-icon {
 .community-mods-warning {
   margin-bottom: 8px;
   padding: 4px 6px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.25;
   color: var(--theme-text, #eee);
   background: rgba(255, 153, 102, 0.12);
@@ -1028,7 +1045,7 @@ details[open] .collapse-icon {
 .community-mods-wiki-link {
   display: block;
   margin-top: 8px;
-  font-size: 15px;
+  font-size: 14px;
   text-align: center;
   color: var(--theme-accent, #ffe066);
   text-decoration: none;
@@ -1066,16 +1083,16 @@ details[open] .collapse-icon {
 }
 
 .community-mod-name {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .community-mod-desc {
-  font-size: 15px;
+  font-size: 14px;
   margin: 2px 0;
 }
 
 .community-mod-meta {
-  font-size: 15px;
+  font-size: 14px;
   opacity: 0.7;
 }
 
@@ -1115,7 +1132,7 @@ details[open] .collapse-icon {
 }
 
 .setting-header label {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text, #fff);
   margin: 0;
 }
@@ -1127,25 +1144,25 @@ details[open] .collapse-icon {
 }
 
 .setting-control span {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #aaa);
 }
 
 .setting-description {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #aaa);
   margin: 0 0 8px 0;
   line-height: 1.25;
 }
 
 .storage-usage {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #aaa);
   margin: 0;
 }
 
 footer {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #8B929E);
   margin-top: 4px;
   padding-top: 4px;
@@ -1165,7 +1182,7 @@ footer {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #8B929E);
   line-height: 1;
 }
@@ -1176,7 +1193,7 @@ footer {
   padding: 0;
   cursor: pointer;
   color: var(--theme-text, #2a2926);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1;
   min-width: 5.5em;
 }
@@ -1207,7 +1224,7 @@ footer {
 }
 
 .log-level-select {
-  font-size: 15px;
+  font-size: 14px;
   padding: 3px 6px;
   border-radius: 0;
   background: var(--ba-input-bg);
@@ -1245,7 +1262,7 @@ footer {
 .popup-notice {
   margin-bottom: 8px;
   padding: 4px 6px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.25;
   cursor: pointer;
   background: rgba(224, 108, 117, 0.15);
@@ -1267,14 +1284,14 @@ footer {
 .mod-card-delete.armed {
   width: auto;
   padding: 0 6px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .mod-card-autoupdate {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--theme-text-secondary, #aaa);
   cursor: pointer;
 }

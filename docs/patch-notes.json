@@ -1,8 +1,48 @@
 {
   "_meta": {
-    "_comment": "From 4.6.0 onward: sort by mod name, then type (added → changed → fixed) within each mod. Older versions: sort by type → mod → text. Keep notes optimized, simple and concise: player-facing, no implementation detail; when merging, reword shorter instead of appending. Do not have duplicate mod+type entries — merge them into one. Never include quest spoilers (no NPC names, map/room names, rewards, objectives, or solution hints)."
+    "_comment": "From 4.6.0 onward: sort by mod name, then type (added → changed → fixed) within each mod. Older versions: sort by type → mod → text. Keep notes optimized, simple and concise: player-facing, no implementation detail; when merging, reword shorter instead of appending. Do not have duplicate mod+type entries — merge them into one. Never mention or hint at Easter eggs (no entry at all). Never include quest spoilers (no NPC names, map/room names, rewards, objectives, or solution hints)."
   },
   "notes": [
+    {
+      "version": "5.8.2",
+      "changes": [
+        {
+          "mod": "Custom Display",
+          "type": "fixed",
+          "text": "Performance Mode and Toggle Grid buttons no longer show yellow text when off; green means on."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Backpack cards are centred in their tile, and very low drop rates no longer overflow it."
+        },
+        {
+          "mod": "Manual Runner",
+          "type": "changed",
+          "text": "The button warning icon now sits before the name, like the Automator, and its text is no longer yellow."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "added",
+          "text": "Right-click the show/hide button to move the mod buttons to any screen corner."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "changed",
+          "text": "The popup text now matches the game's own font sizes and spacing."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "fixed",
+          "text": "Mod buttons no longer show a thin line on their right edge."
+        },
+        {
+          "mod": "Turbo Mode",
+          "type": "fixed",
+          "text": "The Turbo button no longer shows yellow text when off; green means on."
+        }
+      ]
+    },
     {
       "version": "5.8.1",
       "changes": [

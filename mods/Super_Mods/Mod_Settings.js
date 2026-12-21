@@ -59,6 +59,7 @@ const defaultConfig = {
   inventoryBorderStyle: 'Original',
   modButtonDisplay: 'text', // 'text' or 'icon'
   modButtonBarLayout: 'horizontal', // 'horizontal', 'vertical', or 'hidden'
+  modButtonBarCorner: 'bottom-right', // 'bottom-right', 'bottom-left', 'top-right', 'top-left'
   vipListInterface: 'modal', // 'modal' or 'panel'
   enableVipListChat: false, // Enable messaging/chat feature in VIP List (controls both VIP List chat and Global Chat)
   vipListMessageFilter: 'all', // 'all' or 'friends' - who can send messages
@@ -15733,6 +15734,7 @@ function removeDemonEasterEggSprites() {
 // forever after the first battle and silently roll zero times for every battle after it).
 function handleEasterEggBattleStart(source, event) {
   if (!config.enableEasterEggs || isBlockedByAnalysisMods()) return;
+  allyEggPaused = false;
   // custom-battles.js's own getActiveBattleWorld() prefers the world handed directly by
   // the newGame/emitNewGame event over re-reading state.board's context afterwards — the
   // rename step silently found zero live actors because ctx.world isn't reliably
@@ -15774,6 +15776,356 @@ function handleEasterEggBattleStart(source, event) {
   }
 }
 
+// =======================
+// Easter Egg: your own character walks the board as an ally
+// =======================
+// Same idea as the King of the Hill king: a decoration, not a board actor, drawn exactly like his animated
+// `sprite`. The server renders any look as a sheet at
+//   https://api.bestiaryarena.com/sprites/<version>/playerLook/<outfit>-<head>-<body>-<legs>-<feet>-<mount>/{idle,moving}.png
+// (mount 0 = none). Columns are the directions north, east, south, west; rows are the animation frames
+// (idle 1 row, moving 8 rows of 300 ms). The game's own `.sprite.outfit` CSS picks the column from the
+// direction class, so the markup below is the same as the game's sprite component.
+const ALLY_EGG_TILES = [31, 46];
+// Tile 46 is the tile straight below tile 31 on the board, so walking there is "south" and back is "north".
+const ALLY_EGG_WALK_DIRECTIONS = ['north', 'south']; // direction when arriving at slot 0 / slot 1
+const ALLY_EGG_REST_DIRECTION = 'east';
+const ALLY_EGG_ID = 'mod-settings-ally-egg';
+const ALLY_EGG_HUD_ID = 'mod-settings-ally-egg-hud';
+const ALLY_EGG_HUD_Z = 20000; // the game's ACTOR_HUD_ALIVE layer
+const ALLY_EGG_ALLY_COLOR = '#60c060'; // the game's "ally" colour (the king's HUD uses the "villain" #ff6666)
+// Speech like a creature's "Ti says: ss?" (the game's message entity): two stacked lines, "<name> says:" then the
+// sentence, colour "message" (#f0f000), z 40000 (MONSTER_SOUND), 3 s. The game fades it out over the last 250 ms;
+// the ally's is removed at once.
+const ALLY_EGG_SAY_ID = 'mod-settings-ally-egg-say';
+const ALLY_EGG_SAY_COLOR = '#f0f000';
+const ALLY_EGG_SAY_Z = 40000;
+const ALLY_EGG_SAY_MS = 3000;
+const ALLY_EGG_SAY_CHANCE = 0.3; // per rest
+const ALLY_EGG_SAYINGS = [
+  'hunted',
+  'plx blessed shield',
+  'leave or hunted',
+  'come venore',
+  'have bp uh? 3k? come carlin',
+  'leave',
+  'buy bp sd 5k',
+  'u gm?',
+  'help! pk!'
+];
+const ALLY_EGG_STEP_MS = 600;
+const ALLY_EGG_REST_MIN_MS = 2000;
+const ALLY_EGG_REST_MAX_MS = 5000;
+const ALLY_EGG_SPRITE_SIZE = 64;
+const ALLY_EGG_SPRITE_VERSION_FALLBACK = '1.815cd7ca5119';
+const ALLY_EGG_MOVING_FRAMES_MS = [300, 300, 300, 300, 300, 300, 300, 300];
+let allyEggTimer = null;
+let allyEggSayDelayTimer = null;
+let allyEggSayTimer = null;
+let allyEggSayLast = '';
+let allyEggSayBag = []; // sentences not said yet in this round
+let allyEggTileIndex = 0;
+let allyEggLookKey = '';
+let allyEggSheets = null;
+let allyEggPose = { state: 'idle', direction: ALLY_EGG_REST_DIRECTION };
+let allyEggBroken = false;
+// Like the king: keeps walking through the fight and stands still once the battle has a result,
+// until the next battle starts.
+let allyEggPaused = false;
+
+function getAllyEggTile(slot) {
+  return document.getElementById(`tile-index-${ALLY_EGG_TILES[slot]}`);
+}
+
+// The sprite version and the moving frame timings are the server's: read them from the live king's sprite.
+function readAllyEggKingSprite() {
+  try {
+    const reigns = globalThis.state?.raids?.getSnapshot?.()?.context?.kingOfTheHill;
+    for (const reign of reigns || []) {
+      const sprite = (reign.holder?.king ?? reign.holder?.defaultKing)?.sprite;
+      const version = sprite?.idle?.src?.match(/\/sprites\/([^/]+)\/playerLook\//)?.[1];
+      if (version) return { version, movingFramesMs: sprite.moving?.frameDurationsMs };
+    }
+  } catch (_) { /* fall through to the defaults */ }
+  return null;
+}
+
+function buildAllyEggSheets(p) {
+  const live = readAllyEggKingSprite();
+  const version = live?.version || ALLY_EGG_SPRITE_VERSION_FALLBACK;
+  const movingFrames = Array.isArray(live?.movingFramesMs) && live.movingFramesMs.length > 1
+    ? live.movingFramesMs : ALLY_EGG_MOVING_FRAMES_MS;
+  const look = [p.outfitId, p.head, p.body, p.legs, p.feet, p.mountId ?? 0].join('-');
+  const base = `https://api.bestiaryarena.com/sprites/${version}/playerLook/${look}`;
+  return {
+    key: `${version}/${look}/${movingFrames.join(',')}`,
+    idle: { src: `${base}/idle.png`, frames: [0] },
+    moving: { src: `${base}/moving.png`, frames: movingFrames }
+  };
+}
+
+// Same as the game's sprite component: class `sprite outfit <state> <direction>`, sheet sized by CSS vars, a
+// frame-stepping animation on the image. The moving frames are squeezed into one step (600 ms).
+function setAllyEggPose(node, state, direction) {
+  allyEggPose = { state, direction };
+  const sprite = node?.querySelector('.sprite.outfit');
+  const sheet = allyEggSheets?.[state];
+  const img = sprite?.querySelector('img');
+  if (!sprite || !sheet || !img) return;
+  sprite.className = `sprite outfit pointer-events-none ${state} ${direction}`;
+  sprite.style.setProperty('--size', `${ALLY_EGG_SPRITE_SIZE}px`);
+  sprite.style.setProperty('--sWidth', `${4 * ALLY_EGG_SPRITE_SIZE}px`);
+  sprite.style.setProperty('--sHeight', `${sheet.frames.length * ALLY_EGG_SPRITE_SIZE}px`);
+  if (img.getAttribute('src') !== sheet.src) img.src = sheet.src;
+  if (img._allyEggAnimation) {
+    img._allyEggAnimation.cancel();
+    img._allyEggAnimation = null;
+  }
+  if (sheet.frames.length < 2) return;
+  const total = sheet.frames.reduce((sum, ms) => sum + ms, 0);
+  const durations = state === 'moving' ? sheet.frames.map((ms) => ms * ALLY_EGG_STEP_MS / total) : sheet.frames;
+  const length = durations.reduce((sum, ms) => sum + ms, 0);
+  const step = (i) => `translateY(${-100 * i / durations.length}%)`;
+  let at = 0;
+  const keyframes = durations.map((ms, i) => {
+    const frame = { offset: at / length, transform: step(i), easing: 'step-end' };
+    at += ms;
+    return frame;
+  });
+  keyframes.push({ offset: 1, transform: step(durations.length - 1) });
+  img._allyEggAnimation = img.animate(keyframes, { duration: length, iterations: Infinity });
+}
+
+function placeAllyEgg(node, slot) {
+  const tile = getAllyEggTile(slot);
+  if (!tile) return false;
+  const computed = getComputedStyle(tile);
+  node.style.right = tile.style.right || computed.right;
+  node.style.bottom = tile.style.bottom || computed.bottom;
+  const hud = document.getElementById(ALLY_EGG_HUD_ID);
+  if (hud) {
+    hud.style.right = node.style.right;
+    hud.style.bottom = node.style.bottom;
+  }
+  // Match the King of the Hill king's stacking when he is on the board; else sit just above the tile.
+  const kingSprite = document.querySelector('#viewport .sprite.outfit img.actor, #viewport canvas[data-outfit], #viewport canvas[data-mount]');
+  const kingZ = kingSprite && !node.contains(kingSprite)
+    ? parseInt(getComputedStyle(kingSprite.closest('div[style*="z-index"]') || kingSprite.parentElement).zIndex, 10) : NaN;
+  node.style.zIndex = String(Number.isFinite(kingZ) ? kingZ : (parseInt(computed.zIndex, 10) || 0) + 2);
+  return true;
+}
+
+// Like the game's message entity it stays on the tile where it was said: the ally walks on, the text does not
+// follow. The 32px tile box is anchored on the ally's current tile; the text sits on top of where the name and HP
+// bar are (same centre line, bottom edge 8px above the tile top, overlapping the HUD). The outfit art fills
+// only the lower part of its 64px box, so the sprite's top edge would leave a big gap.
+function sayAllyEgg() {
+  const node = document.getElementById(ALLY_EGG_ID);
+  const tile = getAllyEggTile(allyEggTileIndex);
+  if (allyEggPaused || !allyEggProfile || !node || !tile || document.getElementById(ALLY_EGG_SAY_ID)) return;
+  const computed = getComputedStyle(tile);
+  const box = document.createElement('div');
+  box.id = ALLY_EGG_SAY_ID;
+  box.className = 'absolute pointer-events-none';
+  box.style.cssText = 'width:calc(32px * var(--zoomFactor));height:calc(32px * var(--zoomFactor));' +
+    `z-index:${ALLY_EGG_SAY_Z};`;
+  box.style.right = tile.style.right || computed.right;
+  box.style.bottom = tile.style.bottom || computed.bottom;
+  const column = document.createElement('div');
+  column.className = 'revert-pixel-font-spacing-tight';
+  column.style.cssText = 'position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);' +
+    'display:grid;place-items:center;';
+  // Shuffle bag: every sentence once per round, and the first of a new round is never the one just said.
+  if (allyEggSayBag.length === 0) {
+    const last = allyEggSayLast;
+    allyEggSayBag = ALLY_EGG_SAYINGS.slice().sort(() => Math.random() - 0.5);
+    if (allyEggSayBag.length > 1 && allyEggSayBag[allyEggSayBag.length - 1] === last) allyEggSayBag.unshift(allyEggSayBag.pop());
+  }
+  const sentence = allyEggSayBag.pop();
+  allyEggSayLast = sentence;
+  for (const text of [`${allyEggProfile.name} says:`, sentence]) {
+    const line = document.createElement('span');
+    line.className = 'pixel-font-16';
+    line.style.cssText = `white-space:nowrap;color:${ALLY_EGG_SAY_COLOR};` +
+      'text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000;';
+    line.textContent = text;
+    column.appendChild(line);
+  }
+  box.appendChild(column);
+  node.parentElement.appendChild(box);
+  allyEggSayTimer = setTimeout(() => {
+    allyEggSayTimer = null;
+    box.remove();
+  }, ALLY_EGG_SAY_MS);
+}
+
+function scheduleAllyEggStep() {
+  if (allyEggTimer || allyEggPaused) return;
+  if (!allyEggSayDelayTimer && Math.random() < ALLY_EGG_SAY_CHANCE) {
+    allyEggSayDelayTimer = setTimeout(() => {
+      allyEggSayDelayTimer = null;
+      sayAllyEgg();
+    }, 300 + Math.random() * 1200);
+  }
+  const rest = ALLY_EGG_REST_MIN_MS + Math.random() * (ALLY_EGG_REST_MAX_MS - ALLY_EGG_REST_MIN_MS);
+  allyEggTimer = setTimeout(() => {
+    allyEggTimer = null;
+    const node = document.getElementById(ALLY_EGG_ID);
+    if (!node || allyEggPaused) return;
+    allyEggTileIndex = 1 - allyEggTileIndex;
+    setAllyEggPose(node, 'moving', ALLY_EGG_WALK_DIRECTIONS[allyEggTileIndex]);
+    placeAllyEgg(node, allyEggTileIndex);
+    allyEggTimer = setTimeout(() => {
+      allyEggTimer = null;
+      setAllyEggPose(document.getElementById(ALLY_EGG_ID), 'idle', ALLY_EGG_REST_DIRECTION);
+      scheduleAllyEggStep();
+    }, ALLY_EGG_STEP_MS);
+  }, rest);
+}
+
+// The ally wears the outfit the server has for you (serverSide.profilePageData), not the live player state,
+// so local-only Outfiter outfits never show up.
+let allyEggProfile = null;
+let allyEggProfileFetchedAt = 0;
+let allyEggProfileLoading = false;
+const ALLY_EGG_PROFILE_RETRY_MS = 60000;
+
+async function loadAllyEggProfile(name) {
+  if (allyEggProfileLoading || Date.now() - allyEggProfileFetchedAt < ALLY_EGG_PROFILE_RETRY_MS) return;
+  allyEggProfileLoading = true;
+  allyEggProfileFetchedAt = Date.now();
+  try {
+    const url = `https://bestiaryarena.com/api/trpc/serverSide.profilePageData?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: { json: name } }))}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = (await res.json())?.[0]?.result?.data?.json;
+    if (json?.outfitId != null) {
+      allyEggProfile = {
+        name,
+        outfitId: json.outfitId,
+        head: json.head, body: json.body, legs: json.legs, feet: json.feet,
+        mountId: json.mountId ?? null
+      };
+    }
+  } catch (error) {
+    console.warn('[Mod Settings] Easter Egg ally: profile fetch failed', error);
+  } finally {
+    allyEggProfileLoading = false;
+  }
+}
+
+function applyAllyEasterEgg() {
+  try {
+    if (!config.enableEasterEggs || isBlockedByAnalysisMods() || allyEggBroken) {
+      removeAllyEasterEgg();
+      return;
+    }
+    // Only on the King of the Hill board (room type "king"), never on other maps.
+    if (globalThis.state?.board?.getSnapshot?.()?.context?.selectedMap?.selectedRoom?.type !== 'king') {
+      removeAllyEasterEgg();
+      return;
+    }
+    const myName = globalThis.state?.player?.getSnapshot?.()?.context?.name;
+    if (myName && allyEggProfile?.name !== myName) {
+      allyEggProfile = null;
+      loadAllyEggProfile(myName);
+    }
+    const p = allyEggProfile;
+    const home = getAllyEggTile(0);
+    if (!p || p.outfitId == null || !home?.parentElement || !getAllyEggTile(1)) {
+      removeAllyEasterEgg();
+      return;
+    }
+    let node = document.getElementById(ALLY_EGG_ID);
+    if (node && node.parentElement !== home.parentElement) {
+      removeAllyEasterEgg();
+      node = null;
+    }
+    if (!node) {
+      node = document.createElement('div');
+      node.id = ALLY_EGG_ID;
+      node.className = 'absolute pointer-events-none';
+      // Same box as the king: 64px at the board zoom, anchored on the tile's bottom-right.
+      node.style.width = 'calc(64px * var(--zoomFactor))';
+      node.style.height = 'calc(64px * var(--zoomFactor))';
+      node.style.transition = `right ${ALLY_EGG_STEP_MS}ms linear, bottom ${ALLY_EGG_STEP_MS}ms linear`;
+      const sprite = document.createElement('div');
+      sprite.className = 'sprite outfit pointer-events-none idle east';
+      sprite.style.cssText = 'position:absolute;right:0;bottom:0;';
+      const viewport = document.createElement('div');
+      viewport.className = 'viewport';
+      const img = document.createElement('img');
+      img.className = 'actor spritesheet';
+      img.alt = '';
+      img.onerror = () => {
+        allyEggBroken = true;
+        console.warn('[Mod Settings] Easter Egg ally: sprite failed to load, giving up', img.src);
+        removeAllyEasterEgg();
+      };
+      viewport.appendChild(img);
+      sprite.appendChild(viewport);
+      // Name and full HP bar: the game's actor HUD, in the ally colour. The game centres a 192px column on the
+      // tile and puts its bottom edge on the tile's top edge; name = 16px pixel font, bar = 27px x 4px with a
+      // 1px black border. It is its own layer (z 20000) so it stays above the creatures.
+      const hud = document.createElement('div');
+      hud.id = ALLY_EGG_HUD_ID;
+      hud.className = 'absolute pointer-events-none';
+      hud.style.width = 'calc(32px * var(--zoomFactor))';
+      hud.style.height = 'calc(32px * var(--zoomFactor))';
+      hud.style.zIndex = String(ALLY_EGG_HUD_Z);
+      hud.style.transition = node.style.transition;
+      const column = document.createElement('div');
+      column.style.cssText = 'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);width:192px;' +
+        'display:flex;flex-direction:column;align-items:center;';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'pixel-font-16 text-center';
+      nameEl.style.cssText = `white-space:nowrap;color:${ALLY_EGG_ALLY_COLOR};` +
+        'text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000;';
+      nameEl.textContent = p.name;
+      const bar = document.createElement('div');
+      bar.style.cssText = 'position:relative;width:27px;height:4px;box-sizing:border-box;border:1px solid #000;background:#000;';
+      const fillWrap = document.createElement('div');
+      fillWrap.style.cssText = 'position:absolute;left:0;top:0;display:flex;width:100%;height:100%;';
+      const fill = document.createElement('div');
+      fill.style.cssText = `height:100%;flex-shrink:0;width:100%;background:${ALLY_EGG_ALLY_COLOR};`;
+      fillWrap.appendChild(fill);
+      bar.appendChild(fillWrap);
+      column.append(nameEl, bar);
+      hud.appendChild(column);
+      node.append(sprite);
+      allyEggTileIndex = 0;
+      allyEggLookKey = '';
+      allyEggPose = { state: 'idle', direction: ALLY_EGG_REST_DIRECTION };
+      home.parentElement.append(node, hud);
+      placeAllyEgg(node, 0);
+    }
+    scheduleAllyEggStep();
+
+    const sheets = buildAllyEggSheets(p);
+    if (sheets.key === allyEggLookKey) return;
+    allyEggLookKey = sheets.key;
+    allyEggSheets = sheets;
+    setAllyEggPose(node, allyEggPose.state, allyEggPose.direction);
+  } catch (error) {
+    console.error('[Mod Settings] Error applying Easter Egg ally:', error);
+  }
+}
+
+function removeAllyEasterEgg() {
+  if (allyEggTimer) {
+    clearTimeout(allyEggTimer);
+    allyEggTimer = null;
+  }
+  for (const handle of [allyEggSayDelayTimer, allyEggSayTimer]) if (handle) clearTimeout(handle);
+  allyEggSayDelayTimer = null;
+  allyEggSayTimer = null;
+  document.getElementById(ALLY_EGG_SAY_ID)?.remove();
+  allyEggLookKey = '';
+  allyEggPaused = false;
+  document.getElementById(ALLY_EGG_ID)?.remove();
+  document.getElementById(ALLY_EGG_HUD_ID)?.remove();
+}
+
+
 function startEasterEggWatcher() {
   if (!config.enableEasterEggs) {
     console.log('[Mod Settings] Easter Egg: watcher not started (setting disabled)');
@@ -15792,14 +16144,17 @@ function startEasterEggWatcher() {
   easterEggEmitNewGameUnsub = globalThis.state.board.on('emitNewGame', (event) => handleEasterEggBattleStart('emitNewGame', event));
 
   easterEggEndGameUnsub = globalThis.state.board.on('emitEndGame', () => {
+    allyEggPaused = true;
     easterEggActiveThisBattle = false;
     removeDemonEasterEggSprites();
   });
 
   easterEggDemonObserver = createThrottledObserver(() => {
     applyDemonEasterEggSprites();
+    applyAllyEasterEgg();
   }, 150);
   easterEggDemonObserver.observe(document.body, { childList: true, subtree: true });
+  applyAllyEasterEgg();
 
 }
 
@@ -15821,6 +16176,9 @@ function stopEasterEggWatcher() {
   easterEggLastRollAt = 0;
   easterEggBattleWorld = null;
   removeDemonEasterEggSprites();
+  removeAllyEasterEgg();
+  allyEggProfile = null;
+  allyEggBroken = false;
 }
 
 function applyShinyEnemies() {

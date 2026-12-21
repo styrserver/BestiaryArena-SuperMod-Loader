@@ -577,6 +577,65 @@ window.BAToast?.show({ mod: 'Raid Hunter', message: 'Starting raid', type: 'info
 - Players can switch a mod's toasts off in Mod Settings → Toasts. `BAToast.show()` drops non-error toasts whose `mod` is in the muted list (localStorage `ba-toast-muted`) and returns an inert handle, so keep using the returned handle without a null check. Errors always show. A new mod with toasts needs its entry in `TOAST_SOURCES` in `Mod_Settings.js` (locale namespace + name key, the same string you pass as `mod`).
 - `tools/check-mod-lists.mjs` (part of `check-all.mjs`) fails if a file defines its own toast container or passes a literal mod name to `BAToast.show`.
 
+### Board decorations that look like the game's own actors
+
+Worked example: the Easter egg in `Mod_Settings.js` (`applyAllyEasterEgg`, search `ALLY_EGG`) that walks the
+player's own character between two tiles of the King of the Hill board. Reference for the game side:
+`docs/game_internals.md` -> "King of the Hill" -> "Placing the king on the board". Copy the game, do not invent: every
+piece below was read from the game chunks first (download the chunk, read the component), and each earlier
+guess (static canvas, mirrored frame, canvas name label) looked wrong next to the real thing.
+
+- **It is a DOM decoration, not an actor.** One absolutely positioned wrapper appended to the **parent of the tile
+  elements** (`#tile-index-<n>`), so it shares their coordinate frame. Copy `style.right` / `style.bottom` from the
+  tile (fall back to the computed style): they are `calc(px * var(--zoomFactor))`, so zoom is free. Moving = copy the
+  other tile's values with `transition: right 600ms linear, bottom 600ms linear` (the game's step transition).
+  Size `calc(64px * var(--zoomFactor))`, sprite anchored bottom-right (a 64px sprite on a 32px tile overflows up/left).
+- **Use the server's animated sprite, not the static outfit image.** `/assets/playerOutfit/<id>.webp` is a single pose
+  (sprite + colour mask) and cannot face a direction. The server renders any look as a sheet:
+  `https://api.bestiaryarena.com/sprites/<version>/playerLook/<outfit>-<head>-<body>-<legs>-<feet>-<mount>/{idle,moving}.png`
+  (mount `0` = none). Columns north, east, south, west; rows = frames (idle 1, moving 8 x 300 ms). Read `<version>`
+  and the frame timings from the live king (`state.raids.getSnapshot().context.kingOfTheHill[].holder.king.sprite`),
+  with a hard-coded fallback. Custom Outfiter outfits/mounts are not on the server (404): they cannot use this path.
+- **Reuse the game's sprite markup so its CSS does the work.** `<div class="sprite outfit pointer-events-none
+  {idle|moving} {north|east|south|west}" style="--size:64px;--sWidth:256px;--sHeight:<frames*64>px"><div
+  class="viewport"><img class="actor spritesheet" src=...></div></div>`. The game's `.outfit.<dir> .actor` rules
+  shift the sheet to the direction column. Frames: `img.animate()` with `translateY(-100*i/rows %)` keyframes,
+  `easing: step-end`, `iterations: Infinity`; the moving frames are squeezed into one 600 ms step. Swap
+  class + `src` + animation between idle and moving; set the rest direction after each step.
+- **Whose outfit.** Take it from `serverSide.profilePageData` (`outfitId, head, body, legs, feet, mountId`), not the
+  live `state.player` context: Outfiter writes local-only outfits into the latter. Fetch once, cache, retry at most
+  every 60 s after a failure, drop the cache on cleanup.
+- **HUD (name + HP bar).** Separate element, its own layer (`z-index: 20000`, the game's `ACTOR_HUD_ALIVE`), same
+  `right`/`bottom` as the wrapper and the same transition, 32px x 32px tile box. Inside it a 192px column,
+  `left:50%; bottom:100%; translateX(-50%)`, flex column centred: name (`pixel-font-16`, ally colour `#60c060`,
+  1px black outline via text-shadow) over a 27px x 4px bar (1px black border, black background, fill = hp%). Villains
+  use `#ff6666`. The HUD sits above the tile, not above the 64px sprite box (an earlier version put it on the sprite
+  box and floated too high).
+- **Speech bubbles** copy the game's world message entity (the one behind a creature's "Ti says: ss?"; chunk class
+  with `content: [{ text, color: "message" }]`): a 32px x 32px tile box (the tile's `right`/`bottom`, `z-index: 40000`
+  = `MONSTER_SOUND`) holding a centred column (`revert-pixel-font-spacing-tight`) with one nowrap 16px outlined line
+  per entry, colour `message` = `#f0f000`. First line `<name> says:`, second line the sentence. The game removes it
+  after 3000 ms with `scheduleAction` and fades it out (`animation: fadeOut 200ms 2750ms forwards`); a mod uses a DOM
+  node plus a `setTimeout`, and the Easter egg skips the fade and removes it at once.
+  - *Placement.* Like the game's entity it stays on the tile where it was said (own tile box, not inside the HUD
+    layer, so it does not follow a walking actor). The game centres it on the creature's tile; for the 64px ally the
+    text sits on the HUD's centre line with its bottom edge 8px above the tile top, overlapping the name and bar on
+    the character's head. The 64px box's top edge is too high: outfit art fills only its lower part.
+  - *When.* 30% chance per rest (`ALLY_EGG_SAY_CHANCE`), 0.3-1.5 s into the rest, one bubble at a time, never while
+    paused after a battle result. Timers are cleared on cleanup.
+  - *Which sentence.* Shuffle bag over `ALLY_EGG_SAYINGS`: every sentence once per round in random order, and the
+    first sentence of a new round is never the one just said.
+- **Behaviour like the king.** Walks 2-5 s rest / 600 ms step; stays still once the battle has a **result** (the king
+  keeps walking during the fight: `isPaused: battleWinner !== null`); the mod pauses on `emitEndGame` and resumes at the next `newGame`. The blood pool
+  under him is drawn **only after he died**, so a living ally has none.
+- **Scope and cleanup.** Gate on `selectedMap.selectedRoom.type === 'king'`, remove everything otherwise. Cleanup
+  clears the step and speech timers, removes the sprite, HUD and bubble nodes, resets the pause/broken flags and
+  the cached profile. If the sprite image
+  errors, give up for the session instead of retrying.
+- **Do not**: use `size-scaled-sprite` for the 64px box (it is the 32px tile size), mirror the static frame to fake a
+  direction, copy Outfiter's palette/offset tables (not needed with the server sprite), or mention Easter eggs in any
+  player-facing text.
+
 ## Best Practices
 
 ### Creature lookups

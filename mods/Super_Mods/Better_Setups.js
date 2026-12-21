@@ -3544,9 +3544,10 @@ function getCurrentMapId() {
 const PRIVATE_RUNS_DEBOUNCE_MS = 250;
 const PRIVATE_RUNS_RETRY_MS = 30 * 1000;
 const PRIVATE_RUNS_SETTLE_MS = 150; // the game re-renders its buttons on the next tick after a storage event
-// Callers that pick a setup by label retry for about 2 s; stop making them wait before that, so a slow
-// network ends in their normal Auto-setup fallback instead of a "button not found" failure.
-const PRIVATE_RUNS_MAX_WAIT_MS = 1500;
+// Better Tasker, Raid Hunter and Better Boosted Maps retry for about 7 s (PRIVATE_SETUP_MIN_ATTEMPTS); stop
+// making them wait before that, so a slow network ends in their normal Auto-setup fallback instead of a
+// "button not found" failure. Three lookups in parallel can take over 1.5 s.
+const PRIVATE_RUNS_MAX_WAIT_MS = 6000;
 
 
 const PRIVATE_RUNS_STYLE_ID = 'better-setups-private-runs-style';

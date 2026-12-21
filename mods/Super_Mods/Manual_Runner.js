@@ -1592,7 +1592,7 @@ function updateMainButtonSealedWarning() {
     const currentFloor = getCurrentFloor();
     const showWarning = (Boolean(config.enableAutoSellCreatures) || Boolean(config.enableAutoInjectSealedCreatures)) && currentFloor >= 11;
     const baseText = t('mods.manualRunner.buttonText') || 'Manual Runner';
-    const displayText = showWarning ? `${baseText} ⚠` : baseText;
+    const displayText = showWarning ? `⚠️ ${baseText}` : baseText;
     const tooltip = showWarning
       ? t('mods.manualRunner.autosellWarningTooltip')
       : (t('mods.manualRunner.buttonTooltip') || 'Run manual mode until victory (restarts on defeat)');
@@ -1611,7 +1611,7 @@ function updateMainButtonSealedWarning() {
 
     const updatedButton = document.getElementById(BUTTON_ID);
     if (updatedButton) {
-      updatedButton.style.color = showWarning ? '#e74c3c' : '#ffe066';
+      updatedButton.style.color = showWarning ? '#e74c3c' : '';
     }
   } catch (error) {
     console.warn('[Manual Runner] Error updating main button warning:', error);

@@ -52,6 +52,10 @@
     "modButtonsSwitchVertical": "Mudar para layout vertical",
     "modButtonsHide": "Ocultar botões dos mods",
     "modButtonsShow": "Mostrar botões dos mods",
+    "modButtonsCornerBottomRight": "Inferior direito",
+    "modButtonsCornerBottomLeft": "Inferior esquerdo",
+    "modButtonsCornerTopRight": "Superior direito",
+    "modButtonsCornerTopLeft": "Superior esquerdo",
     "clickToExpandCollapse": "Clique para expandir/recolher",
     "resize": "Redimensionar"
   },

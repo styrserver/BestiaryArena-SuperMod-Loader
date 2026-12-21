@@ -52,6 +52,10 @@
     "modButtonsSwitchVertical": "Switch to vertical layout",
     "modButtonsHide": "Hide mod buttons",
     "modButtonsShow": "Show mod buttons",
+    "modButtonsCornerBottomRight": "Bottom right",
+    "modButtonsCornerBottomLeft": "Bottom left",
+    "modButtonsCornerTopRight": "Top right",
+    "modButtonsCornerTopLeft": "Top left",
     "clickToExpandCollapse": "Click to expand/collapse",
     "resize": "Resize"
   },

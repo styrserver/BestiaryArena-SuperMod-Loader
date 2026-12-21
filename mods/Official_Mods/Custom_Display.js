@@ -489,7 +489,7 @@ function updatePerformanceButton() {
       btn.style.backgroundSize = "auto";
     } else {
       btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-      btn.style.color = "#ffe066";
+      btn.style.color = "";
     }
   }
 }
@@ -508,7 +508,7 @@ function updateGridButton() {
       btn.style.backgroundSize = "auto";
     } else {
       btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-      btn.style.color = "#ffe066";
+      btn.style.color = "";
     }
   }
 }
