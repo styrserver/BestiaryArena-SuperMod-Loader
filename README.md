@@ -97,6 +97,7 @@ The extension requests only what it needs to run mods on Bestiary Arena. See [`p
 - **bestiary-arena-ranking.vercel.app** — Cyclopedia Rankings API
 - **vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app** — optional Firebase-backed features (VIP List, Guilds, Quests, Challenges, Mod Settings best-runs sync)
 - **api.github.com (private runs repository)** — admin-only suggested runs and automatic setups in Highscore Improvements and Better Setups (off by default; a Firebase admin enters a repository and their own token)
+- **supermod-remote-relay.supermodsremote.workers.dev**, **stun.cloudflare.com** — optional SuperMods Remote (connects your paired phone to this PC; used only while pairing or when a phone is paired)
 - **identitytoolkit.googleapis.com**, **securetoken.googleapis.com** — admin-only sign-in (Firebase Authentication) for maintainer tools; only a refresh token is kept on the device, never the password
 
 **Optional (on demand):**

@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.9.0",
+      "changes": [
+        {
+          "mod": "Mod Settings",
+          "type": "added",
+          "text": "Remote tab: control your mods from your phone, no account needed."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Tapping a button on a phone no longer opens its tooltip."
+        }
+      ]
+    },
+    {
       "version": "5.8.9",
       "changes": [
         {

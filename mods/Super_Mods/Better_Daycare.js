@@ -1252,7 +1252,7 @@
   init();
 
   // =======================
-  // 7. Remote config (admin phone page, via window.BARemoteMods in client.js)
+  // 7. Remote config (phone page, via window.BARemoteMods in client.js)
   // =======================
 
   const REMOTE_MAX_QUEUE = 200;
@@ -1268,34 +1268,34 @@
     return !isMonsterMaxed(monster) && !isGazer(monster) && !isSealed(monster) && !inDaycare.has(String(monster.id));
   }
 
+  // The queue in fill order (owned creatures only)
   function remoteGetConfig() {
-    const inDaycare = getMonsterIdsCurrentlyInDaycare();
-    const byId = new Map(getOwnedMonsters().map((m) => [String(m.id), m]));
-    const queue = {};
-    config.queue.forEach((id) => { if (byId.has(String(id))) queue[String(id)] = true; });
-    getOwnedMonsters().forEach((m) => {
-      if (!(String(m.id) in queue) && remoteIsEligible(m, inDaycare) && Object.keys(queue).length < REMOTE_MAX_ELIGIBLE) queue[String(m.id)] = false;
-    });
-    return { autoHandleDaycare: !!config.autoHandleDaycare, queue };
+    const owned = new Set(getOwnedMonsters().map((m) => String(m.id)));
+    return { autoHandleDaycare: !!config.autoHandleDaycare, queue: config.queue.map(String).filter((id) => owned.has(id)) };
+  }
+
+  // A creature as the page's tile: the same portrait, level, star and rarity as buildMonsterPortraitElement
+  function remoteTile(monster) {
+    const level = getMonsterLevel(monster);
+    const star = getStarTierIconSrc(monster, getMonsterTier(monster), level);
+    return {
+      id: String(monster.id), name: remoteLabel(monster), level, rarity: computeStatRarity(monster),
+      src: `/assets/portraits/${monster.gameId}${monster.shiny === true ? '-shiny' : ''}.png`,
+      ...(star ? { star } : {}), ...(monster.shiny === true ? { shiny: true } : {})
+    };
   }
 
   function remoteSchema() {
     const inDaycare = getMonsterIdsCurrentlyInDaycare();
-    const byId = new Map(getOwnedMonsters().map((m) => [String(m.id), m]));
-    const queued = config.queue.map((id) => byId.get(String(id))).filter(Boolean);
-    const queuedIds = new Set(queued.map((m) => String(m.id)));
-    const eligible = getOwnedMonsters()
+    const queuedIds = new Set(config.queue.map(String));
+    const owned = getOwnedMonsters();
+    const eligible = owned
       .filter((m) => !queuedIds.has(String(m.id)) && remoteIsEligible(m, inDaycare))
-      .sort((a, b) => getMonsterLevel(b) - getMonsterLevel(a) || getMonsterTier(b) - getMonsterTier(a))
+      .sort((a, b) => getMonsterLevel(b) - getMonsterLevel(a) || getMonsterTier(b) - getMonsterTier(a) || computeStatRarity(b) - computeStatRarity(a))
       .slice(0, REMOTE_MAX_ELIGIBLE);
-    const items = [
-      ...queued.map((m) => ({ id: String(m.id), name: remoteLabel(m), group: 'In the queue (fill order; new ones go to the end)' })),
-      ...eligible.map((m) => ({ id: String(m.id), name: remoteLabel(m), group: 'Eligible creatures' }))
-    ];
     return [
-      { key: 'autoHandleDaycare', type: 'bool', label: 'Autohandle Daycare' },
-      { type: 'heading', label: 'Queue (reordering is done on the PC)' },
-      { key: 'queue', type: 'boolmap', items, maxOn: REMOTE_MAX_QUEUE }
+      { key: 'autoHandleDaycare', type: 'bool', as: 'switch', label: 'Autohandle Daycare' },
+      { key: 'queue', type: 'queue', max: REMOTE_MAX_QUEUE, items: [...owned.filter((m) => queuedIds.has(String(m.id))), ...eligible].map(remoteTile) }
     ];
   }
 
@@ -1307,19 +1307,18 @@
       let queue = config.queue.slice();
       if (next.queue !== undefined) {
         const wanted = next.queue;
-        if (!wanted || typeof wanted !== 'object' || Array.isArray(wanted)) throw new Error('queue must be an object');
+        if (!Array.isArray(wanted) || !wanted.every((id) => typeof id === 'string')) throw new Error('queue must be a list of creature ids');
         const inDaycare = getMonsterIdsCurrentlyInDaycare();
         const byId = new Map(getOwnedMonsters().map((m) => [String(m.id), m]));
-        Object.entries(wanted).forEach(([id, on]) => {
-          if (typeof on !== 'boolean') throw new Error('queue values must be true/false');
+        const queuedIds = new Set(config.queue.map(String));
+        const ids = [...new Set(wanted)];
+        ids.forEach((id) => {
           const monster = byId.get(id);
           if (!monster) throw new Error('unknown creature: ' + id);
-          if (on && !queue.some((q) => String(q) === id) && !remoteIsEligible(monster, inDaycare)) throw new Error('not eligible for Daycare: ' + remoteLabel(monster));
+          if (!queuedIds.has(id) && !remoteIsEligible(monster, inDaycare)) throw new Error('not eligible for Daycare: ' + remoteLabel(monster));
         });
-        queue = queue.filter((id) => wanted[String(id)] !== false);
-        Object.entries(wanted).forEach(([id, on]) => {
-          if (on && !queue.some((q) => String(q) === id)) queue.push(id);
-        });
+        // Queued creatures that are not owned right now were never shown on the phone: keep them, last.
+        queue = [...ids, ...config.queue.filter((id) => !byId.has(String(id)))];
         if (queue.length > REMOTE_MAX_QUEUE) throw new Error('queue is limited to ' + REMOTE_MAX_QUEUE + ' creatures');
       }
       if (next.autoHandleDaycare !== undefined) config.autoHandleDaycare = next.autoHandleDaycare;

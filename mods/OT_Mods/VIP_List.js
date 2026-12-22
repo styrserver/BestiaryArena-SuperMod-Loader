@@ -3836,7 +3836,7 @@ function markChatModerationDenied(status) {
     if (chatModerationAccess !== 'denied') {
       console.warn(
         '[VIP List] /chat-moderation is blocked by Firebase rules (HTTP ' + status + '). ' +
-        'Add the read rule for chat-moderation in Firebase Console (see docs/chat_documentation.md). ' +
+        'The database rules must allow reading chat-moderation (maintainers only). ' +
         'Delete Message still works; mute/ban need that path.'
       );
     }
@@ -3954,7 +3954,7 @@ async function assertCurrentPlayerCanSendChat(channel) {
 }
 
 /**
- * Writes to /chat-moderation with the admin sign-in (Mod Settings → SuperMod Remote); the database rules
+ * Writes to /chat-moderation with the admin sign-in (Mod Settings → Advanced); the database rules
  * accept nothing else. Null when not signed in, or when the account is not an admin. A refused write never
  * marks the path as denied: reads stay open, and mute/ban checks depend on them.
  */

@@ -236,7 +236,7 @@ Add these under your Realtime Database rules (Firebase Console → Realtime Data
 }
 ```
 
-Give `.write` to single entries (for example `all-chat/$messageId`), never to a whole collection: with a collection-level `.write`, one request can delete everything below it. The `.indexOn` entries are required for:
+The access rules themselves are kept outside this public repository; do not add them here. The `.indexOn` entries are required for:
 
 - **Private inbox polling**: `orderBy="timestamp"` with `startAt` / `limitToLast` on `/messages/{hashedPlayer}` — index must be on **`messages/$player`**, not on `messages` itself (inbox messages are grandchildren of `messages`)
 - **All Chat polling**: `orderBy="timestamp"` with `startAt` / `limitToLast` on `/all-chat` — index on `all-chat` is correct (messages are direct children)
@@ -245,74 +245,25 @@ If an index is missing, the client falls back to a larger full fetch and logs a 
 
 ### All Chat retention
 
-Old All Chat messages are **not** deleted on every client at startup (that would download the entire channel for all users). Retention cleanup runs automatically when VIP List loads and your in-game name is listed in Firebase **`config/admins`**: messages older than **30 days** are deleted.
+Old All Chat messages are **not** deleted on every client at startup (that would download the entire channel for all users). A maintainer's client removes messages older than **30 days**.
 
 **Recommended long-term**: a scheduled **Firebase Cloud Function** or Admin SDK job to delete messages older than 30 days (not included in this mod repo).
-
-### Admin list (`config/admins`)
-
-Maintainers for **All Chat cleanup** (VIP List) and **global guild skill reset** (Mod Settings → Advanced) are loaded from Firebase, not hardcoded in the mod.
-
-**Data shape** (Realtime Database):
-
-```json
-{
-  "config": {
-    "admins": {
-      "muhamad": true,
-      "othername": true
-    }
-  }
-}
-```
-
-Use **lowercase** in-game names as keys. Values must be `true` (or `1`).
-
-**Rules:** everyone may **read** `config/admins`; clients must **not** be allowed to **write** it (edit only in Firebase Console or Admin SDK). See rules snippet below.
-
-The mod caches the list for 5 minutes (`database/firebase-admins.js`).
 
 ### Firebase admins API
 
 Source: `database/firebase-admins.js`. Exposed as `window.FirebaseAdminsAPI` (ready at load).
 
 `refreshAdminList()`, `isPlayerAdmin(name)` (sync, uses the cache), `isPlayerAdminAsync(name)`
-(refreshes first), `getAdminNames()`. List is cached for 5 minutes.
+(refreshes first), `getAdminNames()`. List is cached for 5 minutes. Use it only to show or hide maintainer UI: it is
+not a permission check. Writes that need a maintainer are checked by the database against their sign-in.
 
 ### Chat moderation (`chat-moderation`)
 
-Firebase admins (names in `config/admins`) can **right-click** a chat message to open a moderation menu:
+Firebase admins can **right-click** a chat message to open a moderation menu:
 
 - **Delete Message** — removes that message from All Chat or Guild Chat
 - **Mute** — 1h / 24h / 7d / permanent; muted players cannot send All Chat or Guild Chat
 - **Ban** — blocks All Chat, Guild Chat, and private VIP List chat
 - **Delete All From Player** — removes every All Chat message from that player (All Chat tab only)
 
-Stored under Realtime Database:
-
-```json
-{
-  "chat-moderation": {
-    "muted": {
-      "playername": { "muted": true, "name": "PlayerName", "by": "Admin", "at": 0, "until": null }
-    },
-    "banned": {
-      "playername": { "banned": true, "name": "PlayerName", "by": "Admin", "at": 0 }
-    }
-  }
-}
-```
-
-Mute/ban checks are enforced client-side when sending (same trust model as other admin tools).
-
-**Required Realtime Database rules** (Firebase Console → Realtime Database → Rules). Add this sibling under the root `"rules"` object (alongside `all-chat`, `messages`, etc.):
-
-```json
-"chat-moderation": {
-  ".read": true,
-  "muted": { "$player": { ".write": "auth != null && root.child('admin-uids').child(auth.uid).val() === true" } },
-  "banned": { "$player": { ".write": "auth != null && root.child('admin-uids').child(auth.uid).val() === true" } }
-}
-```
-
-Everyone can read the records (clients check them before sending). Mute, unmute, ban and unban need a signed-in Firebase admin account; without it the menu action shows a sign-in message.
+Mute, unmute, ban and unban need a signed-in Firebase admin account; without it the menu action shows a sign-in message.

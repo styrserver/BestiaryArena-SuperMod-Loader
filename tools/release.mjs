@@ -154,11 +154,23 @@ for (let i = 0; i < 12 && !runId; i++) {
   if (!runId) await sleep(5000);
 }
 if (!runId) fail('the workflow did not start: check the Actions tab (a version change in manifest.json is what starts it)');
-const watched = run(gh, ['run', 'watch', runId, '--exit-status'], { allowFail: true, inherit: true }).ok;
-console.log(run(gh, ['run', 'view', runId], { allowFail: true }).out.split('\n').slice(0, 8).join('\n'));
-if (!watched) fail(`the release run failed: gh run view ${runId} --log-failed   (one store can succeed while the other fails)`);
+// `gh run watch` also exits non-zero when the connection drops, so only the run's own conclusion decides.
+let result = null;
+for (let unreachable = 0; result?.status !== 'completed';) {
+  run(gh, ['run', 'watch', runId], { allowFail: true, inherit: true });
+  const view = run(gh, ['run', 'view', runId, '--json', 'status,conclusion,jobs'], { allowFail: true });
+  result = view.ok ? JSON.parse(view.out) : null;
+  unreachable = view.ok ? 0 : unreachable + 1;
+  if (unreachable === 10) fail(`pushed, but GitHub cannot be reached, so the result is unknown. Check: gh run view ${runId}   (if it succeeded: node tools/release.mjs --start-next)`);
+  if (result?.status !== 'completed') {
+    console.log('Lost the connection to the run, retrying...');
+    await sleep(10000);
+  }
+}
+for (const job of result.jobs) console.log(`${job.name}: ${job.conclusion}`);
+if (result.conclusion !== 'success') fail(`the release run failed: gh run view ${runId} --log-failed   (one store can succeed while the other fails)`);
 // A green run can still have uploaded nothing: the Firefox job is skipped when the workflow saw no release.
-const firefox = run(gh, ['run', 'view', runId, '--json', 'jobs', '-q', '.jobs[] | select(.name=="firefox") | .conclusion']).out;
+const firefox = result.jobs.find((job) => job.name === 'firefox')?.conclusion;
 if (firefox !== 'success') fail(`the run uploaded nothing (firefox job: ${firefox || 'missing'}). To publish ${version}: gh workflow run release.yml -f publish=true`);
 console.log(`\nSubmitted ${version}. Chrome now reviews it (pending until Google approves); AMO lists it as soon as it is approved.`);
 startNextVersion();

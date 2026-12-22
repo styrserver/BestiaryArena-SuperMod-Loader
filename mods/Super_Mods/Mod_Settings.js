@@ -547,6 +547,11 @@ const SETTINGS_SEARCH_INDEX = {
     [SB + 'firebaseBestRunsUploadTitle', SB + 'firebaseBestRunsUploadLabel', SB + 'firebaseBestRunsUploadTooltip', SB + 'firebaseRunsPasswordLabel', SB + 'firebaseUploadRegionsLabel'],
     [SB + 'firebaseAutoUploadRunsLabel']
   ],
+  remote: [
+    ['mods.betterUI.remotePair', 'mods.betterUI.remoteTitle', 'mods.betterUI.remoteDesc'],
+    ['mods.betterUI.remoteEnabled', 'mods.betterUI.remoteTitle'],
+    ['mods.betterUI.remoteTwoStep', 'mods.betterUI.remoteTitle']
+  ],
   'hunt-analyzer': [
     [SB + 'huntPersistLabel', SB + 'huntPersistTooltip'],
     [SB + 'huntIncludeCreatureSellLabel', SB + 'huntIncludeCreatureSellTooltip'],
@@ -10375,6 +10380,7 @@ function showSettingsModal() {
       { id: 'ot-mods', label: t('mods.betterUI.menuOtMods'), selected: false, requiresMod: true },
       { id: 'mod-coordination', label: t('mods.betterUI.menuModCoordination'), selected: false },
       { id: 'toasts', label: t('mods.betterUI.menuToasts'), selected: false },
+      ...(window.SuperModLink?.isAvailable() ? [{ id: 'remote', label: t('mods.betterUI.menuRemote'), selected: false }] : []),
       { id: 'advanced', label: t('mods.betterUI.menuAdvanced'), selected: false },
       { id: 'backup', label: t('mods.betterUI.menuBackup'), selected: false }
     ];
@@ -10933,33 +10939,42 @@ function showSettingsModal() {
             </div>
             <div id="best-runs-admin-status" style="font-size: 12px; color: #9aa5b5; min-height: 18px;"></div>
           </div>
-          <div id="remote-control-admin-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); display: none;">
-            <h4 style="margin: 0 0 10px 0; color: #ff6b6b; font-size: 14px;">SuperMod Remote</h4>
-            <p style="margin: 0 0 8px 0; font-size: 11px; color: #888;">Control Raid Hunter, Tasker, Boosted Maps and Autoseller on this PC from your phone. Sign in once; only a refresh token is kept, never the password.</p>
-            <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 12px; color: #9aa5b5;">
-              <span style="flex: 1; min-width: 0;">Phone page: <a id="remote-control-page-link" href="https://styrserver.github.io/rc-page/" target="_blank" rel="noopener" style="color: #ffe066; pointer-events: auto;">styrserver.github.io/rc-page</a></span>
-              <button type="button" id="remote-control-copy-btn" class="btn btn-secondary" style="flex: none; pointer-events: auto;">Copy link</button>
+          <div id="admin-signin-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); display: none;">
+            <h4 style="margin: 0 0 10px 0; color: #ff6b6b; font-size: 14px;">Admin sign-in (chat moderation)</h4>
+            <p style="margin: 0 0 8px 0; font-size: 11px; color: #888;">Needed to mute, ban and moderate chat. Only a refresh token is kept, never the password.</p>
+            <div id="admin-signin-form" style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px;">
+              <label for="admin-signin-email" style="font-size: 12px; color: #bbb;">Admin email</label>
+              <input type="email" id="admin-signin-email" autocomplete="username" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <label for="admin-signin-password" style="font-size: 12px; color: #bbb;">Password (not stored)</label>
+              <input type="password" id="admin-signin-password" autocomplete="current-password" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
             </div>
-            <div style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px;">
-              <label for="remote-control-device" style="font-size: 12px; color: #bbb;">Device name</label>
-              <input type="text" id="remote-control-device" autocomplete="off" spellcheck="false" placeholder="e.g. main" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
-              <div style="font-size: 11px; color: #888; margin-bottom: 4px;">Type this name on the phone. Letters, digits, - and _.</div>
-              <label for="remote-control-email" class="remote-control-signin" style="font-size: 12px; color: #bbb;">Admin email</label>
-              <input type="email" id="remote-control-email" class="remote-control-signin" autocomplete="username" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
-              <label for="remote-control-password" class="remote-control-signin" style="font-size: 12px; color: #bbb;">Password (not stored)</label>
-              <input type="password" id="remote-control-password" class="remote-control-signin" autocomplete="current-password" style="width: 100%; padding: 6px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; pointer-events: auto;" onclick="event.stopPropagation();">
-              <div id="remote-control-takeover-note" style="display: none; font-size: 11px; color: #ffd93d;">This name is used by another PC. Take over disconnects that PC and connects this one.</div>
-              <div style="display: flex; gap: 8px; margin-top: 4px;">
-                <button type="button" id="remote-control-connect-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;">Connect</button>
-                <button type="button" id="remote-control-disconnect-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;" title="Stop the remote on this PC; stays signed in">Disconnect</button>
-                <button type="button" id="remote-control-signout-btn" class="btn btn-secondary" style="flex: 1; pointer-events: auto;" title="Stop the remote and forget the sign-in">Sign out</button>
-              </div>
-            </div>
-            <div id="remote-control-status" style="font-size: 12px; color: #9aa5b5; min-height: 18px;"></div>
-            <div id="remote-control-info" style="font-size: 11px; color: #888; margin-top: 4px; white-space: pre-line;"></div>
+            <button type="button" id="admin-signin-btn" class="btn btn-secondary" style="width: 100%; pointer-events: auto;"></button>
+            <div id="admin-signin-status" style="font-size: 12px; color: #9aa5b5; min-height: 18px; margin-top: 4px;"></div>
           </div>
         `;
         rightColumn.appendChild(advancedContent);
+      } else if (categoryId === 'remote') {
+        const remoteContent = document.createElement('div');
+        remoteContent.innerHTML = `
+          <div id="remote-link-section" style="display: none;">
+            <h4 style="margin: 0 0 10px 0; color: #ffaa00; font-size: 14px;">${t('mods.betterUI.remoteTitle')}</h4>
+            <p style="margin: 0 0 8px 0; font-size: 11px; color: #888;">${t('mods.betterUI.remoteDesc')}</p>
+            ${settingsCheckboxRowHtml('remote-link-on', `<span>${t('mods.betterUI.remoteEnabled')}</span>`)}
+            ${settingsCheckboxRowHtml('remote-link-two-step', `<span>${t('mods.betterUI.remoteTwoStep')}</span>`)}
+            <div id="remote-link-status" style="font-size: 12px; color: #9aa5b5; margin-bottom: 8px;"></div>
+            <div id="remote-link-phones"></div>
+            <button type="button" id="remote-link-pair" class="btn btn-secondary" style="width: 100%; pointer-events: auto;">${t('mods.betterUI.remotePair')}</button>
+            <div id="remote-link-pairing" style="display: none; margin-top: 8px; padding: 8px; background: rgba(0,0,0,0.3); text-align: center;">
+              <div id="remote-link-pairing-text" style="font-size: 12px; color: #ccc;"></div>
+              <div id="remote-link-code" style="margin: 8px 0; font-size: 20px; color: #ffe066; user-select: text;"></div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" id="remote-link-yes" class="btn btn-secondary" style="flex: 1; pointer-events: auto;"></button>
+                <button type="button" id="remote-link-no" class="btn btn-secondary" style="flex: 1; pointer-events: auto;"></button>
+              </div>
+            </div>
+          </div>
+        `;
+        rightColumn.appendChild(remoteContent);
       } else if (categoryId === 'hunt-analyzer') {
         ensureHuntAnalyzerSettingsStyle();
         const huntAnalyzerContent = document.createElement('div');
@@ -12581,154 +12596,124 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         });
       }
 
-      // Admin-only SuperMod Remote. The engine lives in content/client.js (window.SuperModRemote); this is its UI.
-      const remoteSection = content.querySelector('#remote-control-admin-section');
-      if (remoteSection) {
-        const remoteDevice = content.querySelector('#remote-control-device');
-        const remoteEmail = content.querySelector('#remote-control-email');
-        const remotePassword = content.querySelector('#remote-control-password');
-        const remoteConnectBtn = content.querySelector('#remote-control-connect-btn');
-        const remoteDisconnectBtn = content.querySelector('#remote-control-disconnect-btn');
-        const remoteSignOutBtn = content.querySelector('#remote-control-signout-btn');
-        const remoteCopyBtn = content.querySelector('#remote-control-copy-btn');
-        const remoteTakeoverNote = content.querySelector('#remote-control-takeover-note');
-        const remoteInfo = content.querySelector('#remote-control-info');
-        const remoteStatus = content.querySelector('#remote-control-status');
-        let remoteUnsubscribe = null;
-        // Leaving the tab or closing the modal drops the status listener.
-        modSettingsModalWatchCleanups.push(() => {
-          if (remoteUnsubscribe) { remoteUnsubscribe(); remoteUnsubscribe = null; }
+      // SuperMods Remote for everyone: pair a phone with a one-time code (engine: window.SuperModLink in content/client.js).
+      const linkSection = content.querySelector('#remote-link-section');
+      const link = window.SuperModLink;
+      if (linkSection && link?.isAvailable()) {
+        const el = (name) => content.querySelector('#remote-link-' + name);
+        const onBox = el('on');
+        const twoStepBox = el('two-step');
+        const yesBtn = el('yes');
+        const noBtn = el('no');
+        let pairError = '';
+        const renderLink = () => {
+          const info = link.getInfo();
+          onBox.checked = info.on;
+          twoStepBox.checked = info.twoStep;
+          const live = info.phones.some((phone) => phone.connected);
+          const key = pairError || (!info.phones.length ? 'remoteNoPhones' : !info.on ? 'remoteOff' : live ? 'remoteConnected'
+            : { online: 'remoteReady', waiting: 'remoteOtherTab' }[info.status] || 'remoteConnecting');
+          el('status').textContent = t('mods.betterUI.' + key);
+          el('status').style.color = pairError ? '#ff6b6b' : live ? '#4ade80' : '#9aa5b5';
+          el('phones').replaceChildren(...info.phones.map((phone) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 12px; color: #ccc;';
+            const label = document.createElement('span');
+            label.style.cssText = 'flex: 1; min-width: 0; overflow-wrap: anywhere;';
+            const used = phone.connected ? t('mods.betterUI.remoteConnected')
+              : phone.lastUsed ? tReplace('mods.betterUI.remoteLastUsed', { date: new Date(phone.lastUsed).toLocaleString() }) : t('mods.betterUI.remoteNeverUsed');
+            label.textContent = phone.name + ' - ' + used;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = t('mods.betterUI.remoteRemove');
+            applyAdvancedActionButtonStyle(remove, { variant: 'red' });
+            remove.addEventListener('click', () => link.removePhone(phone.id));
+            row.append(label, remove);
+            return row;
+          }));
+          const pairing = info.pairing;
+          el('pair').style.display = pairing || info.phones.length ? 'none' : ''; // one phone: remove it to pair another
+          el('pairing').style.display = pairing ? '' : 'none';
+          if (!pairing) return;
+          el('pairing-text').textContent = pairing.request
+            ? tReplace('mods.betterUI.remoteAsk', { name: pairing.request })
+            : t('mods.betterUI.remoteEnterCode') + ' ' + pairing.link.split('#')[0].replace('https://', '');
+          el('code').textContent = pairing.request ? '' : pairing.code;
+          yesBtn.textContent = t('mods.betterUI.' + (pairing.request ? 'remoteAllow' : 'remoteCopyLink'));
+          noBtn.textContent = t('mods.betterUI.' + (pairing.request ? 'remoteDeny' : 'remoteCancel'));
+        };
+        applyAdvancedActionButtonStyle(el('pair'), { variant: 'green' });
+        applyAdvancedActionButtonStyle(yesBtn, { variant: 'green' });
+        applyAdvancedActionButtonStyle(noBtn, { variant: 'red' });
+        onBox.addEventListener('change', () => link.setOn(onBox.checked));
+        twoStepBox.addEventListener('change', () => link.setTwoStep(twoStepBox.checked));
+        el('pair').addEventListener('click', () => {
+          pairError = '';
+          link.startPairing().catch((error) => {
+            if (error.message !== 'max-phones') console.error('[SuperMods Remote] Pairing could not start:', error);
+            pairError = error.message === 'max-phones' ? 'remoteTooMany' : 'remotePairFailed';
+            link.cancelPairing('could not start');
+            renderLink();
+          });
         });
-        const remoteApi = () => window.SuperModRemote;
-        // Signed out: sign-in form + Connect. Signed in, not running: device name + Connect + Sign out (no password).
-        // Running: device name (locked) + Disconnect (keeps the sign-in) + Sign out.
-        const refreshRemoteView = () => {
-          const api = remoteApi();
-          const signedIn = !!api?.isSignedIn();
-          const running = !!api?.isRunning();
-          const takeOver = !!api?.canTakeOver?.();
-          content.querySelectorAll('.remote-control-signin').forEach((el) => { el.style.display = signedIn ? 'none' : ''; });
-          remoteConnectBtn.style.display = running ? 'none' : '';
-          remoteConnectBtn.textContent = takeOver ? 'Take over' : 'Connect';
-          remoteTakeoverNote.style.display = takeOver ? '' : 'none';
-          remoteDisconnectBtn.style.display = running ? '' : 'none';
-          remoteSignOutBtn.style.display = signedIn ? '' : 'none';
-          remoteDevice.readOnly = running;
-          remoteDevice.style.opacity = running ? '0.6' : '1';
-          // While connected: who can be controlled and what the phone did last.
-          const info = running && api?.getInfo ? api.getInfo() : null;
-          const lines = [];
-          if (info?.connected) {
-            if (info.mods.length) lines.push('The phone can change: ' + info.mods.join(', '));
-            const last = info.lastResult;
-            if (last && last.at) {
-              const mins = Math.max(0, Math.round((Date.now() - last.at) / 60000));
-              lines.push('Last phone command: ' + (last.ok ? '' : 'refused, ') + last.msg + ' (' + (mins < 1 ? 'just now' : mins + ' min ago') + ')');
-            }
+        yesBtn.addEventListener('click', async () => {
+          const pairing = link.getInfo().pairing;
+          if (pairing?.request) { link.answerPairing(true).catch((error) => console.error('[SuperMods Remote] Pairing failed:', error)); return; }
+          if (!pairing?.link) return;
+          try {
+            await navigator.clipboard.writeText(pairing.link);
+            yesBtn.textContent = t('mods.betterUI.remoteCopied');
+          } catch (_) { /* no clipboard access: the code is still on screen */ }
+        });
+        noBtn.addEventListener('click', () => (link.getInfo().pairing?.request ? link.answerPairing(false) : link.cancelPairing()));
+        const stopLinkUpdates = link.onChange(renderLink);
+        // Closing the settings also ends an open pairing: nobody could press Allow any more.
+        modSettingsModalWatchCleanups.push(() => { stopLinkUpdates(); link.cancelPairing('settings closed'); });
+        linkSection.style.display = 'block';
+        renderLink();
+      }
+
+      // Admin sign-in for chat moderation (window.SuperModRemote in content/client.js holds the token).
+      const adminSignInSection = content.querySelector('#admin-signin-section');
+      const adminSignIn = window.SuperModRemote;
+      if (adminSignInSection && adminSignIn) {
+        const signInForm = content.querySelector('#admin-signin-form');
+        const signInEmail = content.querySelector('#admin-signin-email');
+        const signInPassword = content.querySelector('#admin-signin-password');
+        const signInBtn = content.querySelector('#admin-signin-btn');
+        const signInStatus = content.querySelector('#admin-signin-status');
+        const renderSignIn = (error = '') => {
+          const signedIn = adminSignIn.isSignedIn();
+          signInForm.style.display = signedIn ? 'none' : 'flex';
+          signInBtn.textContent = signedIn ? 'Sign out' : 'Sign in';
+          signInStatus.textContent = error || (signedIn ? 'Signed in' : 'Not signed in');
+          signInStatus.style.color = error ? '#ff6b6b' : signedIn ? '#4ade80' : '#9aa5b5';
+        };
+        signInBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (adminSignIn.isSignedIn()) { adminSignIn.signOut(); renderSignIn(); return; }
+          signInBtn.disabled = true;
+          try {
+            await adminSignIn.signIn(signInEmail.value.trim(), signInPassword.value);
+            renderSignIn();
+          } catch (error) {
+            renderSignIn('Sign-in failed: ' + error.message);
+          } finally {
+            signInPassword.value = '';
+            signInBtn.disabled = false;
           }
-          remoteInfo.textContent = lines.join('\n');
-        };
-        // Green = connected, yellow = on the way, red = needs you; anything else stays grey.
-        const remoteStatusColor = (text) => {
-          if (/^connected/i.test(text)) return '#4ade80';
-          if (/fail|denied|taken|in use|signed out:|not available|letters, digits|another tab/i.test(text)) return '#ff6b6b';
-          if (/connecting|reconnecting|signing in/i.test(text)) return '#ffd93d';
-          return '#9aa5b5';
-        };
-        const showRemoteStatus = (text) => {
-          if (!remoteStatus.isConnected) {
-            if (remoteUnsubscribe) { remoteUnsubscribe(); remoteUnsubscribe = null; }
-            return;
-          }
-          const api = remoteApi();
-          const shown = /^connected$/i.test(text) && api ? 'Connected as "' + api.getDevice() + '"' : text;
-          remoteStatus.textContent = shown;
-          remoteStatus.style.color = remoteStatusColor(text);
-          refreshRemoteView();
-        };
+        });
+        [signInEmail, signInPassword].forEach((input) => input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); signInBtn.click(); } }));
+        applyAdvancedActionButtonStyle(signInBtn, { fullWidth: true });
+        renderSignIn();
         const adminName = getCurrentPlayerName();
         const adminApi = window.FirebaseAdminsAPI;
         if (adminName && typeof adminApi?.isPlayerAdminAsync === 'function') {
           adminApi.isPlayerAdminAsync(adminName).then((allowed) => {
-            if (!allowed || !remoteSection.isConnected) return;
-            remoteSection.style.display = 'block';
-            const api = remoteApi();
-            if (api) {
-              remoteDevice.value = api.getDevice();
-              showRemoteStatus(api.getStatus());
-              remoteUnsubscribe = api.onStatus(showRemoteStatus);
-            } else {
-              showRemoteStatus('Remote engine is not available');
-            }
-            refreshRemoteView();
+            if (allowed) adminSignInSection.style.display = 'block';
           }).catch(() => {});
         }
-        applyAdvancedActionButtonStyle(remoteConnectBtn, { variant: 'green' });
-        applyAdvancedActionButtonStyle(remoteDisconnectBtn);
-        applyAdvancedActionButtonStyle(remoteSignOutBtn, { variant: 'red' });
-        applyAdvancedActionButtonStyle(remoteCopyBtn);
-        const onRemoteCopy = async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const url = content.querySelector('#remote-control-page-link').href;
-          try {
-            await navigator.clipboard.writeText(url);
-            remoteCopyBtn.textContent = 'Copied';
-          } catch (_) {
-            remoteCopyBtn.textContent = 'Copy failed';
-          }
-          setTimeout(() => { if (remoteCopyBtn.isConnected) remoteCopyBtn.textContent = 'Copy link'; }, 2000);
-        };
-        remoteCopyBtn.addEventListener('click', onRemoteCopy);
-        // Enter in the sign-in fields or the device name presses Connect (when it is shown).
-        const onRemoteEnter = (e) => {
-          if (e.key !== 'Enter' || remoteConnectBtn.style.display === 'none') return;
-          e.preventDefault();
-          remoteConnectBtn.click();
-        };
-        [remoteDevice, remoteEmail, remotePassword].forEach((el) => el.addEventListener('keydown', onRemoteEnter));
-        remoteSignOutBtn.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          remoteSignOutBtn.disabled = true;
-          try {
-            await remoteApi()?.signOut?.();
-          } finally {
-            remoteSignOutBtn.disabled = false;
-            refreshRemoteView();
-          }
-        });
-        remoteConnectBtn.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const api = remoteApi();
-          if (!api) {
-            showRemoteStatus('Remote engine is not available');
-            return;
-          }
-          if (!remoteUnsubscribe) remoteUnsubscribe = api.onStatus(showRemoteStatus);
-          remoteConnectBtn.disabled = true;
-          try {
-            // Signed in: the sign-in fields are hidden, so ignore anything a browser autofilled into them.
-            const signedIn = !!api.isSignedIn();
-            await api.connect(remoteDevice.value.trim(), signedIn ? '' : remoteEmail.value.trim(), signedIn ? '' : remotePassword.value, !!api.canTakeOver?.());
-          } finally {
-            remotePassword.value = '';
-            remoteConnectBtn.disabled = false;
-            refreshRemoteView();
-          }
-        });
-        remoteDisconnectBtn.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          remoteDisconnectBtn.disabled = true;
-          try {
-            await remoteApi()?.disconnect();
-          } finally {
-            remoteDisconnectBtn.disabled = false;
-            refreshRemoteView();
-          }
-        });
       }
 
       const perfOverlayCheckbox = content.querySelector('#perf-overlay-toggle');
@@ -15811,7 +15796,11 @@ const ALLY_EGG_SAYINGS = [
   'leave',
   'buy bp sd 5k',
   'u gm?',
-  'help! pk!'
+  'help! pk!',
+  'sell bp hmm 1k ea no travel',
+  'come kill botter ank larvas pls',
+  'pls 150 gp for boat travel',
+  'fast hands? come thais dp'
 ];
 const ALLY_EGG_STEP_MS = 600;
 const ALLY_EGG_REST_MIN_MS = 2000;
@@ -20625,9 +20614,12 @@ function stopLagRefreshMonitor() {
 // Native title="" tooltips cannot be sized by page code, so long ones (the warning texts) stretch across the screen.
 // While the pointer rests on an element with a title, the title is moved to data-ba-title (silencing the native
 // tooltip) and shown in our own box with a max width, then put back when the pointer leaves.
+// A tap also sends a mouseover, with no mouseout after it: the box would open on every button press and stay. After a
+// touch only elements that are not controls show it, so info and warning icons can still be tapped to read.
 const TITLE_TOOLTIP_DELAY_MS = 400;
+const TITLE_TOOLTIP_CONTROLS = 'button, a[href], input, select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]';
 const TITLE_TOOLTIP_ID = 'ba-title-tooltip';
-const titleTooltip = { active: false, target: null, box: null, showTimer: null, watchTimer: null };
+const titleTooltip = { active: false, touch: false, target: null, box: null, showTimer: null, watchTimer: null };
 
 function hideTitleTooltip() {
   clearTimeout(titleTooltip.showTimer);
@@ -20674,11 +20666,17 @@ function showTitleTooltip(el, x, y) {
   }, 500);
 }
 
+// Runs before the mouseover of the same pointer, so a mouse on a touch laptop gets its tooltips back at once.
+function onTitleTooltipPointerOver(e) {
+  titleTooltip.touch = e.pointerType === 'touch';
+}
+
 function onTitleTooltipOver(e) {
   const el = e.target instanceof Element ? e.target.closest('[title], [data-ba-title]') : null;
   if (el === titleTooltip.target) return;
   hideTitleTooltip();
   if (!el || !el.getAttribute('title')) return;
+  if (titleTooltip.touch && el.closest(TITLE_TOOLTIP_CONTROLS)) return;
   el.setAttribute('data-ba-title', el.getAttribute('title'));
   el.removeAttribute('title');
   titleTooltip.target = el;
@@ -20696,6 +20694,7 @@ function onTitleTooltipOut(e) {
 function initTitleTooltips() {
   if (titleTooltip.active) return;
   titleTooltip.active = true;
+  document.addEventListener('pointerover', onTitleTooltipPointerOver, true);
   document.addEventListener('mouseover', onTitleTooltipOver, true);
   document.addEventListener('mouseout', onTitleTooltipOut, true);
   document.addEventListener('pointerdown', hideTitleTooltip, true);
@@ -20707,6 +20706,7 @@ function removeTitleTooltips() {
   if (!titleTooltip.active) return;
   titleTooltip.active = false;
   hideTitleTooltip();
+  document.removeEventListener('pointerover', onTitleTooltipPointerOver, true);
   document.removeEventListener('mouseover', onTitleTooltipOver, true);
   document.removeEventListener('mouseout', onTitleTooltipOut, true);
   document.removeEventListener('pointerdown', hideTitleTooltip, true);

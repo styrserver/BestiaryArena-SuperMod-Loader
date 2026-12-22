@@ -7597,7 +7597,7 @@ Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
 // Removed again in cleanupHuntAnalyzer()
 (window.BestiaryPerfReportProviders = window.BestiaryPerfReportProviders || []).push(huntAnalyzerPerfReport);
 
-// Read-only tab for the admin phone page (window.BARemoteMods in client.js). The page draws headings as
+// Read-only tab for the phone page (window.BARemoteMods in client.js). The page draws headings as
 // text, so the numbers travel in the schema; there is nothing to edit and apply() refuses everything.
 function huntRemoteStats() {
     const totals = HuntAnalyzerState.totals;
@@ -7614,9 +7614,12 @@ function huntRemoteSchema() {
     const wins = Number(totals.wins) || 0;
     const losses = Number(totals.losses) || 0;
     const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
-    const line = (label, value) => ({ type: 'stat', label: label + ': ' + value });
+    const line = (label, value) => ({ type: 'stat', tab: 'Totals', label: label + ': ' + value });
+    const loot = huntRemoteLootSchema(n).map((field) => ({ ...field, tab: 'Loot report' }));
     return [
-        { type: 'heading', label: 'Hunt Analyzer stats from the PC (totals follow the PC panel filter)' },
+        // The first field decides which tab comes first; the first stat row (total battles) is the Home tab's summary.
+        ...loot.slice(0, 1),
+        { type: 'note', tab: 'Totals', label: 'Totals follow the filter of the panel on the PC.' },
         line('Battles', n(HuntAnalyzerState.session.count)),
         line('Wins / losses', n(wins) + ' / ' + n(losses) + ' (' + winRate + ')'),
         line('Play time', hours > 0 ? Math.round(hours * 10) / 10 + ' h' : '-'),
@@ -7629,7 +7632,7 @@ function huntRemoteSchema() {
         line('Shiny / sealed', n(totals.shiny) + ' / ' + n(totals.sealed)),
         line('Stamina spent / recovered', n(totals.staminaSpent) + ' / ' + n(totals.staminaRecovered)),
         line('Dragon Plant collects', n(totals.dragonPlantCollects)),
-        ...huntRemoteLootSchema(n)
+        ...loot.slice(1)
     ];
 }
 
@@ -7772,12 +7775,10 @@ function huntRemoteLootSchema(n) {
     });
     const heading = (label) => ({ type: 'heading', label });
     const row = (label, value) => ({ type: 'stat', label: label + ': ' + value });
-    const floorLabel = filter.floor === 'ALL' ? 'all floors' : getFloorFilterLabel(filter.floor === 'UNKNOWN' ? 'UNKNOWN' : Number(filter.floor));
     const out = [
         { key: 'map', type: 'select', label: 'Map', options: ['ALL', ...choices.maps], optionLabels: ['All maps', ...choices.maps] },
         { key: 'floor', type: 'select', label: 'Floor', options: ['ALL', ...choices.floors],
             optionLabels: ['All floors', ...choices.floors.map((f) => (f === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(Number(f))))] },
-        row('Loot report', `${filter.map === 'ALL' ? 'all maps' : filter.map}, ${floorLabel}`),
         row('Battles', n(group.sessions)),
         row('Wins / losses', `${n(group.wins)} / ${n(group.losses)} (${getWinRatePercent(group.wins, group.losses)}%)`),
         row('Gold', n(group.totalGold)),

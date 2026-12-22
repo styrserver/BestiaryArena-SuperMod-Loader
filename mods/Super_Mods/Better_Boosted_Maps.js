@@ -5788,15 +5788,12 @@ if (typeof window !== 'undefined') {
 }
 
 // ---- Remote config interface ------------------------------------------------------------------------
-// Used by the admin-only phone page through the SuperMod Remote engine in client.js (window.BARemoteMods). The
+// Used by the phone page (SuperMods Remote, client.js) (window.BARemoteMods). The
 // engine never writes this mod's storage itself: every incoming value goes through apply() below.
 const BBM_REMOTE_BOOLS = [
-    ['autoNavigate', 'Auto-navigate to the boosted map'],
-    ['autoSetup', 'Auto-setup the board'],
     ['autoRefillStamina', 'Auto-refill Stamina'],
     ['fasterAutoplay', 'Faster Autoplay'],
-    ['enableAutoplant', 'Enable Autoplant'],
-    ['showNotification', 'Show notifications']
+    ['enableAutoplant', 'Enable Autoplant']
 ];
 const BBM_REMOTE_TRI = { inherit: null, on: true, off: false };
 
@@ -5845,18 +5842,11 @@ function bbmRemoteSchema() {
     const setupOptions = getAvailableSetupOptions();
     const floors = Array.from({ length: 16 }, (_, i) => String(i));
     return [
-        { key: 'enabled', type: 'bool', label: 'Better Boosted Maps enabled' },
-        ...BBM_REMOTE_BOOLS.map(([key, label]) => ({ key, type: 'bool', label })),
+        { key: 'enabled', type: 'bool', as: 'switch', label: 'Better Boosted Maps' },
         { key: 'setupMethod', type: 'select', label: 'Setup method', options: setupOptions },
-        { type: 'heading', label: 'Fallback map' },
-        { key: 'fallbackEnabled', type: 'bool', label: 'Farm a fallback map when there is no usable boosted map' },
-        { key: 'fallbackRoomId', type: 'select', label: 'Fallback map', options: ['', ...maps.map(m => m.id)], optionLabels: ['(none)', ...maps.map(m => m.name)] },
-        { key: 'fallbackFloor', type: 'select', label: 'Fallback floor', options: floors },
-        { key: 'fallbackSetupMethod', type: 'select', label: 'Fallback setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
-        { key: 'fallbackAutoRefillStamina', type: 'select', label: 'Fallback auto-refill Stamina', options: ['inherit', 'on', 'off'] },
-        { type: 'heading', label: 'Maps to farm (floor, gear = setup and stamina for that map)' },
+        ...BBM_REMOTE_BOOLS.map(([key, label]) => ({ key, type: 'bool', label })),
         {
-            key: 'maps', type: 'boolmap', items: maps,
+            key: 'maps', type: 'boolmap', tab: 'Maps', items: maps,
             pair: { key: 'mapFloors', min: 0, max: 15, prefix: 'F', title: 'Default floor for this map' },
             detail: {
                 key: 'mapSettingsJson', full: false, title: 'Setup and stamina for this map',
@@ -5866,8 +5856,13 @@ function bbmRemoteSchema() {
                 ]
             }
         },
-        { type: 'heading', label: 'Equipment to farm (equipment rules per map are edited on the PC and kept as they are)' },
-        { key: 'equipment', type: 'boolmap', items: equipment }
+        { key: 'equipment', type: 'boolmap', tab: 'Equipment', items: equipment },
+        { key: 'fallbackEnabled', type: 'bool', as: 'switch', tab: 'Fallback', label: 'Fallback map' },
+        { type: 'note', tab: 'Fallback', label: 'Farmed when there is no usable boosted map.' },
+        { key: 'fallbackRoomId', type: 'select', tab: 'Fallback', label: 'Map', options: ['', ...maps.map(m => m.id)], optionLabels: ['(none)', ...maps.map(m => m.name)], optionGroups: ['', ...maps.map(m => m.group)] },
+        { key: 'fallbackFloor', type: 'select', tab: 'Fallback', label: 'Floor', options: floors, optionLabels: floors.map(n => 'Floor ' + n) },
+        { key: 'fallbackSetupMethod', type: 'select', tab: 'Fallback', label: 'Setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
+        { key: 'fallbackAutoRefillStamina', type: 'select', tab: 'Fallback', label: 'Auto-refill Stamina', options: ['inherit', 'on', 'off'], optionLabels: ['Default', 'On', 'Off'] }
     ];
 }
 

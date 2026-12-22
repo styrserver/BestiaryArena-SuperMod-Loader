@@ -6470,7 +6470,7 @@ function rcBuildCatalog() {
             raids.forEach(name => catalog.push({ n: name, r: region, e: !isStaticRaidEventName(name) }));
         });
     } catch (error) {
-        console.warn('[SuperMod Remote] Raid Hunter raid list unavailable:', error.message);
+        console.warn('[SuperMods Remote] Raid Hunter raid list unavailable:', error.message);
     }
     return catalog;
 }
@@ -6488,7 +6488,7 @@ function rcBuildLiveRaids() {
             live.push({ n: name, x: raid?.expiresAt || null });
         });
     } catch (error) {
-        console.warn('[SuperMod Remote] Raid Hunter live raids unavailable:', error.message);
+        console.warn('[SuperMods Remote] Raid Hunter live raids unavailable:', error.message);
     }
     return live;
 }
@@ -6500,8 +6500,8 @@ function rcBuildRaidDetail() {
     if (!name) return { floor: null, setup: null };
     let floor = null;
     let setup = null;
-    try { floor = getCurrentFloor(); } catch (error) { console.warn('[SuperMod Remote] Raid Hunter floor unavailable:', error.message); }
-    try { setup = getRaidSetupMethod(name); } catch (error) { console.warn('[SuperMod Remote] Raid Hunter setup unavailable:', error.message); }
+    try { floor = getCurrentFloor(); } catch (error) { console.warn('[SuperMods Remote] Raid Hunter floor unavailable:', error.message); }
+    try { setup = getRaidSetupMethod(name); } catch (error) { console.warn('[SuperMods Remote] Raid Hunter setup unavailable:', error.message); }
     return { floor, setup };
 }
 
@@ -6519,6 +6519,8 @@ const RC_CORE = {
             localStorage.getItem('raidHunterSettings') || '',
             localStorage.getItem('stored-setups') || '',
             localStorage.getItem('stored-setup-labels') || '',
+            // Before the game's regions are ready the raid list holds only running raids: send it again once they are.
+            globalThis.state?.utils?.REGIONS?.length || 0,
             raids.map(raid => raid.roomId + ':' + (raid.expiresAt || '')).join(','),
             raids.filter(raid => !(raid?.expiresAt && raid.expiresAt < now)).length
         ].join('|');

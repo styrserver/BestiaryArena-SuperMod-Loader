@@ -47737,11 +47737,11 @@ function createNPCCooldownManager() {
   // to a server timestamp and deletes every leaderboard row. Each client zeroes its own count
   // on next login, before counting its next kill, or within ~5 min while a raid is live.
   // Rows are deleted one at a time: the database rules refuse a delete of the whole leaderboard.
-  // The epoch write needs the admin sign-in (Mod Settings → SuperMod Remote): the rules accept nothing else.
+  // The epoch write needs the admin sign-in (Mod Settings → Advanced): the rules accept nothing else.
   // It runs first, so a refused reset throws before any row is deleted.
   async function orshabaalDevResetAllWins() {
     const token = await window.SuperModRemote?.getIdToken?.();
-    if (!token) throw new Error('Admin sign-in needed: Mod Settings → Advanced → SuperMod Remote');
+    if (!token) throw new Error('Admin sign-in needed: Mod Settings → Advanced');
     const epochResponse = await fetch(`${ORSHABAAL_WINS_EPOCH_PATH}.json?auth=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

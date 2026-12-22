@@ -1,257 +1,91 @@
 #!/usr/bin/env node
 /**
- * Offline test of the SuperMod Remote engine (window.SuperModRemote in content/client.js, admin-only phone remote).
- * Runs the real engine block against an in-memory Firebase mock (auth, REST, ETag, server-sent events, Web Locks):
+ * Offline test of window.SuperModRemote in content/client.js: the commands a paired phone may run and the admin
+ * sign-in used by chat moderation. The connection (window.SuperModLink) is tested end to end by relay/e2e.mjs in
+ * the phone page repo (styrserver/rc-page).
  *
- *   T1  connect, presence, state publish; a command runs once, a replayed nonce does not, the command is removed
- *   T2  stop + start back to back (Take over / new device name) leaves exactly one open stream
- *   T3  a command the phone writes between the PC's read and delete survives (412) and runs too
- *   T4  device names starting with "__" are refused (the page writes remote/__clock)
- *   T5  a 401 clears the token, reconnects with one stream and lands in the Error Log
- *   T6  a stream connect that never answers is aborted by the idle timer and retried
- *   T7  Disconnect keeps the sign-in and stays off after a reload; Connect resumes; Sign out forgets it
- *   T8  sign-in errors in plain words; empty email/password refused before anything is sent
- *   T9  getIdToken (used by chat moderation): null when signed out, a token while connected and while disconnected
- *
- * Usage:
- *   node tools/check-remote.mjs [path/to/client.js]
- *
- * Exit code: 0 all pass, 1 a case failed, 2 the engine could not be loaded.
+ * Usage: node tools/check-remote.mjs [path/to/client.js]
+ * Exit code: 0 all pass, 1 a case failed, 2 the block could not be loaded.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
 
-const FILE = process.argv[2] || join(ROOT, 'content', 'client.js');
 const HEAD = 'window.SuperModRemote = window.SuperModRemote || (() => {';
-let engineSrc;
+let source;
 try {
-  const src = readFileSync(FILE, 'utf8');
+  const src = readFileSync(process.argv[2] || join(ROOT, 'content', 'client.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = src.indexOf(HEAD);
-  if (start === -1) throw new Error('engine block not found (' + HEAD + ')');
-  engineSrc = src.slice(start, src.indexOf('})();', start) + 5);
-  // Short idle timeout so T6 runs in a second instead of 90.
-  if (!/const RC_STREAM_IDLE_MS = [^;]+;/.test(engineSrc)) throw new Error('RC_STREAM_IDLE_MS not found');
-  engineSrc = engineSrc.replace(/const RC_STREAM_IDLE_MS = [^;]+;/, 'const RC_STREAM_IDLE_MS = 600;');
-  new Function(engineSrc); // syntax check
+  if (start === -1) throw new Error('block not found (' + HEAD + ')');
+  source = src.slice(start, src.indexOf('\n})();', start) + 6);
+  new Function(source); // syntax check
 } catch (error) {
-  console.error('Could not load the remote engine: ' + error.message);
+  console.error('Could not load SuperModRemote: ' + error.message);
   process.exit(2);
 }
 
-const DB = 'https://vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app';
-const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 let failures = 0;
-const check = (name, ok, extra = '') => { if (!ok) failures++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra && !ok ? ' :: ' + extra : '')); };
-const waitFor = async (cond, ms = 3000) => { const t = Date.now(); while (Date.now() - t < ms) { if (cond()) return true; await sleep(20); } return !!cond(); };
+const check = (name, ok, extra = '') => { if (!ok) failures++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' :: ' + extra)); };
+const store = new Map();
+const ls = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+const win = {};
+let answer = null; // (url, form) -> [status, body]
+let requests = 0;
+const fetchMock = async (url, opts) => { requests++; const [status, body] = answer(url, typeof opts.body === 'string' ? JSON.parse(opts.body) : Object.fromEntries(opts.body)); return new Response(JSON.stringify(body), { status }); };
+const quiet = { log() {}, warn() {}, error() {} };
+store.set('raidHunterRemoteDeviceId', 'main');
+const api = new Function('window', 'localStorage', 'fetch', 'console', source + '\nreturn window.SuperModRemote;')(win, ls, fetchMock, quiet);
 
-function makeEnv() {
-  const store = new Map();
-  const tree = {};
-  const streams = new Set();
-  const log = { del412: 0, opened: 0 };
-  let hooks = {};
-  const get = (parts) => parts.reduce((n, k) => (n && typeof n === 'object' ? n[k] : undefined), tree);
-  const resolveSv = (v) => (v && typeof v === 'object'
-    ? (v['.sv'] === 'timestamp' ? Date.now() : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveSv(x)])))
-    : v);
-  const set = (parts, value) => {
-    let n = tree;
-    parts.slice(0, -1).forEach(k => { if (!n[k] || typeof n[k] !== 'object') n[k] = {}; n = n[k]; });
-    const last = parts[parts.length - 1];
-    if (value === null || value === undefined) delete n[last]; else n[last] = value;
-  };
-  const etagOf = (v) => { const s = JSON.stringify(v ?? null); return 'E' + s.length + ':' + Buffer.from(s).toString('base64').slice(-16); };
-  const notify = (parts) => {
-    const p = '/' + parts.join('/');
-    streams.forEach(s => {
-      if (s.closed || !(p.startsWith(s.path) || s.path.startsWith(p))) return;
-      const rel = p.startsWith(s.path) ? (p.slice(s.path.length) || '/') : '/';
-      const data = rel === '/' ? (get(s.path.split('/').filter(Boolean)) ?? null) : (get(parts) ?? null);
-      try { s.c.enqueue(s.enc.encode('event: put\ndata: ' + JSON.stringify({ path: rel, data }) + '\n\n')); } catch (_) { /* closed */ }
-    });
-  };
-  const fetchMock = async (url, opts = {}) => {
-    const method = opts.method || 'GET';
-    const headers = Object.fromEntries(Object.entries(opts.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
-    const parts = new URL(url).pathname.replace(/\.json$/, '').split('/').filter(Boolean);
-    if (hooks.before) { const r = await hooks.before(method, parts, headers, opts, url); if (r) return r; }
-    if (url.includes('securetoken') || url.includes('identitytoolkit')) {
-      return new Response(JSON.stringify({ id_token: 'tok', idToken: 'tok', expires_in: '3600', expiresIn: '3600', refreshToken: 'r' }), { status: 200 });
-    }
-    if (headers.accept === 'text/event-stream') {
-      log.opened++;
-      const enc = new TextEncoder();
-      let rec;
-      const body = new ReadableStream({ start(c) {
-        rec = { path: '/' + parts.join('/'), c, enc, closed: false };
-        streams.add(rec);
-        c.enqueue(enc.encode('event: put\ndata: ' + JSON.stringify({ path: '/', data: get(parts) ?? null }) + '\n\n'));
-      } });
-      // Firebase sends keep-alive events on an idle stream; without them the short test idle timeout would fire.
-      const keepAlive = setInterval(() => { try { rec.c.enqueue(enc.encode('event: keep-alive\ndata: null\n\n')); } catch (_) { clearInterval(keepAlive); } }, 200);
-      opts.signal?.addEventListener('abort', () => {
-        clearInterval(keepAlive);
-        rec.closed = true;
-        try { rec.c.error(new DOMException('aborted', 'AbortError')); } catch (_) { /* closed */ }
-      });
-      return new Response(body, { status: 200 });
-    }
-    if (method === 'GET') {
-      const v = get(parts) ?? null;
-      return new Response(JSON.stringify(v), { status: 200, headers: headers['x-firebase-etag'] ? { ETag: etagOf(v) } : {} });
-    }
-    if (method === 'DELETE') {
-      if (headers['if-match'] && headers['if-match'] !== etagOf(get(parts) ?? null)) { log.del412++; return new Response('{}', { status: 412 }); }
-      set(parts, null); notify(parts);
-      return new Response('null', { status: 200 });
-    }
-    if (method === 'PUT') {
-      const v = resolveSv(JSON.parse(opts.body));
-      set(parts, v); notify(parts);
-      return new Response(JSON.stringify(v), { status: 200 });
-    }
-    return new Response('{}', { status: 400 });
-  };
-  const locks = new Map();
-  const navigatorMock = { locks: { request(name, opts, cb) {
-    return new Promise((resolve, reject) => {
-      if (locks.get(name)) { opts.signal?.addEventListener('abort', () => reject(new DOMException('busy', 'AbortError'))); return; }
-      locks.set(name, true);
-      Promise.resolve(cb()).then(() => { locks.delete(name); resolve(); });
-    });
-  } } };
-  const win = { addEventListener() {}, removeEventListener() {}, BestiaryLoaderErrorLog: { reports: [], report(s, m) { this.reports.push(m); } } };
-  const ls = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-  const quiet = { log() {}, warn() {}, error() {} };
-  return {
-    tree, log, win, store,
-    openStreams: () => [...streams].filter(s => !s.closed).length,
-    make: () => new Function('window', 'localStorage', 'navigator', 'fetch', 'console', 'sessionStorage', engineSrc + '\nreturn window.SuperModRemote;')(win, ls, navigatorMock, fetchMock, quiet, ls),
-    sendCmd: (nonce) => fetchMock(DB + '/remote/main/command.json?auth=x', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd: 'setConfig', nonce, ts: Date.now(), args: JSON.stringify({ mod: 'demo', config: {} }) }) }),
-    setHooks: h => { hooks = h; }
-  };
-}
+// ---- Commands ----
+let applied = 0;
+let nonce = 0;
+api.registerMod('demo', { title: 'Demo', signature: () => String(applied), getConfig: () => ({ n: applied }), getSchema: () => [], apply: () => { applied++; return { ok: true, msg: 'applied' }; } });
+const run = (cmd, args, extra = {}) => {
+  api.link.run({ cmd, nonce: 'n' + (++nonce), ts: Date.now(), args: args === undefined ? undefined : JSON.stringify(args), ...extra });
+  return api.link.state().result;
+};
+const before = api.link.signature();
+check('setConfig runs once', run('setConfig', { mod: 'demo', config: {} }).ok && applied === 1);
+check('signature changes with the state', api.link.signature() !== before);
+run('setConfig', { mod: 'demo', config: {} }, { nonce: 'n1' });
+check('replayed command ignored', applied === 1);
+check('old command refused', !run('setConfig', { mod: 'demo', config: {} }, { ts: Date.now() - 6 * 60 * 1000 }).ok && applied === 1);
+check('unknown command refused', !run('eval', {}).ok);
+check('inherited names are not commands', (api.setCore({ commands: {} }), !run('constructor', {}).ok && !run('toString', {}).ok));
+check('unknown mod refused', !run('setConfig', { mod: '__proto__', config: {} }).ok);
+check('arguments that are not an object refused', !run('setConfig', [1]).ok && !run('getState', undefined, { args: '{' }).ok);
+api.setCore({ signature: () => 'c', getState: () => ({ automation: true }), commands: { go: (args) => ({ ok: args.x === 1, msg: 'went' }), boom: () => { throw new Error('broken'); } } });
+check('main mod command and state', run('go', { x: 1 }).ok && api.link.state().automation === true && api.link.state().coreActive === true);
+check('a throwing command is reported, not fatal', /broken/.test(run('boom', {}).msg));
+check('malformed command survives', (api.link.run(null), api.link.state().result.ok === false));
+api.registerMod('bad', { title: 'Bad', signature: () => { throw new Error('x'); }, getConfig: () => { throw new Error('x'); }, apply: () => ({ ok: true }) });
+check('a broken mod does not hide the others', /demo:/.test(api.link.signature()) && !!JSON.parse(api.link.state().configsJson).demo);
+api.unregisterMod('bad');
+api.unregisterMod('demo');
+check('unregistered mod is gone', !win.BARemoteMods && !api.link.state().configsJson);
 
-async function scenario(body) {
-  const env = makeEnv();
-  const c = { applied: 0 };
-  env.win.BARemoteMods = { demo: { title: 'Demo', signature: () => String(c.applied), getConfig: () => ({ n: c.applied }), getSchema: () => [],
-    apply: () => { c.applied++; return { ok: true, msg: 'applied ' + c.applied }; } } };
-  const api = env.make();
-  try { await body(env, api, c); } catch (e) { check('scenario threw', false, e.stack); }
-  await api.disconnect();
-  await sleep(50);
-}
-const connect = async (api) => { await api.connect('main', 'a@b', 'pw', false); return waitFor(() => api.getStatus() === 'Connected'); };
-const state = (env) => env.tree.remote?.main?.state;
+// ---- Admin sign-in ----
+const fails = async (promise) => promise.then(() => '', error => error.message);
+check('leftovers of the old remote removed', !store.has('raidHunterRemoteDeviceId'));
+check('no token and no request when signed out', await api.getIdToken() === null && requests === 0);
+check('empty fields refused before sending', /enter the email/.test(await fails(api.signIn('', ''))) && requests === 0);
+answer = () => [400, { error: { message: 'INVALID_LOGIN_CREDENTIALS' } }];
+check('wrong password in plain words', /wrong email or password/.test(await fails(api.signIn('a@b', 'x'))) && !api.isSignedIn());
+answer = (url, form) => (form.password === 'pw' && form.returnSecureToken === true ? [200, { idToken: 't1', expiresIn: '3600', refreshToken: 'r1' }] : [400, {}]);
+await api.signIn('a@b', 'pw');
+check('signed in, token without another request', await api.getIdToken() === 't1' && api.isSignedIn());
+check('password not stored', ![...store.values()].includes('pw'));
+answer = () => [200, { idToken: 't2', expiresIn: '1', refreshToken: 'r2' }];
+await api.signIn('a@b', 'pw');
+answer = () => [503, {}];
+check('temporary failure keeps the sign-in', /503/.test(await fails(api.getIdToken())) && api.isSignedIn());
+answer = (url, form) => (form.refresh_token === 'r2' ? [200, { id_token: 't3', expires_in: '1', refresh_token: 'r3' }] : [400, {}]);
+check('expired token is refreshed', await api.getIdToken() === 't3' && store.get('raidHunterRemoteRefreshToken') === 'r3');
+answer = () => [400, { error: { message: 'TOKEN_EXPIRED' } }];
+check('dead sign-in is forgotten', !!await fails(api.getIdToken()) && !api.isSignedIn());
+store.set('raidHunterRemoteRefreshToken', 'r');
+api.signOut();
+check('Sign out forgets the sign-in', !api.isSignedIn() && await api.getIdToken() === null);
 
-await scenario(async (env, api, c) => {
-  check('T1 connects', await connect(api), api.getStatus());
-  check('T1 presence claimed', !!env.tree.remote?.main?.presence?.id);
-  check('T1 state published', await waitFor(() => !!state(env)));
-  await env.sendCmd('n1');
-  check('T1 command applied once', await waitFor(() => c.applied === 1) && c.applied === 1, 'applied=' + c.applied);
-  check('T1 command removed', await waitFor(() => !env.tree.remote.main.command));
-  check('T1 result in state', await waitFor(() => state(env)?.result?.nonce === 'n1' && state(env).result.ok));
-  await env.sendCmd('n1');
-  await sleep(200);
-  check('T1 replayed nonce ignored', c.applied === 1, 'applied=' + c.applied);
-  check('T1 replayed command removed', await waitFor(() => !env.tree.remote.main.command));
-});
-
-await scenario(async (env, api) => {
-  await connect(api);
-  for (let i = 0; i < 4; i++) await api.connect('main', '', '', false);
-  await waitFor(() => api.getStatus() === 'Connected');
-  await sleep(1500); // let a stale loop come back from its backoff
-  check('T2 one open stream after 4 quick reconnects', env.openStreams() === 1, 'open=' + env.openStreams());
-});
-
-await scenario(async (env, api, c) => {
-  await connect(api);
-  let injected = false;
-  env.setHooks({ before: async (method, parts) => {
-    if (method === 'DELETE' && parts.at(-1) === 'command' && !injected) { injected = true; await env.sendCmd('n-second'); }
-  } });
-  await env.sendCmd('n-first');
-  check('T3 both commands applied', await waitFor(() => c.applied === 2), 'applied=' + c.applied);
-  check('T3 stale DELETE refused (412)', env.log.del412 >= 1);
-  check('T3 last result is the second command', await waitFor(() => state(env)?.result?.nonce === 'n-second'), state(env)?.result?.nonce);
-  check('T3 command node empty at the end', await waitFor(() => !env.tree.remote.main.command));
-});
-
-await scenario(async (env, api) => {
-  await api.connect('__clock', 'a@b', 'pw', false);
-  check('T4 "__clock" refused', /letters, digits/.test(api.getStatus()) && !api.isRunning(), api.getStatus());
-  await api.connect('ok_name-1', 'a@b', 'pw', false);
-  check('T4 normal name accepted', api.isRunning());
-});
-
-await scenario(async (env, api) => {
-  await connect(api);
-  let denied = false;
-  const openedBefore = env.log.opened;
-  env.setHooks({ before: async (method, parts, headers) => {
-    if (method === 'GET' && parts.at(-1) === 'command' && headers['x-firebase-etag'] && !denied) { denied = true; return new Response('{}', { status: 401 }); }
-  } });
-  await env.sendCmd('n-401');
-  check('T5 reconnects after a 401', await waitFor(() => env.log.opened > openedBefore && api.getStatus() === 'Connected', 5000));
-  check('T5 failure in the Error Log', env.win.BestiaryLoaderErrorLog.reports.some(m => /401/.test(m)), JSON.stringify(env.win.BestiaryLoaderErrorLog.reports));
-  check('T5 one open stream', await waitFor(() => env.openStreams() === 1), 'open=' + env.openStreams());
-});
-
-await scenario(async (env, api) => {
-  // The first stream connect hangs until aborted; the second answers normally.
-  let hung = 0;
-  env.setHooks({ before: (method, parts, headers, opts) => {
-    if (headers.accept !== 'text/event-stream' || hung) return null;
-    hung++;
-    return new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
-  } });
-  check('T6 hung connect is retried and connects', await connect(api) || await waitFor(() => api.getStatus() === 'Connected', 5000), api.getStatus());
-  check('T6 one open stream', env.openStreams() === 1, 'open=' + env.openStreams());
-});
-
-await scenario(async (env, api) => {
-  await connect(api);
-  await api.disconnect();
-  check('T7 Disconnect stops the remote', !api.isRunning() && api.getStatus() === 'Disconnected (still signed in)', api.getStatus());
-  check('T7 Disconnect keeps the sign-in', api.isSignedIn());
-  check('T7 Disconnect frees the device name', !env.tree.remote?.main);
-  // A page reload: a fresh engine on the same storage must stay off.
-  delete env.win.SuperModRemote; // the engine is a once-per-page singleton
-  const reloaded = env.make();
-  await sleep(300);
-  check('T7 reload builds a fresh engine', reloaded !== api);
-  check('T7 stays off after a reload', !reloaded.isRunning() && reloaded.isPaused() && reloaded.getStatus() === 'Disconnected (still signed in)', reloaded.getStatus());
-  await reloaded.connect('main', '', '', false);
-  check('T7 Connect without password resumes', await waitFor(() => reloaded.getStatus() === 'Connected') && !reloaded.isPaused(), reloaded.getStatus());
-  const info = reloaded.getInfo();
-  check('T7 getInfo lists the registered mods', info.connected && info.mods.includes('Demo'), JSON.stringify(info));
-  await reloaded.signOut();
-  check('T7 Sign out forgets the sign-in', !reloaded.isSignedIn() && !reloaded.isPaused());
-});
-
-await scenario(async (env, api) => {
-  env.setHooks({ before: (method, parts, headers, opts, url) => (url.includes('identitytoolkit')
-    ? new Response(JSON.stringify({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }), { status: 400 }) : null) });
-  await api.connect('main', 'a@b', 'bad', false);
-  check('T8 wrong password in plain words', /wrong email or password/.test(api.getStatus()) && !api.isRunning(), api.getStatus());
-  await api.connect('main', '', '', false);
-  check('T8 empty fields refused before sending', /enter the email and the password/.test(api.getStatus()), api.getStatus());
-});
-
-await scenario(async (env, api) => {
-  check('T9 no token when signed out', await api.getIdToken() === null);
-  await connect(api);
-  check('T9 token while connected', await api.getIdToken() === 'tok');
-  await api.disconnect();
-  check('T9 token while disconnected', await api.getIdToken() === 'tok' && !api.isRunning());
-  await api.signOut();
-  check('T9 no token after Sign out', await api.getIdToken() === null);
-});
-
-console.log(failures ? failures + ' case(s) FAILED' : 'All remote engine cases pass');
+console.log(failures ? failures + ' case(s) FAILED' : 'All remote cases pass');
 process.exit(failures ? 1 : 0);

@@ -957,341 +957,28 @@ window.BAProfileApi = window.BAProfileApi || (() => {
 })();
 
 // ============================================================================
-// SuperMod Remote (admin only): phone page <-> this PC through Firebase Auth + RTDB
+// SuperMods Remote core: what a paired phone may read and run, and the admin sign-in for chat moderation
 // ============================================================================
-// Security lives in the database rules (auth.uid must be in admin-uids). The engine only runs whitelisted
-// commands (getState, setConfig, plus the ones the main mod registers with setCore), re-validated here, and
-// keeps just a refresh token. Page: https://styrserver.github.io/rc-page/ (repo styrserver/rc-page).
+// The connection itself is SuperModLink below. Only whitelisted commands run (getState, setConfig, plus the ones the
+// main mod registers with setCore), re-validated here.
 window.SuperModRemote = window.SuperModRemote || (() => {
-  const RC_DB_URL = 'https://vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app';
-  // Device names and mod ids. A leading "__" is reserved: the phone page writes remote/__clock to read server time.
-  const RC_NAME_RE = /^(?!__)[A-Za-z0-9_-]{1,40}$/;
+  const RC_NAME_RE = /^(?!__)[A-Za-z0-9_-]{1,40}$/; // mod ids
   const RC_API_KEY = 'AIzaSyCZCStP_M-QBWeKfRNOVg1R5JyTtMjLAPQ';
   const RC_REFRESH_KEY = 'raidHunterRemoteRefreshToken';
-  const RC_DEVICE_KEY = 'raidHunterRemoteDeviceId';
   const RC_NONCE_KEY = 'raidHunterRemoteLastNonce';
-  const RC_PAUSED_KEY = 'raidHunterRemotePaused'; // set by Disconnect: stay off across reloads, keep the sign-in
   const RC_MAX_CMD_AGE_MS = 5 * 60 * 1000;
   const RC_MAX_ARGS_CHARS = 60000;
-  const RC_STREAM_IDLE_MS = 90 * 1000;
-  const RC_STATE_CHECK_MS = 5 * 1000;
   const RC_TOKEN_MARGIN_MS = 5 * 60 * 1000;
-  const RC_MAX_AUTH_FAILURES = 3;
-  const RC_PERMANENT_AUTH = new Set(['INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND', 'INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD', 'EMAIL_NOT_FOUND', 'INVALID_EMAIL']);
-  const RC_STABLE_CONNECTION_MS = 30 * 1000;
-  const RC_INSTANCE_KEY = 'raidHunterRemoteInstanceId'; // localStorage: one id per browser profile (PC)
-  const RC_LOCK_NAME = 'ba-supermod-remote'; // Web Lock: only one tab per profile may hold the device name
-  const RC_HEARTBEAT_MS = 20 * 1000;
-  const RC_PRESENCE_STALE_MS = 60 * 1000;
-  const RC_STREAM_QUIET_MS = 45 * 1000; // the database sends a keep-alive about every 30 s; silence longer than this means a dead stream
-  const RC_REQUEST_TIMEOUT_MS = 15 * 1000; // one database call; a hung request must not block command handling
+  const RC_REQUEST_TIMEOUT_MS = 15 * 1000;
 
-  let rcIdToken = null;
-  let rcIdTokenExpiresAt = 0;
-  let rcRunning = false;
-  let rcStreamAbort = null;
-  let rcIdleTimer = null;
-  let rcReconnectTimer = null;
-  let rcSleepResolve = null;
-  let rcBackoffMs = 1000;
-  let rcAuthFailures = 0;
-  let rcStateTimer = null;
-  let rcLastStateJson = '';
-  let rcLastQuickSig = '';
-  let rcLastResult = null;
-  let rcProcessing = false;
-  let rcRecheck = false;
-  let rcConnected = false;
-  let rcClaimed = false;
-  let rcHeartbeatTimer = null;
-  let rcHeartbeatCount = 0;
-  let rcHeartbeatBusy = false; // a slow network must not stack heartbeats
-  let rcStreamAliveAt = 0; // last time the command stream delivered any bytes
-  // Engine health for the heartbeat's remote/{device}/diag record: what the command path is doing, readable without the PC.
-  const rcDiag = { build: 'hb-poll-6', step: '', lastCheckMs: 0, lastCheckStatus: 0, checkStartedAt: 0, lastCheckAt: 0, lastCheckError: '', lastCommandAt: 0, lastCommandVia: '', lastCommandWaitMs: 0, streamOpens: 0, streamErrors: 0, lastStreamError: '', buildMs: 0, stateKb: 0 };
-  let rcStatusText = 'Not connected';
   let rcCore = null;
-  // Bumped by every start and stop: a loop from an earlier start sees a different number and ends, so a
-  // stop followed at once by a start (Take over, a new device name) never leaves two loops running.
-  let rcLoopGen = 0;
-  let rcLastReported = '';
+  let rcLastResult = null;
 
-  // Real failures go to the popup Error Log, once per distinct message (a dead network repeats every few seconds).
-  function rcReport(where, error) {
-      const message = where + ': ' + (error && error.message || error);
-      console.warn('[SuperMod Remote] ' + message);
-      if (message === rcLastReported) return;
-      rcLastReported = message;
-      try { window.BestiaryLoaderErrorLog?.report('SuperMod Remote', message); } catch (_) { /* logger not loaded */ }
-  }
-
-  function rcSetStatus(text) {
-      if (text !== rcStatusText && text !== 'Not connected') { // rcStop() sets that one before every real reason
-          const bad = /fail|denied|taken|signed out|reconnect|letters, digits/i.test(text);
-          (bad ? console.warn : console.log)('[SuperMod Remote] ' + text);
-      }
-      rcStatusText = text;
-      rcNotify();
-  }
-
-  // Tells the Mod Settings UI to redraw (status text, or getInfo() such as the last command result).
-  function rcNotify() {
-      rcStatusListeners.forEach(listener => {
-          try { listener(rcStatusText); } catch (_) { /* the listener's UI is gone */ }
-      });
-  }
-
-  // Firebase Auth error codes in plain words (the code is kept in brackets for support).
-  const RC_AUTH_MESSAGES = {
-      INVALID_LOGIN_CREDENTIALS: 'wrong email or password',
-      INVALID_PASSWORD: 'wrong email or password',
-      EMAIL_NOT_FOUND: 'wrong email or password',
-      INVALID_EMAIL: 'that is not a valid email address',
-      MISSING_EMAIL: 'enter the email',
-      MISSING_PASSWORD: 'enter the password',
-      USER_DISABLED: 'this account is disabled',
-      TOKEN_EXPIRED: 'the sign-in expired, sign in again',
-      USER_NOT_FOUND: 'the account no longer exists',
-      INVALID_REFRESH_TOKEN: 'the sign-in expired, sign in again'
-  };
-  function rcAuthMessage(code) {
-      const key = String(code || '').split(' ')[0].split(':')[0];
-      if (key.startsWith('TOO_MANY_ATTEMPTS')) return 'too many attempts, wait a few minutes and try again';
-      return RC_AUTH_MESSAGES[key] ? RC_AUTH_MESSAGES[key] + ' (' + key + ')' : String(code || 'unknown error');
-  }
-
-  function rcDeviceId() {
-      const stored = localStorage.getItem(RC_DEVICE_KEY);
-      return stored && RC_NAME_RE.test(stored) ? stored : 'main';
-  }
-
-  async function rcAuthPost(url, body, asForm) {
-      let res;
-      try {
-          res = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': asForm ? 'application/x-www-form-urlencoded' : 'application/json' },
-              body: asForm ? new URLSearchParams(body).toString() : JSON.stringify(body),
-              signal: AbortSignal.timeout(RC_REQUEST_TIMEOUT_MS)
-          });
-      } catch (_) {
-          throw new Error('no connection to Google sign-in, check the network'); // not permanent: the loop retries
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-          const err = new Error(rcAuthMessage(data?.error?.message || ('HTTP ' + res.status)));
-          // Only codes that say the credential itself is dead sign the PC out; any other 4xx may be transient, so the loop retries.
-          err.permanent = RC_PERMANENT_AUTH.has(String(data?.error?.message || '').split(' ')[0].split(':')[0]);
-          throw err;
-      }
-      return data;
-  }
-
-  function rcStoreToken(idToken, expiresInSeconds) {
-      rcIdToken = idToken;
-      rcIdTokenExpiresAt = Date.now() + Number(expiresInSeconds) * 1000;
-  }
-
-  async function rcSignIn(email, password) {
-      const data = await rcAuthPost(
-          'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + RC_API_KEY,
-          { email, password, returnSecureToken: true }
-      );
-      localStorage.setItem(RC_REFRESH_KEY, data.refreshToken);
-      rcStoreToken(data.idToken, data.expiresIn);
-  }
-
-  async function rcRefreshIdToken() {
-      const refresh = localStorage.getItem(RC_REFRESH_KEY);
-      if (!refresh) {
-          const err = new Error('No stored sign-in');
-          err.permanent = true;
-          throw err;
-      }
-      const data = await rcAuthPost(
-          'https://securetoken.googleapis.com/v1/token?key=' + RC_API_KEY,
-          { grant_type: 'refresh_token', refresh_token: refresh },
-          true
-      );
-      rcStoreToken(data.id_token, data.expires_in);
-      if (data.refresh_token && data.refresh_token !== refresh) {
-          localStorage.setItem(RC_REFRESH_KEY, data.refresh_token);
-      }
-  }
-
-  async function rcGetIdToken() {
-      if (!rcIdToken || Date.now() > rcIdTokenExpiresAt - RC_TOKEN_MARGIN_MS) {
-          await rcRefreshIdToken();
-      }
-      return rcIdToken;
-  }
-
-  async function rcRequest(method, path, body, extraHeaders) {
-      const token = await rcGetIdToken();
-      const hasBody = body !== undefined;
-      return fetch(
-          RC_DB_URL + '/remote/' + rcDeviceId() + (path ? '/' + path : '') + '.json?auth=' + encodeURIComponent(token),
-          {
-              method,
-              headers: { ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...(extraHeaders || {}) },
-              body: hasBody ? JSON.stringify(body) : undefined,
-              // The open command stream is a GET of the same URL as the command read. Chrome's HTTP cache lets only one
-              // request per URL in flight, so the read queued behind the endless stream and timed out (PUT/DELETE and
-              // other URLs were fine). no-store skips the cache and its lock.
-              cache: 'no-store',
-              signal: AbortSignal.timeout(RC_REQUEST_TIMEOUT_MS)
-          }
-      );
-  }
-
-  function rcHttpError(method, path, res) {
-      const error = new Error('Database ' + method + ' ' + (path || 'node') + ' failed: ' + res.status);
-      if (res.status === 401 || res.status === 403) {
-          error.accessDenied = true;
-          rcIdToken = null; // a revoked or expired token: the next call refreshes it
-          if (rcStreamAbort) rcStreamAbort.abort(); // the run loop reconnects and counts the denial
-      }
-      return error;
-  }
-
-  async function rcDb(method, path, body) {
-      const res = await rcRequest(method, path, body);
-      if (!res.ok) throw rcHttpError(method, path, res);
-      return res.json().catch(() => null);
-  }
-
-  // ---- Presence: one PC per device name ---------------------------------------------------------------
-  // remote/{device}/presence = { id: this tab's id, at: server time }. The remote page reads it to know a PC
-  // is connected; a second PC asking for a name that is held (fresh heartbeat) is refused.
-  function rcInstanceId() {
-      let id = localStorage.getItem(RC_INSTANCE_KEY);
-      if (!id) {
-          id = crypto.randomUUID();
-          localStorage.setItem(RC_INSTANCE_KEY, id);
-      }
-      return id;
-  }
-
-  // The browser frees the lock when the tab closes or crashes, so a dead tab never blocks its own PC.
-  let rcLockRelease = null;
-  async function rcAcquireTabLock() {
-      if (rcLockRelease || !navigator.locks) return;
-      const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), 1500); // covers a lock released a moment ago by rcStop()
-      try {
-          await new Promise((resolve, reject) => {
-              navigator.locks.request(RC_LOCK_NAME, { signal: abort.signal }, () => {
-                  resolve();
-                  return new Promise(release => { rcLockRelease = release; });
-              }).catch(reject);
-          });
-      } catch (error) {
-          if (error.name !== 'AbortError') throw error;
-          const busy = new Error('Already connected in another tab of this browser');
-          busy.tabBusy = true;
-          throw busy;
-      } finally {
-          clearTimeout(timer);
-      }
-  }
-
-  function rcInUseError() {
-      const err = new Error("Device name '" + rcDeviceId() + "' is already in use by another PC");
-      err.inUse = true;
-      return err;
-  }
-
-  // Set after a refusal so the UI can offer "Take over"; the old holder's heartbeat then stops itself.
-  let rcNameInUse = false;
-  let rcForceClaim = false;
-
-  async function rcClaimPresence() {
-      const force = rcForceClaim;
-      rcForceClaim = false;
-      await rcAcquireTabLock();
-      const current = await rcDb('GET', 'presence');
-      const fresh = current && Date.now() - Number(current.at || 0) < RC_PRESENCE_STALE_MS;
-      if (!force && fresh && current.id !== rcInstanceId()) throw rcInUseError();
-      rcNameInUse = false;
-      await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
-      // Read back: if two PCs claimed in the same instant, the one that was overwritten backs off.
-      const check = await rcDb('GET', 'presence');
-      if (!check || check.id !== rcInstanceId()) throw rcInUseError();
-      rcClaimed = true;
-      if (!rcHeartbeatTimer) rcHeartbeatTimer = setInterval(rcHeartbeat, RC_HEARTBEAT_MS);
-      window.addEventListener('pagehide', rcOnPageHide);
-  }
-
-  async function rcHeartbeat() {
-      if (!rcRunning || !rcClaimed || rcHeartbeatBusy) return;
-      rcHeartbeatBusy = true;
-      try {
-          const owner = await rcDb('GET', 'presence/id');
-          if (owner && owner !== rcInstanceId()) {
-              rcStop();
-              rcSetStatus("Device name '" + rcDeviceId() + "' was taken by another PC");
-              return;
-          }
-          if (owner) await rcDb('PUT', 'presence/at', { '.sv': 'timestamp' });
-          else {
-              // The node was wiped (an old PC closing after a take-over): publish state and presence again.
-              await rcDb('PUT', 'presence', { id: rcInstanceId(), at: { '.sv': 'timestamp' } });
-              rcLastStateJson = '';
-              rcLastQuickSig = '';
-              rcPublishState(true);
-          }
-          // A half-open stream (network change, sleep, a throttled background tab) looks connected but delivers
-          // nothing while the heartbeat still works. Drop it so the loop reconnects, and read the command
-          // directly now: a command the stream missed must not wait for the 90 s idle timer.
-          if (rcConnected && rcStreamAbort && Date.now() - rcStreamAliveAt > RC_STREAM_QUIET_MS) {
-              console.warn('[SuperMod Remote] command stream silent for ' + Math.round((Date.now() - rcStreamAliveAt) / 1000) + ' s: reconnecting');
-              rcStreamAbort.abort();
-          }
-          // The stream delivers commands; the poll is only the safety net for a stream that has gone quiet.
-          if (!rcConnected || Date.now() - rcStreamAliveAt > RC_HEARTBEAT_MS * 1.5) rcCheckCommand('poll');
-          // diag is for reading from outside, so a write every third beat (one minute) is enough.
-          rcHeartbeatCount += 1;
-          if (rcHeartbeatCount % 3 !== 1) return;
-          const now = Date.now();
-          rcDb('PUT', 'diag', {
-              ...rcDiag,
-              connected: rcConnected,
-              processing: rcProcessing,
-              recheck: rcRecheck,
-              streamQuietS: rcStreamAliveAt ? Math.round((now - rcStreamAliveAt) / 1000) : null,
-              hidden: document.hidden,
-              at: { '.sv': 'timestamp' }
-          }).catch(error => console.warn('[SuperMod Remote] diag write failed:', error.message));
-      } catch (error) {
-          console.warn('[SuperMod Remote] heartbeat failed:', error.message);
-      } finally {
-          rcHeartbeatBusy = false;
-      }
-  }
-
-  // Deletes this device's whole node (presence, state, command) so the page sees the PC as gone.
-  async function rcReleasePresence() {
-      if (!rcClaimed) return;
-      rcClaimed = false;
-      try {
-          if ((await rcDb('GET', 'presence/id')) === rcInstanceId()) await rcDb('DELETE', '');
-      } catch (error) {
-          rcReport('could not release the device name', error);
-      }
-  }
-
-  // Closing the tab cannot await anything: a keepalive request still gets out.
-  function rcOnPageHide() {
-      if (!rcClaimed || !rcIdToken) return;
-      try {
-          fetch(RC_DB_URL + '/remote/' + rcDeviceId() + '.json?auth=' + encodeURIComponent(rcIdToken), { method: 'DELETE', keepalive: true });
-      } catch (_) { /* nothing more to do while unloading */ }
-  }
-
+  // ---- State ----
   function rcBuildState() {
       const configs = rcBuildConfigs();
       let core = {};
-    try { core = rcCore && rcCore.getState ? rcCore.getState() : {}; } catch (error) { console.warn('[SuperMod Remote] main mod state failed:', error.message); }
+    try { core = rcCore && rcCore.getState ? rcCore.getState() : {}; } catch (error) { console.warn('[SuperMods Remote] main mod state failed:', error.message); }
       return {
           // Only present when another mod registered; an older page simply ignores it.
           ...(Object.keys(configs).length ? { configsJson: JSON.stringify(configs) } : {}),
@@ -1318,44 +1005,22 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           try {
               out[id] = { title: String(mod.title || id), schema: mod.getSchema ? mod.getSchema() : [], config: mod.getConfig() };
           } catch (error) {
-              console.warn('[SuperMod Remote] could not read ' + id + ':', error.message);
+              console.warn('[SuperMods Remote] could not read ' + id + ':', error.message);
           }
       });
       return out;
   }
 
   function rcQuickSignature() {
-      const modsSignature = rcRegisteredMods().map(([id, mod]) => id + ':' + (mod.signature ? mod.signature() : '')).join(';');
+      const modsSignature = rcRegisteredMods().map(([id, mod]) => {
+          try { return id + ':' + (mod.signature ? mod.signature() : ''); } catch (_) { return id + ':?'; } // one broken mod must not stop the rest
+      }).join(';');
       let coreSignature = '';
     try { coreSignature = rcCore && rcCore.signature ? rcCore.signature() : ''; } catch (_) { /* getState reports it */ }
     return [coreSignature, modsSignature, rcLastResult?.nonce || ''].join('|');
   }
 
-  // Writes only when something changed since the last write (no timer-driven traffic).
-  async function rcPublishState(force) {
-      if (!rcRunning || !rcConnected) return;
-      const quick = rcQuickSignature();
-      if (!force && quick === rcLastQuickSig) return;
-      const buildStartedAt = Date.now();
-      const state = rcBuildState();
-      const signature = JSON.stringify(state);
-      // Read from remote/{device}/diag when a Refresh gets no answer: a slow or huge state is the usual cause.
-      rcDiag.buildMs = Date.now() - buildStartedAt;
-      rcDiag.stateKb = Math.round(signature.length / 1024);
-      if (rcDiag.buildMs > 1000 || rcDiag.stateKb > 500) rcReport('state is heavy', rcDiag.buildMs + ' ms, ' + rcDiag.stateKb + ' KB');
-      if (!force && signature === rcLastStateJson) {
-          rcLastQuickSig = quick;
-          return;
-      }
-      try {
-          await rcDb('PUT', 'state', { ...state, updatedAt: { '.sv': 'timestamp' } });
-          rcLastStateJson = signature;
-          rcLastQuickSig = quick;
-      } catch (error) {
-          rcReport('state publish failed', error);
-      }
-  }
-
+  // ---- Commands ----
   function rcResult(nonce, ok, msg) {
       return { nonce: nonce || null, ok, msg, at: Date.now() };
   }
@@ -1405,336 +1070,114 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       return rcFail(nonce, 'unknown command');
   }
 
-  async function rcCheckCommand(via) {
-      if (rcProcessing) {
-          rcRecheck = true;
-          return;
-      }
-      rcProcessing = true;
-      rcDiag.checkStartedAt = Date.now();
-      rcDiag.step = 'GET command';
+  // ---- Admin sign-in (Firebase Auth): chat moderation in Quests and VIP List writes with this token ----
+  // The database rules decide who is an admin. Only a refresh token is kept, never the password.
+  const RC_PERMANENT_AUTH = new Set(['INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND']);
+  let rcIdToken = null;
+  let rcIdTokenExpiresAt = 0;
+
+  // Firebase Auth error codes in plain words (the code is kept in brackets for support).
+  const RC_AUTH_MESSAGES = {
+      INVALID_LOGIN_CREDENTIALS: 'wrong email or password',
+      INVALID_PASSWORD: 'wrong email or password',
+      EMAIL_NOT_FOUND: 'wrong email or password',
+      INVALID_EMAIL: 'that is not a valid email address',
+      MISSING_EMAIL: 'enter the email',
+      MISSING_PASSWORD: 'enter the password',
+      USER_DISABLED: 'this account is disabled',
+      TOKEN_EXPIRED: 'the sign-in expired, sign in again',
+      USER_NOT_FOUND: 'the account no longer exists',
+      INVALID_REFRESH_TOKEN: 'the sign-in expired, sign in again'
+  };
+  function rcAuthMessage(code) {
+      const key = String(code || '').split(' ')[0].split(':')[0];
+      if (key.startsWith('TOO_MANY_ATTEMPTS')) return 'too many attempts, wait a few minutes and try again';
+      return RC_AUTH_MESSAGES[key] ? RC_AUTH_MESSAGES[key] + ' (' + key + ')' : String(code || 'unknown error');
+  }
+
+  async function rcAuthPost(url, body, headers) {
+      let res;
       try {
-          // The ETag lets the DELETE below remove only this command: one the phone wrote meanwhile stays (412) and is read next.
-          const res = await rcRequest('GET', 'command', undefined, { 'X-Firebase-ETag': 'true' });
-          rcDiag.lastCheckStatus = res.status;
-          if (!res.ok) throw rcHttpError('GET', 'command', res);
-          const etag = res.headers.get('ETag');
-          rcDiag.step = 'read body';
-          const command = await res.json().catch(() => null);
-          rcDiag.lastCheckAt = Date.now();
-          rcDiag.lastCheckMs = rcDiag.lastCheckAt - rcDiag.checkStartedAt;
-          rcDiag.lastCheckError = '';
-          if (!command) return;
-          rcDiag.lastCommandAt = Date.now();
-          // How long the command waited and what found it: a stream push is about 1 s, a heartbeat poll up to 20 s.
-          rcDiag.lastCommandVia = via || 'recheck';
-          rcDiag.lastCommandWaitMs = typeof command.ts === 'number' ? Math.max(0, rcDiag.lastCommandAt - command.ts) : -1;
-          console.log('[SuperMod Remote] Command ' + String(command.cmd).slice(0, 30) + ' read via ' + rcDiag.lastCommandVia + ' after ' + rcDiag.lastCommandWaitMs + ' ms');
-          let result;
-          try {
-              result = rcExecute(command);
-          } catch (error) {
-              result = rcFail(typeof command?.nonce === 'string' ? command.nonce : null, 'error: ' + error.message);
-          }
-          if (result) {
-              rcLastResult = result;
-              rcNotify();
-              console.log('[SuperMod Remote] Command ' + (result.ok ? 'ok' : 'rejected') + ': ' + result.msg);
-          }
-          rcDiag.step = 'DELETE command';
-          let removed;
-          if (etag) removed = await rcRequest('DELETE', 'command', undefined, { 'if-match': etag });
-          else if ((await rcDb('GET', 'command/nonce')) === command.nonce) removed = await rcRequest('DELETE', 'command');
-          else removed = { status: 412 }; // a newer command arrived meanwhile: keep it and read it next
-          if (removed.status === 412) rcRecheck = true;
-          else if (!removed.ok) throw rcHttpError('DELETE', 'command', removed);
-          rcDiag.step = 'publish state';
-          await rcPublishState(true);
-      } catch (error) {
-          rcDiag.lastCheckError = rcDiag.step + ': ' + String(error && error.message || error).slice(0, 100);
-          rcReport('command check failed', error);
-      } finally {
-          rcProcessing = false;
-          rcDiag.checkStartedAt = 0;
-          rcDiag.step = '';
-          if (rcRecheck) {
-              rcRecheck = false;
-              rcCheckCommand();
-          }
+          res = await fetch(url + '?key=' + RC_API_KEY, { method: 'POST', headers, body, signal: AbortSignal.timeout(RC_REQUEST_TIMEOUT_MS) });
+      } catch (_) {
+          throw new Error('no connection to Google sign-in, check the network');
       }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return data;
+      const code = data?.error?.message || ('HTTP ' + res.status);
+      const err = new Error(rcAuthMessage(code));
+      // Only codes that say the credential itself is dead forget the sign-in; any other failure may be transient.
+      err.permanent = RC_PERMANENT_AUTH.has(String(code).split(' ')[0].split(':')[0]);
+      throw err;
   }
 
-  function rcArmIdleTimer(controller) {
-      if (rcIdleTimer) clearTimeout(rcIdleTimer);
-      rcIdleTimer = setTimeout(() => {
-          rcIdleTimer = null;
-          controller.abort();
-      }, RC_STREAM_IDLE_MS);
+  function rcStoreToken(idToken, expiresInSeconds, refreshToken) {
+      rcIdToken = idToken;
+      rcIdTokenExpiresAt = Date.now() + Number(expiresInSeconds) * 1000;
+      if (refreshToken) localStorage.setItem(RC_REFRESH_KEY, refreshToken);
   }
 
-  // Server-sent events from the database: one open connection, no polling.
-  async function rcOpenStream(gen) {
-      const token = await rcGetIdToken();
-      if (gen !== rcLoopGen) return;
-      const controller = new AbortController();
-      rcStreamAbort = controller;
-      rcArmIdleTimer(controller); // also covers a connect that never gets an answer
-      const res = await fetch(
-          RC_DB_URL + '/remote/' + rcDeviceId() + '/command.json?auth=' + encodeURIComponent(token),
-          { headers: { Accept: 'text/event-stream' }, signal: controller.signal }
-      );
-      if (gen !== rcLoopGen) {
-          controller.abort();
-          return;
-      }
-      if (res.status === 401 || res.status === 403) {
-          rcIdToken = null;
-          const err = new Error('access denied');
-          err.accessDenied = true;
-          throw err;
-      }
-      if (!res.ok || !res.body) throw new Error('stream failed: ' + res.status);
-
-      const connectedAt = Date.now();
-      rcStreamAliveAt = connectedAt;
-      rcDiag.streamOpens += 1;
-      rcAuthFailures = 0;
-      rcConnected = true;
-      rcSetStatus('Connected');
-      rcArmIdleTimer(controller);
-      rcCheckCommand('open'); // pick up a command that arrived while the PC was offline
-      rcPublishState(true);
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      try {
-          while (rcRunning && gen === rcLoopGen) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              rcStreamAliveAt = Date.now();
-              rcArmIdleTimer(controller);
-              buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
-              let end;
-              while ((end = buffer.indexOf('\n\n')) !== -1) {
-                  const block = buffer.slice(0, end);
-                  buffer = buffer.slice(end + 2);
-                  const match = /^event: (.+)$/m.exec(block);
-                  const eventName = match ? match[1].trim() : '';
-                  if (eventName === 'put' || eventName === 'patch') {
-                      // A deleted command arrives as data null: nothing to read.
-                      const dataLine = /^data: (.*)$/m.exec(block);
-                      let payload = null;
-                      try { payload = dataLine ? JSON.parse(dataLine[1]) : null; } catch (_) { /* unreadable: read it */ payload = {}; }
-                      if (!payload || payload.data !== null) rcCheckCommand('stream');
-                  } else if (eventName === 'cancel' || eventName === 'auth_revoked') {
-                      rcIdToken = null; // token expired: reconnect with a fresh one
-                      controller.abort();
-                  }
-              }
-          }
-      } finally {
-          controller.abort(); // an old loop leaving must also close its own connection
-          if (gen === rcLoopGen) { // otherwise a newer loop owns the connection state and timers now
-              rcConnected = false;
-              if (Date.now() - connectedAt > RC_STABLE_CONNECTION_MS) rcBackoffMs = 1000;
-              if (rcIdleTimer) {
-                  clearTimeout(rcIdleTimer);
-                  rcIdleTimer = null;
-              }
-          }
-      }
-  }
-
-  function rcSleep(ms) {
-      return new Promise(resolve => {
-          rcSleepResolve = resolve;
-          rcReconnectTimer = setTimeout(() => {
-              rcReconnectTimer = null;
-              rcSleepResolve = null;
-              resolve();
-          }, ms);
-      });
-  }
-
-  async function rcRunLoop(gen) {
-      const alive = () => rcRunning && gen === rcLoopGen;
-      while (alive()) {
-          try {
-              if (!rcClaimed) await rcClaimPresence();
-              if (!alive()) return;
-              await rcOpenStream(gen);
-          } catch (error) {
-              if (!alive()) return;
-              if (error.tabBusy) {
-                  rcStop();
-                  rcSetStatus(error.message);
-                  return;
-              }
-              if (error.inUse) {
-                  rcStop();
-                  rcNameInUse = true;
-                  rcSetStatus(error.message);
-                  return;
-              }
-              if (error.permanent) {
-                  await rcSignOut();
-                  rcSetStatus('Signed out: ' + error.message);
-                  return;
-              }
-              if (error.accessDenied) {
-                  rcAuthFailures += 1;
-                  if (rcAuthFailures >= RC_MAX_AUTH_FAILURES) {
-                      rcStop();
-                      rcSetStatus('Access denied: check the rules and admin-uids');
-                      return;
-                  }
-              } else if (error.name !== 'AbortError') {
-                  console.warn('[SuperMod Remote] connection lost:', error.message);
-              }
-              rcDiag.streamErrors += 1;
-              rcDiag.lastStreamError = String(error && error.message || error).slice(0, 120);
-          }
-          if (!alive()) return;
-          rcSetStatus('Reconnecting...');
-          await rcSleep(rcBackoffMs);
-          if (!alive()) return;
-          rcBackoffMs = Math.min(rcBackoffMs * 2, 60000);
-      }
-  }
-
-  function rcStart() {
-      if (rcRunning || !localStorage.getItem(RC_REFRESH_KEY)) return;
-      rcRunning = true;
-      rcAuthFailures = 0;
-      rcSetStatus('Connecting...');
-      if (!rcStateTimer) {
-          rcStateTimer = setInterval(() => rcPublishState(false), RC_STATE_CHECK_MS);
-      }
-      rcRunLoop(++rcLoopGen);
-  }
-
-  function rcStop() {
-      rcLoopGen += 1;
-      rcRunning = false;
-      rcConnected = false;
-      if (rcStreamAbort) {
-          try { rcStreamAbort.abort(); } catch (_) { /* already closed */ }
-          rcStreamAbort = null;
-      }
-      if (rcIdleTimer) {
-          clearTimeout(rcIdleTimer);
-          rcIdleTimer = null;
-      }
-      if (rcReconnectTimer) {
-          clearTimeout(rcReconnectTimer);
-          rcReconnectTimer = null;
-      }
-      if (rcSleepResolve) {
-          rcSleepResolve();
-          rcSleepResolve = null;
-      }
-      if (rcStateTimer) {
-          clearInterval(rcStateTimer);
-          rcStateTimer = null;
-      }
-      if (rcHeartbeatTimer) {
-          clearInterval(rcHeartbeatTimer);
-          rcHeartbeatTimer = null;
-      }
-      window.removeEventListener('pagehide', rcOnPageHide);
-      if (rcLockRelease) {
-          rcLockRelease();
-          rcLockRelease = null;
-      }
-      rcClaimed = false;
+  function rcSignOut() {
+      localStorage.removeItem(RC_REFRESH_KEY);
       rcIdToken = null;
       rcIdTokenExpiresAt = 0;
-      rcLastStateJson = '';
-      rcLastQuickSig = '';
-      rcSetStatus('Not connected');
   }
 
-  async function rcSignOut() {
-      await rcReleasePresence(); // needs the stored sign-in, so it runs before the token is removed
-      rcStop();
-      localStorage.removeItem(RC_REFRESH_KEY);
-      localStorage.removeItem(RC_PAUSED_KEY);
-      rcNotify(); // signed-in state changed even when the status text did not
+  async function rcSignIn(email, password) {
+      if (!email || !password) throw new Error('enter the email and the password');
+      const data = await rcAuthPost('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword',
+          JSON.stringify({ email, password, returnSecureToken: true }), { 'Content-Type': 'application/json' });
+      rcStoreToken(data.idToken, data.expiresIn, data.refreshToken);
   }
 
-  // Disconnect without signing out: the name is freed and the remote stays off (also after a reload) until Connect.
-  async function rcPause() {
-      await rcReleasePresence();
-      rcStop();
-      localStorage.setItem(RC_PAUSED_KEY, '1');
-      rcSetStatus('Disconnected (still signed in)');
+  // Null when not signed in; throws when the stored sign-in can not be refreshed.
+  async function rcGetIdToken() {
+      const refresh = localStorage.getItem(RC_REFRESH_KEY);
+      if (!refresh) return null;
+      if (rcIdToken && Date.now() < rcIdTokenExpiresAt - RC_TOKEN_MARGIN_MS) return rcIdToken;
+      try {
+          const data = await rcAuthPost('https://securetoken.googleapis.com/v1/token', new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }));
+          if (localStorage.getItem(RC_REFRESH_KEY) !== refresh) return null; // signed out meanwhile
+          rcStoreToken(data.id_token, data.expires_in, data.refresh_token);
+      } catch (error) {
+          if (error.permanent) rcSignOut();
+          throw error;
+      }
+      return rcIdToken;
   }
 
-  // Used by the Mod Settings admin section (the UI lives there, the engine stays here).
-  const rcStatusListeners = new Set();
-  const rcApi = {
-      getStatus: () => rcStatusText,
-      getDevice: rcDeviceId,
+  // Left by the database remote that SuperModLink replaced.
+  ['raidHunterRemoteDeviceId', 'raidHunterRemotePaused', 'raidHunterRemoteInstanceId', 'superModRemotePlainCommands'].forEach(key => localStorage.removeItem(key));
+
+  return {
       isSignedIn: () => !!localStorage.getItem(RC_REFRESH_KEY),
-      onStatus(listener) {
-          rcStatusListeners.add(listener);
-          return () => rcStatusListeners.delete(listener);
-      },
-      canTakeOver: () => rcNameInUse && !rcRunning,
-      async connect(device, email, password, takeOver) {
-          if (!RC_NAME_RE.test(device)) {
-              rcSetStatus('Device name: letters, digits, - and _ only (not starting with __)');
-              return;
-          }
-          const needsSignIn = !!email || !localStorage.getItem(RC_REFRESH_KEY);
-          if (needsSignIn && (!email || !password)) {
-              rcSetStatus('Sign-in failed: enter the email and the password');
-              return;
-          }
-          await rcReleasePresence();
-          rcStop();
-          rcNameInUse = false;
-          rcForceClaim = !!takeOver;
-          localStorage.setItem(RC_DEVICE_KEY, device);
-          localStorage.removeItem(RC_PAUSED_KEY);
-          try {
-              // Already signed in (e.g. the name was taken and you pick another): no password needed.
-              if (needsSignIn) {
-                  rcSetStatus('Signing in...');
-                  await rcSignIn(email, password);
+      signIn: rcSignIn,
+      signOut: rcSignOut,
+      getIdToken: rcGetIdToken,
+      // For SuperModLink: the state to send, a cheap signature that changes with it, and the command runner.
+      link: {
+          state: rcBuildState,
+          signature: rcQuickSignature,
+          run(command) {
+              let result;
+              try {
+                  result = rcExecute(command);
+              } catch (error) {
+                  result = rcFail(typeof command?.nonce === 'string' ? command.nonce : null, 'error: ' + error.message);
               }
-              rcStart();
-          } catch (error) {
-              rcSetStatus('Sign-in failed: ' + error.message);
+              if (!result) return;
+              rcLastResult = result;
+              console.log('[SuperMods Remote] Command ' + (result.ok ? 'ok' : 'rejected') + ': ' + result.msg);
           }
-      },
-      isRunning: () => rcRunning,
-      isConnected: () => rcConnected,
-      isPaused: () => !!localStorage.getItem(RC_PAUSED_KEY),
-      // Admin sign-in for other admin-only database writes (chat moderation). Null when not signed in;
-      // works while disconnected, throws when the stored sign-in can not be refreshed.
-      getIdToken: async () => (localStorage.getItem(RC_REFRESH_KEY) ? rcGetIdToken() : null),
-      disconnect: () => rcPause(),
-      signOut: () => rcSignOut(),
-      // What the Mod Settings UI shows while connected.
-      getInfo() {
-          const mods = [];
-          if (rcCore) mods.push('Raid Hunter');
-          rcRegisteredMods().forEach(([id, mod]) => mods.push(String(mod.title || id)));
-          return { device: rcDeviceId(), connected: rcConnected, mods, lastResult: rcLastResult ? { ...rcLastResult } : null };
       },
       // The main mod (Raid Hunter) plugs in its own state and commands: { signature(), getState(), commands: { name(args) -> {ok,msg} } }.
       setCore(core) {
           rcCore = core || null;
-          console.log('[SuperMod Remote] main mod ' + (rcCore ? 'plugged in' : 'unplugged'));
-          // Next tick: a mod registering while its file is still loading has not set up its state yet.
-          if (rcRunning) setTimeout(() => rcPublishState(true), 0);
+          console.log('[SuperMods Remote] main mod ' + (rcCore ? 'plugged in' : 'unplugged'));
       },
       // Other mods: registerMod(id, { title, signature, getConfig, getSchema, apply }); unregisterMod(id) on cleanup.
       registerMod(id, definition) {
           (window.BARemoteMods = window.BARemoteMods || {})[id] = definition;
-          if (rcRunning) setTimeout(() => rcPublishState(false), 0);
       },
       unregisterMod(id) {
           if (!window.BARemoteMods) return;
@@ -1742,13 +1185,529 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           if (!Object.keys(window.BARemoteMods).length) delete window.BARemoteMods;
       }
   };
+})();
 
-  localStorage.removeItem('superModRemotePlainCommands'); // left by the old timeout workaround
+// ============================================================================
+// SuperMods Remote link (all players): phone <-> this PC directly over WebRTC, no account and no database
+// ============================================================================
+// Pairing: a one-time 16-character code (80 random bits) gives both sides the same relay room and AES key. The phone
+// sends its public key, the player clicks Allow here, and the PC answers with its own key and its permanent room.
+// Connecting: offer and answer are signed with those keys. They carry the DTLS fingerprints, so the relay can drop
+// messages but can not read or impersonate either side. 2-step: a passkey assertion, verified here.
+// Relay and phone page: repo styrserver/rc-page. Commands run through SuperModRemote.link (same whitelist).
+window.SuperModLink = window.SuperModLink || (() => {
+  const LK_RELAY_URL = 'wss://supermod-remote-relay.supermodsremote.workers.dev'; // wss:// address of the relay; empty = feature off and hidden
+  const LK_PAGE_ORIGIN = 'https://styrserver.github.io';
+  const LK_PAGE_URL = LK_PAGE_ORIGIN + '/rc-page/';
+  const LK_STORE_KEY = 'superModLink';
+  const LK_LOCK_NAME = 'ba-supermod-link';
+  const LK_ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+  const LK_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const LK_PAIR_MS = 5 * 60 * 1000; // code lifetime, and how long a new phone may set up its passkey
+  const LK_GRACE_MS = 10 * 60 * 1000; // a phone that was verified and active this recently is not asked again
+  const LK_CONNECT_MS = 30 * 1000;
+  const LK_AUTH_MS = 2 * 60 * 1000;
+  const LK_PING_MS = 45 * 1000;
+  const LK_BEAT_MS = 20 * 1000;
+  const LK_STATE_MS = 5 * 1000;
+  const LK_MAX_PHONES = 1;
+  const LK_MAX_PEERS = 8;
+  const LK_CHUNK = 16000;
+  const LK_MAX_IN = 100000;
+  const EC = { name: 'ECDSA', namedCurve: 'P-256' };
+  const EC_SIGN = { name: 'ECDSA', hash: 'SHA-256' };
 
-  // A no-op unless an admin signed in before (stored refresh token) and did not press Disconnect.
-  if (!localStorage.getItem(RC_PAUSED_KEY)) rcStart();
-  else rcStatusText = 'Disconnected (still signed in)';
-  return rcApi;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const toHex = (bytes) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+  const toB64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  const fromB64 = (text) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const b64url = (bytes) => toB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  const listeners = new Set();
+  const peers = new Set(); // { pc, ch, phoneId, stage: 'connecting' | 'enroll' | 'passkey' | 'ready', challenge, timer, inbox, lastSig }
+  const verifiedAt = new Map(); // phone id -> last time a verified session was alive (memory only)
+  let relay = null;
+  let relayRoom = '';
+  let relayStatus = 'off'; // off | waiting (another tab has it) | connecting | online
+  let releaseLock = null;
+  let lockAbort = null;
+  let beatTimer = null;
+  let stateTimer = null;
+  let pairing = null; // { code, expiresAt, room, key, socket, timer, request }
+
+  function notify() {
+    listeners.forEach(listener => { try { listener(); } catch (_) { /* the listener's UI is gone */ } });
+  }
+  // Logs name a phone by the start of its id. Never log codes, rooms, keys, or offers and answers (they hold IP addresses).
+  const LOG = '[SuperMods Remote] ';
+  const tag = (peer) => 'phone ' + peer.phoneId.slice(0, 4);
+  function log(text) { console.log(LOG + text); }
+  function warn(where, error) { console.warn(LOG + where + ':', error && error.message || error); }
+
+  // ---- Stored: { on, twoStep, room, phones: [{ id, name, pub, addedAt, lastUsed, passkey, enrollUntil }] } ----
+  // Read fresh every time: another tab may have removed a phone.
+  function load() {
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(LK_STORE_KEY)); } catch (_) { /* damaged: start over */ }
+    const base = stored && typeof stored === 'object' ? stored : {};
+    return {
+      on: base.on === true,
+      twoStep: base.twoStep !== false,
+      room: /^[0-9a-f]{32}$/.test(base.room) ? base.room : '',
+      phones: Array.isArray(base.phones) ? base.phones.filter(p => p && typeof p.id === 'string' && typeof p.pub === 'string').slice(-LK_MAX_PHONES) : []
+    };
+  }
+  function update(change) {
+    const data = load();
+    change(data);
+    localStorage.setItem(LK_STORE_KEY, JSON.stringify(data));
+    return data;
+  }
+  const findPhone = (id) => load().phones.find(p => p.id === id) || null;
+  function updatePhone(id, change) {
+    update(data => { const phone = data.phones.find(p => p.id === id); if (phone) change(phone); });
+  }
+
+  // ---- This PC's key: created once, private half not exportable ----
+  function idb(mode, run) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('ba-supermod-link', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('keys');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('keys', mode);
+        const request = run(tx.objectStore('keys'));
+        tx.oncomplete = () => { db.close(); resolve(request.result); };
+        tx.onabort = tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }
+  let keysPromise = null;
+  function ownKeys() {
+    if (!keysPromise) {
+      keysPromise = (async () => {
+        const stored = await idb('readonly', store => store.get('pc'));
+        if (stored) return stored;
+        const created = await crypto.subtle.generateKey(EC, false, ['sign', 'verify']);
+        // Two tabs may get here together: add() keeps the first one, then both read it back.
+        try { await idb('readwrite', store => store.add(created, 'pc')); } catch (_) { /* the other tab won */ }
+        return idb('readonly', store => store.get('pc'));
+      })();
+      keysPromise.catch(() => { keysPromise = null; });
+    }
+    return keysPromise;
+  }
+  const importPub = (b64) => crypto.subtle.importKey('spki', fromB64(b64), EC, false, ['verify']);
+  async function sign(kind, room, body) {
+    return toB64(await crypto.subtle.sign(EC_SIGN, (await ownKeys()).privateKey, enc.encode(kind + '|' + room + '|' + body)));
+  }
+
+  // ---- Relay socket: reconnects by itself until closed ----
+  function openRelay(room, onMessage, onStatus) {
+    let socket = null;
+    let timer = null;
+    let ping = null;
+    let backoff = 1000;
+    let closed = false;
+    const connect = () => {
+      onStatus('connecting');
+      let ponged = true;
+      const ws = socket = new WebSocket(LK_RELAY_URL + '/v1/' + room);
+      ws.onopen = () => {
+        backoff = 1000;
+        onStatus('online');
+        ping = setInterval(() => {
+          if (!ponged) { ws.close(); return; }
+          ponged = false;
+          ws.send('ping');
+        }, LK_PING_MS);
+      };
+      ws.onmessage = (event) => {
+        if (event.data === 'pong') { ponged = true; return; }
+        let message = null;
+        try { message = JSON.parse(event.data); } catch (_) { return; }
+        if (message && typeof message === 'object') Promise.resolve(onMessage(message)).catch(error => warn('message ignored', error));
+      };
+      ws.onclose = () => {
+        clearInterval(ping);
+        if (closed) return;
+        onStatus('connecting');
+        timer = setTimeout(connect, backoff + Math.random() * 1000);
+        backoff = Math.min(backoff * 2, 5 * 60000); // every try counts against the relay's daily limit, also while it is down
+      };
+    };
+    connect();
+    return {
+      send(message) { if (socket.readyState === 1) socket.send(JSON.stringify(message)); },
+      close() { closed = true; clearTimeout(timer); clearInterval(ping); socket.close(); }
+    };
+  }
+
+  // ---- Pairing ----
+  async function derivePairing(code) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('ba-remote-pair-v1'), iterations: 200000 }, base, 384));
+    return { room: toHex(bits.slice(0, 16)), key: await crypto.subtle.importKey('raw', bits.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']) };
+  }
+  async function seal(key, side, data) {
+    const iv = random(12);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(side) }, key, enc.encode(JSON.stringify(data)));
+    return { k: side, iv: toB64(iv), ct: toB64(ct) };
+  }
+  async function unseal(key, side, message) {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(message.iv), additionalData: enc.encode(side) }, key, fromB64(message.ct));
+    return JSON.parse(dec.decode(plain));
+  }
+
+  function cancelPairing(reason) {
+    if (!pairing) return;
+    log('pairing closed: ' + (reason || 'cancelled'));
+    const old = pairing;
+    pairing = null;
+    clearTimeout(old.timer);
+    old.socket?.close();
+    notify();
+  }
+
+  async function startPairing() {
+    cancelPairing('new code');
+    if (load().phones.length >= LK_MAX_PHONES) throw new Error('max-phones');
+    const code = [...random(16)].map(b => LK_ALPHABET[b & 31]).join('');
+    const mine = pairing = { code, expiresAt: Date.now() + LK_PAIR_MS, request: null, socket: null, timer: null };
+    mine.timer = setTimeout(() => { if (pairing === mine) cancelPairing('code expired'); }, LK_PAIR_MS);
+    log('pairing started');
+    const derived = await derivePairing(code);
+    if (pairing !== mine) return;
+    Object.assign(mine, derived);
+    mine.socket = openRelay(derived.room, async (message) => {
+      if (message.k !== 'phone' || pairing !== mine || mine.request) return;
+      const request = await unseal(mine.key, 'phone', message); // throws for anyone without the code
+      if (pairing !== mine || mine.request) return;
+      if (typeof request.pub !== 'string' || typeof request.nonce !== 'string') return;
+      await importPub(request.pub);
+      if (pairing !== mine || mine.request) return;
+      log('pairing request received, waiting for Allow');
+      mine.code = ''; // used: a second phone can not answer with it
+      mine.request = { pub: request.pub, nonce: request.nonce, name: String(request.name || 'Phone').replace(/[^\p{L}\p{N} ._'()-]/gu, '').trim().slice(0, 30) || 'Phone' };
+      notify();
+    }, notify);
+    notify();
+  }
+
+  async function answerPairing(allow) {
+    const mine = pairing;
+    if (!mine?.request || mine.answering) return;
+    mine.answering = true;
+    clearTimeout(mine.timer);
+    const { pub, nonce, name } = mine.request;
+    try {
+      let reply = { ok: false, nonce };
+      if (allow) {
+        const keys = await ownKeys();
+        const pcPub = toB64(await crypto.subtle.exportKey('spki', keys.publicKey));
+        const id = toHex(random(8));
+        const data = update(d => {
+          d.on = true;
+          if (!d.room) d.room = toHex(random(16));
+          d.phones = d.phones.filter(p => p.pub !== pub);
+          d.phones.push({ id, name, pub, addedAt: Date.now(), lastUsed: 0, passkey: null, enrollUntil: Date.now() + LK_PAIR_MS });
+        });
+        reply = { ok: true, nonce, id, room: data.room, pub: pcPub };
+        sync(); // starts the link, and drops a phone this one replaced
+      }
+      mine.socket.send(await seal(mine.key, 'pc', reply));
+    } finally {
+      // Closing sends what is queued first; the code and its room are gone after this.
+      if (pairing === mine) cancelPairing(allow ? 'allowed' : 'denied');
+    }
+  }
+
+  // ---- Connections ----
+  function waitForCandidates(pc) {
+    return new Promise(resolve => {
+      const timer = setTimeout(resolve, 3000);
+      const check = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); } };
+      pc.addEventListener('icegatheringstatechange', check);
+      check();
+    });
+  }
+
+  function dropPeer(peer, reason) {
+    if (!peers.delete(peer)) return;
+    log(tag(peer) + ' closed (' + peer.stage + ', ' + Math.round((Date.now() - peer.since) / 1000) + ' s): ' + reason);
+    clearTimeout(peer.timer);
+    if (peer.stage === 'ready') verifiedAt.set(peer.phoneId, Date.now());
+    try { peer.pc.close(); } catch (_) { /* already closed */ }
+    notify();
+  }
+  function dropPhone(id) {
+    [...peers].filter(p => p.phoneId === id).forEach(peer => dropPeer(peer, 'removed'));
+    verifiedAt.delete(id); // after the drop, which stamps it
+  }
+
+  async function onRelayMessage(message) {
+    const { room } = load();
+    if (message.k !== 'offer' || typeof message.body !== 'string' || typeof message.sig !== 'string') return;
+    const offer = JSON.parse(message.body);
+    if (typeof offer.sid !== 'string' || typeof offer.sdp !== 'string') return;
+    const reply = async (kind, extra) => {
+      const body = JSON.stringify({ sid: offer.sid, ...extra });
+      relay?.send({ k: kind, body, sig: await sign(kind, room, body) });
+    };
+    const phone = findPhone(message.from);
+    if (!phone) { log('refused a phone that is not paired'); await reply('unknown', {}); return; }
+    const valid = await crypto.subtle.verify(EC_SIGN, await importPub(phone.pub), fromB64(message.sig), enc.encode('offer|' + room + '|' + message.body));
+    if (!valid || !relay || peers.size >= LK_MAX_PEERS) {
+      warn('offer ignored', !valid ? 'wrong signature' : !relay ? 'remote is off' : 'too many connections');
+      return;
+    }
+
+    const pc = new RTCPeerConnection({ iceServers: LK_ICE });
+    const peer = { pc, ch: null, phoneId: phone.id, stage: 'connecting', challenge: '', timer: null, inbox: '', lastSig: '', since: Date.now() };
+    peers.add(peer);
+    log(tag(peer) + ' connecting');
+    peer.timer = setTimeout(() => dropPeer(peer, 'no direct connection within 30 s'), LK_CONNECT_MS);
+    pc.onconnectionstatechange = () => { if (/failed|closed/.test(pc.connectionState)) dropPeer(peer, 'connection ' + pc.connectionState); };
+    pc.ondatachannel = ({ channel }) => {
+      if (peer.ch) { channel.close(); return; }
+      peer.ch = channel;
+      channel.onmessage = ({ data }) => onChannelData(peer, data);
+      channel.onclose = () => dropPeer(peer, 'phone left');
+      if (channel.readyState === 'open') greet(peer); else channel.onopen = () => greet(peer);
+    };
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp: offer.sdp });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await waitForCandidates(pc);
+      await reply('answer', { sdp: pc.localDescription.sdp });
+    } catch (error) {
+      dropPeer(peer, 'could not answer');
+      throw error;
+    }
+  }
+
+  function send(peer, data) {
+    if (peer.ch?.readyState !== 'open') return;
+    const text = JSON.stringify(data);
+    try {
+      for (let i = 0; i < text.length; i += LK_CHUNK) {
+        peer.ch.send((i + LK_CHUNK < text.length ? '+' : '.') + text.slice(i, i + LK_CHUNK)); // '+' = more follows
+      }
+    } catch (error) { warn('send failed', error); dropPeer(peer, 'send failed'); }
+  }
+
+  // An open channel proves the phone holds its key: the DTLS certificate matches the signed offer.
+  function greet(peer) {
+    const { twoStep } = load();
+    const phone = findPhone(peer.phoneId);
+    if (!phone) { dropPeer(peer, 'not paired any more'); return; }
+    [...peers].filter(p => p !== peer && p.phoneId === peer.phoneId && p.ch).forEach(old => dropPeer(old, 'replaced by a new connection')); // stamps verifiedAt
+    clearTimeout(peer.timer);
+    if (!twoStep || (phone.passkey && Date.now() - (verifiedAt.get(phone.id) || 0) < LK_GRACE_MS)) { ready(peer); return; }
+    if (!phone.passkey && Date.now() > (phone.enrollUntil || 0)) {
+      send(peer, { t: 'auth', need: 'pair' });
+      peer.timer = setTimeout(() => dropPeer(peer, '2-step was not set up in time'), 2000);
+      return;
+    }
+    peer.stage = phone.passkey ? 'passkey' : 'enroll';
+    peer.challenge = b64url(random(32));
+    log(tag(peer) + ' waiting for 2-step ' + (phone.passkey ? 'check' : 'setup'));
+    peer.timer = setTimeout(() => dropPeer(peer, '2-step not answered'), LK_AUTH_MS);
+    send(peer, { t: 'auth', need: peer.stage, challenge: peer.challenge, id: phone.passkey?.id });
+  }
+
+  function ready(peer) {
+    clearTimeout(peer.timer);
+    log(tag(peer) + ' ready, 2-step ' + (peer.challenge ? 'passed' : load().twoStep ? 'passed recently' : 'off'));
+    peer.stage = 'ready';
+    peer.challenge = '';
+    verifiedAt.set(peer.phoneId, Date.now());
+    updatePhone(peer.phoneId, phone => { phone.lastUsed = Date.now(); });
+    send(peer, { t: 'ready', now: Date.now() });
+    publish(peer, true);
+    notify();
+  }
+
+  function publish(peer, force) {
+    const link = window.SuperModRemote?.link;
+    if (!link || peer.stage !== 'ready') return;
+    const signature = link.signature();
+    if (!force && signature === peer.lastSig) return;
+    peer.lastSig = signature;
+    const startedAt = Date.now();
+    const state = { ...link.state(), updatedAt: startedAt };
+    const buildMs = Date.now() - startedAt;
+    if (buildMs > 1000) warn('building the state is slow', buildMs + ' ms');
+    send(peer, { t: 'state', state });
+  }
+
+  function onChannelData(peer, data) {
+    if (typeof data !== 'string' || peer.inbox.length + data.length > LK_MAX_IN) { dropPeer(peer, 'message too large or not text'); return; }
+    peer.inbox += data.slice(1);
+    if (data[0] === '+') return;
+    let message = null;
+    try { message = JSON.parse(peer.inbox); } catch (_) { /* ignored below */ }
+    peer.inbox = '';
+    if (!message || typeof message !== 'object') return;
+    onChannelMessage(peer, message).catch(error => { warn(tag(peer) + ' refused', error); dropPeer(peer, 'refused'); });
+  }
+
+  async function onChannelMessage(peer, message) {
+    if (!findPhone(peer.phoneId)) { dropPeer(peer, 'not paired any more'); return; }
+    if (message.t === 'enroll' && peer.stage === 'enroll') {
+      if (typeof message.id !== 'string' || message.id.length > 1400 || typeof message.pub !== 'string') throw new Error('bad passkey');
+      peer.stage = 'checking';
+      await importPub(message.pub);
+      updatePhone(peer.phoneId, phone => { phone.passkey = { id: message.id, pub: message.pub }; phone.enrollUntil = 0; });
+      if (peers.has(peer) && findPhone(peer.phoneId)) ready(peer);
+    } else if (message.t === 'passkey' && peer.stage === 'passkey') {
+      peer.stage = 'checking'; // one try per challenge
+      await verifyPasskey(findPhone(peer.phoneId).passkey, peer.challenge, message);
+      if (peers.has(peer) && findPhone(peer.phoneId)) ready(peer);
+    } else if (message.t === 'cmd' && peer.stage === 'ready') {
+      window.SuperModRemote.link.run(message.command);
+      publish(peer, true);
+    } else if (message.t === 'forget' && peer.stage === 'ready') {
+      removePhone(peer.phoneId);
+    }
+  }
+
+  // WebAuthn assertion check: challenge, origin, relying party, user present + verified, signature.
+  async function verifyPasskey(passkey, challenge, message) {
+    const clientData = fromB64(message.clientData);
+    const authData = fromB64(message.authData);
+    const client = JSON.parse(dec.decode(clientData));
+    if (client.type !== 'webauthn.get' || client.challenge !== challenge || client.origin !== LK_PAGE_ORIGIN || client.crossOrigin === true) throw new Error('passkey: wrong request');
+    const rpHash = toHex(await crypto.subtle.digest('SHA-256', enc.encode(new URL(LK_PAGE_ORIGIN).hostname)));
+    if (authData.length < 37 || toHex(authData.slice(0, 32)) !== rpHash || (authData[32] & 5) !== 5) throw new Error('passkey: not verified');
+    const signed = new Uint8Array(authData.length + 32);
+    signed.set(authData);
+    signed.set(new Uint8Array(await crypto.subtle.digest('SHA-256', clientData)), authData.length);
+    if (!await crypto.subtle.verify(EC_SIGN, await importPub(passkey.pub), derToRaw(fromB64(message.sig)), signed)) throw new Error('passkey: bad signature');
+  }
+  // Passkeys sign in DER, Web Crypto wants r and s as 32 bytes each.
+  function derToRaw(der) {
+    const raw = new Uint8Array(64);
+    let at = 2;
+    for (const end of [32, 64]) {
+      if (der[0] !== 0x30 || der[at] !== 2) throw new Error('passkey: bad signature format');
+      const length = der[at + 1];
+      let part = der.slice(at + 2, at + 2 + length);
+      while (part.length > 32 && part[0] === 0) part = part.slice(1);
+      if (!part.length || part.length > 32) throw new Error('passkey: bad signature format');
+      raw.set(part, end - part.length);
+      at += 2 + length;
+    }
+    return raw;
+  }
+
+  // ---- On / off ----
+  function setRelayStatus(status) {
+    if (status !== relayStatus) log('relay: ' + (status === 'waiting' ? 'waiting for its turn (one game tab at a time)' : status));
+    relayStatus = status;
+    notify();
+  }
+
+  function start() {
+    if (lockAbort || releaseLock || !load().on || !load().phones.length) return;
+    const go = () => {
+      relayRoom = load().room;
+      relay = openRelay(relayRoom, onRelayMessage, setRelayStatus);
+      beatTimer = setInterval(() => peers.forEach(peer => {
+        if (peer.stage !== 'ready') return;
+        verifiedAt.set(peer.phoneId, Date.now());
+        send(peer, { t: 'beat', now: Date.now() });
+      }), LK_BEAT_MS);
+      stateTimer = setInterval(() => peers.forEach(peer => publish(peer, false)), LK_STATE_MS);
+    };
+    if (!navigator.locks) { releaseLock = () => {}; go(); return; }
+    // One tab answers the phone; the others wait and take over when it closes.
+    const abort = lockAbort = new AbortController();
+    setRelayStatus('waiting');
+    navigator.locks.request(LK_LOCK_NAME, { signal: abort.signal }, () => new Promise(resolve => {
+      lockAbort = null;
+      releaseLock = resolve;
+      go();
+    })).catch(error => { if (error.name !== 'AbortError') console.error(LOG + 'could not start:', error); });
+  }
+
+  function stop() {
+    lockAbort?.abort();
+    lockAbort = null;
+    [...peers].forEach(peer => dropPeer(peer, 'remote switched off'));
+    relay?.close();
+    relay = null;
+    clearInterval(beatTimer);
+    clearInterval(stateTimer);
+    releaseLock?.();
+    releaseLock = null;
+    setRelayStatus('off');
+  }
+
+  function removePhone(id) {
+    update(d => {
+      d.phones = d.phones.filter(p => p.id !== id);
+      if (!d.phones.length) d.room = ''; // the next phone gets a new room: the removed one still knows this one
+    });
+    // Powerless from here on (every message checks the list); the short wait only lets the goodbye arrive.
+    peers.forEach(peer => {
+      if (peer.phoneId !== id) return;
+      send(peer, { t: 'removed' });
+      peer.stage = 'closing';
+    });
+    verifiedAt.delete(id);
+    setTimeout(sync, 300);
+    notify();
+  }
+
+  // Another tab changed the settings: apply them to the connections held here.
+  let seenTwoStep = load().twoStep;
+  function sync() {
+    const data = load();
+    const ids = new Set(data.phones.map(p => p.id));
+    [...peers].forEach(peer => { if (!ids.has(peer.phoneId)) dropPhone(peer.phoneId); });
+    if (data.twoStep && !seenTwoStep) { [...peers].forEach(peer => dropPeer(peer, '2-step switched on')); verifiedAt.clear(); }
+    seenTwoStep = data.twoStep;
+    if (relay && data.room !== relayRoom) stop(); // paired again: start() below joins the new room
+    if (data.on && data.phones.length) start(); else stop();
+    notify();
+  }
+  function onStorage(event) { if (event.key === LK_STORE_KEY) sync(); }
+
+  const available = !!(LK_RELAY_URL && window.RTCPeerConnection && window.indexedDB && window.crypto?.subtle);
+  if (available) {
+    window.addEventListener('storage', onStorage);
+    start();
+  }
+
+  return {
+    isAvailable: () => available,
+    getInfo() {
+      const data = load();
+      const live = new Set([...peers].filter(p => p.stage === 'ready').map(p => p.phoneId));
+      return {
+        on: data.on,
+        twoStep: data.twoStep,
+        status: relayStatus,
+        phones: data.phones.map(p => ({ id: p.id, name: p.name, lastUsed: p.lastUsed, passkey: !!p.passkey, connected: live.has(p.id) })),
+        pairing: pairing && { code: pairing.code.replace(/(.{4})(?=.)/g, '$1-'), link: pairing.code ? LK_PAGE_URL + '#pair=' + pairing.code : '', expiresAt: pairing.expiresAt, request: pairing.request?.name || '' }
+      };
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    setOn(on) { update(d => { d.on = !!on; }); sync(); },
+    setTwoStep(on) { update(d => { d.twoStep = !!on; }); sync(); },
+    startPairing,
+    cancelPairing,
+    answerPairing,
+    removePhone
+  };
 })();
 
 (function() {

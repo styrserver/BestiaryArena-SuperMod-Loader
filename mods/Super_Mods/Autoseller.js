@@ -12195,41 +12195,35 @@
     window.addEventListener('message', messageListener);
     
     // ---- Remote config interface ------------------------------------------------------------------
-    // Used by the admin-only phone page through the SuperMod Remote engine in client.js (window.BARemoteMods).
+    // Used by the phone page (SuperMods Remote, client.js) (window.BARemoteMods).
     // Autoseller sells and consumes creatures and items for good, so the page asks for confirmation
     // before the risky changes (field.confirm below), and every value is checked here regardless.
+    // The same settings as the Autoseller window, tab by tab. [key, label, tab, warning]
     const AS_REMOTE_BOOLS = [
-        ['autoplantAutocollectChecked', 'Autoplant: auto-collect', null],
-        ['autoplantKeepGenesEnabled', 'Keep creatures at or above the gene threshold', null],
-        ['autoplantAlwaysDevourEnabled', 'Always devour creatures below the devour threshold',
-            'This turns on always-devouring creatures below the threshold. Devoured creatures are gone for good.'],
-        ['autosqueezeChecked', 'Auto-squeeze', 'This turns on Auto-squeeze, which consumes creatures for good.'],
-        ['autodusterChecked', 'Auto-duster', 'This turns on Auto-duster, which turns equipment into dust for good.'],
-        ['autoSellSealedCreaturesGlobal', 'Sell sealed creatures', 'This turns on selling sealed creatures. Sold creatures are gone for good.'],
-        ['autoInjectSealedCreaturesGlobal', 'Inject sealed creatures', 'This turns on injecting sealed creatures. This cannot be undone.']
+        ['autoplantAutocollectChecked', 'Autocollect Dragon Plant', 'Autoseller', null],
+        ['autoplantAlwaysDevourEnabled', 'Sell or devour grey creatures', 'Autoseller',
+            'This turns on selling or devouring grey creatures. They are gone for good.'],
+        ['autoSellSealedCreaturesGlobal', 'Sell or devour sealed creatures', 'Autoseller', 'This turns on selling or devouring sealed creatures. They are gone for good.'],
+        ['autoInjectSealedCreaturesGlobal', 'Auto-inject sealed creatures', 'Autoseller', 'This turns on injecting sealed creatures, which costs gold and cannot be undone.'],
+        ['autosqueezeChecked', 'Autosqueeze', 'Autosqueeze', 'This turns on Autosqueeze, which consumes creatures for good.'],
+        ['autodusterChecked', 'Autodust', 'Autoduster', 'This turns on Autodust, which turns equipment into dust for good.']
     ];
     const AS_REMOTE_NUMBERS = [
-        ['autoplantGenesMin', 'Keep at or above this gene %', 0, 100],
-        ['autoplantAlwaysDevourBelow', 'Always devour below this gene %', 0, 100],
-        ['autosqueezeGenesMin', 'Auto-squeeze: gene % from', 0, 100],
-        ['autosqueezeGenesMax', 'Auto-squeeze: gene % to', 0, 100],
-        ['autosqueezeMinCount', 'Auto-squeeze: minimum count', 1, 1000],
-        ['autodusterGenesMin', 'Auto-duster: gene % from', 0, 100],
-        ['autodusterGenesMax', 'Auto-duster: gene % to', 0, 100]
+        ['autosqueezeGenesMin', 'Squeeze genes from', 80, 100],
+        ['autosqueezeGenesMax', 'Squeeze genes to', 80, 100]
     ];
     const AS_REMOTE_LISTS = [
         'autoplantIgnoreList', 'autoplantSellList', 'autosqueezeIgnoreList', 'autosqueezeSellList',
         'autodusterIgnoreList', 'autodusterSellList', 'sealedTier5SellAllowList', 'sealedTier5SellDenyList', 'sealedTier5InjectDenyList'
     ];
-    const AS_REMOTE_MODES = ['', 'autoplant', 'autosell'];
+    const AS_REMOTE_MODES = ['autosell', '', 'autoplant'];
     const asIsPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
     function asRemoteGetConfig() {
         const s = getSettings();
         const config = { autoMode: s.autoMode || '' };
         AS_REMOTE_BOOLS.forEach(([key]) => { config[key] = !!s[key]; });
-        config.protectSealedTier5 = s.protectSealedTier5 !== false;
-        AS_REMOTE_NUMBERS.forEach(([key]) => { config[key] = Number(s[key]); });
+        AS_REMOTE_NUMBERS.forEach(([key, , min, max]) => { config[key] = Math.min(max, Math.max(min, Number(s[key]) || min)); });
         const lists = {};
         AS_REMOTE_LISTS.forEach((key) => { lists[key] = Array.isArray(s[key]) ? s[key] : []; });
         config.listsJson = JSON.stringify(lists, null, 1);
@@ -12239,53 +12233,42 @@
         return config;
     }
 
+    // One Keep / Sell column pair, as in the window. `detail` is the right-click menu of a name; the page writes it into
+    // the same config keys getConfig() sends.
+    function asRemoteSplit(tab, prefix, action, catalog, detail) {
+        return { key: 'listsJson', type: 'split', tab, catalog, keep: prefix + 'IgnoreList', move: prefix + 'SellList', moveLabel: action, detail,
+            confirm: { text: 'You are changing what Autoseller keeps, sells, squeezes or disenchants. What it takes is gone for good.' } };
+    }
     function asRemoteGetSchema() {
         const creatures = getAllAutoplantCreatures();
-        const equipment = [...(window.equipmentDatabase?.ALL_EQUIPMENT || [])].sort((a, b) => String(a).localeCompare(String(b)));
+        const equipmentDb = window.equipmentDatabase;
+        const equipment = [...(equipmentDb?.getListedEquipmentNames?.() || equipmentDb?.ALL_EQUIPMENT || [])].sort((a, b) => String(a).localeCompare(String(b)));
+        const bools = (tab) => AS_REMOTE_BOOLS.filter((b) => b[2] === tab).map(([key, label, , warning]) => ({ key, type: 'bool', tab, label,
+            ...(tab === 'Autoseller' ? {} : { as: 'switch' }), ...(warning ? { confirm: { text: warning, when: true } } : {}) }));
+        const range = (min) => ({ type: 'range', key: 'creatureKeepRangesJson', label: 'Keep genes between', min, max: 100 });
         return [
-            { key: 'autoMode', type: 'select', label: 'Auto mode', options: AS_REMOTE_MODES, optionLabels: ['Off', 'Autoplant', 'Autosell'],
+            { key: 'autoMode', type: 'select', as: 'buttons', tab: 'Autoseller', label: 'Autoseller', options: AS_REMOTE_MODES, optionLabels: ['Autosell', 'Off', 'Autoplant'],
                 confirm: { text: 'This switches Autoseller to Autosell, which sells creatures for good.', values: ['autosell'] } },
-            ...AS_REMOTE_BOOLS.map(([key, label, warning]) => ({ key, type: 'bool', label, ...(warning ? { confirm: { text: warning, when: true } } : {}) })),
-            { key: 'protectSealedTier5', type: 'bool', label: 'Protect sealed tier 5 creatures',
-                confirm: { text: 'This turns off protection for sealed tier 5 creatures, so they can be sold or injected.', when: false } },
-            { type: 'heading', label: 'Gene thresholds' },
-            ...AS_REMOTE_NUMBERS.map(([key, label, min, max]) => ({ key, type: 'number', label, min, max,
-                ...(/^auto(squeeze|duster)GenesMin$/.test(key) ? { notAbove: key.replace('Min', 'Max') } : {}) })),
-            { type: 'heading', label: 'Lists' },
-            { key: 'listsJson', type: 'namelists', catalogs: { creatures, equipment },
-                lists: [
-                    { id: 'autoplantIgnoreList', label: 'Autoplant: ignore (keep)', catalog: 'creatures' },
-                    { id: 'autoplantSellList', label: 'Autoplant: sell', catalog: 'creatures' },
-                    { id: 'autosqueezeIgnoreList', label: 'Auto-squeeze: ignore (keep)', catalog: 'creatures' },
-                    { id: 'autosqueezeSellList', label: 'Auto-squeeze: sell', catalog: 'creatures' },
-                    { id: 'autodusterIgnoreList', label: 'Auto-duster: ignore (keep)', catalog: 'equipment' },
-                    { id: 'autodusterSellList', label: 'Auto-duster: sell', catalog: 'equipment' },
-                    { id: 'sealedTier5SellAllowList', label: 'Sealed tier 5: allow selling', catalog: 'creatures' },
-                    { id: 'sealedTier5SellDenyList', label: 'Sealed tier 5: never sell', catalog: 'creatures' },
-                    { id: 'sealedTier5InjectDenyList', label: 'Sealed tier 5: never inject', catalog: 'creatures' }
-                ],
-                confirm: { text: 'You are changing the ignore, sell, allow or deny lists. A wrong entry can get creatures or items sold.' } },
-            { type: 'heading', label: 'Keep gene range per creature (checked = rule on)' },
-            { key: 'creatureKeepRangesJson', type: 'entrymap', catalog: creatures,
-                detail: { defaults: { min: 80, max: 100 }, fields: [
-                    { k: 'min', type: 'number', label: 'Keep from gene %', min: 0, max: 100 },
-                    { k: 'max', type: 'number', label: 'Keep up to gene %', min: 0, max: 100 }
-                ] },
-                confirm: { text: 'You are changing the per-creature gene ranges that protect creatures from being sold.' } },
-            { type: 'heading', label: 'Upgrade ladder (keep copies per gene band)' },
-            { key: 'creatureKeepUpgradeLadderJson', type: 'namelist', as: 'trueMap', catalog: creatures,
-                confirm: { text: 'You are changing the upgrade ladder that decides which copies are kept.' } },
-            { type: 'heading', label: 'Auto-duster: stats to keep per equipment (checked = custom rule)' },
-            { key: 'autodusterKeepStatsJson', type: 'entrymap', catalog: equipment,
-                detail: { defaults: { ad: false, ap: false, hp: false }, fields: [
-                    { k: 'ad', type: 'bool', label: 'Keep AD' },
-                    { k: 'ap', type: 'bool', label: 'Keep AP' },
-                    { k: 'hp', type: 'bool', label: 'Keep HP' }
-                ] },
-                confirm: { text: 'You are changing which equipment stats Auto-duster keeps.' } }
+            ...bools('Autoseller'),
+            asRemoteSplit('Autoseller', 'autoplant', 'Sell', creatures, [
+                range(0),
+                { type: 'list', list: 'sealedTier5SellDenyList', label: "Don't sell or devour sealed creature" },
+                { type: 'list', list: 'sealedTier5InjectDenyList', label: "Don't auto-inject creature" },
+                { type: 'flag', key: 'creatureKeepUpgradeLadderJson', label: 'Keep upgrades to level 50' }
+            ]),
+            ...bools('Autosqueeze'),
+            ...AS_REMOTE_NUMBERS.map(([key, label, min, max]) => ({ key, type: 'number', tab: 'Autosqueeze', row: 'Squeeze genes between (%)', label, min, max,
+                ...(key.endsWith('Min') ? { notAbove: 'autosqueezeGenesMax' } : {}) })),
+            asRemoteSplit('Autosqueeze', 'autosqueeze', 'Squeeze', creatures, [
+                range(80),
+                { type: 'list', list: 'sealedTier5SellAllowList', label: 'Auto-squeeze sealed creatures' }
+            ]),
+            ...bools('Autoduster'),
+            asRemoteSplit('Autoduster', 'autoduster', 'Disenchant', equipment, [
+                { type: 'stats', key: 'autodusterKeepStatsJson', label: 'Disenchant', stats: [['ad', 'AD'], ['ap', 'AP'], ['hp', 'HP']] }
+            ])
         ];
     }
-
     function asRemoteStringList(value, label) {
         if (!Array.isArray(value) || value.length > 1000) throw new Error(label + ' must be a list of up to 1000 names');
         const out = [];
@@ -12312,9 +12295,10 @@
         try {
             if (config.autoMode !== undefined) {
                 if (!AS_REMOTE_MODES.includes(config.autoMode)) throw new Error('unknown auto mode');
+                if (config.autoMode === 'autoplant' && current.autoMode !== 'autoplant' && !hasDragonPlant()) throw new Error('Dragon Plant not purchased');
                 patch.autoMode = config.autoMode || null;
             }
-            AS_REMOTE_BOOLS.concat([['protectSealedTier5']]).forEach(([key]) => {
+            AS_REMOTE_BOOLS.forEach(([key]) => {
                 if (config[key] === undefined) return;
                 if (typeof config[key] !== 'boolean') throw new Error(key + ' must be true/false');
                 patch[key] = config[key];
@@ -12326,9 +12310,7 @@
                 patch[key] = n;
             });
             const merged = { ...current, ...patch };
-            [['autosqueezeGenesMin', 'autosqueezeGenesMax'], ['autodusterGenesMin', 'autodusterGenesMax']].forEach(([lo, hi]) => {
-                if (Number(merged[lo]) > Number(merged[hi])) throw new Error(lo + ' cannot be above ' + hi);
-            });
+            if (Number(merged.autosqueezeGenesMin) > Number(merged.autosqueezeGenesMax)) throw new Error('autosqueezeGenesMin cannot be above autosqueezeGenesMax');
             if (config.listsJson !== undefined) {
                 const lists = asRemoteParse(config.listsJson, 'lists');
                 Object.keys(lists).forEach((key) => {
@@ -12385,7 +12367,7 @@
                 if (patch.autoMode === 'autoplant') updatePlantMonsterFilter(getSettings().autoplantIgnoreList || []);
                 else if (current.autoMode === 'autoplant') removePlantMonsterFilter();
             } catch (error) {
-                console.warn('[SuperMod Remote] Autoseller mode change follow-up failed:', error.message);
+                console.warn('[SuperMods Remote] Autoseller mode change follow-up failed:', error.message);
             }
         }
         return { ok: true, msg: 'Autoseller settings applied' };

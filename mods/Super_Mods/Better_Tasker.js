@@ -9306,7 +9306,7 @@ function updateExposedState() {
 }
 
 // ---- Remote config interface ------------------------------------------------------------------------
-// Used by the admin-only phone page through the SuperMod Remote engine in client.js (window.BARemoteMods). The
+// Used by the phone page (SuperMods Remote, client.js) (window.BARemoteMods). The
 // engine never writes this mod's storage itself: every incoming value goes through apply() below.
 const BT_REMOTE_BOOLS = [
     ['autoCompleteTasks', 'Auto-complete tasks'],
@@ -9357,13 +9357,13 @@ function btRemoteGetSchema() {
     const setupOptions = getAvailableSetupOptions();
     const s = loadSettings();
     return [
-        { key: 'state', type: 'select', label: 'Better Tasker', options: BT_REMOTE_STATES, optionLabels: ['Off', 'New Task+ only', 'Enabled'] },
-        ...BT_REMOTE_BOOLS.map(([key, label]) => ({ key, type: 'bool', label })),
+        { key: 'state', type: 'select', as: 'buttons', label: 'Better Tasker', options: BT_REMOTE_STATES, optionLabels: ['Off', 'New Task+ only', 'Enabled'] },
         { key: 'setupMethod', type: 'select', label: 'Setup method', options: setupOptions },
-        { key: 'defaultFloor', type: 'select', label: 'Default floor', options: Array.from({ length: 16 }, (_, i) => String(i)) },
-        { type: 'heading', label: 'Creatures to hunt (gear = map, floor, setup, stamina for that creature)' },
+        { key: 'defaultFloor', type: 'select', label: 'Default floor', options: Array.from({ length: 16 }, (_, i) => String(i)), optionLabels: Array.from({ length: 16 }, (_, i) => 'Floor ' + i) },
+        ...BT_REMOTE_BOOLS.map(([key, label]) => ({ key, type: 'bool', label })),
+        { type: 'heading', label: 'Creatures to hunt' },
         {
-            key: 'creatures', type: 'boolmap',
+            key: 'creatures', type: 'boolmap', open: true,
             items: btRemoteCreatures().map(({ id, name }) => ({ id, name, o: { mapId: byCreature[id] || [] } })),
             detail: {
                 key: 'creatureOverridesJson', full: true, title: 'Map, floor, setup and stamina for this creature',
@@ -9455,7 +9455,7 @@ function btRemoteApply(config) {
         // The toggle cycles disabled -> enabled -> new_task_only -> disabled; step until the target is reached.
         (async () => {
             for (let i = 0; i < 3 && taskerState !== config.state; i++) await handleToggleTasker();
-        })().catch(error => console.error('[SuperMod Remote] Better Tasker state change failed:', error));
+        })().catch(error => console.error('[SuperMods Remote] Better Tasker state change failed:', error));
     }
     return { ok: true, msg: 'Better Tasker settings applied' };
 }

@@ -161,7 +161,7 @@ update. Nothing here is read by a mod yet unless stated.
 | `/abilities` | "Abilities viewer" | Ability script data is already used for the Units / ability-CD previews |
 | `/recolor` | "Color palette editor" with image import (drop zone, color filter) | none |
 | `/seasons` | Season / rank-badge info page ("Awakening system", "Phoenix Evoker", "Challenger") | referenced by `Cyclopedia.js`, `Mod_Settings.js` |
-| `/admin` | Server-gated admin tools (gift codes, create raid, highscore management, test accounts, revenue stats) | only the admin check in `Mod_Settings.js` / `firebase-admins.js`; do not call its endpoints |
+| `/admin` | Server-gated admin tools | only the admin check in `Mod_Settings.js` / `firebase-admins.js`; do not call its endpoints |
 | `/background`, `/iframe`, `/iframe-obs-2`, `/iframe-obs-3`, `/iframe-obs-4`, `/promo-chest`, `/promo-scroll` | embed, stream-overlay and promo pages | none |
 | `/profile/[player]` | Public player profile (the README links to it) | none |
 
@@ -735,16 +735,8 @@ batched `POST`s, as in Transport above.
 
 #### `admin` router (42): listed, not for use
 
-Gift codes (`create/list/deleteGiftCode`), raids (`create/list/deleteRaid`), highscore moderation
-(`insert/list/promote/reset/hardDeleteHighscore`), player edits (`setPlayerGold/Dust/Flag`,
-`managePlayerCoins/Inventory`, `edit/deletePlayerMonster`, `togglePlayerMonsterLock`,
-`downgradePlayerFloors/Ranks`, `resetPlayerTicks`, `resetAccount`, `changeNickname`,
-`swapDiscordAccounts`, `toggleBanPlayer`, `setTestAccount`), data views (`getUserByName`,
-`getUserStats`, `listUsers`, `listGameLogs`, `listPurchaseLogs`, `getPlayerBestiary`,
-`getPlayerInventory`, `getPlayerGoldDust`, `getPlayerCoinHistory`, `generateCsv`), revenue
-(`getMtdRevenue`, `getRevenueStatsByTag`), and global ops (`nukeRoomData`, `resetHalloweenEvent`,
-`takeCurrentSeasonSnapshot`). The `/admin` page and these procedures are server-gated. Nothing in
-the loader should call them.
+The game's own admin tools. The `/admin` page and these procedures are server-gated and are deliberately not listed
+here. Nothing in the loader may call them.
 
 #### Still not covered
 

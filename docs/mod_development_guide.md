@@ -19,6 +19,9 @@ This guide provides comprehensive documentation on creating mods for Bestiary Ar
     - [Error Handling](#error-handling)
   - [UI Components](#ui-components)
     - [Responsive modals](#responsive-modals)
+    - [Floating panel look](#floating-panel-look-windowbapanelstyle)
+      - [Panel skeleton](#panel-skeleton)
+      - [Standard for new and converted panels](#standard-for-new-and-converted-panels)
   - [Game State](#game-state)
   - [Best Practices](#best-practices)
     - [Compatibility](#compatibility)
@@ -32,6 +35,7 @@ This guide provides comprehensive documentation on creating mods for Bestiary Ar
     - [Event Subscriptions](#event-subscriptions)
     - [Cleanup](#cleanup)
     - [Priority System](#priority-system)
+  - [SuperMods Remote (phone page)](#supermods-remote-phone-page)
   - [Loader Internals](#loader-internals)
   - [Examples](#examples)
     - [Simple Mod: Show Current Monster Count](#simple-mod-show-current-monster-count)
@@ -377,8 +381,23 @@ button.className = PS.button;                       // native game button (frame
 
 Also shared there: `separator()` and `titledSeparator()` (Codex-style divider / titled divider), `setIcon(el, 'x')`
 (the game's 11px line icons), `scrollArea(content)` (game scrollbar; give the root `flex:1; min-height:0`),
-`searchInput({...})` and `dropdown({...})` (game search field and dropdown). Show game PNG icons at their natural
-size (no width/height override), like the game does.
+`searchInput({...})` and `dropdown({...})` (game search field and dropdown).
+
+More shared pieces, so no mod has to restyle these:
+
+| Need | Use |
+| --- | --- |
+| Green start/confirm button, red stop/delete button | `PS.buttonPrimary`, `PS.buttonDanger` |
+| Checkbox, number input | class `ba-check`, class `ba-num` on the `<input>` |
+| Grid of 34px item/creature slots | `slotGrid({ rowGap, autoRows, columns })`; `columns: 0` (default) fits as many as possible, `autoRows: false` lets cells size their own rows |
+| Width of a column that holds `n` slots | `slotGridWidth(n)` |
+| Game PNG icon | `BANativeIcon.el(name, size)` (element) or `BANativeIcon.html(name, size)` (string) |
+| Text that contains a warning sign | `BANativeIcon.setText(el, text)` (swaps the sign for the game's icon) |
+| One-line text with ellipsis | class `ba-clip`, or `BAClip.css` in an inline-style string |
+| Drag, resize, keep in viewport | `BAPanel.attach(panel, options)`, see the skeleton below |
+
+`BANativeIcon` keeps each icon's proportions and enlarges small ones by whole numbers only. Never force an icon square.
+`BAClip` and `BAPanel` live in `content/ba-shared.js`, the rest in `content/client.js`.
 
 Line up controls with the grid class `ba-form-row`: set `grid-template-columns` inline (e.g.
 `minmax(0,1fr) minmax(100px,150px)`), put search fields, dropdowns and buttons in it as direct children, and add
@@ -386,16 +405,96 @@ Line up controls with the grid class `ba-form-row`: set `grid-template-columns` 
 `flex-wrap`/`flex-basis` rows for form controls, and keep the game's pixel font (no font or `zoom` override).
 
 Never use `font-weight: bold` on pixel-font text: the pixel font has no bold, the faked bold widens glyphs past
-`overflow:hidden` boxes and clips the first letter (add `padding: 0 2px` to ellipsis name boxes). Lay out footer button
+`overflow:hidden` boxes and clips the first letter (`ba-clip` adds the left padding that ellipsis boxes need). Lay out footer button
 rows with a `display:grid` (`minmax(0,1fr) auto`) instead of wrapping flex.
 
 Keep floating panels light: add `content-visibility:auto; contain-intrinsic-size:auto <row height>` to rows of lists with
-100+ entries, drop `text-shadow`/`filter`/`box-shadow` under `#panel.resizing` (`ba-shared.js` sets that class while a
-resize grip is dragged), and build a tab's list on the next animation frame after switching tabs so the tab swap
-paints first.
+100+ entries, and build a tab's list on the next animation frame after switching tabs so the tab swap paints first.
+Shadows and filters during a resize are handled by the shared CSS (see the standard below).
 
 Add your own layout classes next to these (`` `my-panel ${PS.shell}` ``). Text colours come from game classes
 (`text-whiteRegular`, `text-whiteBrightest`, `pixel-font-14/16`).
+
+#### Panel skeleton
+
+Copy this for a new panel. Replace the `my-panel` names and take visible text from `t()`.
+
+```javascript
+const PANEL_ID = 'my-panel';
+const STORAGE_KEY = 'my-panel-layout';
+const LIMITS = { minWidth: 260, maxWidth: 600, minHeight: 200, maxHeight: 900 };
+let panel = null;
+let panelControls = null;
+
+function loadLayout() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch (error) {
+    return {};
+  }
+}
+
+// A drag saves only left/top, a resize also width/height: merge, or a drag would forget the size.
+function saveLayout(change) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...loadLayout(), ...change }));
+}
+
+function openPanel() {
+  if (panel) return;
+  const Style = window.BAPanelStyle;
+  const PS = Style.classes;
+  Style.ensureStyles();
+
+  const layout = { left: 10, top: 50, width: 320, height: 400, ...loadLayout() };
+  panel = document.createElement('div');
+  panel.id = PANEL_ID;
+  panel.className = PS.shell;
+  panel.style.minWidth = `${LIMITS.minWidth}px`;
+  panel.style.minHeight = `${LIMITS.minHeight}px`;
+  for (const side of ['left', 'top', 'width', 'height']) panel.style[side] = `${layout[side]}px`;
+
+  const frame = document.createElement('div');
+  frame.className = PS.frame;
+
+  const header = document.createElement('div');
+  header.className = PS.inset;
+  header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;margin:2px;padding:2px 4px;cursor:move;';
+  const title = document.createElement('span');
+  title.className = 'ba-clip pixel-font-16 text-whiteBrightest';
+  title.textContent = 'My panel';
+  header.append(title, Style.closeButton({ title: 'Close', onClick: closePanel }));
+
+  const rows = document.createElement('div'); // list rows go here
+  const body = Style.scrollArea(rows);
+  body.classList.add(...PS.inset.split(' '));
+  body.style.flex = '1 1 auto';
+  body.style.minHeight = '0';
+  body.style.margin = '0 2px 2px';
+
+  frame.append(header, body);
+  panel.appendChild(frame);
+  document.body.appendChild(panel);
+
+  panelControls = window.BAPanel.attach(panel, {
+    dragHandle: header,       // presses on buttons and form fields inside it never drag
+    limits: () => LIMITS,     // read on each resize; omit for a panel that cannot be resized
+    resizeLabel: 'Resize',    // accessible name of the grips
+    onSave: saveLayout        // after a drag, a resize or a viewport correction
+  });
+  panelControls.clamp();      // the saved position can be outside a smaller window
+}
+
+function closePanel() {
+  panelControls?.destroy();   // removes the grips and the window resize listener
+  panelControls = null;
+  panel?.remove();
+  panel = null;
+}
+
+exports = { cleanup: closePanel };
+```
+
+`dragIgnore` (optional) is a selector for other parts of the drag handle that must not move the panel.
 
 #### Standard for new and converted panels
 
@@ -421,8 +520,9 @@ Add your own layout classes next to these (`` `my-panel ${PS.shell}` ``). Text c
   column *above* the scroll root so the scrollbar sits only beside the list (see Better Analytics' Battle Log tab).
   Lists that use `IntersectionObserver` or restore `scrollTop` on their own scroller keep a native scrollbar; style it
   with `scrollbar-width: thin; scrollbar-color`.
-- **Shared CSS (`client.js`).** `.ba-panel-shell.resizing` already drops shadows and filters while a grip is dragged: do
-  not repeat it per mod. For a list that needs its own native scroller add `ba-scroll-native` (thin neutral scrollbar).
+- **Shared CSS (`client.js`).** While a grip is dragged, `BAPanel` sets `.resizing` on the panel and the shared CSS drops
+  the frame's shadow plus text shadows and filters inside `scrollArea` lists: do not repeat that per mod. Only a list
+  with its own native scroller needs its own `.resizing` rule, and only if its rows use those effects. For a list that needs its own native scroller add `ba-scroll-native` (thin neutral scrollbar).
 - **Sizing.** Minimum width = what the widest row needs at 14px; let columns shrink with `min-width:0;
   overflow:hidden; text-overflow:ellipsis` rather than widening the panel. Keep cards compact: 4-5px card padding,
   `line-height` about 1.2, stats in a wrapping flex row.
@@ -1045,6 +1145,50 @@ The coordination system uses priorities to automatically resolve conflicts:
 - **Keep logs informative**: Include context like mod name, function name, or relevant data
 - **Use appropriate log levels**: `console.log()` for info, `console.warn()` for warnings, `console.error()` for errors — `console.error()` always prints and is always saved to the popup Error Log
 - **Clean up sensitive data**: Don't log user credentials or sensitive game state information
+
+## SuperMods Remote (phone page)
+
+Lets a player change mod settings from their phone. The phone connects straight to the game tab over WebRTC.
+
+| Part | Where |
+| --- | --- |
+| PC side: pairing, connection, 2-step check | `window.SuperModLink` in `content/client.js` |
+| PC side: state and commands | `window.SuperModRemote` in `content/client.js` |
+| Settings tab | `mods/Super_Mods/Mod_Settings.js` (Remote) |
+| Phone page, relay and end-to-end test | repository `styrserver/rc-page` |
+
+### Adding a mod to the remote
+
+Built-in mods register themselves; see `Better_Boosted_Maps.js` for a full example.
+
+```javascript
+window.SuperModRemote?.registerMod('myMod', {
+  title: 'My Mod',
+  signature: () => localStorage.getItem('myModSettings') || '', // cheap; a change sends the settings again
+  getConfig: () => ({ enabled: true }),
+  getSchema: () => [{ key: 'enabled', type: 'bool', as: 'switch', label: 'My Mod' }],
+  apply: (config) => ({ ok: true, msg: 'My Mod settings applied' })
+});
+// in cleanup()
+window.SuperModRemote?.unregisterMod('myMod');
+```
+
+Field types: `bool`, `select`, `number`, `text`, `boolmap`, `split` (Keep / Sell columns), `queue` (portraits in
+order), `stat`, `slots`, `heading`, `note`. Layout: `tab` (tab inside the mod), `row` (several numbers on one
+line), `as: 'switch' | 'buttons'`. `confirm: { text }` asks before a change that cannot be undone.
+
+New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` on the phone page.
+
+### Rules for `apply()`
+
+- Treat `config` as untrusted: check every type, range, length and id against what the PC knows, before saving anything.
+- Refuse the whole change on the first bad value. Ignore missing keys, so older pages keep working.
+- Offer only settings that exist in the mod's own window. Never add a command that runs code, opens a URL, or returns
+  tokens or account data.
+- Never log codes, rooms, keys, or connection offers and answers.
+- After a change to the connection code, run `node tools/check-remote.mjs` and `relay/e2e.mjs` in `rc-page`.
+
+Report a security problem privately to the maintainer, not in a public issue.
 
 ## Loader Internals
 

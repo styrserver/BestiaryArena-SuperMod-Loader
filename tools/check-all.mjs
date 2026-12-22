@@ -31,7 +31,7 @@ const FIXES = {
   'check-patch-notes.mjs': 'add/fix the top entry in docs/patch-notes.json so it matches the manifest version',
   'check-media-hashes.mjs': 'update FALLBACK in content/ba-shared.js; replace each HARDCODED url with window.BAAssets.url(name); add new names to FALLBACK',
   'check-fast-simulation.mjs': 'update getNativeCombat()/createFastRunner() in Board_Analyzer.js, bump FAST_ENGINE_REVISION, re-run',
-  'check-remote.mjs': 'fix the SuperMod Remote engine in content/client.js (offline test; the case name says what broke)',
+  'check-remote.mjs': 'fix window.SuperModRemote in content/client.js (offline test; the case name says what broke)',
   'check-sprite-src.mjs':'fix window.BASpriteSrc in content/client.js (offline test; the game still gives sprites a src, see docs/game_updates.md)',
   'check-codex-resolver.mjs': 'make the two catalog.resolver({...}) calls in Cyclopedia.js pass every key the game\'s resolver reads; keep rank() in step with the game (docs/game_updates.md)',
   'check-reward-screen.mjs': 'add the new field to KNOWN_REWARD_KEYS (Hunt_Analyzer.js), or the new card category to REWARD_CARD_TABLES / REWARD_CARD_ICONS, then re-run'
