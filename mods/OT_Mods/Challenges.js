@@ -124,179 +124,7 @@ function getCurrentPlayerName() {
   return 'Unknown';
 }
 
-/** English fallbacks when locale JSON is unavailable (mirrors en-US). */
-var CHALLENGES_I18N_FALLBACK = {
-  'mods.challenges.alliesVsEnemiesTitle': "Allies v Enemies (allies allowed vs number of enemy creatures)",
-  'mods.challenges.cancel': "Cancel",
-  'mods.challenges.close': "Close",
-  'mods.challenges.comingSoon': "Coming soon.",
-  'mods.challenges.creatures': "Creatures",
-  'mods.challenges.creaturesAllowed': "Creatures allowed: {n}",
-  'mods.challenges.creaturesLabel': "Creatures:",
-  'mods.challenges.deleteRun': "Delete run",
-  'mods.challenges.difficultyLabel': "Difficulty: ",
-  'mods.challenges.expectedScoreLabel': "Expected score:",
-  'mods.challenges.expectedScoreTitle': "Score you would get for A rank with 500 ticks (includes map difficulty and your rolled arsenal)",
-  'mods.challenges.arsenalFactorLabel': "Arsenal factor",
-  'mods.challenges.arsenalBonusLabel': "Arsenal bonus",
-  'mods.challenges.arsenalItemScoreLabel': "Score",
-  'mods.challenges.globalTop10': "Global Top 10",
-  'mods.challenges.help': "Help",
-  'mods.challenges.helpPanel.arsenalBonusText': "Added on top of map score: average points from each rolled creature and equipment piece × the hardest enemy creature multiplier on the map. Harder rolled items contribute fewer points. Shown in Expected score after the arsenal roll finishes.",
-  'mods.challenges.helpPanel.arsenalBonusTitle': "Arsenal bonus",
-  'mods.challenges.helpPanel.baseValueTicks': "Base value: (1000 − ticks).",
-  'mods.challenges.helpPanel.difficultyMultiplier': "Difficulty multiplier",
-  'mods.challenges.helpPanel.difficultyMultiplierDescription': "Based on how many allies you were allowed vs how many enemy creatures (e.g. 1 v 5). Raw difficulty is the internal number that encodes how hard the setup is; the displayed/score multiplier is 10 × (raw÷1000)^{power}, so lower difficulties grant more score (steep at the low end). Shown in the summary and leaderboard (e.g. raw 100 → ~3.16×, raw 500 → ~7.07×, raw 1000 → 10×).",
-  'mods.challenges.helpPanel.formula': "Formula",
-  'mods.challenges.helpPanel.formulaText': "Map score = round( ( (1000 − ticks) + gradeBonus ) × difficultyMultiplier ). Final score = map score + arsenal bonus.",
-  'mods.challenges.helpPanel.gradeA': "A : +1000",
-  'mods.challenges.helpPanel.gradeB': "B : +750",
-  'mods.challenges.helpPanel.gradeBonus': "Grade bonus",
-  'mods.challenges.helpPanel.gradeC': "C : +500",
-  'mods.challenges.helpPanel.gradeD': "D : +250",
-  'mods.challenges.helpPanel.gradeDescription': "Grade is from max team size, current team size and creatures alive (time is not used). Defeat = F, 0 points.",
-  'mods.challenges.helpPanel.gradeF': "F : +0 (defeat)",
-  'mods.challenges.helpPanel.gradeS': "S : +1250",
-  'mods.challenges.helpPanel.gradeSPlus': "S+ : +1500",
-  'mods.challenges.helpPanel.howToPlayText': "Click Randomize to roll a map and enemy creatures (with equipment). Your player arsenal rolls next in the panel below the summary. Click Start to enter the challenge — your inventory is temporarily replaced with the rolled arsenal and restored when you leave.",
-  'mods.challenges.helpPanel.howToPlayTitle': "How to play",
-  'mods.challenges.helpPanel.mpHowToPlayText': "Click Join queue for matchmaking. When paired, both players must accept within 30 seconds. The first player in the match (by name order) rolls the shared map, enemies, and player arsenal; both see the same roll animation, then enter the same challenge. You have 3 minutes to finish. Higher challenge score wins; defeat scores 0.",
-  'mods.challenges.helpPanel.mpHowToPlayTitle': "How to play",
-  'mods.challenges.helpPanel.mpRatingText': "Matches use Elo rating (default 1000). Winning gains points, losing loses points; beating a higher-rated player gains more. The leaderboard sorts by rating, then matches played, then name. Your challenge score (map score + arsenal bonus) decides who wins; the loser's score is 0.",
-  'mods.challenges.helpPanel.mpRatingTitle': "Rating & leaderboard",
-  'mods.challenges.helpPanel.mpSharedArsenalText': "Both players receive the same rolled player arsenal. Slot count is 2× the number of enemies. Each inventory creature can only be placed on the board once.",
-  'mods.challenges.helpPanel.mpSharedArsenalTitle': "Shared arsenal",
-  'mods.challenges.helpPanel.mpTitle': "PvPvE",
-  'mods.challenges.helpPanel.playerArsenalText': "After villains finish rolling, you receive random Lv. 99 shiny awakened creatures and random equipment. Slot count is 2× the number of enemies rolled (e.g. 4 enemies → 8 creatures + 8 equipment).",
-  'mods.challenges.helpPanel.playerArsenalTitle': "Player arsenal",
-  'mods.challenges.helpPanel.removeTicks': "Remove Ticks",
-  'mods.challenges.helpPanel.soloTitle': "Solo",
-  'mods.challenges.helpPanel.title': "How challenge score is calculated",
-  'mods.challenges.labels.diff': "Diff",
-  'mods.challenges.labels.grade': "Grade",
-  'mods.challenges.labels.map': "Map",
-  'mods.challenges.labels.name': "Name",
-  'mods.challenges.labels.score': "Score",
-  'mods.challenges.labels.ticks': "Ticks",
-  'mods.challenges.loading': "Loading…",
-  'mods.challenges.loadingError': "Could not load leaderboard.",
-  'mods.challenges.loadSetupTitle': "Load this challenge setup",
-  'mods.challenges.mapLabel': "Map:",
-  'mods.challenges.maps': "Maps",
-  'mods.challenges.multiplayer.acceptMatch': "Accept match",
-  'mods.challenges.multiplayer.acceptMatchPrompt': "Matched with {name}. Accept the match to proceed.",
-  'mods.challenges.multiplayer.acceptMatchPromptWithin': "Matched with {name}. Accept within {n}s...",
-  'mods.challenges.multiplayer.acceptWithin': "Accept within {n}s",
-  'mods.challenges.multiplayer.alreadyInQueueElsewhere': "You are already in the queue in another tab or device.",
-  'mods.challenges.multiplayer.draw': "Draw.",
-  'mods.challenges.multiplayer.footerQueueCount': "{n} in queue",
-  'mods.challenges.multiplayer.joining': "Joining…",
-  'mods.challenges.multiplayer.joinMatch': "Join match",
-  'mods.challenges.multiplayer.joinQueue': "Join queue",
-  'mods.challenges.multiplayer.joinQueueHint': "Click the button below to join the matchmaking queue. You will be paired with another player when one is available.",
-  'mods.challenges.multiplayer.leaderboardComingSoon': "Rating system coming soon.",
-  'mods.challenges.multiplayer.leaderboardRank': "#",
-  'mods.challenges.multiplayer.leaderboardTitle': "Leaderboard",
-  'mods.challenges.modName': "Challenges",
-  'mods.challenges.multiplayer.leaveQueue': "Leave queue",
-  'mods.challenges.multiplayer.liveToastTime': "Time: {time}",
-  'mods.challenges.multiplayer.matchAccepted': "Match accepted! Ready to proceed.",
-  'mods.challenges.multiplayer.matchedWith': "Matched with {name}!",
-  'mods.challenges.multiplayer.matches': "Matches",
-  'mods.challenges.multiplayer.matchExpired': "Match expired.",
-  'mods.challenges.multiplayer.matchExpiredRequeued': "Match expired. You've been re-queued.",
-  'mods.challenges.multiplayer.matchmaking': "Matchmaking",
-  'mods.challenges.multiplayer.needPlayerName': "Please log in so we can add you to the queue.",
-  'mods.challenges.multiplayer.noPlayersYet': "No players yet. Complete a match to appear here.",
-  'mods.challenges.multiplayer.queueError': "Could not join queue. Please try again.",
-  'mods.challenges.multiplayer.queueStatus': "{count} player(s) in queue · Waiting {time}",
-  'mods.challenges.multiplayer.queueWatchInviteJoin': "Join",
-  'mods.challenges.multiplayer.queueWatchInviteLead': "A player is in queue in challenges!",
-  'mods.challenges.multiplayer.queueWatchInviteTail': "here!",
-  'mods.challenges.multiplayer.rating': "Rating",
-  'mods.challenges.multiplayer.submitError': "Could not submit score.",
-  'mods.challenges.multiplayer.timeUp': "Time's up! Submitting score...",
-  'mods.challenges.multiplayer.underDevelopmentBanner': "PvPvE is under development and may be a little buggy.",
-  'mods.challenges.multiplayer.waitingForAccept': "Waiting for {name} to accept…",
-  'mods.challenges.multiplayer.waitingForAcceptWithin': "Waiting for {name} to accept within {n}s...",
-  'mods.challenges.multiplayer.waitingForOpponent': "Waiting for an opponent…",
-  'mods.challenges.multiplayer.winByForfeit': "Win by forfeit!",
-  'mods.challenges.multiplayer.winByForfeitWithOpponent': "{name} has disconnected. Win by forfeit!",
-  'mods.challenges.multiplayer.victoryOpponent': "Opponent: {name}",
-  'mods.challenges.multiplayer.victoryWaitingForOpponent': "Your score has been submitted. Waiting for {name} to finish…",
-  'mods.challenges.multiplayer.youLose': "You lose.",
-  'mods.challenges.multiplayer.youWin': "You win!",
-  'mods.challenges.noPersonalRunsYet': "No personal runs yet.",
-  'mods.challenges.noRunsYet': "No runs yet. Complete a challenge to appear here.",
-  'mods.challenges.openProfileTitle': "{name} (open profile)",
-  'mods.challenges.opponentFallback': "Opponent",
-  'mods.challenges.personalTop10': "Personal Top 10",
-  'mods.challenges.randomize': "Randomize",
-  'mods.challenges.rankLabel': "Rank:",
-  'mods.challenges.rollFailed': "Roll failed",
-  'mods.challenges.rolling': "Rolling…",
-  'mods.challenges.skip': "Skip",
-  'mods.challenges.start': "Start",
-  'mods.challenges.summary': "Summary",
-  'mods.challenges.playerArsenal': "Player arsenal",
-  'mods.challenges.playerArsenalCreatures': "Creatures",
-  'mods.challenges.playerArsenalEquipment': "Equipment",
-  'mods.challenges.playerArsenalEmpty': "Roll a challenge to see your arsenal.",
-  'mods.challenges.playerArsenalRolling': "Rolling player arsenal…",
-  'mods.challenges.playerArsenalSlots': "{n} slots (2× {enemies} enemies)",
-  'mods.challenges.tabs.multiplayer': "PvPvE",
-  'mods.challenges.tabs.solo': "Solo",
-  'mods.challenges.title': "Challenges",
-  'mods.challenges.victory': "Victory!",
-  'mods.challenges.toast.goingToMap': "Going to map: {name}",
-  'mods.challenges.toast.navigateFailed': "Could not navigate to map.",
-  'mods.challenges.toast.invalidRoll': "Invalid match roll.",
-  'mods.challenges.toast.noMaps': "No maps available.",
-  'mods.challenges.toast.rollCreaturesFailed': "Could not roll creatures for map.",
-  'mods.challenges.toast.rollPlayerCreaturesFailed': "Could not roll player creatures.",
-  'mods.challenges.toast.rollPlayerEquipmentFailed': "Could not roll player equipment.",
-  'mods.challenges.toast.syncRollFailed': "Could not sync challenge roll.",
-  'mods.challenges.toast.opponentRollTimeout': "Timed out waiting for opponent to roll the challenge.",
-  'mods.challenges.toast.setupCopied': "Setup config copied to clipboard.",
-  'mods.challenges.toast.copyFailed': "Copy failed.",
-  'mods.challenges.toast.rollFirst': "Roll map and creatures first.",
-  'mods.challenges.toast.gameStateUnavailableLong': "Game state not available. Make sure you are in the game and the board is loaded.",
-  'mods.challenges.toast.customBattlesUnavailableRetry': "Custom Battles system not available. Try again in a moment.",
-  'mods.challenges.toast.boardStateUnavailable': "Board state not available.",
-  'mods.challenges.toast.navigatingToChallenge': "Navigating to challenge.",
-  'mods.challenges.toast.errorStartingChallenge': "Error starting challenge: {error}",
-  'mods.challenges.toast.invalidSetupConfig': "Invalid setup config.",
-  'mods.challenges.toast.gameStateUnavailable': "Game state not available.",
-  'mods.challenges.toast.customBattlesUnavailable': "Custom Battles not available.",
-  'mods.challenges.toast.loadingSetup': "Loading challenge setup...",
-  'mods.challenges.toast.errorLoadingSetup': "Error loading setup: {error}",
-  'mods.challenges.errorPrefix': "Error: {error}",
-  'mods.challenges.unknownError': "Unknown error",
-  'mods.challenges.difficultyTooltip': "Difficulty: {value}",
-  'mods.challenges.difficultyCreatureMult': " (creature ×{n})",
-  'mods.challenges.difficultyEquipMult': " (equip ×{n})",
-  'mods.challenges.difficultyAwakenMult': " (awaken ×{n})",
-  'mods.challenges.awakenedAbility': "Awakened ability",
-  'mods.challenges.breakdown.creature': "Creature",
-  'mods.challenges.breakdown.equipment': "Equipment",
-  'mods.challenges.breakdown.base': "Base: (1000 − {ticks}) + {grade} = {base}",
-  'mods.challenges.breakdown.mapScore': "Map score: round({base} × {mult}) = {score}",
-  'mods.challenges.breakdown.arsenalAverage': "Arsenal average: {avg} × map max {max}×",
-  'mods.challenges.breakdown.arsenalBonus': "Arsenal bonus: +{bonus}",
-  'mods.challenges.breakdown.score': "Score: {map} + {bonus} = {score}",
-  'mods.challenges.breakdown.grade': "Grade: {grade} (+{points})",
-  'mods.challenges.breakdown.approx': "Base: ≈ {base} (from score ÷ multiplier)\nMultiplier: {mult}\nScore: round({base} × {multNum}) = {score}",
-  'mods.challenges.breakdown.scoreOnly': "Score: {score}",
-  'mods.challenges.aria.joinQueue': "Join challenges queue",
-  'mods.challenges.aria.acceptMatch': "Accept match",
-  'mods.challenges.aria.cancelChallenge': "Cancel challenge",
-  'mods.challenges.aria.leaveQueue': "Leave queue"
-};
-
 function challengesModTranslate(key, fallback) {
-  if (fallback == null && CHALLENGES_I18N_FALLBACK[key] != null) {
-    fallback = CHALLENGES_I18N_FALLBACK[key];
-  }
   try {
     if (typeof context !== 'undefined' && context.api && context.api.i18n && typeof context.api.i18n.t === 'function') {
       var s = context.api.i18n.t(key);
@@ -307,7 +135,7 @@ function challengesModTranslate(key, fallback) {
 }
 
 function challengesText(key) {
-  return challengesModTranslate(key, CHALLENGES_I18N_FALLBACK[key]);
+  return challengesModTranslate(key);
 }
 
 var CHALLENGE_PROFILE_URL_BASE = 'https://bestiaryarena.com/profile/';
@@ -872,7 +700,7 @@ function startSoloChallengeLiveToast(alliesAllowed) {
   soloChallengeAlliesAllowed = alliesAllowed;
   showChallengesToast(buildSoloCreaturesAllowedToastMessage(alliesAllowed), {
     showCancel: true,
-    cancelLabel: challengesText('mods.challenges.cancel'),
+    cancelLabel: challengesText('common.cancel'),
     onCancel: function() {
       cancelSoloChallenge();
     }
@@ -1238,7 +1066,7 @@ function showMultiplayerResult(ctx, data) {
     title: challengesText('mods.challenges.title'),
     content: wrap,
     buttons: [{
-      text: challengesText('mods.challenges.close'),
+      text: challengesText('common.close'),
       primary: true,
       onClick: function() {
         if (typeof window !== 'undefined' && window.__challengesRefreshMultiplayerLeaderboard) window.__challengesRefreshMultiplayerLeaderboard();
@@ -2004,7 +1832,7 @@ function openChallengesModal(initialTabIndex) {
   }
   const api = context.api;
   const t = function (k) {
-    return challengesModTranslate(k, CHALLENGES_I18N_FALLBACK[k]);
+    return challengesModTranslate(k);
   };
 
   // Inject subnav styles (Cyclopedia-like) if not already present
@@ -3818,8 +3646,8 @@ function openChallengesModal(initialTabIndex) {
       } catch (e) {
         console.error('[Challenges Mod] slot roll error:', e);
         var errMsg = (e && e.message ? e.message : t('mods.challenges.rollFailed'));
-        setMapResultText(challengesText('mods.challenges.errorPrefix').replace('{error}', errMsg));
-        creaturesListEl.textContent = challengesText('mods.challenges.errorPrefix').replace('{error}', errMsg);
+        setMapResultText(challengesText('common.errorDetail').replace('{error}', errMsg));
+        creaturesListEl.textContent = challengesText('common.errorDetail').replace('{error}', errMsg);
         creaturesListEl.style.textAlign = '';
         finishRollState();
         return;
@@ -4384,7 +4212,7 @@ function openChallengesModal(initialTabIndex) {
         }
       }, closeOnClick: false },
       {
-        text: t('mods.challenges.start'),
+        text: t('common.start'),
         primary: true,
         onClick: function(e, modalObj) {
           clearChallengesModalLayoutCleanup();
@@ -4394,7 +4222,7 @@ function openChallengesModal(initialTabIndex) {
         closeOnClick: false
       },
       {
-        text: t('mods.challenges.close'),
+        text: t('common.close'),
         primary: false,
         onClick: function() {
           clearChallengesModalLayoutCleanup();
@@ -5845,7 +5673,7 @@ function showChallengesToast(message, options) {
       cancelToastBtn.setAttribute('aria-label', challengesText('mods.challenges.aria.cancelChallenge'));
       cancelToastBtn.className = 'challenges-btn';
       cancelToastBtn.style.cssText = 'flex-shrink: 0; padding: 4px 10px; font-size: 12px; cursor: pointer; background: url("' + CHALLENGE_RED_BG + '") repeat !important; border: 3px solid transparent !important; border-image: url("' + window.BAAssets.url('4-frame') + '") 4 fill stretch !important; color: #fff !important; font-weight: bold;';
-      cancelToastBtn.textContent = typeof options.cancelLabel === 'string' ? options.cancelLabel : challengesText('mods.challenges.cancel');
+      cancelToastBtn.textContent = typeof options.cancelLabel === 'string' ? options.cancelLabel : challengesText('common.cancel');
       cancelToastBtn.addEventListener('click', function(e) {
         e.stopPropagation();
         if (typeof options.onCancel === 'function') options.onCancel();
@@ -6284,7 +6112,7 @@ function startChallenge() {
   } catch (err) {
     console.error('[Challenges Mod] startChallenge error:', err);
     restoreChallengePlayerArsenal();
-    showChallengeToast(challengesText('mods.challenges.errorPrefix').replace('{error}', (err && err.message ? err.message : challengesText('mods.challenges.unknownError'))));
+    showChallengeToast(challengesText('common.errorDetail').replace('{error}', (err && err.message ? err.message : challengesText('mods.challenges.unknownError'))));
   }
 }
 

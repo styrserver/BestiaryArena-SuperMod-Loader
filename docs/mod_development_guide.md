@@ -90,7 +90,7 @@ const SUPER_MODS = [
 
 **2. Locales**: unless the mod is in `HIDDEN_MODS`, add its one-line description to **both** `assets/locales/en-US.json` and `assets/locales/pt-BR.json` under `popup.modDescriptions`, keyed by the mod's display name.
 
-**Then run** `node tools/check-mod-lists.mjs` (also part of `node tools/check-all.mjs`). It fails when a listed mod has no file or no description.
+**Then run** `node tools/check-mod-lists.mjs` (also part of `node tools/check-all.mjs`). It fails when a listed mod has no file or no description, and when a translation key is missing, unused, or differs between the two locale files (keys or `{placeholders}`). It understands keys built from a prefix (`` `mods.x.${key}` ``, `hp + 'title'`); spell the prefix out as a string that starts with `mods.`.
 
 **After updating:** reload the extension in your browser (`chrome://extensions` → Reload). The popup reads bundled mods from extension storage; `background.js` merges any new registry entries into storage when you open the popup. If a mod still does not appear, refresh a Bestiary Arena tab once so the content script re-registers mods, or use the popup’s **Reset local mods** button and refresh the game tab.
 

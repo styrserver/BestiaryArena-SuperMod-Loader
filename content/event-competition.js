@@ -6403,7 +6403,7 @@ async function openTblFloorLeagueModal(forceRefresh = false) {
 
     const modalButtons = [
       {
-        text: translate('mods.betterUI.betterHighscoresContextMenuClose'),
+        text: translate('common.close'),
         primary: true,
         onClick: () => closeTblFloorLeagueModal()
       }

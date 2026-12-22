@@ -554,7 +554,7 @@ function injectEditLabelsButton(setupContainer) {
   });
   loadSetupButton.classList.add('load-setup-btn');
 
-  const settingsButton = createSetupButton(t('mods.betterSetups.settings'), 'add', () => {
+  const settingsButton = createSetupButton(t('common.settings'), 'add', () => {
     console.log('[Better Setups] Settings clicked');
     showSettingsModal();
   });
@@ -593,7 +593,7 @@ function getCachedMissingEquipmentSetupCount() {
 
 function updateSettingsMissingEquipmentWarningBadge(settingsButton) {
   if (!settingsButton) return;
-  const settingsText = t('mods.betterSetups.settings');
+  const settingsText = t('common.settings');
   const missingCount = getCachedMissingEquipmentSetupCount();
 
   if (missingCount > 0) {
@@ -1422,7 +1422,7 @@ function showLoadSetupModal() {
       height: modalDimensions.height,
       buttons: [
         {
-          text: t('mods.betterSetups.close'),
+          text: t('common.close'),
           primary: true,
           onClick: () => {
             console.log('[Better Setups] Load setup modal closed');
@@ -1513,14 +1513,14 @@ function showEditSingleLabelModal(currentLabelText) {
       content: content,
       buttons: [
         {
-          text: t('mods.betterSetups.cancel'),
+          text: t('common.cancel'),
           primary: false,
           onClick: () => {
             console.log('[Better Setups] Edit label cancelled');
           }
         },
         {
-          text: t('mods.betterSetups.save'),
+          text: t('common.save'),
           primary: true,
           onClick: () => {
             const newLabel = input.value.trim();
@@ -1739,7 +1739,7 @@ function setupBetterSetupsModalResponsiveLayout(modalRef, contentRoot) {
 }
 
 function getSettingsAutosaveText() {
-  return t('mods.betterSetups.settingsAutoSave');
+  return t('common.settingsAutoSave');
 }
 
 function injectSettingsModalAutosaveFooter() {
@@ -1910,10 +1910,10 @@ function showLabelRemoveConfirmation(labelRow, label, refreshPanel) {
   const actions = document.createElement('div');
   actions.style.cssText = 'display: flex; gap: 6px; justify-content: flex-end;';
 
-  const cancelBtn = createSettingsActionButton(t('mods.betterSetups.cancel'), { variant: 'secondary' });
+  const cancelBtn = createSettingsActionButton(t('common.cancel'), { variant: 'secondary' });
   cancelBtn.onclick = () => cancelLabelRemoveConfirmation();
 
-  const confirmBtn = createSettingsActionButton(t('mods.betterSetups.remove'), { variant: 'red' });
+  const confirmBtn = createSettingsActionButton(t('common.remove'), { variant: 'red' });
   confirmBtn.onclick = () => {
     clearLabelRemoveConfirmationListener();
     performRemoveSetupLabel(label, refreshPanel);
@@ -1998,7 +1998,7 @@ function createLabelDragHandle() {
 
   const dragHandle = document.createElement('span');
   dragHandle.className = 'better-setups-drag-handle';
-  dragHandle.title = t('mods.betterSetups.dragToReorder');
+  dragHandle.title = t('common.dragToReorder');
   dragHandle.setAttribute('aria-hidden', 'true');
 
   for (let i = 0; i < 3; i++) {
@@ -2155,7 +2155,7 @@ function renderLabelsSettingsPanel(container) {
       }
     });
 
-    const removeBtn = createSettingsActionButton(t('mods.betterSetups.remove'), { variant: 'red' });
+    const removeBtn = createSettingsActionButton(t('common.remove'), { variant: 'red' });
     removeBtn.onclick = () => {
       showLabelRemoveConfirmation(
         labelRow,
@@ -2181,7 +2181,7 @@ function renderLabelsSettingsPanel(container) {
     styles: { flex: '1', fontSize: '12px' }
   });
 
-  const addBtn = createSettingsActionButton(t('mods.betterSetups.add'), { variant: 'green' });
+  const addBtn = createSettingsActionButton(t('common.add'), { variant: 'green' });
   addBtn.onclick = () => {
     if (addSetupLabel(addInput.value, refreshPanel)) {
       addInput.value = '';
@@ -2418,7 +2418,7 @@ function findSetupsWithMissingEquipment() {
     const missingItems = analyzeSetupMissingEquipment(entry.pieces, availability);
     if (!missingItems.length) return;
     const mapId = extractMapIdFromSetupStorageKey(entry.label, entry.key);
-    const mapName = mapId ? (globalThis.state?.utils?.ROOM_NAME?.[mapId] || mapId) : t('mods.betterSetups.unknownMap');
+    const mapName = mapId ? (globalThis.state?.utils?.ROOM_NAME?.[mapId] || mapId) : t('common.unknownMap');
     results.push({
       ...entry,
       mapId,
@@ -2501,7 +2501,7 @@ function showMissingEquipmentAuditModal() {
       content,
       buttons: [
         {
-          text: t('mods.betterSetups.close'),
+          text: t('common.close'),
           primary: true
         }
       ],
@@ -2574,7 +2574,7 @@ function showSettingsModal() {
       content: content,
       buttons: [
         {
-          text: t('mods.betterSetups.close'),
+          text: t('common.close'),
           primary: true,
           onClick: () => {
             console.log('[Better Setups] Settings modal closed');

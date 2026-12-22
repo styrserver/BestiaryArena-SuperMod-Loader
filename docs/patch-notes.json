@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.9.1",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "fixed",
+          "text": "The Portuguese creature summary now uses the correct plural."
+        },
+        {
+          "mod": "Better Yasir",
+          "type": "fixed",
+          "text": "The Portuguese purchase message no longer shows a stray placeholder."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "Portuguese translations across all mods now use the game's own terms, including the words it keeps in English; most mod names now stay in English. The Remote tab hides the connect option until a phone is paired."
+        }
+      ]
+    },
+    {
       "version": "5.9.0",
       "changes": [
         {

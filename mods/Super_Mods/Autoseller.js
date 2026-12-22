@@ -4723,7 +4723,7 @@
         // Save button
         const saveButton = document.createElement('button');
         saveButton.className = 'pixel-font-14';
-        saveButton.textContent = t('mods.autoseller.save') || 'Save';
+        saveButton.textContent = t('common.save') || 'Save';
         applyButtonStyles(saveButton, true, 'green', {
             width: '70px',
             height: '24px',
@@ -4777,7 +4777,7 @@
         // Clear button
         const clearButton = document.createElement('button');
         clearButton.className = 'pixel-font-14';
-        clearButton.textContent = t('mods.autoseller.clear') || 'Clear';
+        clearButton.textContent = t('common.clear') || 'Clear';
         applyButtonStyles(clearButton, false, 'red', {
             width: '70px',
             height: '24px',
@@ -4808,7 +4808,7 @@
         // Reset button (resets fields to defaults without saving immediately)
         const resetButton = document.createElement('button');
         resetButton.className = 'pixel-font-14';
-        resetButton.textContent = t('mods.autoseller.reset') || 'Reset';
+        resetButton.textContent = t('common.reset') || 'Reset';
         applyButtonStyles(resetButton, false, 'red', {
             width: '70px',
             height: '24px',
@@ -4840,7 +4840,7 @@
         // Cancel button
         const cancelButton = document.createElement('button');
         cancelButton.className = 'pixel-font-14';
-        cancelButton.textContent = t('mods.autoseller.cancel') || 'Cancel';
+        cancelButton.textContent = t('common.cancel') || 'Cancel';
         applyButtonStyles(cancelButton, false, 'green', {
             width: '70px',
             height: '24px',
@@ -5131,7 +5131,7 @@
         // Save button
         const saveButton = document.createElement('button');
         saveButton.className = 'pixel-font-14';
-        saveButton.textContent = t('mods.autoseller.save') || 'Save';
+        saveButton.textContent = t('common.save') || 'Save';
         applyButtonStyles(saveButton, true, 'green', {
             width: '70px',
             height: '24px',
@@ -5184,7 +5184,7 @@
         // Reset button (only show if this equipment has custom settings)
         const resetButton = document.createElement('button');
         resetButton.className = 'pixel-font-14';
-        resetButton.textContent = t('mods.autoseller.reset') || 'Reset';
+        resetButton.textContent = t('common.reset') || 'Reset';
         applyButtonStyles(resetButton, false, 'red', {
             width: '70px',
             height: '24px',
@@ -5210,7 +5210,7 @@
         // Cancel button
         const cancelButton = document.createElement('button');
         cancelButton.className = 'pixel-font-14';
-        cancelButton.textContent = t('mods.autoseller.cancel') || 'Cancel';
+        cancelButton.textContent = t('common.cancel') || 'Cancel';
         applyButtonStyles(cancelButton, false, 'green', {
             width: '70px',
             height: '24px',
@@ -6448,8 +6448,8 @@
                     } else {
                         const minCountVal = minCountInput ? parseInt(minCountInput.value, 10) : 1;
                         const plural = count === 1 ? '' : 's';
-                        // Portuguese pluralization: "será" (singular) vs "serão" (plural)
-                        const plural2 = count === 1 ? '' : 'ão';
+                        // Portuguese ending: "ser" + "á" (singular) / "ão" (plural)
+                        const plural2 = count === 1 ? 'á' : 'ão';
                         summary.textContent = tReplace('mods.autoseller.summaryCreatures', { 
                             count: count, 
                             plural: plural,
@@ -8603,7 +8603,7 @@
                 content: content,
                 buttons: [
                     {
-                        text: t('mods.autoseller.closeButton'),
+                        text: t('common.close'),
                         primary: true,
                         className: 'diceroller-btn',
                         style: {

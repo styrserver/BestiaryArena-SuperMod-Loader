@@ -4604,7 +4604,7 @@ function createConfigPanel() {
   // Create buttons array - use closure to access hideInput directly
   const buttons = [
     {
-      text: t('mods.manualRunner.start'),
+      text: t('common.start'),
       primary: true,
       disabled: !hasAlly || !analysisState.canStart(), // Disable if no ally creatures or already running
       onClick: () => {
@@ -4672,7 +4672,7 @@ function createConfigPanel() {
       }
     },
     {
-      text: t('mods.manualRunner.save'),
+      text: t('common.save'),
       primary: false,
       disabled: !analysisState.canStart(),
       onClick: () => {
@@ -4707,7 +4707,7 @@ function createConfigPanel() {
       }
     },
     {
-      text: t('mods.manualRunner.cancel'),
+      text: t('common.cancel'),
       primary: false
     }
   ];
@@ -4736,7 +4736,7 @@ function createConfigPanel() {
     setTimeout(() => {
       // Find the Start button in the panel and disable it
       const startButton = panel.element.querySelector('button');
-        if (startButton && startButton.textContent.trim() === t('mods.manualRunner.start')) {
+        if (startButton && startButton.textContent.trim() === t('common.start')) {
         startButton.disabled = true;
         startButton.style.opacity = '0.5';
         startButton.style.cursor = 'not-allowed';
@@ -4925,7 +4925,7 @@ function showRunningAnalysisModal(
     analysisState.stop();
     console.log(`[Manual Runner] Stop (${prev} → ${analysisState.state})`);
     stopBtn.disabled = true;
-    stopBtn.textContent = t('mods.manualRunner.stopping');
+    stopBtn.textContent = t('common.stopping');
   });
 
   footer.appendChild(stopBtn);
@@ -5398,7 +5398,7 @@ async function showResultsModal(results) {
       content: content,
       buttons: [
         {
-          text: t('controls.close'),
+          text: t('common.close'),
           primary: true,
           onClick: () => {
             clearManualRunnerModalLayoutCleanup();

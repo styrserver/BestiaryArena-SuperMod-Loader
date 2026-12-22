@@ -771,7 +771,7 @@ function showTeamCopierModal() {
     shareSection.appendChild(openWindowButton);
     
     // SECTION: Settings
-    const settingsSection = createSection(t('mods.teamCopier.settings'));
+    const settingsSection = createSection(t('common.settings'));
     
     // Include seed checkbox
     const seedContainer = createCheckboxContainer();
@@ -853,7 +853,7 @@ function showTeamCopierModal() {
     content: content,
     buttons: [
       {
-        text: t('mods.teamCopier.closeButton'),
+        text: t('common.close'),
         primary: true,
         onClick: () => {
           clearTeamCopierModalLayoutCleanup();

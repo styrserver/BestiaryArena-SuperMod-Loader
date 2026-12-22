@@ -576,9 +576,9 @@ async function findSetupButton(setupLabel, maxAttempts = 5) {
 // Find auto-setup button with retry logic
 async function findAutoSetupButton(maxAttempts = 5) {
     const autoSetupTexts = [
-        t('mods.betterTasker.autoSetup'),
-        t('mods.betterBoostedMaps.autoSetup'),
-        t('mods.raidHunter.autoSetup'),
+        t('common.autoSetup'),
+        t('common.autoSetup'),
+        t('common.autoSetup'),
         'Auto-setup',
         'Auto setup',
         'Autosetup',
@@ -2680,7 +2680,7 @@ function createSettingsContent() {
             
             const setupLabels = getAvailableSetupLabels();
             const setupOptions = setupLabels.map(label => ({ value: label, label: label }));
-            const autoSetupLabel = t('mods.betterTasker.autoSetup');
+            const autoSetupLabel = t('common.autoSetup');
             const safeAutoSetupLabel = typeof autoSetupLabel === 'string' && !autoSetupLabel.includes('.')
                 ? autoSetupLabel
                 : 'Auto-setup';
@@ -2727,7 +2727,7 @@ function createSettingsContent() {
     }
     
     const autoSaveIndicator = document.createElement('div');
-    autoSaveIndicator.textContent = t('mods.staminaOptimizer.settingsAutoSave');
+    autoSaveIndicator.textContent = t('common.settingsAutoSave');
     autoSaveIndicator.className = 'pixel-font-16';
     autoSaveIndicator.style.cssText = `
         font-size: 11px;
@@ -2798,7 +2798,7 @@ function openSettingsModal() {
                                 width: modalDimensions.width,
                                 height: modalDimensions.height,
                                 content: settingsContent,
-                                buttons: [{ text: t('mods.staminaOptimizer.closeButton'), primary: true }],
+                                buttons: [{ text: t('common.close'), primary: true }],
                                 onClose: () => {
                                     console.log('[Stamina Optimizer] Settings modal closed');
                                     cleanupModal();
@@ -2819,7 +2819,7 @@ function openSettingsModal() {
                                 let footer = dialog.querySelector('div.flex.justify-end.gap-2');
                                 if (!footer) {
                                     const closeButton = Array.from(dialog.querySelectorAll('button')).find(
-                                        btn => btn.textContent.trim() === t('mods.staminaOptimizer.closeButton')
+                                        btn => btn.textContent.trim() === t('common.close')
                                     );
                                     if (closeButton) {
                                         footer = closeButton.closest('div.flex');

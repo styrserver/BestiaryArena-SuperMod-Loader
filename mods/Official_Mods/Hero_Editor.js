@@ -228,7 +228,7 @@ function injectHeroEditorModalAutosaveFooter(dialog, locked = false) {
   `;
   autoSaveIndicator.textContent = locked
     ? t('mods.heroEditor.contextMenuSandboxRequiredToEdit')
-    : t('mods.heroEditor.settingsAutoSave');
+    : t('common.settingsAutoSave');
 
   footer.style.cssText = `
     display: flex;
@@ -1444,7 +1444,7 @@ function mountHeroEditorFloatingPanel(detailContent, clientX, clientY, clearLive
   const closeButton = document.createElement('button');
   closeButton.type = 'button';
   closeButton.className = 'pixel-font-12 shrink-0';
-  closeButton.textContent = t('mods.heroEditor.contextMenuClose');
+  closeButton.textContent = t('common.close');
   closeButton.style.cssText = `
     width: 100%;
     height: 22px;

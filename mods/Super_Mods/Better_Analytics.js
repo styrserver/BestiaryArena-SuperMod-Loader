@@ -3370,7 +3370,7 @@
             if (button) {
                 const original = button.textContent;
                 button.textContent = ok
-                    ? t('mods.betterAnalytics.logCopied')
+                    ? t('common.copied')
                     : t('mods.betterAnalytics.logCopyFailed');
                 setTimeout(() => {
                     if (button.isConnected) button.textContent = original;
@@ -15628,7 +15628,7 @@
         });
 
         const closeBtn = window.BAPanelStyle.closeButton({
-            title: t('mods.betterAnalytics.close'),
+            title: t('common.close'),
             className: 'bs-icon-btn',
             onClick: closePanel
         });
@@ -15757,7 +15757,7 @@
         advancedBtn.type = 'button';
         advancedBtn.id = LOG_ADVANCED_BTN_ID;
         advancedBtn.className = `bs-log-clear bs-log-advanced ${PS.button}`;
-        advancedBtn.textContent = t('mods.betterAnalytics.advancedMetrics');
+        advancedBtn.textContent = t('common.advanced');
         advancedBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             toggleAdvancedMetrics();
@@ -15767,7 +15767,7 @@
         copyBtn.type = 'button';
         copyBtn.id = LOG_COPY_BTN_ID;
         copyBtn.className = `bs-log-clear bs-log-copy ${PS.button}`;
-        copyBtn.textContent = t('mods.betterAnalytics.copyLog');
+        copyBtn.textContent = t('common.copyLog');
         copyBtn.title = t('mods.betterAnalytics.copyLogTitle');
         copyBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -15779,7 +15779,7 @@
         clearBtn.type = 'button';
         clearBtn.id = LOG_CLEAR_BTN_ID;
         clearBtn.className = `bs-log-clear ${PS.button}`;
-        clearBtn.textContent = t('mods.betterAnalytics.clearLog');
+        clearBtn.textContent = t('common.clearLog');
         clearBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             if (clearBtn.disabled) return;

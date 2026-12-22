@@ -1100,7 +1100,7 @@ function isBetterSetupsAvailable() {
  * @returns {Array} Array of available setup options
  */
 function getAvailableSetupOptions(quiet = false) {
-    const options = [t('mods.raidHunter.autoSetup')]; // Always include default with translation
+    const options = [t('common.autoSetup')]; // Always include default with translation
     
     if (isBetterSetupsAvailable()) {
         try {
@@ -1133,7 +1133,7 @@ function resolveSetupOption(...candidates) {
  */
 function findSetupButton(option) {
     // Check if option matches Auto-setup (either translated or literal)
-    const autoSetupTranslated = t('mods.raidHunter.autoSetup');
+    const autoSetupTranslated = t('common.autoSetup');
     if (option === autoSetupTranslated || option === 'Auto-setup') {
         return findButtonByText('Auto-setup');
     }
@@ -2591,7 +2591,7 @@ function createRaidClock() {
                         ${t('mods.raidHunter.disabled')}
                     </button>
                     <button class="focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-blue active:frame-pressed-1-blue surface-blue gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 flex-1 text-whiteHighlight" id="raid-hunter-settings-btn">
-                        ${t('mods.raidHunter.settingsButton')}
+                        ${t('common.settings')}
                     </button>
                 </div>
             </div>
@@ -3200,9 +3200,9 @@ function findButtonByText(text) {
     
     // Define text mappings for different languages using translation system
     const textMappings = {
-        'Auto-setup': [t('mods.raidHunter.autoSetup'), 'Auto-setup'],
-        'Start': [t('mods.raidHunter.start'), 'Start'],
-        'Close': [t('mods.raidHunter.closeButton'), 'Close']
+        'Auto-setup': [t('common.autoSetup'), 'Auto-setup'],
+        'Start': [t('common.start'), 'Start'],
+        'Close': [t('common.close'), 'Close']
     };
     
     // Get the list of possible texts for the given text key
@@ -3305,7 +3305,7 @@ function updateToggleButton() {
     if (!toggleButton) return;
     
     if (isAutomationActive()) {
-        toggleButton.textContent = t('mods.raidHunter.enabled');
+        toggleButton.textContent = t('common.enabled');
         toggleButton.className = 'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-green active:frame-pressed-1-green surface-green gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 flex-1 text-whiteHighlight';
     } else {
         toggleButton.textContent = t('mods.raidHunter.disabled');
@@ -4836,7 +4836,7 @@ function openRaidHunterSettingsModal() {
                                 width: modalDimensions.width,
                                 height: modalDimensions.height,
                                 content: settingsContent,
-                                buttons: [{ text: t('mods.raidHunter.closeButton'), primary: true }],
+                                buttons: [{ text: t('common.close'), primary: true }],
                                 onClose: () => {
                                     console.log('[Raid Hunter] Settings modal closed');
                                     cleanupRaidHunterModal();
@@ -4859,7 +4859,7 @@ function openRaidHunterSettingsModal() {
                                     if (footer) {
                                         // Create auto-save indicator
                                         const autoSaveIndicator = document.createElement('div');
-                                        autoSaveIndicator.textContent = t('mods.raidHunter.settingsAutoSave');
+                                        autoSaveIndicator.textContent = t('common.settingsAutoSave');
                                         autoSaveIndicator.className = 'pixel-font-16';
                                         autoSaveIndicator.style.cssText = `
                                             font-size: 11px;

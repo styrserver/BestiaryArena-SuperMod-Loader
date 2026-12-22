@@ -882,7 +882,7 @@
       if (!tooltipProse) return;
       const descriptionP = tooltipProse.querySelector('p.inline:not(.text-rarity-5)');
       if (!descriptionP) return;
-      const safeName = (equipmentName || t('mods.betterExaltationChest.unknown')).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeName = (equipmentName || t('common.unknown')).replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const tierPart = getTierDisplayHtml(tier);
       const statPart = getStatDisplayHtml(stat);
       descriptionP.innerHTML = `<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px;"><p style="color: #dc3545; text-align: center;">${t('mods.betterExaltationChest.confirmDisenchantQuestion')}</p><p style="color: #dc3545; text-align: center;">${tierPart} ${safeName}${statPart}?</p></div>`;
@@ -899,7 +899,7 @@
       if (!tooltipProse) return;
       const descriptionP = tooltipProse.querySelector('p.inline:not(.text-rarity-5)');
       if (!descriptionP) return;
-      const safeName = (equipmentName || t('mods.betterExaltationChest.unknown')).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeName = (equipmentName || t('common.unknown')).replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const tierPart = getTierDisplayHtml(tier);
       const statPart = getStatDisplayHtml(stat);
       descriptionP.innerHTML = `<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px;"><p style="color: #32cd32; font-weight: bold; text-align: center;">${t('mods.betterExaltationChest.successfullyDisenchanted')}</p><p style="color: #32cd32; font-weight: bold; text-align: center;">${tierPart} ${safeName}${statPart}</p></div>`;
@@ -2730,7 +2730,7 @@
 
     // Copy Log button
     const copyLogButton = document.createElement('button');
-    copyLogButton.textContent = t('mods.betterExaltationChest.copyLog');
+    copyLogButton.textContent = t('common.copyLog');
     copyLogButton.style.cssText = createButtonStyle('green', `
       width: 100%;
       height: 32px;
@@ -2747,7 +2747,7 @@
     
     // Clear Log button
     const clearLogButton = document.createElement('button');
-    clearLogButton.textContent = t('mods.betterExaltationChest.clearLog');
+    clearLogButton.textContent = t('common.clearLog');
     clearLogButton.style.cssText = createButtonStyle('red', `
       width: 100%;
       height: 32px;
@@ -2857,7 +2857,7 @@
 
     // Reset button
     const resetButton = document.createElement('button');
-    resetButton.textContent = t('mods.betterExaltationChest.reset');
+    resetButton.textContent = t('common.reset');
     resetButton.style.cssText = createButtonStyle('red', `
       flex: 3;
       height: 26px;
@@ -3019,7 +3019,7 @@
     const dragHandle = document.createElement('span');
     dragHandle.className = 'better-exaltation-setup-drag';
     dragHandle.textContent = '⋮⋮';
-    dragHandle.title = t('mods.betterExaltationChest.dragToReorder');
+    dragHandle.title = t('common.dragToReorder');
     attachSetupRowDragHandlers(row, dragHandle);
 
     row.appendChild(dragHandle);

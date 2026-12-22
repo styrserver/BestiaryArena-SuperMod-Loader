@@ -31,11 +31,11 @@ you are building.
 1. **`tools/release.mjs`** (your PC), stops at the first failure and pushes nothing:
    - on `main`, not behind `origin/main`
    - [`tools/check-syntax.mjs`](../tools/check-syntax.mjs): `node --check` on every shipped script (a syntax error would break the extension in the store), plus an undefined-name check when ESLint is installed
-   - [`tools/check-mod-lists.mjs`](../tools/check-mod-lists.mjs) and [`tools/check-scene-data.mjs`](../tools/check-scene-data.mjs): offline mod list, toast and ability-scene checks
+   - [`tools/check-mod-lists.mjs`](../tools/check-mod-lists.mjs) and [`tools/check-scene-data.mjs`](../tools/check-scene-data.mjs): offline mod list, toast, translation (same keys and placeholders, no missing or unused key) and ability-scene checks
    - [`tools/check-patch-notes.mjs`](../tools/check-patch-notes.mjs): both manifests and the newest patch note agree
    - optional `--full`: [`tools/check-all.mjs`](../tools/check-all.mjs) (creature combat, inventory, names, room scripts, outfits, fast simulation)
      The live-game checks share one download cache (`tools/lib.mjs`, 2 min in the OS temp folder; `BA_TOOLS_NO_CACHE=1` forces fresh fetches).
-     [`tools/compare-game-pt.mjs`](../tools/compare-game-pt.mjs) is separate and report-only: it lists game `t("English","Português")` pairs against the pt-BR locale (run it by hand when reviewing translations).
+     [`tools/compare-game-pt.mjs`](../tools/compare-game-pt.mjs) is separate and report-only: it compares the pt-BR locale with the game's own Portuguese and lists words the game keeps in English that we translate (run it by hand when reviewing translations).
    - [`tools/package.mjs`](../tools/package.mjs) builds both store zips
    - the version is newer than `origin/main`'s, then you confirm, then `git gc`, commit `Release X.Y.Z` and push
    - after a successful push, it **opens the next patch version locally** (both manifests, plus an empty top

@@ -5278,7 +5278,7 @@
           removeBtn.type = 'button';
           removeBtn.dataset.betterYasirPoRemove = 'true';
           removeBtn.className = `better-yasir-po-row-order-remove ${YASIR_SETTINGS_BTN_BASE} frame-1-red active:frame-pressed-1-red surface-red text-whiteHighlight`;
-          removeBtn.textContent = t('mods.betterYasir.settingsPoRemove');
+          removeBtn.textContent = t('common.remove');
           addManagedEventListener(removeBtn, 'click', () => {
             card.remove();
             persistPoOrders({});

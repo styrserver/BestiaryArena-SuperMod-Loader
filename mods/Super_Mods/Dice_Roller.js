@@ -1306,7 +1306,7 @@
   // Render creature list
   function renderCreatureList(scrollArea, monsters, onSelect, updateDetailsOnly, selectedGameId, getSelectedDiceTier, getAvailableStats, selectedDice, lastStatusMessage) {
     if (!monsters.length) {
-      scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
+      scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('common.noCreaturesFound')}</div>`;
       return;
     }
     
@@ -1442,7 +1442,7 @@
     addTrackedEventListener(scrollArea, 'searchCleared', () => {
       const monsters = safeGetMonsters();
       if (!monsters.length) {
-        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
+        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('common.noCreaturesFound')}</div>`;
         return;
       }
       
@@ -1492,7 +1492,7 @@
       const allMonsters = safeGetMonsters();
       const monsters = allMonsters.filter(monster => !shouldHideCreature(monster));
       if (!monsters.length) {
-        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('mods.diceRoller.noCreaturesFound')}</div>`;
+        scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: 1 / -1;">${t('common.noCreaturesFound')}</div>`;
         return;
       }
       
@@ -3170,7 +3170,7 @@
             4: '#9C27B0', // Purple for Mythic
             5: '#FF9800'  // Orange/Gold for Legendary
           };
-          const rarityName = diceNames[selectedDiceTier] || `(${t('mods.diceRoller.diceUnknown')})`;
+          const rarityName = diceNames[selectedDiceTier] || `(${t('common.unknown')})`;
           const rarityColor = rarityColors[selectedDiceTier] || '#888888';
           diceStatusDiv.innerHTML = `${t('mods.diceRoller.diceManipulator')} <span style="color: ${rarityColor};">${rarityName}</span>`;
           

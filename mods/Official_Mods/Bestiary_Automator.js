@@ -3998,7 +3998,7 @@ const createConfigPanel = () => {
   // Auto-save indicator at the top
   const autoSaveFooter = document.createElement('div');
   autoSaveFooter.style.cssText = 'font-size: 11px; font-style: italic; color: rgb(74, 222, 128); text-align: left;';
-  autoSaveFooter.textContent = t('mods.automator.settingsAutoSave');
+  autoSaveFooter.textContent = t('common.settingsAutoSave');
   
   const staminaBody = createSection(t('mods.automator.sectionStamina'), 'stamina', true);
   staminaBody.appendChild(refillContainer);
@@ -4015,7 +4015,7 @@ const createConfigPanel = () => {
   autoplayBody.appendChild(fasterAutoplayContainer);
   autoplayBody.appendChild(fasterAutoplayDelayContainer);
 
-  const advancedBody = createSection(t('mods.automator.advanced'), 'advanced', false);
+  const advancedBody = createSection(t('common.advanced'), 'advanced', false);
   advancedBody.appendChild(potionHeaderRow);
   advancedBody.appendChild(miniThresholdContainer);
   advancedBody.appendChild(strongThresholdContainer);
@@ -4062,7 +4062,7 @@ const createConfigPanel = () => {
     },
     buttons: [
       {
-        text: t('mods.automator.closeButton'),
+        text: t('common.close'),
         primary: false
       }
     ]

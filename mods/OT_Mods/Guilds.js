@@ -2203,7 +2203,7 @@ function showConfirmModal(title, message, onConfirm, width = 450) {
     width,
     content: confirmContent,
     buttons: [
-      createCloseDialogButton(t('mods.guilds.cancel'), false),
+      createCloseDialogButton(t('common.cancel'), false),
       createCloseDialogButton('OK', true, onConfirm)
     ]
   });
@@ -4969,7 +4969,7 @@ async function showPlayerEquipmentModal(playerName) {
       height: playerEquipModalSize.height,
       content: contentDiv,
       buttons: [{
-        text: t('mods.guilds.close') || 'Close',
+        text: t('common.close') || 'Close',
         primary: true,
         onClick: () => {
           const dialog = getOpenDialog();
@@ -4996,7 +4996,7 @@ async function showPlayerEquipmentModal(playerName) {
     
   } catch (error) {
     console.error('[Guilds] Error showing equipment modal:', error);
-    showWarningModal(t('mods.guilds.error') || 'Error', t('mods.guilds.equipment.loadFailed'));
+    showWarningModal(t('common.error') || 'Error', t('mods.guilds.equipment.loadFailed'));
   }
 }
 
@@ -5299,7 +5299,7 @@ async function showCreateGuildDialog() {
     content: contentDiv,
     buttons: [
       {
-        text: t('mods.guilds.cancel'),
+        text: t('common.cancel'),
         primary: false,
         onClick: () => {}
       },
@@ -5434,7 +5434,7 @@ async function showInvitesDialog() {
     const buttonContainer = document.createElement('div');
     buttonContainer.style.cssText = 'display: flex; gap: 8px;';
 
-    const acceptBtn = createButton(t('mods.guilds.accept'), async () => {
+    const acceptBtn = createButton(t('common.accept'), async () => {
       closeDialog();
       try {
         await acceptInvite(invite.guildId);
@@ -5445,11 +5445,11 @@ async function showInvitesDialog() {
         }
         await openGuildPanel();
       } catch (error) {
-        showWarningModal(t('mods.guilds.error'), error.message);
+        showWarningModal(t('common.error'), error.message);
       }
     }, { background: 'rgba(76, 175, 80, 0.3)', flex: '1' });
 
-    const declineBtn = createButton(t('mods.guilds.decline'), async () => {
+    const declineBtn = createButton(t('common.decline'), async () => {
       try {
         await declineInvite(invite.guildId);
         // Refresh invite list in guild panel if it's open
@@ -5462,7 +5462,7 @@ async function showInvitesDialog() {
           showInvitesDialog();
         }
       } catch (error) {
-        showWarningModal(t('mods.guilds.error'), error.message);
+        showWarningModal(t('common.error'), error.message);
       }
     }, { background: 'rgba(255, 107, 107, 0.3)', flex: '1' });
 
@@ -5482,7 +5482,7 @@ async function showInvitesDialog() {
     width: 450,
     content: contentDiv,
     buttons: [{
-      text: t('mods.guilds.close'),
+      text: t('common.close'),
       primary: true,
       onClick: () => {}
     }],
@@ -5853,7 +5853,7 @@ async function showGuildBrowser() {
               if (dialog) dialog.remove();
               await openGuildPanel();
             } catch (error) {
-              showWarningModal(t('mods.guilds.error'), error.message);
+              showWarningModal(t('common.error'), error.message);
               loadGuilds(searchInput.value);
             }
           });
@@ -6058,7 +6058,7 @@ async function showGuildBrowser() {
     height: browserModalSize.height,
     content: contentDiv,
     buttons: [{
-      text: t('mods.guilds.close'),
+      text: t('common.close'),
       primary: true,
       onClick: () => {}
     }]
@@ -6109,7 +6109,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
             showWarningModal(t('mods.guilds.success'), t('mods.guilds.leadershipTransferred'));
             await openGuildPanel();
           } catch (error) {
-            showWarningModal(t('mods.guilds.error'), error.message);
+            showWarningModal(t('common.error'), error.message);
           }
         }
       );
@@ -6126,7 +6126,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
         showWarningModal(t('mods.guilds.success'), tReplace('mods.guilds.promotedToOfficer', { name: targetMember.username }));
         await openGuildPanel();
       } catch (error) {
-        showWarningModal(t('mods.guilds.error'), error.message);
+        showWarningModal(t('common.error'), error.message);
       }
     }, { width: '100%' });
     modalContent.appendChild(promoteBtn);
@@ -6141,7 +6141,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
         showWarningModal(t('mods.guilds.success'), `${targetMember.username} ${t('mods.guilds.demote').toLowerCase()}d to ${t('mods.guilds.roleMember').toLowerCase()}`);
         await openGuildPanel();
       } catch (error) {
-        showWarningModal(t('mods.guilds.error'), error.message);
+        showWarningModal(t('common.error'), error.message);
       }
     }, { width: '100%' });
     modalContent.appendChild(demoteBtn);
@@ -6159,7 +6159,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
             if (dialog) dialog.remove();
             await openGuildPanel();
           } catch (error) {
-            showWarningModal(t('mods.guilds.error'), error.message);
+            showWarningModal(t('common.error'), error.message);
           }
         }
       );
@@ -6180,7 +6180,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
     height: null,
     content: modalContent,
     buttons: [{
-      text: t('mods.guilds.close') || 'Close',
+      text: t('common.close') || 'Close',
       onClick: () => {
         const dialog = getOpenDialog();
         if (dialog) dialog.remove();
@@ -6210,7 +6210,7 @@ async function openGuildPanel(viewGuildId = null) {
   if (viewGuildId) {
     guild = await getGuild(viewGuildId);
     if (!guild) {
-      showWarningModal(t('mods.guilds.error'), t('mods.guilds.guildNotFound'));
+      showWarningModal(t('common.error'), t('mods.guilds.guildNotFound'));
       return;
     }
     members = await getGuildMembers(guild.id);
@@ -6775,7 +6775,7 @@ async function openGuildPanel(viewGuildId = null) {
       const hasAnyAction = canPromote || canDemote || canKick || canTransfer;
 
       if (hasAnyAction) {
-        const editBtn = createButton(t('mods.guilds.edit') || 'Edit', async () => {
+        const editBtn = createButton(t('common.edit') || 'Edit', async () => {
           await showMemberManagementModal(guild, currentMember, member);
         }, { background: 'rgba(100, 181, 246, 0.3)', padding: '2px 6px', fontSize: '10px' });
         buttonContainer.appendChild(editBtn);
@@ -6793,7 +6793,7 @@ async function openGuildPanel(viewGuildId = null) {
                 if (dialog) dialog.remove();
                 await openGuildPanel();
               } catch (error) {
-                showWarningModal(t('mods.guilds.error'), error.message);
+                showWarningModal(t('common.error'), error.message);
               }
             }
           );
@@ -6837,7 +6837,7 @@ async function openGuildPanel(viewGuildId = null) {
         })(),
         buttons: [
           {
-            text: t('mods.guilds.back'),
+            text: t('common.back'),
             onClick: async () => {
               const dialog = getOpenDialog();
               if (dialog) dialog.remove();
@@ -6853,7 +6853,7 @@ async function openGuildPanel(viewGuildId = null) {
               if (!input || !input.value.trim()) {
                 const errorDialog = getOpenDialog();
                 if (errorDialog) errorDialog.remove();
-                showWarningModal(t('mods.guilds.error'), t('mods.guilds.enterPlayerName'));
+                showWarningModal(t('common.error'), t('mods.guilds.enterPlayerName'));
                 return;
               }
               
@@ -6875,8 +6875,8 @@ async function openGuildPanel(viewGuildId = null) {
                 const errorDialog = getOpenDialog();
                 if (errorDialog) errorDialog.remove();
                 // Show user-friendly message - expected validation errors are not logged as errors
-                const message = error.message || t('mods.guilds.error');
-                showWarningModal(t('mods.guilds.error'), message);
+                const message = error.message || t('common.error');
+                showWarningModal(t('common.error'), message);
               }
             }
           }
@@ -6979,7 +6979,7 @@ async function openGuildPanel(viewGuildId = null) {
               await loadInvitedPlayers();
             } catch (error) {
               console.error('[Guilds] Error removing invite:', error);
-              showWarningModal(t('mods.guilds.error'), error.message || t('mods.guilds.failedToRemoveInvite'));
+              showWarningModal(t('common.error'), error.message || t('mods.guilds.failedToRemoveInvite'));
             }
           });
           inviteItem.appendChild(removeBtn);
@@ -7328,7 +7328,7 @@ async function openGuildPanel(viewGuildId = null) {
         })(),
         buttons: [
           {
-            text: t('mods.guilds.back'),
+            text: t('common.back'),
             onClick: async () => {
               const dialog = getOpenDialog();
               if (dialog) dialog.remove();
@@ -7384,7 +7384,7 @@ async function openGuildPanel(viewGuildId = null) {
               } catch (error) {
                 const errorDialog = getOpenDialog();
                 if (errorDialog) errorDialog.remove();
-                showWarningModal(t('mods.guilds.error'), error.message);
+                showWarningModal(t('common.error'), error.message);
               }
             }
           }
@@ -7585,7 +7585,7 @@ async function openGuildPanel(viewGuildId = null) {
         })(),
         buttons: [
           {
-            text: t('mods.guilds.back'),
+            text: t('common.back'),
             onClick: async () => {
               const dialog = getOpenDialog();
               if (dialog) dialog.remove();
@@ -7638,7 +7638,7 @@ async function openGuildPanel(viewGuildId = null) {
               } catch (error) {
                 const errorDialog = getOpenDialog();
                 if (errorDialog) errorDialog.remove();
-                showWarningModal(t('mods.guilds.error'), error.message);
+                showWarningModal(t('common.error'), error.message);
               }
             }
           }
@@ -7694,7 +7694,7 @@ async function openGuildPanel(viewGuildId = null) {
         })(),
         buttons: [
           {
-            text: t('mods.guilds.back'),
+            text: t('common.back'),
             onClick: async () => {
               const dialog = getOpenDialog();
               if (dialog) dialog.remove();
@@ -7754,10 +7754,10 @@ async function openGuildPanel(viewGuildId = null) {
                   padding: 8px;
                   text-align: center;
                 `;
-                errorContent.textContent = error.message || t('mods.guilds.error');
+                errorContent.textContent = error.message || t('common.error');
                 
                 openModal({
-                  title: t('mods.guilds.error'),
+                  title: t('common.error'),
                   width: 400,
                   height: null,
                   content: errorContent,
@@ -7820,7 +7820,7 @@ async function openGuildPanel(viewGuildId = null) {
             showWarningModal(t('mods.guilds.success'), t('mods.guilds.leftGuild'));
             showGuildBrowser();
           } catch (error) {
-            showWarningModal(t('mods.guilds.error'), error.message);
+            showWarningModal(t('common.error'), error.message);
           }
         }
       );
@@ -7848,7 +7848,7 @@ async function openGuildPanel(viewGuildId = null) {
     
     // Add back button before the Close button (so Back and Close are together on the right)
     const backBtn = document.createElement('button');
-    backBtn.textContent = t('mods.guilds.backButton');
+    backBtn.textContent = t('common.back');
     backBtn.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
     backBtn.style.cssText = 'cursor: pointer; white-space: nowrap; box-sizing: border-box; max-height: 21px; height: 21px; font-size: 14px;';
     backBtn.addEventListener('click', () => {
@@ -7879,7 +7879,7 @@ async function openGuildPanel(viewGuildId = null) {
     height: guildPanelModalSize.height,
     content: contentDiv,
     buttons: [{
-      text: t('mods.guilds.close'),
+      text: t('common.close'),
       primary: true,
       onClick: () => {}
     }]
@@ -9713,7 +9713,7 @@ function applyTierFilter(equipment, tierFilter) {
 function updateFilterButtonText(filterBtn, tierFilter) {
   if (filterBtn && tierFilter) {
     const filterValues = ['all', 't1', 't2', 't3', 't4', 't5'];
-    const filterLabels = [t('mods.guilds.equipment.filterAll') || 'All', 'T1', 'T2', 'T3', 'T4', 'T5'];
+    const filterLabels = [t('common.all') || 'All', 'T1', 'T2', 'T3', 'T4', 'T5'];
     const filterIndex = filterValues.findIndex(value => value === tierFilter.toLowerCase());
     if (filterIndex >= 0) {
       filterBtn.textContent = filterLabels[filterIndex];
@@ -9739,7 +9739,7 @@ function createEquipmentSearchBar() {
     });
     
     const filterBtn = document.createElement('button');
-    filterBtn.textContent = t('mods.guilds.equipment.filterAll') || 'All';
+    filterBtn.textContent = t('common.all') || 'All';
     filterBtn.style.cssText = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 8px; border-radius: 2px; font-size: 12px; cursor: pointer; font-family: inherit; outline: none; white-space: nowrap; min-width: 50px;';
     
     filterBtn.addEventListener('mouseenter', () => {
@@ -10172,7 +10172,7 @@ async function getArsenalContent() {
     let currentSearchTerm = '';
     
     const filterValues = ['all', 't1', 't2', 't3', 't4', 't5'];
-    const filterLabels = [t('mods.guilds.equipment.filterAll') || 'All', 'T1', 'T2', 'T3', 'T4', 'T5'];
+    const filterLabels = [t('common.all') || 'All', 'T1', 'T2', 'T3', 'T4', 'T5'];
     let currentFilterIndex = 0;
     
     // Function to refresh the equipment list with current filters
@@ -10715,7 +10715,7 @@ function showEquipmentModal() {
     content: contentDiv,
     minHeight: 320,
     buttons: [{
-      text: t('mods.guilds.close') || 'Close',
+      text: t('common.close') || 'Close',
       primary: true,
       onClick: () => {
         hideCurrentEquipmentTooltip();

@@ -1052,7 +1052,7 @@
   }
 
   function settingsButtonLabel() {
-    return panelVisible ? t('mods.betterDaycare.backButton') : t('mods.betterDaycare.queueButton');
+    return panelVisible ? t('common.back') : t('mods.betterDaycare.queueButton');
   }
 
   function ensureSettingsButton(footer) {

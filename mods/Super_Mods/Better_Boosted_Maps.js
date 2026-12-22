@@ -986,7 +986,7 @@ function isBetterSetupsAvailable() {
  * @returns {Array} Array of available setup options
  */
 function getAvailableSetupOptions() {
-    const options = [t('mods.betterBoostedMaps.autoSetup')]; // Always include default with translation
+    const options = [t('common.autoSetup')]; // Always include default with translation
     
     if (isBetterSetupsAvailable()) {
         try {
@@ -1712,7 +1712,7 @@ function insertButtons() {
             const toggleButton = createStyledButton(TOGGLE_BUTTON_ID, t('mods.betterBoostedMaps.enabled'), 'red', toggleBoostedMaps);
             buttonContainer.appendChild(toggleButton);
             
-            const settingsButton = createStyledButton(SETTINGS_BUTTON_ID, t('mods.betterBoostedMaps.settingsButton'), 'blue', openSettingsModal);
+            const settingsButton = createStyledButton(SETTINGS_BUTTON_ID, t('common.settings'), 'blue', openSettingsModal);
             buttonContainer.appendChild(settingsButton);
             
             // Find the timer element (has clock icon and time)
@@ -2093,7 +2093,7 @@ function getMatchingEquipmentRuleAutomationSettings(roomId, settings, equipId, e
                 );
                 continue;
             }
-            const fallbackSetup = s.setupMethod || t('mods.betterBoostedMaps.autoSetup');
+            const fallbackSetup = s.setupMethod || t('common.autoSetup');
             const floor = rule.hasOwnProperty('floor')
                 ? bbmClampRuleFloor(rule.floor)
                 : defaultFloor;
@@ -2130,7 +2130,7 @@ function getEffectiveMapAutomationSettings(roomId, settings, equipId, equipStatH
     if (bbmGetValidEquipmentRulesForMap(ov).length > 0) {
         return null;
     }
-    const setupMethod = ov.setupMethod || s.setupMethod || t('mods.betterBoostedMaps.autoSetup');
+    const setupMethod = ov.setupMethod || s.setupMethod || t('common.autoSetup');
     const autoRefillStamina = ov.hasOwnProperty('autoRefillStamina')
         ? ov.autoRefillStamina
         : !!s.autoRefillStamina;
@@ -2161,7 +2161,7 @@ function bbmGetGlobalDefaultAutoRefillStamina(settings) {
 
 function bbmGetGlobalDefaultSetupMethod(settings) {
     const s = settings || loadSettings();
-    return s.setupMethod || t('mods.betterBoostedMaps.autoSetup');
+    return s.setupMethod || t('common.autoSetup');
 }
 
 /**
@@ -2292,7 +2292,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     const currentAutoRefillStamina = mapSetting.hasOwnProperty('autoRefillStamina')
         ? mapSetting.autoRefillStamina
         : !!settings.autoRefillStamina;
-    const defaultSetup = settings.setupMethod || t('mods.betterBoostedMaps.autoSetup');
+    const defaultSetup = settings.setupMethod || t('common.autoSetup');
     const currentSetupMethod = resolveSetupOption(mapSetting.setupMethod, defaultSetup);
     
     const overlay = document.createElement('div');
@@ -3804,7 +3804,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     `;
     
     const resetButton = bbmCtxCreateContextMenuFooterButton(
-        t('mods.betterBoostedMaps.contextMenuResetMap'),
+        t('common.reset'),
         'clear'
     );
     resetButton.addEventListener('click', () => {
@@ -3831,7 +3831,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     syncResetButtonState();
     
     const closeButton = bbmCtxCreateContextMenuFooterButton(
-        t('mods.betterBoostedMaps.contextMenuClose'),
+        t('common.close'),
         'cancel'
     );
     closeButton.addEventListener('click', closeMenu);
@@ -4898,7 +4898,7 @@ function openSettingsModal() {
                                 width: modalDimensions.width,
                                 height: modalDimensions.height,
                                 content: settingsContent,
-                                buttons: [{ text: t('mods.betterBoostedMaps.closeButton'), primary: true }],
+                                buttons: [{ text: t('common.close'), primary: true }],
                                 onClose: () => {
                                     console.log('[Better Boosted Maps] Settings modal closed');
                                     cleanupModal();
@@ -4933,7 +4933,7 @@ function openSettingsModal() {
                                     const footer = modalElement.querySelector('.flex.justify-end.gap-2');
                                     if (footer) {
                                         const autoSaveIndicator = document.createElement('div');
-                                        autoSaveIndicator.textContent = t('mods.betterBoostedMaps.settingsAutoSave');
+                                        autoSaveIndicator.textContent = t('common.settingsAutoSave');
                                         autoSaveIndicator.className = 'pixel-font-16';
                                         autoSaveIndicator.style.cssText = `
                                             font-size: 11px;
@@ -4983,9 +4983,9 @@ function openSettingsModal() {
 function findButtonByText(text) {
     const buttons = Array.from(document.querySelectorAll('button'));
     const textMappings = {
-        'Auto-setup': [t('mods.betterBoostedMaps.autoSetup'), 'Auto-setup'],
+        'Auto-setup': [t('common.autoSetup'), 'Auto-setup'],
         'Start': [t('mods.betterBoostedMaps.start'), 'Start'],
-        'Close': [t('mods.betterBoostedMaps.closeButton'), 'Close']
+        'Close': [t('common.close'), 'Close']
     };
     const possibleTexts = textMappings[text] || [text];
     return buttons.find(button => possibleTexts.includes(button.textContent.trim()));

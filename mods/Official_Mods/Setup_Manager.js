@@ -218,13 +218,13 @@ function getCurrentMapName() {
   try {
     const mapId = getCurrentMapId();
     if (!mapId) {
-      return t('mods.setupManager.unknownMap');
+      return t('common.unknownMap');
     }
     
-    return resolveMapDisplayName(mapId) || t('mods.setupManager.unknownMap');
+    return resolveMapDisplayName(mapId) || t('common.unknownMap');
   } catch (error) {
     console.error('Error getting current map name:', error);
-    return t('mods.setupManager.unknownMap');
+    return t('common.unknownMap');
   }
 }
 
@@ -834,7 +834,7 @@ function loadTeamAndNotify(mapId, setupName) {
   if (loadTeamSetup(mapId, setupName)) {
     forceCloseAllModals();
     const displayName = setupName === 'Auto-Setup'
-      ? t('mods.setupManager.originalSetup')
+      ? t('common.autoSetup')
       : setupName;
     showNotification(tReplace('mods.setupManager.teamLoaded', { name: displayName }), 'success');
     return true;
@@ -1046,7 +1046,7 @@ function addSetupManagerFooterBackButton(modalRef, onClick) {
     backBtn.type = 'button';
     backBtn.className = `${SETUP_MANAGER_BUTTON_CLASS.secondary} setup-manager-back-button`;
     backBtn.style.cssText = 'cursor: pointer; margin-right: auto;';
-    backBtn.textContent = t('mods.setupManager.back');
+    backBtn.textContent = t('common.back');
     backBtn.addEventListener('click', () => {
       forceCloseAllModals();
       onClick();
@@ -1548,7 +1548,7 @@ function resetDeleteButton(deleteButton) {
 
   const textSpan = deleteButton.querySelector('span');
   if (textSpan) {
-    textSpan.textContent = t('mods.setupManager.deleteTeam');
+    textSpan.textContent = t('common.delete');
   }
   deleteButton.className = SETUP_MANAGER_BUTTON_CLASS.danger;
   deleteButton.style.cssText = 'width: 100%; cursor: pointer;';
@@ -1590,7 +1590,7 @@ function handleDeleteButtonClick(mapId, setupName, deleteButton) {
 
   const textSpan = deleteButton.querySelector('span');
   if (textSpan) {
-    textSpan.textContent = t('mods.setupManager.confirmDeleteButton');
+    textSpan.textContent = t('common.confirm');
   }
   deleteButton.dataset.confirming = 'true';
   setSetupCardDeleteWarning(deleteButton, true);
@@ -1611,7 +1611,7 @@ function createDeleteButton(mapId, setupName) {
   button.dataset.confirming = 'false';
 
   const textSpan = document.createElement('span');
-  textSpan.textContent = t('mods.setupManager.deleteTeam');
+  textSpan.textContent = t('common.delete');
   button.appendChild(textSpan);
 
   button.addEventListener('click', () => {
@@ -1719,7 +1719,7 @@ function createEditableSetupNameRow(mapId, setupName, { matchesAutoSetup = false
     nameInput.value = setupName;
     isEditingName = false;
     applySetupNameInputEditable(nameInput, false);
-    editNameButton.querySelector('span').textContent = t('mods.setupManager.editName');
+    editNameButton.querySelector('span').textContent = t('common.edit');
     removeOutsideClickHandler();
   };
 
@@ -1738,7 +1738,7 @@ function createEditableSetupNameRow(mapId, setupName, { matchesAutoSetup = false
   };
 
   const editNameButton = createActionButton(
-    t('mods.setupManager.editName'),
+    t('common.edit'),
     () => {
       if (!isEditingName) {
         isEditingName = true;
@@ -2067,7 +2067,7 @@ function createSetupCard(mapId, setupName, setupData, { matchesAutoSetup = false
       leftSection.appendChild(notesPreview);
     }
   } else {
-    const nameInput = createSetupNameInput(t('mods.setupManager.originalSetup'));
+    const nameInput = createSetupNameInput(t('common.autoSetup'));
     applySetupNameInputEditable(nameInput, false);
     leftSection.appendChild(nameInput);
   }
@@ -2587,7 +2587,7 @@ function getMapShortcutEntries(mapId) {
   if (matchingAutoSetupNames.size === 0) {
     entries.push({
       name: 'Auto-Setup',
-      label: truncateShortcutLabel(t('mods.setupManager.originalSetup'))
+      label: truncateShortcutLabel(t('common.autoSetup'))
     });
   }
 

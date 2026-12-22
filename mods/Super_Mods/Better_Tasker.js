@@ -736,7 +736,7 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
         el.addEventListener('input', () => persist('input'));
     });
 
-    const resetBtn = createStyledButton('bt-reset-creature-ctx', t('mods.betterTasker.reset'), 'red', () => {
+    const resetBtn = createStyledButton('bt-reset-creature-ctx', t('common.reset'), 'red', () => {
         const latest = loadSettings();
         if (latest.creatureOverrides?.[creatureKey]) {
             delete latest.creatureOverrides[creatureKey];
@@ -752,7 +752,7 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
         // Refresh the row's ⚙ indicator now instead of waiting for the menu to close
         if (typeof onClose === 'function') onClose();
     });
-    const closeBtn = createStyledButton('bt-close-creature-ctx', t('mods.betterTasker.close'), 'green', () => closeMenu());
+    const closeBtn = createStyledButton('bt-close-creature-ctx', t('common.close'), 'green', () => closeMenu());
     resetBtn.style.flex = '1';
     closeBtn.style.flex = '1';
 
@@ -1014,7 +1014,7 @@ function clickQuestLogCloseButtons() {
         return false;
     }
 
-    const closeText = t('controls.close');
+    const closeText = t('common.close');
     let clickedCount = 0;
 
     for (const button of questLogRoot.querySelectorAll('button')) {
@@ -2045,7 +2045,7 @@ function isBetterSetupsAvailable() {
  * @returns {Array} Array of available setup options
  */
 function getAvailableSetupOptions() {
-    const options = [t('mods.betterTasker.autoSetup')]; // Always include default with translation
+    const options = [t('common.autoSetup')]; // Always include default with translation
     
     if (isBetterSetupsAvailable()) {
         try {
@@ -2077,8 +2077,8 @@ function resolveSetupOption(...candidates) {
  * @returns {HTMLElement|null} The button element or null if not found
  */
 function findSetupButton(option) {
-    if (option === t('mods.betterTasker.autoSetup')) {
-        return findButtonByText(t('mods.betterTasker.autoSetup'));
+    if (option === t('common.autoSetup')) {
+        return findButtonByText(t('common.autoSetup'));
     }
     
     // Better Setups is still preparing this map's private setup (it starts on navigation): report "not
@@ -2100,7 +2100,7 @@ function findSetupButton(option) {
             console.log(`[Better Tasker] Button has saved setup (green) - using it`);
             return setupButton;
         } else {
-            const autoSetupText = t('mods.betterTasker.autoSetup');
+            const autoSetupText = t('common.autoSetup');
             console.log(`[Better Tasker] Button has no saved setup (grey) - falling back to ${autoSetupText}`);
             // Fallback to Auto-setup if the selected button has no saved setup
             const autoSetupButton = findButtonByText(autoSetupText);
@@ -3343,7 +3343,7 @@ function ensureNextTaskTimer(titleElement, pawAndFurSection) {
 
 // Create the settings button
 function createSettingsButton() {
-    return createStyledButton(TASKER_BUTTON_ID, t('mods.betterTasker.settingsButton'), 'blue', () => {
+    return createStyledButton(TASKER_BUTTON_ID, t('common.settings'), 'blue', () => {
         console.log('[Better Tasker] Settings button clicked');
         openTaskerSettingsModal();
     });
@@ -3564,7 +3564,7 @@ function updateToggleButton() {
             toggleButton.style.backgroundPosition = 'center';
             break;
         case TASKER_STATES.ENABLED:
-            toggleButton.textContent = t('mods.betterTasker.enabled');
+            toggleButton.textContent = t('common.enabled');
             toggleButton.className = 'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-green active:frame-pressed-1-green surface-green gap-1 px-1 py-0.5 pixel-font-16 flex-1 text-whiteHighlight';
             break;
     }
@@ -4366,7 +4366,7 @@ function openTaskerSettingsModal() {
                                 width: modalDimensions.width,
                                 height: modalDimensions.height,
                                 content: settingsContent,
-                                buttons: [{ text: t('mods.betterTasker.closeButton'), primary: true }],
+                                buttons: [{ text: t('common.close'), primary: true }],
                                 onClose: () => {
                                     console.log('[Better Tasker] Settings modal closed');
                                     cleanupTaskerModal();
@@ -4401,7 +4401,7 @@ function openTaskerSettingsModal() {
                                     if (footer) {
                                         // Create auto-save indicator
                                         const autoSaveIndicator = document.createElement('div');
-                                        autoSaveIndicator.textContent = t('mods.betterTasker.settingsAutoSave');
+                                        autoSaveIndicator.textContent = t('common.settingsAutoSave');
                                         autoSaveIndicator.className = 'pixel-font-16';
                                         autoSaveIndicator.style.cssText = `
                                             font-size: 11px;
@@ -6044,12 +6044,12 @@ function getBothLanguages(key) {
     const current = t(key);
     // Hardcode Portuguese translations for common buttons
     const ptMap = {
-        'mods.betterTasker.autoSetup': 'Autoconfigurar',
-        'mods.betterTasker.start': 'Iniciar',
-        'controls.close': 'Fechar',
+        'common.autoSetup': 'Autoconfigurar',
+        'common.start': 'Iniciar',
+        'common.close': 'Fechar',
         'mods.betterTasker.newTask': 'Nova task', // game's own wording
-        'mods.betterTasker.remove': 'Remover',
-        'mods.betterTasker.confirm': 'Confirmar',
+        'common.remove': 'Remover',
+        'common.confirm': 'Confirmar',
         'mods.betterTasker.suggestedMap': 'Mapa sugerido:'
     };
     const pt = ptMap[key] || current;
@@ -6062,14 +6062,14 @@ function findButtonByText(text) {
     
     // Define text mappings for different languages using translation keys
     const textMappings = {
-        'Auto-setup': getBothLanguages('mods.betterTasker.autoSetup'),
-        'Start': getBothLanguages('mods.betterTasker.start'),
-        'Close': getBothLanguages('controls.close'),
+        'Auto-setup': getBothLanguages('common.autoSetup'),
+        'Start': getBothLanguages('common.start'),
+        'Close': getBothLanguages('common.close'),
         'New task': getBothLanguages('mods.betterTasker.newTask'),
-        'Remove': getBothLanguages('mods.betterTasker.remove'),
+        'Remove': getBothLanguages('common.remove'),
         'Remove current task': ['Remove current task', 'Remover task atual', 'Remover tarefa atual'],
         'Remove task': ['Remove task', 'Remover task', 'Remover tarefa'],
-        'Confirm': getBothLanguages('mods.betterTasker.confirm')
+        'Confirm': getBothLanguages('common.confirm')
     };
     
     // Get the list of possible texts for the given text key
@@ -6124,7 +6124,7 @@ function findConfirmationButton() {
         // The game's pt-BR confirm button reads "Remover task atual"; older wordings kept as fallbacks.
         'Remove current task', 'Remover task atual', 'Remover tarefa atual',
         'Remove task', 'Remover task', 'Remover tarefa',
-        ...getBothLanguages('mods.betterTasker.confirm')
+        ...getBothLanguages('common.confirm')
     ];
     
     return buttons.find(button => {
@@ -8137,7 +8137,7 @@ async function removeCurrentTaskIfNotAllowed({ forceRecheck = false } = {}) {
             const trashIcon = btn.querySelector('svg:is(.lucide-trash2, .lucide-trash-2)');
             if (trashIcon && isElementVisible(btn)) {
                 // Use centralized function to check for remove button text
-                const possibleTexts = getBothLanguages('mods.betterTasker.remove');
+                const possibleTexts = getBothLanguages('common.remove');
                 const buttonText = btn.textContent.trim();
                 if (possibleTexts.some(text => buttonText.includes(text))) {
                     removeButton = btn;
@@ -8206,7 +8206,7 @@ async function removeTaskDirectlyFromQuestLog() {
                 if (trashIcon && isElementVisible(btn)) {
                     const text = btn.textContent.trim().toLowerCase();
                     // More specific matching to avoid false positives
-                    const possibleTexts = getBothLanguages('mods.betterTasker.remove').map((s) => s.toLowerCase());
+                    const possibleTexts = getBothLanguages('common.remove').map((s) => s.toLowerCase());
                     if (possibleTexts.some(possibleText => 
                         text === possibleText || 
                         text === `${possibleText} task` || 

@@ -219,7 +219,7 @@ function createTickItem(tickData) {
     const success = copyToClipboard(valueToCopy);
     if (success) {
       api.ui.components.createModal({
-        title: t('mods.tickTracker.copiedTitle'),
+        title: t('common.copied'),
         content: t('mods.tickTracker.copiedContent').replace('{label}', labelText).replace('{value}', valueToCopy),
         buttons: [{ text: 'OK', primary: true }]
       });
@@ -596,7 +596,7 @@ function createConfigPanel() {
     content: content,
     buttons: [
       {
-        text: t('mods.tickTracker.saveButton'),
+        text: t('common.save'),
         primary: true,
         onClick: () => {
           // Update configuration with form values
@@ -628,7 +628,7 @@ function createConfigPanel() {
         }
       },
       {
-        text: t('mods.tickTracker.cancelButton'),
+        text: t('common.cancel'),
         primary: false
       }
     ]

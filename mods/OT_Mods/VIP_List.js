@@ -2574,8 +2574,8 @@ function createIncomingRequestMessage(toPlayer, messagesArea, panel) {
       ${tReplace('mods.vipList.chatRequestMessage', { name: toPlayer })}
     </div>
     <div style="display: flex; gap: 8px; justify-content: center;">
-      <button class="accept-chat-request-btn" style="${createButtonStyle(CSS_CONSTANTS.COLORS.SUCCESS)}">${t('mods.vipList.accept')}</button>
-      <button class="decline-chat-request-btn" style="${createButtonStyle(CSS_CONSTANTS.COLORS.ERROR)}">${t('mods.vipList.decline')}</button>
+      <button class="accept-chat-request-btn" style="${createButtonStyle(CSS_CONSTANTS.COLORS.SUCCESS)}">${t('common.accept')}</button>
+      <button class="decline-chat-request-btn" style="${createButtonStyle(CSS_CONSTANTS.COLORS.ERROR)}">${t('common.decline')}</button>
     </div>
   `;
   
@@ -5383,7 +5383,7 @@ function embedReplayLinks(text) {
                 const success = result instanceof Promise ? await result : result;
                 if (success) {
                   const originalText = link.textContent;
-                  link.textContent = t('mods.vipList.copied');
+                  link.textContent = t('common.copied');
                   link.style.color = CSS_CONSTANTS.COLORS.SUCCESS;
                   setTimeout(() => {
                     link.textContent = originalText;
@@ -8099,7 +8099,7 @@ function showDeleteConfirmationForAllChat(panel, otherPlayer, messagesArea) {
         cursor: pointer;
         font-size: 12px;
         font-weight: 600;
-      ">${t('mods.vipList.cancelButton')}</button>
+      ">${t('common.cancel')}</button>
     </div>
   `;
   
@@ -9119,7 +9119,7 @@ async function openAllChatPanel() {
   
   // Close button (right side)
   const closeBtn = window.BAPanelStyle.closeButton();
-  closeBtn.title = t('mods.vipList.closeButton');
+  closeBtn.title = t('common.close');
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     minimizeAllChatPanel();
@@ -9664,7 +9664,7 @@ async function openMessageDialog(toPlayer) {
     openVIPModal({
       title: t('mods.vipList.messagingDisabled'),
       content: t('mods.vipList.messagingDisabledText'),
-      buttons: [{ text: t('mods.vipList.closeButton'), primary: true }]
+      buttons: [{ text: t('common.close'), primary: true }]
     });
     return;
   }
@@ -10573,7 +10573,7 @@ function setupSearchInput(container, forPanel = false, insertBefore = null) {
   
   // Create Add button
   const addButton = document.createElement('button');
-  addButton.textContent = t('mods.vipList.addButton');
+  addButton.textContent = t('common.add');
   addButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
   const buttonFontSize = getFontSize(14, forPanel);
   const buttonStyle = `cursor: pointer; white-space: nowrap; box-sizing: border-box; height: 25px; font-size: ${buttonFontSize};`;
@@ -11773,7 +11773,7 @@ async function openVIPListPanel() {
     headerControls.style.cssText = 'display: flex; gap: 4px; align-items: center;';
     
     const closeBtn = window.BAPanelStyle.closeButton();
-    closeBtn.title = t('mods.vipList.closeButton');
+    closeBtn.title = t('common.close');
     closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       handlePanelCloseButtonClick(panel);
@@ -11892,7 +11892,7 @@ async function openVIPListModal() {
         height: modalDims.height,
         content: contentDiv,
         buttons: [{ 
-          text: t('mods.vipList.closeButton'), 
+          text: t('common.close'), 
           primary: true,
           onClick: () => {
             cleanupAutoRefresh();
@@ -11934,7 +11934,7 @@ async function openVIPListModal() {
         window.BestiaryModAPI.showModal({
           title: t('mods.vipList.modalTitle'),
           content: '<p>VIP List content will go here.</p>',
-          buttons: [{ text: t('mods.vipList.closeButton'), primary: false }]
+          buttons: [{ text: t('common.close'), primary: false }]
         });
         console.log('[VIP List] Modal opened (fallback)');
         return true;

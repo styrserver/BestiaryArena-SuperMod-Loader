@@ -2294,7 +2294,7 @@
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.setAttribute(RESET_FILTERS_ATTR, 'true');
-    resetBtn.textContent = t('mods.betterTeleporter.reset');
+    resetBtn.textContent = t('common.reset');
     resetBtn.className = TELEPORTER_TOGGLE_BUTTON_CLASS;
 
     filters.appendChild(resetBtn);
@@ -3543,7 +3543,7 @@
     const cancelButton = document.createElement('button');
     cancelButton.type = 'button';
     cancelButton.className = CONTEXT_MENU_UI.CANCEL_CLASS;
-    cancelButton.textContent = tf('mods.betterTeleporter.contextMenuCancel', 'Close');
+    cancelButton.textContent = tf('common.close', 'Close');
     cancelButton.style.width = '70px';
     cancelButton.style.minHeight = '24px';
     cancelButton.style.textAlign = 'center';

@@ -2635,9 +2635,9 @@ function showSetupLoadedFromHotkeyToast(setupName) {
  */
 function findAutoSetupButtonFromHotkey() {
   const autoSetupTexts = [
-    t('mods.betterTasker.autoSetup'),
-    t('mods.betterBoostedMaps.autoSetup'),
-    t('mods.raidHunter.autoSetup'),
+    t('common.autoSetup'),
+    t('common.autoSetup'),
+    t('common.autoSetup'),
     'Auto-setup',
     'Auto setup',
     'Autosetup',
@@ -2665,7 +2665,7 @@ function clickAutoSetupFromHotkey() {
     return;
   }
   btn.click();
-  showSetupLoadedFromHotkeyToast(t('mods.betterUI.hotkeyLabelAutoSetup'));
+  showSetupLoadedFromHotkeyToast(t('common.autoSetup'));
 }
 
 /**
@@ -3287,7 +3287,7 @@ function hotkeyConfigRowHtml({
                 ${initialDisplay}
               </button>
               <button type="button" id="${resetId}" style="pointer-events: auto;">
-                ${t('mods.betterUI.hotkeyResetBinding')}
+                ${t('common.reset')}
               </button>
             </div>`;
 }
@@ -3327,7 +3327,7 @@ const HOTKEY_ROW_LABEL_KEYS = {
   hotkeyToggleTurboMode: 'mods.betterUI.hotkeyLabelToggleTurbo',
   hotkeyOpenCyclopedia: 'mods.betterUI.hotkeyLabelCyclopedia',
   hotkeyOpenBetterTeleporter: 'mods.betterUI.hotkeyLabelBetterTeleporter',
-  hotkeyAutoSetup: 'mods.betterUI.hotkeyLabelAutoSetup'
+  hotkeyAutoSetup: 'common.autoSetup'
 };
 
 function getHotkeyRowLabelText(configKey) {
@@ -10381,7 +10381,7 @@ function showSettingsModal() {
       { id: 'mod-coordination', label: t('mods.betterUI.menuModCoordination'), selected: false },
       { id: 'toasts', label: t('mods.betterUI.menuToasts'), selected: false },
       ...(window.SuperModLink?.isAvailable() ? [{ id: 'remote', label: t('mods.betterUI.menuRemote'), selected: false }] : []),
-      { id: 'advanced', label: t('mods.betterUI.menuAdvanced'), selected: false },
+      { id: 'advanced', label: t('common.advanced'), selected: false },
       { id: 'backup', label: t('mods.betterUI.menuBackup'), selected: false }
     ];
 
@@ -10892,7 +10892,7 @@ function showSettingsModal() {
                 ${t('mods.betterUI.firebaseRunsDownloadButton')}
               </button>
               <button id="delete-runs-btn" class="btn btn-secondary" style="flex: 1; min-width: 0; pointer-events: auto;" onclick="event.stopPropagation();">
-                ${t('mods.betterUI.firebaseRunsDeleteButton')}
+                ${t('common.delete')}
               </button>
             </div>
             <div id="firebase-runs-status" style="margin-top: 10px; font-size: 12px; color: #9aa5b5; min-height: 20px;">
@@ -11024,7 +11024,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
             <span style="color: #ccc;">${t('mods.betterUI.vipListMessageFilter')}</span>
             <select id="vip-list-message-filter-selector" style="${settingsSelectStyle}">
-              <option value="all">${t('mods.betterUI.vipListMessageFilterAll')}</option>
+              <option value="all">${t('common.all')}</option>
               <option value="friends">${t('mods.betterUI.vipListMessageFilterFriends')}</option>
             </select>
           </div>
@@ -12316,11 +12316,11 @@ ${huntAnalyzerVisibilitySectionsHtml()}
               const date = formatEUDateTime(config.lastFirebaseRunsUpload);
               updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsLastUploaded', { date }), '#4ade80');
             } else {
-              updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsUploadError', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
+              updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
             }
           } catch (error) {
             console.error('[Mod Settings] Firebase runs upload failed:', error);
-            updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsUploadError', { error: error?.message || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
+            updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: error?.message || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
           }
         });
       }
@@ -12370,11 +12370,11 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             if (result.success) {
               updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadedSuccessfully'), '#4ade80');
             } else {
-              updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsDownloadError', { error: result.error || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
+              updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: result.error || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
             }
           } catch (error) {
             console.error('[Mod Settings] Firebase runs download failed:', error);
-            updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsDownloadError', { error: error?.message || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
+            updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: error?.message || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
           }
         });
       }
@@ -12393,7 +12393,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           
           const confirmed = await confirmInSettingsModal(deleteRunsBtn, {
             text: t('mods.betterUI.firebaseRunsDeleteConfirm'),
-            confirmLabel: t('mods.betterUI.firebaseRunsDeleteButton')
+            confirmLabel: t('common.delete')
           });
           if (!confirmed) return;
           
@@ -12609,6 +12609,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         const renderLink = () => {
           const info = link.getInfo();
           onBox.checked = info.on;
+          onBox.closest('div').style.display = info.phones.length ? '' : 'none'; // no phone: nothing to allow, and pairing switches it on
           twoStepBox.checked = info.twoStep;
           const live = info.phones.some((phone) => phone.connected);
           const key = pairError || (!info.phones.length ? 'remoteNoPhones' : !info.on ? 'remoteOff' : live ? 'remoteConnected'
@@ -12625,7 +12626,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             label.textContent = phone.name + ' - ' + used;
             const remove = document.createElement('button');
             remove.type = 'button';
-            remove.textContent = t('mods.betterUI.remoteRemove');
+            remove.textContent = t('common.remove');
             applyAdvancedActionButtonStyle(remove, { variant: 'red' });
             remove.addEventListener('click', () => link.removePhone(phone.id));
             row.append(label, remove);
@@ -12989,7 +12990,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             font-style: italic;
             margin-right: auto;
           `;
-          autoSaveIndicator.textContent = t('mods.betterUI.settingsAutoSave');
+          autoSaveIndicator.textContent = t('common.settingsAutoSave');
           
           // Modify footer to use space-between layout
           footer.style.cssText = `
@@ -20451,14 +20452,13 @@ function checkAndOpenHuntAnalyzer() {
     let huntAnalyzerButton = document.querySelector('[data-mod-id="mod-autoplay-button"]');
     if (!huntAnalyzerButton) {
       // Try alternative selector for the button
-      huntAnalyzerButton = document.querySelector('button[title*="Hunt Analyzer"], button[title*="Analisador"]');
+      huntAnalyzerButton = document.querySelector('button[title*="Hunt Analyzer"]');
     }
     if (!huntAnalyzerButton) {
       // Try finding by text content
       const buttons = document.querySelectorAll('button');
       huntAnalyzerButton = Array.from(buttons).find(btn => 
         btn.textContent.includes('Hunt Analyzer') || 
-        btn.textContent.includes('Analisador') ||
         btn.textContent.includes('Analyzer')
       );
     }
@@ -21538,7 +21538,7 @@ function loadAndDisplayModPriorities(container) {
     statusSpan.style.cssText = 'font-size: 10px; color: #888; min-width: 70px; text-align: right;';
     
     const resetBtn = document.createElement('button');
-    resetBtn.textContent = t('mods.betterUI.modCoordinationReset');
+    resetBtn.textContent = t('common.reset');
     resetBtn.style.cssText = 'padding: 2px 6px; font-size: 10px; background: #333; color: #ccc; border: 1px solid #555; border-radius: 3px; cursor: pointer; opacity: 0.7;';
     resetBtn.title = t('mods.betterUI.modCoordinationResetTooltip');
     

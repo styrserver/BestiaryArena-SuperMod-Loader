@@ -492,7 +492,7 @@
     title.textContent = t('mods.betterUI.betterHighscoresSettingsTitle');
     header.appendChild(title);
     header.appendChild(PS.closeButton({
-      title: t('mods.betterUI.betterHighscoresContextMenuClose'),
+      title: t('common.close'),
       onClick: () => closeMenu()
     }));
     frame.appendChild(header);
@@ -592,7 +592,7 @@
     const resetButton = document.createElement('button');
     resetButton.type = 'button';
     resetButton.className = PS.classes.button;
-    resetButton.textContent = t('mods.betterUI.betterHighscoresReset');
+    resetButton.textContent = t('common.reset');
     resetButton.addEventListener('click', () => {
       resetSettingsToDefault();
       closeMenu();

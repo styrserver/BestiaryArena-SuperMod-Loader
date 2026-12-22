@@ -2173,7 +2173,7 @@ async function showImprovementsModal() {
 
     api.showModal({
       title: t('common.error'),
-      content: `<p>${t('mods.highscore.loadFailed')}</p><p style="color: #999; font-size: 12px;">${t('mods.highscore.errorDetail').replace('{error}', error.message)}</p>`,
+      content: `<p>${t('mods.highscore.loadFailed')}</p><p style="color: #999; font-size: 12px;">${t('common.errorDetail').replace('{error}', error.message)}</p>`,
       buttons: [
         {
           text: 'OK',

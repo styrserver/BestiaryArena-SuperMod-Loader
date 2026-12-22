@@ -2033,7 +2033,7 @@ function showDepotModal() {
       if (rows.length === 0) {
         const empty = document.createElement('div');
         empty.style.cssText = 'color:#bbb;text-align:center;padding:16px;grid-column:span 6;';
-        empty.textContent = t('mods.depot.noCreatures');
+        empty.textContent = t('common.noCreaturesFound');
         creatureArea.appendChild(empty);
         return;
       }

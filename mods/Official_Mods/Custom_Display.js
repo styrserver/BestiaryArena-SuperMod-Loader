@@ -912,7 +912,7 @@ function createConfigPanel() {
   // Create buttons array
   const buttons = [
     {
-      text: t('mods.customDisplay.saveButton'),
+      text: t('common.save'),
       primary: true,
       onClick: () => {
         // Update performance configuration with form values
@@ -949,7 +949,7 @@ function createConfigPanel() {
       }
     },
     {
-      text: t('mods.customDisplay.cancelButton'),
+      text: t('common.cancel'),
       primary: false
     }
   ];

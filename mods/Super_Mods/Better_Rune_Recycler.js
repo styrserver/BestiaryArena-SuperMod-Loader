@@ -593,7 +593,7 @@
   function stopRecycling() {
     if (!recycleInProgress) return;
     recycleInProgress = false;
-    updateStatusMessage(t('mods.betterRuneRecycler.stopping'), 'warning');
+    updateStatusMessage(t('common.stopping'), 'warning');
     console.log('[Better Rune Recycler] Recycling stopped by user');
   }
 
@@ -1005,7 +1005,7 @@
             width: modalDimensions.width,
             height: modalDimensions.height,
             content: contentDiv,
-            buttons: [{ text: t('controls.close'), primary: true }],
+            buttons: [{ text: t('common.close'), primary: true }],
             onClose: () => {
               clearRuneRecyclerModalLayoutCleanup();
               activeRuneRecyclerModal = null;

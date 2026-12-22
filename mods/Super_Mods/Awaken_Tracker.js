@@ -1157,7 +1157,7 @@
 
     function buildDragHandle(slot) {
         const handle = document.createElement('span');
-        handle.title = t('mods.awakenTracker.dragToReorder');
+        handle.title = t('common.dragToReorder');
         handle.style.cssText = 'cursor:grab;padding:0 2px;user-select:none;flex:0 0 auto;display:inline-flex;flex-direction:column;gap:1px;align-items:center;opacity:0.55;';
         handle.appendChild(createUiIcon(UI_ICONS.drag, 'transform:rotate(90deg);'));
         handle.appendChild(createUiIcon(UI_ICONS.drag, 'transform:rotate(90deg);'));
@@ -1172,7 +1172,7 @@
     function buildToggleArrow(gameId, isCollapsed) {
         const arrow = document.createElement('span');
         arrow.textContent = isCollapsed ? '▶' : '▼';
-        arrow.title = isCollapsed ? t('mods.awakenTracker.expand') : t('mods.awakenTracker.collapse');
+        arrow.title = isCollapsed ? t('common.expand') : t('common.collapse');
         arrow.style.cssText = 'cursor:pointer;color:#aaa;font-size:9px;padding:0 2px;user-select:none;flex:0 0 auto;';
         arrow.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -2357,7 +2357,7 @@
 
         const setupOptions = [
             { value: 'default', label: t('mods.awakenTracker.farmerMapSetupDefault') },
-            { value: '', label: t('mods.awakenTracker.farmerAutoSetup') },
+            { value: '', label: t('common.autoSetup') },
             ...getFarmerSetupLabels().map((label) => ({ value: label, label }))
         ];
         // A saved setup that no longer exists stays selectable
@@ -2398,7 +2398,7 @@
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
         saveBtn.className = PS.button;
-        saveBtn.textContent = t('mods.awakenTracker.farmerMapSave');
+        saveBtn.textContent = t('common.save');
         saveBtn.style.cssText = btnBase;
         saveBtn.addEventListener('click', () => {
             const next = {};
@@ -2422,7 +2422,7 @@
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
         cancelBtn.className = PS.button;
-        cancelBtn.textContent = t('mods.awakenTracker.farmerMapCancel');
+        cancelBtn.textContent = t('common.cancel');
         cancelBtn.style.cssText = btnBase;
         cancelBtn.addEventListener('click', closeMenu);
 
@@ -2431,7 +2431,7 @@
             const clearBtn = document.createElement('button');
             clearBtn.type = 'button';
             clearBtn.className = PS.button;
-            clearBtn.textContent = t('mods.awakenTracker.farmerMapClear');
+            clearBtn.textContent = t('common.clear');
             clearBtn.style.cssText = btnBase;
             clearBtn.addEventListener('click', () => {
                 clearFarmerMapSettings(roomId);
@@ -3375,7 +3375,7 @@
 
         const closeBtn = document.createElement('button');
         window.BAPanelStyle.setIcon(closeBtn, 'x');
-        closeBtn.title = t('mods.awakenTracker.close');
+        closeBtn.title = t('common.close');
         closeBtn.className = `at-icon-btn ${PS.button}`;
         closeBtn.addEventListener('click', closePanel);
         header.appendChild(closeBtn);
@@ -3403,8 +3403,8 @@
         footerActions.appendChild(clearMapBtn);
 
         const clearAllBtn = makeConfirmButton(
-            t('mods.awakenTracker.clearAll'),
-            t('mods.awakenTracker.confirm'),
+            t('common.clearAll'),
+            t('common.confirm'),
             t('mods.awakenTracker.clearAllTooltip'),
             () => {
             state.byMap.clear();
@@ -3656,7 +3656,7 @@
         farmerSetupLabelEl.textContent = t('mods.awakenTracker.farmerSetupLabel');
         farmerSetupLabelEl.style.cssText = 'font-size:11px;color:#b8b8b8;';
         let farmerSetup = '';
-        const farmerSetupLabel = (val) => val || t('mods.awakenTracker.farmerAutoSetup');
+        const farmerSetupLabel = (val) => val || t('common.autoSetup');
         const farmerSetupDropdown = PanelStyle.dropdown({
             tooltip: t('mods.awakenTracker.farmerSetupLabel'),
             getOptions: () => {
@@ -3775,7 +3775,7 @@
                 const isCurrent = currentId != null && String(r.roomId) === String(currentId);
                 const hasCustom = hasFarmerMapCustomSettings(r.roomId);
                 const customIcon = hasCustom
-                    ? `<span class="awaken-farm-custom-indicator" title="${t('mods.awakenTracker.farmerCustomSettingsTooltip')}">${uiIconHtml(UI_ICONS.customSettings)}</span>`
+                    ? `<span class="awaken-farm-custom-indicator" title="${t('common.customSettingsTooltip')}">${uiIconHtml(UI_ICONS.customSettings)}</span>`
                     : '';
                 const raidBadge = r.isRaid
                     ? ` <span style="display:inline-block;background:#7a1f1f;color:#ffd6d6;font-size:9px;font-weight:bold;padding:1px 5px;border-radius:3px;">${t('mods.awakenTracker.raidBadge')}</span>`

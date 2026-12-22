@@ -8374,8 +8374,8 @@ function createWorkshopCatalogCard(entry, authorHash) {
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'me-workshop-card-delete';
-    deleteBtn.title = t('mods.mapEditor.workshopDelete', 'Delete');
-    deleteBtn.setAttribute('aria-label', t('mods.mapEditor.workshopDelete', 'Delete'));
+    deleteBtn.title = t('common.delete', 'Delete');
+    deleteBtn.setAttribute('aria-label', t('common.delete', 'Delete'));
     attachInlineConfirm(deleteBtn, {
       baseText: '×',
       confirmText: '✓',
@@ -8399,7 +8399,7 @@ function createWorkshopCatalogCard(entry, authorHash) {
   const subLine = document.createElement('div');
   subLine.className = 'me-workshop-card-sub';
   subLine.textContent = t('mods.mapEditor.workshopCatalogEntry', '{author} · {map} · {villains} villains')
-    .replace('{author}', entry.authorName || t('mods.mapEditor.workshopUnknownAuthor', 'Unknown'))
+    .replace('{author}', entry.authorName || t('common.unknown', 'Unknown'))
     .replace('{map}', mapLabel)
     .replace('{villains}', String(entry.battleRules?.villainCount ?? 0));
 
@@ -14169,7 +14169,7 @@ function renderCreatureCardsChunked(grid, creatures, loadId, options = {}) {
     empty.textContent = display?.hasFilter
       ? t('mods.mapEditor.creaturesNoMatch', 'No creatures match your search or map filter.')
       : allRooms.length || room
-        ? t('mods.mapEditor.creaturesEmpty', 'No creatures found.')
+        ? t('common.noCreaturesFound', 'No creatures found.')
         : t('mods.mapEditor.creaturesUnavailable', 'Open a map first, or wait for creature-database.js to load.');
     grid.appendChild(empty);
     onComplete?.();
@@ -14422,7 +14422,7 @@ function updateHitboxEditRow() {
     ? t('mods.mapEditor.hitboxBlocked', 'Blocked')
     : value === false
       ? t('mods.mapEditor.hitboxWalkable', 'Walkable')
-      : t('mods.mapEditor.hitboxUnknown', 'Unknown');
+      : t('common.unknown', 'Unknown');
 
   if (hint) {
     hint.textContent = overridden
@@ -14701,7 +14701,7 @@ function refreshEditTab() {
       editBtn.className = GAME_BTN + 'me-btn me-btn-compact';
       editBtn.textContent = isEditingCreature
         ? t('mods.mapEditor.editing', 'Editing')
-        : t('mods.mapEditor.edit', 'Edit');
+        : t('common.edit', 'Edit');
       editBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (isEditingCreature) cancelCreatureEdit();
@@ -14849,7 +14849,7 @@ function refreshEditTab() {
         editBtn.className = GAME_BTN + 'me-btn me-btn-compact';
         editBtn.textContent = isEditing
           ? t('mods.mapEditor.editing', 'Editing')
-          : t('mods.mapEditor.edit', 'Edit');
+          : t('common.edit', 'Edit');
         editBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (isEditing) {
@@ -14868,7 +14868,7 @@ function refreshEditTab() {
           const removeBtn = document.createElement('button');
           removeBtn.type = 'button';
           removeBtn.className = GAME_BTN + 'me-btn me-btn-compact me-btn-danger';
-          removeBtn.textContent = t('mods.mapEditor.remove', 'Remove');
+          removeBtn.textContent = t('common.remove', 'Remove');
           removeBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             const ok = isFloorBelowAdded
@@ -15705,7 +15705,7 @@ function buildInspectorContent() {
   );
 
   const importMapCancelBtn = createPanelButton(
-    t('mods.mapEditor.importMapCancel', 'Cancel'),
+    t('common.cancel', 'Cancel'),
     () => {
       importMapPanel.style.display = 'none';
       importMapTextarea.value = '';
@@ -15792,7 +15792,7 @@ function buildInspectorContent() {
   sessionRow.style.display = 'none';
 
   const saveBtn = createPanelButton(
-    t('mods.mapEditor.save', 'Save'),
+    t('common.save', 'Save'),
     () => saveMapSession(),
     'me-btn'
   );
@@ -15950,7 +15950,7 @@ function buildInspectorContent() {
   catalogHeader.appendChild(catalogTitle);
 
   const refreshBtn = createPanelButton(
-    t('mods.mapEditor.workshopRefresh', 'Refresh'),
+    t('common.refresh', 'Refresh'),
     () => { void fetchWorkshopCatalog(true); },
     'me-btn me-btn-compact'
   );
@@ -18134,7 +18134,7 @@ function createPanel() {
   headerActions.className = 'me-header-actions';
 
   const closeBtn = window.BAPanelStyle.closeButton({
-    title: t('mods.mapEditor.close', 'Close'),
+    title: t('common.close', 'Close'),
     className: 'me-icon-btn',
     onClick: (e) => {
       e.stopPropagation();

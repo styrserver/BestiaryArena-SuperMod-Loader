@@ -3720,7 +3720,7 @@ function createConfigPanel(startAnalysisCallback) {
       }
     },
     {
-      text: t('mods.boardAnalyzer.saveButton'),
+      text: t('common.save'),
       primary: false,
       onClick: () => {
         // Just update and save configuration
@@ -3728,7 +3728,7 @@ function createConfigPanel(startAnalysisCallback) {
       }
     },
     {
-      text: t('mods.boardAnalyzer.cancelButton'),
+      text: t('common.cancel'),
       primary: false
     }
   ];
@@ -4193,7 +4193,7 @@ function showRunningAnalysisModal(currentRun, totalRuns, liveStatus = null) {
           const stopButton = event.target;
           if (stopButton) {
             stopButton.disabled = true;
-            stopButton.textContent = t('mods.boardAnalyzer.stoppingLabel');
+            stopButton.textContent = t('common.stopping');
           }
         }
       }
@@ -4494,7 +4494,7 @@ function showResultsModal(results) {
         const success = copyToClipboard(replayText);
         if (success) {
           const originalText = copyTargetTicksButton.textContent;
-          copyTargetTicksButton.textContent = t('mods.boardAnalyzer.replayCopiedMessage');
+          copyTargetTicksButton.textContent = t('common.copied');
           setTimeout(() => {
             copyTargetTicksButton.textContent = originalText;
           }, 2000);
@@ -4656,7 +4656,7 @@ function showResultsModal(results) {
       content: content,
       buttons: [
         {
-          text: t('mods.boardAnalyzer.closeButton'),
+          text: t('common.close'),
           primary: true,
           onClick: cleanupResultsModal
         }
@@ -4964,9 +4964,9 @@ async function runAnalysis() {
     activeRunningModal = null;
     
     api.ui.components.createModal({
-      title: t('mods.boardAnalyzer.errorTitle'),
+      title: t('common.error'),
       content: t('mods.boardAnalyzer.errorText'),
-      buttons: [{ text: t('mods.boardAnalyzer.closeButton'), primary: true }]
+      buttons: [{ text: t('common.close'), primary: true }]
     });
   } finally {
     liveStatsThrottler.cancel();

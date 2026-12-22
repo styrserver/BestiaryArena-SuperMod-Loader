@@ -93,7 +93,7 @@ const tReplace = (key, replacements) => {
 
 function formatProfileDisplayName(name) {
   const raw = String(name || '').trim();
-  return raw || t('mods.battleHelper.unknown');
+  return raw || t('common.unknown');
 }
 
 function getProfileReplacedOutput() {
@@ -1211,7 +1211,7 @@ async function publishHelpReply(requestId, note = '') {
   if (!isOnHelpRequestMap(request)) {
     const { mapLabel } = getHelpMapContextForRequest(request);
     throw new Error(tReplace('mods.battleHelper.help.errors.wrongMap', {
-      map: mapLabel || request.mapName || t('mods.battleHelper.unknown')
+      map: mapLabel || request.mapName || t('common.unknown')
     }));
   }
 
@@ -2573,7 +2573,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
   refreshButton.type = 'button';
   refreshButton.className = BATTLE_HELPER_BUTTON_CLASS.secondary;
   refreshButton.style.cssText = 'cursor: pointer; flex: 0 0 auto;';
-  refreshButton.textContent = t('mods.battleHelper.help.refresh');
+  refreshButton.textContent = t('common.refresh');
   listHeader.appendChild(refreshButton);
   listCard.appendChild(listHeader);
 
@@ -3054,7 +3054,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
         removeBtn.type = 'button';
         removeBtn.className = BATTLE_HELPER_BUTTON_CLASS.secondary;
         removeBtn.style.cssText = 'cursor: pointer; flex: 0 0 auto;';
-        removeBtn.textContent = t('mods.battleHelper.help.removeReply');
+        removeBtn.textContent = t('common.remove');
         removeBtn.addEventListener('click', async () => {
           if (removeBtn.disabled) return;
           removeBtn.disabled = true;
@@ -3557,7 +3557,7 @@ function openBattleHelperModal() {
     width: dims.width,
     content,
     buttons: [{
-      text: t('mods.battleHelper.close'),
+      text: t('common.close'),
       primary: true,
       onClick: () => clearBattleHelperModalCleanup()
     }]

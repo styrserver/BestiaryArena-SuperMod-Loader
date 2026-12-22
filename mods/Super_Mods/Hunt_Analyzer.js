@@ -397,7 +397,7 @@ function getClearButtonLabel() {
         return t('mods.huntAnalyzer.clearFloor');
     }
     if (HuntAnalyzerState.ui.selectedMapFilter === 'ALL') {
-        return t('mods.huntAnalyzer.clearAll');
+        return t('common.clearAll');
     }
     const localizedClearMap = t('mods.huntAnalyzer.clearMap');
     return localizedClearMap === 'mods.huntAnalyzer.clearMap' ? 'Clear Map' : localizedClearMap;
@@ -1056,8 +1056,8 @@ function getHuntAnalyzerStorageResetDismissHint() {
     let clearLabel = 'Clear All';
     try {
         if (typeof api !== 'undefined' && api?.i18n?.t) {
-            const lbl = api.i18n.t('mods.huntAnalyzer.clearAll');
-            if (lbl && typeof lbl === 'string' && lbl !== 'mods.huntAnalyzer.clearAll') {
+            const lbl = api.i18n.t('common.clearAll');
+            if (lbl && typeof lbl === 'string' && lbl !== 'common.clearAll') {
                 clearLabel = lbl;
             }
         }
@@ -2094,7 +2094,7 @@ function refreshExpandAllButton(consolidatedLoot, consolidatedCreatures) {
     const hasTiers = [...consolidatedLoot, ...consolidatedCreatures].some((entry) => entry.parts);
     const allOpen = !HuntAnalyzerState.settings.collapseTiers;
     button.style.display = hasTiers ? '' : 'none';
-    button.textContent = t(allOpen ? 'mods.huntAnalyzer.collapseTiers' : 'mods.huntAnalyzer.expandTiers');
+    button.textContent = t(allOpen ? 'common.collapse' : 'common.expand');
     button.dataset.haTip = t(allOpen ? 'mods.huntAnalyzer.collapseAllCreatures' : 'mods.huntAnalyzer.expandAllCreatures');
 }
 
@@ -5113,7 +5113,7 @@ function buildMapGroupsFromSessions(sessions) {
     const mapGroups = {};
     const overallStartTime = HuntAnalyzerState.session.startTime;
     sessions.forEach((session) => {
-        const mapName = session.roomName || t('mods.huntAnalyzer.unknownMap');
+        const mapName = session.roomName || t('common.unknownMap');
         if (!mapGroups[mapName]) {
             mapGroups[mapName] = createEmptyMapGroupStats(session.timestamp || overallStartTime);
             mapGroups[mapName].floors = new Map(); // floor number or "UNKNOWN" -> group stats
@@ -6386,7 +6386,7 @@ function createAutoplayAnalyzerPanel() {
         onConfirm: clearAnalyzerDataAndRefresh
     });
 
-    const copyLogButton = createStyledButton(t('mods.huntAnalyzer.copyLog'));
+    const copyLogButton = createStyledButton(t('common.copyLog'));
     copyLogButton.title = t('mods.huntAnalyzer.copyLogTooltip');
     copyLogButton.addEventListener("click", () => {
         const summaryText = generateSummaryLogText();
@@ -7225,7 +7225,7 @@ translationEventHandler = () => {
         
         const copyLogButton = panel.querySelector('.button-container button:last-child');
         if (copyLogButton) {
-            copyLogButton.textContent = t('mods.huntAnalyzer.copyLog');
+            copyLogButton.textContent = t('common.copyLog');
         }
 
         const styleButton = panel.querySelector('#mod-style-button');

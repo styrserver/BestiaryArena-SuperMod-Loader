@@ -4,7 +4,8 @@
  * (logical `Official Mods/Board Analyzer.js` -> `mods/Official_Mods/Board_Analyzer.js`; database mods live in
  * `database/`), defaults and hidden entries are known mods, and every visible mod has a popup description in
  * both locales. Also guards toasts: every mod uses the shared stack in content/ba-shared.js
- * (window.BAToast.show), with a translated mod name. Local only, no network.
+ * (window.BAToast.show), with a translated mod name. And guards translations: both locales have the same keys
+ * and placeholders, every key the code names exists, and no key is unused. Local only, no network.
  *
  * Usage:
  *   node tools/check-mod-lists.mjs
@@ -130,6 +131,63 @@ const API_ONLY_ACTIONS = new Set(['registerScript', 'toggleScript', 'removeScrip
   }
 }
 
+// translations: same keys and {placeholders} in both locales, no key used by the code but missing, no unused key
+{
+  const flat = (o, p = '', r = {}) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (v && typeof v === 'object') flat(v, `${p}${k}.`, r);
+      else r[p + k] = v;
+    }
+    return r;
+  };
+  const [en, pt] = ['en-US', 'pt-BR'].map((loc) => flat(JSON.parse(readFileSync(join(ROOT, `assets/locales/${loc}.json`), 'utf8'))));
+  // Portuguese needs a second plural ending here ("será" / "serão"); Autoseller.js fills it in
+  const EXTRA_PLACEHOLDERS = { 'mods.autoseller.summaryCreatures': ['{plural2}'] };
+  const placeholders = (s) => [...new Set(String(s).match(/\{\w+\}/g))].sort();
+  for (const key of Object.keys(en)) {
+    if (!(key in pt)) {
+      problems.push(`assets/locales/pt-BR.json has no "${key}"`);
+      continue;
+    }
+    const want = [...placeholders(en[key]), ...(EXTRA_PLACEHOLDERS[key] || [])].sort().join(' ');
+    const have = placeholders(pt[key]).join(' ');
+    if (want !== have) problems.push(`"${key}" placeholders differ: en-US [${placeholders(en[key]).join(' ')}], pt-BR [${have}]`);
+  }
+  for (const key of Object.keys(pt)) if (!(key in en)) problems.push(`assets/locales/en-US.json has no "${key}"`);
+
+  const files = ['background.js', 'popup/popup.html', ...['content', 'database', 'mods', 'popup'].flatMap((d) => listScripts(d))];
+  const sources = files.map((file) => [file, readFileSync(join(ROOT, file), 'utf8')]);
+  const code = sources.map(([, src]) => src).join('\n');
+  const keys = Object.keys(en);
+  const named = new Set();
+  // Keys built at run time: `mods.x.${key}`, 'mods.x.' + key, or a prefix kept in a variable (hp + 'title', i18nPrefix).
+  const prefixes = new Set();
+  const NS = '(?:mods|common|controls|popup|messages|form)';
+  for (const [file, src] of sources) {
+    for (const m of src.matchAll(new RegExp(`(['"\`])(${NS}\\.[\\w.-]*)(\\1|\\$\\{)`, 'g'))) {
+      const [, quote, key, end] = m;
+      if (key in en) named.add(key);
+      if (key in en && end === quote) continue;
+      if (/^popup\.(css|js|html)$/.test(key)) continue;
+      if (keys.some((k) => k.startsWith(key))) prefixes.add(key);
+      else if (quote !== '`') problems.push(`${file}:${src.slice(0, m.index).split('\n').length} uses "${key}", which is not in the locale files`);
+    }
+  }
+  // checked above (popup.modDescriptions); kept for the next event competition (tblLeague)
+  const UNUSED_OK = ['popup.modDescriptions.', 'mods.betterUI.tblLeague'];
+  // A built key counts as used when the part after the prefix is a word in the code, whole or after a `head_${...}` piece.
+  const words = new Set(code.match(/[\w$-]+/g));
+  const lower = new Set([...words].map((w) => w.toLowerCase()));
+  const heads = [...new Set([...code.matchAll(/['"`](\w{3,})\$\{/g)].map((m) => m[1]))];
+  const isWord = (part, anyCase) => words.has(part) || (anyCase && lower.has(part.toLowerCase()))
+    || heads.some((h) => part.startsWith(h) && part.length > h.length && lower.has(part.slice(h.length).toLowerCase()));
+  for (const key of keys) {
+    if (named.has(key) || UNUSED_OK.some((p) => key.startsWith(p))) continue;
+    const built = [...prefixes].some((p) => key.startsWith(p) && key.slice(p.length).split('.').every((part) => isWord(part, !p.endsWith('.'))));
+    if (!built) problems.push(`"${key}" is in the locale files but no code uses it: remove it from both`);
+  }
+}
+
 // every listed mod needs a file
 const FOLDERS = { official: 'Official_Mods', super: 'Super_Mods', ot: 'OT_Mods' };
 const onDisk = (name) => name.replaceAll(' ', '_');
@@ -155,7 +213,7 @@ for (const entry of registry.HIDDEN_MODS) {
 
 if (problems.length) {
   console.log(problems.join('\n'));
-  console.log(`FAIL: ${problems.length} mod list or toast problem(s). Fix the file named above.`);
+  console.log(`FAIL: ${problems.length} mod list, toast or translation problem(s). Fix the file named above.`);
   process.exit(1);
 }
-console.log(`OK: ${registry.getAllMods().length} listed mods have files, known defaults and popup descriptions; toasts use content/ba-shared.js.`);
+console.log(`OK: ${registry.getAllMods().length} listed mods have files, known defaults and popup descriptions; toasts use content/ba-shared.js; translations match.`);
