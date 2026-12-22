@@ -125,6 +125,8 @@ window.BAPlayerName = window.BAPlayerName || {
 // game's own, or one a mod set) is left alone. Mods need no change: the observer covers every site.
 window.BASpriteSrc = window.BASpriteSrc || (() => {
   const FOLDERS = { item: 'ITEM', effect: 'EFFECT', missile: 'MISSILE' };
+  // The game's own limits: a higher id is a custom sprite that its CSS draws, with no file here (a src would be a 404).
+  const MAX_ID = { item: 999969, effect: 999, missile: 999 };
   const MARK = 'data-ba-src'; // set on the images this helper filled in, so a re-scan may update them
   let observer = null;
 
@@ -137,7 +139,7 @@ window.BASpriteSrc = window.BASpriteSrc || (() => {
       const match = /^id-(\d+)$/.exec(name);
       if (match) { id = match[1]; break; }
     }
-    return kind && id ? `/assets/${FOLDERS[kind]}/${id}.webp` : null;
+    return kind && id && Number(id) <= MAX_ID[kind] ? `/assets/${FOLDERS[kind]}/${id}.webp` : null;
   }
 
   // True when the image got a new src.
@@ -146,6 +148,11 @@ window.BASpriteSrc = window.BASpriteSrc || (() => {
     const current = img.getAttribute('src');
     if (current && !img.hasAttribute(MARK)) return false;
     const url = urlFor(img);
+    if (!url && current) { // filled in here earlier, now a custom sprite
+      img.removeAttribute('src');
+      img.removeAttribute(MARK);
+      return true;
+    }
     if (!url || current === url) return false;
     img.setAttribute('src', url);
     img.setAttribute(MARK, '1');

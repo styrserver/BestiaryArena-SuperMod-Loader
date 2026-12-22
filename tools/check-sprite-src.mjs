@@ -33,6 +33,7 @@ class FakeEl {
   getAttribute(name) { return this.attrs.has(name) ? this.attrs.get(name) : null; }
   hasAttribute(name) { return this.attrs.has(name); }
   setAttribute(name, value) { this.attrs.set(name, String(value)); }
+  removeAttribute(name) { this.attrs.delete(name); }
   closest(selector) { // only ".class"
     for (let el = this; el; el = el.parentElement) if (el.classes.has(selector.slice(1))) return el;
     return null;
@@ -91,6 +92,20 @@ for (const [kind, folder] of [['item', 'ITEM'], ['effect', 'EFFECT'], ['missile'
 {
   const { img } = sprite('item', 21383);
   check('urlFor returns the url without changing the image', api.urlFor(img) === '/assets/ITEM/21383.webp' && !img.hasAttribute('src'));
+}
+
+// The game gives ids above its limits no src: its CSS draws those custom sprites
+for (const [kind, max] of [['item', 999969], ['effect', 999], ['missile', 999]]) {
+  const last = sprite(kind, max).img;
+  const custom = sprite(kind, max + 1).img;
+  check(`${kind} ${max} gets a src, ${max + 1} does not`, api.fix(last) && !api.fix(custom) && !custom.hasAttribute('src'));
+}
+{
+  const { sprite: box, img } = sprite('effect', 5);
+  api.fix(img);
+  box.classes.delete('id-5');
+  box.classes.add('id-99000');
+  check('a filled-in image that becomes a custom sprite loses its src', api.fix(img) && !img.hasAttribute('src') && !img.hasAttribute('data-ba-src'));
 }
 
 // What it must leave alone

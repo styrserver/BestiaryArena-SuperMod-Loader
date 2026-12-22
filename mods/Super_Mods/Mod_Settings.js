@@ -22973,8 +22973,8 @@ function scheduleAdminRoomScriptCheck() {
 // stores can lag behind GitHub main (review delay); clicking it opens the extension popup (or the store page
 // when the browser refuses).
 const EXT_UPDATE_TOAST_KEY = 'ba-ext-update-toasted';
-// Re-check for tabs left open. background.js caches the answer for 6 hours, so most of these make no request;
-// a 6-hour interval here would land just inside that cache and only fetch every 12 hours.
+// Re-check for tabs left open. Keep this longer than the cache in background.js (30 minutes), or a re-check can
+// land just inside it and get the old answer.
 const EXT_UPDATE_RECHECK_MS = 60 * 60 * 1000;
 let extUpdateCheckTimer = null;
 

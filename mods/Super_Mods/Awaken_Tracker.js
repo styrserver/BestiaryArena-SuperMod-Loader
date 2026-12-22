@@ -1073,6 +1073,9 @@
         try {
             const triggeredId = Number(gameId);
             if (!isPausedOnCap(triggeredId)) return;
+            // Only autoplay can be paused. The marks stay, so the check runs again once autoplay is on.
+            const playMode = globalThis.state?.board?.getSnapshot?.()?.context?.mode;
+            if (playMode && playMode !== 'autoplay') return;
             const triggeredStats = resolveTriggeredCapStats(triggeredId, statsFromEvent);
             if (!isAwakenedCappedStats(triggeredStats)) return;
 

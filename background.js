@@ -551,7 +551,8 @@ async function fetchRunsRepoFile(repo, path, token) {
 // little ahead of the stores (review delay), so this only says a newer version exists.
 const EXT_UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/styrserver/BestiaryArena-SuperMod-Loader/main/manifest.json';
 const EXT_UPDATE_CACHE_KEY = 'extUpdateCheck';
-const EXT_UPDATE_CACHE_MS = 6 * 60 * 60 * 1000;
+// Short, so a release is noticed soon; it only stops quick reloads and several tabs from each making a request.
+const EXT_UPDATE_CACHE_MS = 30 * 60 * 1000;
 const EXT_STORE_URL_CHROME = 'https://chromewebstore.google.com/detail/bestiaryarena-supermod-lo/hloidpjbdbbhhkihgeeddnofmpgbffjd';
 const EXT_STORE_URL_FIREFOX = 'https://addons.mozilla.org/en-US/firefox/addon/bestiaryarena-supermod-loader/';
 

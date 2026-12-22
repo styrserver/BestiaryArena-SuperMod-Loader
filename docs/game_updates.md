@@ -285,7 +285,9 @@ Run from the project folder (the one that contains `tools/` and `database/`). Ne
   renders. Mod markup that copies the game's `<div class="sprite item id-N"><img class="spritesheet">` without a `src`
   therefore shows a broken icon (the Cyclopedia scene floor tiles were the visible case). `window.BASpriteSrc`
   (`content/client.js`) fills the `src` in for every such image, found at load and through a `MutationObserver`; it never
-  touches outfit images (class `actor`) or an image that already has a `src`. A new mod needs no extra code. If icons break
+  touches outfit images (class `actor`) or an image that already has a `src`. Like the game, it gives ids above a limit no
+  `src` (`MAX_ID`; the game has `{ITEM:999969,EFFECT:999,MISSILE:999}` in `_app-*.js`): those are custom sprites drawn by
+  CSS, and a `src` for them is a 404. A new mod needs no extra code. If icons break
   again, the helper's rule no longer matches what the game does: compare a game-made `.sprite .spritesheet[src]` with
   `BASpriteSrc.urlFor`. `node tools/check-sprite-src.mjs` tests the helper offline.
 - **Cyclopedia Codex progress falls back to a rougher count ("Codex progress resolver failed").** The game's Codex

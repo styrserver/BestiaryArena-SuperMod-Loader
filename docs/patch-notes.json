@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.8.8",
+      "changes": [
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "The new-version notice is shorter and appears within about an hour of a release instead of up to 6 hours later."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "fixed",
+          "text": "Some special battle sprites no longer cause repeated failed image downloads."
+        }
+      ]
+    },
+    {
       "version": "5.8.7",
       "changes": [
         {
