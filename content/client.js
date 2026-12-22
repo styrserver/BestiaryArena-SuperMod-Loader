@@ -2257,7 +2257,9 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       button.textContent = displayMode === 'icon' ? icon : text;
     }
 
+    // Icon glyphs differ in width; without side padding they all fit the same square as the show/hide button.
     button.style.minWidth = button.style.minHeight = displayMode === 'icon' ? `${MOD_TOGGLE_SIZE}px` : '';
+    button.style.paddingInline = displayMode === 'icon' ? '0' : '';
     scheduleModButtonSync();
   }
 
@@ -2283,6 +2285,11 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   function syncModButtonSizes() {
     const bar = document.getElementById('bestiary-mod-buttons');
     if (!bar) return;
+    const toggle = document.getElementById('bestiary-mod-buttons-toggle');
+    if (toggle?._layout) {
+      applyModToggleCorner(toggle, toggle._corner);
+      if (toggle._layout !== 'hidden') applyModButtonsContainerPosition(bar, toggle._layout, toggle._corner);
+    }
     const buttons = [...bar.querySelectorAll('button[id]')];
     const scale = getSavedModButtonsScale();
     buttons.forEach((button) => { button.style.width = ''; });
@@ -2306,7 +2313,6 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     // The rounded widths may add a few pixels in a single row; the margin reserved above has room for them.
     if (bar.style.flexWrap === 'nowrap') bar.style.maxWidth = '';
 
-    const toggle = document.getElementById('bestiary-mod-buttons-toggle');
     const height = buttons.length ? parseFloat(getComputedStyle(buttons[0]).height) : 0;
     if (!toggle || !height) return;
     toggle.style.height = toggle.style.minHeight = height + 'px';
@@ -2366,9 +2372,24 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   const MOD_BAR_CORNERS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
   const MOD_BUTTONS_CORNER_CONFIG_KEY = 'modButtonBarCorner';
 
-  // px = distance from the screen edge in real pixels; divided by the zoom, which also scales the insets.
+  // Below 1024px the game pins its stamina/gold bar to the bottom of the screen, above the mod bar's z-index.
+  // On wider screens the same element is part of the page header and takes no room here.
+  const GAME_BOTTOM_BAR_SELECTOR = '.z-floatingHud.bottom-0';
+  function getGameBottomBarHeight() {
+    const hud = document.querySelector(GAME_BOTTOM_BAR_SELECTOR);
+    return hud && getComputedStyle(hud).position === 'fixed' ? hud.offsetHeight : 0;
+  }
+
+  // px = distance from the screen edge (or the game's bottom bar) in real pixels; divided by the zoom, which
+  // also scales the insets.
   function modBarInset(side, px) {
-    return `calc((${px}px + env(safe-area-inset-${side}, 0px)) / ${getSavedModButtonsScale()})`;
+    const reserved = side === 'bottom' ? getGameBottomBarHeight() : 0;
+    return `calc((${px}px + max(${reserved}px, env(safe-area-inset-${side}, 0px))) / ${getSavedModButtonsScale()})`;
+  }
+
+  // The game's bottom bar fades in when it mounts, which can be after the mod bar.
+  function onGameBottomBarShown(e) {
+    if (e.target.matches?.(GAME_BOTTOM_BAR_SELECTOR)) scheduleModButtonSync();
   }
 
   // Pins the toggle to one screen corner; the button bar then sits next to it.
@@ -2467,9 +2488,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     buttonsContainer.style.transform = 'translateX(0)';
     buttonsContainer.style.flexDirection = layout === 'vertical' ? 'column' : 'row';
     buttonsContainer.style.alignItems = layout === 'vertical' ? (corner.endsWith('left') ? 'flex-start' : 'flex-end') : 'stretch';
-    applyModButtonsContainerPosition(buttonsContainer, layout, corner);
     updateModButtonsToggleAppearance(toggleButton, layout);
-    syncModButtonSizes();
+    syncModButtonSizes(); // also positions the bar
   }
 
   function cycleModButtonsLayout(toggleButton, buttonsContainer) {
@@ -2615,6 +2635,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
     // narrower window), so the toggle follows the bar's height.
     new ResizeObserver(scheduleModButtonSync).observe(container);
     window.addEventListener('resize', scheduleModButtonSync);
+    document.addEventListener('animationstart', onGameBottomBarShown);
     document.addEventListener('bestiary-translations-loaded', () => {
       updateModButtonsToggleAppearance(toggleButton, toggleButton._layout || 'horizontal');
     });

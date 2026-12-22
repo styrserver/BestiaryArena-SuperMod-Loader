@@ -104,10 +104,10 @@
   let restoreButton = null;
   let modDisposed = false;
   const OVERLAY_EDGE_GAP_PX = 9;
-  // Native board layers use z-index 0-99 and the floating HUD navbar (inventory,
-  // quest log) is .z-floatingHud at z-index 120. Stay above the board but below
-  // that navbar so this overlay never covers inventory/quest-log icons.
-  const BETTER_HIGHSCORES_Z_INDEX = 100;
+  // The overlay lives inside the board, which is its own stacking context (z-0): this only orders it against the
+  // game's board layers and can never cover the navbar (inventory, quest log). Those layers go up to 100000
+  // (living creatures' bars 20000, particles 30000, click areas 100000); Quests' boss HP bar is 999999.
+  const BETTER_HIGHSCORES_Z_INDEX = 200000;
 
   function saveSettings() {
     modSettings = normalizeSettings(modSettings);
@@ -2848,9 +2848,6 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'better-highscores-container';
     applyContainerStyles(wrapper);
-    // Stay above the board (native board layers top out at z-99) but below the
-    // native floating HUD navbar (.z-floatingHud, z-index 120) so this never
-    // covers the inventory/quest-log icons in the top bar.
     wrapper.style.zIndex = UI_CONFIG.CONTAINER_STYLE.zIndex || String(BETTER_HIGHSCORES_Z_INDEX);
     
     // Create background div with opacity

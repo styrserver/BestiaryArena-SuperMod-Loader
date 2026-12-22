@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.8.9",
+      "changes": [
+        {
+          "mod": "Better Highscores",
+          "type": "fixed",
+          "text": "Creatures no longer show on top of the highscores bar."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Mod buttons shown as icons all have the same width, and the mod button bar sits above the game's bottom bar on phones."
+        }
+      ]
+    },
+    {
       "version": "5.8.8",
       "changes": [
         {
