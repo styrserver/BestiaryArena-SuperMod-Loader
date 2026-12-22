@@ -60,6 +60,7 @@ const defaultConfig = {
   modButtonDisplay: 'text', // 'text' or 'icon'
   modButtonBarLayout: 'horizontal', // 'horizontal', 'vertical', or 'hidden'
   modButtonBarCorner: 'bottom-right', // 'bottom-right', 'bottom-left', 'top-right', 'top-left'
+  modButtonBarScale: 1, // 0.5-1.5, right-click menu of the bar's toggle (content/client.js)
   vipListInterface: 'modal', // 'modal' or 'panel'
   enableVipListChat: false, // Enable messaging/chat feature in VIP List (controls both VIP List chat and Global Chat)
   vipListMessageFilter: 'all', // 'all' or 'friends' - who can send messages
@@ -15849,6 +15850,13 @@ function readAllyEggKingSprite() {
   return null;
 }
 
+// The king drawn on the board comes from the board's own reign; the raids store is the fallback.
+function getAllyEggKingName(boardContext, roomId) {
+  const reign = boardContext?.kingOfTheHillReign
+    ?? globalThis.state?.raids?.getSnapshot?.()?.context?.kingOfTheHill?.find((r) => r.roomId === roomId);
+  return reign?.holder?.king?.name ?? null;
+}
+
 function buildAllyEggSheets(p) {
   const live = readAllyEggKingSprite();
   const version = live?.version || ALLY_EGG_SPRITE_VERSION_FALLBACK;
@@ -16020,11 +16028,18 @@ function applyAllyEasterEgg() {
       return;
     }
     // Only on the King of the Hill board (room type "king"), never on other maps.
-    if (globalThis.state?.board?.getSnapshot?.()?.context?.selectedMap?.selectedRoom?.type !== 'king') {
+    const boardContext = globalThis.state?.board?.getSnapshot?.()?.context;
+    const room = boardContext?.selectedMap?.selectedRoom;
+    if (room?.type !== 'king') {
       removeAllyEasterEgg();
       return;
     }
     const myName = globalThis.state?.player?.getSnapshot?.()?.context?.name;
+    // You are the king: you already stand on the board.
+    if (myName && getAllyEggKingName(boardContext, room.id) === myName) {
+      removeAllyEasterEgg();
+      return;
+    }
     if (myName && allyEggProfile?.name !== myName) {
       allyEggProfile = null;
       loadAllyEggProfile(myName);

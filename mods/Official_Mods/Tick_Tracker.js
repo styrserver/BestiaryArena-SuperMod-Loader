@@ -450,17 +450,6 @@ function toggleTracking() {
     text: t('mods.tickTracker.buttonText')
   });
   
-  // Apply green background when enabled, regular when disabled
-  const btn = document.getElementById(BUTTON_ID);
-  if (btn) {
-    if (config.enabled) {
-      btn.style.background = "url('" + window.BAAssets.url('background-green') + "') repeat";
-      btn.style.backgroundSize = "auto";
-    } else {
-      btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-    }
-  }
-  
   // Start or stop tracking
   if (config.enabled) {
     startTracking();
@@ -632,17 +621,6 @@ function createConfigPanel() {
             text: t('mods.tickTracker.buttonText')
           });
           
-          // Apply green background when enabled, regular when disabled
-          const btn = document.getElementById(BUTTON_ID);
-          if (btn) {
-            if (config.enabled) {
-              btn.style.background = "url('" + window.BAAssets.url('background-green') + "') repeat";
-              btn.style.backgroundSize = "auto";
-            } else {
-              btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-            }
-          }
-          
           // Update widget if needed
           if (activeWidget) {
             updateTickWidget();
@@ -711,19 +689,6 @@ function init() {
     primary: config.enabled,
     onClick: toggleTracking
   });
-  
-  // Apply green background if enabled, regular if disabled
-  setTimeout(() => {
-    const btn = document.getElementById(BUTTON_ID);
-    if (btn) {
-      if (config.enabled) {
-        btn.style.background = "url('" + window.BAAssets.url('background-green') + "') repeat";
-        btn.style.backgroundSize = "auto";
-      } else {
-        btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-      }
-    }
-  }, 100);
   
   // Add the configuration button
   api.ui.addButton({

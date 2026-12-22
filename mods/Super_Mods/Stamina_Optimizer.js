@@ -2082,42 +2082,17 @@ function createButton() {
         text: t('mods.staminaOptimizer.buttonText'),
         modId: MOD_ID,
         tooltip: t('mods.staminaOptimizer.buttonTooltip'),
-        primary: false,
+        primary: isAutomationEnabled,
         onClick: () => {
             openSettingsModal();
         }
     });
-    const timeout = setTimeout(() => {
-        const btn = document.getElementById(BUTTON_ID);
-        if (btn) {
-            applyButtonStyling(btn);
-        }
-        const index = otherTimeouts.indexOf(timeout);
-        if (index > -1) otherTimeouts.splice(index, 1);
-    }, 100);
-    otherTimeouts.push(timeout);
-}
-
-// Apply button styling based on automation state
-function applyButtonStyling(btn) {
-    const regularBgUrl = window.BAAssets.url('background-regular');
-    const greenBgUrl = window.BAAssets.url('background-green');
-    const blueBgUrl = window.BAAssets.url('background-blue');
-    btn.style.background = '';
-    btn.style.backgroundColor = '';
-    if (isAutomationEnabled) {
-        btn.style.background = `url('${greenBgUrl}') repeat`;
-        btn.style.backgroundSize = "auto";
-    } else {
-        btn.style.background = `url('${regularBgUrl}') repeat`;
-    }
 }
 
 // Update button styling
 function updateButton() {
-    const btn = document.getElementById(BUTTON_ID);
-    if (btn) {
-        applyButtonStyling(btn);
+    if (document.getElementById(BUTTON_ID)) {
+        api.ui.updateButton(BUTTON_ID, { primary: isAutomationEnabled });
     }
 }
 

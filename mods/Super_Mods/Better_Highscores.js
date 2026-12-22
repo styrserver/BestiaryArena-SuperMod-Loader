@@ -44,7 +44,7 @@
       ? Math.min(1, Math.max(0, normalized.backgroundOpacity))
       : DEFAULT_SETTINGS.backgroundOpacity;
     normalized.scale = typeof normalized.scale === 'number'
-      ? Math.min(1.25, Math.max(0.75, normalized.scale))
+      ? Math.min(1.5, Math.max(0.5, normalized.scale))
       : DEFAULT_SETTINGS.scale;
     normalized.placement = normalized.placement === 'bottom' ? 'bottom' : 'top';
     normalized.hidden = normalized.hidden === true;
@@ -516,8 +516,8 @@
 
     body.appendChild(createSettingsSliderRow(
       t('mods.betterUI.betterHighscoresScale'),
-      75,
-      125,
+      50,
+      150,
       Math.round(modSettings.scale * 100),
       (value) => {
         modSettings.scale = value / 100;

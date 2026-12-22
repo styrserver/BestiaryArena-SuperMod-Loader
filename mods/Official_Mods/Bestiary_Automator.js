@@ -4246,7 +4246,6 @@ const createButtons = () => {
     text: t('mods.automator.buttonText'),
     modId: MOD_ID,
     tooltip: t('mods.automator.configButtonTooltip'),
-    primary: false, // Never use primary to avoid solid green color
     onClick: () => api.ui.toggleConfigPanel(CONFIG_PANEL_ID)
   });
   
@@ -4254,38 +4253,15 @@ const createButtons = () => {
   setTimeout(() => {
     const btn = document.getElementById(CONFIG_BUTTON_ID);
     if (btn) {
-      applyButtonStyling(btn);
+      applyButtonStyling();
     } else {
       console.log('[Bestiary Automator] Button not found during initial styling');
     }
   }, 100);
 };
 
-// Simple background image preloading
-const preloadBackgroundImages = () => {
-  const imageUrls = [
-    window.BAAssets.url('background-green'),
-    window.BAAssets.url('background-blue'),
-    window.BAAssets.url('background-regular')
-  ];
-  
-  imageUrls.forEach(url => {
-    const img = new Image();
-    img.src = url;
-  });
-  
-};
-
 // Apply button styling - simple and direct
-const applyButtonStyling = (btn) => {
-  // Clear any existing background styling first
-  btn.style.background = '';
-  btn.style.backgroundColor = '';
-  
-  const greenBgUrl = window.BAAssets.url('background-green');
-  const blueBgUrl = window.BAAssets.url('background-blue');
-  const regularBgUrl = window.BAAssets.url('background-regular');
-  
+const applyButtonStyling = () => {
   {
     console.debug(`[Bestiary Automator] button styling: refill=${config.autoRefillStamina} seashell=${config.autoCollectSeashell} levelUp=${config.autoCollectLevelUpRewards} cubes=${config.autoOpenCubes} autoplay=${config.autoPlayAfterDefeat} faster=${config.fasterAutoplay}/${fasterAutoplayRunning}`);
   }
@@ -4299,37 +4275,18 @@ const applyButtonStyling = (btn) => {
     tooltip += t('mods.automator.autoplayDelayEnabledSuffix');
   }
 
-  // Persist label via updateButton so refreshModButtonLabels() keeps the warning on init
-  if (api?.ui?.updateButton) {
-    api.ui.updateButton(CONFIG_BUTTON_ID, { text: buttonText, tooltip });
-  } else {
-    btn.textContent = buttonText;
-    btn.title = tooltip;
-  }
-  
-  if (config.autoRefillStamina) {
-    // Priority 1: Green background for auto refill stamina (highest priority - most critical)
-    btn.style.background = `url('${greenBgUrl}') repeat`;
-    btn.style.backgroundSize = "auto";
-  } else if (fasterAutoplayRunning) {
-    // Priority 2: Special styling when Faster Autoplay is actively running (danger state)
-    btn.style.background = `url('${blueBgUrl}') repeat`;
-    btn.style.backgroundSize = "auto";
-  } else if (config.autoCollectSeashell || config.autoCollectLevelUpRewards || config.autoOpenCubes || config.autoPlayAfterDefeat) {
-    // Priority 3: Blue background for other auto features
-    btn.style.background = `url('${blueBgUrl}') repeat`;
-    btn.style.backgroundSize = "auto";
-  } else {
-    // Default: No features enabled
-    btn.style.background = `url('${regularBgUrl}') repeat`;
-  }
+  // Green: stamina refill (most critical). Blue: any other automation, or Faster Autoplay running.
+  const otherAutomation = fasterAutoplayRunning || config.autoCollectSeashell || config.autoCollectLevelUpRewards
+    || config.autoOpenCubes || config.autoPlayAfterDefeat;
+  api.ui.updateButton(CONFIG_BUTTON_ID, {
+    text: buttonText,
+    tooltip,
+    primary: config.autoRefillStamina ? true : (otherAutomation ? 'blue' : false)
+  });
 };
 
 // Initialize the mod
 function init() {
-  
-  // Preload background images
-  preloadBackgroundImages();
   
   // Reset session flags on initialization
   rewardsCollectedThisSession = false;
@@ -4418,7 +4375,7 @@ function updateAutomatorButton() {
   if (stateChanged) {
     const btn = document.getElementById(CONFIG_BUTTON_ID);
     if (btn) {
-      applyButtonStyling(btn);
+      applyButtonStyling();
     } else {
       console.log('[Bestiary Automator] Button not found for styling update');
     }
@@ -4672,7 +4629,7 @@ context.exports = {
     if (newConfig.hasOwnProperty('autoRefillStamina') && newConfig.autoRefillStamina === true) {
       const btn = document.getElementById(CONFIG_BUTTON_ID);
       if (btn) {
-        applyButtonStyling(btn);
+        applyButtonStyling();
         // Update lastButtonState to reflect the change
         lastButtonState.autoRefillStamina = true;
       }

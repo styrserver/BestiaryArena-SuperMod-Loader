@@ -4,6 +4,36 @@
   },
   "notes": [
     {
+      "version": "5.8.7",
+      "changes": [
+        {
+          "mod": "Better Highscores",
+          "type": "changed",
+          "text": "Size setting now goes from 50% to 150%."
+        },
+        {
+          "mod": "Dice Roller",
+          "type": "fixed",
+          "text": "Autoroll status is shorter, fits its box and shows the final result, and the Autoroll button no longer gets stuck after an error."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "added",
+          "text": "Right-click the mod button bar's arrow to resize the buttons (50-150%)."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "Mod buttons have larger default text."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "The mod button bar's arrow matches the buttons' height, and the bar uses extra rows instead of running off screen."
+        }
+      ]
+    },
+    {
       "version": "5.8.6",
       "changes": [
         {

@@ -628,7 +628,8 @@ guess (static canvas, mirrored frame, canvas name label) looked wrong next to th
 - **Behaviour like the king.** Walks 2-5 s rest / 600 ms step; stays still once the battle has a **result** (the king
   keeps walking during the fight: `isPaused: battleWinner !== null`); the mod pauses on `emitEndGame` and resumes at the next `newGame`. The blood pool
   under him is drawn **only after he died**, so a living ally has none.
-- **Scope and cleanup.** Gate on `selectedMap.selectedRoom.type === 'king'`, remove everything otherwise. Cleanup
+- **Scope and cleanup.** Gate on `selectedMap.selectedRoom.type === 'king'`, remove everything otherwise. Also remove it while the player is the
+  reigning king (`getAllyEggKingName`): the game already draws them on the board. Cleanup
   clears the step and speech timers, removes the sprite, HUD and bubble nodes, resets the pause/broken flags and
   the cached profile. If the sprite image
   errors, give up for the session instead of retrying.

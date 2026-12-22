@@ -540,22 +540,14 @@ function updateTurboButton() {
   if (api && api.ui && window.turboButton) {
     api.ui.updateButton('turbo-mod-button', {
       text: turboState.active ? t('mods.turbo.buttonDisable') : t('mods.turbo.buttonEnable'),
-      primary: turboState.active && !blocked,
+      primary: turboState.active,
       tooltip: blocked && !turboState.active ? blockedTooltip : t('mods.turbo.buttonTooltip')
     });
-    // Apply green background when active, regular when not
     const btn = document.getElementById('turbo-mod-button');
     if (btn) {
       btn.disabled = blocked && !turboState.active;
       btn.style.opacity = btn.disabled ? '0.5' : '';
       btn.style.pointerEvents = btn.disabled ? 'none' : '';
-      if (turboState.active) {
-        btn.style.background = "url('" + window.BAAssets.url('background-green') + "') repeat";
-        btn.style.backgroundSize = "auto";
-      } else {
-        btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-        btn.style.color = "";
-      }
     }
   }
 }

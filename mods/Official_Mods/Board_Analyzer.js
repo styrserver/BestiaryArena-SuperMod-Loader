@@ -4999,11 +4999,7 @@ function init() {
     modId: MOD_ID,
     tooltip: t('mods.boardAnalyzer.buttonTooltip'),
     primary: false,
-    onClick: showConfigAndPrepareAnalysis,
-    style: {
-      background: "url('" + window.BAAssets.url('background-regular') + "') repeat",
-      backgroundSize: 'auto'
-    }
+    onClick: showConfigAndPrepareAnalysis
   });
   
   

@@ -504,10 +504,9 @@ const button = api.ui.addButton({
   id: 'my-mod-button',       // Unique ID for the button
   text: 'Click Me',          // Button text (required for text mode)
   modId: 'my-mod',           // ID of your mod (for grouping)
-  primary: false,            // Whether this is a primary button (green)
+  primary: false,            // true = green (on), 'blue' = blue (partly on), false = normal
   icon: '⚙️',                // Icon character (required for icon mode)
   tooltip: 'Click to use',   // Tooltip (also used as text fallback if text is omitted)
-  position: null,            // Optional position index in the button container
   onClick: (e) => {          // Click handler
     // Button clicked
   }
@@ -558,7 +557,7 @@ api.ui.refreshModButtonLabels();
 ```javascript
 api.ui.updateButton('my-mod-button', {
   text: 'New Text',          // New button text
-  primary: true,             // Update primary state
+  primary: true,             // true, 'blue' or false; never paint button.style.background yourself
   tooltip: 'New tooltip'     // New tooltip
 });
 ```

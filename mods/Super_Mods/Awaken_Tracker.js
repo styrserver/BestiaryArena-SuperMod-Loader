@@ -3003,23 +3003,10 @@
         return setFarmerEnabled(!loadFarmerSettings().enabled);
     }
 
-    function applyAwakenTrackerButtonStyling(btn) {
-        if (!btn) return;
-        const regularBgUrl = window.BAAssets.url('background-regular');
-        const greenBgUrl = window.BAAssets.url('background-green');
-        btn.style.background = '';
-        btn.style.backgroundColor = '';
-        if (loadFarmerSettings().enabled) {
-            btn.style.background = `url('${greenBgUrl}') repeat`;
-            btn.style.backgroundSize = 'auto';
-        } else {
-            btn.style.background = `url('${regularBgUrl}') repeat`;
-        }
-    }
-
     function updateAwakenTrackerButton() {
-        const btn = document.getElementById(BUTTON_ID);
-        if (btn) applyAwakenTrackerButtonStyling(btn);
+        if (document.getElementById(BUTTON_ID)) {
+            api.ui.updateButton(BUTTON_ID, { primary: loadFarmerSettings().enabled });
+        }
     }
 
     // =======================
@@ -4320,10 +4307,9 @@
                 id: BUTTON_ID,
                 text: t('mods.awakenTracker.buttonText'),
                 tooltip: t('mods.awakenTracker.buttonTooltip'),
-                primary: false,
+                primary: loadFarmerSettings().enabled,
                 onClick: togglePanel
             });
-            setTimeout(() => updateAwakenTrackerButton(), 100);
         } else {
             console.warn('[Awaken Tracker] api.ui.addButton not available');
         }

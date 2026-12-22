@@ -5605,11 +5605,7 @@ function init() {
     modId: MOD_ID,
     tooltip: t('mods.manualRunner.buttonTooltip'),
     primary: false,
-    onClick: toggleManualRunnerConfigPanel,
-    style: {
-      background: "url('" + window.BAAssets.url('background-regular') + "') repeat",
-      backgroundSize: 'auto'
-    }
+    onClick: toggleManualRunnerConfigPanel
   });
   updateMainButtonSealedWarning();
   if (mainButtonWarningInterval) {

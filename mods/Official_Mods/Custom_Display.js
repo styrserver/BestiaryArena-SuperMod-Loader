@@ -481,17 +481,6 @@ function updatePerformanceButton() {
     primary: visuallyActive,
     tooltip: visuallyActive ? t('mods.customDisplay.perfButtonTooltipEnabled') : t('mods.customDisplay.perfButtonTooltipDisabled')
   });
-  // Apply green background when visually active, regular when not
-  const btn = document.getElementById(PERF_TOGGLE_ID);
-  if (btn) {
-    if (visuallyActive) {
-      btn.style.background = "url('" + window.BAAssets.url('background-green') + "') repeat";
-      btn.style.backgroundSize = "auto";
-    } else {
-      btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-      btn.style.color = "";
-    }
-  }
 }
 
 function updateGridButton() {
@@ -501,16 +490,6 @@ function updateGridButton() {
     primary: visuallyActive,
     tooltip: visuallyActive ? t('mods.customDisplay.gridButtonTooltipEnabled') : t('mods.customDisplay.gridButtonTooltipDisabled')
   });
-  const btn = document.getElementById(GRID_TOGGLE_ID);
-  if (btn) {
-    if (visuallyActive) {
-      btn.style.background = "url('" + window.BAAssets.url('background-green') + "') repeat";
-      btn.style.backgroundSize = "auto";
-    } else {
-      btn.style.background = "url('" + window.BAAssets.url('background-regular') + "') repeat";
-      btn.style.color = "";
-    }
-  }
 }
 
 // Apply the performance mode
