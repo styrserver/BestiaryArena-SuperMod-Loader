@@ -63,6 +63,7 @@ function appendBackgroundLoaderError(entry) {
   if ((entry.level || 'error') !== 'error') return;
   const fullEntry = {
     ts: entry.ts || Date.now(),
+    version: browserAPI.runtime.getManifest().version,
     level: entry.level || 'error',
     source: entry.source || 'background',
     message: entry.message || '',

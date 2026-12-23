@@ -266,6 +266,7 @@ Adds player trading to the native Codex dialog, retitled "Better Codex" with you
 * Card holders: below "Search for this card", the players who have it are listed with a trade button
 * Waiting offers: a toast when someone has sent you a trade offer (one offer toast at a time)
 * Auto-accept (in the Trades window, off by default): accepts incoming offers that pass your rules, after you confirm turning it on; it never gives away a foil card (receiving one is fine). It can also decline offers that fail those rules (offers with any foil are left for you). The Codex's Trades button turns rainbow while auto-accept is on, and trades it made are tagged "(Auto)" in History
+* Trade history: the History tab shows all your trades instead of the last 20, 50 at a time (older trades have a date only if it was saved while they were among the newest 20), with a search across all your trades by player, card, tier, type or foil
 * Waiting offers are checked every 5 minutes and when you open the Codex or Trades window. Opening the auto-accept panel removes Accept players whose name no longer exists
 * Notify me: switch it on for a card you are missing to mark it with an exclamation mark (grey while watching, gold once found) and get a toast when a player has a spare (checked every 5 minutes while the game is open)
 * Completed categories and groups are counted in green

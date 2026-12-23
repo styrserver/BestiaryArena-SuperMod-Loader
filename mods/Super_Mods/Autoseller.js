@@ -231,7 +231,8 @@
     let visibilityChangeHandler = null;
     let pendingGameEndInventorySubscription = null;
     let dragonPlantActivateRetryTimer = null;
-    let dragonPlantActivateAttempts = 0;
+    let dragonPlantActivateAttempts = 0; // Checks since the last click that found no clickable button
+    let dragonPlantActivateClicks = 0; // Clicks since the last game end
     let dragonPlantActivateGiveUpForDrop = false;
     let dragonPlantActivateLastDropSig = '';
     let dragonPlantLastClickAt = 0;
@@ -11576,6 +11577,7 @@
             dragonPlantActivateRetryTimer = null;
         }
         dragonPlantActivateAttempts = 0;
+        dragonPlantActivateClicks = 0;
     }
 
     function resetDragonPlantActivateState() {
@@ -11612,7 +11614,8 @@
         const hasDrop = !!dropSig;
 
         if (!widgetBottom) {
-            const icons = document.querySelectorAll('img[alt="Autoplay"]').length;
+            // Session widget header only: the game mode button and the store use the same icon.
+            const icons = document.querySelectorAll('button.widget-top img[alt="Autoplay"]').length;
             const minimized = document.querySelectorAll('.widget-bottom[data-minimized="true"]').length;
             // Not mounted / minimized is the player's own layout (nothing to click, no drop is visible):
             // verbose log only. Only a visible, un-minimized widget we still cannot locate is a real fault.
@@ -11650,6 +11653,7 @@
             dragonPlantActivateLastDropSig = dropSig;
             dragonPlantActivateGiveUpForDrop = false;
             dragonPlantActivateAttempts = 0;
+            dragonPlantActivateClicks = 0;
         }
 
         if (dragonPlantActivateGiveUpForDrop) {
@@ -11681,19 +11685,20 @@
             }
             dragonPlantLastClickAt = Date.now();
             const clicked = clickDragonPlantButton();
-            dragonPlantActivateAttempts += 1;
+            dragonPlantActivateClicks += 1;
+            dragonPlantActivateAttempts = 0;
             logAutosellerDebug(
                 'DragonPlant',
-                `activate attempt ${dragonPlantActivateAttempts}/${OPERATION_DELAYS.DRAGON_PLANT_ACTIVATE_MAX_ATTEMPTS} ` +
+                `activate click ${dragonPlantActivateClicks}/${OPERATION_DELAYS.DRAGON_PLANT_ACTIVATE_MAX_ATTEMPTS} ` +
                 `clicked=${clicked} drop=${dropSig}`
             );
-            if (dragonPlantActivateAttempts < OPERATION_DELAYS.DRAGON_PLANT_ACTIVATE_MAX_ATTEMPTS) {
+            if (dragonPlantActivateClicks < OPERATION_DELAYS.DRAGON_PLANT_ACTIVATE_MAX_ATTEMPTS) {
                 scheduleDragonPlantActivateAttempt(OPERATION_DELAYS.DRAGON_PLANT_ACTIVATE_RETRY_MS);
             } else {
                 dragonPlantActivateGiveUpForDrop = true;
                 clearDragonPlantActivateRetries();
                 logAutosellerDebug('DragonPlant', `give up for drop=${dropSig} after max attempts`);
-                reportPlantSkip('gave up after max click attempts, drop still shown (game filter likely rejects every creature: check the Autoplant keep/sell lists and gene threshold)', dropSig);
+                reportPlantSkip('gave up after max clicks, the plant button is still enabled (clicks have no effect or plantEat keeps failing)', dropSig);
             }
             return;
         }
@@ -11712,10 +11717,18 @@
             return;
         }
 
-        reportPlantSkip(
-            button ? 'plant button stayed disabled or open' : 'plant button not found (sprite id may have changed)',
-            dropSig
-        );
+        // The game sets `disabled` only when no drop passes plantMonsterFilter (shiny, keep list, genes...),
+        // so every creature shown is one the player keeps. Checkbox off sets `data-disabled` alone.
+        if (button?.hasAttribute('disabled')) {
+            logAutosellerDebugThrottled('DragonPlant', 'nothing to plant: every creature drop shown is kept', 'plant-all-kept', 5000);
+        } else {
+            reportPlantSkip(
+                button
+                    ? `plant button stayed inactive with a plantable creature (data-disabled=${button.getAttribute('data-disabled')} data-state=${button.getAttribute('data-state')})`
+                    : 'plant button not found (sprite id may have changed)',
+                dropSig
+            );
+        }
         dragonPlantActivateGiveUpForDrop = true;
         clearDragonPlantActivateRetries();
     }
@@ -11732,6 +11745,7 @@
 
         dragonPlantActivateGiveUpForDrop = false;
         dragonPlantActivateAttempts = 0;
+        dragonPlantActivateClicks = 0;
         scheduleDragonPlantActivateAttempt(OPERATION_DELAYS.UI_SETTLE_MS);
     }
 

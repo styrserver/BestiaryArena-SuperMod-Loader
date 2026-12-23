@@ -798,7 +798,8 @@ async function formatErrorLogEnvironmentHeader() {
 function formatLoaderErrorEntry(entry) {
   const time = new Date(entry.ts || Date.now()).toISOString();
   const mobile = entry.mobile ? ' [mobile]' : '';
-  const head = `[${time}] ${(entry.level || 'error').toUpperCase()}${mobile} [${entry.source || 'unknown'}] ${entry.message || ''}`;
+  // Entries saved before 5.9.3 have no version
+  const head = `[${time}] [v${entry.version || '?'}] ${(entry.level || 'error').toUpperCase()}${mobile} [${entry.source || 'unknown'}] ${entry.message || ''}`;
   if (!entry.detail) return head;
   const detail = String(entry.detail)
     .split('\n')

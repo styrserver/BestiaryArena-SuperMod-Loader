@@ -22,6 +22,8 @@ const MAX_LOADER_ERRORS = 300;
 // recorded within this window. Native code and some mods can emit the exact same
 // failure hundreds of times in a burst, which otherwise floods the log.
 const LOADER_ERROR_DEDUPE_MS = 10000;
+// Read at load: the version that produced the errors, even if the extension updates while the tab stays open.
+const LOADER_VERSION = browserAPI?.runtime?.getManifest?.().version;
 let loaderErrorBuffer = [];
 let loaderErrorFlushTimer = null;
 const loaderErrorLastSeen = new Map();
@@ -78,6 +80,7 @@ function appendLoaderError(entry) {
     }
     const fullEntry = {
       ts: now,
+      version: LOADER_VERSION,
       level: entry.level || 'error',
       source: entry.source || 'unknown',
       message: entry.message || '',
@@ -524,6 +527,7 @@ function injectExtensionURLs() {
     from: 'BESTIARY_EXTENSION',
     modBaseUrl: modsBaseUrl,
     extensionBaseUrl: extensionBaseUrl,
+    extensionVersion: LOADER_VERSION,
     action: 'setExtensionURLs'
   }, '*');
 }

@@ -50,8 +50,9 @@ try {
   for (const key of fields) {
     if (!known.has(key) && !cardKeys.has(key)) drift.push(`FIELDS   the game's reward dialog reads "${key}"; add it to KNOWN_REWARD_KEYS in Hunt_Analyzer.js (after deciding whether it is a drop to count)`);
   }
+  // Sent by the server or read as a fallback, but never destructured by the dialog
   for (const key of known) {
-    if (!fields.includes(key) && !['monsters'].includes(key)) drift.push(`FIELDS   KNOWN_REWARD_KEYS lists "${key}", which the game's reward dialog no longer reads`);
+    if (!fields.includes(key) && !['monsters', 'bestFloorTicks'].includes(key)) drift.push(`FIELDS   KNOWN_REWARD_KEYS lists "${key}", which the game's reward dialog no longer reads`);
   }
   for (const { key, category } of cards) {
     if (!tableCategories.has(category)) drift.push(`CARDS    ${key} (category "${category}") has no name table in REWARD_CARD_TABLES; the card counts as "${category} card #id"`);

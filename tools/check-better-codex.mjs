@@ -29,7 +29,7 @@ const MARKERS = [
   'openGotoRoom:!1,mapPickerForm:', '"DialogFooter"'
 ];
 const STRINGS = [
-  'findSpares', 'acceptOffer', 'removeOffer', 'afterTradeId', 'lastTradeId', 'sparesPlayerMisses',
+  'findSpares', 'getTradeHistory', 'acceptOffer', 'removeOffer', 'afterTradeId', 'lastTradeId', 'sparesPlayerMisses',
   'loadingPartnerId', 'codex-search', 'data-entry-key', 'codexData',
   'frame-pressed-1 surface-dark relative min-h-0', 'widget-top-text',
   'category:{en:"Outfit",pt:"', 'category:{en:"Mount",pt:"', 'category:{en:"Creature",pt:"', 'category:{en:"Equipment",pt:"', 'category:{en:"Map",pt:"', 'category:{en:"Backpack",pt:"'

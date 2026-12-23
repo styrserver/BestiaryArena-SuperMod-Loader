@@ -335,6 +335,7 @@ function recordAutoRefresh(reason) {
     const lag = perfLagStats(); // null while the debugger is off: only it samples lag
     const entry = {
       ts: Date.now(),
+      version: window.BESTIARY_EXTENSION_VERSION,
       reason: String(reason),
       fps: typeof perfOverlay?.fps === 'number' ? Math.round(perfOverlay.fps) : null,
       dom: document.getElementsByTagName('*').length,
@@ -354,7 +355,7 @@ function recordAutoRefresh(reason) {
 function formatAutoRefreshLog() {
   const list = readAutoRefreshLog();
   if (!list.length) return '';
-  // Entries saved by older versions have no lag or timers.
+  // Entries saved by older versions have no version, lag or timers.
   const rows = list.map((e) => {
     const detail = [];
     if (e.lag) detail.push(`lag p95 ${e.lag.p95}ms, worst ${e.lag.worst}ms, ${e.lag.bad}/${e.lag.n} over ${PERF_LAG_BAD_MS}ms`);
@@ -366,7 +367,7 @@ function formatAutoRefreshLog() {
     }
     // A block per saved refresh would drown the report: only the newest shows its DOM change places.
     if (e.domChanges && e === list[list.length - 1]) detail.push(perfFormatDomChanges(e.domChanges).join('\n      '));
-    return `  ${new Date(e.ts).toISOString()}  ${e.reason}  | fps ${e.fps ?? '?'}, DOM ${e.dom}` +
+    return `  ${new Date(e.ts).toISOString()}  v${e.version || '?'}  ${e.reason}  | fps ${e.fps ?? '?'}, DOM ${e.dom}` +
       `${e.heapMB != null ? `, heap ${e.heapMB}MB` : ''}, page up ${e.uptimeMin}min` +
       (detail.length ? `\n      ${detail.join(' | ')}` : '');
   });
@@ -4689,6 +4690,7 @@ function perfDescribeFrameScripts(scripts) {
 function perfReportContext() {
   const lines = [
     `Generated: ${new Date().toISOString()}`,
+    `Extension: v${window.BESTIARY_EXTENSION_VERSION || '?'}`,
     `Page: ${window.location.pathname}${window.location.search}`,
     `Browser: ${navigator.userAgent}`,
     `Viewport: ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}x`

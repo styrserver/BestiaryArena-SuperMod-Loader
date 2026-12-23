@@ -1328,6 +1328,7 @@ wrap `console` themselves — any wrapper becomes the attributed frame for every
 #### Persistence and UI
 
 - Stored in `chrome.storage.local` under key `ba-loader-errors` (ring buffer, last **300** entries)
+- Each entry keeps the extension version that recorded it, shown as `[v5.9.3]` (`[v?]` = saved before 5.9.3), so errors already fixed in a newer version are easy to spot. Page scripts read the running version from `window.BESTIARY_EXTENSION_VERSION`
 - Survives page reloads until you tap **Clear**
 - Prepends a sticky **Device / Browser** header (extension version, browser, platform, device type, language, URL, user-agent, timestamp) that survives **Clear** and is included when copying; uses live page context when a bestiaryarena.com tab is active
 - Expanding the **Debug** section auto-refreshes the panel (no separate Refresh button since **4.3.1**)

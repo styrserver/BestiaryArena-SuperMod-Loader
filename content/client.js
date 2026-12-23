@@ -1916,6 +1916,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     // Listen for extension base URL from injector.js
     if (event.data && event.data.from === 'BESTIARY_EXTENSION' && event.data.extensionBaseUrl) {
       window.BESTIARY_EXTENSION_BASE_URL = event.data.extensionBaseUrl;
+      window.BESTIARY_EXTENSION_VERSION = event.data.extensionVersion;
     }
   });
   

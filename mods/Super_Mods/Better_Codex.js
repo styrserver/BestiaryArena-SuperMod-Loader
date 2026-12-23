@@ -27,6 +27,9 @@
   // Ids of the trades auto-accept made, for the "Auto" tag in History. Only the newest are kept.
   const AUTO_TRADES_KEY = 'better-codex-auto-trades';
   const AUTO_TRADES_KEPT = 200;
+  // Trade id -> time. The game dates only the newest 20 trades, so their dates are saved while it still does.
+  const TRADE_DATES_KEY = 'better-codex-trade-dates';
+  const TRADE_DATES_KEPT = 2000;
   // '1' or '0': how "Only missing cards" was last left in the game's trade window.
   const ONLY_MISSING_KEY = 'better-codex-only-missing';
   // How long a trade toast stays on screen.
@@ -117,6 +120,17 @@
   // Offer id:revision already announced.
   const announced = new Set();
   let offerToast = null;
+  // Finished trades, newest first, and whose they are. The game's History tab only gets the newest 20.
+  let historyTrades = [];
+  let historyOwner = '';
+  let historyLoading = false;
+  // False while historyTrades only has the newest 20 of the game's own answer.
+  let historyComplete = false;
+  // The lastTradeId the trades were last asked for, so a failed load is not repeated on every DOM change.
+  let historyAskedFor = null;
+  // The lastTradeId the trade dates were last fetched for.
+  let datesAskedFor = null;
+  let historyView = null;
 
   // Matched by the search box id, not the title text, so it works in every game language.
   function applyTitle(dialog) {
@@ -753,7 +767,17 @@
     return wrapper;
   }
 
-  function cardImage({ category, id, data }, player) {
+  // Draws a card's canvas once it is scrolled into view.
+  function createDrawObserver() {
+    return new IntersectionObserver((entries, observer) => {
+      entries.filter((entry) => entry.isIntersecting).forEach(({ target }) => {
+        observer.unobserve(target);
+        target.betterCodexDraw();
+      });
+    });
+  }
+
+  function cardImage({ category, id, data }, player, watcher = drawObserver) {
     if (category === 'backpack') return itemSprite(id);
     if (category === 'equip') return itemSprite(data.metadata.spriteId);
     if (category === 'room') {
@@ -769,7 +793,7 @@
     canvas.betterCodexDraw = category === 'outfit'
       ? () => drawOutfit(canvas, { ...player, outfitId: Number(id), mountId: null }, paint)
       : () => loadFrame(`/assets/playerMount/${id}.webp`, (frame) => paint(canvas, frame));
-    drawObserver.observe(canvas);
+    watcher.observe(canvas);
     const wrapper = element('div', 'pointer-events-none relative grid');
     wrapper.appendChild(canvas);
     return wrapper;
@@ -781,14 +805,14 @@
   }
 
   // Looks like a slot of the game's own Codex.
-  function buildSlot(card, player) {
+  function buildSlot(card, player, watcher) {
     const rarity = card.data.rarity ?? card.data.metadata?.rarity ?? 1;
     const slot = element('div', 'container-slot surface-darker relative size-[34px]');
     slot.title = cardName(card);
     const glow = element('div', 'absolute inset-0');
     glow.style.background = `radial-gradient(closest-side, rgba(${RARITY_COLORS[rarity] || RARITY_COLORS[1]}, 0.25), transparent)`;
     const art = element('div', 'absolute inset-0 grid grid-cols-[32px] grid-rows-[32px] place-content-center place-items-center overflow-hidden');
-    art.appendChild(cardImage(card, player));
+    art.appendChild(cardImage(card, player, watcher));
     const foil = card.data.foil || card.data.metadata?.foil;
     const border = element('div', `absolute inset-0 opacity-60 ${foil ? 'rarity-foil' : 'has-rarity'}`);
     if (!foil) border.dataset.rarity = rarity;
@@ -881,12 +905,7 @@
   }
 
   function buildCards(player) {
-    drawObserver = new IntersectionObserver((entries) => {
-      entries.filter((entry) => entry.isIntersecting).forEach(({ target }) => {
-        drawObserver.unobserve(target);
-        target.betterCodexDraw();
-      });
-    });
+    drawObserver = createDrawObserver();
     const list = element('div', 'grid content-start gap-3 p-2');
     const cards = tradeCards(player);
     if (!cards) {
@@ -1544,12 +1563,7 @@
   }
 
   function buildExtras(showPreview) {
-    drawObserver = new IntersectionObserver((entries) => {
-      entries.filter((entry) => entry.isIntersecting).forEach(({ target }) => {
-        drawObserver.unobserve(target);
-        target.betterCodexDraw();
-      });
-    });
+    drawObserver = createDrawObserver();
     const list = element('div', 'grid content-start pb-2');
     // Outfits are drawn in your own colours.
     const look = globalThis.state?.player?.getSnapshot?.()?.context || {};
@@ -1927,6 +1941,7 @@
       // One failing check must not end the loop for the rest of the session.
       try {
         await checkOffers();
+        await saveNewTradeDates();
         await checkTracked();
       } catch (error) {
         console.warn('[Better Codex] Scheduled check failed:', error);
@@ -2405,10 +2420,263 @@
       const auto = ids.has(historyTradeId(group));
       if (!auto) return tag?.remove();
       if (tag) return;
-      const node = element('span', 'ml-1', t('autoTag'));
-      node.setAttribute('data-better-codex-auto-tag', '');
-      node.style.color = '#ffd24a';
-      header.appendChild(node);
+      header.appendChild(buildAutoTag());
+    });
+  }
+
+  function buildAutoTag() {
+    const node = element('span', 'ml-1', t('autoTag'));
+    node.setAttribute('data-better-codex-auto-tag', '');
+    node.style.color = '#ffd24a';
+    return node;
+  }
+
+  // =======================
+  // Trade history: more trades and a search
+  // =======================
+
+  // Trades shown at first, and how many "Show more" adds.
+  const HISTORY_STEP = 50;
+
+  function readTradeDates() {
+    try {
+      return JSON.parse(localStorage.getItem(TRADE_DATES_KEY)) || {};
+    } catch (error) {
+      console.warn('[Better Codex] Saved trade dates unreadable:', error);
+      return {};
+    }
+  }
+
+  // The game's own History answer: the only place a finished trade has a date, for the newest 20. Returns those trades.
+  async function saveTradeDates() {
+    const input = encodeURIComponent(JSON.stringify({ 0: { json: null } }));
+    const response = await window.BAProfileApi.schedule(() =>
+      fetch(`/api/trpc/trade.getTradeHistory?batch=1&input=${input}`, { headers: tradeHeaders() }));
+    if (!response.ok) throw new Error(`trade.getTradeHistory HTTP ${response.status}`);
+    const list = (await response.json())?.[0]?.result?.data?.json;
+    if (!Array.isArray(list)) throw new Error('trade.getTradeHistory answered in an unknown shape');
+    const dates = readTradeDates();
+    list.forEach((trade) => {
+      const time = new Date(trade.createdAt).getTime();
+      if (time) dates[trade.id] = time;
+    });
+    const kept = Object.entries(dates).sort(([a], [b]) => b - a).slice(0, TRADE_DATES_KEPT);
+    localStorage.setItem(TRADE_DATES_KEY, JSON.stringify(Object.fromEntries(kept)));
+    return list;
+  }
+
+  // Runs with the regular offer check, so trades get their date saved even if History is never opened.
+  async function saveNewTradeDates() {
+    const { loaded, lastTradeId } = globalThis.state?.player?.getSnapshot?.()?.context || {};
+    if (!loaded || !lastTradeId || datesAskedFor === lastTradeId) return;
+    datesAskedFor = lastTradeId;
+    if (readTradeDates()[lastTradeId]) return;
+    try {
+      await saveTradeDates();
+    } catch (error) {
+      datesAskedFor = null;
+      console.warn('[Better Codex] Trade dates not saved:', error);
+    }
+  }
+
+  // trade.sync pages oldest first, so the first load reads every page and later ones only what is new.
+  // The requests go through the shared queue: in one burst they would use up the game's request limit.
+  // That takes seconds, so the newest 20 are shown as soon as they are here.
+  async function loadHistory(owner, lastTradeId) {
+    historyLoading = true;
+    historyAskedFor = lastTradeId;
+    try {
+      const recent = await saveTradeDates().catch((error) => console.warn('[Better Codex] Trade dates unavailable:', error));
+      if (disposed || owner !== historyOwner) return;
+      if (!historyComplete && recent) {
+        historyTrades = recent.map((trade) => ({ ...trade, partnerName: trade.partner?.name ?? '' })).sort((a, b) => b.id - a.id);
+        historyView?.render();
+      }
+      const found = [];
+      let after = historyComplete ? historyTrades[0]?.id ?? 0 : 0;
+      while (!disposed) {
+        const { trades } = await window.BAProfileApi.schedule(() => fetchOffers(after));
+        const newest = Math.max(after, ...trades.map((trade) => trade.id));
+        if (newest === after) break;
+        found.push(...trades);
+        after = newest;
+      }
+      if (disposed || owner !== historyOwner) return;
+      const dates = readTradeDates();
+      historyTrades = [...found, ...(historyComplete ? historyTrades : [])].sort((a, b) => b.id - a.id)
+        .map((trade) => ({ ...trade, createdAt: dates[trade.id] ?? trade.createdAt }));
+      console.log('[Better Codex] Trade history:', historyTrades.length, 'trades,', found.length, 'new');
+      historyComplete = true;
+    } catch (error) {
+      console.warn('[Better Codex] Trade history not loaded:', error);
+    } finally {
+      historyLoading = false;
+      if (!disposed) {
+        historyView?.render();
+        syncHistory();
+      }
+    }
+  }
+
+  // One entry per copy, as the game lists them.
+  function historyCards(items) {
+    const rows = getCatalogRows();
+    return (items || []).flatMap(({ amount, card }) => {
+      const field = CARD_ID_FIELDS[card?.category];
+      if (!field) return [];
+      const id = card[field];
+      const data = rows?.[card.category].find((row) => row.card?.[field] === id)?.card || {};
+      return Array(amount).fill({ category: card.category, id, data });
+    });
+  }
+
+  function historyDate(createdAt) {
+    const date = new Date(createdAt);
+    return api?.i18n?.getLocale?.()?.startsWith('pt') ? date.toLocaleString('pt-BR')
+      : `${date.toLocaleDateString('sv-SE')}, ${date.toLocaleTimeString('sv-SE')}`;
+  }
+
+  // Same markup as the game's own History entry.
+  function buildHistoryEntry(trade, sides, look, watcher) {
+    const entry = element('div', '');
+    const header = element('div', 'widget-top widget-top-text truncate');
+    const image = element('img', 'pixelated mr-1 inline-block -translate-y-0.5');
+    image.src = '/assets/icons/trade.png';
+    image.alt = '';
+    image.width = image.height = 10;
+    header.append(image, t('historyTrade'));
+    if (readAutoTrades().includes(String(trade.id))) header.appendChild(buildAutoTag());
+    const body = element('div', 'widget-bottom grid gap-1');
+    const columns = element('div', '-mx-1 -mt-1 grid grid-cols-2');
+    const partner = element('p', 'table-frame-bottom min-w-0 truncate px-1.5');
+    partner.appendChild(profileLink(trade.partnerName));
+    columns.append(element('p', 'table-frame-bottom min-w-0 truncate px-1.5', historyOwner), partner);
+    [['table-frame-bottom', sides.give], ['table-frame-bottom-left', sides.get]].forEach(([frame, cards]) => {
+      const side = element('div', `relative flex min-w-0 flex-wrap content-start gap-1 p-1 ${frame}`);
+      side.append(...cards.map((card) => buildSlot(card, look, watcher)));
+      columns.appendChild(side);
+    });
+    body.appendChild(columns);
+    body.appendChild(element('span', 'text-whiteDark', trade.createdAt ? historyDate(trade.createdAt) : t('historyNoDate')));
+    entry.append(header, body);
+    return entry;
+  }
+
+  // One search term against a card: its name, "foil", a category (mount), a tier number (t5, t3+, t2-4, tier:4)
+  // or the game's own tier name for that kind of card (Fabled, Magnificent), in English or Portuguese.
+  function matchesHistoryCard(card, term) {
+    if (window.BASearch.matchesText(cardName(card), term)) return true;
+    const { isExact, value } = window.BASearch.unquote(term);
+    if (isExact) return false;
+    if (value === 'foil') return !!(card.data.foil || card.data.metadata?.foil);
+    const type = CARD_TYPES[card.category].toLowerCase();
+    if (value === type || value === `${type}s` || value === t(card.category).toLowerCase()) return true;
+    const rarity = card.data.rarity ?? card.data.metadata?.rarity;
+    if (!rarity) return false;
+    const tier = value.match(/^(?:t|tier:|rarity:)([1-5])(?:(\+)|-([1-5]))?$/);
+    if (tier) return rarity >= Number(tier[1]) && rarity <= (tier[2] ? 5 : Number(tier[3] || tier[1]));
+    const names = cardWords(card.category)?.rarities;
+    return !!names && [names.en, names.pt].some((list) => list[rarity - 1]?.toLowerCase() === value);
+  }
+
+  function buildHistoryView() {
+    const style = window.BAPanelStyle;
+    const look = globalThis.state?.player?.getSnapshot?.()?.context || {};
+    const watcher = createDrawObserver();
+    // Trade id -> its cards and, once shown, its node: kept so typing does not draw the cards again.
+    const entries = new Map();
+    const root = element('div', 'pixel-font-16 text-whiteRegular');
+    root.style.cssText = 'display:flex;flex-direction:column;gap:8px;height:100%;';
+    const count = element('span', 'pixel-font-14 shrink-0 text-whiteDark');
+    const list = element('div', 'grid gap-3 p-1');
+    let query = '';
+    let limit = HISTORY_STEP;
+    const more = element('button', style.classes.button, t('historyMore'));
+    more.type = 'button';
+    more.addEventListener('click', () => {
+      limit += HISTORY_STEP;
+      render();
+    });
+    const render = () => {
+      const matches = historyTrades.filter((trade) => {
+        if (!entries.has(trade.id)) entries.set(trade.id, { give: historyCards(trade.give), get: historyCards(trade.get), node: null });
+        const { give, get } = entries.get(trade.id);
+        return window.BASearch.test(query, (term) => window.BASearch.matchesText(trade.partnerName, term) ||
+          [...give, ...get].some((card) => matchesHistoryCard(card, term)));
+      });
+      const shown = matches.slice(0, limit);
+      const loading = historyLoading && !historyComplete;
+      count.textContent = loading ? t('historyLoading') : t('historyCount').replace('{shown}', shown.length).replace('{total}', matches.length);
+      // Emptying the list resets its scroll position.
+      const viewport = scroll.firstElementChild;
+      const { scrollTop } = viewport;
+      list.replaceChildren(...shown.map((trade) => {
+        const entry = entries.get(trade.id);
+        return (entry.node ||= buildHistoryEntry(trade, entry, look, watcher));
+      }));
+      if (shown.length < matches.length) list.appendChild(more);
+      if (!shown.length) list.appendChild(element('div', 'py-6 text-center text-whiteDark', t(loading ? 'historyLoading' : 'historyNone')));
+      viewport.scrollTop = scrollTop;
+    };
+    const { bar, input, clearButton } = style.searchInput({
+      placeholder: t('historySearch'),
+      title: t('historySearchHelp'),
+      clearTitle: t('historyClear'),
+      onInput: (value) => {
+        query = value;
+        limit = HISTORY_STEP;
+        render();
+        scroll.firstElementChild.scrollTop = 0;
+      }
+    });
+    // Same look as the search of the game's Find tab, next to this one.
+    bar.classList.remove('h-[18px]');
+    bar.classList.add('frame-pressed-1', 'h-[21px]', 'rounded-sm');
+    bar.style.flex = '1';
+    input.classList.remove('rounded-none');
+    input.classList.add('!ring-transparent');
+    clearButton.classList.remove('-mb-px', 'h-[19px]');
+    const top = element('div', 'flex items-center gap-2');
+    top.append(bar, count);
+    const scroll = style.scrollArea(list);
+    scroll.style.height = '100%';
+    const frame = element('div', 'frame-pressed-1');
+    frame.style.cssText = 'flex:1;min-height:0;';
+    frame.appendChild(scroll);
+    root.append(top, frame);
+    render();
+    return { root, render, stop: () => watcher.disconnect() };
+  }
+
+  function removeHistory() {
+    if (!historyView) return;
+    historyView.stop();
+    [...(historyView.root.parentElement?.children || [])].forEach((node) => node.style.removeProperty('display'));
+    historyView.root.remove();
+    historyView = null;
+  }
+
+  // Takes the place of the game's list, which is only hidden and comes back if no trades could be loaded.
+  function syncHistory() {
+    const panel = document.querySelector('[role="dialog"] [role="tabpanel"][data-state="active"][id$="-content-history"]');
+    if (historyView && historyView.root.parentElement !== panel) removeHistory();
+    const context = globalThis.state?.player?.getSnapshot?.()?.context;
+    if (!panel || !context?.loaded) return;
+    if (historyOwner !== context.name) {
+      removeHistory();
+      historyOwner = context.name;
+      historyTrades = [];
+      historyComplete = false;
+      historyAskedFor = null;
+    }
+    if (!historyLoading && historyAskedFor !== context.lastTradeId) loadHistory(context.name, context.lastTradeId);
+    if (!historyTrades.length && !historyLoading) return removeHistory();
+    if (!historyView) {
+      historyView = buildHistoryView();
+      panel.appendChild(historyView.root);
+    }
+    [...panel.children].forEach((node) => {
+      if (node !== historyView.root && node.style.display !== 'none') node.style.display = 'none';
     });
   }
 
@@ -3390,11 +3658,14 @@
     if (!document.querySelector('[role="dialog"]')) {
       releaseCodex();
       removeAutoUi();
+      removeHistory();
+      historyAskedFor = null;
       removePacksUi();
       return;
     }
     syncAutoAccept();
     markAutoTrades();
+    syncHistory();
     restoreOnlyMissing();
     const search = document.getElementById(SEARCH_ID);
     const dialog = search?.closest('[role="dialog"]');
@@ -3458,6 +3729,8 @@
       removeResult();
       removeSpares();
       removeAutoUi();
+      removeHistory();
+      historyTrades = [];
       clearInterval(packTimer);
       packTimer = null;
       removePacksUi();

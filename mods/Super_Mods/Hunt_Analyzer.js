@@ -1234,6 +1234,23 @@ function markSessionDataChanged() {
   huntAnalyzerSessionDataRevision++;
 }
 
+// The grid totals and drop rates scan every drop of every battle, too slow to redo after each fight on a
+// long history. They depend only on fields that never change once a battle is stored (loot, creatures,
+// result, stamina, experience), so they keep a stamp of what they covered and add only newer battles.
+// Any other change to the list assigns a new array, which (like a filter change) forces a full scan.
+function createSessionScanStamp() {
+  const { sessions } = HuntAnalyzerState.data;
+  const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
+  return { sessions, count: sessions.length, map: selectedMapFilter, floor: selectedFloorFilter };
+}
+
+function canContinueSessionScan(stamp) {
+  const { sessions } = HuntAnalyzerState.data;
+  const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
+  return !!stamp && stamp.sessions === sessions && stamp.count <= sessions.length
+    && stamp.map === selectedMapFilter && stamp.floor === selectedFloorFilter;
+}
+
 function memoizeForSessions(key, compute) {
   const sessions = HuntAnalyzerState.data.sessions;
   if (!sessionMemoKey
@@ -3194,7 +3211,8 @@ function getCreatureDetails(monsterDrop) {
 const KNOWN_REWARD_KEYS = new Set([
     'victory', 'roomId', 'isBoosted', 'isTickHighscore', 'isRankHighscore', 'isFloorHighscore', 'rank', 'bestTick',
     'bestRank', 'floor', 'bestFloor', 'gameTicks', 'monsterDrop', 'monsterContainerIsFull', 'equipDrop',
-    'equipContainerIsFull', 'loot', 'party', 'expReward', 'defeatedEnemies', 'nextSuggestedRoomId', 'monsters'
+    'equipContainerIsFull', 'loot', 'party', 'expReward', 'defeatedEnemies', 'nextSuggestedRoomId', 'monsters',
+    'bestFloorTicks' // boolean "new best floor time" flag
 ]);
 // <category>CardDrop -> { category, id }. The game keeps the same open-ended registry, so a new card type needs no code here.
 const REWARD_CARD_KEY = /^(\w+?)CardDrop$/;
@@ -3498,18 +3516,31 @@ function createCountOverlay(count) {
 
 // Per loot item and per creature: in how many battles (of those in the current map/floor filter) it
 // dropped. Keyed like aggregatedLoot / aggregatedCreatures, so a grid entry can look up its own rate.
+let dropRatesScan = null; // { stamp, tally }
+
 function getFilteredDropRates() {
-    const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
-    return memoizeForSessions(`dropRates\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`,
-        (sessions) => tallyDropBattles(sessions, sessionMatchesFilters));
+    const previous = canContinueSessionScan(dropRatesScan?.stamp) ? dropRatesScan : null;
+    const stamp = createSessionScanStamp();
+    if (previous && previous.stamp.count === stamp.count) return previous.tally;
+    const tally = tallyDropBattles(stamp.sessions, sessionMatchesFilters, previous?.tally, previous?.stamp.count);
+    dropRatesScan = { stamp, tally };
+    return tally;
 }
 
-function tallyDropBattles(sessions, matches) {
-    const lootBattlesByKey = new Map();
-    const creatureBattlesByKey = new Map();
-    // Battles in which the creature dropped at all, whatever its tier (the consolidated tile's rate)
-    const creatureGroupBattlesByKey = new Map();
-    const lootGroupBattlesByKey = new Map();
+function createDropBattleTally() {
+    return {
+        battles: 0,
+        lootBattlesByKey: new Map(),
+        lootGroupBattlesByKey: new Map(),
+        creatureBattlesByKey: new Map(),
+        // Battles in which the creature dropped at all, whatever its tier (the consolidated tile's rate)
+        creatureGroupBattlesByKey: new Map()
+    };
+}
+
+// Adds the battles from index `from` on to the tally and returns it.
+function tallyDropBattles(sessions, matches, tally = createDropBattleTally(), from = 0) {
+    const { lootBattlesByKey, lootGroupBattlesByKey, creatureBattlesByKey, creatureGroupBattlesByKey } = tally;
     const countBattle = (entries, buildKey, battlesByKey) => {
         const seen = new Set();
         for (const entry of entries || []) {
@@ -3519,16 +3550,16 @@ function tallyDropBattles(sessions, matches) {
             battlesByKey.set(key, (battlesByKey.get(key) || 0) + 1);
         }
     };
-    let battles = 0;
-    for (const session of sessions) {
+    for (let i = from; i < sessions.length; i++) {
+        const session = sessions[i];
         if (!matches(session)) continue;
-        battles += 1;
+        tally.battles += 1;
         countBattle(session.loot, buildLootAggregateKey, lootBattlesByKey);
         countBattle(session.loot, buildLootGroupKey, lootGroupBattlesByKey);
         countBattle(session.creatures, buildCreatureAggregateKey, creatureBattlesByKey);
         countBattle(session.creatures, buildCreatureGroupKey, creatureGroupBattlesByKey);
     }
-    return { battles, lootBattlesByKey, lootGroupBattlesByKey, creatureBattlesByKey, creatureGroupBattlesByKey };
+    return tally;
 }
 
 function formatDropRatePercent(rate) {
@@ -3683,6 +3714,7 @@ function loadFromStorage(key) {
 class DataProcessor {
   constructor() {
     this.state = HuntAnalyzerState;
+    this.aggregateScan = null; // { stamp, totals, loot, creatures } of the last aggregateData()
   }
 
   // Records one battle. Battle records hold data only; grid portraits are built when the panel
@@ -3921,15 +3953,25 @@ class DataProcessor {
     }
   }
 
+  // Rebuilds the totals and grid data for the current filters; after a new battle only that battle is added.
   aggregateData() {
-    // Clear global aggregated data before re-populating from all sessions
-    this.state.data.aggregatedLoot.clear();
-    this.state.data.aggregatedCreatures.clear();
-
-    resetAggregatedTotals();
+    const { data, totals } = this.state;
+    const scan = this.aggregateScan;
+    const canContinue = canContinueSessionScan(scan?.stamp)
+      && scan.loot === data.aggregatedLoot && scan.creatures === data.aggregatedCreatures;
+    const from = canContinue ? scan.stamp.count : 0;
+    if (canContinue) {
+      // processSession() already counted the new battle in the live totals; go back to the scanned ones
+      Object.assign(totals, scan.totals);
+    } else {
+      data.aggregatedLoot.clear();
+      data.aggregatedCreatures.clear();
+      resetAggregatedTotals();
+    }
 
     // Filter sessions by selected map and floor
-    const filteredSessions = this.state.data.sessions.filter(sessionMatchesFilters);
+    const stamp = createSessionScanStamp();
+    const filteredSessions = data.sessions.slice(from).filter(sessionMatchesFilters);
 
     // Aggregate data from filtered sessions into the global maps
     filteredSessions.forEach(sessionData => {
@@ -3968,6 +4010,13 @@ class DataProcessor {
             HuntAnalyzerState.totals.creatures += creature.count || 0;
         });
     });
+
+    this.aggregateScan = {
+      stamp,
+      totals: Object.fromEntries(HUNT_ANALYZER_AGGREGATED_TOTAL_KEYS.map((key) => [key, totals[key]])),
+      loot: data.aggregatedLoot,
+      creatures: data.aggregatedCreatures
+    };
   }
 }
 

@@ -718,7 +718,7 @@ batched `POST`s, as in Transport above.
 | `saveOffer` (mutation) | `{ partnerId, give, get, revision }` | sends or changes an offer; `revision` is `null` for a new one |
 | `acceptOffer` (mutation) | `{ offerId, revision }` | makes the trade |
 | `removeOffer` (mutation) | `{ offerId }` | cancels your offer or declines theirs |
-| `getTradeHistory` (query) | none | list of past trades |
+| `getTradeHistory` (query) | none | the newest 20 finished trades: `id`, `partner`, `give`, `get`, `createdAt` |
 
 - **Offer shape** (`received` / `sent`): `{ id, revision, partner: { id, name }, give, get, proposedByPlayer,
   expiresAt }`. `give` is always your side.
@@ -726,6 +726,15 @@ batched `POST`s, as in Transport above.
   `mountId`, `gameId` (monster) or `spriteId` (backpack).
 - **Finished trades** (`trades`) have `id`, `give`, `get`. After parsing them the client also reads
   `partnerName` and `proposedByPlayer`.
+- **Full trade history** (called live 2026-12-23): `getTradeHistory` stops at 20, but `sync` from `afterTradeId: 0`
+  pages through every finished trade, oldest first, 20 per page (291 on that account). Better Codex's
+  History tab reads them this way, through `BAProfileApi.schedule` (a burst causes 429s).
+- **Older trades have no date** (raw answers and all 69 chunks checked 2026-12-23). `getTradeHistory` sends
+  `id, createdAt, proposedByPlayer, partner, give, get`; `sync` trades have only `id, proposedByPlayer, partnerName,
+  give, get`. In the client, `createdAt` of a trade is read in one place, the History entry. `getTradeHistory` is
+  called with no input, so there is no known way to ask it for older trades, and `state.player` keeps only
+  `lastTradeId`. So a date is lost once a trade leaves the newest 20: Better Codex saves the dates of those 20 in
+  `localStorage` (`better-codex-trade-dates`) and shows "No date (older trade)" for the rest.
 - **Side rules** the game's editor checks: `EMPTY_SIDE`, `UNEVEN_SIDES`, `TOO_MANY_COPIES`,
   `NOT_A_PACK_CARD`, `BANNED_CARD`, `REPEATED_CARD`.
 - **Game's own sync:** react-query key `[['trade','sync']]`, refetched every 5 minutes and on window

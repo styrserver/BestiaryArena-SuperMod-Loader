@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "5.9.3",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "fixed",
+          "text": "The Error Log no longer fills with Dragon Plant errors when you keep every dropped creature."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "added",
+          "text": "Trade History shows all your trades instead of the last 20, with a search by player, card, tier, type or foil."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Battles no longer stutter with a long battle history, and a new best floor time no longer adds an error to the Error Log."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "added",
+          "text": "The Error Log and debugger report show which version each entry comes from."
+        }
+      ]
+    },
+    {
       "version": "5.9.2",
       "changes": [
         {
