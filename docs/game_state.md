@@ -1384,10 +1384,18 @@ The game uses XState under the hood, providing a powerful event system for monit
 #### Basic Event Subscription
 
 ```javascript
-// Listen for board state changes
-globalThis.state.board.on("before-game-start", (event) => {
-  console.log("Game about to start:", event);
-  // Custom code here
+// Emitted types only: "newGame", "endGame", "shouldRefillStamina"
+globalThis.state.board.on("newGame", (event) => {
+  console.log("Battle started:", event.world);
+});
+
+// Before a battle there is no event. Subscribers run inside the write that sets gameStarted,
+// before React builds the battle world, so room data can still be corrected here.
+let wasStarted = false;
+globalThis.state.board.subscribe(({ context }) => {
+  const isStarting = context.gameStarted && !wasStarted;
+  wasStarted = context.gameStarted;
+  if (isStarting) console.log("Battle about to be built");
 });
 ```
 
@@ -1486,14 +1494,17 @@ const listener = globalThis.state.board.on("newGame", (game) => {
 The board also emits specific events for game start and end:
 
 ```javascript
-// Listen for game start event
-globalThis.state.board.on('emitNewGame', (event) => {
+// Listen for game start event: exactly one `newGame` per battle, payload `{ world }`.
+// `emitNewGame` and `before-game-start` are never emitted.
+globalThis.state.board.on('newGame', (event) => {
     console.log('Game started:', event);
     // Handle game start logic
 });
 
 // Listen for game end event
-globalThis.state.board.on('emitEndGame', (event) => {
+// The store emits `endGame` (`emitEndGame` is only the trigger's name and never reaches a listener).
+// It fires with the result, while `context.gameStarted` is still true. Payload: `{ world }`, no winner.
+globalThis.state.board.on('endGame', (event) => {
     console.log('Game ended:', event);
     // Handle game end logic
 });

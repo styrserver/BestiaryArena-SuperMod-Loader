@@ -107,7 +107,9 @@ function injectHuntAnalyzerStyles() {
             white-space: nowrap;
             box-sizing: border-box;
             cursor: pointer;
-            flex-grow: 1;
+            /* Equal shares of the row, whatever the label length */
+            flex: 1 1 0;
+            min-width: 0;
         }
 
         .ha-nav-button {
@@ -334,9 +336,7 @@ function attachInlineConfirm(button, { baseText, confirmText, onConfirm, timeout
     if (!button || typeof onConfirm !== 'function') return;
     let confirmTimeoutId = null;
     let outsideClickHandler = null;
-    let originalWidth = '';
     const resolveBaseText = typeof baseText === 'function' ? baseText : () => baseText;
-    const fixedConfirmWidth = button.dataset.fixedConfirmWidth || '';
     const originalBackgroundImage = button.style.backgroundImage || '';
     const originalBackgroundRepeat = button.style.backgroundRepeat || '';
     const originalBackgroundColor = button.style.backgroundColor || '';
@@ -347,7 +347,6 @@ function attachInlineConfirm(button, { baseText, confirmText, onConfirm, timeout
         armedInlineConfirmResets.delete(resetState);
         button.dataset.confirmArmed = 'false';
         button.textContent = resolveBaseText();
-        button.style.width = fixedConfirmWidth || originalWidth;
         button.style.backgroundImage = originalBackgroundImage;
         button.style.backgroundRepeat = originalBackgroundRepeat;
         button.style.backgroundColor = originalBackgroundColor;
@@ -365,10 +364,8 @@ function attachInlineConfirm(button, { baseText, confirmText, onConfirm, timeout
 
     button.addEventListener('click', () => {
         if (button.dataset.confirmArmed !== 'true') {
-            originalWidth = `${button.offsetWidth}px`;
             button.dataset.confirmArmed = 'true';
             button.textContent = confirmText;
-            button.style.width = fixedConfirmWidth || originalWidth;
             button.style.backgroundImage = DEMONIC_CONFIRM_BG;
             button.style.backgroundRepeat = 'repeat';
             button.style.backgroundColor = '#8b0000';
@@ -4183,9 +4180,9 @@ function updateMapFilterDropdown() {
     const mapDropdown = createFilterDropdown({
         id: 'map',
         tooltip: t('mods.huntAnalyzer.mapFilterTooltip'),
-        // Shrinks (down to 100px) so the floor dropdown still fits beside it in a narrow panel
-        flex: '0 1 200px',
-        maxWidth: '200px',
+        // Both dropdowns share the row equally, lining up with Clear All / Copy Log above
+        flex: '1 1 0',
+        maxWidth: '100%',
         getOptions: getMapFilterOptions,
         getSelected: () => HuntAnalyzerState.ui.selectedMapFilter,
         getLabel: getMapFilterLabel,
@@ -4194,7 +4191,8 @@ function updateMapFilterDropdown() {
     const floorDropdown = createFilterDropdown({
         id: 'floor',
         tooltip: t('mods.huntAnalyzer.floorFilterTooltip'),
-        flex: '0 0 96px',
+        flex: '1 1 0',
+        maxWidth: '100%',
         getOptions: () => getAvailableFloorFilterValues().map((value) => ({ value, label: getFloorFilterLabel(value) })),
         getSelected: () => HuntAnalyzerState.ui.selectedFloorFilter,
         getLabel: getFloorFilterLabel,
@@ -6434,8 +6432,6 @@ function createAutoplayAnalyzerPanel() {
 
     const clearButton = createStyledButton(getClearButtonLabel());
     clearButton.title = getClearButtonTooltip();
-    clearButton.style.width = '135px';
-    clearButton.dataset.fixedConfirmWidth = '135px';
     attachInlineConfirm(clearButton, {
         baseText: getClearButtonLabel,
         confirmText: t('mods.huntAnalyzer.confirmReset'),

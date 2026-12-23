@@ -65,8 +65,8 @@ const CHALLENGE_MAX_VILLAINS = 10;
 const CHALLENGE_PLAYER_ARSENAL_ENEMY_COUNT_FACTOR = 2;
 const CHALLENGE_PLAYER_LEVEL = 99;
 const CHALLENGE_PLAYER_GENE_VALUE = 20;
-/** Fallback if autoSetupBoard does not fire after room navigation. */
-const CHALLENGE_PLAYER_ARSENAL_APPLY_FALLBACK_MS = 200;
+/** Time the room gets to load before the player arsenal is applied. */
+const CHALLENGE_PLAYER_ARSENAL_APPLY_DELAY_MS = 200;
 /** Base bonus points per rolled arsenal creature/equipment before strength reduction (÷ creature/equip mult). */
 const CHALLENGE_PLAYER_ARSENAL_ITEM_BASE_POINTS = 500;
 /** Creatures excluded from random challenge rolls (display names, case-insensitive). */
@@ -4415,7 +4415,6 @@ var challengePlayerArsenalBackup = null;
 var challengePendingPlayerArsenal = null;
 var challengeActivePlayerArsenal = null;
 var challengeActiveVillainSpecs = null;
-var challengePlayerArsenalNavigationUnsub = null;
 var challengePlayerArsenalApplyTimeoutId = null;
 
 function generateChallengePlayerMonsterId(index) {
@@ -4732,22 +4731,12 @@ function clearChallengePlayerArsenalNavigationHook() {
     clearTimeout(challengePlayerArsenalApplyTimeoutId);
     challengePlayerArsenalApplyTimeoutId = null;
   }
-  if (!challengePlayerArsenalNavigationUnsub) return;
-  try {
-    if (typeof challengePlayerArsenalNavigationUnsub === 'function') {
-      challengePlayerArsenalNavigationUnsub();
-    } else if (challengePlayerArsenalNavigationUnsub.unsubscribe) {
-      challengePlayerArsenalNavigationUnsub.unsubscribe();
-    }
-  } catch (e) {}
-  challengePlayerArsenalNavigationUnsub = null;
 }
 
-/** Apply pending player arsenal after room load (autoSetupBoard or fallback timeout). */
+/** Apply pending player arsenal after room load. */
 function scheduleChallengePlayerArsenalAfterNavigation() {
   clearChallengePlayerArsenalNavigationHook();
   if (!challengePendingPlayerArsenal) return;
-  var applied = false;
   function isOnChallengeRoom() {
     if (!challengeRoomId) return true;
     try {
@@ -4759,30 +4748,13 @@ function scheduleChallengePlayerArsenalAfterNavigation() {
       return false;
     }
   }
-  function tryApply(source) {
-    if (applied || !challengePendingPlayerArsenal) return;
-    if (!isOnChallengeRoom()) return;
-    applied = true;
-    clearChallengePlayerArsenalNavigationHook();
-    if (!applyPendingChallengePlayerArsenalAfterNavigation()) {
-      console.warn('[Challenges Mod] player arsenal apply failed (' + source + ')');
-    }
-  }
-  try {
-    var state = getState();
-    if (state && state.board && typeof state.board.on === 'function') {
-      var handler = function() {
-        tryApply('autoSetupBoard');
-      };
-      challengePlayerArsenalNavigationUnsub = state.board.on('autoSetupBoard', handler);
-    }
-  } catch (e) {
-    console.warn('[Challenges Mod] scheduleChallengePlayerArsenalAfterNavigation:', e);
-  }
   challengePlayerArsenalApplyTimeoutId = setTimeout(function() {
     challengePlayerArsenalApplyTimeoutId = null;
-    tryApply('timeout');
-  }, CHALLENGE_PLAYER_ARSENAL_APPLY_FALLBACK_MS);
+    if (!challengePendingPlayerArsenal || !isOnChallengeRoom()) return;
+    if (!applyPendingChallengePlayerArsenalAfterNavigation()) {
+      console.warn('[Challenges Mod] player arsenal apply failed');
+    }
+  }, CHALLENGE_PLAYER_ARSENAL_APPLY_DELAY_MS);
 }
 
 function restoreChallengePlayerArsenal() {
@@ -6091,6 +6063,8 @@ function startChallenge() {
             if (!challengeBattle || !challengeRoomId) return;
             try {
               challengeBattle.removeOriginalVillains();
+              // Lets CustomBattles put the villains back when Auto-setup rebuilds the board from the room file
+              challengeBattle.markCustomVillainPlacementReady(true);
             } catch (e) {
               console.warn('[Challenges Mod] removeOriginalVillains:', e);
             }
@@ -6244,6 +6218,7 @@ function startChallengeWithVillainConfig(config) {
           if (!challengeBattle || !challengeRoomId) return;
           try {
             challengeBattle.removeOriginalVillains();
+            challengeBattle.markCustomVillainPlacementReady(true); // see startChallenge
           } catch (e) {
             console.warn('[Challenges Mod] removeOriginalVillains:', e);
           }
@@ -6445,8 +6420,13 @@ function cleanupChallenges() {
   // but nothing calls them on unload).
   try { stopSoloChallengeToast(); } catch (e) {}
   try { stopMultiplayerChallengeToast(); } catch (e) {}
+  var activeChallengeRoomId = challengeRoomId;
   try { cleanupChallengeBattle(); } catch (e) {}
-  try { clearChallengePlayerArsenalNavigationHook(); } catch (e) {}
+  // Reload the room before the player's own creatures return: the board may still hold arsenal creatures.
+  try {
+    if (activeChallengeRoomId) getState().board.send({ type: 'selectRoomById', roomId: activeChallengeRoomId });
+  } catch (e) {}
+  restoreChallengePlayerArsenal();
   if (challengeMultiplayerQueueWatchIntervalId != null) {
     clearInterval(challengeMultiplayerQueueWatchIntervalId);
     challengeMultiplayerQueueWatchIntervalId = null;

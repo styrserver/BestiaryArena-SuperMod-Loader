@@ -1820,33 +1820,6 @@ function onTaskHuntingAutoplayGameEnded() {
     }
 }
 
-function onTaskHuntingEmitNewGameGuard() {
-    if (!taskHuntingOngoing || taskHuntingRunsBudget === null) {
-        return;
-    }
-
-    const prog = getTaskKillProgress();
-    const apiDone = prog && prog.current >= prog.target;
-    const countdownDone = taskHuntingRunsBudget <= 0;
-
-    if (apiDone || countdownDone) {
-        console.log(
-            '[Better Tasker] [runs-budget] newGame guard → pause | apiDone=' +
-                apiDone +
-                ' countdownDone=' +
-                countdownDone +
-                ' counter=' +
-                taskHuntingRunsBudget
-        );
-        taskHuntingRunsBudget = null;
-        // Use final-run handler for all terminal countdown pauses, not only runsLeft===1 path.
-        if (!finalRunPauseIssued) {
-            finalRunPauseIssued = true;
-            void handleFinalRunPauseWithRetry();
-        }
-    }
-}
-
 // Create continuous stamina monitoring callback
 function isTaskAutoplaySessionActive(boardContext = null) {
     try {
@@ -2188,7 +2161,7 @@ let taskOperationInProgress = false;
 
 // Session State
 let lastGameStateChange = 0;
-/** Separate debounce for newGame vs emitEndGame so faster autoplay does not drop end-game (runs-budget) handling. */
+/** Separate debounce for newGame vs endGame so faster autoplay does not drop end-game (runs-budget) handling. */
 let lastNewGameDebounceAt = 0;
 let lastEndGameDebounceAt = 0;
 let lastNoTaskCheck = 0;
@@ -7585,7 +7558,7 @@ function subscribeToGameState() {
                 // Use cached flag for reliability during game transitions
                 if (isRaidHunterBlockingBetterTasker || shouldBetterTaskerYieldToRaidHunter()) {
                     console.log('[Better Tasker] Raid Hunter is actively raiding - skipping session reset to avoid control conflicts');
-                    // emitEndGame is unreliable during fast raid autoplay; check here too.
+                    // endGame is unreliable during fast raid autoplay; check here too.
                     await checkAndAcceptNewTaskIfAvailable();
                     return;
                 }
@@ -7594,7 +7567,7 @@ function subscribeToGameState() {
                 resetState('session');
                 // Don't reset taskNavigationCompleted - it should persist until user manually stops automation
 
-                // Runs budget: emitEndGame is often missing under fast autoplay; tick when a NEW match starts
+                // Runs budget: endGame is often missing under fast autoplay; tick when a NEW match starts
                 // (meaning the previous one finished). Skip once right after refresh — that newGame is the first match, not a completion.
                 if (taskHuntingOngoing && taskHuntingRunsBudget !== null) {
                     if (skipRunsBudgetTickOnNextNewGame) {
@@ -7650,7 +7623,7 @@ function subscribeToGameState() {
                 // Check for task completion after every game ends (autoplay or manual)
                 console.log('[Better Tasker] Game ended, checking for task completion...');
 
-                // Runs budget is driven from newGame (previous game finished) because emitEndGame is unreliable in fast autoplay.
+                // Runs budget is driven from newGame (previous game finished) because endGame is unreliable in fast autoplay.
                 
                 // Log current task status and progress
                 try {
@@ -7691,19 +7664,20 @@ function subscribeToGameState() {
                     return;
                 }
 
+                // Without a ready task the completion flow counts as a failure (and repeated failures refresh the page).
+                if (taskerState !== TASKER_STATES.ENABLED
+                    || !globalThis.state?.player?.getSnapshot?.()?.context?.questLog?.task?.ready) {
+                    return;
+                }
+
                 // Check and finish tasks immediately after game ends (only when not raiding)
                 await handlePostGameTaskCompletion(false);
             };
             
-            // Subscribe to emitEndGame event
-            const endGameUnsub = globalThis.state.board.on('emitEndGame', handleEndGame);
+            // Subscribe to endGame event
+            const endGameUnsub = globalThis.state.board.on('endGame', handleEndGame);
             if (isActiveStateSubscription(endGameUnsub)) {
                 gameStateUnsubscribers.push(endGameUnsub);
-            }
-
-            const emitNewGameGuardUnsub = globalThis.state.board.on('emitNewGame', onTaskHuntingEmitNewGameGuard);
-            if (isActiveStateSubscription(emitNewGameGuardUnsub)) {
-                gameStateUnsubscribers.push(emitNewGameGuardUnsub);
             }
         }
         

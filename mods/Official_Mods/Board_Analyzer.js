@@ -1905,7 +1905,7 @@ const FAST_YIELD_BUDGET_MS = 10;
 const FAST_TICKS_PER_BLOCK = 32;
 // A verified room/floor is remembered across sessions for a day, keyed by the game's build id.
 // Bump the revision whenever getNativeCombat()/createFastRunner() change behavior.
-const FAST_ENGINE_REVISION = 2;
+const FAST_ENGINE_REVISION = 3;
 const FAST_VERIFIED_STORAGE_KEY = 'board-analyzer-fast-verified';
 const FAST_VERIFIED_TTL_MS = 24 * 60 * 60 * 1000;
 const verifiedFastEngines = new Map(); // `${gameVersion}|${roomId}|${floor}` -> boolean
@@ -1947,8 +1947,14 @@ function getNativeCombat(game = globalThis.state, chunks = globalThis.webpackChu
     exports => typeof exports.yk === 'function' && typeof exports.tE === 'function');
   const tiers = findModule(source => source.includes('sacrificeCount:') && source.includes('Invalid current tier'),
     exports => typeof exports.DG === 'function');
-  if (typeof World !== 'function' || typeof maps.aD !== 'function' || !rules.Fc || !Number.isFinite(rules.B$) ||
-      !Number.isInteger(rules.tt) || !rules.nb?.maxByTier || typeof rules.js !== 'function') throw new Error('unsupportedGame');
+  // Game updates rename these minified exports: current name first, then the one before it.
+  const pickRule = (names, valid) => names.map(name => rules[name]).find(valid);
+  const genesPerFloor = pickRule(['B$5', 'B$'], Number.isFinite);
+  const awakenFloor = pickRule(['ttA', 'tt'], Number.isInteger);
+  const levelCaps = pickRule(['nbd', 'nb'], value => value?.maxByTier);
+  const isAwakenTier = pickRule(['jsQ', 'js'], value => typeof value === 'function');
+  if (typeof World !== 'function' || typeof maps.aD !== 'function' || !rules.Fc || genesPerFloor === undefined ||
+      awakenFloor === undefined || !levelCaps || !isAwakenTier) throw new Error('unsupportedGame');
 
   const geneKeys = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
 
@@ -1967,8 +1973,8 @@ function getNativeCombat(game = globalThis.state, chunks = globalThis.webpackChu
       if (piece.type === 'custom') return { ...piece, genes: { ...piece.genes }, equip: piece.equip ? { ...piece.equip } : null };
       if (piece.type === 'file') {
         return { ...piece, tier: tiers.DG({ floor, level: piece.level }),
-          genes: Object.fromEntries(Object.entries(rules.Fc).map(([key, value]) => [key, value + rules.B$ * floor])),
-          awaken: floor >= rules.tt, equip: piece.equip ? { ...piece.equip } : null };
+          genes: Object.fromEntries(Object.entries(rules.Fc).map(([key, value]) => [key, value + genesPerFloor * floor])),
+          awaken: floor >= awakenFloor, equip: piece.equip ? { ...piece.equip } : null };
       }
       if (piece.type !== 'player') throw new Error('unsupportedPiece');
       const monster = monsters.get(piece.databaseId);
@@ -1977,10 +1983,10 @@ function getNativeCombat(game = globalThis.state, chunks = globalThis.webpackChu
       if (piece.equipId && !equip) throw new Error('missingEquipment');
       return { gameId: monster.gameId, tileIndex: piece.tileIndex, villain: Boolean(piece.villain),
         genes: Object.fromEntries(geneKeys.map(key => [key, monster[key]])),
-        level: Math.min(game.utils.expToCurrentLevel(monster.exp), rules.nb.maxByTier[monster.tier ?? 0]),
+        level: Math.min(game.utils.expToCurrentLevel(monster.exp), levelCaps.maxByTier[monster.tier ?? 0]),
         tier: monster.tier ?? 0, shiny: monster.shiny, direction: 'south', nickname: monster.nickname ?? null,
         equip: equip ? { gameId: equip.gameId, tier: equip.tier, stat: equip.stat, id: equip.id } : null,
-        awaken: rules.js(monster.tier ?? 0) };
+        awaken: isAwakenTier(monster.tier ?? 0) };
     });
     const occupied = new Set();
     for (const piece of pieces) {

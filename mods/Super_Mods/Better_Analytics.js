@@ -569,11 +569,7 @@
                 if (isProcessing) return;
                 resetTrackingSession();
             }),
-            globalThis.state.board.on('emitNewGame', (event) => {
-                if (isProcessing) return;
-                resetTrackingSession();
-            }),
-            globalThis.state.board.on('emitEndGame', (event) => {
+            globalThis.state.board.on('endGame', (event) => {
                 if (isProcessing) return;
                 stopDamageTracking();
             })
@@ -15462,51 +15458,9 @@
             perf.done(` panelOpen=${isPanelOpen()} tab=${activeTab}`);
         };
 
-        const onEnd = () => {
-            const perfEnd = createPerfStages('onEnd (battle end)', 15);
-            if (!slowMotionEnabled) restoreTurboIfSuspended();
-            const world = getActiveWorld() || getBoardContext()?.world;
-            if (world?.tickEngine?.setTickInterval) {
-                world.tickEngine.setTickInterval(getBaselineTickIntervalMs());
-            }
-            if (isBattleLogTracking() && panelFightTickFrozen == null) {
-                freezePanelFightTickFromEngine(world);
-            }
-            teardownWorldSubscriptions();
-            activeWorld = null;
-            clearFightActorCollapseRegistry();
-            boardTrack.gameStarted = false;
-            invalidateActorSnapshotsCache();
-            invalidateActorProbeCache();
-            invalidateBoardPreviewCache();
-            clearScalingRuntimeCaches();
-            lastUnitsRenderKey = '';
-            pendingUnitsForceRefresh = true;
-            syncPanelFightTickFromSnapshot();
-            syncPanelTickTracking();
-            perfEnd.mark('teardown');
-            render();
-            perfEnd.mark('render');
-            if (isPanelOpen()) scheduleBoardDuplicateBordersRefresh();
-            perfEnd.done(` panelOpen=${isPanelOpen()} tab=${activeTab}`);
-        };
-
+        // Battle end is handled by world.onGameEnd and handleBoardContextChange(). Not by the board's `endGame`:
+        // gameStarted is still true then, so ending the fight there would restart and wipe the battle log.
         boardUnsubs.push(board.on('newGame', onNewGame));
-        boardUnsubs.push(board.on('emitNewGame', onNewGame));
-        boardUnsubs.push(board.on('emitEndGame', onEnd));
-
-        try {
-            const autoSetupSub = board.on('autoSetupBoard', () => {
-                cachedSpawnTileKeyLookup = null;
-                invalidateBoardPreviewCache();
-                lastUnitsRenderKey = '';
-                pendingUnitsForceRefresh = true;
-                clearBreadcrumbTrails();
-                render();
-                if (isPanelOpen()) scheduleBoardDuplicateBordersRefresh();
-            });
-            if (autoSetupSub) boardUnsubs.push(autoSetupSub);
-        } catch { /* ignore */ }
 
         if (typeof board.select === 'function') {
             try {

@@ -357,10 +357,7 @@ let mapSelectorLockActive = false;
 let mapSelectorLockObserver = null;
 let domSessionLoadGeneration = 0;
 let sandboxTestReapplyTimer = null;
-let sandboxTestAutoSetupUnsubscribe = null;
 let sandboxTestNewGameUnsubscribe = null;
-let sandboxTestEndGameUnsubscribe = null;
-let sandboxTestEmitNewGameUnsubscribe = null;
 let sandboxTestBoardStateUnsubscribe = null;
 let sandboxTestLastGameStarted = false;
 let sandboxTestApplying = false;
@@ -379,7 +376,6 @@ let editorSessionChangeCount = 0;
 const AUTO_SAVE_MIN_CHANGES = 5;
 let restoreMapInProgress = false;
 let restoreMapSettleUntil = 0;
-let restoreBoardGuardSub = null;
 const MAP_EDITOR_MANIPULATOR_COOLDOWN_MS = 500;
 let mapEditorManipulatorCooldownUntil = 0;
 
@@ -948,20 +944,6 @@ function resetMapEditorUiState() {
 
 function logMapEditor(...args) {
   console.log('[Map Editor]', ...args);
-}
-
-function detachRestoreBoardGuard() {
-  globalThis.BestiaryModAPI.util.unsubscribe(restoreBoardGuardSub);
-  restoreBoardGuardSub = null;
-}
-
-function attachRestoreBoardGuard() {
-  detachRestoreBoardGuard();
-  if (!globalThis.state?.board?.on) return;
-  restoreBoardGuardSub = globalThis.state.board.on('autoSetupBoard', () => {
-    if (!restoreMapInProgress) return;
-    scheduleBoardConfigSanitize();
-  });
 }
 
 function buildEditorRestorePlan() {
@@ -8080,7 +8062,6 @@ function completeDomRestoreInPlace(roomId, options = {}) {
     logBoardStateSnapshot('beforeDomRestoreFinish');
 
     restoreMapInProgress = false;
-    detachRestoreBoardGuard();
 
     const restoredRoom = getCurrentRoom();
     if (restoredRoom?.id) {
@@ -8178,7 +8159,6 @@ function restoreMapFromGame() {
   });
   logBoardStateSnapshot('restore-start');
   restoreMapInProgress = true;
-  attachRestoreBoardGuard();
 
   editorState.selectedTileIndex = null;
   clearTileSelection();
@@ -8254,7 +8234,6 @@ function restoreMapFromGame() {
     bounceSettleMs: restorePlan.hadEdits ? ROOM_RELOAD_SETTLE_MS : ROOM_RELOAD_BOUNCE_MS,
     onComplete: () => {
       restoreMapInProgress = false;
-      detachRestoreBoardGuard();
       mapEditorDomSessionSource = null;
       clearAppliedCustomMapName();
       endWorkshopMapSession();
@@ -8265,7 +8244,6 @@ function restoreMapFromGame() {
 
   if (!reloaded) {
     restoreMapInProgress = false;
-    detachRestoreBoardGuard();
     scopeHandlingSuspended = false;
     setMapEditorFeedback(t('mods.mapEditor.restoreMapFail', 'Could not restore map.'), { isError: true });
   }
@@ -9905,25 +9883,11 @@ function clearEditorHiddenSpritesFromDom() {
 }
 
 function detachSandboxTestBoardHook() {
-  globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestAutoSetupUnsubscribe);
-  sandboxTestAutoSetupUnsubscribe = null;
   if (sandboxTestNewGameUnsubscribe) {
     try {
       globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestNewGameUnsubscribe);
     } catch (e) {}
     sandboxTestNewGameUnsubscribe = null;
-  }
-  if (sandboxTestEndGameUnsubscribe) {
-    try {
-      globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestEndGameUnsubscribe);
-    } catch (e) {}
-    sandboxTestEndGameUnsubscribe = null;
-  }
-  if (sandboxTestEmitNewGameUnsubscribe) {
-    try {
-      globalThis.BestiaryModAPI.util.unsubscribe(sandboxTestEmitNewGameUnsubscribe);
-    } catch (e) {}
-    sandboxTestEmitNewGameUnsubscribe = null;
   }
   if (sandboxTestBoardStateUnsubscribe) {
     try {
@@ -10145,12 +10109,6 @@ function attachSandboxTestBoardHook() {
   attachMapEditorAllyDragHooks();
   startMapEditorStartButtonWatch();
 
-  sandboxTestAutoSetupUnsubscribe = globalThis.state.board.on('autoSetupBoard', () => {
-    if (!editorState.sandboxTestActive) return;
-    if (Date.now() < suppressSandboxAutoSetupReapplyUntil) return;
-    scheduleSandboxTestReapply(250);
-  });
-
   try {
     sandboxTestLastGameStarted = globalThis.state.board.getSnapshot()?.context?.gameStarted === true;
   } catch (e) {
@@ -10162,16 +10120,12 @@ function attachSandboxTestBoardHook() {
     scheduleSandboxBattleRestoreBurst('newGame');
   });
 
-  sandboxTestEmitNewGameUnsubscribe = globalThis.state.board.on('emitNewGame', () => {
-    if (!editorState.sandboxTestActive) return;
-    scheduleSandboxBattleRestoreBurst('emitNewGame');
-  });
+  // Auto-setup emits no event. It rebuilds the board from the room file, so all placed creatures vanish at once.
+  const hasEditorPieces = (context) => (context?.boardConfig || [])
+    .some((entity) => isMapEditorVillainEntity(entity) || isMapEditorAllyEntity(entity));
+  let hadEditorPieces = hasEditorPieces(globalThis.state.board.getSnapshot()?.context);
 
-  sandboxTestEndGameUnsubscribe = globalThis.state.board.on('emitEndGame', () => {
-    if (!editorState.sandboxTestActive) return;
-    scheduleSandboxBattleRestoreBurst('emitEndGame');
-  });
-
+  // Battle end is caught here, not on `endGame`: that fires while the finished battle is still on screen.
   sandboxTestBoardStateUnsubscribe = globalThis.state.board.subscribe((state) => {
     if (!editorState.sandboxTestActive) return;
     const gameStarted = state?.context?.gameStarted === true;
@@ -10179,6 +10133,13 @@ function attachSandboxTestBoardHook() {
       scheduleSandboxBattleRestoreBurst('gameStarted-false');
     }
     sandboxTestLastGameStarted = gameStarted;
+
+    const hasPieces = hasEditorPieces(state?.context);
+    const lostPieces = hadEditorPieces && !hasPieces;
+    hadEditorPieces = hasPieces;
+    if (lostPieces && !gameStarted && Date.now() >= suppressSandboxAutoSetupReapplyUntil) {
+      scheduleSandboxTestReapply(250);
+    }
   });
 }
 

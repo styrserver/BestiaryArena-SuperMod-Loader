@@ -426,29 +426,6 @@ if (window.CustomBattles) {
             setBetterHighscoresSuppressed(false);
         }
 
-        function filterAutoSetupForActiveBattles(event) {
-            if (!event?.setup?.length) return;
-
-            let boardConfig = [];
-            try {
-                boardConfig = globalThis.state?.board?.getSnapshot()?.context?.boardConfig || [];
-            } catch (_) {}
-
-            let setup = event.setup;
-            for (const battle of activeCustomBattles) {
-                if (!battle.isActive) continue;
-                try {
-                    if (!battle.ownsBoardRestrictions(battle.activationCallback)) continue;
-                    const toast = battle._overlapToastCallback || null;
-                    setup = battle.filterSetupPreventAllyOnVillainTiles(setup, toast);
-                    setup = battle.filterSetupPreventAllyOnForcedAllyTiles(setup, toast);
-                    setup = battle.filterSetupPreventAllyOutsideAllowedTiles(setup, toast);
-                    setup = filterSetupPreventDuplicateAllies(setup, boardConfig, battle, toast);
-                } catch (_) {}
-            }
-            event.setup = setup;
-        }
-
         function enforceAllyVillainSeparationForActiveBattles(showToastCallback) {
             for (const battle of activeCustomBattles) {
                 if (!battle.isActive) continue;
@@ -542,12 +519,6 @@ if (window.CustomBattles) {
             globalAllyVillainGuardInstalled = true;
 
             try {
-                globalThis.state.board.on('autoSetupBoard', filterAutoSetupForActiveBattles);
-            } catch (error) {
-                console.error('[Custom Battles] Failed to install autoSetupBoard overlap guard:', error);
-            }
-
-            try {
                 globalThis.state.board.subscribe(() => {
                     sanitizeBoardConfigNullEntries();
                     if (globalAllyVillainBoardTimer) {
@@ -588,52 +559,6 @@ if (window.CustomBattles) {
                 keys.push('key:' + piece.key);
             }
             return keys.length ? keys : null;
-        }
-
-        function filterSetupPreventDuplicateAllies(setup, existingBoardConfig, battle, showToastCallback) {
-            if (!Array.isArray(setup)) return setup;
-
-            const seen = new Set();
-            const markPiece = (piece) => {
-                const keys = getAllyCreatureDedupKey(piece, battle);
-                if (!keys) return;
-                for (const key of keys) seen.add(key);
-            };
-
-            if (Array.isArray(existingBoardConfig)) {
-                for (const entity of existingBoardConfig) {
-                    markPiece(entity);
-                }
-            }
-
-            let blocked = 0;
-            const filtered = setup.filter((piece) => {
-                if (piece?.villain) return true;
-                const keys = getAllyCreatureDedupKey(piece, battle);
-                if (!keys) return true;
-                for (const key of keys) {
-                    if (seen.has(key)) {
-                        blocked++;
-                        return false;
-                    }
-                }
-                for (const key of keys) seen.add(key);
-                return true;
-            });
-
-            if (blocked > 0) {
-                const battleName = battle?.config?.name || 'Battle';
-                console.log(`[Custom Battles][${battleName}] Blocked ${blocked} duplicate ally creature placement(s)`);
-                if (showToastCallback) {
-                    showToastCallback({
-                        message: 'Each creature can only be on the board once.',
-                        type: 'warning',
-                        duration: 3000
-                    });
-                }
-            }
-
-            return filtered;
         }
 
         installGlobalAllyVillainOverlapGuard();
@@ -719,7 +644,6 @@ if (window.CustomBattles) {
                     allyVillainOverlap: null,
                     victoryDefeat: null
                 };
-                this.setupUnsubscribe = null;
                 this.tileRestrictionActive = false;
                 this.preventVillainMovementActive = false;
                 this.lastVillainAddTime = 0;
@@ -746,9 +670,6 @@ if (window.CustomBattles) {
                 this.genericNewGameUnsub = null;
                 this._roomReloadInProgress = false;
                 this._roomReloadClearTimer = null;
-                this.autoSetupVillainSyncUnsub = null;
-                this.autoSetupVillainSyncHandler = null;
-                this.autoSetupVillainSyncTimer = null;
                 this.allyVillainOverlapUnsub = null;
                 this.allyVillainOverlapHandler = null;
                 this.allyVillainOverlapTimer = null;
@@ -1422,7 +1343,7 @@ if (window.CustomBattles) {
             applyPlacementHitboxMask(options = {}) {
                 // Opt-out (config.tileRestrictions.noHitboxMask: true): allowedTiles still
                 // drives the setup-time filter (reject/toast on invalid drops via
-                // filterSetupPreventAllyOutsideAllowedTiles etc.) and getAllowedPlayerTiles(),
+                // removeAlliesOutsideAllowedTiles etc.) and getAllowedPlayerTiles(),
                 // but this function — the ONLY place that ever writes to
                 // room.file.data.hitboxes for placement purposes — becomes a hard no-op. Single
                 // choke point so no caller (drag hooks, syncPlacementHitboxMask, etc.) can ever
@@ -1685,33 +1606,15 @@ if (window.CustomBattles) {
                 if (noHitboxMask) {
                     // Nothing in room.file.data.hitboxes ever changes for this battle, so battle
                     // start/end has no combat-hitbox restore/remask to do — just make sure a
-                    // leftover drag overlay never survives into combat. autoSetupBoard only tops
-                    // the overlay up (doesn't turn it on) so a native re-render mid-drag can't
-                    // wipe its <div>s out from under an in-progress drag without this noticing —
-                    // it stays a no-op while idle, since showSpawnTileHighlights() is drag-scoped.
+                    // leftover drag overlay never survives into combat.
                     this._placementHitboxHooks = [
-                        globalThis.state.board.on('before-game-start', () => this.hideSpawnTileHighlights()),
-                        globalThis.state.board.on('emitNewGame', () => this.hideSpawnTileHighlights()),
-                        globalThis.state.board.on('autoSetupBoard', () => {
-                            if (this._spawnTileHighlightActive) this.showSpawnTileHighlights();
-                        })
+                        globalThis.state.board.on('newGame', () => this.hideSpawnTileHighlights())
                     ].filter(Boolean);
                 } else {
-                    const onBattleStart = () => {
-                        if (this._placementHitboxMaskActive) {
-                            console.log(`[Custom Battles][${this.config.name || 'Battle'}] Restoring combat hitboxes for battle start`);
-                        }
-                        this.restorePlacementHitboxes();
-                    };
-                    const onBattleEnd = () => {
-                        setTimeout(() => this.syncPlacementHitboxMask(this.activationCallback), 0);
-                    };
-
-                    this._placementHitboxHooks = [
-                        globalThis.state.board.on('before-game-start', onBattleStart),
-                        globalThis.state.board.on('emitNewGame', onBattleStart),
-                        globalThis.state.board.on('emitEndGame', onBattleEnd)
-                    ].filter(Boolean);
+                    // Battle start/end needs no hook here: the tileRestriction board subscription restores the
+                    // combat hitboxes the moment gameStarted turns true (before the game builds the world)
+                    // and masks them again once it is false.
+                    this._placementHitboxHooks = [];
                 }
 
                 // While dragging allies: hide villain tiles from walkable highlights (hitbox-mask
@@ -4412,68 +4315,6 @@ if (window.CustomBattles) {
                 return tiles;
             }
 
-            filterSetupPreventAllyOnVillainTiles(setup, showToastCallback) {
-                if (!Array.isArray(setup)) return setup;
-
-                const villainTiles = this.getVillainOccupiedTiles();
-                if (!villainTiles.size) return setup;
-
-                let blocked = 0;
-                const filtered = setup.filter((piece) => {
-                    if (piece?.villain) return true;
-                    if (this.isForcedAllyEntity(piece)) return true;
-                    if (this.isAllyPiece(piece) && villainTiles.has(piece.tileIndex)) {
-                        blocked++;
-                        return false;
-                    }
-                    return true;
-                });
-
-                if (blocked > 0) {
-                    console.log(`[Custom Battles][${this.config.name || 'Battle'}] Blocked ${blocked} ally placement(s) on villain tiles`);
-                    if (showToastCallback) {
-                        showToastCallback({
-                            message: 'Ally creatures cannot be placed on villain tiles!',
-                            type: 'warning',
-                            duration: 3000
-                        });
-                    }
-                }
-
-                return filtered;
-            }
-
-            filterSetupPreventAllyOnForcedAllyTiles(setup, showToastCallback) {
-                if (!Array.isArray(setup) || !(this.config.allies || []).length) return setup;
-
-                const forcedAllyTiles = this.getForcedAllyOccupiedTiles();
-                if (!forcedAllyTiles.size) return setup;
-
-                let blocked = 0;
-                const filtered = setup.filter((piece) => {
-                    if (piece?.villain) return true;
-                    if (this.isForcedAllyEntity(piece)) return true;
-                    if (this.isAllyPiece(piece) && forcedAllyTiles.has(Number(piece.tileIndex))) {
-                        blocked++;
-                        return false;
-                    }
-                    return true;
-                });
-
-                if (blocked > 0) {
-                    console.log(`[Custom Battles][${this.config.name || 'Battle'}] Blocked ${blocked} ally placement(s) on locked ally tiles`);
-                    if (showToastCallback) {
-                        showToastCallback({
-                            message: 'Ally creatures cannot be placed on locked ally tiles!',
-                            type: 'warning',
-                            duration: 3000
-                        });
-                    }
-                }
-
-                return filtered;
-            }
-
             getAllowedPlayerTiles() {
                 const allowed = this.config.tileRestrictions?.allowedTiles;
                 if (!Array.isArray(allowed) || !allowed.length) return null;
@@ -4484,66 +4325,6 @@ if (window.CustomBattles) {
                 const blocked = this.config.tileRestrictions?.blockedTiles;
                 if (!Array.isArray(blocked) || !blocked.length) return null;
                 return new Set(blocked.map((tileIndex) => Number(tileIndex)).filter((tileIndex) => Number.isFinite(tileIndex)));
-            }
-
-            filterSetupPreventAllyOutsideAllowedTiles(setup, showToastCallback) {
-                if (!Array.isArray(setup)) return setup;
-                const allowedTiles = this.getAllowedPlayerTiles();
-                if (!allowedTiles) return setup;
-
-                let blocked = 0;
-                const filtered = setup.filter((piece) => {
-                    if (piece?.villain) return true;
-                    if (this.isForcedAllyEntity(piece)) return true;
-                    if (!this.isAllyPiece(piece)) return true;
-                    if (allowedTiles.has(Number(piece.tileIndex))) return true;
-                    blocked++;
-                    return false;
-                });
-
-                if (blocked > 0) {
-                    console.log(`[Custom Battles][${this.config.name || 'Battle'}] Blocked ${blocked} ally placement(s) outside allowed tiles`);
-                    if (showToastCallback) {
-                        showToastCallback({
-                            message: this.config.tileRestrictions.message || 'Ally creatures can only be placed on specific tiles!',
-                            type: 'warning',
-                            duration: 3000
-                        });
-                    }
-                }
-
-                return filtered;
-            }
-
-            filterSetupPreventAllyOnBlockedTiles(setup, showToastCallback) {
-                if (!Array.isArray(setup)) return setup;
-                const blockedTiles = this.getBlockedPlayerTiles();
-                if (!blockedTiles) return setup;
-
-                let blocked = 0;
-                const filtered = setup.filter((piece) => {
-                    if (piece?.villain) return true;
-                    if (this.isForcedAllyEntity(piece)) return true;
-                    if (!this.isAllyPiece(piece)) return true;
-                    if (!blockedTiles.has(Number(piece.tileIndex))) return true;
-                    blocked++;
-                    return false;
-                });
-
-                if (blocked > 0) {
-                    console.log(`[Custom Battles][${this.config.name || 'Battle'}] Blocked ${blocked} ally placement(s) on blocked tiles`);
-                    if (showToastCallback) {
-                        showToastCallback({
-                            message: this.config.tileRestrictions.blockedMessage
-                                || this.config.tileRestrictions.message
-                                || 'Ally creatures cannot be placed on those tiles!',
-                            type: 'warning',
-                            duration: 3000
-                        });
-                    }
-                }
-
-                return filtered;
             }
 
             removeDuplicateAlliesFromBoard(showToastCallback) {
@@ -4803,35 +4584,13 @@ if (window.CustomBattles) {
                 if (!this.config.tileRestrictions) return;
                 
                 // Clean up existing subscriptions
-                globalThis.BestiaryModAPI.util.unsubscribe(this.setupUnsubscribe);
-                this.setupUnsubscribe = null;
-                
                 if (this.subscriptions.tileRestriction) {
                     globalThis.BestiaryModAPI.util.unsubscribe(this.subscriptions.tileRestriction);
                     this.subscriptions.tileRestriction = null;
                 }
                 
-                // Listen for autoSetupBoard events to filter placements
-                const autoSetupBoardHandler = (event) => {
-                    if (!this.ownsBoardRestrictions(activationCallback)) return;
-
-                    console.log(`[Custom Battles][${this.config.name || 'Battle'}] Intercepting board setup for tile restrictions`);
-
-                    event.setup = this.filterSetupPreventAllyOnVillainTiles(event.setup, showToastCallback);
-                    event.setup = this.filterSetupPreventAllyOnForcedAllyTiles(event.setup, showToastCallback);
-                    event.setup = this.filterSetupPreventAllyOutsideAllowedTiles(event.setup, showToastCallback);
-                    event.setup = this.filterSetupPreventAllyOnBlockedTiles(event.setup, showToastCallback);
-                    event.setup = filterSetupPreventDuplicateAllies(
-                        event.setup,
-                        globalThis.state.board.getSnapshot()?.context?.boardConfig || [],
-                        this,
-                        showToastCallback
-                    );
-
-                    setTimeout(() => this.ensureForcedAlliesPresent(), 0);
-                };
-                this.setupUnsubscribe = globalThis.state.board.on('autoSetupBoard', autoSetupBoardHandler);
-
+                // The game applies Auto-setup without an event, so misplaced allies are removed right after it: here
+                // and in enforceAllyVillainSeparationForActiveBattles(), which also restores the custom villains.
                 // Listen for board state changes to activate/deactivate restrictions
                 this.subscriptions.tileRestriction = globalThis.state.board.subscribe((state) => {
                     const shouldBeActive = this.shouldRestrictionsBeActive(activationCallback);
@@ -5057,29 +4816,11 @@ if (window.CustomBattles) {
 
                 // Listen for game start events as backup
                 if (typeof globalThis !== 'undefined' && globalThis.state && globalThis.state.board) {
-                    // Listen for before-game-start event
-                    const beforeGameStartHandler = () => {
-                        console.log(`[Custom Battles][${this.config.name || 'Battle'}] Game about to start - disabling stop button`);
-                        setTimeout(() => this.disableStopButton(), 0);
-                        this.rescheduleCustomPieceDomSync('before-game-start');
-                        this.scheduleConfiguredActorDisplayNames(null, 'before-game-start');
-                        
-                        // Hide game timer in sandbox mode
-                        try {
-                            const boardContext = globalThis.state?.board?.getSnapshot?.()?.context;
-                            if (boardContext?.mode === 'sandbox') {
-                                this.hideGameTimer();
-                            }
-                        } catch (error) {
-                            console.error('[Custom Battles] Error checking sandbox mode:', error);
-                        }
-                    };
-                    
-                    const emitNewGameHandler = (event) => {
+                    // Actor display names are scheduled by setupGenericNewGameScheduling().
+                    const newGameHandler = () => {
                         console.log(`[Custom Battles][${this.config.name || 'Battle'}] Game started - disabling stop button`);
                         setTimeout(() => this.disableStopButton(), 0);
-                        this.rescheduleCustomPieceDomSync('emitNewGame');
-                        this.scheduleConfiguredActorDisplayNames(event?.world || null, 'emitNewGame');
+                        this.rescheduleCustomPieceDomSync('newGame');
                         
                         // Hide game timer in sandbox mode
                         try {
@@ -5094,20 +4835,19 @@ if (window.CustomBattles) {
                         }
                     };
                     
-                    const emitEndGameHandler = () => {
+                    const endGameHandler = () => {
                         console.log(`[Custom Battles][${this.config.name || 'Battle'}] Game ended - re-enabling stop button`);
                         this.stopButtonDisabled = false; // Reset flag so button can be disabled again on next start
                         // Board pieces rebuild after combat — re-lock custom villains/allies and outfits.
-                        this.rescheduleCustomPieceDomSync('emitEndGame');
-                        setTimeout(() => this.rescheduleCustomPieceDomSync('emitEndGame delayed'), 100);
-                        setTimeout(() => this.rescheduleCustomPieceDomSync('emitEndGame delayed 400'), 400);
+                        this.rescheduleCustomPieceDomSync('endGame');
+                        setTimeout(() => this.rescheduleCustomPieceDomSync('endGame delayed'), 100);
+                        setTimeout(() => this.rescheduleCustomPieceDomSync('endGame delayed 400'), 400);
                     };
 
                     // Store unsubscribe functions returned by .on()
                     this.gameStartEventUnsubscribes = [
-                        globalThis.state.board.on('before-game-start', beforeGameStartHandler),
-                        globalThis.state.board.on('emitNewGame', emitNewGameHandler),
-                        globalThis.state.board.on('emitEndGame', emitEndGameHandler)
+                        globalThis.state.board.on('newGame', newGameHandler),
+                        globalThis.state.board.on('endGame', endGameHandler)
                     ];
                 }
 
@@ -5776,13 +5516,6 @@ if (window.CustomBattles) {
 
                 const board = globalThis.state.board;
                 this.sceneSpriteGameEventUnsubscribes = [
-                    board.on('before-game-start', () => {
-                        if (!this.shouldApplySceneSpriteReplacements()) return;
-                        this.resetSceneSpriteReplacements();
-                    }),
-                    board.on('emitNewGame', () => {
-                        this.scheduleSceneSpriteReplacementsForGameStart();
-                    }),
                     board.on('newGame', () => {
                         this.scheduleSceneSpriteReplacementsForGameStart();
                     })
@@ -5855,44 +5588,6 @@ if (window.CustomBattles) {
                 } catch (error) {
                     console.error('[Custom Battles] Error resetting sandbox battle state:', error);
                 }
-            }
-
-            setupAutoSetupVillainSync(activationCallback) {
-                if (this.autoSetupVillainSyncUnsub) {
-                    try {
-                        if (typeof this.autoSetupVillainSyncUnsub === 'function') {
-                            this.autoSetupVillainSyncUnsub();
-                        } else if (this.autoSetupVillainSyncUnsub.unsubscribe) {
-                            this.autoSetupVillainSyncUnsub.unsubscribe();
-                        } else if (globalThis.state.board?.off && this.autoSetupVillainSyncHandler) {
-                            globalThis.state.board.off('autoSetupBoard', this.autoSetupVillainSyncHandler);
-                        }
-                    } catch (e) {}
-                    this.autoSetupVillainSyncUnsub = null;
-                }
-
-                this.autoSetupVillainSyncHandler = () => {
-                    if (!this.isActive || !this.shouldRestrictionsBeActive(activationCallback)) return;
-                    if (this.isBoardBattleActive()) return;
-
-                    this.removeDuplicateAlliesFromBoard(this._overlapToastCallback || null);
-                    this.removeAlliesOverlappingVillains(this._overlapToastCallback || null);
-                    this.removeAlliesOverlappingForcedAllies(this._overlapToastCallback || null);
-                    this.removeAlliesOutsideAllowedTiles(this._overlapToastCallback || null);
-
-                    if (!this.customVillainPlacementReady || this.boardSetupLock) return;
-                    if (this.autoSetupVillainSyncTimer) {
-                        clearTimeout(this.autoSetupVillainSyncTimer);
-                    }
-                    this.autoSetupVillainSyncTimer = setTimeout(() => {
-                        if (!this.isActive || !this.shouldRestrictionsBeActive(activationCallback)) return;
-                        if (!this.customVillainPlacementReady || this.boardSetupLock || this.isBoardBattleActive()) return;
-                        this.syncCustomVillainsIfNeeded();
-                    }, 75);
-                };
-
-                this.autoSetupVillainSyncUnsub = globalThis.state.board.on('autoSetupBoard', this.autoSetupVillainSyncHandler);
-                console.log(`[Custom Battles][${this.config.name || 'Battle'}] autoSetupBoard villain sync set up`);
             }
 
             setup(activationCallback, showToastCallback) {
@@ -5973,7 +5668,6 @@ if (window.CustomBattles) {
 
                 if (this.config.villains?.length) {
                     this.setupAllyVillainOverlapPrevention(activationCallback, showToastCallback);
-                    this.setupAutoSetupVillainSync(activationCallback);
                 }
 
                 this.setupForcedAllyWatch(activationCallback);
@@ -6062,10 +5756,6 @@ if (window.CustomBattles) {
                     this.allyVillainOverlapHandler = null;
                 }
 
-                // Unsubscribe from autoSetupBoard event
-                globalThis.BestiaryModAPI.util.unsubscribe(this.setupUnsubscribe);
-                this.setupUnsubscribe = null;
-
                 // Cleanup victory/defeat subscription
                 if (this.subscriptions.victoryDefeat) {
                     this.subscriptions.victoryDefeat.unsubscribe();
@@ -6081,10 +5771,6 @@ if (window.CustomBattles) {
                     this.genericNewGameUnsub = null;
                 }
 
-                if (this.autoSetupVillainSyncTimer) {
-                    clearTimeout(this.autoSetupVillainSyncTimer);
-                    this.autoSetupVillainSyncTimer = null;
-                }
                 if (this.pendingVillainSyncTimer) {
                     clearTimeout(this.pendingVillainSyncTimer);
                     this.pendingVillainSyncTimer = null;
@@ -6107,22 +5793,6 @@ if (window.CustomBattles) {
                     }
                     this.forcedAllyWatchUnsub = null;
                 }
-                if (this.autoSetupVillainSyncUnsub) {
-                    try {
-                        if (typeof this.autoSetupVillainSyncUnsub === 'function') {
-                            this.autoSetupVillainSyncUnsub();
-                        } else if (this.autoSetupVillainSyncUnsub.unsubscribe) {
-                            this.autoSetupVillainSyncUnsub.unsubscribe();
-                        } else if (globalThis.state.board?.off && this.autoSetupVillainSyncHandler) {
-                            globalThis.state.board.off('autoSetupBoard', this.autoSetupVillainSyncHandler);
-                        }
-                    } catch (e) {
-                        console.error('[Custom Battles] Error unsubscribing from autoSetupBoard villain sync:', e);
-                    }
-                    this.autoSetupVillainSyncUnsub = null;
-                    this.autoSetupVillainSyncHandler = null;
-                }
-
                 // Cleanup stop button disabler
                 if (this.startButtonClickHandler) {
                     document.removeEventListener('click', this.startButtonClickHandler, true);

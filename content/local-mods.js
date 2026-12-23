@@ -944,7 +944,6 @@ function timeStoreSubscribers() {
   if (typeof board?.on !== 'function' || board.on.__baTimed) return;
   // Registered before any mod's listener, so a world's emitters are wrapped before mods subscribe to them.
   board.on('newGame', timeWorldEvents);
-  board.on('emitNewGame', timeWorldEvents);
   timeRegistrations(board, 'on', 1, ([eventName]) => `board ${eventName}`);
 }
 

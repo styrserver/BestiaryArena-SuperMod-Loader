@@ -69,7 +69,7 @@
 
   /** The number a minified variable is declared as (`iw=3500`, or `ar=HX(1e3)` -> 1000) nearest before `at`, else null. */
   function declaredNumber(src, name, at) {
-    const decl = new RegExp(String.raw`(?:^|[,;{}\s])${name.replace(/\$/g, '\\$')}=(?:\(0,[A-Za-z_$][\w$]*\.HX\)\()?(\d+\.?\d*(?:e[+-]?\d+)?)\)?(?=[,;])`, 'gi');
+    const decl = new RegExp(String.raw`(?:^|[,;{}\s])${name.replace(/\$/g, '\\$')}=(?:\(0,[A-Za-z_$][\w$]*\.HX0?\)\()?(\d+\.?\d*(?:e[+-]?\d+)?)\)?(?=[,;])`, 'gi');
     let found = null;
     for (let m; (m = decl.exec(src.slice(0, at))); ) found = Number(m[1]);
     return found;
@@ -78,11 +78,11 @@
   /** Returns { v, ms } (ms: already milliseconds, i.e. wrapped in the game's ms->ticks `HX()`). */
   function scalar(raw, src, at) {
     const v = String(raw).trim();
-    const ms = /^\(0,[A-Za-z_$][\w$]*\.HX\)\(([\d.e+-]+)\)$/.exec(v);
+    const ms = /^\(0,[A-Za-z_$][\w$]*\.HX0?\)\(([\d.e+-]+)\)$/.exec(v);
     if (ms) return { v: Number(ms[1]), ms: true };
     // `HX(iw)` with `iw=3500` declared just above the table (Elf Arcanist's channel time): the nearest earlier
     // numeric declaration of that name.
-    const viaVar = /^\(0,[A-Za-z_$][\w$]*\.HX\)\(([A-Za-z_$][\w$]*)\)$/.exec(v);
+    const viaVar = /^\(0,[A-Za-z_$][\w$]*\.HX0?\)\(([A-Za-z_$][\w$]*)\)$/.exec(v);
     if (viaVar && src) {
       const found = declaredNumber(src, viaVar[1], at);
       if (found != null) return { v: found, ms: true };
@@ -126,7 +126,7 @@
 
   /** The attack delay in ms written in `seg` (which starts at offset `from` of `src`), or null. */
   function readAttackDelay(src, seg, from) {
-    const delay = /attackDelayTicks:(?:\(0,[\w$]+\.HX\)\(([\d.e+-]+)\)|(\d+)|([A-Za-z_$][\w$]*)(?=[,}]))/.exec(seg);
+    const delay = /attackDelayTicks:(?:\(0,[\w$]+\.HX0?\)\(([\d.e+-]+)\)|(\d+)|([A-Za-z_$][\w$]*)(?=[,}]))/.exec(seg);
     // `attackDelayTicks:ar` with `ar=HX(1e3)` declared above (Goblin, Rotworm): read the variable
     const viaVar = delay?.[3] ? declaredNumber(src, delay[3], from + delay.index) : null;
     return delay ? (viaVar != null ? viaVar : delay[1] ? Number(delay[1]) : delay[2] ? Number(delay[2]) * MS_PER_TICK : null) : null;
@@ -367,7 +367,7 @@
       }
       // Creatures that already list INITIAL_*COOLDOWN* among their constants keep that single source.
       if (!Object.keys(constants || {}).some((key) => /INITIAL.*COOLDOWN|COOLDOWN.*INITIAL/.test(key))) {
-        const ic = single(body, /initialCooldownTicks:(?:\(0,[\w$]+\.HX\)\(([\d.e+-]+)\)|(\d+))[,}]/g,
+        const ic = single(body, /initialCooldownTicks:(?:\(0,[\w$]+\.HX0?\)\(([\d.e+-]+)\)|(\d+))[,}]/g,
           (m) => (m[1] ? Number(m[1]) : Number(m[2]) * MS_PER_TICK));
         if (ic > 0) fields.ic = ic;
       }

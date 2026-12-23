@@ -4,6 +4,56 @@
   },
   "notes": [
     {
+      "version": "5.9.4",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "fixed",
+          "text": "The session widget updates as soon as a battle starts or ends."
+        },
+        {
+          "mod": "Bestiary Automator",
+          "type": "fixed",
+          "text": "Opening the map picker stops a pending battle restart."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "fixed",
+          "text": "A finished task is claimed right after the battle."
+        },
+        {
+          "mod": "Board Analyzer",
+          "type": "fixed",
+          "text": "Fast simulation works again after the game update."
+        },
+        {
+          "mod": "Challenges",
+          "type": "fixed",
+          "text": "Enemies stay in place when you load a team, and turning the mod off brings back your creatures."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Buttons and filters now fill the panel width."
+        },
+        {
+          "mod": "Map Editor",
+          "type": "fixed",
+          "text": "Placed creatures come back after Auto-setup in a test battle."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "The autoplay refresh timer restarts when you switch to autoplay."
+        },
+        {
+          "mod": "Quests",
+          "type": "fixed",
+          "text": "Battle enemies no longer go missing when you load teams in quick succession."
+        }
+      ]
+    },
+    {
       "version": "5.9.3",
       "changes": [
         {

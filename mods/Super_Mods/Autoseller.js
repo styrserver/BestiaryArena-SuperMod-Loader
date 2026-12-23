@@ -9282,7 +9282,8 @@
             });
             
             // Listen for game start/end events for additional widget updates
-            boardEventSubs.push(globalThis.state.board.on('emitNewGame', () => {
+            boardEventSubs.push(globalThis.state.board.on('newGame', () => {
+                if (window.ModCoordination?.isModActive('Board Analyzer')) return;
                 scheduleLootTableMirrorRefresh();
                 if (shouldShowAutosellerWidget()) {
                     const timeoutId = setTimeout(() => {
@@ -9293,11 +9294,9 @@
                 }
             }));
             
-            boardEventSubs.push(globalThis.state.board.on('emitEndGame', () => {
-                const seed = globalThis.state?.board?.getSnapshot?.()?.context?.serverResults?.seed
-                    ?? latestServerResults?.seed
-                    ?? null;
-                noteBattleEndedForEquipDust('emitEndGame', seed);
+            boardEventSubs.push(globalThis.state.board.on('endGame', () => {
+                if (window.ModCoordination?.isModActive('Board Analyzer')) return;
+                // Widget only: rewards and dusting of this battle belong to onGameEndDetected (world.onGameEnd).
                 if (shouldShowAutosellerWidget()) {
                     const timeoutId = setTimeout(() => {
                         if (isCleaningUp) return;

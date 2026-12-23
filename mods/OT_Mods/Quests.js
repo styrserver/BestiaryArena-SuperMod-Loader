@@ -3578,7 +3578,7 @@ function createNPCCooldownManager() {
   // =======================
   let playerUsedHoleToMornenion = false; // Track if player used hole to enter Mornenion
   let mornenionBattle = null; // CustomBattle instance for Mornenion
-  // Set true the instant Start is detected (click handler / before-game-start hook),
+  // Set true the instant Start is detected (click handler / gameStarted hook),
   // before CustomBattles' own isBoardBattleActive() has necessarily flipped true yet.
   // Lets applyMornenionTileMutations() know to skip placement-phase mask logic even
   // during that brief window — see the guard where it's read, below. Reset on cleanup so
@@ -3784,7 +3784,7 @@ function createNPCCooldownManager() {
    * for how each boss instance is wired up.
    *
    * Each instance is fully self-contained: it tracks its own battle-world reference (via
-   * its own board.on('newGame'/'emitNewGame') subscription, set up by setupObserver()),
+   * its own board.on('newGame') subscription, set up by setupObserver()),
    * polls for HP changes while active, and mounts/unmounts its own DOM + <style> tag.
    *
    * @param {string} id - short slug, namespaces this bar's DOM id/classes (e.g. 'ghaz')
@@ -3792,7 +3792,7 @@ function createNPCCooldownManager() {
    * @param {() => string} getIconUrl - icon image URL for the 28x28 portrait
    * @param {() => boolean} isActive - is this boss's fight the one currently in progress
    * @param {(world: any) => any} findActor - resolve this boss's live battle actor from a
-   *   battle-world object (the `event.world` payload from board.on('newGame'/'emitNewGame'))
+   *   battle-world object (the `event.world` payload from board.on('newGame'))
    */
   // `onDeath` fires once, edge-triggered, the first poll tick after the tracked actor goes
   // from alive to dead (readHpValues().alive flips true → false) — independent of whatever
@@ -4123,8 +4123,7 @@ function createNPCCooldownManager() {
       const board = globalThis.state?.board;
       if (!board?.on) return;
       const unsubNew = board.on('newGame', (event) => handleWorldEvent(event?.world || null));
-      const unsubEmit = board.on('emitNewGame', (event) => handleWorldEvent(event?.world || null));
-      worldUnsubs = [unsubNew, unsubEmit].filter(Boolean);
+      worldUnsubs = [unsubNew].filter(Boolean);
     }
 
     function cleanupSystem() {
@@ -23344,7 +23343,7 @@ function createNPCCooldownManager() {
   }
 
   // CustomBattles is supposed to lift the placement mask itself the instant Start is
-  // clicked (it listens for the native 'before-game-start'/'emitNewGame' events and calls
+  // clicked (its board subscription sees gameStarted turn true and calls
   // restorePlacementHitboxes()), restoring the real combat hitboxes before the fight
   // begins. That self-heal has already been shown to silently fail for Mornenion at the
   // ally-drag-end transition (see scheduleMornenionHitboxResync above) — same shared
@@ -23373,6 +23372,7 @@ function createNPCCooldownManager() {
     mornenionBattleStarting = true;
     writeMornenionRawHitboxes();
     mornenionBattle._placementHitboxMaskActive = false;
+    mornenionBattle._placementHitboxSnapshot = null; // else CustomBattles writes it back over the forced hitboxes
     checkMornenionHitboxIntegrity(`${source}: after forced write`);
     if (typeof scheduleMornenionBattlefieldVisuals === 'function') scheduleMornenionBattlefieldVisuals();
   }
@@ -23512,6 +23512,7 @@ function createNPCCooldownManager() {
     spiderLairBattleStarting = true;
     writeSpiderLairRawHitboxes();
     spiderLairBattle._placementHitboxMaskActive = false;
+    spiderLairBattle._placementHitboxSnapshot = null; // else CustomBattles writes it back over the forced hitboxes
     checkSpiderLairHitboxIntegrity(`${source}: after forced write`);
     logSpiderLairHitboxTable(`${source}: after forced write`);
     logSpiderLairBoardOwnership(`${source}: after forced write`);
@@ -23524,42 +23525,50 @@ function createNPCCooldownManager() {
   // Deliberately NOT registered inline at module load — globalThis.state.board isn't
   // guaranteed to exist yet at that point — so retry instead, same pattern as
   // trackCreaturePlacements below.
-  // Single shared dispatcher rather than one board.on('before-game-start', ...) listener
-  // per quest — registering multiple raw board.on listeners for the same native event is
+  // Single shared dispatcher rather than one board subscription
+  // per quest — registering several for the same moment is
   // more fragile to get right (ordering, cleanup) than one listener that calls each
   // quest's trigger function, each of which already self-guards on its own
   // playerUsed*/battle-instance state, so at most one of them actually does anything for
   // any given battle start.
   let questBattleStartHookRegistered = false;
-  let questBattleStartBoardHandler = null;
   let questBattleStartBoardUnsub = null;
   function handleQuestBattleStartFromBoardEvent() {
-    triggerMornenionBattleStart('before-game-start');
-    triggerSpiderLairBattleStart('before-game-start');
+    triggerMornenionBattleStart('gameStarted');
+    triggerSpiderLairBattleStart('gameStarted');
   }
   function registerQuestBattleStartHitboxSafetyNet(retryCount = 0) {
     if (questBattleStartHookRegistered) return;
-    if (!globalThis.state?.board?.on) {
+    if (!globalThis.state?.board?.subscribe) {
       if (retryCount < 40) {
         setTimeout(() => registerQuestBattleStartHitboxSafetyNet(retryCount + 1), 250);
       } else {
-        console.warn('[Quests Mod] state.board.on never became available — before-game-start hitbox safety net not installed');
+        console.warn('[Quests Mod] state.board never became available — battle-start hitbox safety net not installed');
       }
       return;
     }
-    questBattleStartBoardHandler = handleQuestBattleStartFromBoardEvent;
-    questBattleStartBoardUnsub = globalThis.state.board.on('before-game-start', questBattleStartBoardHandler);
+    // The game emits no event before a battle. Store subscribers run inside the write that sets gameStarted,
+    // so this is still ahead of React building the battle world (`newGame` is too late: the world exists by then).
+    // Covers Start, autoplay and sandbox.
+    const board = globalThis.state.board;
+    let wasStarted = board.getSnapshot()?.context?.gameStarted === true;
+    questBattleStartBoardUnsub = board.subscribe((state) => {
+      const isStarted = state?.context?.gameStarted === true;
+      const isStarting = isStarted && !wasStarted;
+      wasStarted = isStarted; // first: the handler itself can write board state and re-enter here
+      if (!isStarting) return;
+      try {
+        handleQuestBattleStartFromBoardEvent();
+      } catch (error) {
+        console.error('[Quests Mod] Error in battle-start hitbox safety net:', error);
+      }
+    });
     questBattleStartHookRegistered = true;
   }
   registerQuestBattleStartHitboxSafetyNet();
 
-  // Primary mechanism, not just backup: 'before-game-start'/'emitNewGame' never fired at
-  // all when testing Start in sandbox mode (no log line, from us or from
-  // "[Custom Battles]"'s own handler for the same event). custom-battles.js's own
-  // setupStopButtonDisabler() hits the same gap — its comment literally calls the event
-  // listener "a backup" to a document-level click(capture) handler that matches the
-  // Start/Play button by its text content, which is the one mechanism actually confirmed
-  // to fire in sandbox mode. Mirror that approach here instead of trusting the event.
+  // Early pass on the Start click itself (matched by button text), so the board is already right while the
+  // server answers. The gameStarted subscription above runs again right before the battle is built.
   function handleQuestStartButtonClick(event) {
     const button = event.target?.closest?.('button');
     if (!button) return;
@@ -23661,7 +23670,7 @@ function createNPCCooldownManager() {
 
     // Placement-phase-only: masking exists to steer where allies can be dropped before
     // the fight starts. Once the battle is active (or on its way there — this function is
-    // now also called from the Start-click/before-game-start hooks to reapply the DOM
+    // now also called from the Start-click/gameStarted hooks to reapply the DOM
     // decor a combat-scene re-render just wiped), re-masking is not just unnecessary but
     // actively harmful — isBoardBattleActive() can still read false for a brief instant
     // right after Start is clicked (native gameStarted hasn't flipped yet), so calling
@@ -23713,6 +23722,8 @@ function createNPCCooldownManager() {
   function addSpecificVillains() {
     if (mornenionBattle) {
       mornenionBattle.addVillains();
+      // CustomBattles then restores villains that go missing while the overlay hider's re-add is debounced
+      mornenionBattle.markCustomVillainPlacementReady(true);
       scheduleMornenionBattlefieldVisuals();
     } else {
       console.warn('[Quests Mod][Villain Adder] Mornenion battle not initialized');
@@ -26150,7 +26161,7 @@ function createNPCCooldownManager() {
           // `boardConfig: []` wipe here: that also deletes the player's own ally pieces
           // (breaks the "Creatures allowed: N/M" status toast — it reads boardConfig too)
           // and doesn't even stick, since the engine's own villain-resync watchers
-          // (syncCustomVillainsIfNeeded / autoSetupVillainSyncHandler) rebuild villains
+          // (syncCustomVillainsIfNeeded) rebuild villains
           // from config.villains the moment gameStarted flips back to false. Mutating
           // config.villains to empty FIRST, then using the engine's own rebuild path
           // (forceImmediateBoardRewrite -> removeOriginalVillains), removes only the
@@ -41503,7 +41514,7 @@ function createNPCCooldownManager() {
         ghazLastPseudoLavahole2Tick = null;
         ghazBoardEntityCache = { at: 0, value: null };
         if (ghazLavaholeInterval) { clearInterval(ghazLavaholeInterval); ghazLavaholeInterval = null; }
-        // ghazBossHpBar shows/updates itself via its own newGame/emitNewGame subscription.
+        // ghazBossHpBar shows/updates itself via its own newGame subscription.
         patchGhazAbilityCooldownTo3s(event?.world || null);
         const LAVAHOLE_POLL_MS = 1000;
         let internalTick = 0;
@@ -41521,9 +41532,6 @@ function createNPCCooldownManager() {
           triggerGhazPseudoLavahole2Pulse(internalTick);
         }, LAVAHOLE_POLL_MS);
       }));
-      pushUnsub(board?.on?.('emitNewGame', (event) => {
-        if (event?.world) ghazBattleWorld = event.world;
-      }));
       ghazNewGameDebugUnsub = () => {
         unsubs.forEach((u) => {
           try {
@@ -41533,7 +41541,7 @@ function createNPCCooldownManager() {
         });
       };
     } catch (error) {
-      console.warn('[Quests Mod][Weakened Archdemon][Debug] Could not subscribe newGame/emitNewGame:', error);
+      console.warn('[Quests Mod][Weakened Archdemon][Debug] Could not subscribe newGame:', error);
     }
   }
 
@@ -45676,21 +45684,14 @@ function createNPCCooldownManager() {
     // Cleanup quest overlay hider
     cleanupQuestOverlayHider();
 
-    // Cleanup before-game-start hitbox safety-net board hook
+    // Cleanup battle-start hitbox safety-net board hook
     if (questBattleStartHookRegistered) {
       try {
-        if (typeof questBattleStartBoardUnsub === 'function') {
-          questBattleStartBoardUnsub();
-        } else if (questBattleStartBoardUnsub && typeof questBattleStartBoardUnsub.unsubscribe === 'function') {
-          questBattleStartBoardUnsub.unsubscribe();
-        } else if (globalThis.state?.board?.off && questBattleStartBoardHandler) {
-          globalThis.state.board.off('before-game-start', questBattleStartBoardHandler);
-        }
+        globalThis.BestiaryModAPI.util.unsubscribe(questBattleStartBoardUnsub);
       } catch (e) {
-        console.warn('[Quests Mod] Error removing before-game-start safety-net hook:', e);
+        console.warn('[Quests Mod] Error removing battle-start safety-net hook:', e);
       }
       questBattleStartBoardUnsub = null;
-      questBattleStartBoardHandler = null;
       questBattleStartHookRegistered = false;
     }
 

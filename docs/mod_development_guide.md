@@ -728,6 +728,14 @@ guess (static canvas, mirrored frame, canvas name label) looked wrong next to th
   1px black outline via text-shadow) over a 27px x 4px bar (1px black border, black background, fill = hp%). Villains
   use `#ff6666`. The HUD sits above the tile, not above the 64px sprite box (an earlier version put it on the sprite
   box and floated too high).
+- **HP bar in battle.** The king's bar is `sum(hp.currentHP) / sum(hp.max)` over `world.grid.actors.filter(a => a.villain)`,
+  a list frozen at battle start (summons do not count), re-read on every `actor.subscribe` and clamped to at least
+  `1/25`. The ally does the same with `!a.villain` (`followAllyEggTeam`), from the `newGame` world. The setup board
+  (`context.gameStarted` false) shows a full bar.
+- **Death.** `world.onGameEnd` with winner `"villains"` (your team lost) runs `killAllyEgg`: effect 264 (grim reaper, z 10000)
+  on his tile, 500 ms later the sprite and HUD are hidden and effect 1 (bleed, opacity 0.8), item 2886 (blood pool, crop x 2)
+  and the human corpse (111, or 4247 when the player flag `alt` is set; both opacity 0.4) appear. Pool and corpse are
+  appended to the tile element like the game's portal. All of it is undone once `gameStarted` is false.
 - **Speech bubbles** copy the game's world message entity (the one behind a creature's "Ti says: ss?"; chunk class
   with `content: [{ text, color: "message" }]`): a 32px x 32px tile box (the tile's `right`/`bottom`, `z-index: 40000`
   = `MONSTER_SOUND`) holding a centred column (`revert-pixel-font-spacing-tight`) with one nowrap 16px outlined line
@@ -743,7 +751,7 @@ guess (static canvas, mirrored frame, canvas name label) looked wrong next to th
   - *Which sentence.* Shuffle bag over `ALLY_EGG_SAYINGS`: every sentence once per round in random order, and the
     first sentence of a new round is never the one just said.
 - **Behaviour like the king.** Walks 2-5 s rest / 600 ms step; stays still once the battle has a **result** (the king
-  keeps walking during the fight: `isPaused: battleWinner !== null`); the mod pauses on `emitEndGame` and resumes at the next `newGame`. The blood pool
+  keeps walking during the fight: `isPaused: battleWinner !== null`); the mod pauses on `endGame` and resumes on the setup board. The blood pool
   under him is drawn **only after he died**, so a living ally has none.
 - **Scope and cleanup.** Gate on `selectedMap.selectedRoom.type === 'king'`, remove everything otherwise. Also remove it while the player is the
   reigning king (`getAllyEggKingName`): the game already draws them on the board. Cleanup

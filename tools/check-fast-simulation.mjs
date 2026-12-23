@@ -105,8 +105,10 @@ function buildChecks(chunks) {
   check('tier module exports DG', exportsInclude(modules(['sacrificeCount:', 'Invalid current tier']), ['DG']));
   const rules = first(/\bFc:function\(\)\{return/);
   const rulesBody = rules ? moduleAround(rules.text, rules.m.index) : null;
-  check('rules module exports Fc, B$, tt, nb and js', rulesBody !== null && ['Fc', 'B$', 'tt', 'nb', 'js'].every((n) => exportNames(rulesBody).has(n)));
-  check('rules.nb still has maxByTier', rulesBody !== null && rulesBody.includes('maxByTier'));
+  // Current name first, then the one before it: the same lists as pickRule() in getNativeCombat().
+  check('rules module exports Fc, B$5, ttA, nbd and jsQ', rulesBody !== null
+    && [['Fc'], ['B$5', 'B$'], ['ttA', 'tt'], ['nbd', 'nb'], ['jsQ', 'js']].every((names) => names.some((n) => exportNames(rulesBody).has(n))));
+  check('level caps still have maxByTier', rulesBody !== null && rulesBody.includes('maxByTier'));
 
   // The game's own sandbox setup, which createWorld()/capture() copy.
   check('sandbox world: seed from customSandboxSeed, sandbox:!0, floor',
@@ -115,13 +117,13 @@ function buildChecks(chunks) {
     first(/toSorted\(\((\w+),(\w+)\)=>\+\2\.villain-\+\1\.villain\|\|\1\.tileIndex-\2\.tileIndex\)/));
   check('every spawned piece is tagged "playerMonster"',
     first(/of \w+\)\w+\.spawnMonster\(\w+\)\.tags\.add\("playerMonster"\)/));
-  check('"file" pieces: tier from DG, genes from Fc + B$*floor, awaken from floor >= tt',
-    first(/"file"===\w+\.type\)return\{\.\.\.\w+,tier:\(0,\w+\.DG\)\(\{floor:\w+,level:\w+\.level\}\),genes:\w+\(\{baseGenes:\w+\.Fc,floor:\w+\}\),[^]*?awaken:\w+>=\w+\.tt\}/)
-      && first(/baseGenes:\w+,floor:\w+\}=\w+,\w+=\w+\.B\$\*\w+;return\{hp:\w+\.hp\+\w+,ap:\w+\.ap\+\w+,ad:\w+\.ad\+\w+,armor:\w+\.armor\+\w+,magicResist:\w+\.magicResist\+\w+\}/));
+  check('"file" pieces: tier from DG, genes from Fc + B$5*floor, awaken from floor >= ttA',
+    first(/"file"===\w+\.type\)return\{\.\.\.\w+,tier:\(0,\w+\.DG\)\(\{floor:\w+,level:\w+\.level\}\),genes:\w+\(\{baseGenes:\w+\.Fc,floor:\w+\}\),[^]*?awaken:\w+>=\w+\.ttA?\}/)
+      && first(/baseGenes:\w+,floor:\w+\}=\w+,\w+=\w+\.B\$5?\*\w+;return\{hp:\w+\.hp\+\w+,ap:\w+\.ap\+\w+,ad:\w+\.ad\+\w+,armor:\w+\.armor\+\w+,magicResist:\w+\.magicResist\+\w+\}/));
   check('"custom" pieces keep their fields and only rewrite equip',
     first(/"custom"===\w+\.type\)return\{\.\.\.\w+,equip:\w+\.equip\?\{\.\.\.\w+\.equip,id:/));
-  check('player pieces: gameId, genes, level, tier, shiny, direction "south", awaken from js(tier)',
-    first(/gameId:\w+\.gameId,tileIndex:\w+\.tileIndex,villain:\w+\.villain,genes:\w+\.genes,level:\w+\.level,tier:\w+\.tier,shiny:\w+\.shiny,direction:"south"[^]*?awaken:\(0,\w+\.js\)\(\w+\.tier\)/));
+  check('player pieces: gameId, genes, level, tier, shiny, direction "south", awaken from jsQ(tier)',
+    first(/gameId:\w+\.gameId,tileIndex:\w+\.tileIndex,villain:\w+\.villain,genes:\w+\.genes,level:\w+\.level,tier:\w+\.tier,shiny:\w+\.shiny,direction:"south"[^]*?awaken:\(0,\w+\.jsQ?\)\(\w+\.tier\)/));
 
   // Rank maths the game applies at the end of a battle.
   check('rank: survivors are non-villain, alive and tagged "playerMonster"',

@@ -3664,8 +3664,7 @@ function bindHotkeyConfigRowInModal(captureButton, resetButton, configKey, defau
 
 // Subscriptions state
 const subscriptions = {
-  autoplayRefreshGame: null,
-  autoplayRefreshSetPlayMode: null
+  autoplayRefreshGame: null
 };
 
 
@@ -15465,16 +15464,6 @@ const EASTER_EGG_DEMON_OUTFIT_ID = 35;
 const EASTER_EGG_DEMON_ORIGINAL_ID_ATTR = 'easterEggOriginalIdClass';
 const EASTER_EGG_DEMON_CHANCE = 0.05;
 const EASTER_EGG_ANNIHILATOR_QUEST_NAME = 'The Annihilator Quest';
-// 'newGame' and 'emitNewGame' can both fire for the same battle start (see
-// handleEasterEggBattleStart) — treat triggers within this window as one battle rather
-// than rolling twice. Also used instead of an emitEndGame-driven reset, since emitEndGame
-// turned out to be just as unreliable across trigger paths (manual/autoplay/sandbox) as
-// relying on a single new-game event was. Kept short on purpose: the two events for ONE
-// battle fire within the same tick, but back-to-back floors under fast/turbo autoplay can
-// legitimately start a new battle well under a second after the last one ended — a wide
-// window here silently eats real rolls for those floors (suspected cause of a battle
-// showing zero Easter Egg activity at all, not even the "skipping roll" log).
-const EASTER_EGG_ROLL_DEBOUNCE_MS = 300;
 
 // Each demon-skinned enemy independently rolls this chance, once, to shout a taunt above
 // its own sprite for a few seconds.
@@ -15493,10 +15482,8 @@ let easterEggLastSpriteSummaryLog = '';
 
 let easterEggDemonObserver = null;
 let easterEggNewGameUnsub = null;
-let easterEggEmitNewGameUnsub = null;
 let easterEggEndGameUnsub = null;
 let easterEggActiveThisBattle = false;
-let easterEggLastRollAt = 0;
 let easterEggBattleWorld = null;
 
 function isAnnihilatorQuestRoomActive() {
@@ -15715,35 +15702,20 @@ function removeDemonEasterEggSprites() {
   }
 }
 
-// Board fires 'newGame' AND 'emitNewGame' for a battle start, but which one actually
-// reaches a listener registered by a different mod is inconsistent across trigger paths
-// (manual Start click vs autoplay vs sandbox) — Better_Analytics.js subscribes to both
-// for the same reason. Subscribe to both here too and dedupe with a time window so a
-// battle that fires both only rolls once — NOT an emitEndGame-driven per-battle flag,
-// since emitEndGame proved just as unreliable (a flag reset there could get stuck "rolled"
-// forever after the first battle and silently roll zero times for every battle after it).
+// The store emits exactly one `newGame` per battle, so every call is one roll.
 function handleEasterEggBattleStart(source, event) {
   if (!config.enableEasterEggs || isBlockedByAnalysisMods()) return;
   allyEggPaused = false;
   // custom-battles.js's own getActiveBattleWorld() prefers the world handed directly by
-  // the newGame/emitNewGame event over re-reading state.board's context afterwards — the
+  // the newGame event over re-reading state.board's context afterwards — the
   // rename step silently found zero live actors because ctx.world isn't reliably
   // repopulated after the fact, only the event payload carries it.
   if (event?.world?.grid?.actors) {
+    followAllyEggTeam(event.world);
     easterEggBattleWorld = event.world;
   }
-  const now = Date.now();
-  if (now - easterEggLastRollAt < EASTER_EGG_ROLL_DEBOUNCE_MS) {
-    console.log(
-      `[Mod Settings] Easter Egg (${source}): debounced (${now - easterEggLastRollAt}ms since last roll, ` +
-      `need >= ${EASTER_EGG_ROLL_DEBOUNCE_MS}ms) — treating as the same battle, not rolling again`
-    );
-    return;
-  }
-  easterEggLastRollAt = now;
-
   // Clear any demon skin left over from a previous battle in case that battle's
-  // emitEndGame never fired.
+  // endGame never fired.
   easterEggActiveThisBattle = false;
   removeDemonEasterEggSprites();
 
@@ -15825,6 +15797,121 @@ let allyEggBroken = false;
 // Like the king: keeps walking through the fight and stands still once the battle has a result,
 // until the next battle starts.
 let allyEggPaused = false;
+// Like the king, whose bar is the summed HP of the villains: the ally's bar is the summed HP of your own team as it
+// stood at battle start (later summons do not count). Full outside a battle, never empty (one pixel stays).
+const ALLY_EGG_HP_MIN = 1 / 25;
+let allyEggTeam = [];
+let allyEggTeamUnsubs = [];
+// The king's death, for when your team loses: grim reaper on his tile, and 500 ms later the sprite and HUD are gone,
+// with a bleed effect, a red blood pool and a human corpse left behind until the setup board is back.
+const ALLY_EGG_DEATH_CLASS = 'mod-settings-ally-egg-death';
+const ALLY_EGG_DIES_AFTER_MS = 500;
+const ALLY_EGG_EFFECT_GRIM_REAPER = 264;
+const ALLY_EGG_EFFECT_BLEED = 1;
+const ALLY_EGG_ITEM_BLOOD_POOL = 2886;
+const ALLY_EGG_ITEM_CORPSE = { male: 111, female: 4247 };
+let allyEggDead = false;
+let allyEggDeathTimer = null;
+
+function getAllyEggHpPercent() {
+  let current = 0;
+  let max = 0;
+  for (const { hp } of allyEggTeam) {
+    current += hp.currentHP;
+    max += hp.max;
+  }
+  return max > 0 ? Math.min(1, Math.max(current / max, ALLY_EGG_HP_MIN)) : 1;
+}
+
+function renderAllyEggHp() {
+  const fill = document.querySelector(`#${ALLY_EGG_HUD_ID} [data-ally-egg-hp]`);
+  if (!fill) return;
+  const width = `${100 * getAllyEggHpPercent()}%`;
+  if (fill.style.width !== width) fill.style.width = width;
+}
+
+function unfollowAllyEggTeam() {
+  allyEggTeamUnsubs.forEach(unsubscribePowerSavingHandle);
+  allyEggTeamUnsubs = [];
+  allyEggTeam = [];
+}
+
+function followAllyEggTeam(world) {
+  unfollowAllyEggTeam();
+  if (globalThis.state?.board?.getSnapshot?.()?.context?.selectedMap?.selectedRoom?.type !== 'king') return;
+  allyEggTeam = world.grid.actors.filter((actor) => actor?.hp && !actor.villain);
+  allyEggTeamUnsubs = allyEggTeam.map((actor) => actor.subscribe(renderAllyEggHp));
+  allyEggTeamUnsubs.push(world.onGameEnd.once((winner) => {
+    if (winner === 'villains') killAllyEgg();
+  }));
+  renderAllyEggHp();
+}
+
+// The game's own effect and item markup: its CSS sizes, crops and animates both by the id class.
+function createAllyEggSprite(kind, spriteId, { cropX = 0, opacity, zIndex } = {}) {
+  const sprite = document.createElement('div');
+  sprite.className = `sprite ${kind} relative id-${spriteId}`;
+  if (opacity != null) sprite.style.opacity = String(opacity);
+  if (zIndex != null) sprite.style.zIndex = String(zIndex);
+  const viewport = document.createElement('div');
+  viewport.className = 'viewport';
+  const img = document.createElement('img');
+  img.className = 'spritesheet';
+  img.alt = '';
+  img.dataset.cropped = String(cropX > 0);
+  img.style.setProperty('--cropX', String(cropX));
+  img.style.setProperty('--cropY', '0');
+  if (kind === 'effect') {
+    img.style.setProperty('--finalOpacity', '0');
+    img.style.animationIterationCount = '1';
+  }
+  img.src = `/assets/${kind.toUpperCase()}/${spriteId}.webp`;
+  viewport.appendChild(img);
+  sprite.appendChild(viewport);
+  return sprite;
+}
+
+function isAllyEggFemale() {
+  try {
+    const flags = globalThis.state.player.getSnapshot().context.flags;
+    return new globalThis.state.utils.Flags(flags).isSet('alt');
+  } catch (_) {
+    return false;
+  }
+}
+
+function killAllyEgg() {
+  const node = document.getElementById(ALLY_EGG_ID);
+  const tile = getAllyEggTile(allyEggTileIndex);
+  if (allyEggDead || !node || !tile) return;
+  allyEggDead = true;
+  allyEggPaused = true;
+  if (allyEggTimer) clearTimeout(allyEggTimer);
+  allyEggTimer = null;
+  setAllyEggPose(node, 'idle', ALLY_EGG_REST_DIRECTION);
+  const effects = document.createElement('div');
+  effects.className = `${ALLY_EGG_DEATH_CLASS} pointer-events-none absolute size-scaled-sprite *:absolute *:bottom-0 *:right-0`;
+  effects.style.right = node.style.right;
+  effects.style.bottom = node.style.bottom;
+  effects.style.zIndex = '10000'; // the game's AREA_EFFECTS layer
+  effects.appendChild(createAllyEggSprite('effect', ALLY_EGG_EFFECT_GRIM_REAPER));
+  node.parentElement.appendChild(effects);
+  allyEggDeathTimer = setTimeout(() => {
+    allyEggDeathTimer = null;
+    node.style.display = 'none';
+    const hud = document.getElementById(ALLY_EGG_HUD_ID);
+    if (hud) hud.style.display = 'none';
+    effects.appendChild(createAllyEggSprite('effect', ALLY_EGG_EFFECT_BLEED, { opacity: 0.8 }));
+    // Pool and corpse lie on the tile itself (z = the game's BLOOD and ITEM layers inside a tile).
+    const corpse = createAllyEggSprite('item', isAllyEggFemale() ? ALLY_EGG_ITEM_CORPSE.female : ALLY_EGG_ITEM_CORPSE.male,
+      { opacity: 0.4, zIndex: 1000 });
+    const pool = createAllyEggSprite('item', ALLY_EGG_ITEM_BLOOD_POOL, { cropX: 2, opacity: 0.4, zIndex: 100 });
+    for (const remains of [pool, corpse]) {
+      remains.classList.add(ALLY_EGG_DEATH_CLASS);
+      tile.appendChild(remains);
+    }
+  }, ALLY_EGG_DIES_AFTER_MS);
+}
 
 function getAllyEggTile(slot) {
   return document.getElementById(`tile-index-${ALLY_EGG_TILES[slot]}`);
@@ -16023,6 +16110,15 @@ function applyAllyEasterEgg() {
     // Only on the King of the Hill board (room type "king"), never on other maps.
     const boardContext = globalThis.state?.board?.getSnapshot?.()?.context;
     const room = boardContext?.selectedMap?.selectedRoom;
+    // Back on the setup board: alive, walking and at full HP again, as for the king.
+    if (!boardContext?.gameStarted) {
+      if (allyEggDead) removeAllyEasterEgg();
+      allyEggPaused = false;
+      if (allyEggTeamUnsubs.length) {
+        unfollowAllyEggTeam();
+        renderAllyEggHp();
+      }
+    }
     if (room?.type !== 'king') {
       removeAllyEasterEgg();
       return;
@@ -16071,7 +16167,7 @@ function applyAllyEasterEgg() {
       };
       viewport.appendChild(img);
       sprite.appendChild(viewport);
-      // Name and full HP bar: the game's actor HUD, in the ally colour. The game centres a 192px column on the
+      // Name and HP bar: the game's actor HUD, in the ally colour. The game centres a 192px column on the
       // tile and puts its bottom edge on the tile's top edge; name = 16px pixel font, bar = 27px x 4px with a
       // 1px black border. It is its own layer (z 20000) so it stays above the creatures.
       const hud = document.createElement('div');
@@ -16094,7 +16190,8 @@ function applyAllyEasterEgg() {
       const fillWrap = document.createElement('div');
       fillWrap.style.cssText = 'position:absolute;left:0;top:0;display:flex;width:100%;height:100%;';
       const fill = document.createElement('div');
-      fill.style.cssText = `height:100%;flex-shrink:0;width:100%;background:${ALLY_EGG_ALLY_COLOR};`;
+      fill.dataset.allyEggHp = '';
+      fill.style.cssText = `height:100%;flex-shrink:0;width:${100 * getAllyEggHpPercent()}%;background:${ALLY_EGG_ALLY_COLOR};`;
       fillWrap.appendChild(fill);
       bar.appendChild(fillWrap);
       column.append(nameEl, bar);
@@ -16127,6 +16224,10 @@ function removeAllyEasterEgg() {
   allyEggSayDelayTimer = null;
   allyEggSayTimer = null;
   document.getElementById(ALLY_EGG_SAY_ID)?.remove();
+  if (allyEggDeathTimer) clearTimeout(allyEggDeathTimer);
+  allyEggDeathTimer = null;
+  allyEggDead = false;
+  document.querySelectorAll(`.${ALLY_EGG_DEATH_CLASS}`).forEach((el) => el.remove());
   allyEggLookKey = '';
   allyEggPaused = false;
   document.getElementById(ALLY_EGG_ID)?.remove();
@@ -16139,7 +16240,7 @@ function startEasterEggWatcher() {
     console.log('[Mod Settings] Easter Egg: watcher not started (setting disabled)');
     return;
   }
-  if (easterEggNewGameUnsub || easterEggEmitNewGameUnsub || easterEggEndGameUnsub || easterEggDemonObserver) {
+  if (easterEggNewGameUnsub || easterEggEndGameUnsub || easterEggDemonObserver) {
     console.log('[Mod Settings] Easter Egg: watcher already running, skipping duplicate start');
     return;
   }
@@ -16149,9 +16250,8 @@ function startEasterEggWatcher() {
   }
 
   easterEggNewGameUnsub = globalThis.state.board.on('newGame', (event) => handleEasterEggBattleStart('newGame', event));
-  easterEggEmitNewGameUnsub = globalThis.state.board.on('emitNewGame', (event) => handleEasterEggBattleStart('emitNewGame', event));
 
-  easterEggEndGameUnsub = globalThis.state.board.on('emitEndGame', () => {
+  easterEggEndGameUnsub = globalThis.state.board.on('endGame', () => {
     allyEggPaused = true;
     easterEggActiveThisBattle = false;
     removeDemonEasterEggSprites();
@@ -16171,20 +16271,16 @@ function stopEasterEggWatcher() {
     try { unsubscribePowerSavingHandle(easterEggNewGameUnsub); } catch (_) { /* ignore */ }
     easterEggNewGameUnsub = null;
   }
-  if (easterEggEmitNewGameUnsub) {
-    try { unsubscribePowerSavingHandle(easterEggEmitNewGameUnsub); } catch (_) { /* ignore */ }
-    easterEggEmitNewGameUnsub = null;
-  }
   if (easterEggEndGameUnsub) {
     try { unsubscribePowerSavingHandle(easterEggEndGameUnsub); } catch (_) { /* ignore */ }
     easterEggEndGameUnsub = null;
   }
   easterEggDemonObserver = disconnectObserver(easterEggDemonObserver, 'Easter Egg demon');
   easterEggActiveThisBattle = false;
-  easterEggLastRollAt = 0;
   easterEggBattleWorld = null;
   removeDemonEasterEggSprites();
   removeAllyEasterEgg();
+  unfollowAllyEggTeam();
   allyEggProfile = null;
   allyEggBroken = false;
 }
@@ -17296,7 +17392,7 @@ function ensurePowerSavingSessionListener() {
   } catch (_) { /* ignore */ }
 
   if (typeof board.on === 'function') {
-    for (const evt of ['emitNewGame', 'emitEndGame', 'setPlayMode', 'newGame', 'selectRoomById']) {
+    for (const evt of ['endGame', 'newGame']) {
       try {
         const sub = board.on(evt, () => {
           onSessionMaybeChanged();
@@ -20154,12 +20250,12 @@ function startBattleBoardObserver(options = {}) {
   }
   
   // Variables to store unsubscribe functions
-  let newGameUnsubscribe, endGameUnsubscribe, autoSetupUnsubscribe, boardConfigUnsubscribe;
+  let newGameUnsubscribe, endGameUnsubscribe, boardConfigUnsubscribe;
   
-  // Listen for board state changes (new games, game end, and auto-setup)
+  // Listen for board state changes (new games and game end)
   if (globalThis.state?.board?.on) {
     try {
-      newGameUnsubscribe = globalThis.state.board.on('emitNewGame', (event) => {
+      newGameUnsubscribe = globalThis.state.board.on('newGame', (event) => {
         if (isBlockedByAnalysisMods() || isPausedForAnalysis) return;
         console.log('[Mod Settings] New game started, re-applying shiny enemies...');
         scheduleTimeout(() => {
@@ -20168,21 +20264,12 @@ function startBattleBoardObserver(options = {}) {
       });
       
       // Listen for game end event
-      endGameUnsubscribe = globalThis.state.board.on('emitEndGame', (event) => {
+      endGameUnsubscribe = globalThis.state.board.on('endGame', (event) => {
         if (isBlockedByAnalysisMods() || isPausedForAnalysis) return;
         console.log('[Mod Settings] Game ended, re-applying shiny enemies...');
         scheduleTimeout(() => {
           applyShinyEnemies();
         }, 100);
-      });
-      
-      // Listen for auto-setup board event
-      autoSetupUnsubscribe = globalThis.state.board.on('autoSetupBoard', (event) => {
-        if (isBlockedByAnalysisMods() || isPausedForAnalysis) return;
-        console.log('[Mod Settings] Auto-setup detected, re-applying shiny enemies...');
-        scheduleTimeout(() => {
-          applyShinyEnemies();
-        }, 150);
       });
       
       if (!quiet) {
@@ -20227,7 +20314,6 @@ function startBattleBoardObserver(options = {}) {
   boardStateUnsubscribe = () => {
     unsubscribePowerSavingHandle(newGameUnsubscribe);
     unsubscribePowerSavingHandle(endGameUnsubscribe);
-    unsubscribePowerSavingHandle(autoSetupUnsubscribe);
     unsubscribePowerSavingHandle(boardConfigUnsubscribe);
   };
 }
@@ -20366,7 +20452,7 @@ function startAutoplayRefreshMonitor(options = {}) {
 
         // NOTE: do NOT reset the internal timer here. It is an independent
         // stopwatch that starts when the monitor starts / autoplay begins
-        // (see startAutoplayRefreshMonitor and the setPlayMode handler). During
+        // (see startAutoplayRefreshMonitor and the board subscription below). During
         // autoplay a newGame event fires every ~20-40s, so resetting it here
         // meant it could never accumulate to autoplayRefreshMinutes and the
         // timed refresh never triggered in 'internal'/'both' mode.
@@ -20380,22 +20466,15 @@ function startAutoplayRefreshMonitor(options = {}) {
         }, 100);
       });
       
-      // Also listen for setPlayMode when switching to autoplay
-      subscriptions.autoplayRefreshSetPlayMode = globalThis.state.board.on('setPlayMode', (event) => {
-        if (isBlockedByAnalysisMods()) return;
-
-        console.log(`[Mod Settings] setPlayMode event - mode: ${event.mode}`);
-        if (event.mode === 'autoplay') {
-          console.log('[Mod Settings] Autoplay mode set - checking refresh threshold');
-          resetInternalTimer();
-          checkAutoplayRefreshThreshold();
-        }
-      });
-      
-      // Subscribe to board state changes to track activity
+      // Track board activity, and restart the stopwatch when the play mode switches to autoplay (no event for that).
+      // Not updated during analysis, so a Board Analyzer run in sandbox does not count as a new autoplay session.
+      let lastPlayMode = globalThis.state.board.getSnapshot()?.context?.mode;
       subscriptions.autoplayRefreshBoardState = globalThis.state.board.subscribe((state) => {
         if (isBlockedByAnalysisMods()) return;
         resetBoardActivityTimer();
+        const mode = state?.context?.mode;
+        if (mode === 'autoplay' && lastPlayMode !== 'autoplay') resetInternalTimer();
+        lastPlayMode = mode;
       });
       
       if (!quiet) {
@@ -20726,14 +20805,6 @@ function stopAutoplayRefreshMonitor(options = {}) {
       subscriptions.autoplayRefreshGame = null;
       if (!quiet) {
         console.log('[Mod Settings] Autoplay refresh game subscription stopped');
-      }
-    }
-    
-    if (subscriptions.autoplayRefreshSetPlayMode) {
-      unsubscribePowerSavingHandle(subscriptions.autoplayRefreshSetPlayMode);
-      subscriptions.autoplayRefreshSetPlayMode = null;
-      if (!quiet) {
-        console.log('[Mod Settings] Autoplay refresh setPlayMode subscription stopped');
       }
     }
     
@@ -22248,7 +22319,6 @@ function cleanupBetterUI() {
     
     // Reset subscriptions
     subscriptions.autoplayRefreshGame = null;
-    subscriptions.autoplayRefreshSetPlayMode = null;
     
     // Reset playercount state
     playercountState.currentPlayerCount = null;

@@ -2944,6 +2944,11 @@ const subscribeToGameState = () => {
           return;
         }
 
+        // Cancel any ongoing countdown when a new game starts, also when the rest is debounced
+        if (currentCountdownTask) {
+          cancelCurrentCountdown();
+        }
+
         const now = Date.now();
         if (now - lastGameStateChange < GAME_STATE_DEBOUNCE_MS) {
           return;
@@ -2956,54 +2961,24 @@ const subscribeToGameState = () => {
         lastCubesSkipReasonLogged = null;
         fasterAutoplayExecutedThisSession = false;
         fasterAutoplayRunning = false;
-        
-        // Cancel any ongoing countdown when new game starts
-        if (currentCountdownTask) {
-          cancelCurrentCountdown();
-        }
       };
       
       // Subscribe to newGame event (primary handler)
       gameStateUnsubscribers.push(globalThis.state.board.on('newGame', handleNewGame));
       
-      // Subscribe to emitNewGame event (secondary handler for countdown cancellation only)
-      gameStateUnsubscribers.push(globalThis.state.board.on('emitNewGame', (event) => {
-        if (isAnalysisCoordinationActive()) {
-          return;
-        }
-        if (currentCountdownTask) {
-          console.log('[Bestiary Automator] Game started during countdown, cancelling...');
+      // Cancel the countdown if the map picker opens (user changing maps): it ends by clicking Start
+      gameStateUnsubscribers.push(globalThis.state.board.subscribe((state) => {
+        if (currentCountdownTask && state?.context?.openMapPicker && !isAnalysisCoordinationActive()) {
           cancelCurrentCountdown();
         }
       }));
       
-      // Monitor for other board state changes that should cancel countdowns
-      gameStateUnsubscribers.push(globalThis.state.board.on('stateChange', (event) => {
+      // Must not touch lastGameStateChange: with fast autoplay the next newGame comes within the
+      // debounce window and its session reset would be skipped.
+      const handleEndGame = () => {
         if (isAnalysisCoordinationActive()) {
           return;
         }
-        const boardContext = event.context;
-        
-        // Cancel countdown if map picker opens (user changing maps)
-        if (boardContext.openMapPicker) {
-          cancelCurrentCountdown();
-        }
-        
-        // Cancel countdown if game state changes significantly
-        if (boardContext.gameStarted !== boardContext.gameStarted) {
-          cancelCurrentCountdown();
-        }
-      }));
-      
-      // Consolidated end game handler with debouncing
-      const handleEndGame = (event) => {
-        const now = Date.now();
-        if (now - lastGameStateChange < GAME_STATE_DEBOUNCE_MS) {
-          console.log('[Bestiary Automator] Ignoring rapid end game event (debounced)');
-          return;
-        }
-        lastGameStateChange = now;
-        
         if (currentCountdownTask) {
           console.log('[Bestiary Automator] Game ended during countdown, cancelling...');
           cancelCurrentCountdown();
@@ -3014,8 +2989,8 @@ const subscribeToGameState = () => {
         // Defeat toasts are now detected automatically via MutationObserver - no need for manual checking
       };
       
-      // Subscribe to emitEndGame event
-      gameStateUnsubscribers.push(globalThis.state.board.on('emitEndGame', handleEndGame));
+      // Subscribe to endGame event
+      gameStateUnsubscribers.push(globalThis.state.board.on('endGame', handleEndGame));
     }
     
     // Set up MutationObserver for real-time toast detection
