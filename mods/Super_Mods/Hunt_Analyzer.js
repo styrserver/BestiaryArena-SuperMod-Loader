@@ -238,6 +238,38 @@ function injectHuntAnalyzerStyles() {
         .ha-stats-full {
             padding: 0 1px 1px;
         }
+
+        .ha-luck-meter {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 1px 1px;
+            cursor: pointer;
+        }
+
+        .ha-luck-meter > span {
+            flex: 0 0 auto;
+        }
+
+        .ha-luck-bar {
+            position: relative;
+            flex: 1 1 auto;
+            height: 8px;
+            border: 1px solid #000;
+            background: linear-gradient(to right, #e03c3c, #f0c830, #3cc850);
+        }
+
+        .ha-luck-needle {
+            position: absolute;
+            top: -4px;
+            bottom: -4px;
+            width: 4px;
+            margin-left: -2px;
+            background: #fff;
+            border: 1px solid #000;
+            transition: left 0.4s ease-out;
+        }
     `;
     document.head.appendChild(style);
 }
@@ -607,7 +639,7 @@ const LAYOUT_MODES = {
 };
 const LAYOUT_DIMENSIONS = {
     [LAYOUT_MODES.VERTICAL]: { width: 350, height: 620, minWidth: 260, maxWidth: 500, minHeight: 440, maxHeight: 850 },
-    [LAYOUT_MODES.HORIZONTAL]: { width: 800, height: 300, minWidth: 720, maxWidth: 1100, minHeight: 300, maxHeight: 400 },
+    [LAYOUT_MODES.HORIZONTAL]: { width: 800, height: 310, minWidth: 720, maxWidth: 1100, minHeight: 310, maxHeight: 400 },
     [LAYOUT_MODES.MINIMIZED]: { width: 300, height: 240, minWidth: 300, maxWidth: 300, minHeight: 240, maxHeight: 240 }
 };
 
@@ -692,6 +724,7 @@ const HuntAnalyzerState = {
         creatureRate: true,
         staminaRate: true,
         expRate: true,
+        lootLuck: true,
         goldTotal: true,
         runesTotal: true,
         dustTotal: true,
@@ -2257,6 +2290,7 @@ function cleanSessionData(sessions) {
             roomId: session.roomId,
             roomName: session.roomName,
             floor: typeof session.floor === 'number' ? session.floor : null,
+            isBoosted: typeof session.isBoosted === 'boolean' ? session.isBoosted : null,
             timestamp: session.timestamp,
             battleMs: typeof session.battleMs === 'number' ? session.battleMs : null,
             idleBeforeMs: typeof session.idleBeforeMs === 'number' ? session.idleBeforeMs : null,
@@ -2429,6 +2463,8 @@ async function idbLoadAllSessions() {
         });
         return sortSessionsByTimestampAsc(rows.map((row) => {
             const { id, ...session } = row;
+            // Battles saved before 5.9.5 hold the token's key as its name
+            for (const item of session.loot || []) item.originalName = EVENT_TOKEN_NAMES[item.originalName] || item.originalName;
             return session;
         }));
     } finally {
@@ -2862,6 +2898,12 @@ function autoReopenHuntAnalyzer() {
 // 3.0. Game integration helpers
 // =======================
 
+// Event tokens are not in the inventory database; names as in the game's own tooltips
+const EVENT_TOKEN_NAMES = {
+    xmasTokens: 'Christmas Tokens',
+    halloweenTokens: 'Vampire Lord Tokens'
+};
+
 const HUNT_ANALYZER_TIERED_CONSUMABLE_RULES = [
     { hints: ['dicemanipulator', 'dice'], keyPrefix: 'diceManipulator' },
     { hints: ['stamina'], keyPrefix: 'stamina' },
@@ -2940,6 +2982,7 @@ function formatTime(ms) {
 }
 // Combined function to get both rarity and display name in one lookup
 function getItemInfoFromDatabase(itemName, tooltipKey, item) {
+    if (EVENT_TOKEN_NAMES[tooltipKey]) return { rarity: null, displayName: EVENT_TOKEN_NAMES[tooltipKey] };
     const cacheKey = `${itemName}_${tooltipKey}_${item?.rarityLevel || 0}_${item?.tier || 0}`;
     if (itemInfoCache.has(cacheKey)) {
         return itemInfoCache.get(cacheKey);
@@ -3559,6 +3602,238 @@ function tallyDropBattles(sessions, matches, tally = createDropBattleTally(), fr
     return tally;
 }
 
+// =======================
+// Loot luck: drops against the chances the game shows, for each won battle. Covers every drop type with a shown
+// chance (runes, equipment, sealed, shiny) plus the genes of normal creatures; gold, dust and potions have none.
+// =======================
+// Below this many expected drops the result is mostly noise, so the needle stays in the middle
+const LOOT_LUCK_MIN_EXPECTED = 5;
+const LOOT_LUCK_MIN_CREATURES = 10; // or this many creatures with known gene odds
+const LOOT_LUCK_TYPES = [
+    ['runes', 'mods.huntAnalyzer.runes'],
+    ['equipment', 'mods.huntAnalyzer.equipment'],
+    ['sealed', 'mods.huntAnalyzer.sealed'],
+    ['shiny', 'mods.huntAnalyzer.shiny']
+];
+let lootLuckScan = null; // { stamp, tally }
+
+// Inventory key ('runeAr') of a stored loot entry, or null. The icon comes first: it stays right for old
+// battles whose rune was saved under another rune's name.
+function getLootRuneKey(item) {
+    if (item.isEquipment || !RUNE_NAME_RE.test(item.originalName || '')) return null;
+    const db = window.inventoryDatabase;
+    const label = item._descriptiveRarity ? `${item.originalName} (${item._descriptiveRarity})` : item.originalName;
+    return db?.findItemKeyByIcon?.(item.src) || db?.findItemKey?.(label, { partial: false }) || null;
+}
+
+function createLootLuckTally() {
+    return { wins: 0, genes: { count: 0, total: 0, expected: 0, variance: 0 }, types: Object.fromEntries(LOOT_LUCK_TYPES.map(([type]) => [type, { actual: 0, expected: 0 }])) };
+}
+
+// Adds the won battles from index `from` on. A drop type counts only in battles whose chance is known, on both
+// sides. Returns null when the game's chances cannot be read (yet).
+function tallyLootLuck(sessions, matches, chancesFor, previous = createLootLuckTally(), from = 0) {
+    const tally = createLootLuckTally();
+    tally.wins = previous.wins;
+    Object.assign(tally.genes, previous.genes);
+    for (const type in tally.types) Object.assign(tally.types[type], previous.types[type]);
+    const { runes, equipment, sealed, shiny } = tally.types;
+    const chancesByFloor = new Map();
+    for (let i = from; i < sessions.length; i++) {
+        const session = sessions[i];
+        if (session.victory !== true || !Number.isInteger(session.floor) || !matches(session)) continue;
+        const isBoosted = typeof session.isBoosted === 'boolean' ? session.isBoosted : null;
+        const key = `${session.roomId}|${session.floor}|${isBoosted}`;
+        if (!chancesByFloor.has(key)) chancesByFloor.set(key, chancesFor(session.roomId, session.floor, isBoosted));
+        const chances = chancesByFloor.get(key);
+        if (!chances) return null;
+        tally.wins += 1;
+        for (const { chance } of chances.runes) runes.expected += chance;
+        if (chances.equipment !== null) equipment.expected += chances.equipment;
+        if (chances.sealed !== null) sealed.expected += chances.sealed;
+        if (chances.shiny !== null) shiny.expected += chances.shiny;
+        for (const item of session.loot || []) {
+            if (item.isEquipment) {
+                if (chances.equipment) equipment.actual += item.count || 1;
+                continue;
+            }
+            const rune = chances.runes.length ? getLootRuneKey(item) : null;
+            if (rune && chances.runes.some((entry) => entry.rune === rune)) runes.actual += item.count || 1;
+        }
+        for (const creature of session.creatures || []) {
+            if (creature.isSealed && chances.sealed) sealed.actual += creature.count || 1;
+            if (creature.isShiny && chances.shiny) shiny.actual += creature.count || 1;
+            // Sealed and shiny creatures roll their genes in another way
+            const odds = creature.isSealed || creature.isShiny || creature.count !== 1 ? null : chances.genes.get(creature.gameId);
+            if (odds && creature.totalStats >= 5) {
+                tally.genes.count += 1;
+                tally.genes.total += creature.totalStats;
+                tally.genes.expected += odds.mean;
+                tally.genes.variance += odds.variance;
+            }
+        }
+    }
+    return tally;
+}
+
+// Freeman-Tukey deviate: close to a standard normal score for a Poisson count
+function getDropLuckScore(actual, expected) {
+    return Math.sqrt(actual) + Math.sqrt(actual + 1) - Math.sqrt(4 * expected + 1);
+}
+
+// Mean and variance of that score by pure chance. Rare drops (shiny) have a small variance: missing one
+// hardly counts, getting one does.
+function getDropLuckSpread(expected) {
+    if (expected > 50) return { mean: 0, variance: 1 };
+    let probability = Math.exp(-expected);
+    let mean = 0;
+    let square = 0;
+    for (let k = 0; k <= 150; k++) {
+        const score = getDropLuckScore(k, expected);
+        mean += probability * score;
+        square += probability * score * score;
+        probability *= expected / (k + 1);
+    }
+    return { mean, variance: square - mean * mean };
+}
+
+// Standard normal distribution (Zelen & Severo approximation, error below 1e-5)
+function normalCdf(z) {
+    const k = 1 / (1 + 0.33267 * Math.abs(z));
+    const tail = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * k * (0.4361836 + k * (-0.1201676 + k * 0.937298));
+    return z >= 0 ? 1 - tail : tail;
+}
+
+// Share of players (0-1) with worse luck in the same battles, every drop type and the genes combined. A part counts
+// fully from the amount that is enough for a verdict on its own, and less below it: 3 creatures say little.
+function getLootLuckPercentile({ types, genes }) {
+    let score = 0;
+    let variance = 0;
+    for (const { actual, expected } of Object.values(types)) {
+        if (!(expected > 0)) continue;
+        const spread = getDropLuckSpread(expected);
+        const weight = Math.min(1, expected / LOOT_LUCK_MIN_EXPECTED);
+        score += Math.sqrt(weight) * (getDropLuckScore(actual, expected) - spread.mean);
+        variance += weight * spread.variance;
+    }
+    if (genes.count) {
+        const weight = Math.min(1, genes.count / LOOT_LUCK_MIN_CREATURES);
+        score += Math.sqrt(weight) * (genes.total - genes.expected) / Math.sqrt(genes.variance);
+        variance += weight;
+    }
+    return variance > 0 ? normalCdf(score / Math.sqrt(variance)) : 0.5;
+}
+
+// Tally plus its sums and, with enough data, the percentile. Null while the game's drop chances are not readable.
+function computeLootLuck(sessions, matches = () => true, previous = undefined, from = 0) {
+    const chancesFor = window.mapsDatabase?.getMapDropChances;
+    const tally = chancesFor ? tallyLootLuck(sessions, matches, chancesFor, previous, from) : null;
+    if (!tally) return null;
+    const drops = Object.values(tally.types);
+    tally.expected = drops.reduce((sum, { expected }) => sum + expected, 0);
+    if (tally.expected >= LOOT_LUCK_MIN_EXPECTED || tally.genes.count >= LOOT_LUCK_MIN_CREATURES) {
+        tally.percentile = getLootLuckPercentile(tally);
+    }
+    return tally;
+}
+
+function getFilteredLootLuck() {
+    const previous = canContinueSessionScan(lootLuckScan?.stamp) ? lootLuckScan : null;
+    const stamp = createSessionScanStamp();
+    if (previous && previous.stamp.count === stamp.count) return previous.tally;
+    const tally = computeLootLuck(stamp.sessions, sessionMatchesFilters, previous?.tally, previous?.stamp.count);
+    if (tally) lootLuckScan = { stamp, tally };
+    return tally;
+}
+
+function formatLuckPercent(percentile) {
+    if (percentile < 0.01) return '<1%';
+    if (percentile > 0.99) return '>99%';
+    return `${Math.round(percentile * 100)}%`;
+}
+
+function formatExpectedDrops(expected) {
+    if (expected > 0 && expected < 0.1) return '<0.1';
+    return expected < 10 ? expected.toFixed(1) : formatExactInt(Math.round(expected));
+}
+
+// Word and colour for a luck percentile below `below`
+const LOOT_LUCK_LEVELS = [
+    { below: 0.1, labelKey: 'mods.huntAnalyzer.lootLuckVeryUnlucky', color: '#ff6b6b' },
+    { below: 0.35, labelKey: 'mods.huntAnalyzer.lootLuckUnlucky', color: '#f0a050' },
+    { below: 0.65, labelKey: 'mods.huntAnalyzer.lootLuckAverage', color: '#f0c830' },
+    { below: 0.9, labelKey: 'mods.huntAnalyzer.lootLuckLucky', color: '#a5d64c' },
+    { below: Infinity, labelKey: 'mods.huntAnalyzer.lootLuckVeryLucky', color: '#5fdc70' }
+];
+
+// Texts of a tally for the meter, the copied log and the phone page. `parts`: "Runes: 45 / 50" per drop type, then genes.
+function describeLootLuck(luck) {
+    const hasData = luck?.expected > 0 || luck?.genes.count > 0;
+    const level = luck?.percentile === undefined ? null : LOOT_LUCK_LEVELS.find(({ below }) => luck.percentile < below);
+    const verdict = !hasData ? t('mods.huntAnalyzer.lootLuckNoData')
+        : level ? t('mods.huntAnalyzer.lootLuckVerdict').replace('{percent}', formatLuckPercent(luck.percentile))
+            : t('mods.huntAnalyzer.lootLuckNeedMore');
+    const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].expected > 0).map(([type, labelKey]) =>
+        `${t(labelKey)}: ${formatExactInt(luck.types[type].actual)} / ${formatExpectedDrops(luck.types[type].expected)}`);
+    if (hasData && luck.genes.count) {
+        parts.push(t('mods.huntAnalyzer.lootLuckGenes')
+            .replace('{actual}', (luck.genes.total / luck.genes.count).toFixed(1))
+            .replace('{expected}', (luck.genes.expected / luck.genes.count).toFixed(1)));
+    }
+    return { hasData, level, levelText: level ? t(level.labelKey) : verdict, verdict, parts };
+}
+
+// "Loot luck: Average (Luckier than 61% of players) | Runes: 45 / 50 | ..."; empty without drop data
+function formatLootLuckLogLine(luck, indent = '') {
+    const { hasData, level, levelText, verdict, parts } = describeLootLuck(luck);
+    if (!hasData) return '';
+    const result = level ? `${levelText} (${verdict})` : verdict;
+    return `${indent}${t('mods.huntAnalyzer.lootLuck')}: ${[result, ...parts].join(' | ')}\n`;
+}
+
+// One row: label, bar from red (unlucky) to green (lucky) with a needle, and the luck in a word. Numbers in the tooltip,
+// which a click opens too (a phone has no hover).
+function createLootLuckMeter() {
+    const meter = document.createElement('div');
+    meter.id = 'mod-loot-luck';
+    meter.className = 'ha-luck-meter';
+    meter.innerHTML = `
+        <span class="ha-stats-text" data-luck="label"></span>
+        <div class="ha-luck-bar"><div class="ha-luck-needle"></div></div>
+        <span class="ha-stats-text" data-luck="level"></span>`;
+    meter.addEventListener('click', () => {
+        const lines = getHuntTooltipLines(meter);
+        if (!lines) return;
+        huntTooltipAnchor = meter;
+        showHuntTooltip(meter, lines);
+    });
+    return meter;
+}
+
+function updateLootLuckMeter(meter) {
+    if (!meter) return;
+    const luck = getFilteredLootLuck();
+    const { hasData, level, levelText, verdict, parts } = describeLootLuck(luck);
+    const setText = (part, text, color = '') => {
+        const el = meter.querySelector(`[data-luck="${part}"]`);
+        if (el.textContent !== text) el.textContent = text;
+        el.style.color = color;
+    };
+    setText('label', t('mods.huntAnalyzer.lootLuck'));
+    setText('level', levelText, level?.color);
+    const needle = meter.querySelector('.ha-luck-needle');
+    needle.style.left = `${Math.round((luck?.percentile ?? 0.5) * 100)}%`;
+    needle.style.display = level ? '' : 'none';
+    meter.querySelector('.ha-luck-bar').style.opacity = level ? '1' : '0.35';
+    const tooltip = !hasData ? verdict : [
+        verdict,
+        t('mods.huntAnalyzer.lootLuckTooltip').replace('{wins}', formatExactInt(luck.wins)),
+        ...parts,
+        t('mods.huntAnalyzer.lootLuckSource')
+    ].join('\n');
+    setTitleIfIdle(meter, tooltip);
+}
+
 function formatDropRatePercent(rate) {
     const percent = rate * 100;
     if (percent >= 10) return `${Math.round(percent)}%`;
@@ -3913,6 +4188,7 @@ class DataProcessor {
       roomId: rewardScreen.roomId,
       roomName: readableRoomName,
       floor: battleFloor,
+      isBoosted: !!rewardScreen.isBoosted, // changes the drop chances; null in battles saved before 5.9.5
       loot: Array.from(aggregatedLootForSession.values()),
       creatures: Array.from(aggregatedCreaturesForSession.values()),
       timestamp: Date.now(),
@@ -5382,13 +5658,16 @@ function formatMapDropLines(mapData) {
     return text;
 }
 
-function appendMapAnalysisSection(summary, mapGroups) {
+function appendMapAnalysisSection(summary, mapGroups, sessions) {
     summary += `--- ${t('mods.huntAnalyzer.mapAnalysis')} ---\n`;
     const mapNames = Object.keys(mapGroups);
     if (mapNames.length === 0) {
         summary += `${t('mods.huntAnalyzer.noSessionsRecorded')}\n`;
         return summary;
     }
+
+    const sessionsByMap = new Map(mapNames.map((mapName) => [mapName, []]));
+    sessions.forEach((session) => sessionsByMap.get(session.roomName || t('common.unknownMap'))?.push(session));
 
     mapNames
         .sort((a, b) => mapGroups[b].sessions - mapGroups[a].sessions)
@@ -5422,6 +5701,7 @@ function appendMapAnalysisSection(summary, mapGroups) {
             summary += `  ${t('mods.huntAnalyzer.equipment')}: ${mapData.totalEquipment} | ${t('mods.huntAnalyzer.creatures')}: ${mapData.totalCreatures}${formatShinySealedSuffix(mapData.totalShiny, mapData.totalSealed, 'shiny', 'sealed')}\n`;
             summary += `  ${t('mods.huntAnalyzer.rates')}: ${rates.sessions} ${t('mods.huntAnalyzer.sessionsPerHour')} | ${rates.gold} ${t('mods.huntAnalyzer.goldPerHour')} | ${rates.creatures} ${t('mods.huntAnalyzer.creaturesPerHour')} | ${rates.equipment} ${t('mods.huntAnalyzer.equipmentPerHour')} | ${formatExpValue(rates.experience)} ${t('mods.huntAnalyzer.expPerHour')}\n`;
             summary += `  ${t('mods.huntAnalyzer.efficiency')}: ${efficiency.goldPerStamina} ${t('mods.huntAnalyzer.goldPerStamina')} | ${efficiency.sessionsPerStamina} ${t('mods.huntAnalyzer.sessionsPerStamina')} | ${rates.staminaSpent} ${t('mods.huntAnalyzer.staminaPerHour')}\n`;
+            summary += formatLootLuckLogLine(computeLootLuck(sessionsByMap.get(mapName)), '  ');
             summary += formatMapFloorBreakdownLines(mapName, mapData.floors);
 
             summary += formatMapDropLines(mapData);
@@ -5498,12 +5778,14 @@ function generateSummaryLogText() {
         summary += `${t('mods.huntAnalyzer.overallRatesTotalTime')}: ${Math.floor(goldBreakdown.total / wallHours)} ${t('mods.huntAnalyzer.goldPerHour')} | ${formatExpValue(Math.floor(HuntAnalyzerState.totals.experience / wallHours))} ${t('mods.huntAnalyzer.expPerHour')}\n`;
     }
     summary += `${t('mods.huntAnalyzer.overallEfficiency')}: ${overallEfficiency.goldPerStamina} ${t('mods.huntAnalyzer.goldPerStamina')} | ${overallEfficiency.sessionsPerStamina} ${t('mods.huntAnalyzer.sessionsPerStamina')} | ${overallRates.staminaSpent} ${t('mods.huntAnalyzer.staminaPerHour')}\n`;
+    summary += formatLootLuckLogLine(getFilteredLootLuck());
     summary += `${t('mods.huntAnalyzer.generated')}: ${new Date().toLocaleString('sv-SE')}\n`;
     summary += `---------------------------\n\n`;
 
     summary = appendMapAnalysisSection(
         summary,
-        sessions.length > 0 ? buildMapGroupsFromSessions(sessions) : {}
+        sessions.length > 0 ? buildMapGroupsFromSessions(sessions) : {},
+        sessions
     );
     summary += `---------------------------\n`;
     return summary;
@@ -6141,6 +6423,7 @@ function createPanelContainer() {
     frame.className = `ha-panel-container ${window.BAPanelStyle.classes.frame}`;
     panel.appendChild(frame);
     panel._frame = frame;
+    panel.dataset.baOwnTooltips = '1'; // Mod Settings' title tooltip leaves this panel to ours
     panel.addEventListener('mouseover', onHuntPanelMouseOver);
     panel.addEventListener('mouseleave', hideHuntTooltip);
     
@@ -6307,8 +6590,6 @@ function createAutoplayAnalyzerPanel() {
         el.classList.add(atEnd ? 'ha-total-cell' : 'ha-info-cell');
         sessionStatsGrid.appendChild(el);
     });
-    liveDisplaySection.appendChild(sessionStatsGrid);
-    liveDisplaySection.appendChild(createNativeSeparator());
 
     // Drop rate rows
     const dropRateRowHeight = '14px';
@@ -6375,9 +6656,20 @@ function createAutoplayAnalyzerPanel() {
     staminaRow.appendChild(totalStaminaSpentElement);
     ratesGrid.appendChild(staminaRow);
     rowIcons.push({ icon: staminaRow, rateId: 'mod-total-stamina-spent', totalId: null });
-    // Last: full width, so it lands below every column once they are packed
-    ratesGrid.appendChild(expRateElement);
-    liveDisplaySection.appendChild(ratesGrid);
+
+    const summaryGrid = document.createElement('div');
+    summaryGrid.className = 'ha-rates-grid';
+    const lootLuckMeter = createLootLuckMeter();
+    summaryGrid.append(expRateElement, lootLuckMeter);
+
+    // Groups of rows with a separator in front of all but the first; updateLiveGroupSeparators() hides the unneeded ones
+    const liveGroups = [sessionStatsGrid, ratesGrid, summaryGrid].map((group, index) => ({
+        group, separator: index > 0 ? createNativeSeparator() : null }));
+    liveGroups.forEach(({ group, separator }) => {
+        if (separator) liveDisplaySection.appendChild(separator);
+        liveDisplaySection.appendChild(group);
+    });
+    domCache.set('ha-live-groups', liveGroups);
 
     // 3. Map Filter Section
     const mapFilterContainer = document.createElement("div");
@@ -6483,6 +6775,7 @@ function createAutoplayAnalyzerPanel() {
     domCache.set("mod-equipment-rate", equipmentRateElement);
     domCache.set("mod-rune-rate", runeRateElement);
     domCache.set("mod-exp-rate", expRateElement);
+    domCache.set("mod-loot-luck", lootLuckMeter);
     domCache.set("mod-room-id-display", roomIdDisplay);
     domCache.set("mod-total-gold-display", goldAmountSpan);
     domCache.set("mod-total-dust-display", dustAmountSpan);
@@ -6608,6 +6901,7 @@ const VISIBILITY_ELEMENT_MAP = {
     creatureRate:  'mod-creature-rate',
     staminaRate:   'mod-total-stamina-spent',
     expRate:       'mod-exp-rate',
+    lootLuck:      'mod-loot-luck',
     goldTotal:     'mod-total-gold-display',
     runesTotal:    'mod-total-runes-display',
     dustTotal:     'mod-total-dust-display',
@@ -6644,6 +6938,23 @@ function applyVisibilitySettings() {
     (domCache.get('ha-row-icons') || []).forEach(({ icon, rateId, totalId }) => {
         icon.style.display = shown(rateId) || shown(totalId) ? '' : 'none';
     });
+    updateLiveGroupSeparators();
+}
+
+// Hides a group of the stats box when all its rows are hidden, keeps separators only between visible groups, and
+// hides the whole box when nothing is left in it.
+function updateLiveGroupSeparators() {
+    let anyAbove = false;
+    (domCache.get('ha-live-groups') || []).forEach(({ group, separator }) => {
+        const isVisible = [...group.children].some((row) => row.style.display !== 'none');
+        group.style.display = isVisible ? '' : 'none';
+        if (separator) separator.style.display = isVisible && anyAbove ? '' : 'none';
+        anyAbove = anyAbove || isVisible;
+    });
+    const panel = document.getElementById(PANEL_ID);
+    if (!panel?._liveDisplaySection) return;
+    panel._liveDisplaySection.style.display = anyAbove ? 'flex' : 'none';
+    fitVerticalMinHeight(panel);
 }
 
 const HUNT_ANALYZER_RATE_DISPLAY_SPECS = [
@@ -6785,6 +7096,7 @@ function refreshPanelLiveStats(elementById) {
     updatePlaytimeDisplay(resolvePanelElement('mod-playtime-display', elementById), filteredTimeHours);
     updatePanelResourceTotalDisplays(elementById);
     updatePanelRateDisplays(elementById, filteredTimeHours);
+    updateLootLuckMeter(resolvePanelElement('mod-loot-luck', elementById));
 }
 
 /** Live exp row: total (filtered) | smoothed exp/h | avg exp per session. */
@@ -7825,6 +8137,10 @@ function huntRemoteLootSchema(n) {
         const rates = tallyDropBattles(sessions, (session) => huntRemoteSessionMatches(session, filter));
         return { group: merged, ...huntRemoteLootSlots(merged, rates) };
     });
+    const luckKey = `remoteLuck\u0000${filter.map}\u0000${filter.floor}`;
+    const luck = memoizeForSessions(luckKey, (sessions) => computeLootLuck(sessions, (session) => huntRemoteSessionMatches(session, filter)));
+    if (!luck) sessionMemo.delete(luckKey); // the game's drop chances were not readable yet: try again next time
+    const luckTexts = describeLootLuck(luck);
     const heading = (label) => ({ type: 'heading', label });
     const row = (label, value) => ({ type: 'stat', label: label + ': ' + value });
     const out = [
@@ -7839,6 +8155,11 @@ function huntRemoteLootSchema(n) {
         row('Creatures', n(group.totalCreatures)),
         row('Shiny / sealed', `${n(group.totalShiny)} / ${n(group.totalSealed)}`)
     ];
+    if (luckTexts.hasData) {
+        out.push(heading('Loot luck (dropped / expected)'), row('Luck', luckTexts.levelText),
+            ...(luckTexts.level ? [row('Luckier than', formatLuckPercent(luck.percentile) + ' of players')] : []),
+            ...luckTexts.parts.map((label) => ({ type: 'stat', label })));
+    }
     if (lootFields.length) out.push(heading('Loot'), ...lootFields);
     if (creatureFields.length) out.push(heading('Creatures'), ...creatureFields);
     return out;

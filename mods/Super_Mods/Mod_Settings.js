@@ -9909,7 +9909,7 @@ function syncHuntAnalyzerRuntimeSetting(key, value) {
 
 // Same order as the panel: left column top to bottom (Win/Loss and Idle sit on the right of their row), then the totals.
 const HUNT_ANALYZER_VISIBILITY_SECTIONS = [
-  ['huntVisStatsSection', [['sessions', 'huntVisSessions'], ['winLoss', 'huntVisWinLoss'], ['playtime', 'huntVisPlaytime'], ['goldRate', 'huntVisGoldRate'], ['runeRate', 'huntVisRuneRate'], ['equipmentRate', 'huntVisEquipmentRate'], ['creatureRate', 'huntVisCreatureRate'], ['staminaRate', 'huntVisStaminaRate'], ['expRate', 'huntVisExpRate']]],
+  ['huntVisStatsSection', [['sessions', 'huntVisSessions'], ['winLoss', 'huntVisWinLoss'], ['playtime', 'huntVisPlaytime'], ['goldRate', 'huntVisGoldRate'], ['runeRate', 'huntVisRuneRate'], ['equipmentRate', 'huntVisEquipmentRate'], ['creatureRate', 'huntVisCreatureRate'], ['staminaRate', 'huntVisStaminaRate'], ['expRate', 'huntVisExpRate'], ['lootLuck', 'huntVisLootLuck']]],
   ['huntVisTotalsSection', [['goldTotal', 'huntVisGoldTotal'], ['runesTotal', 'huntVisRunesTotal'], ['dustTotal', 'huntVisDustTotal'], ['shinyTotal', 'huntVisShinyTotal'], ['sealedTotal', 'huntVisSealedTotal']]]
 ];
 
@@ -20698,6 +20698,7 @@ function stopLagRefreshMonitor() {
 // tooltip) and shown in our own box with a max width, then put back when the pointer leaves.
 // A tap also sends a mouseover, with no mouseout after it: the box would open on every button press and stay. After a
 // touch only elements that are not controls show it, so info and warning icons can still be tapped to read.
+// Panels that draw their own tooltips from titles opt out with data-ba-own-tooltips.
 const TITLE_TOOLTIP_DELAY_MS = 400;
 const TITLE_TOOLTIP_CONTROLS = 'button, a[href], input, select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]';
 const TITLE_TOOLTIP_ID = 'ba-title-tooltip';
@@ -20758,6 +20759,7 @@ function onTitleTooltipOver(e) {
   if (el === titleTooltip.target) return;
   hideTitleTooltip();
   if (!el || !el.getAttribute('title')) return;
+  if (el.closest('[data-ba-own-tooltips]')) return;
   if (titleTooltip.touch && el.closest(TITLE_TOOLTIP_CONTROLS)) return;
   el.setAttribute('data-ba-title', el.getAttribute('title'));
   el.removeAttribute('title');

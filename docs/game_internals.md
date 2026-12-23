@@ -488,6 +488,14 @@ Board monsters (see [game_state.md](game_state.md#state-api) for the floor rules
 - `getExtraMonsterDropFloors(roomOrId, gameId)` → `null` when the room itself lists the creature
   (every floor), else the 0-based `floorRules` indices that list it (`[]` = does not drop here).
 
+Drop chances (formula: [Rune and equipment drop chance](#rune-and-equipment-drop-chance-chunk-review-2026-12-23)):
+
+- `getMapStaminaCost(mapId, floor = 0)` → stamina per battle on that floor, or `null`.
+- `getMapDropChances(mapId, floor, isBoosted = false)` → chances per win `{ runes: [{ rune: 'runeAr', chance: 0.0125 }],
+  equipment, sealed, shiny, genes }`. `genes` maps a gameId to the `{ mean, variance }` of a normal drop's gene total. A field is `null` when it cannot be told (`isBoosted` null and it matters, or King of the
+  Hill); the whole result is `null` while the game's tables cannot be read. It calls the game's own functions, so it
+  follows game updates. Used by Hunt Analyzer's loot luck meter; checked by `tools/check-database-names.mjs`.
+
 Regions and ordering:
 
 - `getRegionsInOrder()`, `getRegionDisplayName(regionId)`, `getRegionDisplayNameFromRegion(region)`
@@ -777,6 +785,69 @@ The game calls it `monsterSoup`; the window is in `pages/game-*.js`. Used by `Be
   `img[alt="star tier"]` is on every creature with stars, so it does not mean awakened, and it comes before the
   portrait, so a row's first `img` does not tell whether the creature is shiny. Use `img[alt="creature"]`.
 - **Gene colours.** Total 80+ yellow (5), 70+ purple (4), 60+ blue (3), 50+ green (2), below that grey (1).
+
+### Rune and equipment drop chance (chunk review 2026-12-23)
+
+These are the formulas behind the in-game "Drop chance" panel. They give the displayed chance per win; the real roll is
+on the server and was not checked. Search the chunks for `staminaPerJackpot` to find them again.
+
+| Drop | Chance per win |
+|---|---|
+| Rune | `stamina * (1 + 0.02 * min(floor, 10)) / staminaPerJackpot` |
+| Equipment | `stamina * (1 + 0.005 * floor) / 720` |
+| Equipment, boosted map or raid | `stamina * 2 / 720` (no floor bonus) |
+| Sealed creature | 0 up to floor 10, then `0.02 * (floor - 10)`, +0.05 on a boosted map or raid |
+| Shiny creature | `0.00001` up to floor 5, then `+ 0.0000025 * (floor - 5)`; raids 0.0001, Christmas side raids 0.001 |
+
+- **`stamina`** is the map's `staminaCost` on that floor. Without an explicit value the game sets it at load to 3 per
+  team slot on that floor's board (not `maxTeamSize`, which can be lower), so read it from the live room.
+- **`floor`** is 0-15. The rune bonus stops at floor 10 (+20%); the equipment bonus does not (+7.5% at floor 15).
+- **Equipment** is the total for the map, split evenly over its equipment pool (an item listed twice counts twice). On a
+  boosted map the pool is only the boosted item.
+- **Sealed and shiny** are totals for the map, split evenly over its creature pool.
+- **The panel** rounds to 3 decimals of a percent.
+
+| Region or map | Rune | `staminaPerJackpot` |
+|---|---|---|
+| Rookgaard | Avarice | 720 |
+| Carlin | Ability Power | 720 |
+| Folda | Magic Resist | 720 |
+| Ab'Dendriel | Hitpoints | 720 |
+| Kazordoon | Armor | 720 |
+| Venore | Attack Damage | 720 |
+| Ankrahmun, Edron | Avarice | 1440 |
+| Halloween Mansion (`crhw`), Jolly Axeman Tavern (`kxmas`) (replaces the region's rune) | each of the five stat runes | 3600 |
+
+Example: 9 stamina in Kazordoon on floor 1 is `9 * 1.02 / 720` = 1.275% per win.
+
+Also in the panel:
+
+- **Christmas side raids** (`fxmas`, `crxmas`, `vxmas`): sleigh I 0.1%, II 0.05%, III 0.01%; Santa Backpack 0.01%.
+- **Event tokens** (Christmas and Halloween): "small chance" on the main event map, "higher chance" on the side raids, where
+  each floor adds 10%. The settings (`tokenDrop`) say 2 tokens per stamina on average and a main map ratio of 0.5; the
+  client does not use those two values itself.
+- **Dust**: "small chance", listed on the boosted map only.
+
+Other odds in the chunks, not map drops:
+
+- **Summon Scrolls 1-5** give at least 40/50/60/70/80 total genes, 6 at least 80, 7 no minimum. The scroll table has
+  `d20Advantage` -1 (two rolls, keep the lower) for 1-3 and 0 for 4-7; rolls below the minimum are repeated.
+- **Dragon Plant** levels 2/3/4/5/6 multiply the Blank Rune chance by 1.01/1.02/1.04/1.06/1.08 and the gold by
+  1.01/1.02/1.03/1.04/1.05. The base chance is not in the chunks.
+- **Exaltation Chest, Surprise Cube, Booster Pack, Blank and Recycle Rune**: only "random", no odds.
+
+**Genes.** A normal drop's gene total averages 35.9 below level 30 and rises by 3.3 at levels 30, 35, 40, 45 and 50, up to
+52.5. A boosted map always averages 52.5. The roll is `rollForMonsterDrop` in
+[game_state.md](game_state.md) (server code, not in the chunks).
+
+Checked on 2026-12-23 against the live build: the panel's own functions and the formulas above agree on all 112 maps, every
+floor, boosted or not (King of the Hill: runes only, its other drops follow the reigning king's board).
+
+**Not in the chunks:** chances for gold, potions and dust, whether a normal creature always drops, the gene rolls of sealed
+and shiny creatures, and whether raids roll genes like a boosted map.
+
+Jolly Axeman Tavern costs 9 stamina on floors 0-10 and 12 on floors 11-15, so each stat rune is 0.25% on floor 0, 0.3% on
+floor 10 and 0.4% from floor 11 (`12 * 1.2 / 3600`).
 
 ### King of the Hill (chunk review 2026-12-18, live since 2026-12-19)
 

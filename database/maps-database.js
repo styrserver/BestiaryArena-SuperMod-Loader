@@ -767,6 +767,141 @@ function getEventConfig() {
   }
 }
 
+const DROP_CHANCE_MAX_TRIES = 5;
+const DROP_CHANCE_RETRY_MS = 10000;
+let dropChanceSource = null; // see getDropChanceSource, once found
+let dropChanceTries = 0;
+let dropChanceLastTry = 0;
+
+/**
+ * The game's own drop tables and formulas (the ones behind its "Drop chance" panel), read live so they follow game
+ * updates: { runesByRoom: Map<roomId, [{ rune, staminaPerJackpot }]>, rune, equipment, sealed, shiny: formulas,
+ * equipmentPool, creaturePool: ({ roomId, floor }) => list }. The modules can load late, so a miss is retried a few
+ * times; only a hit is cached. Formulas and caveats: docs/game_internals.md.
+ */
+function getDropChanceSource() {
+  if (dropChanceSource) return dropChanceSource;
+  const rooms = globalThis.state?.utils?.ROOMS;
+  if (dropChanceTries >= DROP_CHANCE_MAX_TRIES || Date.now() - dropChanceLastTry < DROP_CHANCE_RETRY_MS
+    || !Array.isArray(rooms)) return null;
+  dropChanceTries++;
+  dropChanceLastTry = Date.now();
+  try {
+    const registry = globalThis.webpackChunk_N_E;
+    if (!Array.isArray(registry) || typeof registry.push !== 'function') return null;
+    let webpackRequire = null;
+    registry.push([['maps-drop-probe-' + Date.now()], {}, (req) => { webpackRequire = req; }]);
+    const factories = webpackRequire?.m || {};
+    const exportsOf = (pattern) => {
+      const id = Object.keys(factories).find((key) => pattern.test(String(factories[key])));
+      return id === undefined ? [] : Object.values(webpackRequire(id) || {});
+    };
+    const formulas = exportsOf(/staminaPerJackpot:\d/); // the table's module, not the panel that only reads it
+    const byShape = (pattern) => formulas.find((value) => typeof value === 'function' && pattern.test(String(value)));
+    // The two pool getters look alike: the equipment one lists ids, the creature one { id, level }
+    const pools = exportsOf(/Repeated ROOM id/).filter((value) => typeof value === 'function'
+      && /roomId:[\w$]+,floor:[\w$]+\}=[\w$]+;return null!==\([\w$]+=[\w$]+\.get\("/.test(String(value)));
+    const poolOf = (type) => pools.find((pool) => {
+      const sample = rooms.map((room) => pool({ roomId: room.id, floor: 0 })).find((list) => list?.length);
+      return typeof sample?.[0] === type;
+    });
+    const source = {
+      runesByRoom: formulas.find((value) => value instanceof Map
+        && [...value.values()].some((list) => Array.isArray(list) && list[0]?.rune && list[0].staminaPerJackpot > 0)),
+      rune: byShape(/staminaSpent:[\w$]+,staminaPerJackpot:[\w$]+,floor:/),
+      equipment: byShape(/staminaSpent:[\w$]+,floor:[\w$]+,boosted:/),
+      sealed: byShape(/floor:[\w$]+,boostedOrRaid:/),
+      shiny: byShape(/"raidDrop"===/),
+      equipmentPool: poolOf('number'),
+      creaturePool: poolOf('object')
+    };
+    const missing = Object.keys(source).filter((key) => !source[key]);
+    if (missing.length) {
+      console.warn('[maps-database] Drop chances unavailable, not found: ' + missing.join(', '));
+      return null;
+    }
+    dropChanceSource = source;
+    return dropChanceSource;
+  } catch (error) {
+    console.warn('[maps-database] Drop chances unavailable:', error);
+    return null;
+  }
+}
+
+/** Stamina cost of one battle on a floor, or null. Multi-floor rooms keep it per floor in `floorRules`. */
+function getMapStaminaCost(mapId, floor = 0) {
+  const room = getMapById(mapId);
+  const cost = room?.floorRules?.[floor]?.staminaCost ?? room?.staminaCost;
+  return cost > 0 ? cost : null;
+}
+
+// Gene total of a normal drop: five d20 rolls, each taken twice keeping the lower until the creature's level reaches
+// that roll's threshold. A boosted map always rolls plain d20s. Source: rollForMonsterDrop in docs/game_state.md.
+const GENE_ROLL_LEVELS = [30, 35, 40, 45, 50];
+const PLAIN_ROLL = { mean: 10.5, variance: 33.25 };
+const LOWER_OF_TWO_ROLLS = { mean: 7.175, variance: 22.194375 };
+
+/** { mean, variance } of a drop's gene total, for a creature that is in the pool at each of `levels`. */
+function getGeneTotalOdds(levels, isBoosted) {
+  const perLevel = levels.map((level) => {
+    const rolls = GENE_ROLL_LEVELS.map((min) => (isBoosted || level >= min ? PLAIN_ROLL : LOWER_OF_TWO_ROLLS));
+    const mean = rolls.reduce((sum, roll) => sum + roll.mean, 0);
+    return { mean, square: rolls.reduce((sum, roll) => sum + roll.variance, 0) + mean * mean };
+  });
+  const average = (key) => perLevel.reduce((sum, odds) => sum + odds[key], 0) / perLevel.length;
+  const mean = average('mean');
+  return { mean, variance: average('square') - mean * mean };
+}
+
+/**
+ * Chances per win, as the game's "Drop chance" panel shows them.
+ * @param {string} mapId
+ * @param {number} floor 0-15
+ * @param {boolean|null} isBoosted daily boosted map; null = unknown
+ * @returns {{ runes: { rune: string, chance: number }[], equipment: number|null, sealed: number|null,
+ *   shiny: number|null, genes: Map<number, { mean: number, variance: number }> }|null} genes = gene total of a normal
+ *   (not sealed or shiny) drop per gameId, without the creatures whose odds cannot be told. rune = inventory key ('runeAr'). A field is null when its chance cannot be told (it
+ *   depends on an unknown boost, or on the reigning king's team). The whole result is null while the game's tables
+ *   cannot be read (yet).
+ */
+function getMapDropChances(mapId, floor, isBoosted = false) {
+  const source = getDropChanceSource();
+  if (!source) return null;
+  const room = getMapById(mapId);
+  const staminaSpent = getMapStaminaCost(mapId, floor);
+  if (!room || staminaSpent === null) return { runes: [], equipment: null, sealed: null, shiny: null, genes: new Map() };
+  const runes = (source.runesByRoom.get(mapId) || []).map(({ rune, staminaPerJackpot }) => (
+    { rune, chance: source.rune({ staminaSpent, staminaPerJackpot, floor }) }));
+  if (room.type === 'king') return { runes, equipment: null, sealed: null, shiny: null, genes: new Map() };
+
+  const raid = room.raid === true;
+  const hasEquipment = source.equipmentPool({ roomId: mapId, floor }).length > 0;
+  const creatures = source.creaturePool({ roomId: mapId, floor });
+  const hasCreatures = creatures.length > 0;
+  const genes = new Map();
+  for (const gameId of new Set(creatures.map(({ id }) => id))) {
+    const levels = creatures.filter(({ id }) => id === gameId).map(({ level }) => level);
+    // Not known whether a raid rolls like a boosted map; from level 50 on both are the same
+    const isKnown = isBoosted === true || (isBoosted === false && !raid) || levels.every((level) => level >= 50);
+    if (isKnown) genes.set(gameId, getGeneTotalOdds(levels, isBoosted === true));
+  }
+  // The boosted map always drops its boosted item, whatever the enemies wear
+  const equipment = (boosted) => (boosted || hasEquipment
+    ? source.equipment(boosted || raid ? { boosted: true, staminaSpent } : { staminaSpent, floor }) : 0);
+  const sealed = (boosted) => (hasCreatures ? source.sealed({ floor, boostedOrRaid: boosted || raid }) : 0);
+  const resolve = (chance) => {
+    if (typeof isBoosted === 'boolean') return chance(isBoosted);
+    return chance(true) === chance(false) ? chance(false) : null;
+  };
+  return {
+    runes,
+    equipment: resolve(equipment),
+    sealed: resolve(sealed),
+    shiny: hasCreatures ? source.shiny(raid ? 'raidDrop' : 'normalDrop', floor, mapId) : 0,
+    genes
+  };
+}
+
 /**
  * Quest-log flags ('xmas', 'halloween', ...) of the seasonal events running now. An event runs when one of its raids
  * is open, or when the game's settings say so: its main raid has not ended and an event phase has raids switched on.
@@ -1031,6 +1166,8 @@ mapsDatabase.isMapRaidComprehensive = isMapRaidComprehensive;
 mapsDatabase.isDynamicEventMap = isDynamicEventMap;
 mapsDatabase.getEventFlag = getEventFlag;
 mapsDatabase.getEventRaidSetIds = getEventRaidSetIds;
+mapsDatabase.getMapStaminaCost = getMapStaminaCost;
+mapsDatabase.getMapDropChances = getMapDropChances;
 mapsDatabase.getRunningEventFlags = getRunningEventFlags;
 mapsDatabase.getRunningEventGameIds = getRunningEventGameIds;
 mapsDatabase.getRunningEventEquipmentNames = getRunningEventEquipmentNames;

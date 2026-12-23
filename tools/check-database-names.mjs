@@ -10,6 +10,7 @@
  *
  *   STALE    list entry whose name is not in the game
  *   EVENT    (never fails) each seasonal event in the game's settings and when its main raid ends
+ *            also: the game's drop tables or chance formulas changed shape (mapsDatabase.getDropChanceSource)
  *   RENAMED  EVENT_TO_ROOM_MAPPING entry whose room id exists but now has a different name
  *   LOOSE    (--verbose only, never fails) creature not in the creature table but still named in the
  *            game's text: room-script spawns (Orc Warrior, Squidgy Slime) and boss nicknames (Tentugly)
@@ -155,6 +156,23 @@ export function checkEventSettings(chunks, now = Date.now()) {
   return problems;
 }
 
+/** The drop tables and formulas mapsDatabase.getDropChanceSource looks for (same patterns). */
+export function checkDropChanceSource(chunks) {
+  const stale = (what) => `STALE    drop chances: ${what} not found (mapsDatabase.getDropChanceSource)`;
+  const src = chunks.find((c) => /staminaPerJackpot:\d/.test(c)) || '';
+  const rooms = chunks.find((c) => c.includes('Repeated ROOM id')) || '';
+  const pool = /roomId:[\w$]+,floor:[\w$]+\}=[\w$]+;return null!==\([\w$]+=[\w$]+\.get\("/g;
+  const found = {
+    'rune table': /\{rune:"rune\w+",staminaPerJackpot:\d+\}/.test(src),
+    'rune formula': /staminaSpent:[\w$]+,staminaPerJackpot:[\w$]+,floor:/.test(src),
+    'equipment formula': /staminaSpent:[\w$]+,floor:[\w$]+,boosted:/.test(src),
+    'sealed formula': /floor:[\w$]+,boostedOrRaid:/.test(src),
+    'shiny formula': /"raidDrop"===/.test(src),
+    'equipment and creature pools': (rooms.match(pool) || []).length === 2
+  };
+  return Object.keys(found).filter((what) => !found[what]).map(stale);
+}
+
 async function main() {
   const chunks = await loadChunks();
   const allText = chunks.join('\n');
@@ -165,7 +183,7 @@ async function main() {
     hasString: (name) => allText.includes(JSON.stringify(name)) || allText.includes(`'${name}'`)
   };
   if (game.creatures.size < 100) throw new Error(`only ${game.creatures.size} creature names found`);
-  const lines = [...checkNames(game), ...checkEventSettings(chunks)];
+  const lines = [...checkNames(game), ...checkEventSettings(chunks), ...checkDropChanceSource(chunks)];
   const failing = lines.filter((l) => !l.startsWith('LOOSE'));
   const shown = process.argv.includes('--verbose') ? lines : failing;
   await recordRun('databaseNames', failing.length ? 'drift' : 'ok');

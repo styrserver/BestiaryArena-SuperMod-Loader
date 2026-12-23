@@ -1150,8 +1150,8 @@ export function rollForMonsterDrop(
 - Drops always start at `LEVEL_TO_XP_TABLE[10]` exp (level 10).
 - Not covered here: `rollForShinyMonster`, `mutateShiny`, and `rollForSealedMonsterDrop`
   (floors ≥ `BASE_RED_FLOORS`) — those are separate code paths.
-- `advantageRoll`'s exact semantics weren't in the paste; `-1` is assumed to mean "roll twice, keep
-  the lower". Verify against the game's `RNG` source before relying on exact probabilities.
+- `advantageRoll(roll, n)` rolls `|n| + 1` times and keeps the highest for `n >= 0`, the lowest for `n < 0` (read from the
+  game's `RNG` class, 2026-12-23). So `-1` is "roll twice, keep the lower": mean 7.175, against 10.5 for a plain d20.
 
 #### Changing the floor: use `setFloor`, not `setState`
 

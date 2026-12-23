@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.9.5",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "added",
+          "text": "Loot luck meter: a needle from red (unlucky) to green (lucky) rates your drops and creature genes. Also in Copy Log and SuperMods Remote; can be hidden in Mod Settings."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Event tokens show their real name, and hovering a stat no longer shows two tooltips."
+        }
+      ]
+    },
+    {
       "version": "5.9.4",
       "changes": [
         {
