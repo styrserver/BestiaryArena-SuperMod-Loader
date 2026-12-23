@@ -1446,21 +1446,6 @@ function stopArsenalGridObserver() {
 // 4. Depot Modal UI
 // =======================
 
-const DEPOT_CREATURE_SEARCH_TOOLTIP = `Search Syntaxes:
-• Stat search: /HP 20, /AD >15, /AP <=10, /ARM >=5, /MR <8
-• Any stat: /20 (any stat equals 20), />15 (any stat > 15)
-• Count stats: /3x20, />3x20, /<2x>15
-• Variant filters: shiny, sealed, awakened
-• Exact match: "Spider"
-• Combined: dragon AND shiny, sealed AND /HP >15, /AD 20 OR /AP 20
-• Operators: AND, OR (case insensitive)`;
-
-const DEPOT_EQUIPMENT_SEARCH_TOOLTIP = `Search Syntaxes (Better Forge style):
-• Name contains text (case-insensitive)
-• Exact match: "Boots of Haste"
-• Combined: fire axe AND cranial basher
-• Tier filtering uses the tier button on the right (All, T1-T5)`;
-
 function createDepotTooltipStatRow(label, value, maxValue, barColor = 'rgb(96, 192, 96)') {
   const statRow = document.createElement('div');
   statRow.setAttribute('data-transparent', 'false');
@@ -1768,17 +1753,6 @@ function createDepotModalGridArea(uiConfig) {
   return area;
 }
 
-function compareDepotStatValue(statValue, operator, targetValue) {
-  switch (operator) {
-    case '>': return statValue > targetValue;
-    case '<': return statValue < targetValue;
-    case '>=': return statValue >= targetValue;
-    case '<=': return statValue <= targetValue;
-    case '=':
-    default: return statValue === targetValue;
-  }
-}
-
 function isDepotRowShiny(row) {
   return row?.shiny === true;
 }
@@ -1795,91 +1769,20 @@ function isDepotRowAwakened(row) {
   return Number.isFinite(level) && level > GAME_CONSTANTS.MAX_LEVEL;
 }
 
-function matchesDepotVariantFilter(row, condition) {
-  switch (condition) {
-    case 'shiny': return isDepotRowShiny(row);
-    case 'sealed': return isDepotRowSealed(row);
-    case 'awakened': return isDepotRowAwakened(row);
-    default: return null;
-  }
-}
-
-function extractDepotQuotedString(condition) {
-  if ((condition.startsWith('"') && condition.endsWith('"')) || (condition.startsWith('\'') && condition.endsWith('\''))) {
-    return { isExact: true, value: condition.slice(1, -1).toLowerCase() };
-  }
-  return { isExact: false, value: condition.toLowerCase() };
-}
-
-function matchesDepotStatsSearch(row, searchTerm) {
-  const pattern = searchTerm.substring(1).trim();
-  const comparisonMatch = pattern.match(/^(HP|AD|AP|ARM|MR)\s*(>=|<=|>|<|=)?\s*(\d+)$/i);
-  if (comparisonMatch) {
-    const [, statName, operator = '=', value] = comparisonMatch;
-    const mapped = statName.toUpperCase() === 'ARM'
-      ? 'armor'
-      : statName.toUpperCase() === 'MR'
-        ? 'magicResist'
-        : statName.toLowerCase();
-    return compareDepotStatValue(Number(row[mapped] || 0), operator, Number.parseInt(value, 10));
-  }
-  const anyStatMatch = pattern.match(/^(\d+)$/);
-  if (anyStatMatch) {
-    const target = Number.parseInt(anyStatMatch[1], 10);
-    return ['hp', 'ad', 'ap', 'armor', 'magicResist'].some((key) => Number(row[key] || 0) === target);
-  }
-  const anyStatComparisonMatch = pattern.match(/^(>=|<=|>|<)\s*(\d+)$/);
-  if (anyStatComparisonMatch) {
-    const [, op, value] = anyStatComparisonMatch;
-    const target = Number.parseInt(value, 10);
-    return ['hp', 'ad', 'ap', 'armor', 'magicResist'].some((key) => compareDepotStatValue(Number(row[key] || 0), op, target));
-  }
-  const countStatMatch = pattern.match(/^(>=|<=|>|<|=)?\s*(\d+)x(>=|<=|>|<|=)?\s*(\d+)$/);
-  if (countStatMatch) {
-    const [, countOp = '=', count, statOp = '=', value] = countStatMatch;
-    const targetCount = Number.parseInt(count, 10);
-    const targetValue = Number.parseInt(value, 10);
-    let matchingStats = 0;
-    ['hp', 'ad', 'ap', 'armor', 'magicResist'].forEach((key) => {
-      if (compareDepotStatValue(Number(row[key] || 0), statOp, targetValue)) matchingStats++;
-    });
-    return compareDepotStatValue(matchingStats, countOp, targetCount);
-  }
-  return false;
-}
-
 function matchesDepotSearchExpression(row, expression) {
-  const normalized = (expression || '').trim().toLowerCase();
-  if (!normalized) return true;
-  if (normalized.includes(' or')) {
-    return normalized.split(/\s+or\s*/).some((part) => matchesDepotSearchExpression(row, part));
-  }
-  if (normalized.includes(' and')) {
-    return normalized.split(/\s+and\s*/).every((part) => matchesDepotSearchExpression(row, part));
-  }
-  if (normalized.startsWith('/')) {
-    return matchesDepotStatsSearch(row, normalized);
-  }
-  const variantMatch = matchesDepotVariantFilter(row, normalized);
-  if (variantMatch !== null) return variantMatch;
-  const name = String(row.name || '').toLowerCase();
-  const { isExact, value } = extractDepotQuotedString(normalized);
-  return isExact ? name === value : name.includes(value);
+  const creature = {
+    name: row.name,
+    genes: row,
+    shiny: isDepotRowShiny(row),
+    sealed: isDepotRowSealed(row),
+    awakened: isDepotRowAwakened(row)
+  };
+  return window.BASearch.test(expression, (term) => window.BASearch.matchesCreature(creature, term));
 }
 
 function matchesEquipmentSearchExpression(row, expression) {
-  const normalized = (expression || '').trim().toLowerCase();
-  if (!normalized) return true;
-  if (normalized.includes(' or')) {
-    return normalized.split(/\s+or\s*/).some((part) => matchesEquipmentSearchExpression(row, part));
-  }
-  if (normalized.includes(' and')) {
-    return normalized.split(/\s+and\s*/).every((part) => matchesEquipmentSearchExpression(row, part));
-  }
-  const { isExact, value } = extractDepotQuotedString(normalized);
-  const name = String(row.name || '').toLowerCase();
-  const stat = String(row.stat || '').toLowerCase();
-  return isExact ? (name === value || stat === value) : (name.includes(value) || stat.includes(value));
+  const { test, matchesText } = window.BASearch;
+  return test(expression, (term) => matchesText(row.name, term) || matchesText(row.stat, term));
 }
 
 function showDepotModal() {
@@ -1918,7 +1821,7 @@ function showDepotModal() {
     const creatureSearch = document.createElement('input');
     creatureSearch.type = 'text';
     creatureSearch.placeholder = t('common.searchCreatures');
-    creatureSearch.title = DEPOT_CREATURE_SEARCH_TOOLTIP;
+    creatureSearch.title = t('common.searchHelpCreature');
     creatureSearch.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 6px;border-radius:2px;font-size:12px;flex:1;min-width:0;font-family:inherit;outline:none;box-sizing:border-box;';
     const creatureFilterBtn = document.createElement('button');
     creatureFilterBtn.textContent = t('common.all');
@@ -1933,7 +1836,7 @@ function showDepotModal() {
     const equipmentSearch = document.createElement('input');
     equipmentSearch.type = 'text';
     equipmentSearch.placeholder = t('common.searchEquipment');
-    equipmentSearch.title = DEPOT_EQUIPMENT_SEARCH_TOOLTIP;
+    equipmentSearch.title = t('common.searchHelpName');
     equipmentSearch.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 6px;border-radius:2px;font-size:12px;flex:1;min-width:0;font-family:inherit;outline:none;box-sizing:border-box;';
     const equipmentFilterBtn = document.createElement('button');
     equipmentFilterBtn.textContent = t('common.all');
@@ -1948,7 +1851,7 @@ function showDepotModal() {
     const inventoryItemSearch = document.createElement('input');
     inventoryItemSearch.type = 'text';
     inventoryItemSearch.placeholder = t('mods.depot.searchItems');
-    inventoryItemSearch.title = t('mods.depot.searchItemsTooltip');
+    inventoryItemSearch.title = t('common.searchHelpName');
     inventoryItemSearch.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 6px;border-radius:2px;font-size:12px;flex:1;min-width:0;font-family:inherit;outline:none;box-sizing:border-box;';
     const inventoryItemFilterBtn = document.createElement('button');
     inventoryItemFilterBtn.textContent = t('common.all');
@@ -2103,18 +2006,7 @@ function showDepotModal() {
     }
 
     function matchesInventoryItemSearch(row, expression) {
-      const normalized = String(expression || '').trim().toLowerCase();
-      if (!normalized) return true;
-      if (normalized.includes(' or ')) {
-        return normalized.split(/\s+or\s*/).some((part) => matchesInventoryItemSearch(row, part));
-      }
-      if (normalized.includes(' and ')) {
-        return normalized.split(/\s+and\s*/).every((part) => matchesInventoryItemSearch(row, part));
-      }
-      const quoted = normalized.match(/^"(.+)"$/);
-      const value = quoted ? quoted[1] : normalized;
-      const name = String(row.label || '').toLowerCase();
-      return quoted ? name === value : name.includes(value);
+      return window.BASearch.test(expression, (term) => window.BASearch.matchesText(row.label, term));
     }
 
     function createInventoryItemButton(row) {

@@ -2296,38 +2296,10 @@
     return btn;
   }
 
-  function extractSpeciesSearchQuotedString(condition) {
-    const trimmed = String(condition ?? '').trim();
-    if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
-      return { isExact: true, value: trimmed.slice(1, -1).toLowerCase() };
-    }
-    return { isExact: false, value: trimmed.toLowerCase() };
-  }
-
-  function matchesSpeciesNameCondition(creatureName, condition) {
-    if (!condition) return true;
-    const name = String(creatureName ?? '').toLowerCase();
-    const { isExact, value } = extractSpeciesSearchQuotedString(condition);
-    if (isExact) return name === value;
-    return name.includes(value);
-  }
-
-  function matchesSpeciesNameSearch(creatureName, searchTerm) {
-    const term = String(searchTerm ?? '').toLowerCase().trim();
-    if (!term) return true;
-    if (term.includes(' or')) {
-      return term.split(/\s+or\s*/).some((part) => matchesSpeciesNameSearch(creatureName, part.trim()));
-    }
-    if (term.includes(' and')) {
-      return term.split(/\s+and\s*/).every((part) => matchesSpeciesNameSearch(creatureName, part.trim()));
-    }
-    return matchesSpeciesNameCondition(creatureName, term);
-  }
-
   function createAutoscrollerCreatureSearchBar() {
     const { bar, input } = window.BAPanelStyle.searchInput({
       placeholder: t('common.search'),
-      title: t('mods.autoscroller.searchTooltip'),
+      title: t('common.searchHelpName'),
       clearTitle: t('common.clear'),
       id: 'autoscroller-creature-search'
     });
@@ -2351,7 +2323,7 @@
       return;
     }
 
-    const matching = allCreatures.filter((name) => matchesSpeciesNameSearch(name, searchTerm));
+    const matching = allCreatures.filter((name) => window.BASearch.test(searchTerm, (term) => window.BASearch.matchesText(name, term)));
     scrollContainer.innerHTML = '';
 
     if (!matching.length) {

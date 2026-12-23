@@ -4,6 +4,46 @@
   },
   "notes": [
     {
+      "version": "5.9.2",
+      "changes": [
+        {
+          "mod": "Better Cauldron",
+          "type": "added",
+          "text": "A toast warns you when a shiny or tier 5 equipment is sold or is still in the cauldron. Search supports AND, OR, quotes, shiny, sealed, awakened and genes such as /HP >15 (hover it for help)."
+        },
+        {
+          "mod": "Better Cauldron",
+          "type": "changed",
+          "text": "Search and filter now use the game's own look."
+        },
+        {
+          "mod": "Better Cauldron",
+          "type": "fixed",
+          "text": "Creatures now sort by shiny, awakened, sealed, level, color, genes and name, and the color filter works for sealed and awakened creatures."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Saving a long battle history no longer freezes the game for a moment."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "AND / OR searches now work the same in all mods and no longer split names such as giant orc."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Opening the page asks for your fingerprint, face or passcode right away, and not at all if you were connected in the last 15 minutes."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "fixed",
+          "text": "The Hunt tab shows up to 150 creatures instead of 60, and loot group titles show the total quantity."
+        }
+      ]
+    },
+    {
       "version": "5.9.1",
       "changes": [
         {

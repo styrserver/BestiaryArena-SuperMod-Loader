@@ -1132,6 +1132,7 @@ const TOAST_SOURCES = [
   ['awakenTracker', 'modName', 'Super Mods/Awaken Tracker.js'],
   ['battleHelper', 'modName', 'Super Mods/Battle Helper.js'],
   ['betterBoostedMaps', 'modName', 'Super Mods/Better Boosted Maps.js'],
+  ['betterCauldron', 'modName', 'Super Mods/Better Cauldron.js'],
   ['betterCodex', 'modName', 'Super Mods/Better Codex.js'],
   ['betterSetups', 'modName', 'Super Mods/Better Setups.js'],
   ['betterTasker', 'modName', 'Super Mods/Better Tasker.js'],

@@ -661,6 +661,23 @@ rebuilds the image, so a hardcoded URL silently 404s after an update. `content/b
 stylesheets and falls back to the last known hash. Do not paste `_next/static/media/...` URLs into a mod; if the image
 is missing from `FALLBACK` in `ba-shared.js`, add it. `node tools/check-media-hashes.mjs` fails on any stale hash.
 
+### Search fields: use `window.BASearch`
+
+`content/ba-shared.js` exposes `window.BASearch`, the one parser for `AND` / `OR` / `"exact"` searches, gene tests
+(`/HP >15`, `/3x20`) and `shiny` / `sealed` / `awakened`. Do not write another one.
+
+```js
+rows.filter((row) => BASearch.test(query, (term) => BASearch.matchesText(row.name, term)));      // names
+rows.filter((row) => BASearch.test(query, (term) => BASearch.matchesCreature(row, term)));       // { name, genes, shiny, sealed, awakened }
+```
+
+- Pass your own term matcher for anything else (Better Cauldron's equipment stats, Better Analytics' whole words).
+- Help text for the field's `title`: `common.searchHelpName` or `common.searchHelpCreature`. Dice Roller has its
+  own (`mods.diceRoller.searchTooltip`) and no `shiny` / `sealed` / `awakened`: dice cannot be used on those.
+- Used by Autoscroller, Better Analytics, Better Cauldron, Cyclopedia (home search), Depot Manager, Dice Roller and
+  Highscore Improvements. Hunt Analyzer's search and Cyclopedia's list searches use a different language (`key:value`
+  words that all have to match, `-word`), so they keep their own parser and only share `compare`.
+
 ### Toasts: use `window.BAToast`
 
 `content/ba-shared.js` exposes `window.BAToast`, the one shared toast stack (game-native `widget-top`/`widget-bottom` markup, so every mod looks the same and toasts from different mods stack instead of overlapping). It is injected before `local-mods.js`. Do not build your own `*-toast-container`.
@@ -1206,7 +1223,7 @@ The content script runs every mod through `executeLocalMod()` / `executeModsInOr
 
 0. **`content/ba-logger.js`** — first script in the page (MAIN) world; installs the `console` proxy (see [Logging & Error Log](#logging--error-log-popup-debug))
 1. **`content/extension-url.js`** — encodes extension URLs and maps logical mod paths (e.g. `Official Mods/`) to on-disk paths
-2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`; `window.BAAutomation` holds the helpers the stamina and automation mods share
+2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BASearch` (search syntax), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`; `window.BAAutomation` holds the helpers the stamina and automation mods share
 3. **`content/platform.js`** — sets `window.BestiaryPlatform` (desktop strict vs mobile relaxed loader)
 4. **`content/client.js`** — `BestiaryModAPI`, UI components
 5. **`content/mod-coordination.mjs`** — loaded as `text/javascript` (IIFE, not `type="module"`)

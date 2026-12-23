@@ -746,83 +746,9 @@ function formatImprovementSummaryLine(stats) {
 // 9. Map Search
 // =======================
 
-function normalizeHighscoreSearchText(value) {
-  return String(value ?? '').trim().toLowerCase();
-}
-
-function parseHighscoreSearchQuery(query) {
-  const raw = String(query ?? '').trim();
-  const hasBoolean = /\s+(and|or)\s+/i.test(raw);
-  if (hasBoolean) {
-    return {
-      qNorm: normalizeHighscoreSearchText(raw),
-      booleanExpression: raw,
-      isBooleanMode: true
-    };
-  }
-  return {
-    qNorm: normalizeHighscoreSearchText(raw),
-    booleanExpression: '',
-    isBooleanMode: false
-  };
-}
-
-function highscoreMatchesSingleSearchCondition(haystack, condition) {
-  if (!condition || !String(condition).trim()) return true;
-  const q = normalizeHighscoreSearchText(condition);
-  if (!q || q.length < 2) return false;
-  return haystack.includes(q);
-}
-
-/** AND/OR parsing (Cyclopedia / Dice_Roller SearchMatcher-style). OR splits before AND. */
-function highscoreParseSearchExpression(matchCondition, expression) {
-  const expr = String(expression ?? '').trim();
-  if (!expr) return true;
-
-  const handleIncompleteOperator = (conditions, operator, isAnd) => {
-    const hasEmpty = conditions.some((c) => c === '');
-    const endsWith =
-      expr.endsWith(` ${operator}`) ||
-      expr.endsWith(` ${operator} `) ||
-      expr.toLowerCase().endsWith(` ${operator}`);
-    if (hasEmpty || endsWith) {
-      const valid = conditions.filter((c) => c !== '');
-      if (valid.length === 0) return true;
-      const check = isAnd ? valid.every.bind(valid) : valid.some.bind(valid);
-      return check((c) => !c.trim() || highscoreParseSearchExpression(matchCondition, c));
-    }
-    return null;
-  };
-
-  if (/\s+or\s+/i.test(expr)) {
-    const parts = expr.split(/\s+or\s+/i).map((s) => s.trim());
-    const incomplete = handleIncompleteOperator(parts, 'or', false);
-    if (incomplete !== null) return incomplete;
-    return parts.some((p) => highscoreParseSearchExpression(matchCondition, p));
-  }
-  if (/\s+and\s+/i.test(expr)) {
-    const parts = expr.split(/\s+and\s+/i).map((s) => s.trim());
-    const incomplete = handleIncompleteOperator(parts, 'and', true);
-    if (incomplete !== null) return incomplete;
-    return parts.every((p) => highscoreParseSearchExpression(matchCondition, p));
-  }
-  return matchCondition(expr);
-}
-
-function highscoreHaystackMatchesQuery(haystack, parsed) {
-  if (parsed?.isBooleanMode && parsed.booleanExpression) {
-    return highscoreParseSearchExpression(
-      (cond) => highscoreMatchesSingleSearchCondition(haystack, cond),
-      parsed.booleanExpression
-    );
-  }
-  const q = parsed?.qNorm || '';
-  return !q || haystack.includes(q);
-}
-
-function hasActiveHighscoreSearchQuery(parsed) {
-  if (parsed?.isBooleanMode) return Boolean(parsed.booleanExpression?.trim());
-  return Boolean(parsed?.qNorm);
+/** Terms are words anywhere in the map's name, region and type, so quotes only keep a phrase together. */
+function highscoreHaystackMatchesQuery(haystack, query) {
+  return window.BASearch.test(query, (term) => haystack.includes(window.BASearch.unquote(term).value));
 }
 
 function getMapRegionSearchLabel(code) {
@@ -1025,7 +951,7 @@ function getMapTypeSearchMeta(code) {
 }
 
 function buildMapNameSearchText(code, name) {
-  return normalizeHighscoreSearchText(`${name} ${code} ${getMapRegionSearchLabel(code)} ${getMapTypeSearchMeta(code)}`);
+  return window.BASearch.normalize(`${name} ${code} ${getMapRegionSearchLabel(code)} ${getMapTypeSearchMeta(code)}`);
 }
 
 function decorateImprovementMapName(itemEl, code) {
@@ -1107,8 +1033,7 @@ function filterImprovementTabPanel(panel, query) {
   const grid = getImprovementListGrid(panel);
   if (!grid) return;
 
-  const parsed = parseHighscoreSearchQuery(query);
-  const hasQuery = hasActiveHighscoreSearchQuery(parsed);
+  const hasQuery = Boolean(String(query ?? '').trim());
   const items = grid.querySelectorAll(`.${HIGHSCORE_LIST_ITEM_CLASS}`);
   const emptyState = grid.querySelector(`.${HIGHSCORE_LIST_EMPTY_CLASS}`);
   const noResultsEl = ensureImprovementNoResultsMessage(grid);
@@ -1116,7 +1041,7 @@ function filterImprovementTabPanel(panel, query) {
 
   items.forEach((item) => {
     const haystack = item.dataset.searchText || '';
-    const matches = highscoreHaystackMatchesQuery(haystack, parsed);
+    const matches = highscoreHaystackMatchesQuery(haystack, query);
     item.style.display = matches ? '' : 'none';
     if (matches) visibleCount += 1;
   });

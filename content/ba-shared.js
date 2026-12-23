@@ -1,8 +1,8 @@
 /**
  * ba-shared.js — Bestiary Arena SuperMod Loader
  *
- * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BAToast,
- * window.BAQuantityInput, window.BAAutomation, window.BASetupBar and window.BAPanel, in that order (some of the later
+ * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BASearch,
+ * window.BAToast, window.BAQuantityInput, window.BAAutomation, window.BASetupBar and window.BAPanel, in that order (some of the later
  * ones use BAAssets at load).
  * Injected first by injector.js.
  */
@@ -141,6 +141,121 @@
   }
 
   window.BAWait = { gameState: gameState };
+})();
+
+/**
+ * `window.BASearch`: the one search syntax for the mods' AND / OR search fields. Do not write another parser.
+ *
+ *   BASearch.test('orc AND shaman, ...', (term) => BASearch.matchesText(name, term))
+ *
+ * Syntax: `a AND b`, `a OR b` (any case; AND binds tighter), `"text"` for an exact match. AND / OR inside double
+ * quotes are plain text, and an operator with nothing after it yet is ignored, so half-typed searches keep working.
+ *
+ *   test(query, matchTerm)      whether the query holds; matchTerm(term) judges one term. An empty query matches.
+ *   terms(query)                all terms as a flat list
+ *   normalize(text)             lowercased, trimmed, single spaces
+ *   unquote(term)               { isExact, value }, normalized
+ *   matchesText(text, term)     contains the term, or equals it when quoted
+ *   compare(a, op, b)           op is > < >= <= or =
+ *   matchesGenes(genes, term)   /HP 20  /AD >15  /20 (any gene)  />15  /3x20 (exactly 3)  />3x20  /<2x>15
+ *   matchesCreature(c, term)    gene test, shiny / sealed / awakened, or name. c: { name, genes, shiny, sealed, awakened }
+ */
+(function () {
+  if (window.BASearch) return;
+
+  var GENES = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
+  var GENE_KEYS = { hp: 'hp', ad: 'ad', ap: 'ap', arm: 'armor', mr: 'magicResist' };
+  var FLAGS = ['shiny', 'sealed', 'awakened'];
+  // The operator as a whole word after a space, with an even number of double quotes after it (= not inside quotes)
+  var OR = /\s+or(?=\s|$)(?=(?:[^"]*"[^"]*")*[^"]*$)/i;
+  var AND = /\s+and(?=\s|$)(?=(?:[^"]*"[^"]*")*[^"]*$)/i;
+  var lastQuery = null;
+  var lastGroups = [];
+
+  function split(text, operator) {
+    return text.split(operator).map(function (part) { return part.trim(); }).filter(Boolean);
+  }
+
+  // OR groups of AND terms. The last query is kept, because a list tests every row against the same one.
+  function parse(query) {
+    var text = String(query == null ? '' : query).trim();
+    if (text !== lastQuery) {
+      lastGroups = split(text, OR).map(function (group) { return split(group, AND); });
+      lastQuery = text;
+    }
+    return lastGroups;
+  }
+
+  function test(query, matchTerm) {
+    var groups = parse(query);
+    return !groups.length || groups.some(function (group) {
+      return group.every(function (term) { return matchTerm(term); });
+    });
+  }
+
+  function terms(query) {
+    return [].concat.apply([], parse(query));
+  }
+
+  function normalize(value) {
+    return String(value == null ? '' : value).toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function unquote(term) {
+    var text = normalize(term);
+    var quoted = /^(["'])(.*)\1$/.exec(text);
+    if (quoted) return { isExact: true, value: quoted[2].trim() };
+    // Still typing the closing quote: search for what is there
+    return { isExact: false, value: text.replace(/^"/, '') };
+  }
+
+  function matchesText(text, term) {
+    var wanted = unquote(term);
+    var value = normalize(text);
+    return wanted.isExact ? value === wanted.value : value.indexOf(wanted.value) !== -1;
+  }
+
+  function compare(a, op, b) {
+    switch (op) {
+      case '>': return a > b;
+      case '<': return a < b;
+      case '>=': return a >= b;
+      case '<=': return a <= b;
+      default: return a === b;
+    }
+  }
+
+  function matchesGenes(genes, term) {
+    if (!genes) return false;
+    var pattern = String(term).trim().replace(/^\//, '').trim();
+    var value = function (key) { return Number(genes[key]) || 0; };
+    var one = /^(hp|ad|ap|arm|mr)\s*(>=|<=|>|<|=)?\s*(\d+)$/i.exec(pattern);
+    if (one) return compare(value(GENE_KEYS[one[1].toLowerCase()]), one[2], Number(one[3]));
+    var any = /^(>=|<=|>|<|=)?\s*(\d+)$/.exec(pattern);
+    if (any) return GENES.some(function (key) { return compare(value(key), any[1], Number(any[2])); });
+    var count = /^(>=|<=|>|<|=)?\s*(\d+)x(>=|<=|>|<|=)?\s*(\d+)$/i.exec(pattern);
+    if (!count) return false;
+    var matching = GENES.filter(function (key) { return compare(value(key), count[3], Number(count[4])); }).length;
+    return compare(matching, count[1], Number(count[2]));
+  }
+
+  function matchesCreature(creature, term) {
+    if (term.charAt(0) === '/') return matchesGenes(creature.genes, term);
+    var flag = term.toLowerCase();
+    if (FLAGS.indexOf(flag) !== -1) return !!creature[flag];
+    return matchesText(creature.name, term);
+  }
+
+  window.BASearch = {
+    test: test,
+    terms: terms,
+    normalize: normalize,
+    unquote: unquote,
+    matchesText: matchesText,
+    compare: compare,
+    matchesGenes: matchesGenes,
+    matchesCreature: matchesCreature
+  };
 })();
 
 /**

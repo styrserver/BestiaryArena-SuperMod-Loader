@@ -4775,14 +4775,8 @@ function parseCyclopediaSearchQuery(searchTerm, bareFlags = null) {
 /** Whether `value` satisfies one parsed stat filter (`=` also accepts the exact number only). */
 function matchesCyclopediaStatFilter(value, { op, a, b }) {
   if (!Number.isFinite(value)) return false;
-  switch (op) {
-    case '>': return value > a;
-    case '<': return value < a;
-    case '>=': return value >= a;
-    case '<=': return value <= a;
-    case '-': return value >= Math.min(a, b) && value <= Math.max(a, b);
-    default: return value === a;
-  }
+  if (op === '-') return value >= Math.min(a, b) && value <= Math.max(a, b);
+  return window.BASearch.compare(value, op, a);
 }
 
 /** Search string that filters a creature list to one role, e.g. `role:Mage` or `role:"Foo Bar"`. */
@@ -8072,75 +8066,21 @@ async function fetchMapsLeaderboardData() {
 // =======================
 
 function cyclopediaNormalizeSearchText(value) {
-  return String(value ?? '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-function cyclopediaExtractQuotedString(condition) {
-  const c = String(condition ?? '').trim();
-  if ((c.startsWith('"') && c.endsWith('"')) || (c.startsWith("'") && c.endsWith("'"))) {
-    return { isExact: true, value: cyclopediaNormalizeSearchText(c.slice(1, -1)) };
-  }
-  return { isExact: false, value: cyclopediaNormalizeSearchText(c) };
-}
-function cyclopediaCollectBooleanLeaves(expression) {
-  const expr = String(expression ?? '').trim();
-  if (!expr) return [];
-  if (/\s+or\s+/i.test(expr)) {
-    return expr.split(/\s+or\s+/i).flatMap((part) => cyclopediaCollectBooleanLeaves(part));
-  }
-  if (/\s+and\s+/i.test(expr)) {
-    return expr.split(/\s+and\s+/i).flatMap((part) => cyclopediaCollectBooleanLeaves(part));
-  }
-  return [expr.trim()].filter(Boolean);
+  return window.BASearch.normalize(value);
 }
 function cyclopediaBooleanExpressionHasValidTerm(expression) {
-  const leaves = cyclopediaCollectBooleanLeaves(expression);
+  const leaves = window.BASearch.terms(expression);
   if (leaves.length === 0) return cyclopediaNormalizeSearchText(expression).length >= 2;
   return leaves.some((leaf) => {
-    const { value } = cyclopediaExtractQuotedString(leaf);
-    return (value || '').length >= 2;
+    const { value } = window.BASearch.unquote(leaf);
+    return value.length >= 2;
   });
-}
-/** AND/OR parsing (Dice_Roller SearchMatcher-style). OR splits before AND. */
-function cyclopediaParseSearchExpression(matchCondition, expression) {
-  const expr = String(expression ?? '').trim();
-  if (!expr) return true;
-  const handleIncompleteOperator = (conditions, operator, isAnd) => {
-    const hasEmpty = conditions.some((c) => c === '');
-    const endsWith =
-      expr.endsWith(` ${operator}`) ||
-      expr.endsWith(` ${operator} `) ||
-      expr.toLowerCase().endsWith(` ${operator}`);
-    if (hasEmpty || endsWith) {
-      const valid = conditions.filter((c) => c !== '');
-      if (valid.length === 0) return true;
-      const check = isAnd ? valid.every.bind(valid) : valid.some.bind(valid);
-      return check((c) => !c.trim() || cyclopediaParseSearchExpression(matchCondition, c));
-    }
-    return null;
-  };
-  if (/\s+or\s+/i.test(expr)) {
-    const parts = expr.split(/\s+or\s+/i).map((s) => s.trim());
-    const incomplete = handleIncompleteOperator(parts, 'or', false);
-    if (incomplete !== null) return incomplete;
-    return parts.some((p) => cyclopediaParseSearchExpression(matchCondition, p));
-  }
-  if (/\s+and\s+/i.test(expr)) {
-    const parts = expr.split(/\s+and\s+/i).map((s) => s.trim());
-    const incomplete = handleIncompleteOperator(parts, 'and', true);
-    if (incomplete !== null) return incomplete;
-    return parts.every((p) => cyclopediaParseSearchExpression(matchCondition, p));
-  }
-  return matchCondition(expr);
 }
 function cyclopediaMatchesSingleSearchCondition(searchBlob, labelNorm, condition) {
   if (!condition || !String(condition).trim()) return true;
   const blob = searchBlob || '';
   const label = labelNorm || '';
-  const { isExact, value } = cyclopediaExtractQuotedString(condition);
-  const q = isExact ? value : cyclopediaNormalizeSearchText(condition);
+  const { isExact, value: q } = window.BASearch.unquote(condition);
   if (!q || q.length < 2) return false;
   if (isExact) return label === q || blob === q;
   return label.includes(q) || blob.includes(q);
@@ -8149,9 +8089,9 @@ function cyclopediaTextMatchesSearchQuery(text, parsed) {
   const blob = cyclopediaNormalizeSearchText(text);
   if (!blob) return false;
   if (parsed?.isBooleanMode && parsed.booleanExpression) {
-    return cyclopediaParseSearchExpression(
-      (cond) => cyclopediaMatchesSingleSearchCondition(blob, blob, cond),
-      parsed.booleanExpression
+    return window.BASearch.test(
+      parsed.booleanExpression,
+      (cond) => cyclopediaMatchesSingleSearchCondition(blob, blob, cond)
     );
   }
   if (parsed?.isExactMode && parsed.exactPhrases?.length) {
@@ -8162,16 +8102,15 @@ function cyclopediaTextMatchesSearchQuery(text, parsed) {
 }
 function cyclopediaFirstMatchingLeafForSnippet(parsed) {
   if (parsed?.isBooleanMode) {
-    for (const leaf of cyclopediaCollectBooleanLeaves(parsed.booleanExpression)) {
-      const { value } = cyclopediaExtractQuotedString(leaf);
-      const q = cyclopediaNormalizeSearchText(value);
+    for (const leaf of window.BASearch.terms(parsed.booleanExpression)) {
+      const { value: q } = window.BASearch.unquote(leaf);
       if (q.length >= 2) return q;
     }
     return cyclopediaNormalizeSearchText(parsed.booleanExpression);
   }
   return parsed?.qNorm || '';
 }
-/** `"goblin"` → exact phrase mode; `foo AND bar` / `foo OR bar` → boolean mode (Dice_Roller-style). */
+/** `"goblin"` → exact phrase mode; `foo AND bar` / `foo OR bar` → boolean mode (window.BASearch). */
 function parseCyclopediaHomeSearchQuery(query) {
   const raw = String(query ?? '').trim();
   const hasBoolean = /\s+(and|or)\s+/i.test(raw);
@@ -8642,9 +8581,9 @@ const CyclopediaHomeSearch = (() => {
   function cyclopediaEntryMatchesBoolean(entry, booleanExpression) {
     const labelNorm = entry.labelNorm ?? cyclopediaNormalizeSearchText(entry.label);
     const searchBlob = entry.search || labelNorm;
-    return cyclopediaParseSearchExpression(
-      (cond) => cyclopediaMatchesSingleSearchCondition(searchBlob, labelNorm, cond),
-      booleanExpression
+    return window.BASearch.test(
+      booleanExpression,
+      (cond) => cyclopediaMatchesSingleSearchCondition(searchBlob, labelNorm, cond)
     );
   }
 
@@ -9473,8 +9412,7 @@ const CyclopediaHomeSearch = (() => {
   function scoreSingleSearchCondition(entry, condition) {
     const labelNorm = entry.labelNorm ?? cyclopediaNormalizeSearchText(entry.label);
     const searchBlob = entry.search || labelNorm;
-    const { isExact, value } = cyclopediaExtractQuotedString(condition);
-    const q = isExact ? value : cyclopediaNormalizeSearchText(condition);
+    const { isExact, value: q } = window.BASearch.unquote(condition);
     if (!q || q.length < 2) return 0;
     if (isExact) {
       if (labelNorm === q) return 100;
@@ -9500,7 +9438,7 @@ const CyclopediaHomeSearch = (() => {
 
     if (scoreOpts?.isBooleanMode && scoreOpts.booleanExpression) {
       if (!cyclopediaEntryMatchesBoolean(entry, scoreOpts.booleanExpression)) return 0;
-      const leaves = cyclopediaCollectBooleanLeaves(scoreOpts.booleanExpression);
+      const leaves = window.BASearch.terms(scoreOpts.booleanExpression);
       let best = 0;
       for (const leaf of leaves) {
         best = Math.max(best, scoreSingleSearchCondition(entry, leaf));

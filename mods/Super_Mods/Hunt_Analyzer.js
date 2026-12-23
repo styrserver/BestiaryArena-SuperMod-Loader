@@ -2361,23 +2361,31 @@ async function idbRewriteSessionTail(sessions, syncedCount, endIndex) {
     });
 }
 
+// Rows cleaned and queued per task during a full replace, so a long history never blocks the page.
+const IDB_REPLACE_BATCH = 250;
+
+// Takes raw sessions. Every batch belongs to one transaction: a failed or interrupted write keeps the old rows.
 async function idbReplaceAllSessions(sessions) {
     if (!_idbAvailable) return;
     _idbSync = { ref: null, count: 0, tailSaves: 0 };
-    const limited = limitSessionsNewestFirst(sessions);
+    const limited = limitSessionsNewestFirst(sessions).slice(); // battles pushed mid-write wait for the next save
     const db = await openHuntAnalyzerIndexedDb();
-    let queueMs = 0;
+    let longestBatchMs = 0;
     await new Promise((resolve, reject) => {
         const tx = db.transaction(HUNT_ANALYZER_IDB_STORE, 'readwrite');
         const store = tx.objectStore(HUNT_ANALYZER_IDB_STORE);
-        const queueStart = performance.now();
-        store.clear();
-        for (const session of limited) {
-            const row = { ...session };
-            delete row.id;
-            store.add(row);
-        }
-        queueMs = performance.now() - queueStart;
+        let next = 0;
+        // Runs only from request callbacks: an exception there aborts the transaction, clear included.
+        const addBatch = () => {
+            const batchStart = performance.now();
+            const rows = cleanSessionData(limited.slice(next, next + IDB_REPLACE_BATCH));
+            next += rows.length;
+            let lastAdd = null;
+            for (const row of rows) lastAdd = store.add(row);
+            if (lastAdd && next < limited.length) lastAdd.onsuccess = addBatch;
+            longestBatchMs = Math.max(longestBatchMs, performance.now() - batchStart);
+        };
+        store.clear().onsuccess = addBatch;
         tx.oncomplete = () => {
             db.close();
             resolve();
@@ -2391,7 +2399,7 @@ async function idbReplaceAllSessions(sessions) {
             reject(tx.error || new Error('IndexedDB transaction aborted'));
         };
     });
-    return queueMs; // main-thread time spent copying rows into the transaction
+    return longestBatchMs; // longest single main-thread block while queuing rows
 }
 
 async function idbLoadAllSessions() {
@@ -2436,11 +2444,11 @@ async function idbClearAllSessions() {
 const SAVE_TIMING_KEEP = 8;
 const _saveTimings = { recent: [], slowest: [] };
 
-function recordSaveTiming(kind, battles, manifestMs, blockedMs, queueMs = 0) {
+function recordSaveTiming(kind, battles, manifestMs, blockedMs, longestBatchMs = 0) {
     const text = `${kind} rewrite, ${battles} battles, manifest ${manifestMs.toFixed(1)}ms, ` +
-        `blocked ${blockedMs.toFixed(1)}ms` + (kind === 'full' ? `, queue ${queueMs.toFixed(1)}ms` : '');
+        `blocked ${blockedMs.toFixed(1)}ms` + (kind === 'full' ? `, longest batch ${longestBatchMs.toFixed(1)}ms` : '');
     console.debug(`[Hunt Analyzer] Save timing: ${text}`);
-    const sample = { ts: Date.now(), cost: blockedMs + queueMs, text };
+    const sample = { ts: Date.now(), cost: Math.max(blockedMs, longestBatchMs), text };
     _saveTimings.recent = [..._saveTimings.recent, sample].slice(-SAVE_TIMING_KEEP);
     _saveTimings.slowest = [..._saveTimings.slowest, sample].sort((a, b) => b.cost - a.cost).slice(0, SAVE_TIMING_KEEP);
 }
@@ -2493,10 +2501,10 @@ async function saveHuntAnalyzerDataAsync() {
                     recordSaveTiming('tail', savedLength, manifestMs, blockedMs);
                     _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: sync.tailSaves + 1 };
                 } else {
-                    const write = idbReplaceAllSessions(cleanSessionData(sessionsRef));
+                    const write = idbReplaceAllSessions(sessionsRef);
                     const blockedMs = performance.now() - saveStart;
-                    const queueMs = await write;
-                    recordSaveTiming('full', savedLength, manifestMs, blockedMs, queueMs);
+                    const longestBatchMs = await write;
+                    recordSaveTiming('full', savedLength, manifestMs, blockedMs, longestBatchMs);
                     _idbSync = { ref: sessionsRef, count: savedLength, tailSaves: 0 };
                 }
                 if (prunedInMemory > 0) {
@@ -2609,16 +2617,15 @@ function loadHuntAnalyzerManifestFromLocalStorage() {
 
 async function migrateEmbeddedSessionsToIndexedDb(embeddedSessions) {
     if (!embeddedSessions || embeddedSessions.length === 0) return;
-    const clean = cleanSessionData(embeddedSessions);
-    await idbReplaceAllSessions(clean);
-    console.log(`[Hunt Analyzer] Migrated ${clean.length} battles from localStorage manifest to IndexedDB`);
+    await idbReplaceAllSessions(embeddedSessions);
+    console.log(`[Hunt Analyzer] Migrated ${embeddedSessions.length} battles from localStorage manifest to IndexedDB`);
 }
 
 async function loadSessionsIntoMemoryFromIndexedDb() {
     if (!_idbAvailable) return;
     HuntAnalyzerState.data.sessions = await idbLoadAllSessions();
     if (applySessionCapToState() > 0) {
-        await idbReplaceAllSessions(cleanSessionData(HuntAnalyzerState.data.sessions));
+        await idbReplaceAllSessions(HuntAnalyzerState.data.sessions);
     }
     if (HuntAnalyzerState.data.sessions.length > 0) {
         _needsAggregateFromSessions = true;
@@ -2729,7 +2736,7 @@ async function importHuntAnalyzerDataFromBackup(huntAnalyzerData) {
 
         if (_idbAvailable) {
             if (sessions.length > 0) {
-                await idbReplaceAllSessions(cleanSessionData(sessions));
+                await idbReplaceAllSessions(sessions);
             } else {
                 await idbClearAllSessions();
             }
@@ -4413,7 +4420,7 @@ function parseNumberTest(value) {
     if (m) {
         const n = parseFloat(m[2]);
         const op = m[3] ? '>=' : (m[1] || '=');
-        return { '>=': (x) => x >= n, '<=': (x) => x <= n, '>': (x) => x > n, '<': (x) => x < n, '=': (x) => x === n }[op];
+        return (x) => window.BASearch.compare(x, op, n);
     }
     m = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(value);
     if (m) {
@@ -7642,7 +7649,7 @@ function huntRemoteSchema() {
 // The phone page splits a stat row at its first ": " into a left label and a right value.
 const REMOTE_FILTER_KEY = 'huntAnalyzerRemoteFilter';
 const REMOTE_MAX_LOOT_SLOTS = 100;
-const REMOTE_MAX_CREATURE_SLOTS = 60;
+const REMOTE_MAX_CREATURE_SLOTS = 150;
 
 function huntRemoteGetFilter() {
     try {

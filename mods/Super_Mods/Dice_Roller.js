@@ -474,7 +474,7 @@
     let count = 0;
     stats.forEach(stat => {
       const statValue = creature[stat] || 0;
-      if (compareStatValue(statValue, operator, targetValue)) {
+      if (window.BASearch.compare(statValue, operator, targetValue)) {
         count++;
       }
     });
@@ -494,18 +494,6 @@
   // Helper function to get creature display name
   function getCreatureDisplayName(creature) {
     return getMonsterNameFromId(creature.gameId) || creature.name || creature.gameId;
-  }
-
-  // Helper function to compare stat values with operators
-  function compareStatValue(statValue, operator, targetValue) {
-    switch (operator) {
-      case '>': return statValue > targetValue;
-      case '<': return statValue < targetValue;
-      case '>=': return statValue >= targetValue;
-      case '<=': return statValue <= targetValue;
-      case '=':
-      default: return statValue === targetValue;
-    }
   }
 
   // Helper function to check if creature matches tier filter
@@ -605,231 +593,18 @@
     });
   }
 
-  // Module-level search functions to eliminate code duplication
-  const SearchMatcher = {
-    // Helper function to detect and extract quoted strings for exact matching
-    extractQuotedString: (condition) => {
-      // Check if condition starts and ends with quotes
-      if ((condition.startsWith('"') && condition.endsWith('"')) || 
-          (condition.startsWith("'") && condition.endsWith("'"))) {
-        // Extract the content between quotes
-        const quoteChar = condition[0];
-        const extracted = condition.slice(1, -1);
-        return { isExact: true, value: extracted };
-      }
-      return { isExact: false, value: condition };
-    },
-    
-    // Main search function that handles AND/OR operators
-    matchesSearch: (creature, searchTerm) => {
-      if (!searchTerm) return true; // No search term means match all
-      
-      const term = searchTerm.toLowerCase().trim();
-      
-      // Parse the search term to handle AND/OR operators
-      return SearchMatcher.parseSearchExpression(creature, term);
-    },
-    
-    // Helper function to parse search expressions with AND/OR operators
-    parseSearchExpression: (creature, expression) => {
-      // Helper function to handle incomplete operator syntax
-      const handleIncompleteOperator = (conditions, operator, isAnd) => {
-        const hasEmptyConditions = conditions.some(condition => condition === '');
-        const endsWithOperator = expression.endsWith(` ${operator}`) || expression.endsWith(` ${operator} `);
-        
-        if (hasEmptyConditions || endsWithOperator) {
-          const validConditions = conditions.filter(condition => condition !== '');
-          if (validConditions.length === 0) return true; // No valid conditions, show all
-          
-          const checkFunction = isAnd ? 'every' : 'some';
-          return validConditions[checkFunction](condition => {
-            if (!condition || condition.trim() === '') return true; // Skip empty conditions
-            return SearchMatcher.parseSearchExpression(creature, condition);
-          });
-        }
-        return null; // Not incomplete, use normal logic
-      };
-      
-      // Check for OR operators first (lower precedence)
-      if (expression.toLowerCase().includes(' or')) {
-        const orConditions = expression.split(/\s+or\s*/).map(condition => condition.trim());
-        const incompleteResult = handleIncompleteOperator(orConditions, 'or', false);
-        if (incompleteResult !== null) return incompleteResult;
-        
-        // At least one condition must be true (OR logic)
-        return orConditions.some(condition => SearchMatcher.parseSearchExpression(creature, condition));
-      }
-      
-      // Check for AND operators (higher precedence)
-      if (expression.toLowerCase().includes(' and')) {
-        const andConditions = expression.split(/\s+and\s*/).map(condition => condition.trim());
+  function creatureMatchesSearch(creature, searchTerm) {
+    // No shiny / sealed / awakened terms: dice cannot be used on those, so the list never holds them
+    const name = creature.creatureName || creature.name || creature.gameId;
+    return window.BASearch.test(searchTerm, (term) => term.startsWith('/')
+      ? window.BASearch.matchesGenes(creature, term)
+      : window.BASearch.matchesText(name, term));
+  }
 
-        const incompleteResult = handleIncompleteOperator(andConditions, 'and', true);
-        if (incompleteResult !== null) return incompleteResult;
-        
-        // All conditions must be true (AND logic)
-        return andConditions.every(condition => SearchMatcher.parseSearchExpression(creature, condition));
-      }
-      
-      // Single condition search
-      return SearchMatcher.matchesSingleCondition(creature, expression);
-    },
-    
-    // Helper function to match a single search condition
-    matchesSingleCondition: (creature, condition) => {
-      if (!condition) return true;
-      
-      // Check if this is a stats search pattern
-      if (condition.startsWith('/')) {
-        return SearchMatcher.matchesStatsSearch(creature, condition);
-      }
-      
-      // Regular name search (partial or exact matching based on quotes)
-      const creatureName = creature.creatureName || creature.name || creature.gameId || '';
-      const name = creatureName.toLowerCase();
-      
-      // Check if condition is wrapped in quotes for exact matching
-      const { isExact, value } = SearchMatcher.extractQuotedString(condition);
-      
-      if (isExact) {
-        // Exact match (case-insensitive)
-        return name === value;
-      } else {
-        // Partial match (case-insensitive)
-        return name.includes(value);
-      }
-    },
-    
-    // Helper function to handle stats search patterns
-    matchesStatsSearch: (creature, searchTerm) => {
-      // Remove leading slash
-      const pattern = searchTerm.substring(1).trim();
-      
-      // Parse comparison operators and values
-      const comparisonMatch = pattern.match(/^(HP|AD|AP|ARM|MR)\s*(>=|<=|>|<|=)?\s*(\d+)$/i);
-      if (comparisonMatch) {
-        const [, statName, operator = '=', value] = comparisonMatch;
-        // Map abbreviations to full property names
-        const mappedStatName = statName.toUpperCase() === 'ARM' ? 'armor' : 
-                              statName.toUpperCase() === 'MR' ? 'magicResist' : 
-                              statName.toLowerCase();
-        const statValue = creature[mappedStatName] || 0;
-        const targetValue = parseInt(value);
-        
-        return compareStatValue(statValue, operator, targetValue);
-      }
-      
-      // Handle "any stat equals value" pattern: /20
-      const anyStatMatch = pattern.match(/^(\d+)$/);
-      if (anyStatMatch) {
-        const targetValue = parseInt(anyStatMatch[1]);
-        const stats = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
-        return stats.some(stat => (creature[stat] || 0) === targetValue);
-      }
-      
-      // Handle "any stat comparison" patterns: />15, /<10, etc.
-      const anyStatComparisonMatch = pattern.match(/^(>=|<=|>|<)\s*(\d+)$/);
-      if (anyStatComparisonMatch) {
-        const [, operator, value] = anyStatComparisonMatch;
-        const targetValue = parseInt(value);
-        const stats = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
-        
-        return stats.some(stat => {
-          const statValue = creature[stat] || 0;
-          return compareStatValue(statValue, operator, targetValue);
-        });
-      }
-      
-      // Handle count-based stat patterns: /3x20, /2x>15, />3x20, /<2x10, etc.
-      const countStatMatch = pattern.match(/^(>=|<=|>|<|=)?\s*(\d+)x(>=|<=|>|<|=)?\s*(\d+)$/);
-      if (countStatMatch) {
-        const [, countOperator = '=', count, statOperator = '=', value] = countStatMatch;
-        const targetCount = parseInt(count);
-        const targetValue = parseInt(value);
-        const stats = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
-        
-        let matchingStats = 0;
-        stats.forEach(stat => {
-          const statValue = creature[stat] || 0;
-          if (compareStatValue(statValue, statOperator, targetValue)) {
-            matchingStats++;
-          }
-        });
-        
-        // Apply count operator logic
-        return compareStatValue(matchingStats, countOperator, targetCount);
-      }
-      
-      // If pattern doesn't match any known format, return false
-      return false;
-    },
-    
-    // Fallback search function for name-only search (when full creature data is not available)
-    matchesSearchFallback: (creatureName, searchTerm) => {
-      if (!searchTerm) return true; // No search term means match all
-      
-      const term = searchTerm.toLowerCase().trim();
-      const name = creatureName.toLowerCase();
-      
-      // Parse the search term to handle AND/OR operators
-      return SearchMatcher.parseSearchExpressionFallback(name, term);
-    },
-    
-    // Helper function to parse search expressions with AND/OR operators (fallback version)
-    parseSearchExpressionFallback: (creatureName, expression) => {
-      // Helper function to handle incomplete operator syntax (fallback version)
-      const handleIncompleteOperator = (conditions, operator, isAnd) => {
-        const hasEmptyConditions = conditions.some(condition => condition === '');
-        const endsWithOperator = expression.endsWith(` ${operator}`) || expression.endsWith(` ${operator} `);
-        
-        if (hasEmptyConditions || endsWithOperator) {
-          const validConditions = conditions.filter(condition => condition !== '');
-          if (validConditions.length === 0) return true; // No valid conditions, show all
-          
-          const checkFunction = isAnd ? 'every' : 'some';
-          return validConditions[checkFunction](condition => {
-            if (!condition || condition.trim() === '') return true; // Skip empty conditions
-            return SearchMatcher.parseSearchExpressionFallback(creatureName, condition);
-          });
-        }
-        return null; // Not incomplete, use normal logic
-      };
-      
-      // Check for OR operators first (lower precedence)
-      if (expression.toLowerCase().includes(' or')) {
-        const orConditions = expression.split(/\s+or\s*/).map(condition => condition.trim());
-        const incompleteResult = handleIncompleteOperator(orConditions, 'or', false);
-        if (incompleteResult !== null) return incompleteResult;
-        
-        // At least one condition must be true (OR logic)
-        return orConditions.some(condition => SearchMatcher.parseSearchExpressionFallback(creatureName, condition));
-      }
-      
-      // Check for AND operators (higher precedence)
-      if (expression.toLowerCase().includes(' and')) {
-        const andConditions = expression.split(/\s+and\s*/).map(condition => condition.trim());
-        const incompleteResult = handleIncompleteOperator(andConditions, 'and', true);
-        if (incompleteResult !== null) return incompleteResult;
-        
-        // All conditions must be true (AND logic)
-        return andConditions.every(condition => SearchMatcher.parseSearchExpressionFallback(creatureName, condition));
-      }
-      
-      // Single condition - only name search for fallback
-      if (expression.startsWith('/')) return false;
-      
-      // Check if condition is wrapped in quotes for exact matching
-      const { isExact, value } = SearchMatcher.extractQuotedString(expression);
-      
-      if (isExact) {
-        // Exact match (case-insensitive)
-        return creatureName === value;
-      } else {
-        // Partial match (case-insensitive)
-        return creatureName.includes(value);
-      }
-    }
-  };
+  // Without the full creature data only names can match, so gene searches find nothing
+  function creatureNameMatchesSearch(creatureName, searchTerm) {
+    return window.BASearch.test(searchTerm, (term) => !term.startsWith('/') && window.BASearch.matchesText(creatureName, term));
+  }
 
   function validateDiceSelection(dice, stats) {
     // Input validation
@@ -1590,7 +1365,7 @@
             monsters
               .map(monster => enrichCreatureData(monster))
               .filter(monster => {
-                const searchMatch = !searchTerm || SearchMatcher.matchesSearch(monster, searchTerm);
+                const searchMatch = !searchTerm || creatureMatchesSearch(monster, searchTerm);
                 const filterMatch = matchesTierFilter(monster, filterValue);
                 const isVisibleCreature = !shouldHideCreature(monster);
                 const overallMatch = searchMatch && filterMatch && isVisibleCreature;
@@ -1640,12 +1415,7 @@
         const creatureButtons = scrollArea.querySelectorAll('button[data-gameid]');
         creatureButtons.forEach(btn => {
           const creatureName = btn.title || '';
-          // For fallback, only do name search (stats search requires full creature data)
-          let isMatch = false;
-          
-          // Use module-level fallback search function (no duplication)
-          isMatch = SearchMatcher.matchesSearchFallback(creatureName, searchTerm);
-          btn.style.display = isMatch ? 'block' : 'none';
+          btn.style.display = creatureNameMatchesSearch(creatureName, searchTerm) ? 'block' : 'none';
         });
       }
     });

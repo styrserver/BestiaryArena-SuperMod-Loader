@@ -1204,7 +1204,7 @@ window.SuperModLink = window.SuperModLink || (() => {
   const LK_ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }];
   const LK_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
   const LK_PAIR_MS = 5 * 60 * 1000; // code lifetime, and how long a new phone may set up its passkey
-  const LK_GRACE_MS = 10 * 60 * 1000; // a phone that was verified and active this recently is not asked again
+  const LK_GRACE_MS = 15 * 60 * 1000; // a phone that was verified and active this recently is not asked again
   const LK_CONNECT_MS = 30 * 1000;
   const LK_AUTH_MS = 2 * 60 * 1000;
   const LK_PING_MS = 45 * 1000;

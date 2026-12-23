@@ -3012,18 +3012,10 @@
         };
     }
 
-    function extractLogSearchQuotedString(condition) {
-        const trimmed = String(condition ?? '').trim();
-        if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
-            return { isExact: true, value: trimmed.slice(1, -1).toLowerCase() };
-        }
-        return { isExact: false, value: trimmed.toLowerCase() };
-    }
-
     function matchesLogSearchSingleCondition(text, condition) {
         if (!condition) return true;
         const blob = String(text ?? '').toLowerCase();
-        const { isExact, value } = extractLogSearchQuotedString(condition);
+        const { isExact, value } = window.BASearch.unquote(condition);
         if (!value) return true;
         if (isExact) {
             if (value.includes(' ')) return blob.includes(value);
@@ -3032,22 +3024,11 @@
         return blob.includes(value);
     }
 
-    function battleLogTextMatchesSearch(text, searchTerm) {
-        const term = String(searchTerm ?? '').trim();
-        if (!term) return true;
-        if (/\s+or\s+/i.test(term)) {
-            return term.split(/\s+or\s+/i).some((part) => battleLogTextMatchesSearch(text, part.trim()));
-        }
-        if (/\s+and\s+/i.test(term)) {
-            return term.split(/\s+and\s+/i).every((part) => battleLogTextMatchesSearch(text, part.trim()));
-        }
-        return matchesLogSearchSingleCondition(text, term);
-    }
-
     function battleLogEntryMatchesSearch(entry, query) {
         const q = (query || '').trim();
         if (!q) return true;
-        return battleLogTextMatchesSearch(formatBattleLogEntryForExport(entry), q);
+        const text = formatBattleLogEntryForExport(entry);
+        return window.BASearch.test(q, (term) => matchesLogSearchSingleCondition(text, term));
     }
 
     function isLogEntryFilterVisible(entry) {

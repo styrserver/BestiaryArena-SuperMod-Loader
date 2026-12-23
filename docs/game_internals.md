@@ -746,6 +746,29 @@ here. Nothing in the loader may call them.
 - Server-side validation rules (the chunks hold only the client).
 - `serverSide.*` procedures other than `profilePageData`.
 
+### Monstrous Cauldron (chunk review 2026-12-23)
+
+The game calls it `monsterSoup`; the window is in `pages/game-*.js`. Used by `Better_Cauldron.js`.
+
+- **Data.** `state.player` context `soldMonsters` and `soldEquips`. A sold creature is the raw record (`id`, `gameId`,
+  `exp`, `tier`, `shiny`, `nickname`, flat `hp`/`ad`/`ap`/`armor`/`magicResist` genes, `createdAt`) plus `soldAt`. Level,
+  gene total and `hundo` are calculated on render, not stored.
+- **Limit.** After a sale the client keeps the 100 newest sold creatures and drops the rest, so a mass sale can push an
+  older one out. When the server dissolves them is not in the chunks.
+- **Sales.** `game.sellMonster` and `game.multisellMonster` move creatures from `monsters` to `soldMonsters` in one
+  `setState`. A sale a mod sends straight to the API only shows up there if the mod updates that state itself.
+- **Restoring.** `inventory.monsterSoup` (gold, the creature's sell value) and `inventory.equipSoup` (dust). A restored
+  item stays in the sold list, with its row struck through, until the window closes.
+- **Order.** Newest `soldAt` first, then newest `createdAt` (creatures).
+- **Tabs.** Panels `monster` and `equip`; the inactive one has no content. Each row's React key is the sold item's `id`.
+- **Tiers.** 0-4 stars, 5 sealed, 6 awakened. Level caps are 30/35/40/45/50 and awakened 99. Sealed is always level 30
+  (fixed exp 738500) and awakened at least 50. A sealed or awakened creature restores for `5 * (500 + gene total)` gold.
+- **Portrait markup** (shared with the inventory). First match wins: 100% awakened `rarity-hundo` (`rarity-shiny` when
+  shiny), sealed `rarity-sealed`, awakened `rarity-awaken`, else `has-rarity` with `data-rarity` 2-5 (none for grey).
+  `img[alt="star tier"]` is on every creature with stars, so it does not mean awakened, and it comes before the
+  portrait, so a row's first `img` does not tell whether the creature is shiny. Use `img[alt="creature"]`.
+- **Gene colours.** Total 80+ yellow (5), 70+ purple (4), 60+ blue (3), 50+ green (2), below that grey (1).
+
 ### King of the Hill (chunk review 2026-12-18, live since 2026-12-19)
 
 A new Christmas-event map where players fight the board of the **reigning king**, a player. The client code is in

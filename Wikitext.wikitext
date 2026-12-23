@@ -252,11 +252,11 @@ Automates daily boosted map farming with intelligent coordination:
 
 ==== Better Cauldron ====
 Enhances the native Monstrous Cauldron interface with powerful search and filter functionality:
-* Real-time search through all monsters in your cauldron
-* Filter monsters by rarity (Grey, Green, Blue, Purple, Yellow)
-* Game-styled UI controls that integrate seamlessly with the existing interface
-* Automatic detection and enhancement of the cauldron modal
-* Efficient filtering system for managing large monster collections
+* Real-time search through the creatures and equipment in your cauldron, with AND / OR, "exact" names, shiny / sealed / awakened, gene searches (/HP >15) and equipment stats (ad, ap, hp)
+* Filter by color (Grey, Green, Blue, Purple, Yellow)
+* Best creatures first: shiny, awakened, sealed, level, color, genes, then name
+* A toast when a shiny or tier 5 equipment is sold, and once per game load when one is still in the cauldron (can be switched off in Mod Settings → Toasts)
+* Controls in the game's own style
 
 ==== Better Codex ====
 Adds player trading to the native Codex dialog, retitled "Better Codex" with your completion percentage:
