@@ -603,6 +603,11 @@ function setTitleIfIdle(element, text) {
     element.title = text;
 }
 
+// Writing the same text again still counts as a DOM change, which wakes every mod that watches the page.
+function setTextIfChanged(element, text) {
+    if (element.textContent !== text) element.textContent = text;
+}
+
 function getPanelFrame(panel) {
     if (!panel) return null;
     return panel._frame || panel.querySelector(':scope > .ha-panel-container') || panel;
@@ -1255,13 +1260,41 @@ function sessionMatchesFilters(session) {
 // Session-derived values are memoised because the panel re-reads them every second, while they
 // only change when a battle is added, the list is replaced/cleared, or a battle is edited in place.
 // The first two are detected from the array's identity and length; in-place edits (captured
-// sell/disenchant values) must call markSessionDataChanged().
+// sell/disenchant values, duration) must call markSessionDataChanged(battle).
 let huntAnalyzerSessionDataRevision = 0;
 let sessionMemoKey = null;
 const sessionMemo = new Map();
 
-function markSessionDataChanged() {
+function markSessionDataChanged(session) {
   huntAnalyzerSessionDataRevision++;
+  const index = HuntAnalyzerState.data.sessions.lastIndexOf(session);
+  for (const [key, scan] of settledScans) {
+    if (index < scan.count) settledScans.delete(key);
+  }
+}
+
+// Sums over every battle whose fields can still change after it is stored (captured values, duration). Those
+// edits nearly always hit the newest battles, so everything older is summed once and kept; only the newest
+// OPEN_SESSION_COUNT are added again on each call. Editing an older battle drops the kept sums.
+const OPEN_SESSION_COUNT = 200;
+const settledScans = new Map(); // key -> { count, tally }; tallies are flat objects of numbers
+let settledScanSessions = null;
+
+function tallySessions(key, sessions, createTally, addSession) {
+  if (settledScanSessions !== sessions) {
+    settledScans.clear();
+    settledScanSessions = sessions;
+  }
+  const settledCount = Math.max(0, sessions.length - OPEN_SESSION_COUNT);
+  let scan = settledScans.get(key);
+  if (!scan || scan.count > settledCount) {
+    scan = { count: 0, tally: createTally() };
+    settledScans.set(key, scan);
+  }
+  for (; scan.count < settledCount; scan.count++) addSession(scan.tally, sessions[scan.count]);
+  const tally = { ...scan.tally };
+  for (let i = settledCount; i < sessions.length; i++) addSession(tally, sessions[i]);
+  return tally;
 }
 
 // The grid totals and drop rates scan every drop of every battle, too slow to redo after each fight on a
@@ -1294,13 +1327,16 @@ function memoizeForSessions(key, compute) {
   return sessionMemo.get(key);
 }
 
-// One pass over the battles matching the current map/floor filters.
+// Sums of the battles matching the current map/floor filters.
 function getFilteredSessionStats() {
   const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
-  return memoizeForSessions(`stats\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`, (sessions) => {
-    const stats = { count: 0, lootGold: 0, creatureSellGold: 0, lootDust: 0, disenchantDust: 0, creatureSqueezeDust: 0 };
-    for (const session of sessions) {
-      if (!sessionMatchesFilters(session)) continue;
+  const key = `stats\u0000${selectedMapFilter}\u0000${selectedFloorFilter}`;
+  return memoizeForSessions(key, (sessions) => tallySessions(
+    key,
+    sessions,
+    () => ({ count: 0, lootGold: 0, creatureSellGold: 0, lootDust: 0, disenchantDust: 0, creatureSqueezeDust: 0 }),
+    (stats, session) => {
+      if (!sessionMatchesFilters(session)) return;
       const { gold, dust } = getSessionGoldAndDust(session);
       stats.count++;
       stats.lootGold += gold;
@@ -1309,8 +1345,7 @@ function getFilteredSessionStats() {
       stats.disenchantDust += Math.max(0, getSessionDisenchantDustValue(session));
       stats.creatureSqueezeDust += Math.max(0, getSessionCreatureSqueezeDustValue(session));
     }
-    return stats;
-  });
+  ));
 }
 
 function getMapSessionCount(roomName) {
@@ -1422,7 +1457,7 @@ function applyBattleDuration(battle) {
     return;
   }
   battle.session.battleMs = ms;
-  markSessionDataChanged();
+  markSessionDataChanged(battle.session);
   if (HuntAnalyzerState.settings.persistData) saveHuntAnalyzerData();
 
   // Map/floor are on the "Session processed" line logged for this battle just before
@@ -1463,13 +1498,13 @@ function getBattleTimeTallyMs(tally) {
 
 // { battleMs (estimated, or null when no battle has a duration), idleMs } for the filters.
 function getFilteredBattleTimeTally(mapFilter, floorFilter) {
-  return memoizeForSessions(`battleMs\u0000${mapFilter}\u0000${floorFilter}`, (sessions) => {
-    const tally = createBattleTimeTally();
-    for (const session of sessions) {
+  const key = `battleMs\u0000${mapFilter}\u0000${floorFilter}`;
+  return memoizeForSessions(key, (sessions) => {
+    const tally = tallySessions(key, sessions, createBattleTimeTally, (sums, session) => {
       if (sessionMatchesMapFilter(session, mapFilter) && sessionMatchesFloorFilter(session, floorFilter)) {
-        addSessionToBattleTimeTally(tally, session);
+        addSessionToBattleTimeTally(sums, session);
       }
-    }
+    });
     // estimateMs: what a battle without a duration is counted as (the average of the known ones)
     return { battleMs: getBattleTimeTallyMs(tally), idleMs: tally.idleMs, estimateMs: tally.known > 0 ? tally.knownMs / tally.known : 0 };
   });
@@ -1743,7 +1778,7 @@ function formatStaminaRateTooltip(staminaPerHour, netStaminaPerHour, recoveryEff
 
 function setStaminaRateLineElement(element, staminaPerHour, netStaminaPerHour, recoveryEfficiency) {
   if (!element) return;
-  element.textContent = formatStaminaRateLabel(staminaPerHour, netStaminaPerHour);
+  setTextIfChanged(element, formatStaminaRateLabel(staminaPerHour, netStaminaPerHour));
   setTitleIfIdle(element, formatStaminaRateTooltip(staminaPerHour, netStaminaPerHour, recoveryEfficiency));
 }
 
@@ -1985,6 +2020,7 @@ const HUNT_TOOLTIP_ID = 'ha-tooltip';
 const HUNT_TOOLTIP_SELECTOR = '[title], [data-ha-tip], [data-ha-tip-lines]';
 let huntTooltipAnchor = null;
 let huntTooltipPointer = null;
+let huntTooltipShown = ''; // the lines on screen, to skip a redraw when they are the same
 
 function hideHuntTooltip() {
     huntTooltipAnchor = null;
@@ -1994,6 +2030,7 @@ function hideHuntTooltip() {
 // lines: [{ text, rarity? }] where rarity colours the line with the game's text-rarity class
 function showHuntTooltip(anchor, lines) {
     document.getElementById(HUNT_TOOLTIP_ID)?.remove();
+    huntTooltipShown = JSON.stringify(lines);
     const tooltip = document.createElement('div');
     tooltip.id = HUNT_TOOLTIP_ID;
     tooltip.className = `${window.BAPanelStyle.classes.inset} pixel-font-14 text-whiteRegular`;
@@ -2026,6 +2063,7 @@ function moveNativeTitlesToHuntTooltip(root) {
 
 function getHuntTooltipLines(anchor) {
     if (anchor._haTipLines) return anchor._haTipLines;
+    if (anchor._haRate) return [{ text: getDropRateTooltip(anchor._haRate.dropBattles, anchor._haRate.battles) }];
     if (anchor.hasAttribute('title')) {
         anchor.dataset.haTip = anchor.getAttribute('title');
         anchor.removeAttribute('title');
@@ -2034,7 +2072,20 @@ function getHuntTooltipLines(anchor) {
     return text ? text.split('\n').map((line) => ({ text: line })) : null;
 }
 
-// After a re-render replaced the tiles: show the tooltip again for whatever is under the pointer
+// After a re-render: measuring the tooltip forces a page layout, so an unmoved anchor keeps its tooltip unless
+// the text changed. Otherwise show it again for whatever is under the pointer now.
+function refreshHuntTooltip(tilesMoved) {
+    const anchor = huntTooltipAnchor;
+    if (!anchor) return;
+    if (anchor.isConnected && !(tilesMoved && anchor.closest('#mod-loot-display, #mod-creature-drop-display'))) {
+        const lines = getHuntTooltipLines(anchor);
+        if (lines && JSON.stringify(lines) !== huntTooltipShown) showHuntTooltip(anchor, lines);
+        return;
+    }
+    hideHuntTooltip();
+    restoreHuntTooltip();
+}
+
 function restoreHuntTooltip() {
     if (!huntTooltipPointer) return;
     const panel = document.getElementById(PANEL_ID);
@@ -2490,25 +2541,32 @@ async function idbClearAllSessions() {
     });
 }
 
-// Save timings for the Mod Settings debugger report: the newest saves, and the slowest since load so an
-// old stall can still be matched by time.
-const SAVE_TIMING_KEEP = 8;
+// Save and grid redraw timings for the Mod Settings debugger report: the newest, and the slowest since load so
+// an old stall can still be matched by time.
+const TIMING_KEEP = 8;
 const _saveTimings = { recent: [], slowest: [] };
+const _gridTimings = { recent: [], slowest: [] };
+
+function recordTiming(timings, label, cost, text) {
+    console.debug(`[Hunt Analyzer] ${label}: ${text}`);
+    const sample = { ts: Date.now(), cost, text };
+    timings.recent = [...timings.recent, sample].slice(-TIMING_KEEP);
+    timings.slowest = [...timings.slowest, sample].sort((a, b) => b.cost - a.cost).slice(0, TIMING_KEEP);
+}
 
 function recordSaveTiming(kind, battles, manifestMs, blockedMs, longestBatchMs = 0) {
     const text = `${kind} rewrite, ${battles} battles, manifest ${manifestMs.toFixed(1)}ms, ` +
         `blocked ${blockedMs.toFixed(1)}ms` + (kind === 'full' ? `, longest batch ${longestBatchMs.toFixed(1)}ms` : '');
-    console.debug(`[Hunt Analyzer] Save timing: ${text}`);
-    const sample = { ts: Date.now(), cost: Math.max(blockedMs, longestBatchMs), text };
-    _saveTimings.recent = [..._saveTimings.recent, sample].slice(-SAVE_TIMING_KEEP);
-    _saveTimings.slowest = [..._saveTimings.slowest, sample].sort((a, b) => b.cost - a.cost).slice(0, SAVE_TIMING_KEEP);
+    recordTiming(_saveTimings, 'Save timing', Math.max(blockedMs, longestBatchMs), text);
 }
 
 function huntAnalyzerPerfReport() {
-    if (!_saveTimings.recent.length) return '';
     const rows = (samples) => samples.map((s) => `  ${new Date(s.ts).toISOString()} ${s.text}`).join('\n');
-    return `[Hunt Analyzer] newest saves\n${rows(_saveTimings.recent)}\n` +
-        `[Hunt Analyzer] slowest saves since load\n${rows(_saveTimings.slowest)}`;
+    return [['saves', _saveTimings], ['grid redraws', _gridTimings]]
+        .filter(([, timings]) => timings.recent.length)
+        .map(([name, timings]) => `[Hunt Analyzer] newest ${name}\n${rows(timings.recent)}\n` +
+            `[Hunt Analyzer] slowest ${name} since load\n${rows(timings.slowest)}`)
+        .join('\n');
 }
 
 async function saveHuntAnalyzerDataAsync() {
@@ -3892,11 +3950,11 @@ function getDropRateSignature(dropBattles, battles) {
     return `${formatDropRatePercent(rate)}${getDropRateColor(rate)}`;
 }
 
-// Cell kept across a battle: only its badge tooltip (drops/battles) moves on.
+// Cell kept across a battle: only its badge tooltip (drops/battles) moves on. The text is built on hover
+// (getHuntTooltipLines), so a battle does not touch the DOM of every tile.
 function refreshCellRateTooltip(cell, dropBattles, battles) {
-    const badge = cell.querySelector('[data-ha-rate]');
-    // Not `title`: a native tooltip would pop up next to ours when the pointer rests on the badge
-    if (badge && battles && dropBattles) badge.dataset.haTip = getDropRateTooltip(dropBattles, battles);
+    if (cell._haRateBadge === undefined) cell._haRateBadge = cell.querySelector('[data-ha-rate]');
+    if (cell._haRateBadge && battles && dropBattles) cell._haRateBadge._haRate = { dropBattles, battles };
 }
 
 function createBattleShareBadge(dropBattles, battles, options) {
@@ -4540,6 +4598,7 @@ function getAvailableFloorFilterValues() {
 // Existing cells are reused and re-ordered instead of recreating every portrait on each battle.
 // groupOf(data) -> { id, label } puts a Codex-style header (title between separator lines) in front of each
 // run of entries from the same group; no headers when everything is in one group.
+// Returns how many tiles were built and how many nodes were moved, added or removed.
 function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCell, groupOf, emptyText, collapseKind }) {
     if (!container._haGrid || container._haGrid.parentNode !== container) {
         container.innerHTML = '';
@@ -4563,6 +4622,8 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
             groupTotals.set(id, (groupTotals.get(id) || 0) + (data.count || 0));
         });
     }
+    let built = 0;
+    let moved = 0;
     let lastGroupId = null;
     let anchor = grid.firstChild;
     const place = (node) => {
@@ -4570,6 +4631,7 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
             anchor = anchor.nextSibling;
         } else {
             grid.insertBefore(node, anchor);
+            moved++;
         }
     };
     for (const [index, data] of entries.entries()) {
@@ -4582,7 +4644,7 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
                     container._haHeaders.set(group.id, header);
                 }
                 updateGroupToggle(header, isGroupCollapsed(collapseKind, group.id));
-                header._haTitle.textContent = `${group.label} (${(groupTotals.get(group.id) || 0).toLocaleString()})`;
+                setTextIfChanged(header._haTitle, `${group.label} (${formatExactInt(groupTotals.get(group.id) || 0)})`);
                 header.style.paddingTop = lastGroupId === null ? '0' : '';
                 seenHeaders.add(group.id);
                 place(header);
@@ -4595,6 +4657,7 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
         let record = cells.get(key);
         if (!record || record.signature !== signature) {
             const cell = buildCell(data);
+            built++;
             moveNativeTitlesToHuntTooltip(cell);
             if (record?.cell.parentNode === grid) {
                 if (record.cell === anchor) anchor = cell;
@@ -4606,17 +4669,20 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
             refreshCell(record.cell, data, key);
         }
         record.cell._haGroup = showHeaders ? groups[index].id : null;
-        record.cell.style.display = showHeaders && isGroupCollapsed(collapseKind, groups[index].id) ? 'none' : '';
+        const display = showHeaders && isGroupCollapsed(collapseKind, groups[index].id) ? 'none' : '';
+        if (record.cell.style.display !== display) record.cell.style.display = display;
         place(record.cell);
     }
     for (const [id, header] of container._haHeaders) {
         if (seenHeaders.has(id)) continue;
         header.remove();
+        moved++;
         container._haHeaders.delete(id);
     }
     for (const [key, record] of cells) {
         if (seen.has(key)) continue;
         record.cell.remove();
+        moved++;
         cells.delete(key);
     }
     if (!entries.length) {
@@ -4627,6 +4693,7 @@ function syncGrid(container, entries, { keyOf, signatureOf, buildCell, refreshCe
         container._haEmpty.textContent = emptyText || t('mods.huntAnalyzer.noDrops');
         grid.appendChild(container._haEmpty);
     }
+    return { built, moved };
 }
 
 // Groups (Equipment, Sealed, ...) the user folded away, saved as "<loot|creature>:<group id>"
@@ -4638,8 +4705,11 @@ function isGroupCollapsed(kind, groupId) {
     return collapsedGroups.has(`${kind}:${groupId}`);
 }
 function updateGroupToggle(header, collapsed) {
+    const label = collapsed ? t('mods.huntAnalyzer.expandGroup') : t('mods.huntAnalyzer.collapseGroup');
+    if (header._haToggleLabel === label) return;
+    header._haToggleLabel = label;
     window.BAPanelStyle.setIcon(header._haToggle, collapsed ? 'plus' : 'minus');
-    header._haToggle.title = collapsed ? t('mods.huntAnalyzer.expandGroup') : t('mods.huntAnalyzer.collapseGroup');
+    header._haToggle.title = label;
 }
 function createGridGroupHeader(container, kind, groupId) {
     // Same as the Loot / Creatures section title: separator, title, separator, with a fold button after the last separator
@@ -4859,10 +4929,8 @@ function renderAllSessions() {
         return;
     }
 
-    const hadTooltip = !!huntTooltipAnchor;
-    hideHuntTooltip();
+    const startedAt = performance.now();
     dataProcessor.aggregateData();
-    updatePanelResourceTotalDisplays();
     refreshPanelSectionTitles();
 
     const rates = getFilteredDropRates();
@@ -4870,8 +4938,9 @@ function renderAllSessions() {
     const prefix = getGridSignaturePrefix();
     const [consolidatedLoot, consolidatedCreatures] = getConsolidatedLootAndCreatures();
     refreshExpandAllButton(consolidatedLoot, consolidatedCreatures);
+    const gridsAt = performance.now();
 
-    syncGrid(
+    const lootSync = syncGrid(
         lootDiv,
         expandGroupedEntries(sortGridEntries(filterGridEntriesBySearch(consolidatedLoot, 'loot'), compareLootEntriesByGroupName, {
             getRarity: (entry) => entry.rarity || 0,
@@ -4897,7 +4966,7 @@ function renderAllSessions() {
         }
     );
 
-    syncGrid(
+    const creatureSync = syncGrid(
         creatureDiv,
         expandGroupedEntries(sortGridEntries(filterGridEntriesBySearch(consolidatedCreatures, 'creature'), compareCreatureEntries, {
             getRarity: (entry) => entry.tierLevel || 0,
@@ -4925,8 +4994,19 @@ function renderAllSessions() {
         }
     );
 
-    if (hadTooltip) restoreHuntTooltip();
+    const tooltipAt = performance.now();
+    refreshHuntTooltip(lootSync.moved + creatureSync.moved > 0);
+    const statsAt = performance.now();
     updatePanelDisplay(); // Update overall rates after rendering all sessions
+    const endedAt = performance.now();
+    recordTiming(
+        _gridTimings,
+        'Grid redraw',
+        endedAt - startedAt,
+        `${(endedAt - startedAt).toFixed(1)}ms: totals ${(gridsAt - startedAt).toFixed(1)}, tiles ${(tooltipAt - gridsAt).toFixed(1)}, ` +
+        `tooltip ${(statsAt - tooltipAt).toFixed(1)}, stats ${(endedAt - statsAt).toFixed(1)} | ` +
+        `${consolidatedLoot.length + consolidatedCreatures.length} entries, ${lootSync.built + creatureSync.built} built, ${lootSync.moved + creatureSync.moved} moved`
+    );
 }
 
 
@@ -5073,7 +5153,6 @@ function reconcilePendingEventsIntoSessions(events, { idKey, capturedKey, getCap
     const sessions = HuntAnalyzerState?.data?.sessions;
     if (!Array.isArray(sessions) || sessions.length === 0 || events.length === 0) return;
 
-    let changed = false;
     const unmatched = events.filter((event) => {
         for (let i = sessions.length - 1; i >= 0; i--) {
             const session = sessions[i];
@@ -5088,14 +5167,13 @@ function reconcilePendingEventsIntoSessions(events, { idKey, capturedKey, getCap
             }
             if (captured.length >= capacity) continue;
             captured.push(toEntry(event));
-            changed = true;
+            markSessionDataChanged(session);
             console.debug(`[Hunt Analyzer] Reconciled ${describe(event)} into session: room=${session.roomName || 'Unknown'} (id=${event[idKey] || 'n/a'})`);
             return false;
         }
         return true;
     });
     events.splice(0, events.length, ...unmatched.slice(-HUNT_ANALYZER_MAX_PENDING_EVENTS));
-    if (changed) markSessionDataChanged();
 }
 
 function reconcilePendingDisenchantDustEventsIntoSessions() {
@@ -5846,18 +5924,18 @@ function mountGridVisual(iconWrapper, visualElement, fallbackEmoji) {
 function updateFilteredSectionTitle(titleId, labelKey, totalCount, shownCount = totalCount) {
     const title = document.getElementById(titleId);
     if (!title) return;
-    title.textContent = t(labelKey);
+    setTextIfChanged(title, t(labelKey));
     const count = document.getElementById(titleId + '-count');
     if (count) {
         const searching = isSearchActive() && shownCount !== totalCount;
-        count.textContent = searching ? `${formatCompactInt(shownCount)}/${formatCompactInt(totalCount)}` : formatCompactInt(totalCount);
+        setTextIfChanged(count, searching ? `${formatCompactInt(shownCount)}/${formatCompactInt(totalCount)}` : formatCompactInt(totalCount));
         count.dataset.haTip = searching ? `${formatExactInt(shownCount)}/${formatExactInt(totalCount)}` : formatExactInt(totalCount);
     }
 }
 
 function setCompactTotalDisplay(element, value, label) {
     if (!element) return;
-    element.textContent = formatCompactInt(value);
+    setTextIfChanged(element, formatCompactInt(value));
     setTitleIfIdle(element, label ? `${label}: ${formatExactInt(value)}` : formatExactInt(value));
 }
 
@@ -6982,7 +7060,7 @@ function resolvePanelElement(id, elementById) {
 
 function setCompactRateDisplay(element, labelKey, ratePerHour, tooltipOverride = null) {
     if (!element) return;
-    element.textContent = `${formatCompactInt(ratePerHour)}/h`;
+    setTextIfChanged(element, `${formatCompactInt(ratePerHour)}/h`);
     setTitleIfIdle(element, tooltipOverride || `${t(labelKey)}: ${formatExactInt(ratePerHour)}`);
 }
 
@@ -6990,14 +7068,14 @@ function updateSessionCountDisplay(element, filteredTimeHours = getFilteredTimeH
     if (!element) return;
     const filteredSessionCount = getFilteredSessionCount();
     const sessionRate = filteredTimeHours > 0 ? Math.floor(filteredSessionCount / filteredTimeHours) : 0;
-    element.textContent = `${t('mods.huntAnalyzer.sessions')}: ${filteredSessionCount} (${formatCompactInt(sessionRate)}/h)`;
+    setTextIfChanged(element, `${t('mods.huntAnalyzer.sessions')}: ${filteredSessionCount} (${formatCompactInt(sessionRate)}/h)`);
     setTitleIfIdle(element, `${t('mods.huntAnalyzer.sessions')}: ${formatExactInt(filteredSessionCount)} (${formatExactInt(sessionRate)}/h)`);
 }
 
 function updateWinLossDisplay(element) {
     if (!element) return;
     const winRate = getWinRatePercent(HuntAnalyzerState.totals.wins, HuntAnalyzerState.totals.losses);
-    element.textContent = formatWinLossLabel(HuntAnalyzerState.totals.wins, HuntAnalyzerState.totals.losses, winRate);
+    setTextIfChanged(element, formatWinLossLabel(HuntAnalyzerState.totals.wins, HuntAnalyzerState.totals.losses, winRate));
 }
 
 // Playtime = battle time + idle time; the tooltip splits it. filteredTimeHours is the rates time
@@ -7006,11 +7084,11 @@ function updatePlaytimeDisplay(element, filteredTimeHours = getFilteredTimeHours
     if (!element) return;
     const idleMs = getFilteredIdleMs();
     const battleMs = filteredTimeHours * 60 * 60 * 1000;
-    element.textContent = formatPlaytimeLabel(formatTime(battleMs));
+    setTextIfChanged(element, formatPlaytimeLabel(formatTime(battleMs)));
     // Idle line is always shown (00:00:00 until the first battle ends)
     if (idleElement) {
         idleElement.style.display = HuntAnalyzerState.settings.visibility?.playtime !== false ? '' : 'none';
-        idleElement.textContent = formatIdleLabel(formatTime(idleMs ?? 0));
+        setTextIfChanged(idleElement, formatIdleLabel(formatTime(idleMs ?? 0)));
     }
     const tooltip = idleMs == null ? '' : `${t('mods.huntAnalyzer.playtime')}: ${formatTime(battleMs + idleMs)}`;
     setTitleIfIdle(element, tooltip);
@@ -7902,6 +7980,8 @@ async function cleanupHuntAnalyzer() {
         itemInfoCache.clear();
         sessionMemo.clear();
         sessionMemoKey = null;
+        settledScans.clear();
+        settledScanSessions = null;
         huntAnalyzerPendingCreatureSellEvents.length = 0;
         huntAnalyzerPendingDisenchantDustEvents.length = 0;
         huntAnalyzerLastObservedPlantGold = null;

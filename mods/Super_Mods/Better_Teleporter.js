@@ -4040,7 +4040,7 @@
     observer = new MutationObserver(onDocumentMutation);
     observer.observe(document.documentElement, {
       childList: true,
-      subtree: true,
+      subtree: true, ignoreBoardChurn: true,
       attributes: true,
       attributeFilter: ['data-state'],
     });

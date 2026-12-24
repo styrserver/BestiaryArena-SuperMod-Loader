@@ -873,7 +873,7 @@ function startStaminaTooltipMonitoring(onRecovered, requiredStamina = null) {
             });
         }
     });
-    staminaTooltipObserver.observe(document.body, { childList: true, subtree: true });
+    staminaTooltipObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 
     console.log('[Raid Hunter] Stamina monitoring active (schedule + player subscribe + tooltip)');
 }
@@ -971,7 +971,7 @@ function watchStaminaDepletion(onDepleted) {
             }
         }
     });
-    staminaDepletionObserver.observe(document.body, { childList: true, subtree: true });
+    staminaDepletionObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 
     try {
         const player = globalThis.state?.player;
@@ -2764,7 +2764,7 @@ function monitorQuestLogVisibility() {
     
     questLogObserver.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true, ignoreBoardChurn: true
     });
     
 }
@@ -6525,6 +6525,8 @@ const RC_CORE = {
             raids.filter(raid => !(raid?.expiresAt && raid.expiresAt < now)).length
         ].join('|');
     },
+    // For phone notifications: raids running now and the ones selected in the settings.
+    raids: () => ({ live: rcBuildLiveRaids(), selected: loadSettings().enabledRaidMaps || [] }),
     getState() {
         const detail = rcBuildRaidDetail();
         return {

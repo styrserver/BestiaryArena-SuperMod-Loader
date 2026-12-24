@@ -6018,7 +6018,7 @@
       
       inventoryObserver.observe(document.body, { 
         childList: true, 
-        subtree: true,
+        subtree: true, ignoreBoardChurn: true,
         attributes: false,
         characterData: false
       });

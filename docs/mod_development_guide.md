@@ -788,6 +788,10 @@ out of it:
   remove it in `cleanup()`.
 - **Every `setInterval` handle** lives in a module var, cleared in `cleanup()`; guard each
   `setInterval` call site with `if (!handle)` so it can't double-set.
+- **Body-wide `MutationObserver`s that only look for menus, dialogs, buttons or toasts**: pass
+  `ignoreBoardChurn: true` to `observe()`. The loader then drops child changes inside battle sprites, missiles,
+  effects and tiles (`BOARD_CHURN_SELECTOR` in `content/local-mods.js`), about 2,600 batches a minute in a fight.
+  Leave it out if the callback needs the board or relies on being called often to re-check game state.
 - **Debug-only** body-wide `MutationObserver`s / polls: gate behind
   `globalThis.BestiaryLogger?.getLevel?.() === 'verbose'` — don't arm them for every user.
 - **Modal `cleanup()` must actually `.close()` the modal** (or call its layout-cleanup
@@ -1203,6 +1207,13 @@ order), `stat`, `gauge` (0-100 bar with a needle), `slots`, `heading`, `note`. L
 line), `as: 'switch' | 'buttons'`. `confirm: { text }` asks before a change that cannot be undone.
 
 New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` on the phone page.
+
+### Phone notifications
+
+`SuperModLink` detects the events and sends Web Push messages: `onBoard()` for drops and full bags (every game tab),
+`checkAlerts()` for raids and stamina (only the tab that holds the link). Raids need Raid Hunter, whose core supplies `raids()`.
+The PC encrypts each message (RFC 8291); the relay's `POST /v1/push` only forwards it to Google, Apple or Mozilla.
+A new event needs: a key in `cleanAlerts()`, an `alertPhones()` call, a checkbox on the phone page and its texts in `sw.js`.
 
 ### Rules for `apply()`
 

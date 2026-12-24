@@ -11978,7 +11978,7 @@ function startAccountMenuObserver() {
   accountMenuObserver = new MutationObserver(processMutations);
   accountMenuObserver.observe(document.body, { 
     childList: true, 
-    subtree: true 
+    subtree: true, ignoreBoardChurn: true 
   });
   
   // Also check for existing menus

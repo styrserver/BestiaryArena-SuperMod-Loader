@@ -316,7 +316,7 @@ function setupMutationObserver() {
     }
   });
   
-  turboState.observer.observe(document.body, { childList: true, subtree: true });
+  turboState.observer.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 }
 
 // Add a function to detect game reset by watching for play button

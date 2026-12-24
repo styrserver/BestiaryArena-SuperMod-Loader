@@ -1158,6 +1158,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       link: {
           state: rcBuildState,
           signature: rcQuickSignature,
+          // { live: [{ n: name, x: expiresAt }], selected: [name] }, or null while the main mod is off
+          raids: () => (rcCore && rcCore.raids ? rcCore.raids() : null),
           run(command) {
               let result;
               try {
@@ -1195,6 +1197,8 @@ window.SuperModRemote = window.SuperModRemote || (() => {
 // Connecting: offer and answer are signed with those keys. They carry the DTLS fingerprints, so the relay can drop
 // messages but can not read or impersonate either side. 2-step: a passkey assertion, verified here.
 // Relay and phone page: repo styrserver/rc-page. Commands run through SuperModRemote.link (same whitelist).
+// Phone notifications: Web Push, encrypted here for the phone's browser (RFC 8291). The relay only passes them on to
+// the browser's push service, which accepts no cross-origin sends from this page.
 window.SuperModLink = window.SuperModLink || (() => {
   const LK_RELAY_URL = 'wss://supermod-remote-relay.supermodsremote.workers.dev'; // wss:// address of the relay; empty = feature off and hidden
   const LK_PAGE_ORIGIN = 'https://styrserver.github.io';
@@ -1214,6 +1218,11 @@ window.SuperModLink = window.SuperModLink || (() => {
   const LK_MAX_PEERS = 8;
   const LK_CHUNK = 16000;
   const LK_MAX_IN = 100000;
+  const LK_ALERT_MS = 20 * 1000; // how often raids and stamina are looked at
+  const LK_ALERT_SETTLE_MS = 60 * 1000; // the game loads its raid list in this time: those raids are not news
+  const LK_BAG_MS = 30 * 60 * 1000; // a bag that keeps filling up is reported this often at most
+  const LK_TEST_MS = 5 * 1000;
+  const LK_MAX_ALERT_RAIDS = 500;
   const EC = { name: 'ECDSA', namedCurve: 'P-256' };
   const EC_SIGN = { name: 'ECDSA', hash: 'SHA-256' };
 
@@ -1246,7 +1255,7 @@ window.SuperModLink = window.SuperModLink || (() => {
   function log(text) { console.log(LOG + text); }
   function warn(where, error) { console.warn(LOG + where + ':', error && error.message || error); }
 
-  // ---- Stored: { on, twoStep, room, phones: [{ id, name, pub, addedAt, lastUsed, passkey, enrollUntil }] } ----
+  // ---- Stored: { on, twoStep, room, phones: [{ id, name, pub, addedAt, lastUsed, passkey, enrollUntil, push, alerts }] } ----
   // Read fresh every time: another tab may have removed a phone.
   function load() {
     let stored = null;
@@ -1285,20 +1294,21 @@ window.SuperModLink = window.SuperModLink || (() => {
       };
     });
   }
-  let keysPromise = null;
-  function ownKeys() {
-    if (!keysPromise) {
-      keysPromise = (async () => {
-        const stored = await idb('readonly', store => store.get('pc'));
+  // 'pc' signs for the paired phone, 'push' identifies this PC to the push services.
+  const keyPromises = {};
+  function ownKeys(name = 'pc') {
+    if (!keyPromises[name]) {
+      keyPromises[name] = (async () => {
+        const stored = await idb('readonly', store => store.get(name));
         if (stored) return stored;
         const created = await crypto.subtle.generateKey(EC, false, ['sign', 'verify']);
         // Two tabs may get here together: add() keeps the first one, then both read it back.
-        try { await idb('readwrite', store => store.add(created, 'pc')); } catch (_) { /* the other tab won */ }
-        return idb('readonly', store => store.get('pc'));
+        try { await idb('readwrite', store => store.add(created, name)); } catch (_) { /* the other tab won */ }
+        return idb('readonly', store => store.get(name));
       })();
-      keysPromise.catch(() => { keysPromise = null; });
+      keyPromises[name].catch(() => { delete keyPromises[name]; });
     }
-    return keysPromise;
+    return keyPromises[name];
   }
   const importPub = (b64) => crypto.subtle.importKey('spki', fromB64(b64), EC, false, ['verify']);
   async function sign(kind, room, body) {
@@ -1529,6 +1539,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     updatePhone(peer.phoneId, phone => { phone.lastUsed = Date.now(); });
     send(peer, { t: 'ready', now: Date.now() });
     publish(peer, true);
+    sendAlerts(peer).catch(error => warn('notification settings not sent', error));
     notify();
   }
 
@@ -1571,6 +1582,8 @@ window.SuperModLink = window.SuperModLink || (() => {
     } else if (message.t === 'cmd' && peer.stage === 'ready') {
       window.SuperModRemote.link.run(message.command);
       publish(peer, true);
+    } else if (message.t === 'alerts' && peer.stage === 'ready') {
+      await onAlertsMessage(peer, message);
     } else if (message.t === 'forget' && peer.stage === 'ready') {
       removePhone(peer.phoneId);
     }
@@ -1605,6 +1618,176 @@ window.SuperModLink = window.SuperModLink || (() => {
     return raw;
   }
 
+  // ---- Phone notifications ----
+  // Stored per phone: push = { endpoint, p256dh, auth } from its browser (null: off), alerts = what it wants to hear about.
+  const RAID_MODES = ['off', 'selected', 'list'];
+  function cleanAlerts(raw) {
+    const from = raw && typeof raw === 'object' ? raw : {};
+    return {
+      shiny: from.shiny === true,
+      raid: RAID_MODES.includes(from.raid) ? from.raid : 'off',
+      raids: Array.isArray(from.raids) ? from.raids.filter(n => typeof n === 'string' && n.length <= 100).slice(0, LK_MAX_ALERT_RAIDS) : [],
+      stamina: from.stamina === true,
+      bag: from.bag === true,
+      lang: from.lang === 'pt' ? 'pt' : 'en'
+    };
+  }
+  const fromB64url = (text) => fromB64(text.replace(/-/g, '+').replace(/_/g, '/'));
+  function cleanPush(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const { endpoint, p256dh, auth } = raw;
+    if (![endpoint, p256dh, auth].every(v => typeof v === 'string' && v.length <= 1000)) throw new Error('bad push address');
+    if (new URL(endpoint).protocol !== 'https:' || fromB64url(p256dh).length !== 65 || fromB64url(auth).length !== 16) throw new Error('bad push address');
+    return { endpoint, p256dh, auth };
+  }
+
+  async function sendAlerts(peer, extra) {
+    const key = b64url(await crypto.subtle.exportKey('raw', (await ownKeys('push')).publicKey));
+    const phone = findPhone(peer.phoneId);
+    if (phone && peer.stage === 'ready') send(peer, { t: 'alerts', key, on: !!phone.push, alerts: cleanAlerts(phone.alerts), ...extra });
+  }
+
+  let lastTestAt = 0;
+  async function onAlertsMessage(peer, message) {
+    if (message.test === true) {
+      let test = 'wait';
+      if (Date.now() - lastTestAt > LK_TEST_MS) {
+        lastTestAt = Date.now();
+        test = await pushTo(findPhone(peer.phoneId), { e: 'test' });
+      }
+      await sendAlerts(peer, { test });
+      return;
+    }
+    const push = message.push === undefined ? undefined : cleanPush(message.push);
+    updatePhone(peer.phoneId, phone => {
+      if (push !== undefined) phone.push = push;
+      if (message.alerts) phone.alerts = cleanAlerts(message.alerts);
+    });
+    if (push !== undefined) log(tag(peer) + ' notifications ' + (push ? 'on' : 'off'));
+    await sendAlerts(peer);
+  }
+
+  function join(...parts) {
+    const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    parts.forEach(part => { out.set(part, at); at += part.length; });
+    return out;
+  }
+  async function hkdf(salt, secret, info, length) {
+    const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8));
+  }
+  // RFC 8291 (aes128gcm, one record): only the phone's browser can open the result.
+  async function encryptPush(push, text) {
+    const ecdh = { name: 'ECDH', namedCurve: 'P-256' };
+    const phoneRaw = fromB64url(push.p256dh);
+    const phoneKey = await crypto.subtle.importKey('raw', phoneRaw, ecdh, false, []);
+    const once = await crypto.subtle.generateKey(ecdh, false, ['deriveBits']);
+    const onceRaw = new Uint8Array(await crypto.subtle.exportKey('raw', once.publicKey));
+    const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: phoneKey }, once.privateKey, 256));
+    const secret = await hkdf(fromB64url(push.auth), shared, join(enc.encode('WebPush: info\0'), phoneRaw, onceRaw), 32);
+    const salt = random(16);
+    const key = await crypto.subtle.importKey('raw', await hkdf(salt, secret, enc.encode('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt']);
+    const iv = await hkdf(salt, secret, enc.encode('Content-Encoding: nonce\0'), 12);
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, join(enc.encode(text), new Uint8Array([2]))));
+    return join(salt, new Uint8Array([0, 0, 16, 0, 65]), onceRaw, sealed); // record size 4096, key length 65
+  }
+  // Signed proof of the sender (VAPID): the phone's subscription accepts this PC's key only.
+  async function pushAuth(endpoint) {
+    const keys = await ownKeys('push');
+    const part = (data) => b64url(enc.encode(JSON.stringify(data)));
+    const head = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://styrserver.github.io/rc-page/' });
+    const signature = await crypto.subtle.sign(EC_SIGN, keys.privateKey, enc.encode(head));
+    return 'vapid t=' + head + '.' + b64url(signature) + ', k=' + b64url(await crypto.subtle.exportKey('raw', keys.publicKey));
+  }
+  // Returns 'ok', 'off' (no address, or the phone's browser gave it up) or 'failed'.
+  async function pushTo(phone, event) {
+    if (!phone?.push) return 'off';
+    const { push } = phone;
+    try {
+      const text = JSON.stringify({ ...event, lang: cleanAlerts(phone.alerts).lang });
+      const response = await fetch(LK_RELAY_URL.replace(/^ws/, 'http') + '/v1/push', {
+        method: 'POST', // text/plain: no preflight request
+        body: JSON.stringify({ endpoint: push.endpoint, auth: await pushAuth(push.endpoint), body: toB64(await encryptPush(push, text)) }),
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!response.ok) throw new Error('relay answered ' + response.status);
+      const { status } = await response.json();
+      if (status === 404 || status === 410) {
+        updatePhone(phone.id, p => { if (p.push?.endpoint === push.endpoint) p.push = null; });
+        log('notifications off: the phone no longer accepts them');
+        return 'off';
+      }
+      if (!(status >= 200 && status < 300)) throw new Error('push service answered ' + status);
+      log('notification sent: ' + event.e);
+      return 'ok';
+    } catch (error) {
+      warn('notification not sent', error);
+      return 'failed';
+    }
+  }
+  // pick(alerts) returns the event for that phone, or null.
+  function alertPhones(pick) {
+    const data = load();
+    if (!data.on) return;
+    data.phones.forEach(phone => {
+      const event = phone.push ? pick(cleanAlerts(phone.alerts)) : null;
+      if (event) pushTo(phone, event);
+    });
+  }
+
+  // Raids and stamina: looked at by the one tab that holds the link.
+  let alertTimer = null;
+  let raidEnds = new Map(); // live raid name -> when it ends
+  let raidsSince = 0;
+  let staminaFullAt = 0;
+  function checkAlerts() {
+    const now = Date.now();
+    let raids = null;
+    try { raids = window.SuperModRemote.link.raids(); } catch (error) { warn('raids unavailable', error); }
+    if (raids) {
+      if (!raidsSince) raidsSince = now;
+      const started = raids.live.filter(({ n }) => !raidEnds.has(n) || raidEnds.get(n) < now).map(({ n }) => n);
+      raidEnds = new Map(raids.live.map(({ n, x }) => [n, x || Infinity]));
+      if (started.length && now - raidsSince >= LK_ALERT_SETTLE_MS) {
+        alertPhones(alerts => {
+          const wanted = alerts.raid === 'selected' ? raids.selected : alerts.raid === 'list' ? alerts.raids : [];
+          const names = started.filter(n => wanted.includes(n));
+          return names.length ? { e: 'raid', n: names.slice(0, 10).join(', ') } : null;
+        });
+      }
+    }
+    // Only stamina that filled up by waiting: a battle or a potion moves the time, which starts the wait anew.
+    const fullAt = Number(globalThis.state?.player?.getSnapshot?.()?.context?.staminaWillBeFullAt) || 0;
+    if (staminaFullAt && fullAt === staminaFullAt && fullAt <= now) alertPhones(alerts => (alerts.stamina ? { e: 'stamina' } : null));
+    staminaFullAt = fullAt > now ? fullAt : 0;
+  }
+
+  // Drops: every tab reports its own battles, whether or not it holds the link.
+  let lastSeed;
+  const bagWasFull = { creature: false, equipment: false };
+  const bagToldAt = { creature: 0, equipment: 0 };
+  function onBoard({ context }) {
+    const results = context?.serverResults;
+    const reward = results?.rewardScreen;
+    if (!reward || results.seed === undefined || results.seed === lastSeed) return;
+    lastSeed = results.seed;
+    const shinies = [reward.monsterDrop, ...[].concat(reward.monsters || [])].filter(drop => drop && drop.shiny === true);
+    if (shinies.length) {
+      const names = shinies.map(drop => {
+        try { return window.creatureDatabase?.getDisplayNameForOwnedMonster?.(drop) || globalThis.state.utils.getMonster(drop.gameId).metadata.name; } catch (_) { return ''; }
+      }).filter(Boolean);
+      alertPhones(alerts => (alerts.shiny ? { e: 'shiny', n: names.join(', ') } : null));
+    }
+    Object.entries({ creature: reward.monsterContainerIsFull === true, equipment: reward.equipContainerIsFull === true }).forEach(([bag, full]) => {
+      if (full && !bagWasFull[bag] && Date.now() - bagToldAt[bag] > LK_BAG_MS) {
+        bagToldAt[bag] = Date.now();
+        alertPhones(alerts => (alerts.bag ? { e: 'bag-' + bag } : null));
+      }
+      bagWasFull[bag] = full;
+    });
+  }
+
   // ---- On / off ----
   function setRelayStatus(status) {
     if (status !== relayStatus) log('relay: ' + (status === 'waiting' ? 'waiting for its turn (one game tab at a time)' : status));
@@ -1623,6 +1806,10 @@ window.SuperModLink = window.SuperModLink || (() => {
         send(peer, { t: 'beat', now: Date.now() });
       }), LK_BEAT_MS);
       stateTimer = setInterval(() => peers.forEach(peer => publish(peer, false)), LK_STATE_MS);
+      raidEnds = new Map();
+      raidsSince = 0;
+      staminaFullAt = 0;
+      alertTimer = setInterval(checkAlerts, LK_ALERT_MS);
     };
     if (!navigator.locks) { releaseLock = () => {}; go(); return; }
     // One tab answers the phone; the others wait and take over when it closes.
@@ -1643,6 +1830,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     relay = null;
     clearInterval(beatTimer);
     clearInterval(stateTimer);
+    clearInterval(alertTimer);
     releaseLock?.();
     releaseLock = null;
     setRelayStatus('off');
@@ -1681,6 +1869,7 @@ window.SuperModLink = window.SuperModLink || (() => {
   const available = !!(LK_RELAY_URL && window.RTCPeerConnection && window.indexedDB && window.crypto?.subtle);
   if (available) {
     window.addEventListener('storage', onStorage);
+    window.BAWait?.gameState(() => globalThis.state.board.subscribe(onBoard), { label: 'SuperMods Remote', ready: state => !!state?.board?.subscribe, slowRetries: 60, buildAnyway: false });
     start();
   }
 

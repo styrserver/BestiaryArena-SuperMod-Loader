@@ -10163,7 +10163,7 @@ const menuTimeout = setTimeout(removeCyclopediaFromMenus, 500);
 TimerManager.addTimeout(menuTimeout, 'removeCyclopediaFromMenus');
 
 const cyclopediaMenuObserver = new MutationObserver(removeCyclopediaFromMenus);
-cyclopediaMenuObserver.observe(document.body, { childList: true, subtree: true });
+cyclopediaMenuObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 ObserverManager.add(cyclopediaMenuObserver, 'cyclopediaMenuObserver');
 window.cyclopediaMenuObserver = cyclopediaMenuObserver;
 
@@ -10780,7 +10780,7 @@ function startContextMenuObserver() {
     }
   });
   
-  cyclopediaState.observer.observe(document.body, { childList: true, subtree: true });
+  cyclopediaState.observer.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
   ObserverManager.add(cyclopediaState.observer, 'contextMenuObserver');
   window.cyclopediaGlobalObserver = cyclopediaState.observer;
 }

@@ -388,7 +388,7 @@
         document.head.appendChild(style);
 
         modalObserver = new MutationObserver(onBodyMutations);
-        modalObserver.observe(document.body, { childList: true, subtree: true });
+        modalObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 
         window.BAWait.gameState(watchSoldItems, {
             label: 'Better Cauldron',

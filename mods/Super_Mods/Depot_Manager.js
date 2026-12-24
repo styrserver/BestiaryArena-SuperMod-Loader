@@ -2266,8 +2266,6 @@ function startDepotInventoryObserver() {
     const container = getInventoryContainerElement();
     return Boolean(container && container.contains(node));
   };
-  // Battle sprites/effects churn the board constantly; they never affect the depot.
-  const BOARD_CHURN_SELECTOR = '#aoe, #missiles, .size-scaled-sprite';
   // Hide depot items right away (observer callbacks run before paint, so no flash);
   // the debounced pass still handles the button, pruning and late renders.
   const hideNow = () => {
@@ -2276,7 +2274,6 @@ function startDepotInventoryObserver() {
   };
   depotObservers.inventory = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      if (mutation.type === 'childList' && mutation.target?.closest?.(BOARD_CHURN_SELECTOR)) continue;
       if (mutation.type === 'attributes') {
         const target = mutation.target;
         if (
@@ -2296,7 +2293,7 @@ function startDepotInventoryObserver() {
       }
     }
   });
-  depotObservers.inventory.observe(document.body, { childList: true, subtree: true });
+  depotObservers.inventory.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
   document.addEventListener('contextmenu', handleInventoryItemContextMenu, true);
   run();
   depotInventoryRefreshInterval = setInterval(() => {
@@ -4485,7 +4482,7 @@ function startContextMenuObserver() {
   };
 
   depotObservers.contextMenu = createThrottledObserver(processMenuMutations, 50);
-  depotObservers.contextMenu.observe(document.body, { childList: true, subtree: true });
+  depotObservers.contextMenu.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
   depotObservers.contextMenuCreatureRightClick = handleCreatureRightClick;
   depotObservers.contextMenuAnyRightClick = handleAnyRightClick;
   document.addEventListener('contextmenu', handleCreatureRightClick, true);

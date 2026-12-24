@@ -2163,7 +2163,7 @@
     observer = new MutationObserver(handleMutations);
     observer.observe(document.body, {
       childList: true,
-      subtree: true,
+      subtree: true, ignoreBoardChurn: true,
       attributes: true,
       attributeFilter: ['data-state'],
     });

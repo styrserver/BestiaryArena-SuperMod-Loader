@@ -5774,7 +5774,7 @@ function startInventoryModButtonsObserver() {
 
   observer.observe(document.body, {
     childList: true,
-    subtree: true
+    subtree: true, ignoreBoardChurn: true
   });
 
   trackInventoryModButtons();
@@ -19404,7 +19404,7 @@ function startPersistentInventoryObserver() {
 
   observer.observe(document.body, {
     childList: true,
-    subtree: true
+    subtree: true, ignoreBoardChurn: true
   });
 
   observers.persistentInventory = observer;
@@ -19515,7 +19515,7 @@ function applyOldOutfits(attempt = 0) {
   if (!oldOutfitsDialogObserver) {
     // Not throttled: the tag must be set before the dialog is first painted.
     oldOutfitsDialogObserver = new MutationObserver(tagCurrentArtDialogs);
-    oldOutfitsDialogObserver.observe(document.body, { childList: true, subtree: true });
+    oldOutfitsDialogObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
     tagCurrentArtDialogs();
   }
 }
@@ -19560,7 +19560,7 @@ function startCompactNavBarObserver() {
   
   observer.observe(document.body, {
     childList: true,
-    subtree: true
+    subtree: true, ignoreBoardChurn: true
   });
   
   return observer;

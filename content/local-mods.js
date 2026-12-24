@@ -947,6 +947,13 @@ function timeStoreSubscribers() {
   timeRegistrations(board, 'on', 1, ([eventName]) => `board ${eventName}`);
 }
 
+// Battle sprites, missiles and effects change the page many times a second. A mod observer that only looks for menus,
+// dialogs or buttons passes `ignoreBoardChurn: true` to observe() and is not called for child changes inside these.
+const BOARD_CHURN_SELECTOR = '#aoe, #missiles, .size-scaled-sprite, [id^="tile-index-"]';
+function isBoardChurn(record) {
+  return record.type === 'childList' && !!record.target.closest?.(BOARD_CHURN_SELECTOR);
+}
+
 function createModTimerShims(label) {
   timeStoreSubscribers();
   const shim = (name) => (cb, ...rest) => window[name](typeof cb === 'function' ? timeModCallback(label, cb) : cb, ...rest);
@@ -955,15 +962,27 @@ function createModTimerShims(label) {
     setInterval: shim('setInterval'),
     requestAnimationFrame: shim('requestAnimationFrame')
   };
-  ['MutationObserver', 'ResizeObserver'].forEach((name) => {
-    const Native = window[name];
-    if (typeof Native !== 'function') return;
-    shims[name] = class extends Native {
+  if (typeof window.ResizeObserver === 'function') {
+    shims.ResizeObserver = class extends window.ResizeObserver {
       constructor(cb) {
         super(typeof cb === 'function' ? timeModCallback(label, cb, 'obsMs') : cb);
       }
     };
-  });
+  }
+  shims.MutationObserver = class extends window.MutationObserver {
+    #ignoreBoardChurn = false;
+    constructor(cb) {
+      // The filter runs inside the timed callback, so the debugger still counts its cost.
+      super(typeof cb === 'function' ? timeModCallback(label, function (records, observer) {
+        const relevant = observer.#ignoreBoardChurn ? records.filter((record) => !isBoardChurn(record)) : records;
+        if (relevant.length) cb.call(this, relevant, observer);
+      }, 'obsMs') : cb);
+    }
+    observe(target, options) {
+      if (options?.ignoreBoardChurn) this.#ignoreBoardChurn = true;
+      super.observe(target, options);
+    }
+  };
   return shims;
 }
 

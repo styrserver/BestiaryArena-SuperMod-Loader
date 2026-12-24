@@ -11032,7 +11032,7 @@ function startAccountMenuObserver() {
 
   accountMenuObserver.observe(document.body, {
     childList: true,
-    subtree: true
+    subtree: true, ignoreBoardChurn: true
   });
 
   // Check existing menus with a delay to ensure VIP List is loaded first

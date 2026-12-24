@@ -509,7 +509,7 @@ function watchStaminaDepletion(onDepleted) {
             }
         }
     });
-    staminaDepletionObserver.observe(document.body, { childList: true, subtree: true });
+    staminaDepletionObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 
     try {
         const player = globalThis.state?.player;
@@ -638,7 +638,7 @@ function startStaminaTooltipMonitoring(onRecovered, requiredStamina) {
             });
         }
     });
-    staminaTooltipObserver.observe(document.body, { childList: true, subtree: true });
+    staminaTooltipObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 
     console.log('[Better Boosted Maps] Stamina monitoring active (schedule + player subscribe + tooltip)');
 }
@@ -5592,7 +5592,7 @@ function monitorQuestLog() {
     
     modState.questLogObserver.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true, ignoreBoardChurn: true
     });
     
 }

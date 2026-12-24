@@ -2105,7 +2105,7 @@
                 });
             }
         });
-        farmerStaminaTooltipObserver.observe(document.body, { childList: true, subtree: true });
+        farmerStaminaTooltipObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
     }
 
     function farmerWatchStaminaDepletion(onDepleted) {
@@ -2159,7 +2159,7 @@
                 }
             }
         });
-        farmerDepletionObserver.observe(document.body, { childList: true, subtree: true });
+        farmerDepletionObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 
         try {
             const player = globalThis.state?.player;

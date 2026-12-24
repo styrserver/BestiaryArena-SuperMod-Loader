@@ -763,7 +763,7 @@ function startSetupInterfaceObserver() {
   // Start observing the entire document for changes
   setupInterfaceObserver.observe(document.body, {
     childList: true,
-    subtree: true,
+    subtree: true, ignoreBoardChurn: true,
     characterData: true,
     attributes: false // We don't need to watch attribute changes
   });
@@ -3719,13 +3719,6 @@ async function runPrivateRunsPass() {
     schedulePrivateRunsPass();
     return;
   }
-
-  // Ticks and floor can land on the very same run (a floor set whose only run is its floor run, or a
-  // floor-0 run that also carries the best floor odds): offer it once, on Floor, whose caption says
-  // which floor it is for.
-  const ticksAt = PRIVATE_RUNS_CATEGORIES.indexOf('ticks');
-  const floorAt = PRIVATE_RUNS_CATEGORIES.indexOf('floor');
-  if (results[ticksAt] && results[floorAt] && results[ticksAt].run.path === results[floorAt].run.path) results[ticksAt] = null;
 
   const storageKeys = [];
   privateRunsTitles = {};

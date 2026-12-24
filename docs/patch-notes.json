@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.9.7",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "fixed",
+          "text": "Mods use less CPU during battles."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Smoother after each battle with a long battle history."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "added",
+          "text": "Phone notifications for shiny drops, raids you pick, full stamina and full bags. Turn them on in the phone page's settings; the game must be open on your PC. On iPhone, add the page to the Home Screen first."
+        }
+      ]
+    },
+    {
       "version": "5.9.6",
       "changes": [
         {

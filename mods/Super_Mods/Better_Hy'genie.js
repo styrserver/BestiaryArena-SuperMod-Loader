@@ -1033,7 +1033,7 @@
     if (gameContainer) {
       observer.observe(gameContainer, {
         childList: true,
-        subtree: true
+        subtree: true, ignoreBoardChurn: true
       });
     }
     

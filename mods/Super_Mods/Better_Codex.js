@@ -3686,7 +3686,7 @@
   }
 
   let observer = new MutationObserver(sync);
-  observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['data-highlighted', 'data-entry-key'] });
+  observer.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true, attributeFilter: ['data-highlighted', 'data-entry-key'] });
   document.addEventListener('input', handleInput);
   document.addEventListener('click', saveOnlyMissing, true);
   document.addEventListener('click', closeExtras, true);

@@ -1453,7 +1453,7 @@ function startStaminaTooltipMonitoring(onRecovered, requiredStamina = null) {
             });
         }
     });
-    staminaTooltipObserver.observe(document.body, { childList: true, subtree: true });
+    staminaTooltipObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 }
 
 /**
@@ -1541,7 +1541,7 @@ function watchStaminaDepletion(onDepleted) {
             }
         }
     });
-    staminaDepletionObserver.observe(document.body, { childList: true, subtree: true });
+    staminaDepletionObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
 
     try {
         const player = globalThis.state?.player;
@@ -4106,7 +4106,7 @@ function monitorQuestLogVisibility() {
     
     questLogObserver.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true, ignoreBoardChurn: true
     });
     
 }

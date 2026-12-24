@@ -699,7 +699,7 @@
         
         analyzerObserver.observe(document.body, {
             childList: true,
-            subtree: true,
+            subtree: true, ignoreBoardChurn: true,
             attributes: true,
             attributeFilter: ['data-state']
         });
@@ -783,7 +783,7 @@
         
         autoOpenObserver.observe(document.body, {
             childList: true,
-            subtree: true
+            subtree: true, ignoreBoardChurn: true
         });
         
         // Handle existing button

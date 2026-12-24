@@ -3063,7 +3063,7 @@ const subscribeToGameState = () => {
     // Start observing the document body for added nodes
     gameStateObserver.observe(document.body, {
       childList: true,
-      subtree: true
+      subtree: true, ignoreBoardChurn: true
     });
     
   } catch (error) {

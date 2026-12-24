@@ -6108,7 +6108,7 @@
             }
           }
         });
-        yasirIntroSyncObserver.observe(document.body, { childList: true, subtree: true });
+        yasirIntroSyncObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
       }
       
       
@@ -6121,7 +6121,7 @@
         // Start observing
         observer.observe(document.body, {
           childList: true,
-          subtree: true
+          subtree: true, ignoreBoardChurn: true
         });
         
         setupYasirIntroSyncObserver();

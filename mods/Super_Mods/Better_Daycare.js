@@ -1169,7 +1169,7 @@
   function startDialogWatcher() {
     scanForDaycareDialog();
     dialogObserver = new MutationObserver(() => scanForDaycareDialog());
-    dialogObserver.observe(document.body, { childList: true, subtree: true });
+    dialogObserver.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true });
   }
 
   function stopDialogWatcher() {
