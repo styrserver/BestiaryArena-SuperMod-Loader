@@ -428,6 +428,7 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
         min-height: 30px;
       }
       .ba-form-row > .ba-panel-button,
+      .ba-form-row > .ba-search-bar,
       .ba-dd-button {
         height: 32px;
       }

@@ -2027,7 +2027,7 @@ function hideHuntTooltip() {
     document.getElementById(HUNT_TOOLTIP_ID)?.remove();
 }
 
-// lines: [{ text, rarity? }] where rarity colours the line with the game's text-rarity class
+// lines: [{ text, rarity?, color? }] where rarity colours the line with the game's text-rarity class, color with any CSS colour
 function showHuntTooltip(anchor, lines) {
     document.getElementById(HUNT_TOOLTIP_ID)?.remove();
     huntTooltipShown = JSON.stringify(lines);
@@ -2035,9 +2035,10 @@ function showHuntTooltip(anchor, lines) {
     tooltip.id = HUNT_TOOLTIP_ID;
     tooltip.className = `${window.BAPanelStyle.classes.inset} pixel-font-14 text-whiteRegular`;
     tooltip.style.cssText = 'position: fixed; z-index: 10000; pointer-events: none; padding: 4px 6px; max-width: 280px; white-space: pre-wrap;';
-    for (const { text, rarity } of lines) {
+    for (const { text, rarity, color } of lines) {
         const line = document.createElement('div');
         if (rarity) line.className = `text-rarity-${rarity}`;
+        if (color) line.style.color = color;
         line.textContent = text;
         tooltip.appendChild(line);
     }
@@ -3834,28 +3835,37 @@ const LOOT_LUCK_LEVELS = [
     { below: Infinity, labelKey: 'mods.huntAnalyzer.lootLuckVeryLucky', color: '#5fdc70' }
 ];
 
-// Texts of a tally for the meter, the copied log and the phone page. `parts`: "Runes: 45 / 50" per drop type, then genes.
+// Texts of a tally for the meter, the copied log and the phone page. `parts`: { text: "Runes: 45 / 50 (90%)", color } per
+// drop type, then genes. Red below 100%, green above, no colour at 100%.
 function describeLootLuck(luck) {
     const hasData = luck?.expected > 0 || luck?.genes.count > 0;
     const level = luck?.percentile === undefined ? null : LOOT_LUCK_LEVELS.find(({ below }) => luck.percentile < below);
     const levelText = hasData && !level
         ? t('mods.huntAnalyzer.lootLuckNeedMore').replace('{battles}', formatExactInt(LOOT_LUCK_MIN_BATTLES - luck.battles))
         : t(level?.labelKey || 'mods.huntAnalyzer.lootLuckNoData');
-    const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].expected > 0).map(([type, labelKey]) =>
-        `${t(labelKey)}: ${formatExactInt(luck.types[type].actual)} / ${formatExpectedDrops(luck.types[type].expected)}`);
+    const createPart = (text, actual, expected) => {
+        const percent = Math.round(actual / expected * 100);
+        const color = percent < 100 ? '#ff6b6b' : percent > 100 ? '#5fdc70' : '';
+        return { text: `${text} (${formatExactInt(percent)}%)`, color };
+    };
+    const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].expected > 0).map(([type, labelKey]) => {
+        const { actual, expected } = luck.types[type];
+        return createPart(`${t(labelKey)}: ${formatExactInt(actual)} / ${formatExpectedDrops(expected)}`, actual, expected);
+    });
     if (hasData && luck.genes.count) {
-        parts.push(t('mods.huntAnalyzer.lootLuckGenes')
+        const genes = t('mods.huntAnalyzer.lootLuckGenes')
             .replace('{actual}', (luck.genes.total / luck.genes.count).toFixed(1))
-            .replace('{expected}', (luck.genes.expected / luck.genes.count).toFixed(1)));
+            .replace('{expected}', (luck.genes.expected / luck.genes.count).toFixed(1));
+        parts.push(createPart(genes, luck.genes.total, luck.genes.expected));
     }
     return { hasData, level, levelText, parts };
 }
 
-// "Loot luck: Average | Runes: 45 / 50 | ..."; empty without drop data
+// "Loot luck: Average | Runes: 45 / 50 (90%) | ..."; empty without drop data
 function formatLootLuckLogLine(luck, indent = '') {
     const { hasData, levelText, parts } = describeLootLuck(luck);
     if (!hasData) return '';
-    return `${indent}${t('mods.huntAnalyzer.lootLuck')}: ${[levelText, ...parts].join(' | ')}\n`;
+    return `${indent}${t('mods.huntAnalyzer.lootLuck')}: ${[levelText, ...parts.map(({ text }) => text)].join(' | ')}\n`;
 }
 
 // One row: label, bar from red (unlucky) to green (lucky) with a needle, and the luck in a word. Numbers in the tooltip,
@@ -3864,6 +3874,7 @@ function createLootLuckMeter() {
     const meter = document.createElement('div');
     meter.id = 'mod-loot-luck';
     meter.className = 'ha-luck-meter';
+    meter.dataset.haTipLines = '1';
     meter.innerHTML = `
         <span class="ha-stats-text" data-luck="label"></span>
         <div class="ha-luck-bar"><div class="ha-luck-needle"></div></div>
@@ -3892,12 +3903,11 @@ function updateLootLuckMeter(meter) {
     needle.style.left = `${Math.round((luck?.percentile ?? 0.5) * 100)}%`;
     needle.style.display = level ? '' : 'none';
     meter.querySelector('.ha-luck-bar').style.opacity = level ? '1' : '0.35';
-    const tooltip = !hasData ? levelText : [
-        t('mods.huntAnalyzer.lootLuckTooltip').replace('{battles}', formatExactInt(luck.battles)),
+    meter._haTipLines = !hasData ? [{ text: levelText }] : [
+        { text: t('mods.huntAnalyzer.lootLuckTooltip').replace('{battles}', formatExactInt(luck.battles)) },
         ...parts,
-        t('mods.huntAnalyzer.lootLuckSource')
-    ].join('\n');
-    setTitleIfIdle(meter, tooltip);
+        { text: t('mods.huntAnalyzer.lootLuckSource') }
+    ].flatMap(({ text, color }) => text.split('\n').map((line) => ({ text: line, color })));
 }
 
 function formatDropRatePercent(rate) {
@@ -8252,7 +8262,7 @@ function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
         out.push(heading('Loot luck'), { type: 'gauge', label: 'Luck', text: levelText,
             ...(level ? { value: Math.round(luck.percentile * 100), color: level.color } : {}) },
             { type: 'note', label: 'dropped / expected' },
-            ...luckTexts.parts.map((label) => ({ type: 'stat', label })));
+            ...luckTexts.parts.map(({ text, color }) => ({ type: 'stat', label: text, color })));
     }
     if (lootFields.length) out.push(heading('Loot'), ...lootFields);
     if (creatureFields.length) out.push(heading('Creatures'), ...creatureFields);

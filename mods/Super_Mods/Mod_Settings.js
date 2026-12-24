@@ -3761,6 +3761,7 @@ const perfOverlay = {
   lagTimer: null,
   stalls: [], // worst PERF_MAX_STALLS late ticks since start/Clear, with what the page was doing
   gameEvents: [], // recent battle start/end/result changes { at, name }, matched to stalls
+  inputs: [], // recent clicks and key presses { at, name }, matched to stalls
   gameSubs: null, // store subscriptions feeding gameEvents
   worker: null, // second ticker off the main thread, to tell a blocked page from a slow browser/machine
   workerReady: false,
@@ -3775,6 +3776,9 @@ const PERF_STALL_MIN_MS = 250;
 const PERF_MAX_STALLS = 10;
 const PERF_EVENT_LOOKBACK_MS = 2000;
 const PERF_MAX_GAME_EVENTS = 50;
+const PERF_MAX_INPUTS = 50;
+const PERF_MAX_STALL_INPUTS = 4; // newest inputs listed per stall
+const PERF_INPUT_EVENTS = ['pointerdown', 'click', 'contextmenu', 'keydown'];
 const PERF_MAX_WORKER_LATE = 500;
 const PERF_FRAME_WINDOW_MS = 10000;
 const PERF_HEAP_WINDOW_MS = 60000;
@@ -3890,14 +3894,15 @@ function perfResetData() {
   perfOverlay.lagSamples = [];
   perfOverlay.stalls = [];
   perfOverlay.gameEvents = [];
+  perfOverlay.inputs = [];
   perfOverlay.workerLate = [];
   perfResetDomChanges();
   perfOverlay.timerBase = perfSnapshotModTimers();
   perfOverlay.timerBaseAt = Date.now();
 }
 
-// The loader (content/local-mods.js) times every mod's setTimeout / setInterval / requestAnimationFrame callbacks
-// and game store subscribers into window.BestiaryModTimings. Those totals only grow, so the debugger diffs against a
+// The loader (content/local-mods.js) times every mod's setTimeout / setInterval / requestAnimationFrame callbacks,
+// event listeners and game store subscribers into window.BestiaryModTimings. Those totals only grow, so the debugger diffs against a
 // baseline taken at start/Clear.
 function perfSnapshotModTimers() {
   const snap = {};
@@ -3916,11 +3921,12 @@ function perfDescribeModTimers() {
     ms: byMod[k].ms - ((base[k] && base[k].ms) || 0),
     obsMs: (byMod[k].obsMs || 0) - ((base[k] && base[k].obsMs) || 0),
     subMs: (byMod[k].subMs || 0) - ((base[k] && base[k].subMs) || 0),
+    evtMs: (byMod[k].evtMs || 0) - ((base[k] && base[k].evtMs) || 0),
     max: byMod[k].max
   })).filter((r) => r.calls > 0).sort((a, b) => b.ms - a.ms).slice(0, 12);
   return rows.map((r) =>
     `  ${String(Math.round(r.ms)).padStart(7)}ms (${(r.ms / secs / 10).toFixed(2)}% of one core)  ${String(r.calls).padStart(6)}x  ` +
-    `avg ${(r.ms / r.calls).toFixed(2)}ms  max ever ${Math.round(r.max)}ms  observers ${Math.round(r.obsMs)}ms  subscribers ${Math.round(r.subMs)}ms  [${r.name}${r.name === 'Mod_Settings' ? ' *' : ''}]`);
+    `avg ${(r.ms / r.calls).toFixed(2)}ms  max ever ${Math.round(r.max)}ms  observers ${Math.round(r.obsMs)}ms  subscribers ${Math.round(r.subMs)}ms  listeners ${Math.round(r.evtMs)}ms  [${r.name}${r.name === 'Mod_Settings' ? ' *' : ''}]`);
 }
 
 function perfPageState() {
@@ -3934,17 +3940,53 @@ function perfRecordStall(lag, modMsBefore) {
   const stalls = perfOverlay.stalls;
   if (lag < PERF_STALL_MIN_MS || (stalls.length >= PERF_MAX_STALLS && lag <= stalls[stalls.length - 1].lag)) return;
   const at = Date.now();
-  stalls.push({ at, lag, state: `${perfPageState()} | ${perfGameEventsNear(at - lag, at)} | ${perfModTimeSince(modMsBefore)} | ${perfSlowModCalls(at - lag, at)}` });
+  stalls.push({ at, lag, state: `${perfPageState()} | ${perfGameEventsNear(at - lag, at)} | ${perfInputsNear(at - lag, at)} | ${perfModTimeSince(modMsBefore)} | ${perfSlowModCalls(at - lag, at)}` });
   stalls.sort((a, b) => b.lag - a.lag);
   if (stalls.length > PERF_MAX_STALLS) stalls.pop();
 }
 
-// Battle changes from PERF_EVENT_LOOKBACK_MS before a stall until it ended, timed relative to the stall start.
-function perfGameEventsNear(from, to) {
-  const near = perfOverlay.gameEvents
+// Entries from PERF_EVENT_LOOKBACK_MS before a stall until it ended, timed relative to the stall start.
+function perfEntriesNear(entries, from, to) {
+  return entries
     .filter((e) => e.at >= from - PERF_EVENT_LOOKBACK_MS && e.at <= to)
     .map((e) => `${e.name} ${e.at < from ? '' : '+'}${Math.round(e.at - from)}ms`);
-  return near.length ? near.join(', ') : 'no battle change nearby';
+}
+
+function perfGameEventsNear(from, to) {
+  return perfEntriesNear(perfOverlay.gameEvents, from, to).join(', ') || 'no battle change nearby';
+}
+
+function perfInputsNear(from, to) {
+  const near = perfEntriesNear(perfOverlay.inputs, from, to).slice(-PERF_MAX_STALL_INPUTS);
+  return near.length ? `input: ${near.join(', ')}` : 'no input nearby';
+}
+
+// Remembers what was clicked or pressed. The report gets pasted to others, so keys typed into a text field are never
+// recorded. A real click is already covered by its pointerdown or keydown; a click sent by a script is marked as such.
+function perfRecordInput(event) {
+  const { type, target, isTrusted } = event;
+  if ((type === 'click' && isTrusted) || (type === 'keydown' && event.repeat)) return;
+  let name;
+  if (type === 'keydown') {
+    name = target?.isContentEditable || target?.matches?.('input, textarea, select') ? 'key in a field' : `key ${event.key}`;
+  } else {
+    const control = target?.closest?.('button, a, [role="tab"], [role="menuitem"], [role="option"]');
+    const label = control ? (control.textContent || control.title || '').trim().replace(/\s+/g, ' ').slice(0, 24) : '';
+    const el = control || target;
+    name = `${type === 'contextmenu' ? 'right-click' : 'click'} ${el?.tagName ? perfElementKey(el) : 'page'}${label ? ` "${label}"` : ''}`;
+  }
+  if (!isTrusted) name = `script ${name}`;
+  // The event may have waited for a busy page, so use the time it was made, not the time it arrived.
+  perfOverlay.inputs.push({ at: Date.now() - (performance.now() - event.timeStamp), name });
+  if (perfOverlay.inputs.length > PERF_MAX_INPUTS) perfOverlay.inputs.shift();
+}
+
+function startPerfInputLog() {
+  PERF_INPUT_EVENTS.forEach((type) => window.addEventListener(type, perfRecordInput, { capture: true, passive: true }));
+}
+
+function stopPerfInputLog() {
+  PERF_INPUT_EVENTS.forEach((type) => window.removeEventListener(type, perfRecordInput, true));
 }
 
 // Total timed ms per mod so far; the lag tick keeps the previous one to diff against.
@@ -3968,7 +4010,7 @@ function perfModTimeSince(before) {
 }
 
 // Slow mod callbacks that ran during a stall (content/local-mods.js records them). None means the time went to the
-// game, the browser, or mod code that is not timed (event listeners, promise continuations).
+// game, the browser, or mod code that is not timed (promise continuations, explicit window.setTimeout).
 function perfSlowModCalls(from, to) {
   const calls = (window.BestiaryModTimings?.slow || [])
     .filter((c) => c.at >= from && c.at - c.ms <= to)
@@ -4075,6 +4117,7 @@ function perfDescribeStalls() {
 function startPerfLagSampler() {
   if (perfOverlay.lagTimer) return;
   startPerfLagWorker();
+  startPerfInputLog();
   let expected = performance.now() + PERF_LAG_TICK_MS;
   let wasHidden = document.hidden;
   let modMs = perfModMs();
@@ -4100,6 +4143,7 @@ function startPerfLagSampler() {
 function stopPerfLagSampler() {
   stopPerfLagWorker();
   stopPerfGameEvents();
+  stopPerfInputLog();
   if (perfOverlay.lagTimer) {
     clearTimeout(perfOverlay.lagTimer);
     perfOverlay.lagTimer = null;
@@ -4739,10 +4783,10 @@ function perfFormatCpuReport() {
       : 'no samples yet (tab hidden or just started)',
     ...perfDescribeStalls(),
     '',
-    `== Mod callback time (since ${new Date(perfOverlay.timerBaseAt).toISOString()}; time inside each mod's own setTimeout/setInterval/requestAnimationFrame, Mutation/ResizeObserver, game store subscriber, board.on and battle event callbacks, works in every browser) ==`,
+    `== Mod callback time (since ${new Date(perfOverlay.timerBaseAt).toISOString()}; time inside each mod's own setTimeout/setInterval/requestAnimationFrame, Mutation/ResizeObserver, event listener, game store subscriber, board.on and battle event callbacks, works in every browser) ==`,
     ...(perfDescribeModTimers().length
       ? perfDescribeModTimers()
-      : ['(nothing recorded yet; mods that call window.setTimeout explicitly or run via event handlers are not counted)']),
+      : ['(nothing recorded yet; mods that call window.setTimeout explicitly or run after an await are not counted)']),
     ...(perfDescribeModTimers().some((line) => line.endsWith('*]')) ? ['* = includes this debugger itself'] : []),
     '',
     `== Memory (last ${PERF_HEAP_WINDOW_MS / 1000}s) ==`,

@@ -4,6 +4,36 @@
   },
   "notes": [
     {
+      "version": "5.9.8",
+      "changes": [
+        {
+          "mod": "Awaken Tracker",
+          "type": "fixed",
+          "text": "The search field is as tall as the buttons next to it on touch screens."
+        },
+        {
+          "mod": "Better Cauldron",
+          "type": "fixed",
+          "text": "The search field is as tall as the filter next to it on touch screens."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck shows drops as a percentage of what was expected, red below and green above, in the tooltip. The copied log has the percentage too."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "The debugger report shows what was clicked or pressed before each freeze and times more mod activity."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer's loot luck shows drops as a percentage of what was expected, red below and green above."
+        }
+      ]
+    },
+    {
       "version": "5.9.7",
       "changes": [
         {

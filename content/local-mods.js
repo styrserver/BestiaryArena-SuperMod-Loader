@@ -867,15 +867,16 @@ async function ensureModScripts(modName) {
 // the mod that blocks the main thread there). Instead of patching the global timers, each mod body gets its own
 // setTimeout / setInterval / requestAnimationFrame / MutationObserver / ResizeObserver through `with (context)`: they
 // forward to the real one and time the callback into window.BestiaryModTimings.byMod[label] (obsMs = observer share).
-// Only bare names are covered; an explicit `window.setTimeout(...)` in a mod and event listeners are not attributed.
+// Only bare names are covered; an explicit `window.setTimeout(...)` in a mod is not attributed.
 // The game stores are shared globals, so their subscribe() / board.on() and each battle world's events are wrapped
-// instead (subMs = subscriber share). Single calls over SLOW_MOD_CALL_MS also land in `slow`, to match them to stalls.
+// instead (subMs = subscriber share), and so is addEventListener (evtMs = listener share). Single calls over
+// SLOW_MOD_CALL_MS also land in `slow`, to match them to stalls.
 window.BestiaryModTimings = window.BestiaryModTimings || { byMod: Object.create(null), slow: [] };
 const SLOW_MOD_CALL_MS = 30;
 const MAX_SLOW_MOD_CALLS = 100;
 function timeModCallback(label, fn, shareKey, what) {
   const byMod = window.BestiaryModTimings.byMod;
-  const rec = byMod[label] || (byMod[label] = { calls: 0, ms: 0, max: 0, obsMs: 0, subMs: 0 });
+  const rec = byMod[label] || (byMod[label] = { calls: 0, ms: 0, max: 0, obsMs: 0, subMs: 0, evtMs: 0 });
   return function (...args) {
     const t0 = performance.now();
     try {
@@ -888,7 +889,7 @@ function timeModCallback(label, fn, shareKey, what) {
       if (d > rec.max) rec.max = d;
       if (d >= SLOW_MOD_CALL_MS) {
         const slow = window.BestiaryModTimings.slow;
-        slow.push({ at: Date.now(), ms: d, mod: label, what: what || (shareKey === 'obsMs' ? 'observer' : 'timer') });
+        slow.push({ at: Date.now(), ms: d, mod: label, what: (typeof what === 'function' ? what(args) : what) || (shareKey === 'obsMs' ? 'observer' : 'timer') });
         if (slow.length > MAX_SLOW_MOD_CALLS) slow.shift();
       }
     }
@@ -919,6 +920,38 @@ function timeRegistrations(owner, method, at, describe) {
   };
   wrapper.__baTimed = true;
   owner[method] = wrapper;
+}
+
+// Listeners a mod adds with addEventListener. Each function keeps one timed wrapper, so the browser still ignores a
+// repeated add and removeEventListener finds it. Listener objects (handleEvent) and on* properties are not timed.
+const timedListeners = new WeakMap(); // mod listener -> timed wrapper
+function timeEventListeners() {
+  const proto = window.EventTarget.prototype;
+  const { addEventListener, removeEventListener } = proto;
+  if (addEventListener.__baTimed) return;
+  const add = function (...args) {
+    const listener = args[1];
+    if (typeof listener === 'function') {
+      let timed = timedListeners.get(listener);
+      if (!timed) {
+        const label = callingModLabel();
+        if (label) {
+          timed = timeModCallback(label, listener, 'evtMs', ([event]) => `listener ${event?.type}`);
+          timedListeners.set(listener, timed);
+        }
+      }
+      if (timed) args[1] = timed;
+    }
+    return addEventListener.apply(this, args);
+  };
+  add.__baTimed = true;
+  proto.addEventListener = add;
+  proto.removeEventListener = function (...args) {
+    const timed = typeof args[1] === 'function' && timedListeners.get(args[1]);
+    if (timed) removeEventListener.call(this, args[0], timed, ...args.slice(2));
+    // Also the function itself: it may have been added before it had a wrapper.
+    return removeEventListener.apply(this, args);
+  };
 }
 
 // A battle world's emitters are new objects every battle.
@@ -956,6 +989,7 @@ function isBoardChurn(record) {
 
 function createModTimerShims(label) {
   timeStoreSubscribers();
+  timeEventListeners();
   const shim = (name) => (cb, ...rest) => window[name](typeof cb === 'function' ? timeModCallback(label, cb) : cb, ...rest);
   const shims = {
     setTimeout: shim('setTimeout'),
