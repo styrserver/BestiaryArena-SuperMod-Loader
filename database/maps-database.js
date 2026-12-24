@@ -777,7 +777,8 @@ let dropChanceLastTry = 0;
  * The game's own drop tables and formulas (the ones behind its "Drop chance" panel), read live so they follow game
  * updates: { runesByRoom: Map<roomId, [{ rune, staminaPerJackpot }]>, rune, equipment, sealed, shiny: formulas,
  * equipmentPool, creaturePool: ({ roomId, floor }) => list, mountCards, backpackCard: event card getters by room id,
- * kingPools: King of the Hill pools; these three are undefined when the game has none }. The modules can load late, so a miss is retried a few
+ * kingPools: King of the Hill pools; these three are undefined when the game has none. tokenEvents: [{ flag, tokenDrop }]
+ * and tokenRooms: [{ mainRoom, set }] of the seasonal events, empty when the game has none }. The modules can load late, so a miss is retried a few
  * times; only a hit is cached. Formulas and caveats: docs/game_internals.md.
  */
 function getDropChanceSource() {
@@ -828,6 +829,11 @@ function getDropChanceSource() {
     source.kingPools = exportsOf(/"KING_OF_THE_HILL_REIGN_CHANGED"/).find((value) => typeof value === 'function'
       && /return\{monsterDropPool:[\w$]+,equipIdPool:[\w$]+\}/.test(String(value)));
     if (!source.kingPools) console.warn('[maps-database] King of the Hill drop pools not found');
+    source.tokenEvents = exportsOf(/tokenDrop:\{averagePerStamina:/)
+      .filter((value) => value?.tokenDrop && typeof value.passPurchaseKey === 'string')
+      .map((value) => ({ flag: value.passPurchaseKey.split('_')[0].toLowerCase(), tokenDrop: value.tokenDrop }));
+    source.tokenRooms = exportsOf(/Repeated ROOM id/).filter((value) => value?.mainRoom && value.set instanceof Set);
+    if (!source.tokenEvents.length || !source.tokenRooms.length) console.warn('[maps-database] Event token settings not found');
     dropChanceSource = source;
     return dropChanceSource;
   } catch (error) {
@@ -872,6 +878,21 @@ function getCardDropChances(source, mapId) {
 }
 
 /**
+ * Average event tokens (Christmas, Halloween) of one battle: 0 on a map without tokens, null when it cannot be told.
+ * The client only shows the floor bonus; the rest follows the names in its settings. See docs/game_internals.md.
+ */
+function getExpectedEventTokens(source, mapId, floor, staminaSpent) {
+  const rooms = source.tokenRooms.find(({ set }) => set.has(mapId));
+  if (!rooms) return source.tokenRooms.length ? 0 : null;
+  const drop = source.tokenEvents.find(({ flag }) => flag === getEventFlag(rooms.mainRoom))?.tokenDrop;
+  if (!drop) return null;
+  const isMain = mapId === rooms.mainRoom;
+  const bonus = floor * (isMain ? drop.mainRoomBonusPerFloor : drop.bonusPerFloor);
+  const expected = staminaSpent * drop.averagePerStamina * (isMain ? drop.mainRoomRatio : 1) * (1 + bonus);
+  return Number.isFinite(expected) ? expected : null;
+}
+
+/**
  * What the reigning king's team on the board can drop, for getMapDropChances. It changes with every reign, so save it
  * with the battle. Null on every other map, or when it cannot be read.
  * @returns {{ creatures: { id: number, level: number }[], hasEquipment: boolean }|null}
@@ -900,22 +921,22 @@ function getKingDropPool(mapId, floor) {
  * @param {boolean|null} isBoosted daily boosted map; null = unknown
  * @param {object|null} kingPool King of the Hill only: getKingDropPool() of that battle; null = unknown
  * @returns {{ runes: { rune: string, chance: number }[], equipment: number|null, sealed: number|null,
- *   shiny: number|null, cards: { category: string, id: number, chance: number }[],
+ *   shiny: number|null, cards: { category: string, id: number, chance: number }[], tokens: number|null,
  *   genes: Map<number, { mean: number, variance: number }> }|null} genes = gene total of a normal
  *   (not sealed or shiny) drop per gameId, without the creatures whose odds cannot be told. rune = inventory key ('runeAr'). A field is null when its chance cannot be told (it
  *   depends on an unknown boost, or on the reigning king's team). The whole result is null while the game's tables
- *   cannot be read (yet).
+ *   cannot be read (yet). tokens = average number of event tokens per battle, not a chance.
  */
 function getMapDropChances(mapId, floor, isBoosted = false, kingPool = null) {
   const source = getDropChanceSource();
   if (!source) return null;
   const room = getMapById(mapId);
   const staminaSpent = getMapStaminaCost(mapId, floor);
-  if (!room || staminaSpent === null) return { runes: [], equipment: null, sealed: null, shiny: null, cards: [], genes: new Map() };
+  if (!room || staminaSpent === null) return { runes: [], equipment: null, sealed: null, shiny: null, cards: [], tokens: null, genes: new Map() };
   const runes = (source.runesByRoom.get(mapId) || []).map(({ rune, staminaPerJackpot }) => (
     { rune, chance: source.rune({ staminaSpent, staminaPerJackpot, floor }) }));
   const isKing = room.type === 'king';
-  if (isKing && !kingPool) return { runes, equipment: null, sealed: null, shiny: null, cards: [], genes: new Map() };
+  if (isKing && !kingPool) return { runes, equipment: null, sealed: null, shiny: null, cards: [], tokens: 0, genes: new Map() };
 
   const raid = room.raid === true;
   const hasEquipment = isKing ? kingPool.hasEquipment : source.equipmentPool({ roomId: mapId, floor }).length > 0;
@@ -942,6 +963,7 @@ function getMapDropChances(mapId, floor, isBoosted = false, kingPool = null) {
     sealed: resolve(sealed),
     shiny: hasCreatures ? source.shiny(raid ? 'raidDrop' : 'normalDrop', floor, mapId) : 0,
     cards: getCardDropChances(source, mapId),
+    tokens: getExpectedEventTokens(source, mapId, floor, staminaSpent),
     genes
   };
 }

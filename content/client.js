@@ -976,6 +976,31 @@ window.SuperModRemote = window.SuperModRemote || (() => {
   let rcLastResult = null;
 
   // ---- State ----
+  // Mods that play the board, in the order that wins when two are flagged at once: [ModCoordination name, name on the phone].
+  // Raid Hunter is not here: it reports its raid through its own state.
+  const RC_RUNNERS = [
+      ['Board Analyzer', 'Board Analyzer'],
+      ['Manual Runner', 'Manual Runner'],
+      ['Better Tasker', 'Tasker'],
+      ['Better Boosted Maps', 'Boosted Maps'],
+      ['Awaken Farmer', 'Awaken Farmer'],
+      ['Stamina Optimizer', 'Stamina Optimizer']
+  ];
+  // { mod, map } of the mod playing the board right now, or null.
+  function rcRunning() {
+      try {
+          const mods = window.ModCoordination;
+          const found = mods && RC_RUNNERS.find(([name]) => mods.isModActive(name) &&
+              // Tasker counts as active whenever the player has a task, even when it is off: ask if it is hunting.
+              (name !== 'Better Tasker' || (mods.isModEnabled(name) && !!window.betterTaskerState?.taskHuntingOngoing)));
+          if (!found) return null;
+          const roomId = window.state?.board?.getSnapshot?.()?.context?.selectedMap?.selectedRoom?.id;
+          return { mod: found[1], map: (roomId && window.state.utils?.ROOM_NAME?.[roomId]) || null };
+      } catch (_) {
+          return null;
+      }
+  }
+
   function rcBuildState() {
       const configs = rcBuildConfigs();
       let core = {};
@@ -985,6 +1010,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
           ...(Object.keys(configs).length ? { configsJson: JSON.stringify(configs) } : {}),
           ...core,
           coreActive: !!rcCore,
+          running: rcRunning(),
           result: rcLastResult
       };
   }
@@ -1018,7 +1044,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       }).join(';');
       let coreSignature = '';
     try { coreSignature = rcCore && rcCore.signature ? rcCore.signature() : ''; } catch (_) { /* getState reports it */ }
-    return [coreSignature, modsSignature, rcLastResult?.nonce || ''].join('|');
+    return [coreSignature, modsSignature, JSON.stringify(rcRunning()), rcLastResult?.nonce || ''].join('|');
   }
 
   // ---- Commands ----

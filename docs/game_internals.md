@@ -494,7 +494,8 @@ Drop chances (formula: [Rune and equipment drop chance](#rune-and-equipment-drop
 - `getKingDropPool(mapId, floor)` → `{ creatures: [{ id, level }], hasEquipment }` of the king's team on the board, or `null`.
   Read it when the battle ends and keep it with the battle: it changes with every reign.
 - `getMapDropChances(mapId, floor, isBoosted = false, kingPool = null)` → chances per win `{ runes: [{ rune: 'runeAr', chance: 0.0125 }],
-  equipment, sealed, shiny, cards: [{ category: 'mount', id, chance }], genes }`. `cards` holds the sleigh and Santa
+  equipment, sealed, shiny, cards: [{ category: 'mount', id, chance }], tokens, genes }`. `tokens` is the average
+  number of event tokens per battle, not a chance (0 on maps without tokens). `cards` holds the sleigh and Santa
   Backpack cards of the Christmas side raids (`[]` elsewhere, or when the game no longer has them). `genes` maps a gameId to the `{ mean, variance }` of a normal drop's gene total. A field is `null` when it cannot be told (`isBoosted` null and it matters, or King of the
   Hill without `kingPool`); the whole result is `null` while the game's tables cannot be read. It calls the game's own functions, so it
   follows game updates. Used by Hunt Analyzer's loot luck meter; checked by `tools/check-database-names.mjs`.
@@ -828,7 +829,11 @@ Also in the panel:
 - **Christmas side raids** (`fxmas`, `crxmas`, `vxmas`): sleigh I 0.1%, II 0.05%, III 0.01%; Santa Backpack 0.01%.
 - **Event tokens** (Christmas and Halloween): "small chance" on the main event map, "higher chance" on the side raids, where
   each floor adds 10%. The settings (`tokenDrop`) say 2 tokens per stamina on average and a main map ratio of 0.5; the
-  client does not use those two values itself.
+  client does not use those two values itself. Hunt Analyzer therefore expects
+  `stamina * 2 * (1 + 0.1 * floor)` on side raids and `stamina * 2 * 0.5` on the main map. That combination is inferred
+  from the names. Real drops confirm it for wins on floor 0 (2026-12-24: 128 battles on `crxmas`, average 18.4 against 18,
+  spread evenly from 0 to 35, so an even roll from 0 to twice the average). The floor bonus and lost battles are
+  unconfirmed, so loot luck rates only won floor 0 battles; at log level `verbose` the mod logs both.
 - **Dust**: "small chance", listed on the boosted map only.
 
 Other odds in the chunks, not map drops:

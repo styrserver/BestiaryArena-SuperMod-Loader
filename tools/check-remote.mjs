@@ -64,6 +64,25 @@ api.unregisterMod('bad');
 api.unregisterMod('demo');
 check('unregistered mod is gone', !win.BARemoteMods && !api.link.state().configsJson);
 
+// ---- Running now ----
+const active = new Set();
+const enabled = new Set();
+win.ModCoordination = { isModActive: (name) => active.has(name), isModEnabled: (name) => enabled.has(name) };
+win.state = { board: { getSnapshot: () => ({ context: { selectedMap: { selectedRoom: { id: 'r1' } } } }) }, utils: { ROOM_NAME: { r1: 'Room One' } } };
+check('nothing running', api.link.state().running === null);
+const idleSignature = api.link.signature();
+active.add('Better Boosted Maps');
+check('running mod and its map', JSON.stringify(api.link.state().running) === '{"mod":"Boosted Maps","map":"Room One"}');
+check('signature changes when a mod starts', api.link.signature() !== idleSignature);
+active.add('Better Tasker');
+win.betterTaskerState = { taskHuntingOngoing: false };
+enabled.add('Better Tasker');
+check('Tasker with a task but not hunting is not running', api.link.state().running.mod === 'Boosted Maps');
+win.betterTaskerState.taskHuntingOngoing = true;
+check('Tasker hunting is running', api.link.state().running.mod === 'Tasker');
+enabled.delete('Better Tasker');
+check('Tasker switched off is not running', api.link.state().running.mod === 'Boosted Maps');
+
 // ---- Admin sign-in ----
 const fails = async (promise) => promise.then(() => '', error => error.message);
 check('leftovers of the old remote removed', !store.has('raidHunterRemoteDeviceId'));

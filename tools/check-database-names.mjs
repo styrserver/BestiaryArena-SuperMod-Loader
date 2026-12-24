@@ -172,6 +172,8 @@ export function checkDropChanceSource(chunks) {
     'mount card getter': /function [\w$]+\((\w)\)\{let (\w)=[\w$]+\.get\(\1\);return \2\?[\w$]+\[\2\]:[\w$]+\}/.test(src),
     'backpack card getter': /function [\w$]+\((\w)\)\{return [\w$]+\(\1\)\?[\w$]+:null\}/.test(src),
     'King of the Hill pools': /return\{monsterDropPool:[\w$]+,equipIdPool:[\w$]+\}/.test(king),
+    'event token settings': /tokenDrop:\{averagePerStamina:[\d.]+,mainRoomRatio:[\d.]+,bonusPerFloor:[\d.]+,mainRoomBonusPerFloor:[\d.]+\}/.test(chunks.join('\n')),
+    'event token rooms': /\{mainRoom:[\w$.]+,list:[\w$]+,set:new Set\(/.test(rooms),
     'equipment and creature pools': (rooms.match(pool) || []).length === 2
   };
   return Object.keys(found).filter((what) => !found[what]).map(stale);

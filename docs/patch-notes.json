@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "5.9.10",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "added",
+          "text": "Loot luck lists event tokens, dropped and expected, once you have some. Won battles on the lowest floor count in the rating."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck is more accurate, rare drops such as shinies count more, and only drops you got are listed."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "added",
+          "text": "Home shows which mod is running and on which map, such as Tasker or Boosted Maps."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer's loot luck is more accurate, lists event tokens, counts rare drops more and only lists drops you got."
+        }
+      ]
+    },
+    {
       "version": "5.9.9",
       "changes": [
         {
