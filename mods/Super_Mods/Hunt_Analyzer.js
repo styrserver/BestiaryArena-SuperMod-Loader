@@ -3826,13 +3826,18 @@ function formatExpectedDrops(expected) {
     return expected < 10 ? expected.toFixed(1) : formatExactInt(Math.round(expected));
 }
 
-// Word and colour for a luck percentile below `below`
+// Word, description and colour for a luck percentile below `below`. The limits mirror
+// around 0.5 and the outer descriptions state them (1 in 50, 1 in 10, 1 in 4): change both together.
 const LOOT_LUCK_LEVELS = [
-    { below: 0.1, labelKey: 'mods.huntAnalyzer.lootLuckVeryUnlucky', color: '#ff6b6b' },
-    { below: 0.35, labelKey: 'mods.huntAnalyzer.lootLuckUnlucky', color: '#f0a050' },
-    { below: 0.65, labelKey: 'mods.huntAnalyzer.lootLuckAverage', color: '#f0c830' },
-    { below: 0.9, labelKey: 'mods.huntAnalyzer.lootLuckLucky', color: '#a5d64c' },
-    { below: Infinity, labelKey: 'mods.huntAnalyzer.lootLuckVeryLucky', color: '#5fdc70' }
+    { below: 0.02, labelKey: 'mods.huntAnalyzer.lootLuckCursed', infoKey: 'mods.huntAnalyzer.lootLuckCursedInfo', color: '#e03c3c' },
+    { below: 0.1, labelKey: 'mods.huntAnalyzer.lootLuckVeryUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckVeryUnluckyInfo', color: '#ff6b6b' },
+    { below: 0.25, labelKey: 'mods.huntAnalyzer.lootLuckUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckUnluckyInfo', color: '#f0a050' },
+    { below: 0.4, labelKey: 'mods.huntAnalyzer.lootLuckBitUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckBitUnluckyInfo', color: '#f0b440' },
+    { below: 0.6, labelKey: 'mods.huntAnalyzer.lootLuckAverage', infoKey: 'mods.huntAnalyzer.lootLuckAverageInfo', color: '#f0c830' },
+    { below: 0.75, labelKey: 'mods.huntAnalyzer.lootLuckBitLucky', infoKey: 'mods.huntAnalyzer.lootLuckBitLuckyInfo', color: '#cbd03e' },
+    { below: 0.9, labelKey: 'mods.huntAnalyzer.lootLuckLucky', infoKey: 'mods.huntAnalyzer.lootLuckLuckyInfo', color: '#a5d64c' },
+    { below: 0.98, labelKey: 'mods.huntAnalyzer.lootLuckVeryLucky', infoKey: 'mods.huntAnalyzer.lootLuckVeryLuckyInfo', color: '#5fdc70' },
+    { below: Infinity, labelKey: 'mods.huntAnalyzer.lootLuckBlessed', infoKey: 'mods.huntAnalyzer.lootLuckBlessedInfo', color: '#3cc850' }
 ];
 
 // Texts of a tally for the meter, the copied log and the phone page. `parts`: { text: "Runes: 45 / 50 (90%)", color } per
@@ -3843,10 +3848,11 @@ function describeLootLuck(luck) {
     const levelText = hasData && !level
         ? t('mods.huntAnalyzer.lootLuckNeedMore').replace('{battles}', formatExactInt(LOOT_LUCK_MIN_BATTLES - luck.battles))
         : t(level?.labelKey || 'mods.huntAnalyzer.lootLuckNoData');
-    const createPart = (text, actual, expected) => {
-        const percent = Math.round(actual / expected * 100);
+    const levelInfo = hasData && level ? t(level.infoKey) : '';
+    const createPart = (text, actual, expected, digits = 0) => {
+        const percent = Number((actual / expected * 100).toFixed(digits));
         const color = percent < 100 ? '#ff6b6b' : percent > 100 ? '#5fdc70' : '';
-        return { text: `${text} (${formatExactInt(percent)}%)`, color };
+        return { text: `${text} (${digits ? percent.toFixed(digits) : formatExactInt(percent)}%)`, color };
     };
     const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].expected > 0).map(([type, labelKey]) => {
         const { actual, expected } = luck.types[type];
@@ -3854,11 +3860,12 @@ function describeLootLuck(luck) {
     });
     if (hasData && luck.genes.count) {
         const genes = t('mods.huntAnalyzer.lootLuckGenes')
-            .replace('{actual}', (luck.genes.total / luck.genes.count).toFixed(1))
-            .replace('{expected}', (luck.genes.expected / luck.genes.count).toFixed(1));
-        parts.push(createPart(genes, luck.genes.total, luck.genes.expected));
+            .replace('{actual}', (luck.genes.total / luck.genes.count).toFixed(2))
+            .replace('{expected}', (luck.genes.expected / luck.genes.count).toFixed(2));
+        // Averages over many creatures: small differences count, so show them
+        parts.push(createPart(genes, luck.genes.total, luck.genes.expected, 1));
     }
-    return { hasData, level, levelText, parts };
+    return { hasData, level, levelText, levelInfo, parts };
 }
 
 // "Loot luck: Average | Runes: 45 / 50 (90%) | ..."; empty without drop data
@@ -3891,7 +3898,7 @@ function createLootLuckMeter() {
 function updateLootLuckMeter(meter) {
     if (!meter) return;
     const luck = getFilteredLootLuck();
-    const { hasData, level, levelText, parts } = describeLootLuck(luck);
+    const { hasData, level, levelText, levelInfo, parts } = describeLootLuck(luck);
     const setText = (part, text, color = '') => {
         const el = meter.querySelector(`[data-luck="${part}"]`);
         if (el.textContent !== text) el.textContent = text;
@@ -3904,6 +3911,7 @@ function updateLootLuckMeter(meter) {
     needle.style.display = level ? '' : 'none';
     meter.querySelector('.ha-luck-bar').style.opacity = level ? '1' : '0.35';
     meter._haTipLines = !hasData ? [{ text: levelText }] : [
+        ...(levelInfo ? [{ text: levelInfo, color: level.color }] : []),
         { text: t('mods.huntAnalyzer.lootLuckTooltip').replace('{battles}', formatExactInt(luck.battles)) },
         ...parts,
         { text: t('mods.huntAnalyzer.lootLuckSource') }
@@ -8257,10 +8265,11 @@ function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
             optionLabels: ['All floors', ...choices.floors.map((f) => (f === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(Number(f))))] }
     ];
     if (luckTexts.hasData) {
-        const { level, levelText } = luckTexts;
+        const { level, levelText, levelInfo } = luckTexts;
         // Without a level (too few battles) the page dims the bar and hides the needle
         out.push(heading('Loot luck'), { type: 'gauge', label: 'Luck', text: levelText,
             ...(level ? { value: Math.round(luck.percentile * 100), color: level.color } : {}) },
+            ...(levelInfo ? [{ type: 'note', label: levelInfo }] : []),
             { type: 'note', label: 'dropped / expected' },
             ...luckTexts.parts.map(({ text, color }) => ({ type: 'stat', label: text, color })));
     }

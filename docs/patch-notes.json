@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.9.9",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck has nine levels, from Cursed to Blessed, each with a short description. Gene differences are easier to see."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer's loot luck has the same new levels and descriptions."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "fixed",
+          "text": "Double-tapping or pinching no longer zooms the page."
+        }
+      ]
+    },
+    {
       "version": "5.9.8",
       "changes": [
         {
