@@ -161,6 +161,7 @@ export function checkDropChanceSource(chunks) {
   const stale = (what) => `STALE    drop chances: ${what} not found (mapsDatabase.getDropChanceSource)`;
   const src = chunks.find((c) => /staminaPerJackpot:\d/.test(c)) || '';
   const rooms = chunks.find((c) => c.includes('Repeated ROOM id')) || '';
+  const king = chunks.find((c) => c.includes('"KING_OF_THE_HILL_REIGN_CHANGED"')) || '';
   const pool = /roomId:[\w$]+,floor:[\w$]+\}=[\w$]+;return null!==\([\w$]+=[\w$]+\.get\("/g;
   const found = {
     'rune table': /\{rune:"rune\w+",staminaPerJackpot:\d+\}/.test(src),
@@ -168,6 +169,9 @@ export function checkDropChanceSource(chunks) {
     'equipment formula': /staminaSpent:[\w$]+,floor:[\w$]+,boosted:/.test(src),
     'sealed formula': /floor:[\w$]+,boostedOrRaid:/.test(src),
     'shiny formula': /"raidDrop"===/.test(src),
+    'mount card getter': /function [\w$]+\((\w)\)\{let (\w)=[\w$]+\.get\(\1\);return \2\?[\w$]+\[\2\]:[\w$]+\}/.test(src),
+    'backpack card getter': /function [\w$]+\((\w)\)\{return [\w$]+\(\1\)\?[\w$]+:null\}/.test(src),
+    'King of the Hill pools': /return\{monsterDropPool:[\w$]+,equipIdPool:[\w$]+\}/.test(king),
     'equipment and creature pools': (rooms.match(pool) || []).length === 2
   };
   return Object.keys(found).filter((what) => !found[what]).map(stale);

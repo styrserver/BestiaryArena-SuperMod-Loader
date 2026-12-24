@@ -1199,7 +1199,7 @@ window.SuperModRemote?.unregisterMod('myMod');
 ```
 
 Field types: `bool`, `select`, `number`, `text`, `boolmap`, `split` (Keep / Sell columns), `queue` (portraits in
-order), `stat`, `slots`, `heading`, `note`. Layout: `tab` (tab inside the mod), `row` (several numbers on one
+order), `stat`, `gauge` (0-100 bar with a needle), `slots`, `heading`, `note`. Layout: `tab` (tab inside the mod), `row` (several numbers on one
 line), `as: 'switch' | 'buttons'`. `confirm: { text }` asks before a change that cannot be undone.
 
 New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` on the phone page.

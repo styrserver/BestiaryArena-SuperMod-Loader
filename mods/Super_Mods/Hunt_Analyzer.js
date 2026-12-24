@@ -2291,6 +2291,7 @@ function cleanSessionData(sessions) {
             roomName: session.roomName,
             floor: typeof session.floor === 'number' ? session.floor : null,
             isBoosted: typeof session.isBoosted === 'boolean' ? session.isBoosted : null,
+            ...(session.kingPool ? { kingPool: session.kingPool } : {}),
             timestamp: session.timestamp,
             battleMs: typeof session.battleMs === 'number' ? session.battleMs : null,
             idleBeforeMs: typeof session.idleBeforeMs === 'number' ? session.idleBeforeMs : null,
@@ -3241,7 +3242,8 @@ function getCreatureDetails(monsterDrop) {
         creatureId: monsterDrop.id ?? monsterDrop.monsterId ?? monsterDrop.metadata?.id ?? null,
         gameId: monsterDrop.gameId,
         isShiny: monsterDrop.shiny === true,
-        isSealed: Number(monsterDrop.tier ?? monsterDrop.metadata?.tier ?? tierLevel) === 5
+        // Only the drop's own tier: tierLevel is the gene rarity, where 5 means 80+ genes
+        isSealed: Number(monsterDrop.tier ?? monsterDrop.metadata?.tier) === 5
     };
 }
 
@@ -3303,16 +3305,20 @@ function getRewardCardNames() {
     }
 }
 
+// Backpack cards are item sprites; others get their category icon, which needs a non-numeric id.
+function getCardSpriteId(category, id) {
+    return category === 'backpack' && Number.isFinite(Number(id)) ? Number(id) : `${category}-card-${id}`;
+}
+
 function cardLootEntry(category, id) {
     const info = getRewardCardNames()?.[category]?.get(Number(id));
-    const isItemSprite = category === 'backpack' && Number.isFinite(Number(id));
+    const spriteId = getCardSpriteId(category, id);
     return {
         count: 1,
         originalName: info?.name || `${category} card #${id}`,
         rarity: info?.rarity || 4,
-        // Backpack cards are item sprites; others get their category icon, which needs a non-numeric id.
-        spriteId: isItemSprite ? Number(id) : `${category}-card-${id}`,
-        src: isItemSprite ? undefined : (REWARD_CARD_ICONS[category] || '/assets/icons/unknown.png'),
+        spriteId,
+        src: typeof spriteId === 'number' ? undefined : (REWARD_CARD_ICONS[category] || '/assets/icons/unknown.png'),
         isEquipment: false,
         isCard: true,
         stat: null
@@ -3603,17 +3609,19 @@ function tallyDropBattles(sessions, matches, tally = createDropBattleTally(), fr
 }
 
 // =======================
-// Loot luck: drops against the chances the game shows, for each won battle. Covers every drop type with a shown
-// chance (runes, equipment, sealed, shiny) plus the genes of normal creatures; gold, dust and potions have none.
+// Loot luck: drops against the chances the game shows, for each battle, won or lost. Covers every drop type with a shown
+// chance (runes, equipment, sealed, shiny, event cards) plus the genes of normal creatures; gold, dust and potions have none.
 // =======================
-// Below this many expected drops the result is mostly noise, so the needle stays in the middle
+const LOOT_LUCK_MIN_BATTLES = 20; // battles before the meter gives a verdict
+// A drop type or the genes count fully from this many expected drops / creatures, and less below it
 const LOOT_LUCK_MIN_EXPECTED = 5;
-const LOOT_LUCK_MIN_CREATURES = 10; // or this many creatures with known gene odds
+const LOOT_LUCK_MIN_CREATURES = 10;
 const LOOT_LUCK_TYPES = [
     ['runes', 'mods.huntAnalyzer.runes'],
     ['equipment', 'mods.huntAnalyzer.equipment'],
     ['sealed', 'mods.huntAnalyzer.sealed'],
-    ['shiny', 'mods.huntAnalyzer.shiny']
+    ['shiny', 'mods.huntAnalyzer.shiny'],
+    ['cards', 'mods.huntAnalyzer.cards']
 ];
 let lootLuckScan = null; // { stamp, tally }
 
@@ -3627,34 +3635,41 @@ function getLootRuneKey(item) {
 }
 
 function createLootLuckTally() {
-    return { wins: 0, genes: { count: 0, total: 0, expected: 0, variance: 0 }, types: Object.fromEntries(LOOT_LUCK_TYPES.map(([type]) => [type, { actual: 0, expected: 0 }])) };
+    return { battles: 0, genes: { count: 0, total: 0, expected: 0, variance: 0 }, types: Object.fromEntries(LOOT_LUCK_TYPES.map(([type]) => [type, { actual: 0, expected: 0 }])) };
 }
 
-// Adds the won battles from index `from` on. A drop type counts only in battles whose chance is known, on both
+// Adds the battles from index `from` on. A drop type counts only in battles whose chance is known, on both
 // sides. Returns null when the game's chances cannot be read (yet).
 function tallyLootLuck(sessions, matches, chancesFor, previous = createLootLuckTally(), from = 0) {
     const tally = createLootLuckTally();
-    tally.wins = previous.wins;
+    tally.battles = previous.battles;
     Object.assign(tally.genes, previous.genes);
     for (const type in tally.types) Object.assign(tally.types[type], previous.types[type]);
-    const { runes, equipment, sealed, shiny } = tally.types;
+    const { runes, equipment, sealed, shiny, cards } = tally.types;
     const chancesByFloor = new Map();
     for (let i = from; i < sessions.length; i++) {
         const session = sessions[i];
-        if (session.victory !== true || !Number.isInteger(session.floor) || !matches(session)) continue;
+        if (!Number.isInteger(session.floor) || !matches(session)) continue;
         const isBoosted = typeof session.isBoosted === 'boolean' ? session.isBoosted : null;
-        const key = `${session.roomId}|${session.floor}|${isBoosted}`;
-        if (!chancesByFloor.has(key)) chancesByFloor.set(key, chancesFor(session.roomId, session.floor, isBoosted));
+        const kingPool = session.kingPool || null;
+        const key = `${session.roomId}|${session.floor}|${isBoosted}|${kingPool ? JSON.stringify(kingPool) : ''}`;
+        if (!chancesByFloor.has(key)) chancesByFloor.set(key, chancesFor(session.roomId, session.floor, isBoosted, kingPool));
         const chances = chancesByFloor.get(key);
         if (!chances) return null;
-        tally.wins += 1;
+        tally.battles += 1;
         for (const { chance } of chances.runes) runes.expected += chance;
         if (chances.equipment !== null) equipment.expected += chances.equipment;
         if (chances.sealed !== null) sealed.expected += chances.sealed;
         if (chances.shiny !== null) shiny.expected += chances.shiny;
+        for (const { chance } of chances.cards) cards.expected += chance;
         for (const item of session.loot || []) {
             if (item.isEquipment) {
                 if (chances.equipment) equipment.actual += item.count || 1;
+                continue;
+            }
+            if (item.isCard) {
+                const isKnown = chances.cards.some(({ category, id }) => String(getCardSpriteId(category, id)) === String(item.spriteId));
+                if (isKnown) cards.actual += item.count || 1;
                 continue;
             }
             const rune = chances.runes.length ? getLootRuneKey(item) : null;
@@ -3721,7 +3736,8 @@ function getLootLuckPercentile({ types, genes }) {
         score += Math.sqrt(weight) * (genes.total - genes.expected) / Math.sqrt(genes.variance);
         variance += weight;
     }
-    return variance > 0 ? normalCdf(score / Math.sqrt(variance)) : 0.5;
+    // At least 1: with little data in total the result stays near the middle
+    return normalCdf(score / Math.sqrt(Math.max(1, variance)));
 }
 
 // Tally plus its sums and, with enough data, the percentile. Null while the game's drop chances are not readable.
@@ -3731,7 +3747,7 @@ function computeLootLuck(sessions, matches = () => true, previous = undefined, f
     if (!tally) return null;
     const drops = Object.values(tally.types);
     tally.expected = drops.reduce((sum, { expected }) => sum + expected, 0);
-    if (tally.expected >= LOOT_LUCK_MIN_EXPECTED || tally.genes.count >= LOOT_LUCK_MIN_CREATURES) {
+    if (tally.battles >= LOOT_LUCK_MIN_BATTLES && (tally.expected > 0 || tally.genes.count > 0)) {
         tally.percentile = getLootLuckPercentile(tally);
     }
     return tally;
@@ -3744,12 +3760,6 @@ function getFilteredLootLuck() {
     const tally = computeLootLuck(stamp.sessions, sessionMatchesFilters, previous?.tally, previous?.stamp.count);
     if (tally) lootLuckScan = { stamp, tally };
     return tally;
-}
-
-function formatLuckPercent(percentile) {
-    if (percentile < 0.01) return '<1%';
-    if (percentile > 0.99) return '>99%';
-    return `${Math.round(percentile * 100)}%`;
 }
 
 function formatExpectedDrops(expected) {
@@ -3770,9 +3780,9 @@ const LOOT_LUCK_LEVELS = [
 function describeLootLuck(luck) {
     const hasData = luck?.expected > 0 || luck?.genes.count > 0;
     const level = luck?.percentile === undefined ? null : LOOT_LUCK_LEVELS.find(({ below }) => luck.percentile < below);
-    const verdict = !hasData ? t('mods.huntAnalyzer.lootLuckNoData')
-        : level ? t('mods.huntAnalyzer.lootLuckVerdict').replace('{percent}', formatLuckPercent(luck.percentile))
-            : t('mods.huntAnalyzer.lootLuckNeedMore');
+    const levelText = hasData && !level
+        ? t('mods.huntAnalyzer.lootLuckNeedMore').replace('{battles}', formatExactInt(LOOT_LUCK_MIN_BATTLES - luck.battles))
+        : t(level?.labelKey || 'mods.huntAnalyzer.lootLuckNoData');
     const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].expected > 0).map(([type, labelKey]) =>
         `${t(labelKey)}: ${formatExactInt(luck.types[type].actual)} / ${formatExpectedDrops(luck.types[type].expected)}`);
     if (hasData && luck.genes.count) {
@@ -3780,15 +3790,14 @@ function describeLootLuck(luck) {
             .replace('{actual}', (luck.genes.total / luck.genes.count).toFixed(1))
             .replace('{expected}', (luck.genes.expected / luck.genes.count).toFixed(1)));
     }
-    return { hasData, level, levelText: level ? t(level.labelKey) : verdict, verdict, parts };
+    return { hasData, level, levelText, parts };
 }
 
-// "Loot luck: Average (Luckier than 61% of players) | Runes: 45 / 50 | ..."; empty without drop data
+// "Loot luck: Average | Runes: 45 / 50 | ..."; empty without drop data
 function formatLootLuckLogLine(luck, indent = '') {
-    const { hasData, level, levelText, verdict, parts } = describeLootLuck(luck);
+    const { hasData, levelText, parts } = describeLootLuck(luck);
     if (!hasData) return '';
-    const result = level ? `${levelText} (${verdict})` : verdict;
-    return `${indent}${t('mods.huntAnalyzer.lootLuck')}: ${[result, ...parts].join(' | ')}\n`;
+    return `${indent}${t('mods.huntAnalyzer.lootLuck')}: ${[levelText, ...parts].join(' | ')}\n`;
 }
 
 // One row: label, bar from red (unlucky) to green (lucky) with a needle, and the luck in a word. Numbers in the tooltip,
@@ -3813,7 +3822,7 @@ function createLootLuckMeter() {
 function updateLootLuckMeter(meter) {
     if (!meter) return;
     const luck = getFilteredLootLuck();
-    const { hasData, level, levelText, verdict, parts } = describeLootLuck(luck);
+    const { hasData, level, levelText, parts } = describeLootLuck(luck);
     const setText = (part, text, color = '') => {
         const el = meter.querySelector(`[data-luck="${part}"]`);
         if (el.textContent !== text) el.textContent = text;
@@ -3825,9 +3834,8 @@ function updateLootLuckMeter(meter) {
     needle.style.left = `${Math.round((luck?.percentile ?? 0.5) * 100)}%`;
     needle.style.display = level ? '' : 'none';
     meter.querySelector('.ha-luck-bar').style.opacity = level ? '1' : '0.35';
-    const tooltip = !hasData ? verdict : [
-        verdict,
-        t('mods.huntAnalyzer.lootLuckTooltip').replace('{wins}', formatExactInt(luck.wins)),
+    const tooltip = !hasData ? levelText : [
+        t('mods.huntAnalyzer.lootLuckTooltip').replace('{battles}', formatExactInt(luck.battles)),
         ...parts,
         t('mods.huntAnalyzer.lootLuckSource')
     ].join('\n');
@@ -4182,6 +4190,9 @@ class DataProcessor {
       : (typeof serverResults?.floor === 'number' ? serverResults.floor : null);
     trackFloorChange(battleFloor);
 
+    // King of the Hill: the drops follow the king's team, which is gone after his reign
+    const kingPool = window.mapsDatabase?.getKingDropPool?.(rewardScreen.roomId, battleFloor) || null;
+
     // Store session data
     const sessionData = {
       message: autoplayMessage,
@@ -4189,6 +4200,7 @@ class DataProcessor {
       roomName: readableRoomName,
       floor: battleFloor,
       isBoosted: !!rewardScreen.isBoosted, // changes the drop chances; null in battles saved before 5.9.5
+      ...(kingPool ? { kingPool } : {}),
       loot: Array.from(aggregatedLootForSession.values()),
       creatures: Array.from(aggregatedCreaturesForSession.values()),
       timestamp: Date.now(),
@@ -7961,41 +7973,38 @@ Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
 // Removed again in cleanupHuntAnalyzer()
 (window.BestiaryPerfReportProviders = window.BestiaryPerfReportProviders || []).push(huntAnalyzerPerfReport);
 
-// Read-only tab for the phone page (window.BARemoteMods in client.js). The page draws headings as
-// text, so the numbers travel in the schema; there is nothing to edit and apply() refuses everything.
-function huntRemoteStats() {
-    const totals = HuntAnalyzerState.totals;
-    const hours = getFilteredTimeHours();
-    let gold = 0;
-    try { gold = getFilteredGoldBreakdown().total; } catch (_) { gold = Number(totals.gold) || 0; }
-    return { totals, hours, gold };
-}
-
+// Tab for the phone page (window.SuperModRemote in client.js): "Loot report" has the map/floor filter, loot luck and
+// the loot tiles, "Totals" the numbers of the same battles. Only the filter can be edited.
 function huntRemoteSchema() {
-    const { totals, hours, gold } = huntRemoteStats();
+    const filter = huntRemoteGetFilter();
+    const report = huntRemoteReport(filter);
+    const { group } = report;
+    const isUnfiltered = filter.map === 'ALL' && filter.floor === 'ALL';
+    const hours = (getBattleTimeTallyMs(group.battleTime) || 0) / MS_PER_HOUR;
+    // The Dragon Plant belongs to no map, so it counts only without a filter
+    const gold = group.totalGold + (isUnfiltered ? getFilteredGoldBreakdown().dragonPlantBonusGold : 0);
     const n = (value) => Math.round(Number(value) || 0).toLocaleString('en-US');
     const perHour = (value) => (hours > 0 ? n(value / hours) + '/h' : '-');
-    const wins = Number(totals.wins) || 0;
-    const losses = Number(totals.losses) || 0;
+    const { wins, losses } = group;
     const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
     const line = (label, value) => ({ type: 'stat', tab: 'Totals', label: label + ': ' + value });
-    const loot = huntRemoteLootSchema(n).map((field) => ({ ...field, tab: 'Loot report' }));
+    const loot = huntRemoteLootSchema(filter, report).map((field) => ({ ...field, tab: 'Loot report' }));
     return [
-        // The first field decides which tab comes first; the first stat row (total battles) is the Home tab's summary.
+        // The first field decides which tab comes first; the first stat row (battles) is the Home tab's summary.
         ...loot.slice(0, 1),
-        { type: 'note', tab: 'Totals', label: 'Totals follow the filter of the panel on the PC.' },
-        line('Battles', n(HuntAnalyzerState.session.count)),
+        { type: 'note', tab: 'Totals', label: 'Totals follow the map and floor chosen in Loot report.' },
+        line('Battles', n(group.sessions)),
         line('Wins / losses', n(wins) + ' / ' + n(losses) + ' (' + winRate + ')'),
         line('Play time', hours > 0 ? Math.round(hours * 10) / 10 + ' h' : '-'),
         line('Gold', n(gold) + ' (' + perHour(gold) + ')'),
-        line('Experience', n(totals.experience) + ' (' + perHour(totals.experience) + ')'),
-        line('Creatures', n(totals.creatures) + ' (' + perHour(totals.creatures) + ')'),
-        line('Equipment', n(totals.equipment) + ' (' + perHour(totals.equipment) + ')'),
-        line('Runes', n(totals.runes)),
-        line('Dust', n(totals.dust)),
-        line('Shiny / sealed', n(totals.shiny) + ' / ' + n(totals.sealed)),
-        line('Stamina spent / recovered', n(totals.staminaSpent) + ' / ' + n(totals.staminaRecovered)),
-        line('Dragon Plant collects', n(totals.dragonPlantCollects)),
+        line('Experience', n(group.totalExperience) + ' (' + perHour(group.totalExperience) + ')'),
+        line('Creatures', n(group.totalCreatures) + ' (' + perHour(group.totalCreatures) + ')'),
+        line('Equipment', n(group.totalEquipment) + ' (' + perHour(group.totalEquipment) + ')'),
+        line('Runes', n(report.runes)),
+        line('Dust', n(group.totalLootDust)),
+        line('Shiny / sealed', n(group.totalShiny) + ' / ' + n(group.totalSealed)),
+        line('Stamina spent / recovered', n(group.totalStamina) + ' / ' + n(report.staminaRecovered)),
+        ...(isUnfiltered ? [line('Dragon Plant collects', n(HuntAnalyzerState.totals.dragonPlantCollects))] : []),
         ...loot.slice(1)
     ];
 }
@@ -8126,38 +8135,43 @@ function huntRemoteLootSlots(group, rates) {
     return { lootFields, creatureFields };
 }
 
-function huntRemoteLootSchema(n) {
-    const filter = huntRemoteGetFilter();
-    const choices = huntRemoteFilterChoices();
-    const { group, lootFields, creatureFields } = memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}`, (sessions) => {
+// Numbers and tiles of the battles in the phone's filter
+function huntRemoteReport(filter) {
+    return memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}`, (sessions) => {
         const merged = createEmptyMapGroupStats(HuntAnalyzerState.session.startTime);
+        let staminaRecovered = 0;
         sessions.forEach((session) => {
-            if (huntRemoteSessionMatches(session, filter)) ingestSessionIntoMapGroup(merged, session, HuntAnalyzerState.session.startTime);
+            if (!huntRemoteSessionMatches(session, filter)) return;
+            ingestSessionIntoMapGroup(merged, session, HuntAnalyzerState.session.startTime);
+            staminaRecovered += session.staminaRecovered || 0;
         });
+        let runes = 0;
+        for (const item of merged.loot.values()) {
+            if (!item.isEquipment && RUNE_NAME_RE.test(item.originalName)) runes += item.count;
+        }
         const rates = tallyDropBattles(sessions, (session) => huntRemoteSessionMatches(session, filter));
-        return { group: merged, ...huntRemoteLootSlots(merged, rates) };
+        return { group: merged, runes, staminaRecovered, ...huntRemoteLootSlots(merged, rates) };
     });
+}
+
+function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
+    const choices = huntRemoteFilterChoices();
     const luckKey = `remoteLuck\u0000${filter.map}\u0000${filter.floor}`;
     const luck = memoizeForSessions(luckKey, (sessions) => computeLootLuck(sessions, (session) => huntRemoteSessionMatches(session, filter)));
     if (!luck) sessionMemo.delete(luckKey); // the game's drop chances were not readable yet: try again next time
     const luckTexts = describeLootLuck(luck);
     const heading = (label) => ({ type: 'heading', label });
-    const row = (label, value) => ({ type: 'stat', label: label + ': ' + value });
     const out = [
         { key: 'map', type: 'select', label: 'Map', options: ['ALL', ...choices.maps], optionLabels: ['All maps', ...choices.maps] },
         { key: 'floor', type: 'select', label: 'Floor', options: ['ALL', ...choices.floors],
-            optionLabels: ['All floors', ...choices.floors.map((f) => (f === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(Number(f))))] },
-        row('Battles', n(group.sessions)),
-        row('Wins / losses', `${n(group.wins)} / ${n(group.losses)} (${getWinRatePercent(group.wins, group.losses)}%)`),
-        row('Gold', n(group.totalGold)),
-        row('Experience', n(group.totalExperience)),
-        row('Equipment', n(group.totalEquipment)),
-        row('Creatures', n(group.totalCreatures)),
-        row('Shiny / sealed', `${n(group.totalShiny)} / ${n(group.totalSealed)}`)
+            optionLabels: ['All floors', ...choices.floors.map((f) => (f === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(Number(f))))] }
     ];
     if (luckTexts.hasData) {
-        out.push(heading('Loot luck (dropped / expected)'), row('Luck', luckTexts.levelText),
-            ...(luckTexts.level ? [row('Luckier than', formatLuckPercent(luck.percentile) + ' of players')] : []),
+        const { level, levelText } = luckTexts;
+        // Without a level (too few battles) the page dims the bar and hides the needle
+        out.push(heading('Loot luck'), { type: 'gauge', label: 'Luck', text: levelText,
+            ...(level ? { value: Math.round(luck.percentile * 100), color: level.color } : {}) },
+            { type: 'note', label: 'dropped / expected' },
             ...luckTexts.parts.map((label) => ({ type: 'stat', label })));
     }
     if (lootFields.length) out.push(heading('Loot'), ...lootFields);
@@ -8177,7 +8191,7 @@ function huntRemoteApply(config) {
 
 window.SuperModRemote?.registerMod('huntAnalyzer', {
     title: 'Hunt Analyzer',
-    signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, Math.floor(getFilteredTimeHours() * 12), localStorage.getItem(REMOTE_FILTER_KEY)]),
+    signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, localStorage.getItem(REMOTE_FILTER_KEY)]),
     getConfig: huntRemoteGetFilter,
     getSchema: huntRemoteSchema,
     apply: huntRemoteApply

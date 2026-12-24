@@ -491,9 +491,12 @@ Board monsters (see [game_state.md](game_state.md#state-api) for the floor rules
 Drop chances (formula: [Rune and equipment drop chance](#rune-and-equipment-drop-chance-chunk-review-2026-12-23)):
 
 - `getMapStaminaCost(mapId, floor = 0)` → stamina per battle on that floor, or `null`.
-- `getMapDropChances(mapId, floor, isBoosted = false)` → chances per win `{ runes: [{ rune: 'runeAr', chance: 0.0125 }],
-  equipment, sealed, shiny, genes }`. `genes` maps a gameId to the `{ mean, variance }` of a normal drop's gene total. A field is `null` when it cannot be told (`isBoosted` null and it matters, or King of the
-  Hill); the whole result is `null` while the game's tables cannot be read. It calls the game's own functions, so it
+- `getKingDropPool(mapId, floor)` → `{ creatures: [{ id, level }], hasEquipment }` of the king's team on the board, or `null`.
+  Read it when the battle ends and keep it with the battle: it changes with every reign.
+- `getMapDropChances(mapId, floor, isBoosted = false, kingPool = null)` → chances per win `{ runes: [{ rune: 'runeAr', chance: 0.0125 }],
+  equipment, sealed, shiny, cards: [{ category: 'mount', id, chance }], genes }`. `cards` holds the sleigh and Santa
+  Backpack cards of the Christmas side raids (`[]` elsewhere, or when the game no longer has them). `genes` maps a gameId to the `{ mean, variance }` of a normal drop's gene total. A field is `null` when it cannot be told (`isBoosted` null and it matters, or King of the
+  Hill without `kingPool`); the whole result is `null` while the game's tables cannot be read. It calls the game's own functions, so it
   follows game updates. Used by Hunt Analyzer's loot luck meter; checked by `tools/check-database-names.mjs`.
 
 Regions and ordering:
@@ -832,9 +835,11 @@ Other odds in the chunks, not map drops:
 
 - **Summon Scrolls 1-5** give at least 40/50/60/70/80 total genes, 6 at least 80, 7 no minimum. The scroll table has
   `d20Advantage` -1 (two rolls, keep the lower) for 1-3 and 0 for 4-7; rolls below the minimum are repeated.
+  The store text gives the summoned creature a 1% shiny chance.
 - **Dragon Plant** levels 2/3/4/5/6 multiply the Blank Rune chance by 1.01/1.02/1.04/1.06/1.08 and the gold by
   1.01/1.02/1.03/1.04/1.05. The base chance is not in the chunks.
-- **Exaltation Chest, Surprise Cube, Booster Pack, Blank and Recycle Rune**: only "random", no odds.
+- **Booster Pack**: the premium pack guarantees 1 foil card (store text); no other odds.
+- **Exaltation Chest, Surprise Cube, Blank and Recycle Rune**: only "random", no odds.
 
 **Genes.** A normal drop's gene total averages 35.9 below level 30 and rises by 3.3 at levels 30, 35, 40, 45 and 50, up to
 52.5. A boosted map always averages 52.5. The roll is `rollForMonsterDrop` in
@@ -843,8 +848,11 @@ Other odds in the chunks, not map drops:
 Checked on 2026-12-23 against the live build: the panel's own functions and the formulas above agree on all 112 maps, every
 floor, boosted or not (King of the Hill: runes only, its other drops follow the reigning king's board).
 
-**Not in the chunks:** chances for gold, potions and dust, whether a normal creature always drops, the gene rolls of sealed
-and shiny creatures, and whether raids roll genes like a boosted map.
+**Not in the chunks:** chances for gold, potions and dust, whether a normal creature always drops, and the gene rolls of
+sealed and shiny creatures.
+
+**Raids** roll genes by creature level, not like a boosted map. Checked on 2026-12-24 with 65 Goblin Gumslingers (level 5)
+from White Wave Cellar: 7 had 50+ total genes; the level rule predicts 6.8, boosted rolls 38.
 
 Jolly Axeman Tavern costs 9 stamina on floors 0-10 and 12 on floors 11-15, so each stat rune is 0.25% on floor 0, 0.3% on
 floor 10 and 0.4% from floor 11 (`12 * 1.2 / 3600`).

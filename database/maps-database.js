@@ -776,7 +776,8 @@ let dropChanceLastTry = 0;
 /**
  * The game's own drop tables and formulas (the ones behind its "Drop chance" panel), read live so they follow game
  * updates: { runesByRoom: Map<roomId, [{ rune, staminaPerJackpot }]>, rune, equipment, sealed, shiny: formulas,
- * equipmentPool, creaturePool: ({ roomId, floor }) => list }. The modules can load late, so a miss is retried a few
+ * equipmentPool, creaturePool: ({ roomId, floor }) => list, mountCards, backpackCard: event card getters by room id,
+ * kingPools: King of the Hill pools; these three are undefined when the game has none }. The modules can load late, so a miss is retried a few
  * times; only a hit is cached. Formulas and caveats: docs/game_internals.md.
  */
 function getDropChanceSource() {
@@ -820,6 +821,13 @@ function getDropChanceSource() {
       console.warn('[maps-database] Drop chances unavailable, not found: ' + missing.join(', '));
       return null;
     }
+    // Event content: the game may drop it, so a miss must not take the other chances down
+    source.mountCards = byShape(/^function [\w$]+\((\w)\)\{let (\w)=[\w$]+\.get\(\1\);return \2\?[\w$]+\[\2\]:[\w$]+\}$/);
+    source.backpackCard = byShape(/^function [\w$]+\((\w)\)\{return [\w$]+\(\1\)\?[\w$]+:null\}$/);
+    if (!source.mountCards || !source.backpackCard) console.warn('[maps-database] Card drop chances not found');
+    source.kingPools = exportsOf(/"KING_OF_THE_HILL_REIGN_CHANGED"/).find((value) => typeof value === 'function'
+      && /return\{monsterDropPool:[\w$]+,equipIdPool:[\w$]+\}/.test(String(value)));
+    if (!source.kingPools) console.warn('[maps-database] King of the Hill drop pools not found');
     dropChanceSource = source;
     return dropChanceSource;
   } catch (error) {
@@ -853,36 +861,71 @@ function getGeneTotalOdds(levels, isBoosted) {
   return { mean, variance: average('square') - mean * mean };
 }
 
+/** Codex cards that drop on a map (Christmas side raids): [{ category, id, chance }], id as in the reward screen. */
+function getCardDropChances(source, mapId) {
+  const mounts = source.mountCards?.(mapId) || [];
+  const backpack = source.backpackCard?.(mapId);
+  return [
+    ...mounts.map(({ mount, percent }) => ({ category: 'mount', id: mount?.id, chance: percent })),
+    ...(backpack ? [{ category: 'backpack', id: backpack.backpack?.spriteId, chance: backpack.percent }] : [])
+  ].filter(({ id, chance }) => id !== undefined && chance > 0);
+}
+
+/**
+ * What the reigning king's team on the board can drop, for getMapDropChances. It changes with every reign, so save it
+ * with the battle. Null on every other map, or when it cannot be read.
+ * @returns {{ creatures: { id: number, level: number }[], hasEquipment: boolean }|null}
+ */
+function getKingDropPool(mapId, floor) {
+  const room = getMapById(mapId);
+  if (room?.type !== 'king') return null;
+  // The board keeps the reign it was built from, so this is the team that was fought
+  const board = globalThis.state?.board?.getSnapshot?.()?.context;
+  const holder = board?.selectedMap?.selectedRoom?.id === mapId ? board.kingOfTheHillReign?.holder : null;
+  const kingPools = getDropChanceSource()?.kingPools;
+  if (!holder || !kingPools) return null;
+  try {
+    const { monsterDropPool, equipIdPool } = kingPools({ room, floor, holder });
+    return { creatures: monsterDropPool.map(({ id, level }) => ({ id, level })), hasEquipment: equipIdPool.length > 0 };
+  } catch (error) {
+    console.warn('[maps-database] King of the Hill drop pool unavailable:', error);
+    return null;
+  }
+}
+
 /**
  * Chances per win, as the game's "Drop chance" panel shows them.
  * @param {string} mapId
  * @param {number} floor 0-15
  * @param {boolean|null} isBoosted daily boosted map; null = unknown
+ * @param {object|null} kingPool King of the Hill only: getKingDropPool() of that battle; null = unknown
  * @returns {{ runes: { rune: string, chance: number }[], equipment: number|null, sealed: number|null,
- *   shiny: number|null, genes: Map<number, { mean: number, variance: number }> }|null} genes = gene total of a normal
+ *   shiny: number|null, cards: { category: string, id: number, chance: number }[],
+ *   genes: Map<number, { mean: number, variance: number }> }|null} genes = gene total of a normal
  *   (not sealed or shiny) drop per gameId, without the creatures whose odds cannot be told. rune = inventory key ('runeAr'). A field is null when its chance cannot be told (it
  *   depends on an unknown boost, or on the reigning king's team). The whole result is null while the game's tables
  *   cannot be read (yet).
  */
-function getMapDropChances(mapId, floor, isBoosted = false) {
+function getMapDropChances(mapId, floor, isBoosted = false, kingPool = null) {
   const source = getDropChanceSource();
   if (!source) return null;
   const room = getMapById(mapId);
   const staminaSpent = getMapStaminaCost(mapId, floor);
-  if (!room || staminaSpent === null) return { runes: [], equipment: null, sealed: null, shiny: null, genes: new Map() };
+  if (!room || staminaSpent === null) return { runes: [], equipment: null, sealed: null, shiny: null, cards: [], genes: new Map() };
   const runes = (source.runesByRoom.get(mapId) || []).map(({ rune, staminaPerJackpot }) => (
     { rune, chance: source.rune({ staminaSpent, staminaPerJackpot, floor }) }));
-  if (room.type === 'king') return { runes, equipment: null, sealed: null, shiny: null, genes: new Map() };
+  const isKing = room.type === 'king';
+  if (isKing && !kingPool) return { runes, equipment: null, sealed: null, shiny: null, cards: [], genes: new Map() };
 
   const raid = room.raid === true;
-  const hasEquipment = source.equipmentPool({ roomId: mapId, floor }).length > 0;
-  const creatures = source.creaturePool({ roomId: mapId, floor });
+  const hasEquipment = isKing ? kingPool.hasEquipment : source.equipmentPool({ roomId: mapId, floor }).length > 0;
+  const creatures = isKing ? kingPool.creatures : source.creaturePool({ roomId: mapId, floor });
   const hasCreatures = creatures.length > 0;
   const genes = new Map();
   for (const gameId of new Set(creatures.map(({ id }) => id))) {
     const levels = creatures.filter(({ id }) => id === gameId).map(({ level }) => level);
-    // Not known whether a raid rolls like a boosted map; from level 50 on both are the same
-    const isKnown = isBoosted === true || (isBoosted === false && !raid) || levels.every((level) => level >= 50);
+    // Raids roll by creature level like a normal map; from level 50 on a boost makes no difference
+    const isKnown = raid || typeof isBoosted === 'boolean' || levels.every((level) => level >= 50);
     if (isKnown) genes.set(gameId, getGeneTotalOdds(levels, isBoosted === true));
   }
   // The boosted map always drops its boosted item, whatever the enemies wear
@@ -898,6 +941,7 @@ function getMapDropChances(mapId, floor, isBoosted = false) {
     equipment: resolve(equipment),
     sealed: resolve(sealed),
     shiny: hasCreatures ? source.shiny(raid ? 'raidDrop' : 'normalDrop', floor, mapId) : 0,
+    cards: getCardDropChances(source, mapId),
     genes
   };
 }
@@ -1168,6 +1212,7 @@ mapsDatabase.getEventFlag = getEventFlag;
 mapsDatabase.getEventRaidSetIds = getEventRaidSetIds;
 mapsDatabase.getMapStaminaCost = getMapStaminaCost;
 mapsDatabase.getMapDropChances = getMapDropChances;
+mapsDatabase.getKingDropPool = getKingDropPool;
 mapsDatabase.getRunningEventFlags = getRunningEventFlags;
 mapsDatabase.getRunningEventGameIds = getRunningEventGameIds;
 mapsDatabase.getRunningEventEquipmentNames = getRunningEventEquipmentNames;

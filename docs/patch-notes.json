@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "5.9.6",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck counts lost battles too, rates you after 20 battles and shows how many are left, includes King of the Hill drops, creature genes from raids, sleigh and Santa Backpack cards, and no longer shows \"Luckier than N% of players\"."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Normal creatures with 80 or more genes are no longer counted as sealed."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer: Loot report shows the filters, a loot luck gauge and the loot; all numbers are in Totals and follow the same filters."
+        }
+      ]
+    },
+    {
       "version": "5.9.5",
       "changes": [
         {
