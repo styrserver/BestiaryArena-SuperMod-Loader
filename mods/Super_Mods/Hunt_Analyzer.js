@@ -3670,8 +3670,8 @@ function tallyDropBattles(sessions, matches, tally = createDropBattleTally(), fr
 // =======================
 // Loot luck: drops against the chances the game shows, for each battle, won or lost. Covers every drop type with a shown
 // chance (runes, equipment, sealed, shiny, event cards) plus the genes of normal creatures; gold, dust and potions have none.
-// Event tokens count from won battles on floor 0. Elsewhere they are only listed: the floor bonus and what a lost battle
-// gives are not confirmed by real drops (docs/game_internals.md).
+// Event tokens count from won battles. From lost ones they are only listed: what a lost battle gives is not confirmed by
+// real drops (docs/game_internals.md).
 // =======================
 const LOOT_LUCK_MIN_BATTLES = 20; // battles before the meter gives a verdict
 // Genes and event tokens count fully from this many creatures / battles, and less below it
@@ -3769,7 +3769,7 @@ function tallyLootLuck(sessions, matches, chancesFor, previous = createLootLuckT
             if (isLost) {
                 tally.lost.tokens += tokenCount;
                 tally.lost.tokensExpected += chances.tokens;
-            } else if (session.floor === 0) {
+            } else {
                 tally.ratedTokens.count += 1;
                 tally.ratedTokens.total += tokenCount;
                 tally.ratedTokens.expected += chances.tokens;
@@ -3896,7 +3896,7 @@ function getFilteredLootLuck() {
         console.debug(`[Hunt Analyzer] Lost battles: ${battles}, drops ${actual} / ${expected.toFixed(1)} expected, tokens ${tokens} / ${tokensExpected.toFixed(1)} expected`);
     }
     if (tally?.tokens.battles) {
-        // To confirm the floor bonus and the even spread (variance / average is then about a third of the average)
+        // To confirm the average and the even spread (variance / average is then about a third of the average)
         const { battles, hits, actual, expected, dispersion } = tally.tokens;
         console.debug(`[Hunt Analyzer] Event tokens: ${actual} / ${expected.toFixed(1)} expected, dropped in ${hits} of ${battles} battles, spread ${(dispersion / battles).toFixed(2)}`);
     }
@@ -3943,15 +3943,14 @@ function describeLootLuck(luck) {
     });
     if (hasData && luck.genes.count) {
         const genes = t('mods.huntAnalyzer.lootLuckGenes')
-            .replace('{actual}', (luck.genes.total / luck.genes.count).toFixed(2))
-            .replace('{expected}', (luck.genes.expected / luck.genes.count).toFixed(2));
-        // Averages over many creatures: small differences count, so show them
+            .replace('{actual}', formatExactInt(Math.round(luck.genes.total / luck.genes.count)))
+            .replace('{expected}', formatExactInt(Math.round(luck.genes.expected / luck.genes.count)));
+        // Averages over many creatures: small differences count, so the percentage keeps a decimal
         parts.push(createPart(genes, luck.genes.total, luck.genes.expected, 1));
     }
     if (hasData && luck.tokens.actual > 0) {
-        const { actual, expected, battles } = luck.tokens;
-        const labelKey = luck.ratedTokens.count === battles ? 'lootLuckTokens' : 'lootLuckTokensPartlyRated';
-        parts.push(createPart(`${t(`mods.huntAnalyzer.${labelKey}`)}: ${formatExactInt(actual)} / ${formatExpectedDrops(expected)}`, actual, expected));
+        const { actual, expected } = luck.tokens;
+        parts.push(createPart(`${t('mods.huntAnalyzer.lootLuckTokens')}: ${formatExactInt(actual)} / ${formatExpectedDrops(expected)}`, actual, expected));
     }
     return { hasData, level, levelText, levelInfo, parts };
 }

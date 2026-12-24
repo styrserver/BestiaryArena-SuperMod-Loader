@@ -879,7 +879,8 @@ function getCardDropChances(source, mapId) {
 
 /**
  * Average event tokens (Christmas, Halloween) of one battle: 0 on a map without tokens, null when it cannot be told.
- * The client only shows the floor bonus; the rest follows the names in its settings. See docs/game_internals.md.
+ * The client only shows the floor bonus; the rest follows the names in its settings. The roll is a whole number from 0
+ * up to, but not including, twice the setting's average, so real drops average half a token less. See docs/game_internals.md.
  */
 function getExpectedEventTokens(source, mapId, floor, staminaSpent) {
   const rooms = source.tokenRooms.find(({ set }) => set.has(mapId));
@@ -888,8 +889,8 @@ function getExpectedEventTokens(source, mapId, floor, staminaSpent) {
   if (!drop) return null;
   const isMain = mapId === rooms.mainRoom;
   const bonus = floor * (isMain ? drop.mainRoomBonusPerFloor : drop.bonusPerFloor);
-  const expected = staminaSpent * drop.averagePerStamina * (isMain ? drop.mainRoomRatio : 1) * (1 + bonus);
-  return Number.isFinite(expected) ? expected : null;
+  const average = staminaSpent * drop.averagePerStamina * (isMain ? drop.mainRoomRatio : 1) * (1 + bonus);
+  return Number.isFinite(average) ? Math.max(0, average - 0.5) : null;
 }
 
 /**

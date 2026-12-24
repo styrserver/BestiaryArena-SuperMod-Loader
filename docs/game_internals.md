@@ -830,10 +830,12 @@ Also in the panel:
 - **Event tokens** (Christmas and Halloween): "small chance" on the main event map, "higher chance" on the side raids, where
   each floor adds 10%. The settings (`tokenDrop`) say 2 tokens per stamina on average and a main map ratio of 0.5; the
   client does not use those two values itself. Hunt Analyzer therefore expects
-  `stamina * 2 * (1 + 0.1 * floor)` on side raids and `stamina * 2 * 0.5` on the main map. That combination is inferred
+  `stamina * 2 * (1 + 0.1 * floor) - 0.5` on side raids and `stamina * 2 * 0.5 - 0.5` on the main map. That combination is inferred
   from the names. Real drops confirm it for wins on floor 0 (2026-12-24: 128 battles on `crxmas`, average 18.4 against 18,
-  spread evenly from 0 to 35, so an even roll from 0 to twice the average). The floor bonus and lost battles are
-  unconfirmed, so loot luck rates only won floor 0 battles; at log level `verbose` the mod logs both.
+  spread evenly from 0 to 35, so an even whole-number roll from 0 up to, but not including, twice the average). That is
+  why 0.5 is subtracted: 9979 battles on `kxmas` averaged 8.54, against 8.5 with it and 9 without. Without it, thousands
+  of battles always rate "Cursed". Wins on floor 15 of `crxmas` (4877) fit the floor bonus too. Lost battles are
+  unconfirmed, so loot luck rates only won battles; at log level `verbose` the mod logs both.
 - **Dust**: "small chance", listed on the boosted map only.
 
 Other odds in the chunks, not map drops:

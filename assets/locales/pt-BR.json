@@ -1563,7 +1563,6 @@
       "lootLuckTooltip": "Obtidos / esperados em {battles} batalhas:",
       "lootLuckGenes": "Média de genes: {actual} / {expected}",
       "lootLuckTokens": "Tokens de evento",
-      "lootLuckTokensPartlyRated": "Tokens de evento (nem todos com nota)",
       "lootLuckSource": "Com base nas chances de drop e nos genes do jogo; drops raros contam mais",
       "dropRateTooltip": "Dropou em {drops} de {battles} batalhas",
       "ofBattles": "das batalhas",

@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "5.9.11",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck rates event tokens from won battles on every floor, without the \"not all rated\" label, and shows average genes as whole numbers."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Loot luck no longer drops to Cursed after many battles on event maps with normal drops."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer's loot luck rates event tokens from won battles on every floor and shows average genes as whole numbers."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "fixed",
+          "text": "Hunt Analyzer's loot luck no longer drops to Cursed after many battles on event maps with normal drops."
+        }
+      ]
+    },
+    {
       "version": "5.9.10",
       "changes": [
         {
