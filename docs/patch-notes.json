@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "5.9.13",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck shows large numbers in short form, like 505k, and average luck in the normal text color."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer shows totals and loot report on one page, and average luck in the normal text color."
+        }
+      ]
+    },
+    {
       "version": "5.9.12",
       "changes": [
         {

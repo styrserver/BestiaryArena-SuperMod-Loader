@@ -3908,16 +3908,14 @@ function formatExpectedDrops(expected, formatCount) {
     return expected < 10 ? expected.toFixed(1) : formatCount(Math.round(expected));
 }
 
-const LOOT_LUCK_AVERAGE_COLOR = '#f0c830';
-
-// Word, description and colour for a luck percentile below `below`. The limits mirror
+// Word, description and colour for a luck percentile below `below`. An empty colour is the normal text colour. The limits mirror
 // around 0.5 and the outer descriptions state them (1 in 50, 1 in 10, 1 in 4): change both together.
 const LOOT_LUCK_LEVELS = [
     { below: 0.02, labelKey: 'mods.huntAnalyzer.lootLuckCursed', infoKey: 'mods.huntAnalyzer.lootLuckCursedInfo', color: '#e03c3c' },
     { below: 0.1, labelKey: 'mods.huntAnalyzer.lootLuckVeryUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckVeryUnluckyInfo', color: '#ff6b6b' },
     { below: 0.25, labelKey: 'mods.huntAnalyzer.lootLuckUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckUnluckyInfo', color: '#f0a050' },
     { below: 0.4, labelKey: 'mods.huntAnalyzer.lootLuckBitUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckBitUnluckyInfo', color: '#f0b440' },
-    { below: 0.6, labelKey: 'mods.huntAnalyzer.lootLuckAverage', infoKey: 'mods.huntAnalyzer.lootLuckAverageInfo', color: LOOT_LUCK_AVERAGE_COLOR },
+    { below: 0.6, labelKey: 'mods.huntAnalyzer.lootLuckAverage', infoKey: 'mods.huntAnalyzer.lootLuckAverageInfo', color: '' },
     { below: 0.75, labelKey: 'mods.huntAnalyzer.lootLuckBitLucky', infoKey: 'mods.huntAnalyzer.lootLuckBitLuckyInfo', color: '#cbd03e' },
     { below: 0.9, labelKey: 'mods.huntAnalyzer.lootLuckLucky', infoKey: 'mods.huntAnalyzer.lootLuckLuckyInfo', color: '#a5d64c' },
     { below: 0.98, labelKey: 'mods.huntAnalyzer.lootLuckVeryLucky', infoKey: 'mods.huntAnalyzer.lootLuckVeryLuckyInfo', color: '#5fdc70' },
@@ -3925,9 +3923,9 @@ const LOOT_LUCK_LEVELS = [
 ];
 
 // Texts of a tally for the meter, the copied log and the phone page. `parts`: { text: "Runes: 45 / 50 (90%)", color } per
-// drop type, then genes. Red below 95%, green above 105%, the Average colour between. Only types that dropped are
-// listed; the others still count in the needle. `formatCount` writes the drop counts (the phone page passes a short one).
-function describeLootLuck(luck, formatCount = formatExactInt) {
+// drop type, then genes. Red below 95%, green above 105%, normal text colour ('') between. Only types that dropped are
+// listed; the others still count in the needle. `formatCount` writes the drop counts (the copied log passes an exact one).
+function describeLootLuck(luck, formatCount = formatCompactInt) {
     const hasData = luck?.expected > 0 || luck?.genes.count > 0;
     const level = luck?.percentile === undefined ? null : LOOT_LUCK_LEVELS.find(({ below }) => luck.percentile < below);
     const levelText = hasData && !level
@@ -3936,7 +3934,7 @@ function describeLootLuck(luck, formatCount = formatExactInt) {
     const levelInfo = hasData && level ? t(level.infoKey) : '';
     const createPart = (text, actual, expected, digits = 0) => {
         const percent = Number((actual / expected * 100).toFixed(digits));
-        const color = percent < 95 ? '#ff6b6b' : percent > 105 ? '#5fdc70' : LOOT_LUCK_AVERAGE_COLOR;
+        const color = percent < 95 ? '#ff6b6b' : percent > 105 ? '#5fdc70' : '';
         return { text: `${text} (${digits ? percent.toFixed(digits) : formatExactInt(percent)}%)`, color };
     };
     const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].actual > 0).map(([type, labelKey]) => {
@@ -3959,7 +3957,7 @@ function describeLootLuck(luck, formatCount = formatExactInt) {
 
 // "Loot luck: Average | Runes: 45 / 50 (90%) | ..."; empty without drop data
 function formatLootLuckLogLine(luck, indent = '') {
-    const { hasData, levelText, parts } = describeLootLuck(luck);
+    const { hasData, levelText, parts } = describeLootLuck(luck, formatExactInt);
     if (!hasData) return '';
     return `${indent}${t('mods.huntAnalyzer.lootLuck')}: ${[levelText, ...parts.map(({ text }) => text)].join(' | ')}\n`;
 }
@@ -8163,8 +8161,8 @@ Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
 // Short counts (1.2k, 505k, 1.3kk) in the same style as shortNum() on the phone page
 const huntRemoteCount = (value) => formatScaledInt(Number(value) || 0, true, 'en-US');
 
-// Tab for the phone page (window.SuperModRemote in client.js): "Loot report" has the map/floor filter, loot luck and
-// the loot tiles, "Totals" the numbers of the same battles. Only the filter can be edited.
+// Tab for the phone page (window.SuperModRemote in client.js): the map/floor filter, then the totals, loot luck
+// and loot tiles of the battles it matches, on one page. Only the filter can be edited.
 function huntRemoteSchema() {
     const filter = huntRemoteGetFilter();
     const report = huntRemoteReport(filter);
@@ -8177,12 +8175,11 @@ function huntRemoteSchema() {
     const perHour = (value) => (hours > 0 ? n(value / hours) + '/h' : '-');
     const { wins, losses } = group;
     const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
-    const line = (label, value) => ({ type: 'stat', tab: 'Totals', label: label + ': ' + value });
-    const loot = huntRemoteLootSchema(filter, report).map((field) => ({ ...field, tab: 'Loot report' }));
+    const line = (label, value) => ({ type: 'stat', label: label + ': ' + value });
     return [
-        // The first field decides which tab comes first; the first stat row (battles) is the Home tab's summary.
-        ...loot.slice(0, 1),
-        { type: 'note', tab: 'Totals', label: 'Totals follow the map and floor chosen in Loot report.' },
+        ...huntRemoteFilterFields(),
+        { type: 'heading', label: 'Totals' },
+        // The first stat row (battles) is the Home tab's summary.
         line('Battles', n(group.sessions)),
         line('Wins / losses', n(wins) + ' / ' + n(losses) + ' (' + winRate + ')'),
         line('Play time', hours > 0 ? Math.round(hours * 10) / 10 + ' h' : '-'),
@@ -8195,7 +8192,7 @@ function huntRemoteSchema() {
         line('Shiny / sealed', n(group.totalShiny) + ' / ' + n(group.totalSealed)),
         line('Stamina spent / recovered', n(group.totalStamina) + ' / ' + n(report.staminaRecovered)),
         ...(isUnfiltered ? [line('Dragon Plant collects', n(HuntAnalyzerState.totals.dragonPlantCollects))] : []),
-        ...loot.slice(1)
+        ...huntRemoteLootSchema(filter, report)
     ];
 }
 
@@ -8344,18 +8341,22 @@ function huntRemoteReport(filter) {
     });
 }
 
-function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
+function huntRemoteFilterFields() {
     const choices = huntRemoteFilterChoices();
+    return [
+        { key: 'map', type: 'select', label: 'Map', options: ['ALL', ...choices.maps], optionLabels: ['All maps', ...choices.maps] },
+        { key: 'floor', type: 'select', label: 'Floor', options: ['ALL', ...choices.floors],
+            optionLabels: ['All floors', ...choices.floors.map((f) => (f === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(Number(f))))] }
+    ];
+}
+
+function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
     const luckKey = `remoteLuck\u0000${filter.map}\u0000${filter.floor}`;
     const luck = memoizeForSessions(luckKey, (sessions) => computeLootLuck(sessions, (session) => huntRemoteSessionMatches(session, filter)));
     if (!luck) sessionMemo.delete(luckKey); // the game's drop chances were not readable yet: try again next time
     const luckTexts = describeLootLuck(luck, huntRemoteCount);
     const heading = (label) => ({ type: 'heading', label });
-    const out = [
-        { key: 'map', type: 'select', label: 'Map', options: ['ALL', ...choices.maps], optionLabels: ['All maps', ...choices.maps] },
-        { key: 'floor', type: 'select', label: 'Floor', options: ['ALL', ...choices.floors],
-            optionLabels: ['All floors', ...choices.floors.map((f) => (f === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(Number(f))))] }
-    ];
+    const out = [];
     if (luckTexts.hasData) {
         const { level, levelText, levelInfo } = luckTexts;
         // Without a level (too few battles) the page dims the bar and hides the needle
