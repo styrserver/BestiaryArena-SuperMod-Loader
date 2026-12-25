@@ -1701,7 +1701,7 @@ function formatIdleLabel(idleText) {
 
 // Rounds to an integer; from 1000 up renders as k (and from 1,000,000 as kk when allowKK) with up to
 // one locale-aware fraction digit (only below 10) and no trailing zeros, e.g. 1k, 1,8k, 127k.
-function formatScaledInt(value, allowKK) {
+function formatScaledInt(value, allowKK, locale) {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return String(value);
   const abs = Math.abs(n);
@@ -1712,7 +1712,7 @@ function formatScaledInt(value, allowKK) {
   const raw = abs / divisor;
   // One decimal only below 10 (1,8k); from 10 up none (127k), so wide numbers stay short.
   const digits = Math.round(raw * 10) / 10 < 10 ? 1 : 0;
-  const scaled = raw.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: digits });
+  const scaled = raw.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: digits });
   return `${sign}${scaled}${suffix}`;
 }
 
@@ -3903,10 +3903,12 @@ function getFilteredLootLuck() {
     return tally;
 }
 
-function formatExpectedDrops(expected) {
+function formatExpectedDrops(expected, formatCount) {
     if (expected > 0 && expected < 0.1) return '<0.1';
-    return expected < 10 ? expected.toFixed(1) : formatExactInt(Math.round(expected));
+    return expected < 10 ? expected.toFixed(1) : formatCount(Math.round(expected));
 }
+
+const LOOT_LUCK_AVERAGE_COLOR = '#f0c830';
 
 // Word, description and colour for a luck percentile below `below`. The limits mirror
 // around 0.5 and the outer descriptions state them (1 in 50, 1 in 10, 1 in 4): change both together.
@@ -3915,7 +3917,7 @@ const LOOT_LUCK_LEVELS = [
     { below: 0.1, labelKey: 'mods.huntAnalyzer.lootLuckVeryUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckVeryUnluckyInfo', color: '#ff6b6b' },
     { below: 0.25, labelKey: 'mods.huntAnalyzer.lootLuckUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckUnluckyInfo', color: '#f0a050' },
     { below: 0.4, labelKey: 'mods.huntAnalyzer.lootLuckBitUnlucky', infoKey: 'mods.huntAnalyzer.lootLuckBitUnluckyInfo', color: '#f0b440' },
-    { below: 0.6, labelKey: 'mods.huntAnalyzer.lootLuckAverage', infoKey: 'mods.huntAnalyzer.lootLuckAverageInfo', color: '#f0c830' },
+    { below: 0.6, labelKey: 'mods.huntAnalyzer.lootLuckAverage', infoKey: 'mods.huntAnalyzer.lootLuckAverageInfo', color: LOOT_LUCK_AVERAGE_COLOR },
     { below: 0.75, labelKey: 'mods.huntAnalyzer.lootLuckBitLucky', infoKey: 'mods.huntAnalyzer.lootLuckBitLuckyInfo', color: '#cbd03e' },
     { below: 0.9, labelKey: 'mods.huntAnalyzer.lootLuckLucky', infoKey: 'mods.huntAnalyzer.lootLuckLuckyInfo', color: '#a5d64c' },
     { below: 0.98, labelKey: 'mods.huntAnalyzer.lootLuckVeryLucky', infoKey: 'mods.huntAnalyzer.lootLuckVeryLuckyInfo', color: '#5fdc70' },
@@ -3923,9 +3925,9 @@ const LOOT_LUCK_LEVELS = [
 ];
 
 // Texts of a tally for the meter, the copied log and the phone page. `parts`: { text: "Runes: 45 / 50 (90%)", color } per
-// drop type, then genes. Red below 100%, green above, no colour at 100%. Only types that dropped are
-// listed; the others still count in the needle.
-function describeLootLuck(luck) {
+// drop type, then genes. Red below 95%, green above 105%, the Average colour between. Only types that dropped are
+// listed; the others still count in the needle. `formatCount` writes the drop counts (the phone page passes a short one).
+function describeLootLuck(luck, formatCount = formatExactInt) {
     const hasData = luck?.expected > 0 || luck?.genes.count > 0;
     const level = luck?.percentile === undefined ? null : LOOT_LUCK_LEVELS.find(({ below }) => luck.percentile < below);
     const levelText = hasData && !level
@@ -3934,12 +3936,12 @@ function describeLootLuck(luck) {
     const levelInfo = hasData && level ? t(level.infoKey) : '';
     const createPart = (text, actual, expected, digits = 0) => {
         const percent = Number((actual / expected * 100).toFixed(digits));
-        const color = percent < 100 ? '#ff6b6b' : percent > 100 ? '#5fdc70' : '';
+        const color = percent < 95 ? '#ff6b6b' : percent > 105 ? '#5fdc70' : LOOT_LUCK_AVERAGE_COLOR;
         return { text: `${text} (${digits ? percent.toFixed(digits) : formatExactInt(percent)}%)`, color };
     };
     const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].actual > 0).map(([type, labelKey]) => {
         const { actual, expected } = luck.types[type];
-        return createPart(`${t(labelKey)}: ${formatExactInt(actual)} / ${formatExpectedDrops(expected)}`, actual, expected);
+        return createPart(`${t(labelKey)}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected);
     });
     if (hasData && luck.genes.count) {
         const genes = t('mods.huntAnalyzer.lootLuckGenes')
@@ -3950,7 +3952,7 @@ function describeLootLuck(luck) {
     }
     if (hasData && luck.tokens.actual > 0) {
         const { actual, expected } = luck.tokens;
-        parts.push(createPart(`${t('mods.huntAnalyzer.lootLuckTokens')}: ${formatExactInt(actual)} / ${formatExpectedDrops(expected)}`, actual, expected));
+        parts.push(createPart(`${t('mods.huntAnalyzer.lootLuckTokens')}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected));
     }
     return { hasData, level, levelText, levelInfo, parts };
 }
@@ -8158,6 +8160,9 @@ Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
 // Removed again in cleanupHuntAnalyzer()
 (window.BestiaryPerfReportProviders = window.BestiaryPerfReportProviders || []).push(huntAnalyzerPerfReport);
 
+// Short counts (1.2k, 505k, 1.3kk) in the same style as shortNum() on the phone page
+const huntRemoteCount = (value) => formatScaledInt(Number(value) || 0, true, 'en-US');
+
 // Tab for the phone page (window.SuperModRemote in client.js): "Loot report" has the map/floor filter, loot luck and
 // the loot tiles, "Totals" the numbers of the same battles. Only the filter can be edited.
 function huntRemoteSchema() {
@@ -8168,7 +8173,7 @@ function huntRemoteSchema() {
     const hours = (getBattleTimeTallyMs(group.battleTime) || 0) / MS_PER_HOUR;
     // The Dragon Plant belongs to no map, so it counts only without a filter
     const gold = group.totalGold + (isUnfiltered ? getFilteredGoldBreakdown().dragonPlantBonusGold : 0);
-    const n = (value) => Math.round(Number(value) || 0).toLocaleString('en-US');
+    const n = huntRemoteCount;
     const perHour = (value) => (hours > 0 ? n(value / hours) + '/h' : '-');
     const { wins, losses } = group;
     const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
@@ -8344,7 +8349,7 @@ function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
     const luckKey = `remoteLuck\u0000${filter.map}\u0000${filter.floor}`;
     const luck = memoizeForSessions(luckKey, (sessions) => computeLootLuck(sessions, (session) => huntRemoteSessionMatches(session, filter)));
     if (!luck) sessionMemo.delete(luckKey); // the game's drop chances were not readable yet: try again next time
-    const luckTexts = describeLootLuck(luck);
+    const luckTexts = describeLootLuck(luck, huntRemoteCount);
     const heading = (label) => ({ type: 'heading', label });
     const out = [
         { key: 'map', type: 'select', label: 'Map', options: ['ALL', ...choices.maps], optionLabels: ['All maps', ...choices.maps] },

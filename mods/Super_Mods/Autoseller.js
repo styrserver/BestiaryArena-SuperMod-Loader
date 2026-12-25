@@ -551,9 +551,19 @@
         showAutosellerToast(content);
     }
     
+    // Observers read the settings many times a second, so the parsed value is kept until the stored text changes.
+    // Callers get a new top-level object, but the lists and maps in it are shared: copy them before editing.
+    let settingsCacheRaw = null;
+    let settingsCacheStored = null;
+
     function getSettings() {
         try {
-            const stored = JSON.parse(localStorage.getItem('autoseller-settings') || '{}');
+            const raw = localStorage.getItem('autoseller-settings') || '{}';
+            if (raw !== settingsCacheRaw) {
+                settingsCacheStored = JSON.parse(raw);
+                settingsCacheRaw = raw;
+            }
+            const stored = settingsCacheStored;
             const settings = { ...DEFAULT_SETTINGS, ...stored };
             if (!('protectSealedTier5' in stored)) {
                 settings.protectSealedTier5 = true;
@@ -10491,7 +10501,7 @@
             
             dragonPlantObserver.observe(document.body, {
                 childList: true,
-                subtree: true,
+                subtree: true, ignoreBoardChurn: true,
                 attributes: true,
                 attributeFilter: ['data-state', 'aria-checked']
             });

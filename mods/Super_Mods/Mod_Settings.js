@@ -17672,11 +17672,13 @@ function syncLivePowerSavingModeFromDom() {
       missingPowerSavingButtonSince = null;
       return;
     }
-    if (!missingPowerSavingButtonSince) {
-      missingPowerSavingButtonSince = Date.now();
+    if (!missingPowerSavingButtonSince) missingPowerSavingButtonSince = Date.now();
+    const missingMs = Date.now() - missingPowerSavingButtonSince;
+    if (missingMs < 500) {
+      // The page may not change again on its own, so look once more when the wait is over.
+      scheduleAutoplaySessionCheckboxFeatures(500 - missingMs);
       return;
     }
-    if (Date.now() - missingPowerSavingButtonSince < 500) return;
     missingPowerSavingButtonSince = null;
     setLivePowerSavingModeEnabled(false);
     return;
@@ -17844,14 +17846,14 @@ function applyAutoplaySessionCheckboxFeatures() {
 
 let autoplaySessionFeaturesDebounceTimer = null;
 
-function scheduleAutoplaySessionCheckboxFeatures() {
+function scheduleAutoplaySessionCheckboxFeatures(delayMs = 50) {
   if (autoplaySessionFeaturesDebounceTimer) {
     clearTimeout(autoplaySessionFeaturesDebounceTimer);
   }
   autoplaySessionFeaturesDebounceTimer = setTimeout(() => {
     autoplaySessionFeaturesDebounceTimer = null;
     applyAutoplaySessionCheckboxFeatures();
-  }, 50);
+  }, delayMs);
 }
 
 function startAutoplaySessionCheckboxObserver() {
@@ -17862,7 +17864,7 @@ function startAutoplaySessionCheckboxObserver() {
 
   observer.observe(document.body, {
     childList: true,
-    subtree: true,
+    subtree: true, ignoreBoardChurn: true
   });
 
   return observer;

@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "5.9.12",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "changed",
+          "text": "Uses less CPU during battles."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck colors drops at 95-105% of expected as average."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "Uses less CPU during battles."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer shows large numbers in short form, like 505k, and loot luck colors 95-105% as average."
+        }
+      ]
+    },
+    {
       "version": "5.9.11",
       "changes": [
         {
