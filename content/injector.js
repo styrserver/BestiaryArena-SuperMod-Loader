@@ -191,6 +191,17 @@ try {
   mirrorAutoReloadDisabled(false);
 }
 
+// Board Advisor (removed December 2025) left its sandbox runs behind, up to 1 GB, and nothing reads them anymore.
+// Deleting a database that does not exist is a harmless no-op, so this needs no "already done" flag.
+if (IS_TOP_FRAME) {
+  try {
+    const request = indexedDB.deleteDatabase('BestiaryArena_SandboxRuns');
+    request.onerror = () => console.warn('Could not delete the old Board Advisor database:', request.error);
+  } catch (error) {
+    console.warn('Could not delete the old Board Advisor database:', error);
+  }
+}
+
 window.addEventListener('message', (event) => {
   if (event.source !== window) return;
   if (event.data?.from === 'BA_LOADER_ERROR' && event.data.entry) {

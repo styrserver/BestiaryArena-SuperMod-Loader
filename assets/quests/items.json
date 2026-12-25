@@ -19,7 +19,7 @@
     "scarabCoin": {
       "productName": "Scarab Coin",
       "spriteId": 3042,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3042.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3042.webp",
       "description": "You see a scarab coin.",
       "rarity": 3,
       "maxCount": 1
@@ -27,7 +27,7 @@
     "destroyFieldRune": {
       "productName": "Destroy Field Rune",
       "spriteId": 3148,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3148.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3148.webp",
       "description": "You see a destroy field rune (\"adito grav\").",
       "rarity": 3,
       "maxCount": 1
@@ -42,14 +42,14 @@
     "honeyflower": {
       "productName": "Honeyflower",
       "spriteId": 2984,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2984.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2984.webp",
       "description": "A fragrant honeyflower plucked fresh from the tower.",
       "rarity": 2
     },
     "minotaurTrophy": {
       "productName": "Wooden Plank",
       "spriteId": 5300,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/5300.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/5300.webp",
       "description": "A sturdy wooden plank from the battle wreckage.",
       "rarity": 5,
       "maxCount": 1
@@ -78,7 +78,7 @@
     "greenTome": {
       "productName": "Green Tome",
       "spriteId": 2849,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2849.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2849.webp",
       "description": "It's a volume of The Mystic Secrets of Tibia.",
       "rarity": 2,
       "maxCount": 1
@@ -86,7 +86,7 @@
     "copperKey": {
       "productName": "Copper Key",
       "spriteId": 2970,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2970.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2970.webp",
       "targetRoomName": "Mine Hub",
       "targetMonsterName": "Corym Charlatan",
       "targetTileIndex": 69,
@@ -109,7 +109,7 @@
     "present": {
       "productName": "Present",
       "spriteId": 6505,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/6505.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/6505.webp",
       "description": "A carefully wrapped Christmas present. Open it to see what is inside.",
       "rarity": 3
     },
@@ -134,14 +134,14 @@
     "letterFromAlDee": {
       "productName": "Letter from Al Dee",
       "spriteId": 2815,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2815.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2815.webp",
       "description": "Feeling lost?\nWould you give all your gold for a rope now?\nAl Dee's shop - come to where the ropes are!",
       "rarity": 1
     },
     "stampedLetter": {
       "productName": "Stamped Letter",
       "spriteId": 3220,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3220.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3220.webp",
       "description": "A letter stamped by King Tibianus himself, ready for delivery.",
       "rarity": 1
     },
@@ -154,7 +154,7 @@
     "smallAxe": {
       "productName": "Small Axe",
       "spriteId": 3462,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3462.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3462.webp",
       "description": "A small but sturdy axe, useful for chopping wood and combat.",
       "rarity": 2
     },
@@ -167,7 +167,7 @@
     "fishingRod": {
       "productName": "Fishing Rod",
       "spriteId": 3483,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3483.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3483.webp",
       "description": "A sturdy fishing rod perfect for catching fish in local waters.",
       "rarity": 2,
       "maxCount": 1
@@ -175,7 +175,7 @@
     "lightShovel": {
       "productName": "Light Shovel",
       "spriteId": 5710,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/5710.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/5710.webp",
       "description": "Lighter than a shovel.",
       "rarity": 4,
       "maxCount": 1
@@ -183,7 +183,7 @@
     "obsidianKnife": {
       "productName": "Obsidian Knife",
       "spriteId": 5908,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/5908.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/5908.webp",
       "description": "Sharp and light, this is a useful tool for tanners, doctors and assassins.",
       "rarity": 3
     },
@@ -286,14 +286,14 @@
     "costelloDiary": {
       "productName": "Costello's diary",
       "spriteId": 2821,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2821.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2821.webp",
       "description": "A diary documenting the seven seals.",
       "rarity": 5
     },
     "blessedAnkh": {
       "productName": "Blessed Ankh",
       "spriteId": 3214,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3214.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3214.webp",
       "description": "A blessed ankh radiating holy energy.",
       "rarity": 5
     },
@@ -312,7 +312,7 @@
     "stuffedToad": {
       "productName": "Stuffed Toad",
       "spriteId": 10294,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/10294.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/10294.webp",
       "description": "You see a stuffed toad.",
       "rarity": 5,
       "maxCount": 1
@@ -320,7 +320,7 @@
     "key3012": {
       "productName": "Key 3012",
       "spriteId": 2970,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2970.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2970.webp",
       "description": "Used for locking and unlocking the main doors to Hellgate.",
       "rarity": 2,
       "maxCount": 1
@@ -328,20 +328,20 @@
     "bewareOfTheBonelordsBook": {
       "productName": "Beware of the Bonelords (Book)",
       "spriteId": 2821,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2821.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2821.webp",
       "description": "Exposition on Bonelord, their location, their language, and their motives.",
       "rarity": 3,
       "maxCount": 1
     },
     "lootEffect": {
-      "filename": "https://bestiaryarena.com/assets/EFFECT/13.png",
+      "filename": "https://bestiaryarena.com/assets/EFFECT/13.webp",
       "size": 48,
       "durationMs": 1000
     },
     "whiteMushroom": {
       "productName": "White Mushroom",
       "spriteId": 3723,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3723.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/3723.webp",
       "description": "A plain white mushroom, plucked from the floor of the Hellgate Library where the old librarian fell.",
       "rarity": 1,
       "maxCount": 1
@@ -363,7 +363,7 @@
     "mintwallinPrisonKey": {
       "productName": "Mintwallin Prison Key",
       "spriteId": 2969,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2969.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2969.webp",
       "description": "Provides access to the prison in Mintwallin.",
       "rarity": 2,
       "maxCount": 1
@@ -378,7 +378,7 @@
     "madMageQuestKey": {
       "productName": "Mad Mage Quest Key",
       "spriteId": 2969,
-      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2969.png",
+      "iconUrl": "https://bestiaryarena.com/assets/ITEM/2969.webp",
       "description": "The key the Mad Mage handed over for solving his riddle. It opens the sealed room in his cell.",
       "rarity": 2,
       "maxCount": 1
@@ -411,7 +411,7 @@
       {
         "name": "Letter from Al Dee",
         "spriteId": 2815,
-        "iconUrl": "https://bestiaryarena.com/assets/ITEM/2815.png",
+        "iconUrl": "https://bestiaryarena.com/assets/ITEM/2815.webp",
         "description": "Feeling lost?\nWould you give all your gold for a rope now?\nAl Dee's shop - come to where the ropes are!",
         "rarity": 1
       },

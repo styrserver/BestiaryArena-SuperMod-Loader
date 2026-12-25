@@ -2977,17 +2977,11 @@
           speedInput.value = userDefinedSpeed;
           saveStateToStorage();
           
-          if (userDefinedSpeed < 400) {
-            speedInput.style.color = '#ff6b6b';
-          } else {
-            speedInput.style.color = '';
-          }
+          speedInput.setAttribute('aria-invalid', String(userDefinedSpeed < 400));
         };
         
         // Set initial color based on default speed
-        if (userDefinedSpeed < 400) {
-          speedInput.style.color = '#ff6b6b';
-        }
+        speedInput.setAttribute('aria-invalid', String(userDefinedSpeed < 400));
         gridCell(optionsGrid, speedInput);
         
         const speedUnit = document.createElement('span');

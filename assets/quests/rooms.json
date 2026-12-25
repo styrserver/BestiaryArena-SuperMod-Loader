@@ -59,7 +59,7 @@
     "ANIMATION_SIZE": 64,
     "ANIMATION_DURATION": 500,
     "MAP_SWITCH_DELAY": 500,
-    "EFFECT_URL": "https://bestiaryarena.com/assets/EFFECT/2.png"
+    "EFFECT_URL": "https://bestiaryarena.com/assets/EFFECT/2.webp"
   },
   "mining": {
     "TARGET_TILE_ID": "82",
@@ -75,8 +75,8 @@
     "TARGET_MAP": "Darama Oasis",
     "DESERT_SPRITE_ID": "231",
     "SCARAB_COIN_TILE": 46,
-    "POOF_EFFECT_URL": "https://bestiaryarena.com/assets/EFFECT/3.png",
-    "POOF_FRAME_COUNT": 7,
+    "POOF_EFFECT_URL": "https://bestiaryarena.com/assets/EFFECT/3.webp",
+    "POOF_FRAME_COUNT": 8,
     "POOF_FRAME_MS": 60
   },
   "serpentine": {
@@ -12696,7 +12696,7 @@
     "auraNickname": "Ghazbaran's Aura"
   },
   "effects": {
-    "tileSuccessEffectUrl": "https://bestiaryarena.com/assets/EFFECT/32.png",
+    "tileSuccessEffectUrl": "https://bestiaryarena.com/assets/EFFECT/32.webp",
     "tileSuccessFrameMs": 80
   },
   "kingArenaRanks": [

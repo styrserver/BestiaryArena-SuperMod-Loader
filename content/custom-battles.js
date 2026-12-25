@@ -90,9 +90,9 @@ if (window.CustomBattles) {
                 baseGameId: 65, // Dragon — same base creature Quests.js uses for this fight
                 idleUrl: 'ghaz-idle.png',
                 portraitUrl: 'ghaz-icon.gif', // dedicated single-frame icon for portraits/picker cards
-                movingUrl: 'ghaz-moving.png',
+                movingUrl: 'ghaz-moving.webp',
                 // Sheet geometry (see cellSize note on ensureCustomSpriteStyles). ghaz-idle.png
-                // is 256x64 (4 facings x 1 frame @ 64px); ghaz-moving.png is 256x512 (4 x 8 @ 64px).
+                // is 256x64 (4 facings x 1 frame @ 64px); ghaz-moving.webp is 256x512 (4 x 8 @ 64px).
                 // Dragon id-65 renders idle at 32px natively, so without these the idle pose
                 // squashes the instant the actor stops moving mid-battle.
                 cellSize: 64,

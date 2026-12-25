@@ -272,7 +272,7 @@ Key properties include:
   
   // Saved board configurations
   "boardConfigs": {
-    "kof": [                     // Room ID
+    "kof-15": [                  // Room ID and floor; older saves use the plain room ID. Read with mapsDatabase.getSavedBoards() / getSavedBoardForFloor()
       {
         "equipId": "ZgZ_kioY",   // Equipment ID
         "monsterId": "Si99h-vf", // Monster ID

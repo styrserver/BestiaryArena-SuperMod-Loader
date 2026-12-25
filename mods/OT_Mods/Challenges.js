@@ -1580,62 +1580,20 @@ function createDeleteRunContextMenu(x, y, entry, onDelete, onClose) {
   if (challengesOpenContextMenu && challengesOpenContextMenu.closeMenu) {
     challengesOpenContextMenu.closeMenu();
   }
-  var overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:9998;background:transparent;pointer-events:auto;cursor:default;';
-  var menu = document.createElement('div');
-  menu.style.cssText = 'position:fixed;left:' + x + 'px;top:' + y + 'px;z-index:9999;min-width:180px;background:url(\'' + window.BAAssets.url('background-dark') + '\') repeat;border:4px solid transparent;border-image:url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch;border-radius:6px;padding:10px 12px;box-shadow:0 4px 12px rgba(0,0,0,0.5);';
-  var deleteBtn = document.createElement('button');
-  deleteBtn.className = 'pixel-font-14';
-  var ctxT = challengesText;
-  deleteBtn.textContent = ctxT('mods.challenges.deleteRun');
-  deleteBtn.style.cssText = 'display:block;width:100%;padding:8px 12px;text-align:left;background:#1a1a1a;color:#ff6b6b;border:1px solid #555;border-radius:3px;cursor:pointer;font-size:13px;font-weight:bold;box-sizing:border-box;';
-  deleteBtn.addEventListener('mouseenter', function() {
-    deleteBtn.style.backgroundColor = '#2a2a2a';
-    deleteBtn.style.borderColor = '#ff6b6b';
-  });
-  deleteBtn.addEventListener('mouseleave', function() {
-    deleteBtn.style.backgroundColor = '#1a1a1a';
-    deleteBtn.style.borderColor = '#555';
-  });
-  var documentClickHandler = function(e) {
-    if (!menu.contains(e.target)) {
-      closeMenu();
-    }
-  };
-  function closeMenu() {
-    overlay.removeEventListener('mousedown', overlayClickHandler);
-    overlay.removeEventListener('click', overlayClickHandler);
-    document.removeEventListener('keydown', escHandler);
-    document.removeEventListener('mousedown', documentClickHandler, true);
-    if (menu.parentNode) menu.parentNode.removeChild(menu);
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    if (challengesOpenContextMenu && (challengesOpenContextMenu.overlay === overlay || challengesOpenContextMenu.menu === menu)) {
+  var menu = window.BAPanelStyle.contextMenu({
+    x: x,
+    y: y,
+    onClose: function() {
       challengesOpenContextMenu = null;
+      if (onClose) onClose();
     }
-    if (onClose) onClose();
-  }
-  deleteBtn.addEventListener('click', function() {
-    onDelete();
-    closeMenu();
   });
-  menu.appendChild(deleteBtn);
-  var overlayClickHandler = function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    closeMenu();
-  };
-  var escHandler = function(e) {
-    if (e.key === 'Escape') closeMenu();
-  };
-  document.body.appendChild(overlay);
-  document.body.appendChild(menu);
-  overlay.addEventListener('mousedown', overlayClickHandler);
-  overlay.addEventListener('click', overlayClickHandler);
-  document.addEventListener('keydown', escHandler);
-  document.addEventListener('mousedown', documentClickHandler, true);
-  menu.addEventListener('mousedown', function(e) { e.stopPropagation(); });
-  menu.addEventListener('click', function(e) { e.stopPropagation(); });
-  challengesOpenContextMenu = { overlay: overlay, menu: menu, closeMenu: closeMenu };
+  menu.button(challengesText('mods.challenges.deleteRun'), function() {
+    onDelete();
+    menu.closeMenu();
+  }, { tone: 'danger' });
+  menu.place();
+  challengesOpenContextMenu = menu;
 }
 
 // =======================

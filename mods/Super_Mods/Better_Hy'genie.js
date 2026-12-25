@@ -38,7 +38,11 @@
     RARITY_ELEMENT: '[data-rarity]'
   };
   
+  const MESSAGE_ERROR_COLOR = '#ff7b6b';
+  const MESSAGE_SUCCESS_COLOR = '#98c379';
+
   let confirmationOutsideHandler = null;
+  let messageTimer = null;
   
   const QUANTITY_INPUT_STYLES = `
     /* Base look comes from content/ba-shared.js (.ba-quantity-input). */
@@ -47,74 +51,14 @@
       margin-left: auto;
       margin-right: auto;
     }
+    /* Look comes from the game's button classes (setFuseButtonLook); two centred lines in a 53px column. */
     .better-hygenie-fuse-button {
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      
-      font-family: inherit !important;
-      font-size: 14px !important;
-      line-height: 1 !important;
-      letter-spacing: 0.025em !important;
-      
-      color: #ffffff !important;
-      
-      gap: 0.25rem !important;
-      padding: 0.05rem 0 !important;
-      padding-bottom: 1px !important;
-      padding-left: 0 !important;
-      padding-right: 0 !important;
-      margin: 0 !important;
-      
-      background-image: 
-        url('${window.BAAssets.url('1-frame-blue')}'),
-        url('${window.BAAssets.url('background-blue')}') !important;
-      background-size: 100% 100%, cover !important;
-      background-repeat: no-repeat, no-repeat !important;
-      background-position: center, center !important;
-      border: none !important;
-      border-radius: 0 !important;
-      
-      cursor: pointer !important;
-      transition: all 0.1s ease !important;
-      
-      outline: 2px solid transparent !important;
-      outline-offset: 2px !important;
+      width: 100%;
+      padding-left: 0;
+      padding-right: 0;
+      line-height: 1;
+      text-align: center;
     }
-    
-    .better-hygenie-fuse-button:focus-visible {
-      outline: 2px solid rgba(59, 130, 246, 0.5) !important;
-    }
-    
-    .better-hygenie-fuse-button:disabled {
-      cursor: not-allowed !important;
-      color: rgba(255, 255, 255, 0.6) !important;
-      filter: grayscale(50%) !important;
-    }
-    
-    .better-hygenie-fuse-button:active {
-      background-image: 
-        url('${window.BAAssets.url('1-frame-pressed')}'),
-        url('${window.BAAssets.url('background-blue')}') !important;
-      background-size: 100% 100%, cover !important;
-      background-repeat: no-repeat, no-repeat !important;
-      background-position: center, center !important;
-      transform: translateY(1px) !important;
-    }
-    
-    .better-hygenie-fuse-button.confirm {
-      background-image:
-        url('${window.BAAssets.url('1-frame-green')}'),
-        url('${window.BAAssets.url('background-green')}') !important;
-    }
-
-    .better-hygenie-fuse-button svg {
-      width: 11px !important;
-      height: 11px !important;
-      margin-bottom: 1px !important;
-      margin-top: 2px !important;
-    }
-
   `;
   
 // =======================
@@ -166,6 +110,7 @@
   }
   
   function injectStyles() {
+    window.BAPanelStyle.ensureStyles();
     if (!document.getElementById('better-hygenie-styles')) {
       const style = document.createElement('style');
       style.id = 'better-hygenie-styles';
@@ -221,120 +166,95 @@
     return Math.floor(availableQuantity / ratio);
   }
   
+  // Throws when the fusion did not happen, so the caller can show the error.
   async function performFusion(itemKey, inputQuantity) {
-    try {
-      if (!itemKey || inputQuantity <= 0) {
-        handleError(new Error('Invalid fusion parameters'), { itemKey, inputQuantity });
-        return;
+    if (!itemKey || inputQuantity <= 0) {
+      throw new Error('Invalid fusion parameters');
+    }
+    
+    const gameState = getGameState();
+    if (gameState && gameState.inventory) {
+      const currentQuantity = gameState.inventory[itemKey] || 0;
+      if (currentQuantity < inputQuantity) {
+        throw new Error('Not enough items in inventory for this fusion.');
       }
-      
-      const gameState = getGameState();
-      if (gameState && gameState.inventory) {
-        const currentQuantity = gameState.inventory[itemKey] || 0;
-        if (currentQuantity < inputQuantity) {
-          handleError(new Error('Insufficient items for fusion'), { requested: inputQuantity, available: currentQuantity });
-          return;
+    }
+    
+    const fusionRatio = getFusionRatio(itemKey);
+    const outputQuantity = Math.floor(inputQuantity / fusionRatio);
+    
+    if (outputQuantity <= 0) {
+      throw new Error(`Input quantity ${inputQuantity} is too low for fusion ratio ${fusionRatio}`);
+    }
+    
+    let endpoint = '/api/trpc/inventory.useGenie?batch=1';
+    let payload = {};
+    
+    if (itemKey.startsWith('summonScroll')) {
+      const tier = parseInt(itemKey.replace('summonScroll', ''));
+      payload = {
+        "0": {
+          "json": {
+            "type": "summonScroll",
+            "rarityLevel": tier,
+            "fusedAmount": outputQuantity
+          }
         }
-      }
-      
-      const fusionRatio = getFusionRatio(itemKey);
-      const outputQuantity = Math.floor(inputQuantity / fusionRatio);
-      
-      if (outputQuantity <= 0) {
-        handleError(new Error('Invalid fusion: input quantity too low for fusion ratio'), { inputQuantity, fusionRatio, outputQuantity });
-        return;
-      }
-      
-      let endpoint = '/api/trpc/inventory.useGenie?batch=1';
-      let payload = {};
-      
-      if (itemKey.startsWith('summonScroll')) {
-        const tier = parseInt(itemKey.replace('summonScroll', ''));
-        payload = {
-          "0": {
-            "json": {
-              "type": "summonScroll",
-              "rarityLevel": tier,
-              "fusedAmount": outputQuantity
-            }
+      };
+    } else if (itemKey.startsWith('diceManipulator')) {
+      const tier = parseInt(itemKey.replace('diceManipulator', ''));
+      payload = {
+        "0": {
+          "json": {
+            "type": "diceManipulator",
+            "rarityLevel": tier,
+            "fusedAmount": outputQuantity
           }
-        };
-      } else if (itemKey.startsWith('diceManipulator')) {
-        const tier = parseInt(itemKey.replace('diceManipulator', ''));
-        payload = {
-          "0": {
-            "json": {
-              "type": "diceManipulator",
-              "rarityLevel": tier,
-              "fusedAmount": outputQuantity
-            }
-          }
-        };
-      } else {
-        handleError(new Error('Invalid item key'), { itemKey });
-        return;
-      }
-      
-      const itemType = itemKey.startsWith('summonScroll') ? 'summon scroll' : 'dice manipulator';
-      
-      let result = null;
-      
-      try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Accept': '*/*',
-            'Accept-Language': 'en-US',
-            'Accept-Encoding': 'gzip, deflate, br, zstd',
-            'Content-Type': 'application/json',
-            'X-Game-Version': String(globalThis.state?.GAME_VERSION ?? '1'),
-            'Origin': 'https://bestiaryarena.com',
-            'Referer': 'https://bestiaryarena.com/game',
-            'Sec-GPC': '1',
-            'Connection': 'keep-alive',
-            'Sec-Fetch-Dest': 'empty',
-            'Sec-Fetch-Mode': 'cors',
-            'Sec-Fetch-Site': 'same-origin'
-          },
-          credentials: 'include',
-          body: JSON.stringify(payload)
-        });
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error(`[Better Hy\'genie] Server response:`, errorText);
-          
-          if (response.status === 403) {
-            try {
-              const errorData = JSON.parse(errorText);
-              if (errorData[0]?.error?.json?.message === "Not enough inventory count") {
-                throw new Error("Not enough items in inventory for this fusion. Please check your inventory and try again.");
-              }
-            } catch (parseError) {
-              // If we can't parse the error, use the generic message
-            }
-          }
-          
-          throw new Error(`HTTP error! Status: ${response.status}`);
         }
-        
-        result = await response.json();
-        
-      } catch (error) {
-        handleError(error, `${itemType} fusion failed`);
-        return;
-      }
+      };
+    } else {
+      throw new Error(`Invalid item key: ${itemKey}`);
+    }
+    
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Accept': '*/*',
+        'Accept-Language': 'en-US',
+        'Accept-Encoding': 'gzip, deflate, br, zstd',
+        'Content-Type': 'application/json',
+        'X-Game-Version': String(globalThis.state?.GAME_VERSION ?? '1'),
+        'Origin': 'https://bestiaryarena.com',
+        'Referer': 'https://bestiaryarena.com/game',
+        'Sec-GPC': '1',
+        'Connection': 'keep-alive',
+        'Sec-Fetch-Dest': 'empty',
+        'Sec-Fetch-Mode': 'cors',
+        'Sec-Fetch-Site': 'same-origin'
+      },
+      credentials: 'include',
+      body: JSON.stringify(payload)
+    });
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`[Better Hy\'genie] Server response:`, errorText);
       
-      if (result && Array.isArray(result) && result[0]?.result?.data?.json?.inventoryDiff) {
-        updateLocalInventory(result[0].result.data.json.inventoryDiff);
-        
-        setTimeout(() => {
-          refreshUIAfterFusion();
-        }, 300);
-      }
+      throw new Error(`HTTP error! Status: ${response.status}`);
+    }
+    
+    const result = await response.json();
+    
+    if (result?.[0]?.error) {
+      throw new Error(result[0].error.json?.message || 'Fusion rejected by the server');
+    }
+    
+    if (result && Array.isArray(result) && result[0]?.result?.data?.json?.inventoryDiff) {
+      updateLocalInventory(result[0].result.data.json.inventoryDiff);
       
-    } catch (error) {
-      handleError(error, 'Fusion failed');
+      setTimeout(() => {
+        refreshUIAfterFusion();
+      }, 300);
     }
   }
   
@@ -428,8 +348,15 @@
   
   function createCustomFuseButton() {
     const button = document.createElement('button');
-    button.className = 'better-hygenie-fuse-button';
+    button.type = 'button';
+    setFuseButtonLook(button, false);
     return button;
+  }
+
+  // Blue normally, green while it waits for the confirming second click
+  function setFuseButtonLook(button, confirming) {
+    const { buttonInfo, buttonPrimary } = window.BAPanelStyle.classes;
+    button.className = `better-hygenie-fuse-button ${confirming ? 'confirm ' + buttonPrimary : buttonInfo}`;
   }
 
   function createQuantityInput(maxQuantity) {
@@ -481,21 +408,22 @@
       if (!tooltip) return;
       const paragraphs = tooltip.querySelectorAll('p');
       if (paragraphs.length < 2) return;
+      clearTimeout(messageTimer);
       const msgElem = paragraphs[1];
       if (!tooltip.dataset.originalText) {
         tooltip.dataset.originalText = msgElem.textContent;
       }
       
       document.querySelectorAll('.better-hygenie-fuse-button.confirm').forEach(btn=>{
-        btn.classList.remove('confirm');
+        setFuseButtonLook(btn, false);
         delete btn.dataset.confirm;
       });
 
       const itemName = getItemDisplayName(itemKey);
       msgElem.textContent = t('mods.betterHygenie.confirmFuse').replace('{quantity}', quantity).replace('{item}', itemName);
-      msgElem.style.color = '#ff4d4d';
+      msgElem.style.color = MESSAGE_ERROR_COLOR;
       fuseButton.dataset.confirm = 'pending';
-      fuseButton.classList.add('confirm');
+      setFuseButtonLook(fuseButton, true);
       
       if (!confirmationOutsideHandler) {
         confirmationOutsideHandler = (ev) => {
@@ -520,7 +448,7 @@
       delete tooltip.dataset.originalText;
       
       document.querySelectorAll('.better-hygenie-fuse-button').forEach(b=>{
-        b.classList.remove('confirm');
+        setFuseButtonLook(b, false);
         delete b.dataset.confirm;
       });
       if (confirmationOutsideHandler) {
@@ -530,19 +458,20 @@
     } catch (e) {}
   }
   
-  function showTooltipMessage(message, color = '#ff4d4d', duration = CONSTANTS.ERROR_DISPLAY_DURATION) {
+  function showTooltipMessage(message, color = MESSAGE_ERROR_COLOR, duration = CONSTANTS.ERROR_DISPLAY_DURATION) {
     try {
       const tooltip = document.querySelector('.tooltip-prose');
       if (!tooltip) return;
       const paragraphs = tooltip.querySelectorAll('p');
       if (paragraphs.length < 2) return;
+      clearTimeout(messageTimer);
       const msgElem = paragraphs[1];
       if (!tooltip.dataset.originalText) {
         tooltip.dataset.originalText = msgElem.textContent;
       }
       msgElem.textContent = message;
       msgElem.style.color = color;
-      setTimeout(() => {
+      messageTimer = setTimeout(() => {
         if (!tooltip.dataset.originalText) return;
         msgElem.textContent = tooltip.dataset.originalText;
         msgElem.style.color = '';
@@ -591,6 +520,7 @@
         
         // Update input value to the maximum fusable amount
         const newValue = Math.max(1, maxInputForDisplay);
+        input.max = String(currentQuantity || 1);
         input.value = newValue.toString();
         
         // Update button text
@@ -693,6 +623,7 @@
       quantityInput.value = maxInputForDisplay.toString();
       
       updateFuseButtonText(customFuseButton, maxInputForDisplay);
+      customFuseButton.disabled = totalQuantity < fusionRatio;
       
       addEventListenersToInput(quantityInput, customFuseButton, itemKey, totalQuantity, index, itemSlot);
       
@@ -776,7 +707,7 @@
       try {
         await performFusion(itemKey, quantity);
         removeConfirmationPrompt();
-        showTooltipMessage(t('mods.betterHygenie.fusedSuccess').replace('{quantity}', quantity), '#32cd32', 1500);
+        showTooltipMessage(t('mods.betterHygenie.fusedSuccess').replace('{quantity}', quantity), MESSAGE_SUCCESS_COLOR, 1500);
       } catch (error) {
         handleError(error, `${itemKey} fusion failed`);
         
@@ -793,10 +724,9 @@
           fuseButton.disabled = false;
         }, CONSTANTS.ERROR_DISPLAY_DURATION);
         return;
-      } finally {
-        fuseButton.innerHTML = originalText;
-        fuseButton.disabled = false;
       }
+      fuseButton.innerHTML = originalText;
+      fuseButton.disabled = false;
     });
     
     // Store reference to update quantity after fusion
@@ -1045,6 +975,8 @@
       observer.disconnect();
       observer = null;
     }
+    clearTimeout(observerTimeout);
+    clearTimeout(messageTimer);
 
     // Remove the fuse-confirmation document click listener if it's currently armed.
     // (removeConfirmationPrompt() early-returns when the tooltip is gone, so do it directly.)
@@ -1071,17 +1003,12 @@
       delete element.dataset.betterHygenieProcessing;
     });
     
-    document.querySelectorAll('.better-hygenie-quantity-input, .better-hygenie-fuse-button').forEach(element => {
-      const newElement = element.cloneNode(true);
-      element.parentNode.replaceChild(newElement, element);
-      newElement.remove();
+    document.querySelectorAll('.better-hygenie-fuse-button').forEach(button => {
+      // The game's own button is hidden right after ours
+      if (button.nextElementSibling) button.nextElementSibling.style.display = '';
+      button.remove();
     });
-    
-    document.querySelectorAll('button[style*="display: none"]').forEach(button => {
-      if (button.parentNode.querySelector('.better-hygenie-fuse-button')) {
-        button.style.display = '';
-      }
-    });
+    document.querySelectorAll('.better-hygenie-quantity-input').forEach(input => input.remove());
   }
   
   initializeBetterHygenie();

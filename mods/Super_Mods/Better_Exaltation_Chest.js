@@ -382,39 +382,16 @@
   // Utility Helper Functions
   // =======================
   
+  // Short message in the shared toast stack
+  function showFeedbackMessage(message, type) {
+    window.BAToast?.show({ mod: t('mods.betterExaltationChest.modName'), message, type, duration: CONSTANTS.FEEDBACK_DISPLAY_DURATION });
+  }
+
   /**
    * Formats a number with comma separators (e.g., 1000 -> "1,000")
    * @param {number} num - The number to format
    * @returns {string} Formatted number string
    */
-  // Show feedback message to user
-  function showFeedbackMessage(message, isSuccess = true) {
-    const feedbackMessage = document.createElement('div');
-    feedbackMessage.textContent = message;
-    feedbackMessage.style.cssText = `
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background: ${isSuccess ? '#98C379' : '#E06C75'};
-      color: #FFFFFF;
-      padding: 8px 12px;
-      border-radius: 5px;
-      z-index: 10001;
-      font-size: 12px;
-      font-weight: bold;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
-    `;
-    document.body.appendChild(feedbackMessage);
-    
-    // Remove feedback after duration
-    createTrackedTimeout(() => {
-      if (feedbackMessage.parentNode) {
-        feedbackMessage.parentNode.removeChild(feedbackMessage);
-      }
-    }, CONSTANTS.FEEDBACK_DISPLAY_DURATION);
-  }
-  
   function formatNumber(num) {
     const n = Number(num);
     if (n >= 1e6) {
@@ -510,76 +487,6 @@
   // 3. Core Functions
   // =======================
   
-  // Reusable button style functions
-  function createButtonStyle(type, customStyles = '') {
-    const baseStyles = `
-      color: #fff;
-      border-radius: 3px;
-      cursor: pointer;
-      font-weight: bold;
-      transition: all 0.1s ease;
-    `;
-    
-    const buttonTypes = {
-      green: `
-        background-image: url('${window.BAAssets.url('background-green')}');
-        background-repeat: repeat;
-        border: 1px solid #4a7c4a;
-      `,
-      red: `
-        background-image: url('${window.BAAssets.url('background-red')}');
-        background-repeat: repeat;
-        border: 1px solid #7c4a4a;
-      `,
-      gray: `
-        background: #444;
-        border: 1px solid #666;
-      `
-    };
-    
-    return baseStyles + (buttonTypes[type] || '') + customStyles;
-  }
-  
-  // Add click animation to buttons
-  function addClickAnimation(button) {
-    const mousedownHandler = (event) => {
-      event.stopPropagation();
-      button.style.transform = 'scale(0.95)';
-      button.style.filter = 'brightness(0.8)';
-    };
-    
-    const mouseupHandler = (event) => {
-      event.stopPropagation();
-      button.style.transform = 'scale(1)';
-      button.style.filter = 'brightness(1)';
-    };
-    
-    const mouseleaveHandler = (event) => {
-      event.stopPropagation();
-      button.style.transform = 'scale(1)';
-      button.style.filter = 'brightness(1)';
-    };
-    
-    // Store handlers on button for potential cleanup
-    button._clickAnimationHandlers = { mousedownHandler, mouseupHandler, mouseleaveHandler };
-    
-    addManagedEventListener(button, 'mousedown', mousedownHandler);
-    addManagedEventListener(button, 'mouseup', mouseupHandler);
-    addManagedEventListener(button, 'mouseleave', mouseleaveHandler);
-  }
-  
-  function createDropdownStyle(customStyles = '') {
-    return `
-      background: #333;
-      color: #fff;
-      border: 1px solid #555;
-      border-radius: 2px;
-      font-size: 10px;
-      padding: 2px;
-      box-sizing: border-box;
-    ` + customStyles;
-  }
-
   function injectEquipmentSelectStyles() {
     // Reuse an existing tag but always refresh its CSS, so a soft mod reload picks up changes
     let style = document.getElementById('better-exaltation-equipment-select-styles');
@@ -588,106 +495,138 @@
       style.id = 'better-exaltation-equipment-select-styles';
     }
     style.textContent = `
-      #equipment-setup-rows .better-exaltation-setup-row {
+      /* Layout only: the look comes from the game's classes (BAPanelStyle) */
+      .better-exaltation-panel {
         display: flex;
-        gap: 4px;
+        gap: 2px;
+        padding: 2px;
+        box-sizing: border-box;
+        line-height: 17px;
+      }
+      .better-exaltation-column {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        min-height: 0;
+      }
+      .better-exaltation-column-header {
+        display: flex;
         align-items: center;
-        padding: 2px 4px;
-        background: rgba(0, 0, 0, 0.3);
-        border-radius: 3px;
-        min-width: 0;
-        /* Never shrink below content height (that is what gave every row its own scrollbar);
-           only #equipment-setup-rows itself scrolls. */
+        gap: 6px;
         flex: 0 0 auto;
-        min-height: 28px;
+        min-height: 27px;
+        padding: 3px 4px 3px 8px;
         box-sizing: border-box;
-        overflow: visible;
       }
-      #equipment-setup-rows .better-exaltation-equipment-select {
-        flex: 1 1 72px;
+      .better-exaltation-column-header > h4 {
+        flex: 1 1 auto;
         min-width: 0;
-        max-width: 100%;
+        margin: 0;
+        font-weight: normal;
+      }
+      .better-exaltation-auto-body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1 1 0%;
+        min-height: 0;
+        padding: 6px;
+        overflow-y: auto;
+      }
+      .better-exaltation-auto-body > .ba-panel-button {
+        min-height: 25px;
+      }
+      .better-exaltation-speed {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin-bottom: auto;
+      }
+      .better-exaltation-speed > button,
+      #equipment-setup-rows .better-exaltation-setup-remove {
+        flex: 0 0 24px;
+        width: 24px;
         height: 24px;
-        min-height: 24px;
-        box-sizing: border-box;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        padding: 0;
       }
-      #equipment-setup-rows .better-exaltation-tier-select,
-      #equipment-setup-rows .better-exaltation-stat-select {
-        flex: 0 1 50px;
-        width: 50px;
-        min-width: 40px;
-        height: 24px;
-        min-height: 24px;
-        box-sizing: border-box;
+      .better-exaltation-speed > span {
+        min-width: 56px;
+        text-align: center;
       }
-      #equipment-setup-rows .better-exaltation-stat-select {
-        min-width: 40px;
+      .better-exaltation-rule-buttons {
+        display: flex;
+        gap: 2px;
+        flex: 0 0 auto;
       }
+      .better-exaltation-rule-buttons > button {
+        height: 25px;
+      }
+      #equipment-setup-rows {
+        display: flex;
+        flex-direction: column;
+      }
+      #equipment-setup-rows .better-exaltation-setup-row,
       #equipment-setup-rows .better-exaltation-setup-locked-row {
         display: flex;
         gap: 4px;
         align-items: center;
-        padding: 2px 4px;
-        border-radius: 3px;
-        min-width: 0;
         flex: 0 0 auto;
-        min-height: 28px;
+        min-width: 0;
+        padding: 2px 4px;
         box-sizing: border-box;
-        /* Pinned while the user rules scroll underneath: needs an opaque background */
+      }
+      /* Pinned while the user rules scroll underneath (surface-dark keeps it opaque) */
+      #equipment-setup-rows .better-exaltation-setup-locked-row {
         position: sticky;
         top: 0;
         z-index: 2;
-        background: #2a2614;
-        border: 1px solid #6b5a1e;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
       }
       #equipment-setup-rows .better-exaltation-setup-locked-row select:disabled {
+        --ba-select-color: rgb(248, 200, 16);
         opacity: 1;
-        color: #ffe066 !important;
-        cursor: not-allowed;
       }
-      #equipment-setup-rows .better-exaltation-setup-lock {
-        flex: 0 0 auto;
+      #equipment-setup-rows .better-exaltation-equipment-select {
+        flex: 1 1 72px;
+        height: 24px;
+        text-overflow: ellipsis;
+      }
+      #equipment-setup-rows .better-exaltation-tier-select,
+      #equipment-setup-rows .better-exaltation-stat-select {
+        flex: 0 0 56px;
+        width: 56px;
+        height: 24px;
+      }
+      #equipment-setup-rows .better-exaltation-setup-lock,
+      #equipment-setup-rows .better-exaltation-setup-drag {
+        display: flex;
+        justify-content: center;
+        flex: 0 0 12px;
         width: 12px;
-        text-align: center;
-        font-size: 10px;
-        line-height: 24px;
+        min-width: 0;
         user-select: none;
+      }
+      #equipment-setup-rows .better-exaltation-setup-drag {
+        align-items: center;
+        height: 24px;
+        color: #a9b0bc;
+        cursor: grab;
+        touch-action: none;
       }
       #equipment-setup-rows .better-exaltation-setup-remove-spacer {
         flex: 0 0 24px;
-        width: 24px;
-      }
-      #equipment-setup-rows .better-exaltation-setup-drag {
-        flex: 0 0 auto;
-        width: 12px;
-        text-align: center;
-        color: #888;
-        font-size: 12px;
-        line-height: 24px;
-        letter-spacing: -3px;
-        cursor: grab;
-        user-select: none;
-        touch-action: none;
-      }
-      #equipment-setup-rows .better-exaltation-setup-drag:hover {
-        color: #ffe066;
       }
       #equipment-setup-rows .better-exaltation-setup-row-dragging {
-        outline: 1px dashed #ffe066;
-        background: rgba(255, 224, 102, 0.12);
+        outline: 1px dashed rgb(248, 200, 16);
+        outline-offset: -1px;
+      }
+      #equipment-setup-rows .better-exaltation-setup-drag:hover,
+      #equipment-setup-rows .better-exaltation-setup-row-dragging .better-exaltation-setup-drag {
+        color: rgb(248, 200, 16);
       }
       #equipment-setup-rows .better-exaltation-setup-row-dragging .better-exaltation-setup-drag {
         cursor: grabbing;
-        color: #ffe066;
-      }
-      #equipment-setup-rows .better-exaltation-setup-remove {
-        flex: 0 0 auto;
-        min-width: 24px;
-        min-height: 24px;
       }
     `;
     if (!style.parentNode) document.head.appendChild(style);
@@ -814,19 +753,19 @@
       <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="color: #fff;">${t('mods.betterExaltationChest.totalOpened')}</span>
-          <span style="color: #32cd32; font-weight: bold;">${equipmentStats.totalOpened}</span>
+          <span style="color: #32cd32;">${equipmentStats.totalOpened}</span>
         </div>
         <div title="${getKeptTooltipText()}" style="display: flex; justify-content: space-between; align-items: center;${equipmentStats.kept > 0 ? ' cursor: help;' : ''}">
           <span style="color: #fff;">${t('mods.betterExaltationChest.kept')}</span>
-          <span style="color: #32cd32; font-weight: bold;">${equipmentStats.kept}</span>
+          <span style="color: #32cd32;">${equipmentStats.kept}</span>
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="color: #fff;">${t('mods.betterExaltationChest.disenchanted')}</span>
-          <span style="color: #ff6b6b; font-weight: bold;">${equipmentStats.disenchanted}</span>
+          <span style="color: #ff6b6b;">${equipmentStats.disenchanted}</span>
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="color: #fff;">${t('mods.betterExaltationChest.dustGained')}</span>
-          <span style="color: #87ceeb; font-weight: bold;">${equipmentStats.dustGained.toLocaleString()}</span>
+          <span style="color: #87ceeb;">${equipmentStats.dustGained.toLocaleString()}</span>
         </div>
       </div>
     `;
@@ -902,7 +841,7 @@
       const safeName = (equipmentName || t('common.unknown')).replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const tierPart = getTierDisplayHtml(tier);
       const statPart = getStatDisplayHtml(stat);
-      descriptionP.innerHTML = `<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px;"><p style="color: #32cd32; font-weight: bold; text-align: center;">${t('mods.betterExaltationChest.successfullyDisenchanted')}</p><p style="color: #32cd32; font-weight: bold; text-align: center;">${tierPart} ${safeName}${statPart}</p></div>`;
+      descriptionP.innerHTML = `<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px;"><p style="color: #32cd32; text-align: center;">${t('mods.betterExaltationChest.successfullyDisenchanted')}</p><p style="color: #32cd32; text-align: center;">${tierPart} ${safeName}${statPart}</p></div>`;
     } catch (error) {
       console.warn('[Better Exaltation Chest] Error showing disenchant success message:', error);
     }
@@ -986,13 +925,12 @@
     
     // Create Auto button (toggle button)
     const autoButton = document.createElement('button');
-    autoButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
     autoButton.textContent = t('mods.betterExaltationChest.buttonAuto');
     autoButton.id = 'better-exaltation-auto-btn';
     
     // Create Settings button
     const settingsButton = document.createElement('button');
-    settingsButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
+    settingsButton.className = window.BAPanelStyle.classes.button;
     settingsButton.textContent = t('mods.betterExaltationChest.buttonSettings');
     settingsButton.id = 'better-exaltation-settings-btn';
     
@@ -1141,21 +1079,8 @@
   }
   
   function updateAutoButtonState(button) {
-    if (autoModeEnabled) {
-      // Enabled state - Green
-      button.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-green active:frame-pressed-1-green surface-green gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
-      button.style.backgroundImage = 'url("' + window.BAAssets.url('background-green') + '")';
-      button.style.backgroundSize = 'cover';
-      button.style.backgroundPosition = 'center';
-      button.style.backgroundRepeat = 'no-repeat';
-    } else {
-      // Disabled state - Red
-      button.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
-      button.style.backgroundImage = 'url("' + window.BAAssets.url('background-red') + '")';
-      button.style.backgroundSize = 'cover';
-      button.style.backgroundPosition = 'center';
-      button.style.backgroundRepeat = 'no-repeat';
-    }
+    const { buttonPrimary, buttonDanger } = window.BAPanelStyle.classes;
+    button.className = autoModeEnabled ? buttonPrimary : buttonDanger;
   }
   
   function handleAutoButtonClick(event) {
@@ -2063,72 +1988,12 @@
     };
   }
 
-  function getExaltationPanelColumnWidths(panelWidth) {
-    const fullWidth = EXALTATION_PANEL_CONFIG.width;
-    if (panelWidth >= fullWidth) {
-      const leftWidth = Math.max(90, Math.floor(panelWidth * EXALTATION_PANEL_CONFIG.leftColumnRatio));
-      return { leftWidth };
-    }
-    const leftWidth = Math.min(
-      Math.max(90, Math.floor(panelWidth * EXALTATION_PANEL_CONFIG.leftColumnRatio)),
-      Math.floor(panelWidth * 0.42)
-    );
-    return { leftWidth };
-  }
-
+  // Columns side by side; stacked when the panel is too narrow for readable equipment names (phones)
   function applyExaltationPanelLayout(panel, panelWidth) {
-    if (!panel) return;
-    const { leftWidth } = getExaltationPanelColumnWidths(panelWidth);
-
-    Object.assign(panel.style, {
-      display: 'flex',
-      flexDirection: 'column',
-      minHeight: '0',
-      boxSizing: 'border-box',
-      overflow: 'hidden'
-    });
-
-    const root = panel.querySelector('.better-exaltation-panel-root');
-    const leftColumn = panel.querySelector('.better-exaltation-panel-left');
-    const rightColumn = panel.querySelector('.better-exaltation-panel-right');
-
-    if (root) {
-      Object.assign(root.style, {
-        flex: '1 1 auto',
-        minHeight: '0',
-        height: '100%',
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'row',
-        overflow: 'hidden',
-        boxSizing: 'border-box'
-      });
-    }
-    if (leftColumn) {
-      Object.assign(leftColumn.style, {
-        width: `${leftWidth}px`,
-        minWidth: `${leftWidth}px`,
-        maxWidth: `${leftWidth}px`,
-        flex: `0 0 ${leftWidth}px`,
-        minHeight: '0',
-        overflowY: 'auto',
-        display: 'flex',
-        flexDirection: 'column',
-        borderRight: '1px solid #444',
-        background: 'rgba(0, 0, 0, 0.2)'
-      });
-    }
-    if (rightColumn) {
-      Object.assign(rightColumn.style, {
-        flex: '1 1 0',
-        minWidth: '0',
-        minHeight: '0',
-        overflowY: 'auto',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'rgba(0, 0, 0, 0.1)'
-      });
-    }
+    const stacked = panelWidth < 420;
+    panel.style.flexDirection = stacked ? 'column' : 'row';
+    panel.querySelector('.better-exaltation-panel-left').style.flex =
+      stacked ? '0 0 auto' : `0 0 ${Math.floor(panelWidth * EXALTATION_PANEL_CONFIG.leftColumnRatio)}px`;
   }
   
   // Cleanup function for panel state
@@ -2318,7 +2183,8 @@
     const panelWidth = Math.min(targetWidth, Math.max(240, viewportWidth - 20));
     const panelHeight = Math.max(
       EXALTATION_PANEL_CONFIG.minHeight,
-      Math.min(targetHeight, modalHeight || targetHeight)
+      // Same height as the chest window, as far as the screen allows
+      Math.min(modalHeight || targetHeight, viewportHeight - 20)
     );
 
     // Default to placing panel to the right of modal.
@@ -2338,8 +2204,8 @@
     if (viewportLeft < 10) viewportLeft = 10;
 
     // Convert viewport coords to modal-relative coords.
-    const relativeLeft = viewportLeft - modalRect.left;
-    const relativeTop = viewportTop - modalRect.top;
+    const relativeLeft = viewportLeft - modalRect.left - modal.clientLeft;
+    const relativeTop = viewportTop - modalRect.top - modal.clientTop;
 
     panel.style.position = 'absolute';
     panel.style.zIndex = '10001';
@@ -2450,19 +2316,7 @@
   function createExaltationSettingsPanel() {
     const panel = document.createElement('div');
     panel.id = 'better-exaltation-settings-panel';
-    panel.style.cssText = `
-      background: url('${window.BAAssets.url('background-dark')}') repeat;
-      color: #fff;
-      font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-      border: 4px solid transparent;
-      border-image: url('${window.BAAssets.url('3-frame')}') 6 fill stretch;
-      border-radius: 6px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-sizing: border-box;
-    `;
+    panel.className = 'better-exaltation-panel frame-1 surface-regular pixel-font-14 text-whiteRegular';
     
     // Prevent clicks on the panel from bubbling up and closing it
     // But allow clicks on interactive elements (dropdowns, buttons, inputs)
@@ -2513,371 +2367,120 @@
       }
     });
     
-    // Create content area with 2-column layout
-    const content = createExaltationSettingsContent();
-    
-    panel.appendChild(content);
+    injectEquipmentSelectStyles();
+    panel.append(createLeftColumn(), createRightColumn());
     
     return panel;
   }
   
-  // Create settings content with 2-column layout
-  function createExaltationSettingsContent() {
-    // Main container with 2-column layout
-    const mainContainer = document.createElement('div');
-    mainContainer.className = 'better-exaltation-panel-root';
-    mainContainer.style.cssText = `
-      display: flex;
-      flex-direction: row;
-      width: 100%;
-      height: 100%;
-      flex: 1;
-      min-height: 0;
-      box-sizing: border-box;
-      overflow: hidden;
-    `;
-    
-    // Left column
-    const leftColumn = document.createElement('div');
-    leftColumn.className = 'better-exaltation-panel-left';
-    leftColumn.style.cssText = `
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-    `;
-    
-    // Right column
-    const rightColumn = document.createElement('div');
-    rightColumn.className = 'better-exaltation-panel-right';
-    rightColumn.style.cssText = `
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-    `;
-    
-    // Left column content
-    const leftContent = createLeftColumnContent();
-    leftColumn.appendChild(leftContent);
-    
-    // Right column content
-    const rightContent = createRightColumnContent();
-    rightColumn.appendChild(rightContent);
-    
-    mainContainer.appendChild(leftColumn);
-    mainContainer.appendChild(rightColumn);
-    
-    return mainContainer;
+  function createPanelColumn(className, titleText) {
+    const column = document.createElement('div');
+    column.className = `better-exaltation-column ${className}`;
+    const header = document.createElement('div');
+    header.className = `better-exaltation-column-header ${window.BAPanelStyle.classes.inset}`;
+    const title = document.createElement('h4');
+    title.className = 'pixel-font-16 text-whiteBrightest';
+    title.textContent = titleText;
+    header.appendChild(title);
+    column.appendChild(header);
+    return { column, header };
   }
   
+  // Game button that keeps its click inside the panel. label: text, or { icon } for one of the shared line icons
+  function createPanelButton(tone, label, onClick, title = '') {
+    const PS = window.BAPanelStyle;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = PS.classes[tone];
+    if (label.icon) PS.setIcon(button, label.icon);
+    else button.textContent = label;
+    if (title) button.title = title;
+    addManagedEventListener(button, 'click', (event) => {
+      event.stopPropagation();
+      onClick();
+    });
+    return button;
+  }
   
-  // Create left column content
-  function createLeftColumnContent() {
-    const container = document.createElement('div');
-    container.style.cssText = `
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      padding: 16px;
-      box-sizing: border-box;
-      justify-content: space-between;
-      align-items: center;
-    `;
+  // Left column: auto-open speed and log buttons
+  function createLeftColumn() {
+    const { column } = createPanelColumn('better-exaltation-panel-left', t('mods.betterExaltationChest.autoSettingsTitle'));
+    const body = document.createElement('div');
+    body.className = `better-exaltation-auto-body ba-scroll-native ${window.BAPanelStyle.classes.inset}`;
     
-    // Top content wrapper
-    const topContent = document.createElement('div');
-    topContent.style.cssText = `
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      width: 100%;
-    `;
-    
-    const title = document.createElement('h4');
-    title.textContent = t('mods.betterExaltationChest.autoSettingsTitle');
-    title.className = 'pixel-font-14';
-    title.style.cssText = `
-      margin: 0 0 16px 0;
-      color: #ffe066;
-      font-weight: bold;
-      text-align: center;
-      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-    `;
-    topContent.appendChild(title);
-    
-    // Auto-open Speed setting
-    const speedContainer = document.createElement('div');
-    speedContainer.style.cssText = `
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      margin-bottom: 16px;
-      align-items: center;
-    `;
-    
-    const speedLabel = document.createElement('label');
+    const speedLabel = document.createElement('div');
+    speedLabel.style.textAlign = 'center';
     speedLabel.textContent = t('mods.betterExaltationChest.autoOpenSpeed');
-    speedLabel.style.cssText = `
-      color: #fff;
-      font-size: 12px;
-      margin-bottom: 8px;
-      text-align: center;
-    `;
-    speedContainer.appendChild(speedLabel);
     
-    const speedControl = document.createElement('div');
-    speedControl.style.cssText = `
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      justify-content: center;
-    `;
-    
-    const speedDecreaseBtn = document.createElement('button');
-    speedDecreaseBtn.textContent = '-';
-    speedDecreaseBtn.style.cssText = createButtonStyle('gray', `
-      width: 24px;
-      height: 24px;
-      font-size: 14px;
-    `);
-    addClickAnimation(speedDecreaseBtn);
-    
+    let autoOpenSpeed = loadSetting(STORAGE_KEYS.AUTO_OPEN_SPEED, 2000);
     const speedDisplay = document.createElement('span');
     speedDisplay.id = 'auto-open-speed-display';
-    speedDisplay.textContent = '1000ms';
-    speedDisplay.style.cssText = `
-      color: #fff;
-      font-size: 12px;
-      min-width: 60px;
-      text-align: center;
-    `;
-    
-    const speedIncreaseBtn = document.createElement('button');
-    speedIncreaseBtn.textContent = '+';
-    speedIncreaseBtn.style.cssText = createButtonStyle('gray', `
-      width: 24px;
-      height: 24px;
-      font-size: 14px;
-    `);
-    addClickAnimation(speedIncreaseBtn);
-    
-    // Auto-open speed state (load from localStorage, default: 2000ms)
-    let autoOpenSpeed = loadSetting(STORAGE_KEYS.AUTO_OPEN_SPEED, 2000);
-    
-    // Update speed display
-    function updateSpeedDisplay() {
+    speedDisplay.textContent = `${autoOpenSpeed}ms`;
+    const changeSpeed = (step) => {
+      const next = autoOpenSpeed + step;
+      if (next < 1000 || next > 2000) return;
+      autoOpenSpeed = next;
+      saveSetting(STORAGE_KEYS.AUTO_OPEN_SPEED, autoOpenSpeed);
       speedDisplay.textContent = `${autoOpenSpeed}ms`;
-    }
-    
-    // Set initial display to loaded value
-    updateSpeedDisplay();
-    
-    // Speed control event listeners
-    addManagedEventListener(speedDecreaseBtn, 'click', (event) => {
-      event.stopPropagation();
-      if (autoOpenSpeed > 1000) {
-        autoOpenSpeed -= 100;
-        saveSetting(STORAGE_KEYS.AUTO_OPEN_SPEED, autoOpenSpeed);
-        updateSpeedDisplay();
-        disableAutoOpeningIfActive();
-      }
-    });
-    
-    addManagedEventListener(speedIncreaseBtn, 'click', (event) => {
-      event.stopPropagation();
-      if (autoOpenSpeed < 2000) {
-        autoOpenSpeed += 100;
-        saveSetting(STORAGE_KEYS.AUTO_OPEN_SPEED, autoOpenSpeed);
-        updateSpeedDisplay();
-        disableAutoOpeningIfActive();
-      }
-    });
-    
-    speedControl.appendChild(speedDecreaseBtn);
-    speedControl.appendChild(speedDisplay);
-    speedControl.appendChild(speedIncreaseBtn);
-    speedContainer.appendChild(speedControl);
-    topContent.appendChild(speedContainer);
-    
-    // Log buttons container
-    const logButtonsContainer = document.createElement('div');
-    logButtonsContainer.style.cssText = `
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      align-items: center;
-      gap: 8px;
-    `;
-    
-    // Copy Autoseller button (imports Autoduster "Keep" settings as Chest Settings rules)
-    const copyAutosellerButton = document.createElement('button');
-    copyAutosellerButton.textContent = t('mods.betterExaltationChest.copyAutoseller');
-    copyAutosellerButton.title = t('mods.betterExaltationChest.copyAutosellerTooltip');
-    copyAutosellerButton.style.cssText = createButtonStyle('gray', `
-      width: 100%;
-      height: 32px;
-      font-size: 12px;
-    `);
-    addClickAnimation(copyAutosellerButton);
-    addManagedEventListener(copyAutosellerButton, 'click', (event) => {
-      event.stopPropagation();
-      copyAutosellerKeepSettings(document.getElementById('equipment-setup-rows'));
       disableAutoOpeningIfActive();
-    });
-
-    // Copy Log button
-    const copyLogButton = document.createElement('button');
-    copyLogButton.textContent = t('common.copyLog');
-    copyLogButton.style.cssText = createButtonStyle('green', `
-      width: 100%;
-      height: 32px;
-      font-size: 12px;
-    `);
-    addClickAnimation(copyLogButton);
-    addManagedEventListener(copyLogButton, 'click', async (event) => {
-      event.stopPropagation();
-      const summaryText = generateSummaryLogText();
-      console.log('[Better Exaltation Chest] Generated summary text:', summaryText);
-      const success = await copyToClipboard(summaryText);
-      showFeedbackMessage(success ? t('mods.betterExaltationChest.logCopied') : t('mods.betterExaltationChest.failedToCopy'), success);
-    });
+    };
+    const speedControl = document.createElement('div');
+    speedControl.className = 'better-exaltation-speed';
+    speedControl.append(
+      createPanelButton('button', { icon: 'minus' }, () => changeSpeed(-100)),
+      speedDisplay,
+      createPanelButton('button', { icon: 'plus' }, () => changeSpeed(100))
+    );
     
-    // Clear Log button
-    const clearLogButton = document.createElement('button');
-    clearLogButton.textContent = t('common.clearLog');
-    clearLogButton.style.cssText = createButtonStyle('red', `
-      width: 100%;
-      height: 32px;
-      font-size: 12px;
-    `);
-    addClickAnimation(clearLogButton);
-    addManagedEventListener(clearLogButton, 'click', (event) => {
-      event.stopPropagation();
-      clearEquipmentLog();
-      updateStatusDisplay();
-      showFeedbackMessage(t('mods.betterExaltationChest.logCleared'), false);
-    });
-    
-    logButtonsContainer.appendChild(copyAutosellerButton);
-    logButtonsContainer.appendChild(copyLogButton);
-    logButtonsContainer.appendChild(clearLogButton);
-    
-    // Add both containers to main container
-    container.appendChild(topContent);
-    container.appendChild(logButtonsContainer);
-    
-    return container;
+    body.append(
+      speedLabel,
+      speedControl,
+      // Imports Autoduster "Keep" settings as Chest Settings rules
+      createPanelButton('button', t('mods.betterExaltationChest.copyAutoseller'), () => {
+        copyAutosellerKeepSettings(document.getElementById('equipment-setup-rows'));
+        disableAutoOpeningIfActive();
+      }, t('mods.betterExaltationChest.copyAutosellerTooltip')),
+      createPanelButton('buttonPrimary', t('common.copyLog'), async () => {
+        const success = await copyToClipboard(generateSummaryLogText());
+        showFeedbackMessage(success ? t('mods.betterExaltationChest.logCopied') : t('mods.betterExaltationChest.failedToCopy'), success ? 'success' : 'error');
+      }),
+      createPanelButton('buttonDanger', t('common.clearLog'), () => {
+        clearEquipmentLog();
+        updateStatusDisplay();
+        showFeedbackMessage(t('mods.betterExaltationChest.logCleared'), 'info');
+      })
+    );
+    column.appendChild(body);
+    return column;
   }
   
-  // Create right column content with equipment setup
-  function createRightColumnContent() {
-    const container = document.createElement('div');
-    container.style.cssText = `
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      padding: 10px 12px;
-      box-sizing: border-box;
-      justify-content: flex-start;
-      align-items: center;
-    `;
-
-    const title = document.createElement('h4');
-    title.textContent = t('mods.betterExaltationChest.chestSettingsTitle');
-    title.className = 'pixel-font-14';
-    title.style.cssText = `
-      margin: 0 0 6px 0;
-      color: #ffe066;
-      font-weight: bold;
-      text-align: center;
-      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-    `;
-    container.appendChild(title);
+  // Right column: which equipment to keep
+  function createRightColumn() {
+    const PS = window.BAPanelStyle;
+    const { column, header } = createPanelColumn('better-exaltation-panel-right', t('mods.betterExaltationChest.chestSettingsTitle'));
+    column.style.flex = '1 1 0%';
+    header.appendChild(PS.closeButton({ title: t('common.close'), onClick: () => cleanupExaltationPanel() }));
     
-    // Equipment setup section
-    const setupSection = createEquipmentSetupSection();
-    container.appendChild(setupSection);
-    
-    return container;
-  }
-  
-  // Create equipment setup section
-  function createEquipmentSetupSection() {
-    injectEquipmentSelectStyles();
-    const section = document.createElement('div');
-    section.style.cssText = `
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    `;
-    
-    
-    // Equipment setup rows container
     const rowsContainer = document.createElement('div');
     rowsContainer.id = 'equipment-setup-rows';
-    rowsContainer.style.cssText = `
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-    `;
-    section.appendChild(rowsContainer);
     
-    // Button container
-    const buttonContainer = document.createElement('div');
-    buttonContainer.style.cssText = `
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
-    `;
-    
-    // Add button
-    const addButton = document.createElement('button');
-    addButton.textContent = '+';
-    addButton.style.cssText = createButtonStyle('green', `
-      flex: 7;
-      height: 26px;
-      font-size: 16px;
-    `);
-    addClickAnimation(addButton);
-    addManagedEventListener(addButton, 'click', (event) => {
-      event.stopPropagation();
+    const addButton = createPanelButton('buttonPrimary', { icon: 'plus' }, () => {
       addEquipmentSetupRow(rowsContainer);
       disableAutoOpeningIfActive();
     });
-
-    // Reset button
-    const resetButton = document.createElement('button');
-    resetButton.textContent = t('common.reset');
-    resetButton.style.cssText = createButtonStyle('red', `
-      flex: 3;
-      height: 26px;
-      font-size: 12px;
-    `);
-    addClickAnimation(resetButton);
-    addManagedEventListener(resetButton, 'click', (event) => {
-      event.stopPropagation();
+    addButton.style.flex = '7';
+    const resetButton = createPanelButton('buttonDanger', t('common.reset'), () => {
       resetEquipmentSetup(rowsContainer);
       disableAutoOpeningIfActive();
     });
+    resetButton.style.flex = '3';
+    const buttons = document.createElement('div');
+    buttons.className = 'better-exaltation-rule-buttons';
+    buttons.append(addButton, resetButton);
     
-    buttonContainer.appendChild(addButton);
-    buttonContainer.appendChild(resetButton);
-    section.appendChild(buttonContainer);
-    
-    // Load existing setup rows
+    column.append(PS.insetList(rowsContainer), buttons);
     loadEquipmentSetupRows(rowsContainer);
-    
-    return section;
+    return column;
   }
   
   // Load existing equipment setup rows
@@ -2898,7 +2501,7 @@
   // so saving, the remove button and drag reordering never see it.
   function addLockedT5Row(container) {
     const row = document.createElement('div');
-    row.className = 'better-exaltation-setup-locked-row';
+    row.className = 'better-exaltation-setup-locked-row surface-dark';
     row.title = t('mods.betterExaltationChest.lockedT5Tooltip');
 
     const lockIcon = document.createElement('span');
@@ -2912,8 +2515,7 @@
       ['better-exaltation-stat-select', PROTECTED_T5_RULE.stat]
     ].forEach(([className, value]) => {
       const select = document.createElement('select');
-      select.className = className;
-      select.style.cssText = createDropdownStyle();
+      select.className = `${className} ba-select pixel-font-14`;
       select.disabled = true;
       const option = document.createElement('option');
       option.value = value;
@@ -2937,16 +2539,14 @@
     
     // Equipment dropdown
     const equipmentSelect = document.createElement('select');
-    equipmentSelect.className = 'better-exaltation-equipment-select';
-    equipmentSelect.style.cssText = createDropdownStyle();
+    equipmentSelect.className = 'better-exaltation-equipment-select ba-select pixel-font-14';
     
     // Populate equipment dropdown
     populateEquipmentDropdown(equipmentSelect);
     
     // Tier dropdown
     const tierSelect = document.createElement('select');
-    tierSelect.className = 'better-exaltation-tier-select';
-    tierSelect.style.cssText = createDropdownStyle();
+    tierSelect.className = 'better-exaltation-tier-select ba-select pixel-font-14';
     
     // Populate tier dropdown
     ['All', '≥T2', '≥T3', '≥T4', 'T5'].forEach(tier => {
@@ -2958,8 +2558,7 @@
     
     // Stat dropdown
     const statSelect = document.createElement('select');
-    statSelect.className = 'better-exaltation-stat-select';
-    statSelect.style.cssText = createDropdownStyle();
+    statSelect.className = 'better-exaltation-stat-select ba-select pixel-font-14';
     
     // Populate stat dropdown
     ['All', 'HP', 'AD', 'AP'].forEach(stat => {
@@ -2970,25 +2569,14 @@
     });
     
     // Remove button
-    const removeButton = document.createElement('button');
-    removeButton.className = 'better-exaltation-setup-remove';
-    removeButton.textContent = '×';
-    removeButton.style.cssText = createButtonStyle('red', `
-      width: 24px;
-      height: 24px;
-      border-radius: 2px;
-      font-size: 14px;
-    `);
-    addClickAnimation(removeButton);
-    addManagedEventListener(removeButton, 'click', (event) => {
-      event.stopPropagation();
-      
+    const removeButton = createPanelButton('buttonDanger', { icon: 'x' }, () => {
       // The locked T5 row always stays, so any user row can be removed (even the last one:
       // an empty rule list means "keep only T5").
       row.remove();
       saveEquipmentSetup();
       disableAutoOpeningIfActive();
-    });
+    }, t('common.remove'));
+    removeButton.classList.add('better-exaltation-setup-remove');
     
     // Set initial values
     if (setup) {
@@ -3066,11 +2654,12 @@
       const container = row.parentNode;
       if (!container) return;
 
-      // Auto-scroll the list when dragging near its top/bottom edge
-      const bounds = container.getBoundingClientRect();
+      // Auto-scroll the list when dragging near its top/bottom edge (the scroller is the viewport around it)
+      const viewport = container.parentNode;
+      const bounds = viewport.getBoundingClientRect();
       const edge = 24;
-      if (event.clientY < bounds.top + edge) container.scrollTop -= 8;
-      else if (event.clientY > bounds.bottom - edge) container.scrollTop += 8;
+      if (event.clientY < bounds.top + edge) viewport.scrollTop -= 8;
+      else if (event.clientY > bounds.bottom - edge) viewport.scrollTop += 8;
 
       // Move the *neighbours* past the dragged row rather than moving the row itself:
       // re-inserting the row detaches it, which drops its pointer capture and ends the drag.
@@ -3332,13 +2921,13 @@
   // Replace the current setup with rules copied from Autoseller's Autoduster "Keep" settings
   function copyAutosellerKeepSettings(container) {
     if (generateEquipmentList().length === 0) {
-      showFeedbackMessage(t('mods.betterExaltationChest.loadingEquipment'), false);
+      showFeedbackMessage(t('mods.betterExaltationChest.loadingEquipment'), 'info');
       return;
     }
 
     const rules = buildRulesFromAutosellerKeepSettings();
     if (rules === null) {
-      showFeedbackMessage(t('mods.betterExaltationChest.copyAutosellerNoSettings'), false);
+      showFeedbackMessage(t('mods.betterExaltationChest.copyAutosellerNoSettings'), 'warning');
       return;
     }
     // Drop any pending debounced save so it can't overwrite the copied rules
@@ -3352,7 +2941,7 @@
     saveSetting(STORAGE_KEYS.EQUIPMENT_SETUP, equipmentSetup);
     if (container) loadEquipmentSetupRows(container);
 
-    showFeedbackMessage(t('mods.betterExaltationChest.copyAutosellerDone').replace('{count}', equipmentSetup.length), true);
+    showFeedbackMessage(t('mods.betterExaltationChest.copyAutosellerDone').replace('{count}', equipmentSetup.length), 'success');
     console.log(`[Better Exaltation Chest] Copied ${equipmentSetup.length} rule(s) from Autoseller Autoduster keep settings`);
   }
   
@@ -3906,6 +3495,8 @@
     
     // Clean up panel state
     cleanupExaltationPanel();
+    window.BAToast?.clearMod(t('mods.betterExaltationChest.modName'));
+    document.getElementById('better-exaltation-equipment-select-styles')?.remove();
     
     // Clean up global event listeners
     if (beforeUnloadListener) {

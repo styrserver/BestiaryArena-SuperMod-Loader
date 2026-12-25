@@ -1075,7 +1075,7 @@ function initFirebaseUploadRegionToggles(container) {
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
-    checkbox.className = 'firebase-upload-region-toggle';
+    checkbox.className = 'ba-check firebase-upload-region-toggle';
     checkbox.dataset.regionId = id;
     checkbox.checked = isFirebaseUploadRegionEnabled(id);
     checkbox.style.cursor = 'pointer';
@@ -1135,6 +1135,7 @@ const TOAST_SOURCES = [
   ['betterBoostedMaps', 'modName', 'Super Mods/Better Boosted Maps.js'],
   ['betterCauldron', 'modName', 'Super Mods/Better Cauldron.js'],
   ['betterCodex', 'modName', 'Super Mods/Better Codex.js'],
+  ['betterExaltationChest', 'modName', 'Super Mods/Better Exaltation Chest.js'],
   ['betterSetups', 'modName', 'Super Mods/Better Setups.js'],
   ['betterTasker', 'modName', 'Super Mods/Better Tasker.js'],
   ['betterYasir', 'modName', 'Super Mods/Better Yasir.js'],
@@ -6011,7 +6012,7 @@ function ensureStyleTag(id, { root = document.documentElement } = {}) {
 const DEPOT_CONFIG_STORAGE_KEY = 'depot-manager-config';
 const DEPOT_DEFAULT_CONFIG = {
   enableFavorites: false,
-  favoriteSymbol: 'heart',
+  favoriteSymbol: 'star',
   enableCreatureDepot: true
 };
 
@@ -9965,7 +9966,6 @@ function ensureHuntAnalyzerSettingsStyle() {
   ensureStyleTag(HUNT_ANALYZER_SETTINGS_STYLE_ID).textContent = `
     .ms-ha-option { display: flex; align-items: flex-start; gap: 10px; min-width: 0; cursor: pointer; }
     .ms-ha-option input { flex: 0 0 auto; margin: 3px 0 0; cursor: pointer; }
-    .ms-ha-option input.ms-ha-check-lg { transform: scale(1.2); margin: 5px 4px 0 2px; }
     .ms-ha-option > span { min-width: 0; overflow-wrap: anywhere; }
     .ms-ha-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
     .ms-ha-field select { max-width: 100%; }
@@ -9979,7 +9979,7 @@ function huntAnalyzerOptionHtml(id, labelHtml) {
   return `
           <div style="margin-bottom: 12px;">
             <label class="ms-ha-option">
-              <input type="checkbox" id="${id}" class="ms-ha-check-lg">
+              <input type="checkbox" id="${id}" class="ba-check">
               ${labelHtml}
             </label>
           </div>`;
@@ -9995,7 +9995,7 @@ function huntAnalyzerVisibilitySectionsHtml() {
               <span class="ms-ha-group-title">${t('mods.betterUI.' + sectionKey)}</span>
               <div class="ms-ha-vis-grid">${rows.map(([visKey, labelKey]) => `
                 <label class="ms-ha-option">
-                  <input type="checkbox" class="ha-visibility-toggle" data-vis-key="${visKey}">
+                  <input type="checkbox" class="ba-check ha-visibility-toggle" data-vis-key="${visKey}">
                   <span style="font-size: 13px;">${t('mods.betterUI.' + labelKey)}</span>
                 </label>`).join('')}
               </div>
@@ -10529,7 +10529,7 @@ function showSettingsModal() {
       clearModSettingsModalWatchers();
       clearModSettingsModalCoordinationSubs();
       rightColumn.innerHTML = '';
-      const settingsSelectStyle = 'width: fit-content; background: #333; color: #ccc; border: 1px solid #555; padding: 4px 20px 4px 10px; border-radius: 4px; pointer-events: auto;';
+      const settingsSelectAttrs = 'class="ba-select pixel-font-14" style="width: fit-content; pointer-events: auto;"';
       // Shared look for every settings tab: section title, divider, hint text, option row.
       const settingsSectionTitleStyle =
         'margin: 0 0 12px 0; color: #e8e8e8; font-size: 16px; font-weight: 600; text-align: left; padding-left: 8px;';
@@ -10540,7 +10540,7 @@ function showSettingsModal() {
       const settingsCheckboxRowHtml = (id, labelHtml) => `
             <div style="${settingsOptionStyle}">
               <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="${id}" style="transform: scale(1.2);">
+                <input type="checkbox" class="ba-check" id="${id}">
                 ${labelHtml}
               </label>
             </div>`;;
@@ -10562,14 +10562,14 @@ function showSettingsModal() {
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionModBar')}</h4>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.modButtonDisplay')}</span>
-              <select id="mod-button-display-selector" style="${settingsSelectStyle}">
+              <select id="mod-button-display-selector" ${settingsSelectAttrs}>
                 <option value="text">${t('mods.betterUI.modButtonDisplayText')}</option>
                 <option value="icon">${t('mods.betterUI.modButtonDisplayIcon')}</option>
               </select>
             </div>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.inventoryBorderStyle')}</span>
-              <select id="inventory-border-style-selector" style="${settingsSelectStyle}">
+              <select id="inventory-border-style-selector" ${settingsSelectAttrs}>
                 <option value="Original">${t('common.themeOriginal')}</option>
                 <option value="Demonic">${t('common.themeDemonic')}</option>
                 <option value="Frosty">${t('common.themeFrosty')}</option>
@@ -10581,7 +10581,7 @@ function showSettingsModal() {
             </div>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.inventoryItemsPerColumn')}</span>
-              <select id="inventory-items-per-column-selector" style="${settingsSelectStyle}">
+              <select id="inventory-items-per-column-selector" ${settingsSelectAttrs}>
                 <option value="4">4</option>
                 <option value="2">2</option>
                 <option value="1">1</option>
@@ -10605,13 +10605,13 @@ function showSettingsModal() {
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionAutoplaySession')}</h4>
             <div style="${uiOptionStyle}">
               <label style="display: flex; align-items: center; gap: 10px; ${hideStopUi.labelStyle}">
-                <input type="checkbox" id="hide-stop-after-defeat-toggle" ${hideStopUi.checked ? 'checked' : ''} ${hideStopUi.inputExtra} style="transform: scale(1.2);">
+                <input type="checkbox" class="ba-check" id="hide-stop-after-defeat-toggle" ${hideStopUi.checked ? 'checked' : ''} ${hideStopUi.inputExtra}>
                 <span style="${hideStopUi.spanStyle}" ${hideStopUi.spanTitleAttr}>${t('mods.betterUI.hideStopAfterDefeat')}</span>
               </label>
             </div>
             <div style="${uiOptionStyle}">
               <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="hide-power-saving-mode-toggle" style="transform: scale(1.2);">
+                <input type="checkbox" class="ba-check" id="hide-power-saving-mode-toggle">
                 ${warningLabelSpanHtml(t('mods.betterUI.hidePowerSavingMode'), { title: t('mods.betterUI.hidePowerSavingModeWarning') })}
               </label>
             </div>
@@ -10639,7 +10639,7 @@ function showSettingsModal() {
             </div>
             <div style="${uiOptionStyle} display: flex; align-items: center; gap: 10px;">
               <span style="color: #ccc;">${t('mods.betterUI.customBackgroundFitLabel')}</span>
-              <select id="custom-background-fit-selector" style="${settingsSelectStyle}">
+              <select id="custom-background-fit-selector" ${settingsSelectAttrs}>
                 <option value="repeat">${t('mods.betterUI.customBackgroundFitRepeat')}</option>
                 <option value="cover">${t('mods.betterUI.customBackgroundFitCover')}</option>
                 <option value="contain">${t('mods.betterUI.customBackgroundFitContain')}</option>
@@ -10657,7 +10657,7 @@ function showSettingsModal() {
             <h4 style="${uiSectionTitleStyle}">${t('mods.betterUI.interfaceSectionExtras')}</h4>
             <div style="${uiOptionStyle}">
               <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;" title="${t('mods.betterUI.outfiterDescription')}">
-                <input type="checkbox" id="outfiter-toggle" style="transform: scale(1.2);">
+                <input type="checkbox" class="ba-check" id="outfiter-toggle">
                 <span>${t('mods.betterUI.outfiterLabel')}</span>
                 <span id="outfiter-refresh-warning" hidden title="${t('mods.betterUI.outfiterNeedsRefresh')}" style="cursor: help;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               </label>
@@ -10676,7 +10676,7 @@ function showSettingsModal() {
         const colorRowHtml = (selectId) => `
           <div style="margin: 0 0 15px 28px; display: flex; align-items: center; gap: 10px;">
             <span style="color: #ccc;">${t('common.color')}</span>
-            <select id="${selectId}" style="${settingsSelectStyle}">${colorOptionsHtml}</select>
+            <select id="${selectId}" ${settingsSelectAttrs}>${colorOptionsHtml}</select>
           </div>`;
         creaturesContent.innerHTML = `
           ${settingsCheckboxRowHtml('rainbow-tiers-toggle', `<span>${t('mods.betterUI.enableMaxCreatures')}</span>`)}
@@ -10698,8 +10698,7 @@ function showSettingsModal() {
           ${settingsCheckboxRowHtml('depot-enable-favorites-toggle', `<span>${t('mods.betterUI.enableFavorites')}</span>`)}
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <span style="color: #ccc;">${t('mods.depot.defaultFavoriteSymbol')}</span>
-            <select id="depot-favorite-symbol-select" style="${settingsSelectStyle}">
-              <option value="heart">${t('mods.betterUI.favoriteSymbolHeart')}</option>
+            <select id="depot-favorite-symbol-select" ${settingsSelectAttrs}>
               <option value="hp">HP</option>
               <option value="attackdamage">AD</option>
               <option value="abilitypower">AP</option>
@@ -10707,7 +10706,16 @@ function showSettingsModal() {
               <option value="armor">ARM</option>
               <option value="magicresist">MR</option>
               <option value="speed">SPD</option>
+              <option value="star">${t('mods.betterUI.favoriteSymbolStar')}</option>
               <option value="shinystar">${t('mods.betterUI.favoriteSymbolShiny')}</option>
+              <option value="raid">${t('mods.betterUI.favoriteSymbolRaid')}</option>
+              <option value="enemy">${t('mods.betterUI.favoriteSymbolEnemy')}</option>
+              <option value="trophy">${t('mods.betterUI.favoriteSymbolTrophy')}</option>
+              <option value="stamina">${t('mods.betterUI.favoriteSymbolStamina')}</option>
+              <option value="gold">${t('mods.betterUI.favoriteSymbolGold')}</option>
+              <option value="dust">${t('mods.betterUI.favoriteSymbolDust')}</option>
+              <option value="check">${t('mods.betterUI.favoriteSymbolCheck')}</option>
+              <option value="cross">${t('mods.betterUI.favoriteSymbolCross')}</option>
             </select>
           </div>
           <div style="margin-top: 14px;">
@@ -10797,7 +10805,7 @@ function showSettingsModal() {
             ${autoSetupHotkeyRowHtml}
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0;">
               <span style="color: #ccc;">${t('mods.betterUI.hotkeySetupSource')}</span>
-              <select id="hotkey-setup-source-select" style="${settingsSelectStyle}">
+              <select id="hotkey-setup-source-select" ${settingsSelectAttrs}>
                 <option value="betterSetups">${t('mods.betterUI.hotkeySetupSourceBetterSetups')}</option>
                 <option value="setupManager">${t('mods.betterUI.hotkeySetupSourceSetupManager')}</option>
               </select>
@@ -10833,33 +10841,33 @@ function showSettingsModal() {
           <div style="margin-bottom: 15px;">
             <div style="color: #ccc; margin-bottom: 6px;">${t('mods.betterUI.autoRefreshTitle')}</div>
             <label style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; cursor: pointer; margin-bottom: 6px;">
-              <input type="checkbox" id="autoplay-refresh-toggle" style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="autoplay-refresh-toggle">
               ${warningLabelSpanHtml(t('mods.betterUI.autoRefreshEvery'), { title: t('mods.betterUI.autoplayRefreshWarning') })}
-              <input type="number" id="autoplay-refresh-minutes" min="1" max="120" style="width: 50px; padding: 4px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; pointer-events: auto;" onclick="event.stopPropagation();">
+              <input type="number" class="ba-num pixel-font-14" id="autoplay-refresh-minutes" min="1" max="120" style="width: 50px; height: 25px; pointer-events: auto;" onclick="event.stopPropagation();">
               <span style="color: #ccc;">${t('mods.betterUI.autoplayRefreshMinutesText')}</span>
             </label>
             <label style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; cursor: pointer;">
-              <input type="checkbox" id="lag-refresh-toggle" style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="lag-refresh-toggle">
               ${warningLabelSpanHtml(t('mods.betterUI.lagRefreshLabel'), { title: t('mods.betterUI.lagRefreshWarning') })}
-              <input type="number" id="lag-refresh-minutes" min="1" max="30" style="width: 50px; padding: 4px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; pointer-events: auto;" onclick="event.stopPropagation();">
+              <input type="number" class="ba-num pixel-font-14" id="lag-refresh-minutes" min="1" max="30" style="width: 50px; height: 25px; pointer-events: auto;" onclick="event.stopPropagation();">
               <span style="color: #ccc;">${t('mods.betterUI.autoplayRefreshMinutesText')}</span>
             </label>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-              <input type="checkbox" id="persist-automator-autorefill-toggle" ${persistAutoRefill ? 'checked' : ''} style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="persist-automator-autorefill-toggle" ${persistAutoRefill ? 'checked' : ''}>
               ${warningLabelSpanHtml(t('mods.betterUI.persistAutomatorAutoRefill'), { title: t('mods.betterUI.persistAutomatorAutoRefillWarning') })}
             </label>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; ${persistPowerUi.labelStyle}">
-              <input type="checkbox" id="persist-power-saving-mode-toggle" ${persistPowerUi.checked ? 'checked' : ''} ${persistPowerUi.inputExtra} style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="persist-power-saving-mode-toggle" ${persistPowerUi.checked ? 'checked' : ''} ${persistPowerUi.inputExtra}>
               ${warningLabelSpanHtml(t('mods.betterUI.persistPowerSavingMode'), { title: persistPowerUi.spanTitle })}
             </label>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; ${staminaApiUi.labelStyle}">
-              <input type="checkbox" id="automator-api-stamina-refill-toggle" ${staminaApiUi.checked ? 'checked' : ''} ${staminaApiUi.inputExtra} style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="automator-api-stamina-refill-toggle" ${staminaApiUi.checked ? 'checked' : ''} ${staminaApiUi.inputExtra}>
               ${warningLabelSpanHtml(t('mods.betterUI.useApiForStaminaRefill'), { title: staminaApiUi.spanTitle })}
             </label>
           </div>
@@ -10868,7 +10876,7 @@ function showSettingsModal() {
           <div style="margin-bottom: 15px;">
             <label id="run-tracker-toggle-label" style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
               <span id="run-tracker-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
-              <input type="checkbox" id="run-tracker-toggle" style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="run-tracker-toggle">
               ${warningLabelSpanHtml(t('mods.betterUI.disableRunTracker'), { title: t('mods.betterUI.disableRunTrackerWarning') })}
             </label>
           </div>
@@ -10896,7 +10904,7 @@ function showSettingsModal() {
           <div id="debug-section" style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1);">
             <h4 style="margin: 0 0 10px 0; color: #ffaa00; font-size: 14px;">${t('mods.betterUI.debugSectionTitle')}</h4>
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-              <input type="checkbox" id="perf-overlay-toggle" style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="perf-overlay-toggle">
               <span style="color: #ccc;">${t('mods.betterUI.showPerfOverlay')}</span>
             </label>
           </div>
@@ -10949,7 +10957,7 @@ function showSettingsModal() {
             <p style="margin: 0 0 12px 0; font-size: 11px; color: #888;">${t('mods.betterUI.runsSiteDesc')}</p>
             <div style="margin-bottom: 12px;">
               <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="checkbox" id="runs-site-toggle" style="transform: scale(1.2);">
+                <input type="checkbox" class="ba-check" id="runs-site-toggle">
                 <span style="color: #ccc;">${t('mods.betterUI.runsSiteEnableLabel')}</span>
               </label>
             </div>
@@ -11036,7 +11044,7 @@ function showSettingsModal() {
             huntAnalyzerPlainLabelHtml('mods.betterUI.huntShowRatesLabel', 'mods.betterUI.huntShowRatesTooltip'))}
           <div class="ms-ha-field" style="margin-bottom: 15px;">
             <span style="color: #ccc;">${t('mods.betterUI.huntSortLabel')}</span>
-            <select id="hunt-analyzer-sort-selector" style="${settingsSelectStyle}">
+            <select id="hunt-analyzer-sort-selector" ${settingsSelectAttrs}>
               <option value="quantity">${t('mods.betterUI.huntSortQuantity')}</option>
               <option value="rarity">${t('mods.betterUI.huntSortRarity')}</option>
               <option value="default">${t('mods.betterUI.huntSortDefault')}</option>
@@ -11055,21 +11063,21 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         vipListContent.innerHTML = `
           <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
             <span style="color: #ccc;">${t('mods.betterUI.vipListInterface')}</span>
-            <select id="vip-list-interface-selector" style="${settingsSelectStyle}">
+            <select id="vip-list-interface-selector" ${settingsSelectAttrs}>
               <option value="modal">${t('mods.betterUI.vipListInterfaceModal')}</option>
               <option value="panel">${t('mods.betterUI.vipListInterfacePanel')}</option>
             </select>
           </div>
           <div style="margin-bottom: 15px;">
             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-              <input type="checkbox" id="enable-vip-list-chat-toggle" style="transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="enable-vip-list-chat-toggle">
               <span>${t('mods.betterUI.enableVipListChat')}</span>
             </label>
             <p style="color: #9aa5b5; font-size: 12px; margin: 4px 0 0 32px;">${t('mods.betterUI.vipListChatPrivacyNote')}</p>
           </div>
           <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
             <span style="color: #ccc;">${t('mods.betterUI.vipListMessageFilter')}</span>
-            <select id="vip-list-message-filter-selector" style="${settingsSelectStyle}">
+            <select id="vip-list-message-filter-selector" ${settingsSelectAttrs}>
               <option value="all">${t('common.all')}</option>
               <option value="friends">${t('mods.betterUI.vipListMessageFilterFriends')}</option>
             </select>
@@ -11166,7 +11174,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.dataset.toastSource = id;
-            box.style.transform = 'scale(1.2)';
+            box.className = 'ba-check';
             box.checked = !mutedToastIds.has(id);
             box.addEventListener('change', saveToastChoices);
             const text = document.createElement('span');
@@ -11197,7 +11205,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             
             <label id="export-run-data-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 8px;">
               <span id="export-run-data-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
-              <input type="checkbox" id="export-run-data" checked style="cursor: pointer; transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="export-run-data" checked>
               <span>${t('mods.betterUI.backupIncludeRunData')}</span>
             </label>
             <div id="run-data-info" style="margin-left: 28px; margin-bottom: 10px; font-size: 12px; color: #9aa5b5; display: none;">
@@ -11205,7 +11213,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             
             <label id="export-hunt-analyzer-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 8px;">
               <span id="export-hunt-analyzer-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
-              <input type="checkbox" id="export-hunt-analyzer" checked style="cursor: pointer; transform: scale(1.2);">
+              <input type="checkbox" class="ba-check" id="export-hunt-analyzer" checked>
               <span>${t('mods.betterUI.backupIncludeHuntData')}</span>
             </label>
             <div id="hunt-analyzer-info" style="margin-left: 28px; margin-bottom: 15px; font-size: 12px; color: #9aa5b5; display: none;">
@@ -11404,8 +11412,8 @@ ${huntAnalyzerVisibilitySectionsHtml()}
       if (depotFavoritesToggle && depotSymbolSelect) {
         const depotCfg = readDepotConfigFromStorage();
         depotFavoritesToggle.checked = !!depotCfg.enableFavorites;
-        const sym = depotCfg.favoriteSymbol || 'heart';
-        depotSymbolSelect.value = depotSymbolSelect.querySelector(`option[value="${sym}"]`) ? sym : 'heart';
+        const sym = depotCfg.favoriteSymbol;
+        depotSymbolSelect.value = depotSymbolSelect.querySelector(`option[value="${sym}"]`) ? sym : DEPOT_DEFAULT_CONFIG.favoriteSymbol;
         depotFavoritesToggle.addEventListener('change', () => {
           const d = readDepotConfigFromStorage();
           d.enableFavorites = depotFavoritesToggle.checked;
@@ -13029,10 +13037,9 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         if (footer) {
           // Create auto-save indicator
           const autoSaveIndicator = document.createElement('div');
-          autoSaveIndicator.className = 'pixel-font-16';
+          autoSaveIndicator.className = 'pixel-font-16 text-valid';
           autoSaveIndicator.style.cssText = `
             font-size: 11px;
-            color: rgb(74, 222, 128);
             font-style: italic;
             margin-right: auto;
           `;
@@ -21654,7 +21661,8 @@ function loadAndDisplayModPriorities(container) {
     priorityInput.max = '255';
     priorityInput.step = '1';
     priorityInput.value = mod.priority;
-    priorityInput.style.cssText = 'width: 50px; padding: 3px 4px; border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 4px; text-align: center; font-size: 12px;';
+    priorityInput.className = 'ba-num pixel-font-14';
+    priorityInput.style.cssText = 'width: 50px; height: 22px;';
     
     const statusSpan = document.createElement('span');
     statusSpan.style.cssText = 'font-size: 10px; color: #888; min-width: 70px; text-align: right;';

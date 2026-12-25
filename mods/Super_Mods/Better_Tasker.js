@@ -183,21 +183,16 @@ function createCheckboxSetting(id, labelText, description, checked = false) {
         margin-bottom: 4px;
     `;
     
-    const checkbox = createStyledInput('checkbox', id, undefined, `
-        width: 16px;
-        height: 16px;
-        accent-color: #ffe066;
-    `, { checked });
+    const checkbox = createStyledInput('checkbox', id, undefined, '', { checked });
+    checkbox.className = 'ba-check';
     // Add auto-save listener with tracking
     addTrackedListener(checkbox, 'change', autoSaveSettings);
     checkboxLabelContainer.appendChild(checkbox);
     
     const label = document.createElement('label');
     label.textContent = labelText;
-    label.className = 'pixel-font-16';
+    label.className = 'pixel-font-14';
     label.style.cssText = `
-        font-weight: bold;
-        color: #fff;
         cursor: pointer;
     `;
     label.setAttribute('for', id);
@@ -205,16 +200,13 @@ function createCheckboxSetting(id, labelText, description, checked = false) {
     
     settingDiv.appendChild(checkboxLabelContainer);
     
-    const desc = document.createElement('div');
-    desc.textContent = description;
-    desc.className = 'pixel-font-16';
-    desc.style.cssText = `
-        font-size: 11px;
-        color: #888;
-        font-style: italic;
-        margin-top: 2px;
-    `;
-    settingDiv.appendChild(desc);
+    if (description) {
+        const desc = document.createElement('div');
+        desc.className = 'pixel-font-14';
+        desc.style.color = 'rgb(160, 160, 160)';
+        desc.textContent = description;
+        settingDiv.appendChild(desc);
+    }
     
     return settingDiv;
 }
@@ -473,29 +465,17 @@ function createDropdownSetting(id, label, description, value = 'Auto-setup', opt
     
     const labelElement = document.createElement('label');
     labelElement.textContent = label;
-    labelElement.className = 'pixel-font-16';
+    labelElement.className = 'pixel-font-14';
     labelElement.setAttribute('for', id);
     labelElement.style.cssText = `
-        font-weight: bold;
-        color: #fff;
         margin-bottom: 4px;
     `;
     settingDiv.appendChild(labelElement);
     
     const selectElement = document.createElement('select');
     selectElement.id = id;
-    selectElement.className = 'pixel-font-16';
-    selectElement.style.cssText = `
-        width: 100%;
-        padding: 6px;
-        background: #333;
-        border: 1px solid #ffe066;
-        color: #fff;
-        border-radius: 3px;
-        box-sizing: border-box;
-        font-size: 14px;
-        cursor: pointer;
-    `;
+    selectElement.className = 'ba-select pixel-font-14';
+    selectElement.style.width = '100%';
     
     // Add options to dropdown (plain strings, or { value, label } objects)
     options.forEach(option => {
@@ -503,10 +483,6 @@ function createDropdownSetting(id, label, description, value = 'Auto-setup', opt
         const isObject = option && typeof option === 'object';
         optionElement.value = isObject ? option.value : option;
         optionElement.textContent = isObject ? option.label : option;
-        optionElement.style.cssText = `
-            background: #333;
-            color: #fff;
-        `;
         selectElement.appendChild(optionElement);
     });
     
@@ -515,16 +491,13 @@ function createDropdownSetting(id, label, description, value = 'Auto-setup', opt
     addTrackedListener(selectElement, 'change', autoSaveSettings);
     settingDiv.appendChild(selectElement);
     
-    const descElement = document.createElement('div');
-    descElement.textContent = description;
-    descElement.className = 'pixel-font-16';
-    descElement.style.cssText = `
-        font-size: 11px;
-        color: #888;
-        font-style: italic;
-        margin-top: 2px;
-    `;
-    settingDiv.appendChild(descElement);
+    if (description) {
+        const descElement = document.createElement('div');
+        descElement.className = 'pixel-font-14';
+        descElement.style.color = 'rgb(160, 160, 160)';
+        descElement.textContent = description;
+        settingDiv.appendChild(descElement);
+    }
     
     return settingDiv;
 }
@@ -544,92 +517,36 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
     const mapOptions = getAllMapOptions(creatureName, true);
     const setupOptions = getAvailableSetupOptions();
 
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position: fixed; inset: 0; z-index: 9998; background: transparent;';
-
-    const menu = document.createElement('div');
-    menu.style.cssText = `
-        position: fixed;
-        left: ${x}px;
-        top: ${y}px;
-        width: min(250px, 94vw);
-        min-width: min(250px, 94vw);
-        max-width: min(250px, 94vw);
-        height: min(270px, 82vh);
-        min-height: min(270px, 82vh);
-        max-height: min(270px, 82vh);
-        z-index: 9999;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        border-radius: 5px;
-        border: 1px solid #444;
-        background: url("${window.BAAssets.url('background-dark')}") repeat;
-        color: #fff;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-        box-sizing: border-box;
-    `;
-
-    const shell = document.createElement('div');
-    shell.style.cssText = `
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        height: 100%;
-        padding: 10px;
-        box-sizing: border-box;
-        gap: 10px;
-        min-height: 0;
-    `;
-
-    const title = document.createElement('h3');
-    title.className = 'pixel-font-16';
-    title.textContent = creatureName;
-    title.style.cssText = `
-        margin: 0;
-        color: #ffe066;
-        font-weight: bold;
-        text-align: center;
-        flex-shrink: 0;
-    `;
-
-    const contentPanel = document.createElement('div');
-    contentPanel.style.cssText = `
-        flex: 1 1 0%;
-        min-height: 0;
-        overflow: hidden;
-        border: 1px solid #444;
-        border-radius: 5px;
-        background: rgba(0, 0, 0, 0.2);
-        padding: 10px;
-        box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    `;
-
+    const menu = window.BAPanelStyle.contextMenu({
+        x,
+        y,
+        title: creatureName,
+        width: '250px',
+        onClose: () => {
+            // Always persist on close so selected creature overrides are not lost
+            // when the menu closes before a native <select> change event fires.
+            persist('close-menu');
+            console.log('[Better Tasker] Creature context menu closed:', { creatureName, creatureKey });
+            betterTaskerOpenCreatureContextMenu = null;
+            if (typeof onClose === 'function') onClose();
+        }
+    });
     const sectionLabel = document.createElement('div');
-    sectionLabel.className = 'pixel-font-14';
+    sectionLabel.className = 'text-whiteHighlight';
     sectionLabel.textContent = t('mods.betterTasker.defaultForCreature');
-    sectionLabel.style.cssText = 'color:#ffe066; font-size:12px; font-weight:bold; margin:0 0 2px 0;';
+    menu.body.appendChild(sectionLabel);
 
     const mapSelect = document.createElement('select');
-    mapSelect.className = 'pixel-font-14';
-    mapSelect.style.cssText = 'width:100%; padding:6px; border:1px solid #ffe066; border-radius:3px; background:#2a2a2a; color:#fff; box-sizing:border-box;';
-
-    const refillWrap = document.createElement('label');
-    refillWrap.className = 'pixel-font-14';
-    refillWrap.style.cssText = 'display:flex; align-items:center; gap:8px; color:#fff; margin:2px 0;';
-    const refillCheckbox = document.createElement('input');
-    refillCheckbox.type = 'checkbox';
-    refillCheckbox.style.cssText = 'width:16px; height:16px; accent-color:#ffe066; cursor:pointer;';
-    refillCheckbox.checked = existing.autoRefillStamina !== undefined ? !!existing.autoRefillStamina : !!settings.autoRefillStamina;
-    refillWrap.appendChild(refillCheckbox);
-    refillWrap.appendChild(document.createTextNode(t('mods.betterTasker.autoRefillStamina')));
+    mapSelect.className = 'ba-select pixel-font-14';
+    menu.body.appendChild(mapSelect);
+    const refillCheckbox = menu.check(
+        t('mods.betterTasker.autoRefillStamina'),
+        existing.autoRefillStamina !== undefined ? existing.autoRefillStamina : settings.autoRefillStamina
+    );
 
     const floorSelect = document.createElement('select');
-    floorSelect.className = 'pixel-font-14';
-    floorSelect.style.cssText = mapSelect.style.cssText;
+    floorSelect.className = mapSelect.className;
+    menu.body.appendChild(floorSelect);
     let allowedFloors = [];
     // Snap a floor the creature doesn't exist on (in the chosen map) to the nearest allowed one.
     const clampToAllowedFloor = (floor) => {
@@ -649,8 +566,8 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
     };
 
     const setupSelect = document.createElement('select');
-    setupSelect.className = 'pixel-font-14';
-    setupSelect.style.cssText = mapSelect.style.cssText;
+    setupSelect.className = mapSelect.className;
+    menu.body.appendChild(setupSelect);
     setupOptions.forEach((option) => {
         const optionElement = document.createElement('option');
         optionElement.value = option;
@@ -736,7 +653,7 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
         el.addEventListener('input', () => persist('input'));
     });
 
-    const resetBtn = createStyledButton('bt-reset-creature-ctx', t('common.reset'), 'red', () => {
+    menu.button(t('common.reset'), () => {
         const latest = loadSettings();
         if (latest.creatureOverrides?.[creatureKey]) {
             delete latest.creatureOverrides[creatureKey];
@@ -751,81 +668,11 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
         refillCheckbox.checked = !!latest.autoRefillStamina;
         // Refresh the row's ⚙ indicator now instead of waiting for the menu to close
         if (typeof onClose === 'function') onClose();
-    });
-    const closeBtn = createStyledButton('bt-close-creature-ctx', t('common.close'), 'green', () => closeMenu());
-    resetBtn.style.flex = '1';
-    closeBtn.style.flex = '1';
+    }, { parent: menu.footer });
+    menu.button(t('common.close'), menu.closeMenu, { parent: menu.footer });
+    menu.place();
 
-    const controls = document.createElement('div');
-    controls.style.cssText = `
-        display:flex;
-        flex-direction:column;
-        gap:8px;
-        border: 1px solid #555;
-        border-radius: 3px;
-        background: rgba(0,0,0,0.3);
-        padding: 8px;
-        box-sizing: border-box;
-        overflow-y: auto;
-        min-height: 0;
-        flex: 1 1 auto;
-    `;
-    controls.appendChild(sectionLabel);
-    controls.appendChild(mapSelect);
-    controls.appendChild(refillWrap);
-    controls.appendChild(floorSelect);
-    controls.appendChild(setupSelect);
-
-    const footer = document.createElement('div');
-    footer.style.cssText = 'display:flex; gap:8px; justify-content:center; flex-shrink:0;';
-    footer.appendChild(resetBtn);
-    footer.appendChild(closeBtn);
-
-    const handleDocPointerDown = (e) => {
-        if (menu.contains(e.target)) return;
-        // Native <select> dropdowns often report mousedown targets outside the menu DOM,
-        // which would remove the menu before 'change' runs — so the map never persisted.
-        setTimeout(() => {
-            if (!document.body.contains(menu)) return;
-            const active = document.activeElement;
-            if (active && menu.contains(active)) return;
-            closeMenu();
-        }, 0);
-    };
-
-    function closeMenu() {
-        // Always persist on close so selected creature overrides are not lost
-        // when the menu closes before a native <select> change event fires.
-        persist('close-menu');
-        console.log('[Better Tasker] Creature context menu closed:', { creatureName, creatureKey });
-        document.removeEventListener('mousedown', handleDocPointerDown, true);
-        overlay.remove();
-        menu.remove();
-        if (betterTaskerOpenCreatureContextMenu?.overlay === overlay) {
-            betterTaskerOpenCreatureContextMenu = null;
-        }
-        if (typeof onClose === 'function') onClose();
-    }
-
-    overlay.addEventListener('mousedown', closeMenu);
-    menu.addEventListener('mousedown', (e) => e.stopPropagation());
-    document.addEventListener('mousedown', handleDocPointerDown, true);
-
-    contentPanel.appendChild(controls);
-    shell.appendChild(title);
-    shell.appendChild(contentPanel);
-    shell.appendChild(footer);
-    menu.appendChild(shell);
-    document.body.appendChild(overlay);
-    document.body.appendChild(menu);
-
-    const rect = menu.getBoundingClientRect();
-    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
-    menu.style.left = `${Math.min(Math.max(8, x), maxLeft)}px`;
-    menu.style.top = `${Math.min(Math.max(8, y), maxTop)}px`;
-
-    betterTaskerOpenCreatureContextMenu = { overlay, menu, closeMenu };
+    betterTaskerOpenCreatureContextMenu = menu;
 }
 
 // Sleep function for delays
@@ -4375,13 +4222,8 @@ function openTaskerSettingsModal() {
                                         // Create auto-save indicator
                                         const autoSaveIndicator = document.createElement('div');
                                         autoSaveIndicator.textContent = t('common.settingsAutoSave');
-                                        autoSaveIndicator.className = 'pixel-font-16';
-                                        autoSaveIndicator.style.cssText = `
-                                            font-size: 11px;
-                                            color: #4ade80;
-                                            font-style: italic;
-                                            margin-right: auto;
-                                        `;
+                                        autoSaveIndicator.className = 'pixel-font-14 text-valid';
+                                        autoSaveIndicator.style.marginRight = 'auto';
                                         
                                         // Modify footer to use space-between layout
                                         footer.style.cssText = `
@@ -4428,7 +4270,7 @@ function openTaskerSettingsModal() {
 function createSettingsContent() {
     // Main container with 2-column layout
     const mainContainer = document.createElement('div');
-    mainContainer.className = 'better-tasker-modal-root';
+    mainContainer.className = 'better-tasker-modal-root text-whiteRegular';
     mainContainer.style.cssText = `
         display: flex;
         flex-direction: row;
@@ -4441,34 +4283,27 @@ function createSettingsContent() {
         flex: 1 1 auto;
         box-sizing: border-box;
         overflow: hidden;
-        background: url('${window.BAAssets.url('background-dark')}') repeat;
-        color: #fff;
-        font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-        border: 4px solid transparent;
-        border-image: url('${window.BAAssets.url('3-frame')}') 6 fill stretch;
-        border-radius: 6px;
+        gap: 2px;
     `;
     
     // Left column - Auto-Task Settings
     const leftColumn = document.createElement('div');
-    leftColumn.className = 'better-tasker-modal-left';
+    leftColumn.className = `better-tasker-modal-left ${window.BAPanelStyle.classes.inset} ba-scroll-native`;
     leftColumn.style.cssText = `
         width: 200px;
         min-width: 200px;
         max-width: 200px;
         display: flex;
         flex-direction: column;
-        border-right: 1px solid #444;
         overflow-y: auto;
         min-height: 0;
         padding: 0;
         margin: 0;
-        background: rgba(0, 0, 0, 0.2);
     `;
     
     // Right column - Task Settings
     const rightColumn = document.createElement('div');
-    rightColumn.className = 'better-tasker-modal-right';
+    rightColumn.className = `better-tasker-modal-right ${window.BAPanelStyle.classes.inset} ba-scroll-native`;
     rightColumn.style.cssText = `
         flex: 1 1 0%;
         padding: 0;
@@ -4477,7 +4312,6 @@ function createSettingsContent() {
         flex-direction: column;
         min-height: 0;
         overflow-y: auto;
-        background: rgba(0, 0, 0, 0.1);
         width: auto;
         height: 100%;
     `;
@@ -4506,18 +4340,14 @@ function createGeneralSettings() {
         height: 100%;
         padding: 10px;
         box-sizing: border-box;
-        justify-content: space-between;
     `;
     
     const title = document.createElement('h3');
     title.textContent = t('mods.betterTasker.defaultSettings');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
-        color: #ffe066;
-        font-weight: bold;
         text-align: center;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     `;
     container.appendChild(title);
     
@@ -4527,8 +4357,6 @@ function createGeneralSettings() {
         display: flex;
         flex-direction: column;
         gap: 12px;
-        flex: 1;
-        justify-content: center;
     `;
     
     // Setup method selection
@@ -4601,10 +4429,8 @@ function createTaskSettings() {
         display: flex;
         flex-direction: column;
         width: 100%;
-        height: 100%;
-        padding: 10px;
+        padding: 8px;
         box-sizing: border-box;
-        gap: 20px;
         min-height: 0;
         flex: 1 1 0;
     `;
@@ -4620,10 +4446,6 @@ function createTaskSettings() {
 function createMonsterSelectionSettings() {
     const section = document.createElement('div');
     section.style.cssText = `
-        padding: 15px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid #444;
-        border-radius: 5px;
         margin: 0;
         flex: 1 1 0;
         min-height: 0;
@@ -4633,12 +4455,9 @@ function createMonsterSelectionSettings() {
     
     const title = document.createElement('h3');
     title.textContent = t('mods.betterTasker.monsterSelectionTitle');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
-        margin: 0 0 15px 0;
-        color: #ffe066;
-        font-weight: bold;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        margin: 0 0 6px 0;
         flex-shrink: 0;
     `;
     section.appendChild(title);
@@ -4647,14 +4466,8 @@ function createMonsterSelectionSettings() {
     const warning = document.createElement('div');
     warning.className = 'pixel-font-14';
     warning.style.cssText = `
-        margin-bottom: 15px;
-        padding: 8px 12px;
-        background: rgba(255, 193, 7, 0.1);
-        border: 1px solid rgba(255, 193, 7, 0.3);
-        border-radius: 4px;
+        margin-bottom: 6px;
         color: #ffc107;
-        font-weight: bold;
-        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
         flex-shrink: 0;
         display: none;
     `;
@@ -4664,15 +4477,8 @@ function createMonsterSelectionSettings() {
     monsterContainer.style.cssText = `
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        flex: 1 1 0;
-        min-height: 0;
-        max-height: none;
-        overflow-y: auto;
-        border: 1px solid #555;
-        border-radius: 3px;
-        padding: 10px;
-        background: rgba(0, 0, 0, 0.3);
+        gap: 4px;
+        padding: 6px;
     `;
     
     // Get creatures from the creature database
@@ -4682,10 +4488,9 @@ function createMonsterSelectionSettings() {
     if (creatures.length === 0) {
         const noCreaturesDiv = document.createElement('div');
         noCreaturesDiv.textContent = t('mods.betterTasker.noCreaturesAvailable');
-        noCreaturesDiv.className = 'pixel-font-16';
+        noCreaturesDiv.className = 'pixel-font-14';
         noCreaturesDiv.style.cssText = `
-            color: #888;
-            font-style: italic;
+            color: rgb(160, 160, 160);
             text-align: center;
             padding: 20px;
         `;
@@ -4710,18 +4515,12 @@ function createMonsterSelectionSettings() {
             checkbox.id = `creature-${creatureName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`;
             checkbox.checked = isUnselectable ? false : true; // Unselectable creatures default to unchecked
             checkbox.disabled = isUnselectable; // Disable unselectable creatures
-            checkbox.style.cssText = `
-                width: 16px;
-                height: 16px;
-                accent-color: #ffe066;
-                ${isUnselectable ? 'cursor: not-allowed;' : ''}
-            `;
+            checkbox.className = 'ba-check';
             
             const label = document.createElement('label');
             label.textContent = creatureName;
-            label.className = 'pixel-font-16';
+            label.className = 'pixel-font-14';
             label.style.cssText = `
-                color: ${isUnselectable ? '#666' : '#fff'};
                 cursor: ${isUnselectable ? 'not-allowed' : 'pointer'};
                 flex: 1;
             `;
@@ -4735,11 +4534,11 @@ function createMonsterSelectionSettings() {
         warningSymbol.className = 'creature-warning-symbol';
         warningSymbol.style.cssText = `
             color: #ffc107;
-            font-size: 14px;
             opacity: 0;
             transition: opacity 0.2s ease;
             cursor: help;
-            width: 14px;
+            width: 16px;
+            flex-shrink: 0;
             display: inline-block;
         `;
         
@@ -4775,9 +4574,6 @@ function createMonsterSelectionSettings() {
                 color: ${settings.creatureOverrides?.[creatureKey] ? '#6ee07a' : '#8a8f98'};
                 margin-left: auto;
                 margin-right: 4px;
-                font-size: 14px;
-                font-weight: 700;
-                text-shadow: 0 0 2px rgba(0, 0, 0, 0.75);
                 cursor: ${isUnselectable ? 'not-allowed' : 'help'};
             `;
 
@@ -4818,7 +4614,7 @@ function createMonsterSelectionSettings() {
     
     // Add warning before monster container
     section.appendChild(warning);
-    section.appendChild(monsterContainer);
+    section.appendChild(window.BAPanelStyle.insetList(monsterContainer));
     
     // Set initial warning text AFTER monsterContainer is added to DOM
     window.updateWarningText();
@@ -4833,9 +4629,9 @@ function createMonsterSelectionSettings() {
     
     const selectAllBtn = createCustomStyledButton(
         'selectAllBtn',
-        'Select All',
-        'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-green active:frame-pressed-1-green surface-green gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 text-whiteHighlight',
-        'flex: 1;',
+        t('common.selectAll'),
+        window.BAPanelStyle.classes.buttonPrimary,
+        'flex: 1 1 0%; height: 25px;',
         () => {
             const checkboxes = monsterContainer.querySelectorAll('input[type="checkbox"]:not(:disabled)');
             checkboxes.forEach(cb => {
@@ -4853,9 +4649,9 @@ function createMonsterSelectionSettings() {
     
     const selectNoneBtn = createCustomStyledButton(
         'selectNoneBtn',
-        'Select None',
-        'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-red active:frame-pressed-1-red surface-red gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 text-whiteHighlight',
-        'flex: 1;',
+        t('common.selectNone'),
+        window.BAPanelStyle.classes.buttonDanger,
+        'flex: 1 1 0%; height: 25px;',
         () => {
             const checkboxes = monsterContainer.querySelectorAll('input[type="checkbox"]:not(:disabled)');
             checkboxes.forEach(cb => {

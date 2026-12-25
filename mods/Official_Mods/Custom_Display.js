@@ -661,298 +661,62 @@ function cleanupGrid() {
 
 // Create the configuration panel UI
 function createConfigPanel() {
+  const field = (tag, props) => Object.assign(document.createElement(tag), props);
+  const checkbox = (id, checked) => field('input', { type: 'checkbox', id, checked: !!checked });
+  const color = (id, value) => field('input', { type: 'color', id, value });
   const content = document.createElement('div');
-  content.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
+  const section = (titleKey, sectionId) => api.ui.createConfigSection({ title: t(titleKey), sectionId, parent: content }).body;
+  const row = (parent, labelKey, ...controls) => api.ui.createConfigRow({ label: t(labelKey), controls, parent });
 
-  const createSection = (title, sectionId, defaultExpanded) => {
-    if (api?.ui?.createConfigSection) {
-      return api.ui.createConfigSection({
-        title,
-        modId: MOD_ID,
-        sectionId,
-        defaultExpanded,
-        parent: content
-      });
-    }
-    const section = document.createElement('fieldset');
-    section.style.cssText = 'border: 1px solid #666; border-radius: 4px; padding: 4px 8px 6px; margin: 0;';
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    legend.style.cssText = 'font-weight: bold; color: #0c6;';
-    section.appendChild(legend);
-    const body = document.createElement('div');
-    body.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
-    section.appendChild(body);
-    content.appendChild(section);
-    return { section, body };
-  };
+  const perfBody = section('mods.customDisplay.perfSectionTitle', 'performance');
+  row(perfBody, 'mods.customDisplay.showNamesLabel', checkbox('names-input', config.performance.showNames));
+  row(perfBody, 'mods.customDisplay.showHPLabel', checkbox('hp-input', config.performance.showHP));
+  row(perfBody, 'mods.customDisplay.showHitboxesLabel', checkbox('hitbox-input', config.performance.showHitboxes));
+  row(perfBody, 'mods.customDisplay.showWalkablePathsLabel', checkbox('walkable-input', config.performance.showWalkablePaths));
+  row(perfBody, 'mods.customDisplay.tileColorLabel', color('color-input', config.performance.tileColor));
+  // Color inputs hold no transparency: saved values are #rrggbbaa, the defaults rgba().
+  const baseColor = (value, fallback) => /^#[0-9a-f]{6}/i.exec(value)?.[0] ?? fallback;
+  row(perfBody, 'mods.customDisplay.hitboxColorLabel', color('hitbox-color-input', baseColor(config.performance.hitboxColor, '#ff0000')));
+  row(perfBody, 'mods.customDisplay.walkableColorLabel', color('walkable-color-input', baseColor(config.performance.walkableColor, '#00ff00')));
 
-  // Create Performance Mode section
-  const { section: perfSection, body: perfContent } = createSection(
-    t('mods.customDisplay.perfSectionTitle'),
-    'performance',
-    true
-  );
-  
-  // Show names checkbox
-  const namesContainer = document.createElement('div');
-  namesContainer.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-  
-  const namesInput = document.createElement('input');
-  namesInput.type = 'checkbox';
-  namesInput.id = 'names-input';
-  namesInput.checked = config.performance.showNames;
-  
-  const namesLabel = document.createElement('label');
-  namesLabel.htmlFor = 'names-input';
-  namesLabel.textContent = t('mods.customDisplay.showNamesLabel');
-  
-  namesContainer.appendChild(namesInput);
-  namesContainer.appendChild(namesLabel);
-  perfContent.appendChild(namesContainer);
-
-  // Show HP bars checkbox
-  const hpContainer = document.createElement('div');
-  hpContainer.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-  
-  const hpInput = document.createElement('input');
-  hpInput.type = 'checkbox';
-  hpInput.id = 'hp-input';
-  hpInput.checked = config.performance.showHP;
-  
-  const hpLabel = document.createElement('label');
-  hpLabel.htmlFor = 'hp-input';
-  hpLabel.textContent = t('mods.customDisplay.showHPLabel');
-  
-  hpContainer.appendChild(hpInput);
-  hpContainer.appendChild(hpLabel);
-  perfContent.appendChild(hpContainer);
-  
-  // Show hitboxes checkbox
-  const hitboxContainer = document.createElement('div');
-  hitboxContainer.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-  
-  const hitboxInput = document.createElement('input');
-  hitboxInput.type = 'checkbox';
-  hitboxInput.id = 'hitbox-input';
-  hitboxInput.checked = config.performance.showHitboxes;
-  
-  const hitboxLabel = document.createElement('label');
-  hitboxLabel.htmlFor = 'hitbox-input';
-  hitboxLabel.textContent = t('mods.customDisplay.showHitboxesLabel');
-  
-  hitboxContainer.appendChild(hitboxInput);
-  hitboxContainer.appendChild(hitboxLabel);
-  perfContent.appendChild(hitboxContainer);
-  
-  // Show walkable paths checkbox
-  const walkableContainer = document.createElement('div');
-  walkableContainer.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-  
-  const walkableInput = document.createElement('input');
-  walkableInput.type = 'checkbox';
-  walkableInput.id = 'walkable-input';
-  walkableInput.checked = config.performance.showWalkablePaths;
-  
-  const walkableLabel = document.createElement('label');
-  walkableLabel.htmlFor = 'walkable-input';
-  walkableLabel.textContent = t('mods.customDisplay.showWalkablePathsLabel');
-  
-  walkableContainer.appendChild(walkableInput);
-  walkableContainer.appendChild(walkableLabel);
-  perfContent.appendChild(walkableContainer);
-
-  // Tile color input
-  const colorContainer = document.createElement('div');
-  colorContainer.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-  
-  const colorLabel = document.createElement('label');
-  colorLabel.htmlFor = 'color-input';
-  colorLabel.textContent = t('mods.customDisplay.tileColorLabel');
-  
-  const colorInput = document.createElement('input');
-  colorInput.type = 'color';
-  colorInput.id = 'color-input';
-  colorInput.value = config.performance.tileColor;
-  
-  colorContainer.appendChild(colorLabel);
-  colorContainer.appendChild(colorInput);
-  perfContent.appendChild(colorContainer);
-  
-  // Hitbox color input (simplified - can't use rgba with input type="color")
-  const hitboxColorContainer = document.createElement('div');
-  hitboxColorContainer.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-  
-  const hitboxColorLabel = document.createElement('label');
-  hitboxColorLabel.htmlFor = 'hitbox-color-input';
-  hitboxColorLabel.textContent = t('mods.customDisplay.hitboxColorLabel');
-  
-  const hitboxColorInput = document.createElement('input');
-  hitboxColorInput.type = 'color';
-  hitboxColorInput.id = 'hitbox-color-input';
-  hitboxColorInput.value = '#ff0000'; // Default red
-  
-  hitboxColorContainer.appendChild(hitboxColorLabel);
-  hitboxColorContainer.appendChild(hitboxColorInput);
-  perfContent.appendChild(hitboxColorContainer);
-  
-  // Walkable color input (simplified - can't use rgba with input type="color")
-  const walkableColorContainer = document.createElement('div');
-  walkableColorContainer.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-  
-  const walkableColorLabel = document.createElement('label');
-  walkableColorLabel.htmlFor = 'walkable-color-input';
-  walkableColorLabel.textContent = t('mods.customDisplay.walkableColorLabel');
-  
-  const walkableColorInput = document.createElement('input');
-  walkableColorInput.type = 'color';
-  walkableColorInput.id = 'walkable-color-input';
-  walkableColorInput.value = '#00ff00'; // Default green
-  
-  walkableColorContainer.appendChild(walkableColorLabel);
-  walkableColorContainer.appendChild(walkableColorInput);
-  perfContent.appendChild(walkableColorContainer);
-  
-  // Create Grid section
-  const { section: gridSection, body: gridContent } = createSection(
-    t('mods.customDisplay.gridSectionTitle'),
-    'map-grid',
-    false
-  );
-  
-  // Label color picker
-  const labelColorRow = document.createElement('div');
-  labelColorRow.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-
-  const labelColorLabel = document.createElement('label');
-  labelColorLabel.textContent = t('mods.customDisplay.labelColorLabel');
-  labelColorLabel.htmlFor = 'grid-label-color';
-
-  const labelColorInput = document.createElement('input');
-  labelColorInput.type = 'color';
-  labelColorInput.value = config.mapGrid.labelColor;
-  labelColorInput.id = 'grid-label-color';
-
-  labelColorRow.appendChild(labelColorLabel);
-  labelColorRow.appendChild(labelColorInput);
-  gridContent.appendChild(labelColorRow);
-
-  // Grid color picker
-  const gridColorRow = document.createElement('div');
-  gridColorRow.style.cssText = 'display: flex; align-items: center; gap: 6px;';
-
-  const gridColorLabel = document.createElement('label');
-  gridColorLabel.textContent = t('mods.customDisplay.gridColorLabel');
-  gridColorLabel.htmlFor = 'grid-color';
-
-  const gridColorInput = document.createElement('input');
-  gridColorInput.type = 'color';
-  gridColorInput.value = config.mapGrid.color.replace(/[^\w,]/g, '').slice(0, 7);
-  gridColorInput.id = 'grid-color';
-
-  gridColorRow.appendChild(gridColorLabel);
-  gridColorRow.appendChild(gridColorInput);
-  gridContent.appendChild(gridColorRow);
-
-  // Font size slider
-  const fontSizeRow = document.createElement('div');
-  fontSizeRow.style.cssText = 'display: flex; align-items: center; gap: 6px; margin-top: 2px;';
-
-  const fontSizeLabel = document.createElement('label');
-  fontSizeLabel.textContent = t('mods.customDisplay.fontSizeLabel');
-  fontSizeLabel.htmlFor = 'grid-font-size';
-
-  const fontSizeValue = document.createElement('span');
-  fontSizeValue.textContent = config.mapGrid.fontSize;
-  fontSizeValue.id = 'font-size-value';
-  fontSizeValue.style.marginLeft = '10px';
-  fontSizeValue.style.minWidth = '20px';
-  fontSizeValue.style.textAlign = 'center';
-
-  const fontSizeInput = document.createElement('input');
-  fontSizeInput.type = 'range';
-  fontSizeInput.min = '8';
-  fontSizeInput.max = '16';
-  fontSizeInput.value = config.mapGrid.fontSize;
-  fontSizeInput.id = 'grid-font-size';
-  fontSizeInput.style.flex = '1';
-
+  const gridBody = section('mods.customDisplay.gridSectionTitle', 'map-grid');
+  row(gridBody, 'mods.customDisplay.labelColorLabel', color('grid-label-color', config.mapGrid.labelColor));
+  row(gridBody, 'mods.customDisplay.gridColorLabel', color('grid-color', baseColor(config.mapGrid.color, '#00ffaa')));
+  const fontSizeInput = field('input', { type: 'range', id: 'grid-font-size', min: '8', max: '16', value: config.mapGrid.fontSize });
+  const fontSizeValue = field('span', { id: 'font-size-value', textContent: config.mapGrid.fontSize });
   fontSizeInput.addEventListener('input', () => {
     fontSizeValue.textContent = fontSizeInput.value;
   });
+  row(gridBody, 'mods.customDisplay.fontSizeLabel', fontSizeInput, fontSizeValue);
 
-  fontSizeRow.appendChild(fontSizeLabel);
-  fontSizeRow.appendChild(fontSizeInput);
-  fontSizeRow.appendChild(fontSizeValue);
-  gridContent.appendChild(fontSizeRow);
+  // A color keeps its saved value, transparency included, until the player picks another one
+  const pickedColor = (id, saved, fallback, alpha = '') => {
+    const { value } = document.getElementById(id);
+    return value === baseColor(saved, fallback) ? saved : `${value}${alpha}`;
+  };
 
-  // Custom CSS for inputs to ensure better readability
-  const styleElement = document.createElement('style');
-  styleElement.textContent = `
-    #${CONFIG_PANEL_ID} input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      accent-color: #4a5;
-    }
-    
-    #${CONFIG_PANEL_ID} input[type="color"] {
-      width: 50px;
-      height: 24px;
-      background-color: #333;
-      border: 1px solid #555;
-      border-radius: 4px;
-    }
-    
-    #${CONFIG_PANEL_ID} input[type="range"] {
-      accent-color: #4a5;
-    }
-  `;
-  document.head.appendChild(styleElement);
+  const saveSettings = () => {
+    const { performance, mapGrid } = config;
+    performance.showNames = document.getElementById('names-input').checked;
+    performance.showHP = document.getElementById('hp-input').checked;
+    performance.showHitboxes = document.getElementById('hitbox-input').checked;
+    performance.showWalkablePaths = document.getElementById('walkable-input').checked;
+    performance.tileColor = document.getElementById('color-input').value;
+    // 4D = 30% opacity
+    performance.hitboxColor = pickedColor('hitbox-color-input', performance.hitboxColor, '#ff0000', '4D');
+    performance.walkableColor = pickedColor('walkable-color-input', performance.walkableColor, '#00ff00', '4D');
+    mapGrid.labelColor = document.getElementById('grid-label-color').value;
+    mapGrid.color = pickedColor('grid-color', mapGrid.color, '#00ffaa');
+    mapGrid.fontSize = parseInt(fontSizeInput.value, 10);
+    api.service.updateScriptConfig(context.hash, config);
 
-  // Create buttons array
-  const buttons = [
-    {
-      text: t('common.save'),
-      primary: true,
-      onClick: () => {
-        // Update performance configuration with form values
-        config.performance.showNames = document.getElementById('names-input').checked;
-        config.performance.showHP = document.getElementById('hp-input').checked;
-        config.performance.showHitboxes = document.getElementById('hitbox-input').checked;
-        config.performance.showWalkablePaths = document.getElementById('walkable-input').checked;
-        config.performance.tileColor = document.getElementById('color-input').value;
-        
-        // For the rgba colors, we'll keep the alpha values but update the base color
-        const hitboxBaseColor = document.getElementById('hitbox-color-input').value;
-        config.performance.hitboxColor = `${hitboxBaseColor}4D`; // 4D is ~30% opacity in hex
-        
-        const walkableBaseColor = document.getElementById('walkable-color-input').value;
-        config.performance.walkableColor = `${walkableBaseColor}4D`; // Increased opacity from 26 to 4D (30%)
-        
-        // Update grid configuration with form values
-        config.mapGrid.labelColor = document.getElementById('grid-label-color').value;
-        config.mapGrid.color = document.getElementById('grid-color').value;
-        config.mapGrid.fontSize = parseInt(document.getElementById('grid-font-size').value);
-        
-        // Save configuration
-        api.service.updateScriptConfig(context.hash, config);
-        
-        // If features are enabled, reapply with new settings
-        if (config.performance.enabled) {
-          reapplyPerformanceMode();
-        }
-        
-        if (config.mapGrid.enabled && gridOverlay) {
-          gridOverlay.remove();
-          gridOverlay = createGridOverlay();
-        }
-      }
-    },
-    {
-      text: t('common.cancel'),
-      primary: false
+    // Show the change at once
+    reapplyPerformanceMode();
+    if (mapGrid.enabled && gridOverlay) {
+      gridOverlay.remove();
+      gridOverlay = createGridOverlay();
     }
-  ];
+  };
 
   // Create and return the config panel
   return api.ui.createConfigPanel({
@@ -960,7 +724,9 @@ function createConfigPanel() {
     title: t('mods.customDisplay.configTitle'),
     modId: MOD_ID,
     content: content,
-    buttons: buttons
+    buttons: [{ text: t('common.close') }],
+    footerNote: t('common.settingsAutoSave'),
+    onChange: saveSettings
   });
 }
 
@@ -1056,6 +822,7 @@ context.exports.cleanup = function() {
   cancelPerformanceModeTilesRetry();
   cleanupPerformanceMode();
   cleanupGrid();
+  api.ui.removeConfigPanel(CONFIG_PANEL_ID);
   
   // Remove any existing overlays
   if (typeof gridOverlay !== 'undefined' && gridOverlay) {

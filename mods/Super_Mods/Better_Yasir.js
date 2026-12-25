@@ -141,9 +141,7 @@
         
         /* Confirmation highlight */
         .better-yasir-action-button.confirm {
-          background-image: url('${window.BAAssets.url('background-green')}') !important;
-          border: 1px solid #32cd32 !important;
-          box-shadow: 0 0 8px rgba(50, 205, 50, 0.6) !important;
+          box-shadow: 0 0 0 2px rgb(248, 200, 16) !important;
         }
         
         /* Hide React's one-frame plain-text intro until our .tooltip-prose is back (no visible flash). */
@@ -152,421 +150,129 @@
           min-height: 92px;
         }
         
-        .better-yasir-po-section {
-          margin-bottom: 10px;
-          padding-bottom: 10px;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-        }
-        .better-yasir-po-section:last-of-type {
-          border-bottom: none;
-          margin-bottom: 0;
-          padding-bottom: 0;
-        }
-        .better-yasir-settings-main {
+        /* Orders panel: layout only, the look comes from the game's classes (BAPanelStyle) */
+        .better-yasir-panel {
           display: flex;
           flex-direction: column;
-          width: 100%;
-          flex: 1;
-          min-height: 0;
+          gap: 2px;
           box-sizing: border-box;
-          overflow: hidden;
-        }
-        .better-yasir-settings-tab-panels {
-          flex: 1;
-          min-height: 0;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-        }
-        .better-yasir-settings-tab-panel {
-          flex: 1;
-          min-height: 0;
-          display: none;
-          flex-direction: column;
-          overflow-y: auto;
-          overflow-x: hidden;
-          background: rgba(0, 0, 0, 0.18);
-          padding: 16px;
-          box-sizing: border-box;
-        }
-        .better-yasir-settings-tab-panel.is-active {
-          display: flex;
-        }
-        .better-yasir-settings-tab-panel.better-yasir-settings-tab-panel--po-orders {
-          overflow: hidden;
-        }
-        /* Below shop: scroll the whole tab — nested placed-scroll cannot get height on short viewports */
-        .better-yasir-settings-panel[data-placement="below"] .better-yasir-settings-tab-panel.better-yasir-settings-tab-panel--po-orders.is-active {
-          overflow-x: hidden;
-          overflow-y: auto;
-          -webkit-overflow-scrolling: touch;
-        }
-        .better-yasir-settings-panel[data-placement="below"] .better-yasir-po-composer {
-          flex: 0 0 auto;
-          height: auto;
-          min-height: 0;
-          max-height: none;
-          overflow: visible;
-        }
-        .better-yasir-settings-panel[data-placement="below"] .better-yasir-po-placed {
-          flex: 0 0 auto;
-          overflow: visible;
-        }
-        .better-yasir-settings-panel[data-placement="below"] .better-yasir-po-placed-scroll {
-          flex: 0 0 auto;
-          overflow: visible;
-          max-height: none;
-        }
-        .better-yasir-settings-tab-bar {
-          display: flex;
-          flex-direction: row;
-          gap: 6px;
-          margin-top: 10px;
-        }
-        .better-yasir-settings-tab {
-          flex: 1;
           min-width: 0;
-          text-align: center;
+          padding: 2px;
+          line-height: 17px;
         }
-        .better-yasir-settings-panel-header {
-          flex-shrink: 0;
-          padding: 12px 16px 8px;
-          box-sizing: border-box;
-          border-bottom: 1px solid #444;
-          background: rgba(0, 0, 0, 0.15);
+        .better-yasir-panel-header {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex: 0 0 auto;
+          padding: 3px 4px 3px 8px;
         }
-        .better-yasir-orders-typography {
-          font-size: 10px;
-          line-height: 1.38;
+        .better-yasir-panel-title {
+          flex: 1 1 auto;
+          min-width: 0;
+          margin: 0;
+          font-weight: normal;
         }
-        .better-yasir-orders-typography .better-yasir-settings-section-title {
-          font-size: 11px;
-          line-height: 1.3;
+        .better-yasir-tab-content {
+          padding: 6px;
         }
-        .better-yasir-orders-typography .better-yasir-settings-panel-header .better-yasir-settings-section-title {
-          font-size: 12px;
+        .better-yasir-tab-content .separator {
+          margin: 8px 0;
         }
-        .better-yasir-orders-typography .better-yasir-po-add-btn {
-          font-size: 14px !important;
-        }
-        .better-yasir-orders-typography .better-yasir-po-row-order-remove {
-          font-size: 10px !important;
-        }
-        .better-yasir-orders-typography .better-yasir-settings-tab {
-          font-size: 13px !important;
+        .better-yasir-section-title {
+          margin: 0 0 6px;
+          font-weight: normal;
         }
         .better-yasir-po-currency-inline {
           display: inline-flex;
           align-items: center;
           gap: 4px;
           vertical-align: middle;
-          font-weight: 700;
         }
-        .better-yasir-po-currency-inline .better-yasir-po-currency-icon {
-          width: 13px;
-          height: 13px;
+        .better-yasir-po-currency-icon {
+          width: 12px;
+          height: 12px;
           object-fit: contain;
           flex-shrink: 0;
         }
-        [data-better-yasir-po-floating="true"] {
-          font-size: 10px;
-          line-height: 1.38;
-        }
-        [data-better-yasir-po-floating="true"] .better-yasir-po-item-option {
-          font-size: 10px;
-        }
-        .better-yasir-settings-section-title {
-          margin: 0 0 12px 0;
-          color: #ffe066;
-          font-weight: bold;
-          text-align: left;
-          text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-        }
-        .better-yasir-settings-section-title.is-compact {
-          margin-bottom: 8px;
-        }
-        .better-yasir-po-composer {
+        .better-yasir-po-line {
           display: flex;
-          flex-direction: column;
-          flex: 0 0 150px;
-          height: 150px;
-          min-height: 150px;
-          max-height: 150px;
-          box-sizing: border-box;
-          overflow: hidden;
-          padding-bottom: 10px;
-          margin-bottom: 10px;
-          border-bottom: 1px solid #444;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px 6px;
         }
-        .better-yasir-po-placed {
-          flex: 1 1 auto;
-          min-height: 0;
-          display: flex;
-          flex-direction: column;
-          margin-top: 4px;
-          overflow: hidden;
-        }
-        .better-yasir-po-placed > .better-yasir-settings-section-title {
-          flex-shrink: 0;
-        }
-        .better-yasir-po-placed-scroll {
-          flex: 1 1 auto;
-          min-height: 0;
-          overflow-y: auto;
-          overflow-x: hidden;
-          box-sizing: border-box;
+        .better-yasir-po-line + .better-yasir-po-line {
+          margin-top: 6px;
         }
         .better-yasir-po-edit-input {
-          height: 22px;
-          box-sizing: border-box;
-          text-align: center;
-          background-image: url('${window.BAAssets.url('background-darker')}');
-          background-size: auto;
-          background-repeat: repeat;
-          border: none;
-          color: #fff;
-          font-size: 11px;
-          padding: 2px 4px;
-          border-radius: 2px;
+          height: 25px;
         }
-        .better-yasir-po-edit-input.better-yasir-po-qty-input {
+        .better-yasir-po-qty-input {
           width: 52px;
         }
-        .better-yasir-po-edit-input.better-yasir-po-price-input {
-          width: 92px;
-        }
-        .better-yasir-po-edit-input:focus {
-          outline: none;
-          box-shadow: 0 0 0 2px rgba(106, 106, 106, 0.55);
-        }
-        .better-yasir-po-card {
-          padding: 8px;
-          margin-bottom: 8px;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-        .better-yasir-po-card-toolbar {
-          display: flex;
-          justify-content: flex-end;
-        }
-        .better-yasir-po-add-btn {
-          margin-top: 6px;
-          width: 100%;
-          flex-shrink: 0;
-        }
-        .better-yasir-po-composer-editor {
-          padding-bottom: 2px;
-          font-size: 10px;
-          line-height: 1.38;
-          flex: 1 1 auto;
-          min-height: 0;
-          overflow-y: auto;
-          overflow-x: hidden;
-        }
-        .better-yasir-po-composer-editor .better-yasir-po-item-trigger,
-        .better-yasir-po-composer-editor .better-yasir-po-item-option {
-          font-size: 10px;
-        }
-        .better-yasir-po-composer-editor .better-yasir-po-edit-input {
-          font-size: 10px;
-          height: 20px;
-          padding: 1px 3px;
-        }
-        .better-yasir-po-composer-line {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 4px 5px;
-          line-height: 1.38;
-        }
-        .better-yasir-po-composer-row-price {
-          margin-top: 6px;
-        }
-        .better-yasir-po-composer-total-block {
-          margin-top: 8px;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 3px;
-          line-height: 1.38;
-        }
-        .better-yasir-po-composer-total-block .better-yasir-po-composer-total-preview {
-          margin-left: 0;
+        .better-yasir-po-price-input {
+          width: 76px;
         }
         .better-yasir-po-composer-picker {
-          flex: 0 1 200px;
+          flex: 1 1 180px;
           min-width: 0;
-          max-width: 200px;
-        }
-        .better-yasir-po-composer-editor .better-yasir-po-item-trigger {
-          width: 180px;
-          max-width: 180px;
-          min-height: 30px;
-          padding: 2px 5px;
-        }
-        .better-yasir-po-composer-editor .better-yasir-po-item-trigger-chevron {
-          font-size: 9px;
-        }
-        .better-yasir-po-row-order {
-          display: flex;
-          flex-direction: row;
-          align-items: flex-start;
-          gap: 6px;
-          padding: 4px 5px;
-          margin-bottom: 3px;
-        }
-        .better-yasir-po-row-em {
-          font-weight: 700;
-        }
-        .better-yasir-po-row-order-body {
-          flex: 1;
-          min-width: 0;
-        }
-        .better-yasir-po-row-order-line {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 3px 5px;
-          line-height: 1.35;
-        }
-        .better-yasir-po-row-order-total {
-          margin-top: 3px;
-          line-height: 1.3;
-          opacity: 0.9;
-        }
-        .better-yasir-po-row-order-actions {
-          flex-shrink: 0;
-          align-self: flex-start;
-          margin-top: -1px;
         }
         .better-yasir-po-item-trigger {
-          width: 100%;
-          display: flex;
-          align-items: center;
+          height: 38px;
           gap: 6px;
-          min-height: 38px;
-          padding: 4px 6px;
-          box-sizing: border-box;
-          text-align: left;
-          color: #fff;
-          background-image: url('${window.BAAssets.url('background-darker')}');
-          border: 2px solid transparent;
-          border-image: url('${window.BAAssets.url('1-frame')}') 4 fill stretch;
-          cursor: pointer;
-        }
-        .better-yasir-po-item-trigger .better-yasir-po-item-slot img,
-        .better-yasir-po-item-option .better-yasir-po-item-slot img {
-          width: 28px;
-          height: 28px;
-          object-fit: contain;
-          flex-shrink: 0;
-        }
-        .better-yasir-po-trigger-visual .container-slot,
-        .better-yasir-po-item-option .container-slot {
-          pointer-events: none;
-          flex-shrink: 0;
-        }
-        .better-yasir-po-item-trigger-chevron {
-          margin-left: auto;
-          opacity: 0.75;
-          font-size: 10px;
-        }
-        .better-yasir-po-item-trigger-placeholder-label {
-          color: rgba(255, 255, 255, 0.38);
-          letter-spacing: 0.12em;
-        }
-        .better-yasir-po-trigger-placeholder-slot {
-          box-sizing: border-box;
-          border-radius: 2px;
-          background: rgba(0, 0, 0, 0.2);
-        }
-        .better-yasir-po-currency-insufficient,
-        .better-yasir-po-currency-insufficient .better-yasir-po-currency-icon {
-          color: #ff6b6b !important;
-        }
-        .better-yasir-po-row-order--suspended {
-          opacity: 1;
-          background-color: rgba(100, 18, 18, 0.88) !important;
-          background-image: none !important;
-          border: 2px solid rgba(255, 90, 90, 0.95) !important;
-          box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
-        }
-        .better-yasir-po-row-order--suspended,
-        .better-yasir-po-row-order--suspended .better-yasir-po-row-order-body,
-        .better-yasir-po-row-order--suspended .better-yasir-po-row-order-line,
-        .better-yasir-po-row-order--suspended .better-yasir-po-row-order-total,
-        .better-yasir-po-row-order--suspended .better-yasir-po-row-em,
-        .better-yasir-po-row-order--suspended .text-whiteRegular,
-        .better-yasir-po-row-order--suspended [class*="text-rarity"] {
-          color: #ffdede !important;
-        }
-        .better-yasir-po-row-order--suspended .better-yasir-po-currency-insufficient,
-        .better-yasir-po-row-order--suspended .better-yasir-po-currency-insufficient .better-yasir-po-currency-inline,
-        .better-yasir-po-row-order--suspended .better-yasir-po-currency-insufficient span {
-          color: #ffb4b4 !important;
-        }
-        .better-yasir-po-row-order--suspended .better-yasir-po-row-order-remove {
-          color: #fff5f5 !important;
-          border-color: rgba(255, 160, 160, 0.85) !important;
-        }
-        .better-yasir-po-row-order--suspended .better-yasir-po-suspended-note {
-          font-size: 9px;
-          line-height: 1.25;
-          margin-top: 4px;
-          color: #ffc8c8 !important;
-          font-weight: 700;
-        }
-        .better-yasir-po-suspended-note {
-          font-size: 9px;
-          line-height: 1.25;
-          margin-top: 4px;
-          color: #ff9a9a;
-        }
-        .better-yasir-po-item-picker-root {
-          position: relative;
-          z-index: 2;
+          padding: 2px 6px 2px 2px;
         }
         .better-yasir-po-item-list {
           display: none;
           flex-direction: column;
-          gap: 4px;
           box-sizing: border-box;
-          padding: 6px;
-          background: rgba(22, 22, 28, 0.98);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          border-radius: 4px;
-          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
         }
         .better-yasir-po-item-option {
           display: flex;
           align-items: center;
           gap: 6px;
-          width: 100%;
-          min-height: 36px;
-          padding: 4px 6px;
-          box-sizing: border-box;
+          flex: 0 0 auto;
+          padding: 2px 6px 2px 2px;
           text-align: left;
-          color: #fff;
-          background-image: url('${window.BAAssets.url('background-darker')}');
-          border: 2px solid transparent;
-          border-image: url('${window.BAAssets.url('1-frame')}') 4 fill stretch;
-          cursor: pointer;
         }
-        .better-yasir-po-item-option:hover {
-          filter: brightness(1.08);
-        }
-        .better-yasir-po-item-slot {
-          width: 32px;
-          height: 32px;
+        .better-yasir-po-item-trigger .container-slot,
+        .better-yasir-po-item-option .container-slot {
+          pointer-events: none;
           flex-shrink: 0;
-          display: grid;
-          place-items: center;
-          background: rgba(0, 0, 0, 0.25);
-          border: 2px solid transparent;
-          border-image: url('${window.BAAssets.url('1-frame')}') 4 fill stretch;
         }
-    
+        .better-yasir-po-add-btn {
+          width: 100%;
+          min-height: 25px;
+          margin-top: 6px;
+        }
+        .better-yasir-po-list,
+        .better-yasir-po-history-list {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .better-yasir-po-row-order {
+          display: flex;
+          align-items: flex-start;
+          gap: 6px;
+          padding: 4px 5px;
+        }
+        .better-yasir-po-row-order-body {
+          flex: 1;
+          min-width: 0;
+        }
+        .better-yasir-po-history-row {
+          padding: 4px 5px;
+          overflow-wrap: anywhere;
+        }
+        .better-yasir-muted {
+          color: #a9b0bc;
+        }
+        .better-yasir-po-currency-insufficient,
+        .better-yasir-po-suspended-note {
+          color: #ff7b6b;
+        }
       `;
       
     // =======================
@@ -1395,8 +1101,8 @@
         if (!panel) {
           return;
         }
-        const orderBtn = panel.querySelector('[data-better-yasir-tab="orders"]');
-        const historyBtn = panel.querySelector('[data-better-yasir-tab="history"]');
+        const orderBtn = panel.querySelector('[data-tab="orders"]');
+        const historyBtn = panel.querySelector('[data-tab="history"]');
         if (!orderBtn || !historyBtn) {
           return;
         }
@@ -3254,90 +2960,12 @@
         };
       }
       
-      function applyYasirSettingsPanelLayout(panel) {
-        if (!panel) return;
-        const isBelow = panel.dataset.placement === 'below';
-
-        Object.assign(panel.style, {
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          minHeight: '0'
-        });
-
-        const header = panel.querySelector('.better-yasir-settings-panel-header');
-        if (header) {
-          header.style.flexShrink = '0';
-        }
-
-        const main = panel.querySelector('.better-yasir-settings-main');
-        if (main) {
-          Object.assign(main.style, {
-            flex: '1 1 auto',
-            minHeight: '0',
-            minWidth: '0',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column'
-          });
-        }
-        const tabPanels = panel.querySelector('.better-yasir-settings-tab-panels');
-        if (tabPanels) {
-          Object.assign(tabPanels.style, {
-            flex: '1 1 auto',
-            minHeight: '0',
-            minWidth: '0',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column'
-          });
-        }
-
-        panel.querySelectorAll('.better-yasir-settings-tab-panel').forEach((tabPanel) => {
-          const isOrders = tabPanel.classList.contains('better-yasir-settings-tab-panel--po-orders');
-          const isActive = tabPanel.classList.contains('is-active');
-          Object.assign(tabPanel.style, {
-            flex: isActive ? '1 1 auto' : '0 0 auto',
-            minHeight: isActive ? '0' : '',
-            display: isActive ? 'flex' : 'none',
-            flexDirection: 'column',
-            overflowX: 'hidden',
-            overflowY: isActive && (!isOrders || isBelow) ? 'auto' : (isOrders ? 'hidden' : 'auto')
-          });
-        });
-
-        const placed = panel.querySelector('.better-yasir-po-placed');
-        const placedScroll = panel.querySelector('.better-yasir-po-placed-scroll');
-        if (!isBelow && placed && placedScroll) {
-          Object.assign(placed.style, {
-            flex: '1 1 auto',
-            minHeight: '0',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column'
-          });
-          Object.assign(placedScroll.style, {
-            flex: '1 1 auto',
-            minHeight: '0',
-            overflowY: 'auto',
-            overflowX: 'hidden',
-            WebkitOverflowScrolling: 'touch'
-          });
-        }
-      }
-      
-      const YASIR_SETTINGS_BTN_BASE = 'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
-      
-      function yasirSettingsFooterButtonClass() {
-        return `${YASIR_SETTINGS_BTN_BASE} frame-1-blue active:frame-pressed-1-blue surface-blue text-whiteHighlight`;
-      }
-      
       function refreshBetterYasirFooterOrdersIndicator() {
         const hasOrders = loadYasirPoOrdersFromStorage().length > 0;
         const tabLabel = t('mods.betterYasir.tabSettings');
         const queuedTip = t('mods.betterYasir.footerOrdersHasQueuedTooltip');
         document.querySelectorAll('[data-better-yasir-footer-settings]').forEach((btn) => {
-          btn.className = yasirSettingsFooterButtonClass();
+          btn.className = window.BAPanelStyle.classes.buttonInfo;
           let warn = btn.querySelector('[data-better-yasir-footer-po-warn]');
           if (hasOrders) {
             if (!warn) {
@@ -3347,7 +2975,7 @@
               warn.className = 'better-yasir-footer-po-warn';
               warn.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
               warn.style.cssText =
-                'font-size:12px;line-height:1;display:inline-flex;align-items:center;margin-right:3px;color:#ffc107;flex-shrink:0;';
+                'line-height:1;display:inline-flex;align-items:center;margin-right:3px;color:#ffc107;flex-shrink:0;';
               btn.insertBefore(warn, btn.firstChild);
             }
             btn.title = queuedTip;
@@ -3377,8 +3005,6 @@
 
         panel.style.position = 'absolute';
         panel.style.zIndex = '2';
-        panel.style.boxSizing = 'border-box';
-        panel.style.minWidth = '0';
 
         let panelWidth;
         let panelHeight;
@@ -3386,21 +3012,12 @@
         let top;
 
         if (fitsRight) {
-          panel.dataset.placement = 'right';
           panelWidth = Math.min(targetWidth, spaceRight);
           left = dialogWidth;
-          top = 0;
-          panelHeight = Math.min(targetHeight, dialogHeight, viewportHeight - pad * 2);
-          const panelBottomVp = modalRect.top + top + panelHeight;
-          if (panelBottomVp > viewportHeight - pad) {
-            top = Math.max(0, viewportHeight - pad - panelHeight - modalRect.top);
-          }
-          if (modalRect.top + top < pad) {
-            top = Math.max(0, pad - modalRect.top);
-            panelHeight = Math.min(panelHeight, viewportHeight - pad * 2);
-          }
+          // Same top and height as the shop (only its visible part when the shop is taller than the screen)
+          top = Math.max(0, -modalRect.top);
+          panelHeight = Math.min(dialogHeight, viewportHeight);
         } else {
-          panel.dataset.placement = 'below';
           panelWidth = Math.min(targetWidth, viewportWidth - pad * 2);
 
           let leftVp = modalRect.left + (modalRect.width - panelWidth) / 2;
@@ -3418,9 +3035,9 @@
         panel.style.width = `${panelWidth}px`;
         panel.style.maxWidth = `${panelWidth}px`;
         panel.style.height = `${panelHeight}px`;
-        panel.style.left = `${left}px`;
-        panel.style.top = `${top}px`;
-        applyYasirSettingsPanelLayout(panel);
+        // Absolute offsets start inside the dialog's border
+        panel.style.left = `${left - dialogEl.clientLeft}px`;
+        panel.style.top = `${top - dialogEl.clientTop}px`;
       }
       
       function cleanupYasirSettingsPanel() {
@@ -3585,7 +3202,8 @@
       
       function createYasirPoStaticItemIcon(src, altText) {
         const slot = document.createElement('div');
-        slot.className = 'better-yasir-po-item-slot';
+        slot.className = 'container-slot surface-darker grid place-items-center';
+        slot.style.cssText = 'width:32px;height:32px;flex-shrink:0;padding:0;';
         const im = document.createElement('img');
         im.alt = altText || '';
         im.className = 'pixelated';
@@ -3606,9 +3224,9 @@
       function createYasirPoNumberInput(ariaLabelKey, widthClass) {
         const inp = document.createElement('input');
         inp.type = 'text';
-        inp.inputMode = 'numeric';
+        window.BAQuantityInput.digitsOnly(inp);
         inp.autocomplete = 'off';
-        inp.className = `better-yasir-po-edit-input pixel-font-14 ${widthClass}`;
+        inp.className = `ba-num better-yasir-po-edit-input pixel-font-14 ${widthClass}`;
         inp.setAttribute('aria-label', t(ariaLabelKey));
         return inp;
       }
@@ -4390,19 +4008,17 @@
       
       function yasirPoFillTotalWithCurrencyIcon(targetEl, parts, placeholderText, fillOpts) {
         targetEl.replaceChildren();
-        targetEl.classList.remove('better-yasir-po-currency-insufficient');
         if (!parts) {
           targetEl.textContent = placeholderText;
           return;
         }
         const insufficient = fillOpts && fillOpts.insufficient === true;
         const wrap = document.createElement('span');
-        wrap.className = 'better-yasir-po-currency-inline better-yasir-po-row-em';
+        wrap.className = 'better-yasir-po-currency-inline text-whiteBrightest';
         if (insufficient) {
-          wrap.classList.add('better-yasir-po-currency-insufficient');
+          wrap.className = 'better-yasir-po-currency-inline better-yasir-po-currency-insufficient';
         }
         const amt = document.createElement('span');
-        amt.style.letterSpacing = '0.02em';
         amt.textContent = parts.amount;
         wrap.appendChild(amt);
         const im = document.createElement('img');
@@ -4412,32 +4028,16 @@
             ? t('mods.betterYasir.settingsPoCurrencyGoldIconAlt')
             : t('mods.betterYasir.settingsPoCurrencyDustIconAlt');
         im.src = parts.kind === 'gold' ? YASIR_PO_GOLD_ICON_SRC : YASIR_PO_DUST_ICON_SRC;
-        im.width = 13;
-        im.height = 13;
         wrap.appendChild(im);
         targetEl.appendChild(wrap);
-        if (insufficient) {
-          targetEl.classList.add('better-yasir-po-currency-insufficient');
-        }
       }
       
       function createYasirSettingsSidePanel() {
+        const PS = window.BAPanelStyle;
+        PS.ensureStyles();
         const panel = document.createElement('div');
         panel.id = 'better-yasir-settings-panel';
-        panel.classList.add('better-yasir-orders-typography');
-        panel.style.cssText = `
-          background: url('${window.BAAssets.url('background-dark')}') repeat;
-          color: #fff;
-          font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-          border: 4px solid transparent;
-          border-image: url('${window.BAAssets.url('3-frame')}') 6 fill stretch;
-          border-radius: 6px;
-          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          min-width: 0;
-        `;
+        panel.className = 'better-yasir-panel frame-1 surface-regular pixel-font-14 text-whiteRegular';
         
         const stopIfNonInteractive = (event) => {
           const target = event.target;
@@ -4456,55 +4056,33 @@
         addManagedEventListener(panel, 'mousedown', stopIfNonInteractive);
         addManagedEventListener(panel, 'mouseup', stopIfNonInteractive);
         
+        const sectionTitle = (text) => {
+          const title = document.createElement('h4');
+          title.className = 'better-yasir-section-title text-whiteBrightest';
+          title.textContent = text;
+          return title;
+        };
+        
         const panelHeader = document.createElement('div');
-        panelHeader.className = 'better-yasir-settings-panel-header';
+        panelHeader.className = `better-yasir-panel-header ${PS.classes.inset}`;
         const panelTitle = document.createElement('h3');
-        panelTitle.className = 'better-yasir-settings-section-title';
-        panelTitle.style.marginBottom = '0';
+        panelTitle.className = 'better-yasir-panel-title pixel-font-16 text-whiteBrightest';
         panelTitle.textContent = t('mods.betterYasir.tabSettings');
-        panelHeader.appendChild(panelTitle);
+        panelHeader.append(panelTitle, PS.closeButton({ title: t('common.close'), onClick: () => cleanupYasirSettingsPanel() }));
         
-        const tabBar = document.createElement('div');
-        tabBar.className = 'better-yasir-settings-tab-bar';
-        const tabBtnOrders = document.createElement('button');
-        tabBtnOrders.type = 'button';
-        tabBtnOrders.className = `better-yasir-settings-tab is-active ${YASIR_SETTINGS_BTN_BASE} frame-1 active:frame-pressed-1 surface-regular text-whiteRegular`;
-        tabBtnOrders.dataset.betterYasirTab = 'orders';
-        tabBtnOrders.textContent = t('mods.betterYasir.settingsPurchaseOrdersTitle');
-        tabBtnOrders.setAttribute('aria-selected', 'true');
-        const tabBtnHistory = document.createElement('button');
-        tabBtnHistory.type = 'button';
-        tabBtnHistory.className = `better-yasir-settings-tab ${YASIR_SETTINGS_BTN_BASE} frame-1 active:frame-pressed-1 surface-regular text-whiteRegular`;
-        tabBtnHistory.dataset.betterYasirTab = 'history';
-        tabBtnHistory.textContent = t('mods.betterYasir.settingsPurchaseHistoryTitle');
-        tabBtnHistory.setAttribute('aria-selected', 'false');
-        tabBar.appendChild(tabBtnOrders);
-        tabBar.appendChild(tabBtnHistory);
-        panelHeader.appendChild(tabBar);
-        panel.appendChild(panelHeader);
+        const tabs = PS.tabBar([
+          { id: 'orders', label: t('mods.betterYasir.settingsPurchaseOrdersTitle') },
+          { id: 'history', label: t('mods.betterYasir.settingsPurchaseHistoryTitle') }
+        ], { active: 'orders', onSelect: (id) => setOrdersSettingsTab(id) });
         
-        const mainContainer = document.createElement('div');
-        mainContainer.className = 'better-yasir-settings-main';
-        
-        const tabPanelsWrap = document.createElement('div');
-        tabPanelsWrap.className = 'better-yasir-settings-tab-panels';
-        
-        const tabPanelOrders = document.createElement('div');
-        tabPanelOrders.className =
-          'better-yasir-settings-tab-panel is-active better-yasir-settings-tab-panel--po-orders';
-        tabPanelOrders.dataset.betterYasirOrdersTab = 'orders';
-        
-        const tabPanelHistory = document.createElement('div');
-        tabPanelHistory.className = 'better-yasir-settings-tab-panel';
-        tabPanelHistory.dataset.betterYasirOrdersTab = 'history';
-        
-        const poColTitle = document.createElement('h4');
-        poColTitle.className = 'better-yasir-settings-section-title';
-        poColTitle.textContent = t('mods.betterYasir.settingsPoComposerSectionTitle');
-        tabPanelOrders.appendChild(poColTitle);
-        
-        const composerTop = document.createElement('div');
-        composerTop.className = 'better-yasir-po-composer';
+        const ordersContent = document.createElement('div');
+        ordersContent.className = 'better-yasir-tab-content';
+        const historyContent = document.createElement('div');
+        historyContent.className = 'better-yasir-tab-content';
+        const tabPanelOrders = PS.insetList(ordersContent);
+        const tabPanelHistory = PS.insetList(historyContent);
+        tabPanelHistory.style.display = 'none';
+        panel.append(panelHeader, tabs.bar, tabPanelOrders, tabPanelHistory);
         
         const PO_PICKER_ITEMS = [
           { key: 'diceManipulator3', labelKey: 'mods.betterYasir.settingsPoItemDiceRare', rarityClass: 'text-rarity-3', kind: 'dice', rarity: 3 },
@@ -4527,25 +4105,24 @@
         
         function mountYasirPoItemPicker(initialEntry, onItemChange) {
           const itemPickerWrap = document.createElement('div');
-          itemPickerWrap.className = 'better-yasir-po-item-picker-root';
-          itemPickerWrap.style.marginTop = '0';
+          itemPickerWrap.className = 'better-yasir-po-composer-picker';
           
           const itemList = document.createElement('div');
-          itemList.className = 'better-yasir-po-item-list';
+          itemList.className = 'better-yasir-po-item-list frame-pressed-1 surface-dark ba-scroll-native pixel-font-14 text-whiteRegular';
           itemList.dataset.open = 'false';
           itemList.style.display = 'none';
           
           const trigger = document.createElement('button');
           trigger.type = 'button';
-          trigger.className = 'better-yasir-po-item-trigger';
+          trigger.className = 'better-yasir-po-item-trigger ba-dd-button focus-style-visible tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular pixel-font-14';
           
           const triggerVisualHost = document.createElement('div');
-          triggerVisualHost.className = 'better-yasir-po-trigger-visual flex shrink-0 items-center justify-center';
+          triggerVisualHost.className = 'flex shrink-0 items-center justify-center';
           const triggerLabel = document.createElement('span');
           triggerLabel.className = 'flex-1 min-w-0 truncate';
           const chev = document.createElement('span');
-          chev.className = 'better-yasir-po-item-trigger-chevron';
-          chev.textContent = '▼';
+          chev.className = 'ba-dd-arrow';
+          PS.setIcon(chev, 'chevron-down');
           trigger.appendChild(triggerVisualHost);
           trigger.appendChild(triggerLabel);
           trigger.appendChild(chev);
@@ -4553,12 +4130,12 @@
           function renderTriggerPlaceholder() {
             triggerVisualHost.replaceChildren();
             const ph = document.createElement('div');
-            ph.className = 'better-yasir-po-trigger-placeholder-slot';
+            ph.className = 'container-slot surface-darker';
             ph.setAttribute('aria-hidden', 'true');
-            ph.style.cssText = 'width:32px;height:32px;min-width:32px;min-height:32px;flex-shrink:0;';
+            ph.style.cssText = 'width:32px;height:32px;min-width:32px;min-height:32px;flex-shrink:0;padding:0;';
             triggerVisualHost.appendChild(ph);
             triggerLabel.className =
-              'flex-1 min-w-0 truncate better-yasir-po-item-trigger-placeholder-label';
+              'flex-1 min-w-0 truncate better-yasir-muted';
             const phText = t('mods.betterYasir.settingsPoSelectItemPlaceholder');
             triggerLabel.textContent = phText;
             trigger.removeAttribute('data-selected-key');
@@ -4586,7 +4163,6 @@
           let listOpen = false;
           let ddScrollKey = null;
           let ddResizeKey = null;
-          let ddPanelScrollKeys = [];
           let ddDocPtrKey = null;
           let ddDocMouseKey = null;
           let ddDocClickKey = null;
@@ -4656,8 +4232,6 @@
               removeManagedEventListener(ddResizeKey);
               ddResizeKey = null;
             }
-            ddPanelScrollKeys.forEach((k) => removeManagedEventListener(k));
-            ddPanelScrollKeys = [];
             if (ddDocPtrKey) {
               removeManagedEventListener(ddDocPtrKey);
               ddDocPtrKey = null;
@@ -4681,7 +4255,7 @@
             itemList.style.display = 'none';
             itemList.removeAttribute('data-better-yasir-po-floating');
             trigger.setAttribute('aria-expanded', 'false');
-            chev.textContent = '▼';
+            PS.setIcon(chev, 'chevron-down');
             unbindFloatingListListeners();
             itemList.style.position = '';
             itemList.style.left = '';
@@ -4741,20 +4315,10 @@
             floatRoot.appendChild(itemList);
             itemList.style.display = 'flex';
             repositionFloatingList();
-            chev.textContent = '▲';
+            PS.setIcon(chev, 'chevron-up');
             const onRepos = () => repositionFloatingList();
             ddScrollKey = addManagedEventListener(window, 'scroll', onRepos, true);
             ddResizeKey = addManagedEventListener(window, 'resize', onRepos, { passive: true });
-            const panelRoot = itemPickerWrap.closest('#better-yasir-settings-panel');
-            if (panelRoot) {
-              const scrollEls = [panelRoot];
-              panelRoot.querySelectorAll(
-                '.better-yasir-settings-main, .better-yasir-settings-tab-panels, .better-yasir-settings-tab-panel'
-              ).forEach((el) => scrollEls.push(el));
-              scrollEls.forEach((el) => {
-                ddPanelScrollKeys.push(addManagedEventListener(el, 'scroll', onRepos, { passive: true }));
-              });
-            }
             const docClose = (ev) => {
               if (!itemPickerWrap.isConnected) {
                 closePoItemList();
@@ -4795,12 +4359,13 @@
           PO_PICKER_ITEMS.forEach((entry) => {
             const opt = document.createElement('button');
             opt.type = 'button';
-            opt.className = 'better-yasir-po-item-option';
+            opt.className = 'better-yasir-po-item-option ba-dd-option';
+            opt.dataset.selected = 'false';
             opt.dataset.itemKey = entry.key;
             opt.style.touchAction = 'manipulation';
             opt.appendChild(createYasirPoItemPickerVisual(entry));
             const lab = document.createElement('span');
-            lab.className = `flex-1 min-w-0 leading-tight ${entry.rarityClass}`.trim();
+            lab.className = `flex-1 min-w-0 truncate ${entry.rarityClass}`.trim();
             lab.textContent = t(entry.labelKey);
             opt.appendChild(lab);
             function pickPoItemOption(e) {
@@ -4843,10 +4408,10 @@
         }
         
         const composerEditor = document.createElement('div');
-        composerEditor.className = 'better-yasir-po-composer-editor';
+        composerEditor.className = 'better-yasir-po-composer';
         
         const composerLineBuy = document.createElement('div');
-        composerLineBuy.className = 'better-yasir-po-composer-line text-whiteRegular';
+        composerLineBuy.className = 'better-yasir-po-line';
         
         const buyLbl = document.createElement('span');
         buyLbl.textContent = t('mods.betterYasir.settingsPoBuy');
@@ -4861,8 +4426,7 @@
         composerLineBuy.appendChild(ofOnlyLbl);
         
         const composerLinePrice = document.createElement('div');
-        composerLinePrice.className =
-          'better-yasir-po-composer-line better-yasir-po-composer-row-price text-whiteRegular';
+        composerLinePrice.className = 'better-yasir-po-line';
         
         function getComposerItemKey() {
           return composerEditor.querySelector('.better-yasir-po-item-trigger')?.dataset?.selectedKey;
@@ -4885,7 +4449,6 @@
         const whenSuffix = document.createElement('span');
         whenSuffix.textContent = t('mods.betterYasir.settingsPoPriceLimitSuffix');
         const priceLineDust = document.createElement('span');
-        priceLineDust.className = 'better-yasir-po-ref-dust';
         priceLineDust.style.display = 'none';
         composerLinePrice.appendChild(whenPrefix);
         composerLinePrice.appendChild(priceComposerInput);
@@ -4919,13 +4482,10 @@
         }
         
         const totalPreviewRow = document.createElement('div');
-        totalPreviewRow.className = 'better-yasir-po-composer-total-block text-whiteRegular';
-        totalPreviewRow.style.cssText = 'opacity:0.92;font-size:10px;';
+        totalPreviewRow.className = 'better-yasir-po-line';
         const totalPreviewLbl = document.createElement('div');
         totalPreviewLbl.textContent = `${t('mods.betterYasir.settingsPoTotalCost')}:`;
         const totalPreviewVal = document.createElement('div');
-        totalPreviewVal.className = 'better-yasir-po-composer-total-preview';
-        totalPreviewVal.style.letterSpacing = '0.02em';
         totalPreviewRow.appendChild(totalPreviewLbl);
         totalPreviewRow.appendChild(totalPreviewVal);
         
@@ -5021,8 +4581,6 @@
           updateComposerPriceDisplay();
           updateComposerTotalPreview();
         });
-        pickerApi.wrap.classList.add('better-yasir-po-composer-picker');
-        
         composerLineBuy.appendChild(pickerApi.wrap);
         
         composerEditor.appendChild(composerLineBuy);
@@ -5095,7 +4653,7 @@
             if (!note) {
               note = document.createElement('div');
               note.dataset.betterYasirPoSuspendedNote = 'true';
-              note.className = 'better-yasir-po-suspended-note text-whiteRegular';
+              note.className = 'better-yasir-po-suspended-note';
               note.textContent =
                 rule?.currency === 'dust'
                   ? t('mods.betterYasir.settingsPoOrderSuspendedDust')
@@ -5178,7 +4736,7 @@
           
           const card = document.createElement('div');
           card.dataset.betterYasirPoCard = 'true';
-          card.className = 'better-yasir-po-row-order frame-pressed-1 surface-dark';
+          card.className = 'better-yasir-po-row-order frame-1 surface-regular';
           card.dataset.poItemKey = itemKey;
           card.dataset.poQty = String(qty);
           
@@ -5206,14 +4764,14 @@
           );
           
           const line1 = document.createElement('div');
-          line1.className = 'better-yasir-po-row-order-line text-whiteRegular';
+          line1.className = 'better-yasir-po-row-order-line';
           
           const spanBuy = document.createElement('span');
           spanBuy.textContent = t('mods.betterYasir.settingsPoBuy');
           line1.appendChild(spanBuy);
           
           const spanQty = document.createElement('span');
-          spanQty.className = 'better-yasir-po-row-em';
+          spanQty.className = 'text-whiteBrightest';
           spanQty.textContent = formatYasirPoAmount(qty);
           line1.appendChild(spanQty);
           
@@ -5232,9 +4790,8 @@
             wp.textContent = t('mods.betterYasir.settingsPoPriceLimitPrefix');
             line1.appendChild(wp);
             const pr = document.createElement('span');
-            pr.className = 'better-yasir-po-row-em';
+            pr.className = 'text-whiteBrightest';
             pr.textContent = formatYasirPoAmount(listingGold);
-            pr.style.letterSpacing = '0.02em';
             line1.appendChild(pr);
             const ws = document.createElement('span');
             ws.textContent = t('mods.betterYasir.settingsPoPriceLimitSuffix');
@@ -5247,7 +4804,7 @@
             if (dustParts.length === 2) {
               dustSpan.appendChild(document.createTextNode(dustParts[0]));
               const dustBold = document.createElement('span');
-              dustBold.className = 'better-yasir-po-row-em';
+              dustBold.className = 'text-whiteBrightest';
               dustBold.textContent = dustAmt;
               dustSpan.appendChild(dustBold);
               dustSpan.appendChild(document.createTextNode(dustParts[1]));
@@ -5256,9 +4813,11 @@
             }
             line1.appendChild(dustSpan);
           }
+          // Space between the parts (the line wraps as normal text)
+          [...line1.children].slice(1).forEach((part) => part.before(' '));
           
           const line2 = document.createElement('div');
-          line2.className = 'better-yasir-po-row-order-total text-whiteRegular';
+          line2.className = 'better-yasir-po-row-order-total';
           line2.appendChild(
             document.createTextNode(`${t('mods.betterYasir.settingsPoTotalCost')}: `)
           );
@@ -5277,26 +4836,22 @@
           const removeBtn = document.createElement('button');
           removeBtn.type = 'button';
           removeBtn.dataset.betterYasirPoRemove = 'true';
-          removeBtn.className = `better-yasir-po-row-order-remove ${YASIR_SETTINGS_BTN_BASE} frame-1-red active:frame-pressed-1-red surface-red text-whiteHighlight`;
+          removeBtn.className = PS.classes.buttonDanger;
           removeBtn.textContent = t('common.remove');
           addManagedEventListener(removeBtn, 'click', () => {
             card.remove();
             persistPoOrders({});
           });
           
-          const actions = document.createElement('div');
-          actions.className = 'better-yasir-po-row-order-actions';
-          actions.appendChild(removeBtn);
-          
-          card.appendChild(body);
-          card.appendChild(actions);
+          removeBtn.style.flexShrink = '0';
+          card.append(body, removeBtn);
           syncPoOrderCardAffordabilityUi(card);
           return card;
         }
         
         const addPoBtn = document.createElement('button');
         addPoBtn.type = 'button';
-        addPoBtn.className = `${YASIR_SETTINGS_BTN_BASE} frame-1-green active:frame-pressed-1-green surface-green text-whiteHighlight better-yasir-po-add-btn`;
+        addPoBtn.className = `better-yasir-po-add-btn ${PS.classes.buttonPrimary}`;
         addPoBtn.textContent = t('mods.betterYasir.settingsPoAdd');
         addManagedEventListener(addPoBtn, 'click', () => {
           const key = getComposerItemKey();
@@ -5331,21 +4886,6 @@
           }
         });
         
-        const queuedOrdersTitle = document.createElement('h4');
-        queuedOrdersTitle.className = 'better-yasir-settings-section-title is-compact';
-        queuedOrdersTitle.textContent = t('mods.betterYasir.settingsPlacedOrdersTitle');
-        
-        const placedWrap = document.createElement('div');
-        placedWrap.className = 'better-yasir-po-placed';
-        const placedScroll = document.createElement('div');
-        placedScroll.className = 'better-yasir-po-placed-scroll';
-        placedScroll.appendChild(poListEl);
-        
-        composerTop.appendChild(composerEditor);
-        composerTop.appendChild(addPoBtn);
-        placedWrap.appendChild(queuedOrdersTitle);
-        placedWrap.appendChild(placedScroll);
-        
         loadYasirPoOrdersFromStorage().forEach((rec) => {
           if (!rec.itemKey || !Number.isFinite(rec.qty)) {
             return;
@@ -5364,17 +4904,18 @@
         updateComposerPriceDisplay();
         updateComposerTotalPreview();
         
-        tabPanelOrders.appendChild(composerTop);
-        tabPanelOrders.appendChild(placedWrap);
+        ordersContent.append(
+          sectionTitle(t('mods.betterYasir.settingsPoComposerSectionTitle')),
+          composerEditor,
+          addPoBtn,
+          PS.separator(),
+          sectionTitle(t('mods.betterYasir.settingsPlacedOrdersTitle')),
+          poListEl
+        );
         
-        const histTitleH = document.createElement('h4');
-        histTitleH.className = 'better-yasir-settings-section-title';
-        histTitleH.textContent = t('mods.betterYasir.settingsPurchaseHistoryTitle');
         const histContainer = document.createElement('div');
-        histContainer.className = 'better-yasir-po-history-list text-whiteRegular';
-        histContainer.style.opacity = '0.9';
-        tabPanelHistory.appendChild(histTitleH);
-        tabPanelHistory.appendChild(histContainer);
+        histContainer.className = 'better-yasir-po-history-list';
+        historyContent.appendChild(histContainer);
         
         function renderYasirPurchaseHistoryInto(container) {
           container.replaceChildren();
@@ -5392,23 +4933,27 @@
           }
           if (entries.length === 0) {
             const p = document.createElement('p');
-            p.className = 'text-whiteRegular';
-            p.style.cssText = 'margin:0;opacity:0.85;line-height:1.38;';
+            p.className = 'better-yasir-muted';
+            p.style.margin = '0';
             p.textContent = t('mods.betterYasir.settingsPoHistoryEmpty');
             container.appendChild(p);
             return;
           }
           entries.forEach((e) => {
             const row = document.createElement('div');
-            row.className = 'better-yasir-po-history-row frame-pressed-1 surface-dark';
-            row.style.cssText = 'padding:6px 8px;margin-bottom:4px;line-height:1.35;';
+            row.className = 'better-yasir-po-history-row frame-1 surface-regular';
             const time = new Date(e.ts).toLocaleString(undefined, {
               dateStyle: 'short',
               timeStyle: 'short',
               hour12: false
             });
             const normalizedLine = String(e.line || '').replace(/(\d)[\u00A0\u202F](?=\d{3}\b)/g, '$1,');
-            row.textContent = `${time} — ${normalizedLine}`;
+            const when = document.createElement('div');
+            when.className = 'better-yasir-muted';
+            when.textContent = time;
+            const what = document.createElement('div');
+            what.textContent = normalizedLine;
+            row.append(when, what);
             container.appendChild(row);
           });
         }
@@ -5416,33 +4961,15 @@
         function setOrdersSettingsTab(which) {
           refreshBetterYasirOrdersPanelTabCounts();
           const showOrders = which === 'orders';
-          tabPanelOrders.classList.toggle('is-active', showOrders);
-          tabPanelHistory.classList.toggle('is-active', !showOrders);
-          tabBtnOrders.classList.toggle('is-active', showOrders);
-          tabBtnHistory.classList.toggle('is-active', !showOrders);
-          tabBtnOrders.setAttribute('aria-selected', showOrders ? 'true' : 'false');
-          tabBtnHistory.setAttribute('aria-selected', showOrders ? 'false' : 'true');
+          tabs.setActive(which);
+          tabPanelOrders.style.display = showOrders ? 'flex' : 'none';
+          tabPanelHistory.style.display = showOrders ? 'none' : 'flex';
           if (showOrders) {
             refreshPoOrdersAffordability();
           } else {
             renderYasirPurchaseHistoryInto(histContainer);
           }
-          applyYasirSettingsPanelLayout(panel);
         }
-        
-        addManagedEventListener(tabBtnOrders, 'click', (e) => {
-          e.stopPropagation();
-          setOrdersSettingsTab('orders');
-        });
-        addManagedEventListener(tabBtnHistory, 'click', (e) => {
-          e.stopPropagation();
-          setOrdersSettingsTab('history');
-        });
-        
-        tabPanelsWrap.appendChild(tabPanelOrders);
-        tabPanelsWrap.appendChild(tabPanelHistory);
-        mainContainer.appendChild(tabPanelsWrap);
-        panel.appendChild(mainContainer);
         
         panel._betterYasirRefreshPoAffordability = refreshPoOrdersAffordability;
         panel._betterYasirClosePoItemList = pickerApi.closePoItemList;
@@ -5538,7 +5065,7 @@
         footerBtn.type = 'button';
         footerBtn.dataset.betterYasirFooterSettings = 'true';
         footerBtn.textContent = t('mods.betterYasir.tabSettings');
-        footerBtn.className = yasirSettingsFooterButtonClass();
+        footerBtn.className = window.BAPanelStyle.classes.buttonInfo;
         footerBtn.setAttribute('aria-label', t('mods.betterYasir.tabSettings'));
         addManagedEventListener(footerBtn, 'click', () => {
           if (yasirActiveSettingsPanel) {

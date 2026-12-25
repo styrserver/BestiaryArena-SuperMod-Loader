@@ -380,7 +380,7 @@ button.className = PS.button;                       // native game button (frame
 ```
 
 Also shared there: `separator()` and `titledSeparator()` (Codex-style divider / titled divider), `setIcon(el, 'x')`
-(the game's 11px line icons), `scrollArea(content)` (game scrollbar; give the root `flex:1; min-height:0`),
+(the game's 11px line icons), `scrollArea(content)` (game scrollbar; give the root `flex:1; min-height:0`), `insetList(content)` (pressed dark list box around a `scrollArea`, fills a flex column),
 `searchInput({...})` and `dropdown({...})` (game search field and dropdown).
 
 More shared pieces, so no mod has to restyle these:
@@ -388,7 +388,10 @@ More shared pieces, so no mod has to restyle these:
 | Need | Use |
 | --- | --- |
 | Green start/confirm button, red stop/delete button | `PS.buttonPrimary`, `PS.buttonDanger` |
-| Checkbox, number input | class `ba-check`, class `ba-num` on the `<input>` |
+| Checkbox, number input | class `ba-check`, class `ba-num` on the `<input>` (red text: out of range, or `aria-invalid="true"`) |
+| Native `<select>` | class `ba-select pixel-font-14`; set only its width (value color: `--ba-select-color`). Use it over `dropdown()` inside scrolling lists and menus, where a custom list would be cut off |
+| Search field with a button or select beside it | parent class `ba-form-row` (every control 25px high) |
+| Right-click menu | `contextMenu({ x, y, title, onClose })` returns `{ body, footer, button, check, field, place, closeMenu }`. It closes on Escape and outside clicks; give a picker that lives outside the menu `data-ba-menu-part` |
 | Grid of 34px item/creature slots | `slotGrid({ rowGap, autoRows, columns })`; `columns: 0` (default) fits as many as possible, `autoRows: false` lets cells size their own rows |
 | Width of a column that holds `n` slots | `slotGridWidth(n)` |
 | Game PNG icon | `BANativeIcon.el(name, size)` (element) or `BANativeIcon.html(name, size)` (string) |
@@ -414,6 +417,9 @@ Shadows and filters during a resize are handled by the shared CSS (see the stand
 
 Add your own layout classes next to these (`` `my-panel ${PS.shell}` ``). Text colours come from game classes
 (`text-whiteRegular`, `text-whiteBrightest`, `pixel-font-14/16`).
+
+Settings windows opened from a mod button use `api.ui.createConfigPanel` with `createConfigSection` and `createConfigRow`
+(`docs/mod_api.md`), not a floating panel.
 
 #### Panel skeleton
 
@@ -508,14 +514,14 @@ exports = { cleanup: closePanel };
   `frame-1 surface-regular` (lighter, raised). A sticky or fixed strip inside an inset needs `surface-dark` too, so it
   stays opaque. Do not use `surface-darker` for cards (near black); it is for item slots.
 - **Inputs.** Text inputs: `searchInput()`, or on an existing element
-  `focus-style-visible bg-grayRegular text-whiteRegular rounded-none` with `border:0`. Dropdown menus:
-  `frame-pressed-1 surface-dark`.
+  `focus-style-visible bg-grayRegular text-whiteRegular rounded-none` with `border:0`. Native selects: `ba-select`.
+  Dropdown menus: `frame-pressed-1 surface-dark`. Right-click menus: `contextMenu()`, never a hand-built one.
 - **Font sizes.** The pixel font is only crisp at its native sizes: 14px for body text, 16px for titles. Never set
   8-12px on pixel text (blurry, barely readable). Dense monospace output (battle log lines) may use 10-12px, but keep
   one size per block: let child spans `inherit` instead of setting their own. No `letter-spacing` on pixel text.
 - **Colours.** Use one muted grey for secondary text (Better Analytics `--bs-muted: #A9B0BC`). `#555`-`#999` text on the
   dark surface is unreadable. Keep ally green, enemy red and gold as shared CSS variables.
-- **Scrolling.** Use `scrollArea(content)` (game scrollbar). The scroller is the inner viewport, so write
+- **Scrolling.** Use `scrollArea(content)` (game scrollbar; `{ horizontal: true }` scrolls sideways). The scroller is the inner viewport, so write
   `viewport.scrollTop` and put `display:none/flex` on the outer root. Fixed toolbars, filters and search go in a flex
   column *above* the scroll root so the scrollbar sits only beside the list (see Better Analytics' Battle Log tab).
   Lists that use `IntersectionObserver` or restore `scrollTop` on their own scroller keep a native scrollbar; style it
@@ -523,6 +529,8 @@ exports = { cleanup: closePanel };
 - **Shared CSS (`client.js`).** While a grip is dragged, `BAPanel` sets `.resizing` on the panel and the shared CSS drops
   the frame's shadow plus text shadows and filters inside `scrollArea` lists: do not repeat that per mod. Only a list
   with its own native scroller needs its own `.resizing` rule, and only if its rows use those effects. For a list that needs its own native scroller add `ba-scroll-native` (thin neutral scrollbar).
+- **Battle runs.** Use `BARunsChart.create({ runs, t, onBarClick, byFloor })` (`client.js`; Board Analyzer and Manual Runner
+  results) for a sortable chart of runs, and `BARunsChart.sPlusColor()` / `.colors` for matching S+ and result colours.
 - **Sizing.** Minimum width = what the widest row needs at 14px; let columns shrink with `min-width:0;
   overflow:hidden; text-overflow:ellipsis` rather than widening the panel. Keep cards compact: 4-5px card padding,
   `line-height` about 1.2, stats in a wrapping flex row.
@@ -852,7 +860,7 @@ The fix is to always convert these layers to genuinely **sparse** arrays (holes,
 
 The flip side of the above: some native code reads these same layers with a bare `for (const e of room.file.data.actors)` — a `for...of`, which needs the property to merely *exist* as an iterable, empty or not. If a room has zero actors and something responds by doing `delete data.actors` (a pattern used throughout this file — `grep -n "delete.*\.actors\b\|delete.*floorBelowTiles\|delete.*\.blocked\b" mods/OT_Mods/Map_Editor.js` finds every instance), any native component that unconditionally iterates `.actors` throws `TypeError: ... is not iterable` the instant it renders for that room — e.g. the loot-drop-rate tooltip.
 
-**This has no single gate function — audit all of them.** The first fix only touched `sanitizeRoomFileDataForRuntime()` and the crash kept happening, because the actual path exercised (starting an edit session / toggling the allow-spawn overlay for a room with zero native actors) goes through `applySparseActorsToRoomData()` instead — a *more* central function, called on every board sync, that early-returned and did nothing whenever `data.actors` was already `null`/missing. Fixed functions so far: `sanitizeRoomFileDataForRuntime()`, `applySparseActorsToRoomData()`, `applyDomTilesToLiveRefs()`, `clearAllActorsFromMap()` — all now always assign `[]` instead of deleting or no-op'ing. Only the export/compact helpers (building portable JSON, not live state — e.g. `compactRoomFileDataForExport`, `buildNativeRoomExport`'s own patch step) are allowed to drop empty layers; anything that writes to a live room ref or game state must keep the property present.
+**This has no single gate function — audit all of them.** The first fix only touched `sanitizeRoomFileDataForRuntime()` and the crash kept happening, because the actual path exercised (starting an edit session / toggling the allow-spawn overlay for a room with zero native actors) goes through `applySparseActorsToRoomData()` instead — a *more* central function, called on every board sync, that early-returned and did nothing whenever `data.actors` was already `null`/missing. Fixed functions so far: `sanitizeRoomFileDataForRuntime()`, `applySparseActorsToRoomData()`, `clearAllActorsFromMap()` — all now always assign `[]` instead of deleting or no-op'ing. Only the export/compact helpers (building portable JSON, not live state — e.g. `compactRoomFileDataForExport`, `buildNativeRoomExport`'s own patch step) are allowed to drop empty layers; anything that writes to a live room ref or game state must keep the property present.
 
 If a similar crash resurfaces: don't assume the first function you find with the bad pattern is the one actually running on that code path — re-trace the exact call chain from the logged action (e.g. `togglePlacementTile` → `syncMapEditorPlacementAllowSpawnMask` → Custom Battles' `applyPlacementHitboxMask`/`bumpSelectedRoomFileIdentity`, which just spreads whatever `room.file.data` currently has and doesn't fix missing keys) back to whichever normalization function last touched that room's live data, and check *that specific one*.
 

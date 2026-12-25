@@ -73,16 +73,6 @@ const DOM_ACTION_RETRY_DELAY_HIDDEN_MS = 1000;
 const DOM_ACTION_MAX_ATTEMPTS = 5;
 const DOM_ACTION_MAX_ATTEMPTS_HIDDEN = 40;
 
-const COLOR_ACCENT = '#ffe066';
-const COLOR_WHITE = '#fff';
-const COLOR_GRAY = '#888';
-const COLOR_RED = '#ff6b6b';
-const COLOR_YELLOW = '#ffd93d';
-const COLOR_GREEN = '#22c55e';
-const COLOR_DARK_GREEN = '#16a34a';
-const COLOR_DARK_GRAY = '#333';
-const COLOR_BORDER = '#444';
-const COLOR_SUCCESS = '#4ade80';
 
 // ============================================================================
 // 2. STATE MANAGEMENT
@@ -113,7 +103,6 @@ let lastMonitoredStamina = null;
 let boardStateUnsubscribe = null;
 let autoplayStopCheckTimeout = null;
 let stateFlagTimeouts = [];
-let modalTimeouts = [];
 let otherTimeouts = [];
 let isBootReady = false; // Set once via the shared ModCoordination.onReady() boot-grace signal
 let staminaModsLoadedUnsubscribe = null;
@@ -2084,7 +2073,7 @@ function createButton() {
         tooltip: t('mods.staminaOptimizer.buttonTooltip'),
         primary: isAutomationEnabled,
         onClick: () => {
-            openSettingsModal();
+            toggleSettingsPanel();
         }
     });
 }
@@ -2097,780 +2086,151 @@ function updateButton() {
 }
 
 // ============================================================================
-// 11. SETTINGS MODAL
+// 11. SETTINGS WINDOW
 // ============================================================================
 
-let activeModal = null;
-let modalInProgress = false;
-let lastModalCall = 0;
-let modalCleanupObserver = null;
-let staminaOptimizerModalLayoutCleanup = null;
+function setAutomationEnabled(enabled) {
+    isAutomationEnabled = enabled ? AUTOMATION_ENABLED : AUTOMATION_DISABLED;
+    saveAutomationState();
+    syncModCoordinationState();
+    updateButton();
 
-const MODAL_CONFIG = {
-    width: 450,
-    height: 400,
-    contentInset: 30,
-    viewportPadding: 16,
-    minWidth: 280,
-    minHeight: 220
-};
-
-function getStaminaOptimizerModalDimensions() {
-    const pad = MODAL_CONFIG.viewportPadding * 2;
-    return {
-        width: Math.max(
-            MODAL_CONFIG.minWidth,
-            Math.min(MODAL_CONFIG.width, window.innerWidth - pad)
-        ),
-        height: Math.max(
-            MODAL_CONFIG.minHeight,
-            Math.min(MODAL_CONFIG.height, window.innerHeight - pad)
-        )
-    };
-}
-
-function getStaminaOptimizerContentWidth(modalWidth) {
-    return Math.max(240, modalWidth - MODAL_CONFIG.contentInset);
-}
-
-function getStaminaOptimizerDialog(modalRef) {
-    if (modalRef?.element) return modalRef.element;
-    if (modalRef instanceof HTMLElement) return modalRef;
-    return document.querySelector('div[role="dialog"][data-state="open"]');
-}
-
-function clearStaminaOptimizerModalLayoutCleanup() {
-    if (staminaOptimizerModalLayoutCleanup) {
-        staminaOptimizerModalLayoutCleanup();
-        staminaOptimizerModalLayoutCleanup = null;
+    if (isAutomationEnabled) {
+        startStaminaMonitoring();
+        startAutoplayStateMonitoring();
+        setupBestiaryRefillMonitoring();
+        return;
+    }
+    stopStaminaMonitoring();
+    stopAutoplayStateMonitoring();
+    if (isCurrentlyActive && wasInitiatedByMod) {
+        stopAutoplay();
     }
 }
 
-function applyStaminaOptimizerModalLayout(modalRef, contentRoot, dimensions) {
-    const dialog = getStaminaOptimizerDialog(modalRef);
-    if (!dialog) return;
-
-    const { width, height } = dimensions;
-    const contentWidth = getStaminaOptimizerContentWidth(width);
-
-    dialog.style.width = `${width}px`;
-    dialog.style.minWidth = '0';
-    dialog.style.maxWidth = `${width}px`;
-    dialog.style.height = `${height}px`;
-    dialog.style.minHeight = '0';
-    dialog.style.maxHeight = `${height}px`;
-    dialog.style.boxSizing = 'border-box';
-    dialog.classList.remove('max-w-[300px]');
-
-    const rootWrapper = dialog.querySelector(':scope > div');
-    if (rootWrapper) {
-        rootWrapper.style.height = '100%';
-        rootWrapper.style.display = 'flex';
-        rootWrapper.style.flexDirection = 'column';
-        rootWrapper.style.flex = '1 1 0';
-        rootWrapper.style.minHeight = '0';
-    }
-
-    const contentContainer = dialog.querySelector('.widget-bottom');
-    if (contentContainer) {
-        Object.assign(contentContainer.style, {
-            flex: '1 1 auto',
-            minHeight: '0',
-            overflowY: 'hidden',
-            overflowX: 'hidden',
-            display: 'flex',
-            flexDirection: 'column'
-        });
-    }
-
-    if (contentRoot) {
-        Object.assign(contentRoot.style, {
-            width: `${contentWidth}px`,
-            maxWidth: `${contentWidth}px`,
-            minWidth: '0',
-            flex: '1 1 auto',
-            minHeight: '0',
-            height: '100%',
-            maxHeight: 'none'
-        });
-    }
-}
-
-function setupStaminaOptimizerModalResponsiveLayout(modalRef, contentRoot) {
-    clearStaminaOptimizerModalLayoutCleanup();
-    const apply = () => applyStaminaOptimizerModalLayout(modalRef, contentRoot, getStaminaOptimizerModalDimensions());
-    requestAnimationFrame(() => apply());
-    const onResize = () => apply();
-    window.addEventListener('resize', onResize);
-    staminaOptimizerModalLayoutCleanup = () => {
-        window.removeEventListener('resize', onResize);
-    };
-}
-
-function createSettingInfoIcon(description) {
-    if (!description) return null;
-    const info = document.createElement('button');
-    info.type = 'button';
-    info.textContent = 'i';
-    info.title = description;
-    info.setAttribute('aria-label', description);
-    info.style.cssText = `
-        flex-shrink: 0;
-        width: 14px;
-        height: 14px;
-        padding: 0;
-        margin: 0;
-        border: 1px solid ${COLOR_ACCENT};
-        border-radius: 50%;
-        background: ${COLOR_DARK_GRAY};
-        color: ${COLOR_ACCENT};
-        font-size: 10px;
-        font-weight: bold;
-        font-style: italic;
-        font-family: serif;
-        line-height: 1;
-        cursor: help;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    `;
-    info.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-    });
-    return info;
-}
-
-function createSettingLabel(labelText, description, forId) {
-    const row = document.createElement('div');
-    row.style.cssText = `
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        margin-bottom: 4px;
-    `;
-    const label = document.createElement('label');
-    label.textContent = labelText;
-    label.className = 'pixel-font-16';
-    label.style.cssText = `
-        font-weight: bold;
-        color: ${COLOR_WHITE};
-    `;
-    if (forId) label.setAttribute('for', forId);
-    const info = createSettingInfoIcon(description);
-    if (info) row.appendChild(info);
-    row.appendChild(label);
-    return row;
-}
-
-// Create checkbox setting
-function createCheckboxSetting(id, labelText, description, checked = false) {
-    const settingDiv = document.createElement('div');
-    settingDiv.style.cssText = `
-        margin-bottom: 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    `;
-    
-    const checkboxLabelContainer = document.createElement('div');
-    checkboxLabelContainer.style.cssText = `
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 4px;
-    `;
-    
-    const checkbox = createStyledInput('checkbox', id, undefined, `
-        width: 16px;
-        height: 16px;
-        accent-color: ${COLOR_ACCENT};
-    `, { checked });
-    checkbox.addEventListener('change', autoSaveSettings);
-    checkboxLabelContainer.appendChild(checkbox);
-    
-    const label = document.createElement('label');
-    label.textContent = labelText;
-    label.className = 'pixel-font-16';
-    label.style.cssText = `
-        font-weight: bold;
-        color: ${COLOR_WHITE};
-        cursor: pointer;
-    `;
-    label.setAttribute('for', id);
-    const info = createSettingInfoIcon(description);
-    if (info) checkboxLabelContainer.appendChild(info);
-    checkboxLabelContainer.appendChild(label);
-    
-    settingDiv.appendChild(checkboxLabelContainer);
-    
-    return settingDiv;
-}
-
-function getStaminaInputStyle(isInvalid) {
-    if (isInvalid) {
-        return `
-            width: 100%;
-            padding: 6px;
-            background: rgba(255, 107, 107, 0.12);
-            border: 1px solid ${COLOR_RED};
-            color: ${COLOR_WHITE};
-            border-radius: 3px;
-            box-sizing: border-box;
-            font-size: 14px;
-        `;
-    }
-    return `
-        width: 100%;
-        padding: 6px;
-        background: ${COLOR_DARK_GRAY};
-        border: 1px solid ${COLOR_ACCENT};
-        color: ${COLOR_WHITE};
-        border-radius: 3px;
-        box-sizing: border-box;
-        font-size: 14px;
-    `;
-}
-
-// Highlight max/min inputs when invalid; returns true if values can be saved
-function updateStaminaThresholdValidation() {
-    const maxInput = document.getElementById('maxStamina');
-    const minInput = document.getElementById('minStamina');
-    if (!maxInput || !minInput) return true;
-
-    const max = parseInt(maxInput.value, 10);
-    const min = parseInt(minInput.value, 10);
-    const maxRangeInvalid = isNaN(max) || max < 1 || max > 1000;
-    const minRangeInvalid = isNaN(min) || min < 1 || min > 1000;
-    const orderInvalid = !maxRangeInvalid && !minRangeInvalid && max <= min;
-
-    maxInput.style.cssText = getStaminaInputStyle(maxRangeInvalid || orderInvalid);
-    minInput.style.cssText = getStaminaInputStyle(minRangeInvalid || orderInvalid);
-
-    return !maxRangeInvalid && !minRangeInvalid && !orderInvalid;
-}
-
-function bindStaminaValidationInputs() {
-    ['maxStamina', 'minStamina'].forEach((id) => {
-        const input = document.getElementById(id);
-        if (!input) return;
-        input.addEventListener('input', () => {
-            updateStaminaThresholdValidation();
-            autoSaveSettings();
-        });
-    });
-}
-
-// Create number input setting
-function createNumberSetting(id, labelText, description, value, min, max) {
-    const settingDiv = document.createElement('div');
-    settingDiv.style.cssText = `
-        margin-bottom: 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    `;
-    
-    settingDiv.appendChild(createSettingLabel(labelText, description, id));
-    
-    const input = createStyledInput('number', id, value, getStaminaInputStyle(false), {
-        min,
-        max,
-        className: 'pixel-font-16'
-    });
-    input.addEventListener('change', autoSaveSettings);
-    settingDiv.appendChild(input);
-    
-    return settingDiv;
-}
-
-// Create dropdown setting
-function createDropdownSetting(id, label, description, value, options = []) {
-    const settingDiv = document.createElement('div');
-    settingDiv.style.cssText = `
-        margin-bottom: 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    `;
-    
-    settingDiv.appendChild(createSettingLabel(label, description, id));
-    
-    const selectElement = document.createElement('select');
-    selectElement.id = id;
-    selectElement.className = 'pixel-font-16';
-    selectElement.style.cssText = `
-        width: 100%;
-        padding: 6px;
-        background: ${COLOR_DARK_GRAY};
-        border: 1px solid ${COLOR_ACCENT};
-        color: ${COLOR_WHITE};
-        border-radius: 3px;
-        box-sizing: border-box;
-        font-size: 14px;
-        cursor: pointer;
-    `;
-    
-    options.forEach(option => {
-        const optionElement = document.createElement('option');
-        // Support both string values and objects with {value, label}
-        if (typeof option === 'object' && option.value !== undefined) {
-            optionElement.value = option.value;
-            optionElement.textContent = option.label || option.value;
-        } else {
-            optionElement.value = option;
-            optionElement.textContent = option;
-        }
-        optionElement.style.cssText = `
-            background: ${COLOR_DARK_GRAY};
-            color: ${COLOR_WHITE};
-        `;
-        selectElement.appendChild(optionElement);
-    });
-    
-    selectElement.value = value;
-    selectElement.addEventListener('change', autoSaveSettings);
-    settingDiv.appendChild(selectElement);
-    
-    return settingDiv;
-}
-
-// Create grouped map dropdown with optgroups
-function createGroupedMapDropdown(id, label, description, value) {
-    const settingDiv = document.createElement('div');
-    settingDiv.style.cssText = `
-        margin-bottom: 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    `;
-    
-    settingDiv.appendChild(createSettingLabel(label, description, id));
-    
-    const selectElement = document.createElement('select');
-    selectElement.id = id;
-    selectElement.className = 'pixel-font-16';
-    selectElement.style.cssText = `
-        width: 100%;
-        padding: 6px;
-        background: ${COLOR_DARK_GRAY};
-        border: 1px solid ${COLOR_ACCENT};
-        color: ${COLOR_WHITE};
-        border-radius: 3px;
-        box-sizing: border-box;
-        font-size: 14px;
-        cursor: pointer;
-    `;
-    
-    // Add default option
-    const defaultOption = document.createElement('option');
-    defaultOption.value = '';
-    defaultOption.textContent = t('mods.staminaOptimizer.selectMapPlaceholder');
-    defaultOption.style.cssText = `
-        background: ${COLOR_DARK_GRAY};
-        color: ${COLOR_GRAY};
-    `;
-    selectElement.appendChild(defaultOption);
-    
-    // Get organized maps by region
-    const organizedMaps = organizeMapsByRegion();
-    
-    // Create optgroups for each region
-    Object.entries(organizedMaps).forEach(([regionName, maps]) => {
-        const optgroup = document.createElement('optgroup');
-        optgroup.label = regionName;
-        optgroup.style.cssText = `
-            background: ${COLOR_DARK_GRAY};
-            color: ${COLOR_ACCENT};
-            font-weight: bold;
-        `;
-        
-        maps.forEach(map => {
-            const option = document.createElement('option');
-            option.value = map.id;
-            option.textContent = map.name;
-            option.style.cssText = `
-                background: ${COLOR_DARK_GRAY};
-                color: ${COLOR_WHITE};
-                padding-left: 10px;
-            `;
-            optgroup.appendChild(option);
-        });
-        
-        selectElement.appendChild(optgroup);
-    });
-    
-    selectElement.value = value;
-    selectElement.addEventListener('change', autoSaveSettings);
-    settingDiv.appendChild(selectElement);
-    
-    return settingDiv;
-}
-
-// Place two settings side by side (single child uses full row width)
-function createSettingsRow(leftSetting, rightSetting = null) {
-    const row = document.createElement('div');
-    row.style.cssText = `
-        display: flex;
-        gap: 10px;
-        margin-bottom: 8px;
-        align-items: flex-start;
-        width: 100%;
-    `;
-    const children = rightSetting ? [leftSetting, rightSetting] : [leftSetting];
-    children.forEach(child => {
-        child.style.flex = '1 1 0';
-        child.style.minWidth = '0';
-        child.style.marginBottom = '0';
-        row.appendChild(child);
-    });
-    return row;
-}
-
-// Create settings content
-function createSettingsContent() {
-    const mainContainer = document.createElement('div');
-    mainContainer.className = 'stamina-optimizer-modal-root';
-    mainContainer.style.cssText = `
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        box-sizing: border-box;
-        overflow-y: auto;
-        overflow-x: hidden;
-        min-height: 0;
-        max-height: none;
-        flex: 1 1 auto;
-        background: url('${window.BAAssets.url('background-dark')}') repeat;
-        color: ${COLOR_WHITE};
-        font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-        border: 4px solid transparent;
-        border-image: url('${window.BAAssets.url('3-frame')}') 6 fill stretch;
-        border-radius: 6px;
-        padding: 20px;
-    `;
-    
-    const title = document.createElement('h3');
-    title.className = 'pixel-font-16';
-    title.style.cssText = `
-        margin: 0 0 20px 0;
-        color: ${COLOR_ACCENT};
-        font-size: 18px;
-        font-weight: bold;
-        text-align: center;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-    `;
-    
-    const btlucasLink = document.createElement('a');
-    btlucasLink.href = 'https://bestiaryarena.com/profile/btlucas';
-    btlucasLink.target = '_blank';
-    btlucasLink.rel = 'noopener noreferrer';
-    btlucasLink.textContent = 'btlucas';
-    btlucasLink.style.cssText = `
-        color: ${COLOR_ACCENT};
-        text-decoration: none;
-    `;
-    btlucasLink.addEventListener('mouseenter', () => {
-        btlucasLink.style.textDecoration = 'underline';
-    });
-    btlucasLink.addEventListener('mouseleave', () => {
-        btlucasLink.style.textDecoration = 'none';
-    });
-    
-    title.appendChild(btlucasLink);
-    title.appendChild(document.createTextNode(' Stamina Optimizer'));
-    mainContainer.appendChild(title);
-    
+// Built on every opening: the setup labels and maps can change in between
+function createSettingsPanel() {
     const settings = loadSettings();
-    
-    // Automation toggle
-        const automationToggle = createCheckboxSetting(
-            'automationEnabled',
-            t('mods.staminaOptimizer.enableAutomation'),
-            t('mods.staminaOptimizer.enableAutomationDescription'),
-            isAutomationEnabled
-        );
-        const automationCheckbox = automationToggle.querySelector('input[type="checkbox"]');
-        automationCheckbox.replaceWith(automationCheckbox.cloneNode(true));
-    const newAutomationCheckbox = automationToggle.querySelector('input[type="checkbox"]');
-    newAutomationCheckbox.addEventListener('change', (e) => {
-        isAutomationEnabled = e.target.checked ? AUTOMATION_ENABLED : AUTOMATION_DISABLED;
-        saveAutomationState();
-        syncModCoordinationState();
-        updateButton();
-        
-        if (isAutomationEnabled) {
-            startStaminaMonitoring();
-            startAutoplayStateMonitoring();
-            setupBestiaryRefillMonitoring();
-        } else {
-            stopStaminaMonitoring();
-            stopAutoplayStateMonitoring();
-            if (isCurrentlyActive && wasInitiatedByMod) {
-                stopAutoplay();
-            }
-            if (window.staminaOptimizerRefillInterval) {
-                clearInterval(window.staminaOptimizerRefillInterval);
-                window.staminaOptimizerRefillInterval = null;
+    const text = (key) => t(`mods.staminaOptimizer.${key}`);
+    const field = (tag, name, props = {}) => Object.assign(document.createElement(tag), { id: `${MOD_ID}-${name}`, ...props });
+    const content = document.createElement('div');
+    const section = (titleKey, sectionId) => api.ui.createConfigSection({ title: text(titleKey), sectionId, parent: content }).body;
+    const row = (parent, labelKey, control, infoKey = '') => api.ui.createConfigRow({
+        label: text(labelKey), controls: [control], info: infoKey && text(infoKey), parent
+    }).row;
+
+    const staminaBody = section('sectionStamina', 'stamina');
+    const automationInput = field('input', 'automation', { type: 'checkbox', checked: isAutomationEnabled });
+    row(staminaBody, 'enableAutomation', automationInput, 'enableAutomationDescription');
+    const maxInput = field('input', 'max', { type: 'number', min: 1, max: 1000, value: settings.maxStamina || DEFAULT_MAX_STAMINA });
+    row(staminaBody, 'maxStaminaLabel', maxInput, 'maxStaminaDescription');
+    const minInput = field('input', 'min', { type: 'number', min: 1, max: 1000, value: settings.minStamina || DEFAULT_MIN_STAMINA });
+    row(staminaBody, 'minStaminaLabel', minInput, 'minStaminaDescription');
+    const orderWarning = document.createElement('div');
+    orderWarning.className = 'ba-cfg-warning';
+    orderWarning.style.cssText = 'margin: 0; padding: 3px 6px;';
+    orderWarning.textContent = text('thresholdOrderWarning');
+    staminaBody.appendChild(orderWarning);
+    const updateOrderWarning = () => {
+        orderWarning.hidden = Number(maxInput.value) > Number(minInput.value);
+    };
+    updateOrderWarning();
+
+    const autoplayBody = section('sectionAutoplay', 'autoplay');
+    const actionSelect = field('select', 'action');
+    actionSelect.append(
+        new Option('Better Boosted Maps', 'boosted-maps'),
+        new Option(text('actionSpecificMap'), 'specific-map')
+    );
+    actionSelect.value = settings.action || DEFAULT_ACTION;
+    row(autoplayBody, 'actionLabel', actionSelect, 'actionDescription');
+
+    const mapSelect = field('select', 'map');
+    mapSelect.append(new Option(text('selectMapPlaceholder'), ''));
+    for (const [regionName, maps] of Object.entries(organizeMapsByRegion())) {
+        const group = document.createElement('optgroup');
+        group.label = regionName;
+        group.append(...maps.map(map => new Option(map.name, map.id)));
+        mapSelect.append(group);
+    }
+    mapSelect.value = settings.mapId;
+
+    const setupSelect = field('select', 'setup');
+    const setupLabels = getAvailableSetupLabels();
+    // A saved label that Better Setups no longer has stays visible instead of a blank field
+    if (settings.setupLabel && !setupLabels.includes(settings.setupLabel)) setupLabels.push(settings.setupLabel);
+    setupSelect.append(new Option(t('common.autoSetup'), ''), ...setupLabels.map(label => new Option(label, label)));
+    setupSelect.value = settings.setupLabel;
+
+    const floorSelect = field('select', 'floor');
+    for (let floor = 0; floor <= 15; floor++) {
+        floorSelect.append(new Option(t('common.floorN').replace('{n}', floor), floor));
+    }
+    floorSelect.value = settings.floor;
+
+    const specificMapRows = [
+        row(autoplayBody, 'mapLabel', mapSelect),
+        row(autoplayBody, 'floorLabel', floorSelect),
+        row(autoplayBody, 'setupLabelField', setupSelect, 'setupDescription')
+    ];
+    const updateSpecificMapRows = () => {
+        for (const mapRow of specificMapRows) mapRow.hidden = actionSelect.value !== 'specific-map';
+    };
+    updateSpecificMapRows();
+
+    const credit = document.createElement('div');
+    credit.className = 'ba-cfg-muted';
+    credit.style.cssText = 'margin-top: 6px; text-align: right;';
+    const creditLink = Object.assign(document.createElement('a'), {
+        href: 'https://bestiaryarena.com/profile/btlucas', target: '_blank', rel: 'noopener noreferrer', textContent: 'btlucas'
+    });
+    credit.append(`${text('creditBy')} `, creditLink);
+    content.appendChild(credit);
+
+    return api.ui.createConfigPanel({
+        id: CONFIG_PANEL_ID,
+        title: text('settingsTitle'),
+        modId: MOD_ID,
+        content,
+        buttons: [{ text: t('common.close') }],
+        footerNote: t('common.settingsAutoSave'),
+        onChange: (changed) => {
+            switch (changed) {
+                case automationInput:
+                    setAutomationEnabled(automationInput.checked);
+                    break;
+                case maxInput:
+                case minInput:
+                    updateOrderWarning();
+                    if (orderWarning.hidden) {
+                        saveSettings({ maxStamina: Number(maxInput.value), minStamina: Number(minInput.value) });
+                    }
+                    break;
+                case actionSelect:
+                    updateSpecificMapRows();
+                    saveSettings({ action: actionSelect.value });
+                    break;
+                case mapSelect:
+                    saveSettings({ mapId: mapSelect.value });
+                    break;
+                case setupSelect:
+                    saveSettings({ setupLabel: setupSelect.value });
+                    break;
+                case floorSelect:
+                    saveSettings({ floor: Number(floorSelect.value) });
+                    break;
             }
         }
     });
-    mainContainer.appendChild(automationToggle);
-    
-    const maxStaminaSetting = createNumberSetting(
-        'maxStamina',
-        t('mods.staminaOptimizer.maxStaminaLabel'),
-        t('mods.staminaOptimizer.maxStaminaDescription'),
-        settings.maxStamina || DEFAULT_MAX_STAMINA,
-        1,
-        1000
-    );
-    const minStaminaSetting = createNumberSetting(
-        'minStamina',
-        t('mods.staminaOptimizer.minStaminaLabel'),
-        t('mods.staminaOptimizer.minStaminaDescription'),
-        settings.minStamina || DEFAULT_MIN_STAMINA,
-        1,
-        1000
-    );
-    mainContainer.appendChild(createSettingsRow(maxStaminaSetting, minStaminaSetting));
-    bindStaminaValidationInputs();
-    updateStaminaThresholdValidation();
-    
-    const actionSetting = createDropdownSetting(
-        'action',
-        t('mods.staminaOptimizer.actionLabel'),
-        t('mods.staminaOptimizer.actionDescription'),
-        settings.action || DEFAULT_ACTION,
-        [
-            { value: 'boosted-maps', label: 'Better Boosted Maps' },
-            { value: 'specific-map', label: t('mods.staminaOptimizer.actionSpecificMap') }
-        ]
-    );
-    const mapSettingSlot = document.createElement('div');
-    mapSettingSlot.id = 'stamina-optimizer-map-slot';
-    mapSettingSlot.style.cssText = 'display: flex; flex-direction: column; flex: 1 1 0; min-width: 0;';
-    const setupFloorRowSlot = document.createElement('div');
-    setupFloorRowSlot.id = 'stamina-optimizer-setup-floor-row';
-    mainContainer.appendChild(createSettingsRow(actionSetting, mapSettingSlot));
-    mainContainer.appendChild(setupFloorRowSlot);
-    
-    function attachConditionalAutoSave(root) {
-        root.querySelectorAll('input, select').forEach(input => {
-            input.addEventListener('change', autoSaveSettings);
-        });
-    }
-    
-    // Function to update conditional settings based on action
-    function updateConditionalSettings() {
-        const actionSelect = document.getElementById('action');
-        const action = actionSelect ? actionSelect.value : settings.action || DEFAULT_ACTION;
-        mapSettingSlot.innerHTML = '';
-        setupFloorRowSlot.innerHTML = '';
-        
-        if (action === 'specific-map') {
-            const mapSetting = createGroupedMapDropdown(
-                'mapId',
-                t('mods.staminaOptimizer.mapLabel'),
-                t('mods.staminaOptimizer.mapDescription'),
-                settings.mapId || DEFAULT_MAP_ID
-            );
-            mapSetting.style.marginBottom = '0';
-            mapSettingSlot.appendChild(mapSetting);
-            
-            const setupLabels = getAvailableSetupLabels();
-            const setupOptions = setupLabels.map(label => ({ value: label, label: label }));
-            const autoSetupLabel = t('common.autoSetup');
-            const safeAutoSetupLabel = typeof autoSetupLabel === 'string' && !autoSetupLabel.includes('.')
-                ? autoSetupLabel
-                : 'Auto-setup';
-            setupOptions.unshift({ value: '', label: safeAutoSetupLabel });
-            
-            const setupSetting = createDropdownSetting(
-                'setupLabel',
-                t('mods.staminaOptimizer.setupLabelField'),
-                t('mods.staminaOptimizer.setupDescription'),
-                settings.setupLabel || DEFAULT_SETUP_LABEL,
-                setupOptions
-            );
-            
-            const floorOptions = [];
-            for (let i = 0; i <= 15; i++) {
-                floorOptions.push({ value: i, label: t('common.floorN').replace('{n}', i) });
-            }
-            const floorSetting = createDropdownSetting(
-                'floor',
-                t('mods.staminaOptimizer.floorLabel'),
-                t('mods.staminaOptimizer.floorDescription'),
-                settings.floor !== undefined ? settings.floor : DEFAULT_FLOOR,
-                floorOptions
-            );
-            setupFloorRowSlot.appendChild(createSettingsRow(setupSetting, floorSetting));
-            mapSettingSlot.style.display = 'flex';
-            attachConditionalAutoSave(mapSettingSlot);
-            attachConditionalAutoSave(setupFloorRowSlot);
-        } else {
-            mapSettingSlot.style.display = 'none';
-        }
-    }
-    
-    // Initial update
-    updateConditionalSettings();
-    
-    // Update when action changes
-    const actionSelect = actionSetting.querySelector('select');
-    if (actionSelect) {
-        actionSelect.addEventListener('change', () => {
-            updateConditionalSettings();
-            autoSaveSettings();
-        });
-    }
-    
-    const autoSaveIndicator = document.createElement('div');
-    autoSaveIndicator.textContent = t('common.settingsAutoSave');
-    autoSaveIndicator.className = 'pixel-font-16';
-    autoSaveIndicator.style.cssText = `
-        font-size: 11px;
-        color: ${COLOR_SUCCESS};
-        font-style: italic;
-        margin-right: auto;
-    `;
-    window.staminaOptimizerAutoSaveIndicator = autoSaveIndicator;
-    
-    return mainContainer;
 }
 
-// Cleanup function for modal state
-function cleanupModal() {
-    try {
-        clearStaminaOptimizerModalLayoutCleanup();
-        modalTimeouts.forEach(timeout => clearTimeout(timeout));
-        modalTimeouts = [];
-        if (activeModal) {
-            activeModal = null;
-        }
-        if (modalCleanupObserver) {
-            modalCleanupObserver.disconnect();
-            modalCleanupObserver = null;
-        }
-        modalInProgress = false;
-        lastModalCall = 0;
-        
-        console.log('[Stamina Optimizer] Modal cleanup completed');
-    } catch (error) {
-        console.error('[Stamina Optimizer] Error during modal cleanup:', error);
+function toggleSettingsPanel() {
+    const panel = document.getElementById(CONFIG_PANEL_ID);
+    if (panel && panel.style.display !== 'none') {
+        api.ui.toggleConfigPanel(CONFIG_PANEL_ID);
+        return;
     }
-}
-
-// Open settings modal
-function openSettingsModal() {
-    try {
-        if (activeModal) {
-            if (typeof activeModal.close === 'function') {
-                activeModal.close();
-            } else {
-                cleanupModal();
-            }
-            return;
-        }
-
-        const now = Date.now();
-        if (modalInProgress) return;
-        if (now - lastModalCall < 1000) return;
-        
-        lastModalCall = now;
-        modalInProgress = true;
-        clearStaminaOptimizerModalLayoutCleanup();
-        
-        (() => {
-            try {
-                if (!modalInProgress) return;
-                document.dispatchEvent(createEscKeyEvent());
-                const timeout1 = setTimeout(() => {
-                    const index = modalTimeouts.indexOf(timeout1);
-                    if (index > -1) modalTimeouts.splice(index, 1);
-                    if (typeof context !== 'undefined' && context.api && context.api.ui) {
-                        try {
-                            const settingsContent = createSettingsContent();
-                            const modalDimensions = getStaminaOptimizerModalDimensions();
-                            activeModal = context.api.ui.components.createModal({
-                                title: t('mods.staminaOptimizer.settingsTitle'),
-                                width: modalDimensions.width,
-                                height: modalDimensions.height,
-                                content: settingsContent,
-                                buttons: [{ text: t('common.close'), primary: true }],
-                                onClose: () => {
-                                    console.log('[Stamina Optimizer] Settings modal closed');
-                                    cleanupModal();
-                                }
-                            });
-
-                            const originalClose = activeModal?.close?.bind(activeModal);
-                            if (originalClose) {
-                                activeModal.close = () => {
-                                    clearStaminaOptimizerModalLayoutCleanup();
-                                    originalClose();
-                                };
-                            }
-                            setupStaminaOptimizerModalResponsiveLayout(activeModal, settingsContent);
-                            requestAnimationFrame(() => {
-                                const dialog = getStaminaOptimizerDialog(activeModal);
-                                if (!dialog) return;
-                                let footer = dialog.querySelector('div.flex.justify-end.gap-2');
-                                if (!footer) {
-                                    const closeButton = Array.from(dialog.querySelectorAll('button')).find(
-                                        btn => btn.textContent.trim() === t('common.close')
-                                    );
-                                    if (closeButton) {
-                                        footer = closeButton.closest('div.flex');
-                                    }
-                                }
-                                if (footer && window.staminaOptimizerAutoSaveIndicator) {
-                                    footer.insertBefore(window.staminaOptimizerAutoSaveIndicator, footer.firstChild);
-                                    delete window.staminaOptimizerAutoSaveIndicator;
-                                }
-                                loadAndApplySettings();
-                            });
-                            const timeout2 = setTimeout(() => {
-                                const index2 = modalTimeouts.indexOf(timeout2);
-                                if (index2 > -1) modalTimeouts.splice(index2, 1);
-                                const modalElement = getStaminaOptimizerDialog(activeModal);
-                                if (modalElement) {
-                                    modalCleanupObserver = new MutationObserver((mutations) => {
-                                        mutations.forEach((mutation) => {
-                                            mutation.removedNodes.forEach((node) => {
-                                                if (node === modalElement || node.contains?.(modalElement)) {
-                                                    modalCleanupObserver.disconnect();
-                                                    modalCleanupObserver = null;
-                                                    cleanupModal();
-                                                }
-                                            });
-                                        });
-                                    });
-                                    modalCleanupObserver.observe(document.body, { childList: true, subtree: true });
-                                }
-                            }, 100);
-                            modalTimeouts.push(timeout2);
-                        } catch (error) {
-                            console.error('[Stamina Optimizer] Error creating modal:', error);
-                            modalInProgress = false;
-                        }
-                    } else {
-                        console.warn('[Stamina Optimizer] API not available for modal creation');
-                        modalInProgress = false;
-                    }
-                }, 100);
-                modalTimeouts.push(timeout1);
-            } catch (error) {
-                console.error('[Stamina Optimizer] Error in modal creation wrapper:', error);
-                modalInProgress = false;
-            }
-        })();
-        
-    } catch (error) {
-        console.error('[Stamina Optimizer] Error in openSettingsModal:', error);
-        modalInProgress = false;
-    }
+    createSettingsPanel().show();
 }
 
 // ============================================================================
@@ -2901,10 +2261,10 @@ function loadSettings() {
     return DEFAULT_SETTINGS;
 }
 
-// Save settings
-function saveSettings(settings) {
+// Save changed settings, keeping the others
+function saveSettings(changes) {
     try {
-        localStorage.setItem(`${MOD_ID}Settings`, JSON.stringify(settings));
+        localStorage.setItem(`${MOD_ID}Settings`, JSON.stringify({ ...loadSettings(), ...changes }));
         console.log('[Stamina Optimizer] Settings saved');
         logCurrentSettings('settings saved');
     } catch (error) {
@@ -2929,92 +2289,6 @@ function logCurrentSettings(context) {
         });
     } catch (error) {
         console.error('[Stamina Optimizer] Error logging current settings:', error);
-    }
-}
-
-// Auto-save settings
-function autoSaveSettings() {
-    try {
-        const settings = {};
-        const maxStaminaInput = document.getElementById('maxStamina');
-        const minStaminaInput = document.getElementById('minStamina');
-        const actionSelect = document.getElementById('action');
-        const mapIdSelect = document.getElementById('mapId');
-        const setupLabelSelect = document.getElementById('setupLabel');
-        const floorSelect = document.getElementById('floor');
-        
-        if (!updateStaminaThresholdValidation()) {
-            return;
-        }
-        if (maxStaminaInput) {
-            settings.maxStamina = parseInt(maxStaminaInput.value, 10);
-        }
-        if (minStaminaInput) {
-            settings.minStamina = parseInt(minStaminaInput.value, 10);
-        }
-        
-        if (actionSelect) {
-            settings.action = actionSelect.value;
-        }
-        
-        // Save conditional settings
-        if (mapIdSelect) {
-            settings.mapId = mapIdSelect.value;
-        }
-        
-        if (setupLabelSelect) {
-            settings.setupLabel = setupLabelSelect.value;
-        }
-        
-        if (floorSelect) {
-            settings.floor = parseInt(floorSelect.value);
-        }
-        
-        saveSettings(settings);
-    } catch (error) {
-        console.error('[Stamina Optimizer] Error auto-saving settings:', error);
-    }
-}
-
-// Load and apply settings to modal
-function loadAndApplySettings() {
-    try {
-        const settings = loadSettings();
-        
-        const maxStaminaInput = document.getElementById('maxStamina');
-        const minStaminaInput = document.getElementById('minStamina');
-        const actionSelect = document.getElementById('action');
-        const mapIdSelect = document.getElementById('mapId');
-        const setupLabelSelect = document.getElementById('setupLabel');
-        const floorSelect = document.getElementById('floor');
-        
-        if (maxStaminaInput) {
-            maxStaminaInput.value = settings.maxStamina || DEFAULT_MAX_STAMINA;
-        }
-        
-        if (minStaminaInput) {
-            minStaminaInput.value = settings.minStamina || DEFAULT_MIN_STAMINA;
-        }
-        
-        if (actionSelect) {
-            actionSelect.value = settings.action || DEFAULT_ACTION;
-        }
-        
-        // Load conditional settings
-        if (mapIdSelect) {
-            mapIdSelect.value = settings.mapId || DEFAULT_MAP_ID;
-        }
-        
-        if (setupLabelSelect) {
-            setupLabelSelect.value = settings.setupLabel || DEFAULT_SETUP_LABEL;
-        }
-        
-        if (floorSelect) {
-            floorSelect.value = settings.floor !== undefined ? settings.floor : DEFAULT_FLOOR;
-        }
-        updateStaminaThresholdValidation();
-    } catch (error) {
-        console.error('[Stamina Optimizer] Error loading and applying settings:', error);
     }
 }
 
@@ -3125,8 +2399,6 @@ function cleanupStaminaOptimizer() {
 
         stateFlagTimeouts.forEach(timeout => clearTimeout(timeout));
         stateFlagTimeouts = [];
-        modalTimeouts.forEach(timeout => clearTimeout(timeout));
-        modalTimeouts = [];
         otherTimeouts.forEach(timeout => clearTimeout(timeout));
         otherTimeouts = [];
 
@@ -3146,7 +2418,7 @@ function cleanupStaminaOptimizer() {
             releaseControlAndResetState();
         }
 
-        cleanupModal();
+        api?.ui?.removeConfigPanel?.(CONFIG_PANEL_ID);
 
         if (staminaModsLoadedUnsubscribe) {
             staminaModsLoadedUnsubscribe();
@@ -3165,7 +2437,6 @@ function cleanupStaminaOptimizer() {
         delete window.__staminaOptimizerLoaded;
         delete window.staminaOptimizerLastBoostedMapsTrigger;
         delete window.staminaOptimizerIsActive;
-        delete window.staminaOptimizerAutoSaveIndicator;
 
         if (api && api.ui && api.ui.removeButton) {
             api.ui.removeButton(BUTTON_ID);

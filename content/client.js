@@ -341,11 +341,11 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
     }
     /* Native scrollbar kept for lists that need their own scroller: thin and neutral. */
     .ba-scroll-native,
-    .ba-scroll-native * {
+    .ba-scroll-native *:not(.ba-scroll-viewport) {
       scrollbar-width: thin;
       scrollbar-color: rgba(255, 255, 255, 0.3) rgba(0, 0, 0, 0.35);
     }
-    /* Shared form controls (add the class to a checkbox or number input): square inset checkbox and inset number
+    /* Shared form controls (add the class to a checkbox or number input): square inset checkbox and number
        field in the game's look. !important so they win over a mod's older inline border/background/font styles. */
     .ba-check {
       -webkit-appearance: none !important;
@@ -356,9 +356,13 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       margin: 0;
       cursor: pointer;
       background-color: #1e2023 !important;
-      border: 2px solid #5a5f67 !important;
+      border: 1px solid !important;
+      border-color: #171717 #767676 #767676 #171717 !important;
       border-radius: 0 !important;
-      box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.6);
+    }
+    .ba-check:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgb(160, 160, 255);
     }
     .ba-check:checked {
       background-image: linear-gradient(#98c379, #98c379);
@@ -370,23 +374,119 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       opacity: 0.5;
       cursor: not-allowed;
     }
+    /* Dark so it stands out on dark rows; frame, text, focus, invalid and disabled looks are the game's own. */
+    .ba-num,
+    .ba-select,
+    .ba-cfg-row > select,
+    .ba-cfg-row > input[type="color"] {
+      box-sizing: border-box;
+      background: #1e2023 !important;
+      border: 1px solid !important;
+      border-color: #171717 #767676 #767676 #171717 !important;
+      border-radius: 0 !important;
+      color: rgb(192, 192, 192) !important;
+    }
+    .ba-num:focus,
+    .ba-select:focus,
+    .ba-cfg-row > select:focus,
+    .ba-cfg-row > input[type="color"]:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgb(160, 160, 255);
+    }
     .ba-num {
       -moz-appearance: textfield;
       appearance: textfield;
-      box-sizing: border-box;
       text-align: center;
-      background: #1e2023 !important;
-      border: 2px solid #1a1c1f !important;
-      border-radius: 0 !important;
-      box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45), inset -2px -2px 0 rgba(255, 255, 255, 0.12);
-      color: #e6d7b0;
       font-weight: normal !important;
       font-size: 14px !important;
       padding: 0 4px;
     }
+    .ba-num:out-of-range,
+    .ba-num[aria-invalid="true"] {
+      color: rgb(255, 102, 102) !important;
+    }
     .ba-num:disabled {
-      opacity: 0.5;
+      background: repeating-conic-gradient(#363636 0 25%, #44444477 0 50%) 0 0 / 2px 2px !important;
+      color: rgba(192, 192, 192, 0.5) !important;
       cursor: not-allowed;
+    }
+    /* Native <select> in the game's look. Set --ba-select-color inline for a colored value. */
+    .ba-select {
+      height: 25px;
+      min-width: 0;
+      padding: 0 4px !important;
+      color: var(--ba-select-color, rgb(192, 192, 192)) !important;
+      font-size: 14px !important;
+      font-weight: normal !important;
+      cursor: pointer;
+    }
+    .ba-select > option {
+      background: #1e2023;
+      color: rgb(192, 192, 192);
+    }
+    .ba-select:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    /* Right-click menu (BAPanelStyle.contextMenu) */
+    .ba-menu-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: auto;
+    }
+    .ba-menu {
+      position: fixed;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      width: max-content;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - 16px);
+      padding: 2px;
+      line-height: 17px;
+      pointer-events: auto;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+    .ba-menu-title {
+      flex: 0 0 auto;
+      padding: 3px 8px;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .ba-menu-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+      overflow: auto;
+    }
+    .ba-menu-body > .ba-panel-button,
+    .ba-menu-footer > .ba-panel-button {
+      min-height: 25px;
+    }
+    .ba-menu-footer {
+      flex: 0 0 auto;
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      padding: 2px;
+    }
+    .ba-menu-footer > .ba-panel-button {
+      min-width: 58px;
+    }
+    .ba-menu-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .ba-menu-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
     }
     .ba-num::-webkit-inner-spin-button,
     .ba-num::-webkit-outer-spin-button {
@@ -409,6 +509,35 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
     .ba-panel-tabs .ba-panel-tab.active {
       color: rgb(248, 200, 16);
     }
+    /* Runs chart (BARunsChart): fixed-size bars; one column per floor, or one for all runs */
+    .ba-runs-chart-title {
+      padding: 2px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .ba-runs-chart {
+      display: flex;
+      gap: 4px;
+      width: max-content;
+      padding: 4px 6px;
+    }
+    .ba-runs-chart-column {
+      min-width: 14px;
+      text-align: center;
+    }
+    .ba-runs-chart-bars {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      height: 120px;
+    }
+    .ba-runs-chart-bar {
+      flex: 0 0 8px;
+      min-height: 20px;
+      cursor: pointer;
+    }
+    .ba-runs-chart-bar:hover { filter: brightness(1.35); }
     .ba-panel-shell .ba-panel-close {
       height: 19px;
       margin: 0;
@@ -441,6 +570,106 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       box-sizing: border-box;
       cursor: pointer;
     }
+    /* Mod settings windows (api.ui.createConfigPanel / createConfigSection / createConfigRow) */
+    .ba-cfg-content {
+      line-height: 17px; /* whole pixels: a fractional window height blurs the frame of a bottom-anchored window */
+    }
+    .ba-cfg-section + .ba-cfg-section {
+      margin-top: 4px;
+    }
+    .ba-cfg-title {
+      padding: 1px 6px 2px;
+    }
+    .ba-cfg-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 25px;
+      padding: 1px 6px;
+      box-sizing: border-box;
+    }
+    .ba-cfg-row[hidden] {
+      display: none;
+    }
+    .ba-cfg-row > label,
+    .ba-cfg-row > .ba-cfg-text {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      padding: 3px 0;
+    }
+    .ba-cfg-row > label {
+      cursor: pointer;
+    }
+    .ba-cfg-row.ba-cfg-indent {
+      padding-left: 16px;
+    }
+    .ba-cfg-icon {
+      display: inline-flex;
+      flex: 0 0 auto;
+      margin-left: 6px;
+      cursor: help;
+    }
+    .ba-cfg-icon[hidden] {
+      display: none;
+    }
+    .ba-cfg-muted {
+      color: #a9b0bc;
+    }
+    .ba-cfg-content a,
+    .ba-cfg-footer a {
+      color: #61afef;
+      text-decoration: underline;
+    }
+    .ba-cfg-warning {
+      margin-top: 6px;
+      color: #ff7b6b;
+    }
+    .ba-cfg-row > .ba-num {
+      width: 64px;
+      height: 21px;
+      flex: 0 0 auto;
+    }
+    .ba-cfg-row > select {
+      height: 21px;
+      min-width: 0;
+      max-width: 60%;
+      padding: 0 4px;
+      font: inherit;
+      cursor: pointer;
+    }
+    .ba-cfg-row > input[type="color"] {
+      width: 40px;
+      height: 21px;
+      flex: 0 0 auto;
+      padding: 1px;
+      cursor: pointer;
+    }
+    .ba-cfg-row > input[type="range"] {
+      flex: 1 1 0;
+      min-width: 60px;
+      accent-color: #98c379;
+    }
+    .ba-cfg-footer {
+      display: flex;
+      line-height: 17px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .ba-cfg-footer-note {
+      flex: 1 1 0;
+      min-width: 120px;
+    }
+    @media (pointer: coarse) {
+      .ba-cfg-row {
+        min-height: 34px;
+      }
+      .ba-cfg-footer .ba-panel-button {
+        min-height: 30px;
+      }
+    }
   `;
   return {
     classes: {
@@ -448,9 +677,10 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       frame: 'ba-panel-container frame-1 surface-regular pixel-font-14 text-whiteRegular',
       inset: 'frame-pressed-1 surface-dark',
       button: 'ba-panel-button ' + BUTTON,
-      // The game's green (start / confirm) and red (stop / delete) button variants
+      // The game's green (start / confirm), red (stop / delete) and blue button variants
       buttonPrimary: 'ba-panel-button ' + BUTTON.replace('frame-1 active:frame-pressed-1 surface-regular', 'frame-1-green active:frame-pressed-1-green surface-green'),
-      buttonDanger: 'ba-panel-button ' + BUTTON.replace('frame-1 active:frame-pressed-1 surface-regular', 'frame-1-red active:frame-pressed-1-red surface-red')
+      buttonDanger: 'ba-panel-button ' + BUTTON.replace('frame-1 active:frame-pressed-1 surface-regular', 'frame-1-red active:frame-pressed-1-red surface-red'),
+      buttonInfo: 'ba-panel-button ' + BUTTON.replace('frame-1 active:frame-pressed-1 surface-regular', 'frame-1-blue active:frame-pressed-1-blue surface-blue')
     },
     // Close (X) button in the game's button look. onClick receives the click event.
     closeButton({ title = '', onClick, className = '' } = {}) {
@@ -538,10 +768,26 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       }
       element.replaceChildren(svg);
     },
+    // List box: pressed dark frame around a scrollArea that fills the free height of a flex column
+    insetList(content) {
+      const scroll = this.scrollArea(content);
+      scroll.style.flex = '1 1 0%';
+      scroll.style.minHeight = '0';
+      const frame = document.createElement('div');
+      frame.className = this.classes.inset;
+      frame.style.cssText = 'flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column;';
+      frame.appendChild(scroll);
+      return frame;
+    },
     // Scroll area with the game's own scrollbar (same markup as the Codex lists): frame-1 track,
     // pixel handle, 12px gutter. The browser scrollbar is hidden by .ba-scroll-viewport.
     // Give the returned root flex:1 / min-height:0 (or a max-height) so the viewport can scroll.
-    scrollArea(content, { maxHeight } = {}) {
+    scrollArea(content, { maxHeight, horizontal = false } = {}) {
+        // The same scroller works on either axis
+        const axis = horizontal
+            ? { client: 'clientWidth', scroll: 'scrollWidth', offset: 'scrollLeft', pointer: 'clientX', start: 'left', size: 'width', gutter: 'paddingBottom', move: px => `translate3d(${px}px, 0px, 0px)` }
+            : { client: 'clientHeight', scroll: 'scrollHeight', offset: 'scrollTop', pointer: 'clientY', start: 'top', size: 'height', gutter: 'paddingRight', move: px => `translate3d(0px, ${px}px, 0px)` };
+        const orientation = horizontal ? 'horizontal' : 'vertical';
         const root = document.createElement('div');
         root.className = 'relative overflow-hidden';
         root.style.display = 'flex';
@@ -552,23 +798,25 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
         viewport.className = 'ba-scroll-viewport';
         viewport.style.flex = '1 1 auto';
         viewport.style.minHeight = '0';
-        viewport.style.overflowX = 'hidden';
-        viewport.style.overflowY = 'scroll';
+        viewport.style.overflowX = horizontal ? 'scroll' : 'hidden';
+        viewport.style.overflowY = horizontal ? 'hidden' : 'scroll';
         viewport.appendChild(content);
     
         const bar = document.createElement('div');
-        bar.setAttribute('data-orientation', 'vertical');
-        bar.className = 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 w-3';
-        bar.style.cssText = 'position: absolute; top: 0; right: 0; bottom: 0;';
+        bar.setAttribute('data-orientation', orientation);
+        bar.className = `scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 ${horizontal ? 'flex-col' : 'w-3'}`;
+        bar.style.cssText = horizontal
+            ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 12px;'
+            : 'position: absolute; top: 0; right: 0; bottom: 0;';
         const thumb = document.createElement('div');
-        thumb.setAttribute('data-orientation', 'vertical');
-        thumb.className = 'relative flex-1 scrollbar-vertical';
+        thumb.setAttribute('data-orientation', orientation);
+        thumb.className = `relative flex-1 scrollbar-${orientation}`;
         thumb.style.cursor = 'pointer';
         bar.appendChild(thumb);
     
         const metrics = () => {
-            const view = viewport.clientHeight;
-            const total = viewport.scrollHeight;
+            const view = viewport[axis.client];
+            const total = viewport[axis.scroll];
             const thumbH = total > view ? Math.max(30, (view * view) / total) : view;
             return { view, total, thumbH, travel: Math.max(0, view - thumbH) };
         };
@@ -582,7 +830,7 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
             const { view, total, thumbH, travel } = metrics();
             const scrollable = total > view + 1;
             const range = total - view;
-            const top = range > 0 ? Math.round((viewport.scrollTop / range) * travel) : 0;
+            const top = range > 0 ? Math.round((viewport[axis.offset] / range) * travel) : 0;
             // Only touch the DOM when a value changed: every write can re-flow the whole list
             if (scrollable !== shown) {
                 shown = scrollable;
@@ -591,15 +839,15 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
             const nextGutter = scrollable ? '12px' : '0px';
             if (nextGutter !== gutter) {
                 gutter = nextGutter;
-                root.style.paddingRight = nextGutter;
+                root.style[axis.gutter] = nextGutter;
             }
             if (thumbH !== thumbHeight) {
                 thumbHeight = thumbH;
-                thumb.style.height = `${thumbH}px`;
+                thumb.style[axis.size] = `${thumbH}px`;
             }
             if (top !== thumbTop) {
                 thumbTop = top;
-                thumb.style.transform = `translate3d(0px, ${top}px, 0px)`;
+                thumb.style.transform = axis.move(top);
             }
         };
         // At most one measure per frame, so resizing the panel does not force a layout per event
@@ -617,17 +865,17 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
             if (e.target === thumb) return;
             const { view, total, thumbH, travel } = metrics();
             if (total <= view || travel <= 0) return;
-            const y = e.clientY - bar.getBoundingClientRect().top - thumbH / 2;
-            viewport.scrollTop = (Math.min(Math.max(y, 0), travel) / travel) * (total - view);
+            const y = e[axis.pointer] - bar.getBoundingClientRect()[axis.start] - thumbH / 2;
+            viewport[axis.offset] = (Math.min(Math.max(y, 0), travel) / travel) * (total - view);
         });
         thumb.addEventListener('mousedown', (e) => {
             e.preventDefault();
-            const startY = e.clientY;
-            const startTop = viewport.scrollTop;
+            const startPos = e[axis.pointer];
+            const startTop = viewport[axis.offset];
             const { view, total, travel } = metrics();
             // Document listeners live only for the length of one drag
             const onMove = (ev) => {
-                if (travel > 0) viewport.scrollTop = startTop + ((ev.clientY - startY) / travel) * (total - view);
+                if (travel > 0) viewport[axis.offset] = startTop + ((ev[axis.pointer] - startPos) / travel) * (total - view);
             };
             const onUp = () => {
                 document.removeEventListener('mousemove', onMove);
@@ -672,6 +920,7 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       input.addEventListener('input', () => setQuery(input.value));
       // Clearing fires a real input event, so mods that listen on the input (not onInput) reset their filter too
       const clearQuery = () => {
+        if (input.disabled) return;
         input.value = '';
         input.dispatchEvent(new Event('input', { bubbles: true }));
       };
@@ -777,6 +1026,128 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
       populate();
       return { element: container, close, populate, syncLabel };
     },
+    // Right-click menu in the game's look: titled frame, body, footer. Closes on Escape, a press outside, or
+    // close(); onClose runs once. Only the menu gets the Escape / press, never the window behind it.
+    // `anchor` keeps the menu beside an element when the browser is resized. Parts a mod adds to <body>
+    // (its own drop-down lists) need data-ba-menu-part so that using them does not close the menu.
+    // Fill `body`, then call place(). Returns { overlay, menu, body, footer, button, check, field, place, closeMenu }.
+    contextMenu({ x, y, title = '', zIndex = 9998, minWidth = 0, width = '', anchor = null, onClose } = {}) {
+      this.ensureStyles();
+      const overlay = document.createElement('div');
+      overlay.className = 'ba-menu-overlay';
+      overlay.style.zIndex = String(zIndex);
+
+      const menu = document.createElement('div');
+      menu.className = 'ba-menu frame-1 surface-regular pixel-font-14 text-whiteRegular';
+      menu.style.zIndex = String(zIndex + 1);
+      if (minWidth) menu.style.minWidth = `${minWidth}px`;
+      if (width) menu.style.width = width;
+      if (title) {
+        const heading = document.createElement('div');
+        heading.className = `ba-menu-title ${this.classes.inset} pixel-font-16 text-whiteBrightest`;
+        heading.textContent = title;
+        menu.appendChild(heading);
+      }
+      const body = document.createElement('div');
+      body.className = `ba-menu-body ${this.classes.inset}`;
+      const footer = document.createElement('div');
+      footer.className = 'ba-menu-footer';
+      menu.append(body, footer);
+
+      const anchorRect = anchor?.getBoundingClientRect?.();
+      const offset = anchorRect && (anchorRect.width || anchorRect.height)
+        ? { x: x - anchorRect.left, y: y - anchorRect.top }
+        : null;
+      const place = () => {
+        footer.style.display = footer.childElementCount ? '' : 'none';
+        let left = x;
+        let top = y;
+        if (offset && anchor.isConnected) {
+          const rect = anchor.getBoundingClientRect();
+          left = rect.left + offset.x;
+          top = rect.top + offset.y;
+        }
+        const pad = 8;
+        menu.style.left = `${Math.round(Math.max(pad, Math.min(left, window.innerWidth - menu.offsetWidth - pad)))}px`;
+        menu.style.top = `${Math.round(Math.max(pad, Math.min(top, window.innerHeight - menu.offsetHeight - pad)))}px`;
+      };
+
+      let closed = false;
+      const closeMenu = () => {
+        if (closed) return;
+        closed = true;
+        window.removeEventListener('keydown', onKey, true);
+        document.removeEventListener('pointerdown', onOutside, true);
+        window.removeEventListener('resize', place);
+        window.visualViewport?.removeEventListener('resize', place);
+        overlay.remove();
+        menu.remove();
+        if (onClose) onClose();
+      };
+      const onKey = (event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeMenu();
+      };
+      // Windows that sit above the overlay
+      const onOutside = (event) => {
+        const target = event.target;
+        if (target === overlay || menu.contains(target) || target.closest?.('[data-ba-menu-part]')) return;
+        closeMenu();
+      };
+      // The overlay goes away on click, not on press, so the press cannot reach what is under it
+      for (const type of ['click', 'contextmenu']) {
+        overlay.addEventListener(type, (event) => {
+          event.preventDefault();
+          closeMenu();
+        });
+      }
+      for (const element of [overlay, menu]) {
+        for (const type of ['pointerdown', 'mousedown', 'click', 'contextmenu', 'focusin']) {
+          element.addEventListener(type, (event) => event.stopPropagation());
+        }
+      }
+      window.addEventListener('keydown', onKey, true);
+      document.addEventListener('pointerdown', onOutside, true);
+      window.addEventListener('resize', place);
+      window.visualViewport?.addEventListener('resize', place);
+      document.body.append(overlay, menu);
+
+      // tone: '' | 'primary' (green) | 'danger' (red) | 'info' (blue). Goes to the body; pass { parent: footer } for the bottom row.
+      const button = (label, onClick, { tone = '', parent = body } = {}) => {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className = this.classes[{ primary: 'buttonPrimary', danger: 'buttonDanger', info: 'buttonInfo' }[tone] || 'button'];
+        element.textContent = label;
+        element.addEventListener('click', onClick);
+        parent.appendChild(element);
+        return element;
+      };
+      // Checkbox row; returns the <input>. The text may be a string or a node.
+      const check = (label, checked, onChange) => {
+        const row = document.createElement('label');
+        row.className = 'ba-menu-check';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'ba-check';
+        input.checked = !!checked;
+        if (onChange) input.addEventListener('change', () => onChange(input.checked));
+        row.append(input, label);
+        body.appendChild(row);
+        return input;
+      };
+      // Label above a control
+      const field = (label, control) => {
+        const row = document.createElement('label');
+        row.className = 'ba-menu-field';
+        row.append(label, control);
+        body.appendChild(row);
+        return control;
+      };
+      place();
+      return { overlay, menu, body, footer, button, check, field, place, closeMenu };
+    },
     // The one spacing for grids of 34px item/creature slots (inventory, Hunt Analyzer, pickers): 34px cells,
     // 4px gaps, left aligned, as many columns as fit. autoRows:false lets cells size their own rows.
     slotGrid({ rowGap = '4px', autoRows = true, columns = 0 } = {}) {
@@ -805,6 +1176,115 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
     }
   };
 })();
+// Mods also use the shared classes (ba-select, ba-num, ba-check, ba-form-row) without calling a helper first
+// Chart of battle runs, shared by Board Analyzer and Manual Runner: one bar per run, as tall as its ticks, with
+// buttons to sort by run order, time or rank. Text is in common.runsChart.
+// create({ runs, t, onBarClick, byFloor }) returns the chart's element. runs: [{ number, ticks, grade, rankPoints,
+// completed, skipped?, seed?, floor? }]; onBarClick(run) gets the clicked run; byFloor groups the run order by floor.
+window.BARunsChart = window.BARunsChart || (() => {
+  const MAX_BARS = 1000;
+  // S+ goes from gold to dark red, one step per rank point below the best
+  const S_PLUS_COLORS = ['#FFD700', '#FFA500', '#FF8C00', '#FF6347', '#FF4500', '#FF0000', '#DC143C', '#8B0000'];
+  const COLORS = { win: '#4CAF50', loss: '#e74c3c', skipped: '#9b59b6' };
+  const GRADES = ['S+', 'S', 'A', 'B', 'C', 'D', 'E', 'F'];
+
+  const sPlusColor = (rankPoints, best) =>
+    S_PLUS_COLORS[Math.min(Math.max(best - (rankPoints || 0), 0), S_PLUS_COLORS.length - 1)];
+  const bestSPlus = (runs) =>
+    runs.reduce((best, run) => (run.completed && run.grade === 'S+' ? Math.max(best, run.rankPoints || 0) : best), 0);
+
+  // Wins first, then skipped runs, then losses
+  const outcome = (run) => (run.completed ? 0 : run.skipped ? 1 : 2);
+  const gradeOrder = (run) => (GRADES.indexOf(run.grade) + GRADES.length + 1) % (GRADES.length + 1);
+  const byTime = (a, b) => outcome(a) - outcome(b) || a.ticks - b.ticks;
+  const byRank = (a, b) => {
+    const outcomeDiff = outcome(a) - outcome(b);
+    if (outcomeDiff || !a.completed) return outcomeDiff || a.ticks - b.ticks;
+    return gradeOrder(a) - gradeOrder(b)
+      || (a.grade === 'S+' ? (b.rankPoints || 0) - (a.rankPoints || 0) : 0)
+      || a.ticks - b.ticks;
+  };
+
+  const element = (className, text) => {
+    const el = document.createElement('div');
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+
+  function create({ runs, t, onBarClick, byFloor = false }) {
+    const PS = window.BAPanelStyle;
+    PS.ensureStyles();
+    const text = (key, values = {}) => Object.entries(values)
+      .reduce((result, [name, value]) => result.replace(`{${name}}`, value), t(`common.runsChart.${key}`));
+    const best = bestSPlus(runs);
+    const root = element(`${PS.classes.inset} pixel-font-14 text-whiteRegular`);
+    const title = element('ba-runs-chart-title text-whiteHighlight');
+    const chart = element('ba-runs-chart');
+
+    const createBar = (run, maxTicks) => {
+      const bar = element('ba-runs-chart-bar');
+      bar.style.height = `${((run.ticks || 0) / maxTicks) * 100}%`;
+      bar.style.backgroundColor = !run.completed
+        ? (run.skipped ? COLORS.skipped : COLORS.loss)
+        : run.grade === 'S+' ? sPlusColor(run.rankPoints, best) : COLORS.win;
+      const details = [
+        text('run', { n: run.number, ticks: run.ticks }),
+        run.grade === 'S+' && run.rankPoints ? `S+${run.rankPoints}` : run.grade || 'N/A',
+        text(['win', 'skipped', 'loss'][outcome(run)])
+      ];
+      if (run.floor !== null && run.floor !== undefined) details.push(text('floor', { floor: run.floor }));
+      if (run.seed) details.push(text('seed', { seed: run.seed }));
+      bar.title = `${details.join(', ')}\n${text('copyReplay')}`;
+      bar.addEventListener('click', () => onBarClick(run));
+      return bar;
+    };
+
+    const render = (sort) => {
+      tabs.setActive(sort);
+      const inOrder = sort === 'order';
+      const groupFloors = inOrder && byFloor;
+      const shown = inOrder
+        ? runs.slice(-MAX_BARS)
+        : [...runs].sort(sort === 'time' ? byTime : byRank).slice(0, MAX_BARS);
+      if (groupFloors) shown.sort((a, b) => a.floor - b.floor);
+
+      let titleKey = groupFloors ? 'titleByFloor' : 'title';
+      if (runs.length > shown.length) titleKey = inOrder ? 'titleLatest' : 'titleBest';
+      title.textContent = text(titleKey, { n: shown.length });
+
+      const columns = new Map();
+      for (const run of shown) {
+        const key = groupFloors ? run.floor : 'all';
+        if (!columns.has(key)) columns.set(key, []);
+        columns.get(key).push(run);
+      }
+      const maxTicks = Math.max(...shown.map(run => run.ticks || 0), 1);
+      chart.replaceChildren(...[...columns].map(([floor, columnRuns]) => {
+        const column = element('ba-runs-chart-column');
+        const bars = element('ba-runs-chart-bars');
+        bars.append(...columnRuns.map(run => createBar(run, maxTicks)));
+        column.appendChild(bars);
+        if (groupFloors) column.appendChild(element('', String(floor)));
+        return column;
+      }));
+      chart.parentElement.scrollLeft = 0;
+    };
+
+    const tabs = PS.tabBar(
+      ['order', 'time', 'rank'].map(id => ({ id, label: text(`sort_${id}`) })),
+      { onSelect: render }
+    );
+    root.append(tabs.bar, title, PS.scrollArea(chart, { horizontal: true }));
+    render('order');
+    return root;
+  }
+
+  return { create, sPlusColor, bestSPlus, colors: COLORS };
+})();
+
+if (document.readyState === 'complete') window.BAPanelStyle.ensureStyles();
+else window.addEventListener('load', () => window.BAPanelStyle.ensureStyles(), { once: true });
 
 // Owned creatures grouped per creature for the game's Codex resolver (Cyclopedia and Better Codex both pass them).
 window.BACodexOwned = window.BACodexOwned || (() => {
@@ -2337,7 +2817,6 @@ window.SuperModLink = window.SuperModLink || (() => {
   const MOD_BAR_Z_INDEX = 101;
   // Mod-button settings panels — above mod UI panels (Awaken Tracker 150, etc.) and mod overlays (~10003).
   const MOD_CONFIG_PANEL_Z_INDEX = 100005;
-  const MOD_CONFIG_PANEL_OVERLAY_Z_INDEX = MOD_CONFIG_PANEL_Z_INDEX - 1;
   window.BESTIARY_MOD_CONFIG_PANEL_Z_INDEX = MOD_CONFIG_PANEL_Z_INDEX;
 
   // The look (frame, surface, pixel font, text colour) comes from the game's own button classes, the same
@@ -2826,39 +3305,30 @@ window.SuperModLink = window.SuperModLink || (() => {
     
     const container = document.createElement('div');
     container.id = 'bestiary-mod-configs';
-    container.style.cssText = `
-      position: fixed;
-      bottom: 60px; /* Posicionado acima do wrapper de botões */
-      right: 10px;
-      z-index: ${MOD_CONFIG_PANEL_Z_INDEX};
-    `;
-    
     document.body.appendChild(container);
     return container;
   }
 
-  const CONFIG_PANEL_MODAL_CONFIG = {
-    maxWidth: 350,
-    maxHeight: 800,
-    viewportPadding: 16,
-    minWidth: 280,
-    minHeight: 200
-  };
+  // Settings windows open beside the mod bar, in the bar's own screen corner: above or below a horizontal bar,
+  // next to a vertical one (over it when there is no room).
+  function placeConfigPanel(panel) {
+    const toggle = document.getElementById('bestiary-mod-buttons-toggle');
+    const bar = document.getElementById('bestiary-mod-buttons');
+    const [vertical, horizontal] = (toggle?._corner || getSavedModButtonsCorner()).split('-');
+    const rects = [toggle, bar].filter(Boolean).map(el => el.getBoundingClientRect()).filter(rect => rect.width && rect.height);
+    // Space the bar takes from its corner in each direction
+    const barHeight = Math.max(0, ...rects.map(rect => vertical === 'top' ? rect.bottom : window.innerHeight - rect.top));
+    const barWidth = Math.max(0, ...rects.map(rect => horizontal === 'left' ? rect.right : window.innerWidth - rect.left));
+    const margin = MOD_TOGGLE_MARGIN;
+    const isVertical = toggle?._layout === 'vertical';
+    const beside = isVertical && window.innerWidth - barWidth - margin * 2 >= panel.offsetWidth;
+    const offsetX = Math.ceil(beside ? barWidth + margin : margin);
+    const offsetY = Math.ceil(isVertical ? margin : barHeight + margin);
 
-  function getConfigPanelModalDimensions(options = {}) {
-    const pad = CONFIG_PANEL_MODAL_CONFIG.viewportPadding * 2;
-    const maxWidth = options.width ?? CONFIG_PANEL_MODAL_CONFIG.maxWidth;
-    const maxHeight = options.height ?? CONFIG_PANEL_MODAL_CONFIG.maxHeight;
-    return {
-      width: Math.max(
-        CONFIG_PANEL_MODAL_CONFIG.minWidth,
-        Math.min(maxWidth, window.innerWidth - pad)
-      ),
-      height: Math.max(
-        CONFIG_PANEL_MODAL_CONFIG.minHeight,
-        Math.min(maxHeight, window.innerHeight - pad)
-      )
-    };
+    for (const side of ['top', 'bottom', 'left', 'right']) panel.style[side] = 'auto';
+    panel.style[vertical] = `${offsetY}px`;
+    panel.style[horizontal] = `${offsetX}px`;
+    panel.style.maxHeight = `min(${panel.dataset.maxHeight}px, calc(100vh - ${offsetY + margin}px))`;
   }
 
   function populateConfigPanelScrollContent(scrollArea, content) {
@@ -2959,8 +3429,10 @@ window.SuperModLink = window.SuperModLink || (() => {
       const maxWidthClass = hasCustomSize ? '' : ' max-w-[300px]';
       modalEl.className = baseClass + ' ' + animationClass + maxWidthClass;
       
-      // Base centering; add explicit dimensions when mod provides width/height so no resize-after-paint
-      let modalStyle = 'pointer-events: auto; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 9999;';
+      // Centering comes from the game's auto-centered class, which rounds to whole pixels. Never set top/left/transform
+      // here: a plain translate(-50%, -50%) can land between two pixels and blur the frame images.
+      // Add explicit dimensions when mod provides width/height so no resize-after-paint
+      let modalStyle = 'pointer-events: auto; position: fixed; z-index: 9999;';
       if (hasCustomSize) {
         if (widthCss) {
           modalStyle += ' width: ' + widthCss + '; min-width: ' + widthCss + '; max-width: ' + widthCss + ';';
@@ -3446,80 +3918,21 @@ window.SuperModLink = window.SuperModLink || (() => {
        * Remembers expand/collapse per modId+sectionId. Default: only the first section open.
        * @returns {{ section: HTMLElement, body: HTMLElement, setExpanded: Function, isExpanded: Function }}
        */
+      // Titled box in a settings window (createConfigPanel).
       createConfigSection: function(options = {}) {
-        const {
-          title = '',
-          modId = 'mod',
-          sectionId = 'section',
-          defaultExpanded = false,
-          parent = null
-        } = options;
+        const { title = '', sectionId = 'section', parent = null } = options;
 
-        const STORAGE_KEY = 'bestiary-config-section-state';
-        const stateKey = `${modId}:${sectionId}`;
-
-        const readStates = () => {
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return {};
-            const parsed = JSON.parse(raw);
-            return parsed && typeof parsed === 'object' ? parsed : {};
-          } catch (_) {
-            return {};
-          }
-        };
-
-        const writeExpanded = (expanded) => {
-          try {
-            const states = readStates();
-            states[stateKey] = !!expanded;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(states));
-          } catch (_) { /* ignore */ }
-        };
-
-        const states = readStates();
-        const hasStored = Object.prototype.hasOwnProperty.call(states, stateKey);
-        let expanded = hasStored ? !!states[stateKey] : !!defaultExpanded;
-
-        const section = document.createElement('fieldset');
-        section.className = 'bestiary-config-section';
+        const section = document.createElement('section');
+        section.className = 'ba-cfg-section frame-pressed-1 surface-dark';
         section.setAttribute('data-section-id', sectionId);
-        section.style.cssText = 'border: 1px solid #666; border-radius: 4px; padding: 4px 8px 6px; margin: 0;';
 
-        const legend = document.createElement('legend');
-        legend.style.cssText = 'font-weight: bold; color: #0c6; cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 2px; font-size: 13px; line-height: 1.2;';
-        legend.title = modUiText('common.clickToExpandCollapse', 'Click to expand/collapse');
-
-        const chevron = document.createElement('span');
-        chevron.className = 'bestiary-config-section-chevron';
-        chevron.style.cssText = 'font-size: 9px; line-height: 1; display: inline-block; width: 9px;';
-
-        const titleSpan = document.createElement('span');
-        titleSpan.textContent = title;
-
-        legend.appendChild(chevron);
-        legend.appendChild(titleSpan);
-        section.appendChild(legend);
+        const heading = document.createElement('div');
+        heading.className = 'ba-cfg-title surface-regular pixel-font-16 text-whiteBrightest';
+        heading.textContent = title;
 
         const body = document.createElement('div');
-        body.className = 'bestiary-config-section-body';
-        body.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
-        section.appendChild(body);
-
-        const applyExpanded = (next) => {
-          expanded = !!next;
-          body.style.display = expanded ? 'flex' : 'none';
-          chevron.textContent = expanded ? '▼' : '▶';
-          section.setAttribute('data-expanded', expanded ? 'true' : 'false');
-        };
-
-        applyExpanded(expanded);
-
-        legend.addEventListener('click', (e) => {
-          e.preventDefault();
-          applyExpanded(!expanded);
-          writeExpanded(expanded);
-        });
+        body.className = 'ba-cfg-body';
+        section.append(heading, body);
 
         if (parent instanceof HTMLElement) {
           parent.appendChild(section);
@@ -3528,12 +3941,56 @@ window.SuperModLink = window.SuperModLink || (() => {
         return {
           section,
           body,
-          setExpanded: (value) => {
-            applyExpanded(value);
-            writeExpanded(expanded);
-          },
-          isExpanded: () => expanded
+          setExpanded: (value) => { body.style.display = value ? '' : 'none'; },
+          isExpanded: () => body.style.display !== 'none'
         };
+      },
+
+      // One setting: label on the left, controls on the right. `controls` holds elements or short texts (e.g. 'ms');
+      // the label belongs to the last checkbox, or else to the first field. Inputs and buttons get the game look here.
+      // info / warning: tooltip text of an icon after the label. Returns { row, warningIcon }.
+      createConfigRow: function({ label = '', controls = [], info = '', warning = '', indent = false, parent = null } = {}) {
+        const row = document.createElement('div');
+        row.className = `ba-cfg-row${indent ? ' ba-cfg-indent' : ''}`;
+
+        const fields = controls.filter(control => control instanceof HTMLElement && control.matches('input, select'));
+        const labelled = fields.filter(field => field.type === 'checkbox').pop() || fields[0];
+        const labelEl = document.createElement(labelled?.id ? 'label' : 'span');
+        if (labelled?.id) labelEl.htmlFor = labelled.id;
+        else labelEl.className = 'ba-cfg-text';
+        labelEl.textContent = label.replace(/\s*:\s*$/, '');
+
+        const addIcon = (name, size, tooltip) => {
+          const icon = document.createElement('span');
+          icon.className = 'ba-cfg-icon';
+          icon.title = tooltip;
+          const image = window.BANativeIcon.el(name, size);
+          // Centred on the 9px capitals of the label: `middle` puts the short exclamation mark too low.
+          icon.style.verticalAlign = `${(9 - image.height) / 2}px`;
+          icon.appendChild(image);
+          labelEl.appendChild(icon);
+          return icon;
+        };
+        if (info) addIcon('info', 11, info);
+        const warningIcon = warning ? addIcon('exclamationmark', 11, window.BANativeIcon.stripWarning(warning)) : null;
+        row.appendChild(labelEl);
+
+        for (const control of controls) {
+          if (typeof control === 'string') {
+            const text = document.createElement('span');
+            text.className = 'ba-cfg-muted';
+            text.textContent = control;
+            row.appendChild(text);
+            continue;
+          }
+          if (control.type === 'checkbox') control.classList.add('ba-check');
+          else if (control.type === 'number') control.classList.add('ba-num');
+          else if (control.tagName === 'BUTTON') control.className = `${control.className} ${window.BAPanelStyle.classes.button}`.trim();
+          row.appendChild(control);
+        }
+
+        if (parent instanceof HTMLElement) parent.appendChild(row);
+        return { row, warningIcon };
       },
 
       addButton: function(options) {
@@ -3682,124 +4139,90 @@ window.SuperModLink = window.SuperModLink || (() => {
         return refreshModButtonLabels();
       },
       
+      // Settings window in the game's look. It stays in the document while hidden, so mods can find their fields by id.
       createConfigPanel: function(options) {
-        // Build the panel
-        const { id, title, modId, content, buttons = [] } = options;
-        
+        const { id, title, modId, content, buttons = [], footerNote = '' } = options;
+        const Style = window.BAPanelStyle;
+        Style.ensureStyles();
+
         const container = createModConfigContainer();
-        
-        const existingPanel = document.getElementById(id);
-        if (existingPanel) {
-          existingPanel.parentNode.removeChild(existingPanel);
-        }
-        
-        // Create overlay to capture clicks outside the panel
-        const overlay = document.createElement('div');
-        overlay.style.cssText = `position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: ${MOD_CONFIG_PANEL_OVERLAY_Z_INDEX};`;
-        overlay.style.display = 'none';
-        document.body.appendChild(overlay);
-        
+        const existing = document.getElementById(id);
+        if (existing?.baConfigPanel) existing.baConfigPanel.remove();
+        else existing?.remove();
+
         const panel = document.createElement('div');
         panel.id = id;
-        panel.className = 'bestiary-mod-config-panel';
+        // No role="dialog": mods and automations treat an open dialog as a game window.
+        panel.className = 'bestiary-mod-config-panel fixed shadow-lg pixel-font-14 text-whiteRegular';
         panel.setAttribute('data-mod-id', modId || '');
-        panel.style.cssText = `
-          background: rgba(0, 0, 0, 0.95);
-          border: 1px solid #444;
-          border-radius: 8px;
-          padding: 10px;
-          box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-          display: none;
-          z-index: ${MOD_CONFIG_PANEL_Z_INDEX};
-          position: relative;
-          box-sizing: border-box;
-          flex-direction: column;
-          overflow: hidden;
-        `;
-        
+
         if (title) {
-          const titleEl = document.createElement('h3');
-          titleEl.textContent = title;
-          titleEl.style.cssText = 'margin-top: 0; padding-bottom: 10px; border-bottom: 1px solid #333; color: white; flex-shrink: 0;';
-          panel.appendChild(titleEl);
+          const heading = document.createElement('h2');
+          heading.className = 'widget-top widget-top-text pixel-font-16';
+          heading.style.cssText = 'margin:0;flex-shrink:0;';
+          const headingText = document.createElement('p');
+          headingText.style.margin = '0';
+          headingText.textContent = title;
+          heading.appendChild(headingText);
+          panel.appendChild(heading);
         }
-        
+
+        const frame = document.createElement('div');
+        frame.className = 'widget-bottom p-3';
+        frame.style.cssText = 'display:flex;flex-direction:column;flex:1 1 auto;min-height:0;';
+        panel.appendChild(frame);
+
         const contentEl = document.createElement('div');
-        contentEl.className = 'bestiary-config-panel-scroll';
-        contentEl.style.cssText = 'margin: 8px 0; color: white; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;';
+        contentEl.className = 'ba-cfg-content';
         populateConfigPanelScrollContent(contentEl, content);
-        
-        panel.appendChild(contentEl);
-        
-        if (buttons.length) {
-          const btnContainer = document.createElement('div');
-          btnContainer.style.cssText = 'display: flex; justify-content: flex-end; gap: 10px;';
-          
-          buttons.forEach(btn => {
-            const btnEl = document.createElement('button');
-            btnEl.textContent = btn.text || 'OK';
-            btnEl.style.cssText = `
-              padding: 8px 16px;
-              border: none;
-              border-radius: 4px;
-              cursor: pointer;
-              background: ${btn.primary ? '#4CAF50' : '#555'};
-              color: white;
-            `;
-            
-            btnEl.addEventListener('click', () => {
-              if (btn.onClick) btn.onClick(btnEl, panel);
-              if (btn.closeOnClick !== false) {
-                panel.style.display = 'none';
-              }
-            });
-            
-            btnContainer.appendChild(btnEl);
+
+        // Auto-save: `onChange` runs after every changed field. Number fields first get a whole number within their limits.
+        if (typeof options.onChange === 'function') {
+          let valueBefore = '';
+          contentEl.addEventListener('focusin', (event) => { valueBefore = event.target.value; });
+          contentEl.addEventListener('change', (event) => {
+            const field = event.target;
+            if (field.type === 'number') {
+              const min = field.min === '' ? -Infinity : Number(field.min);
+              const max = field.max === '' ? Infinity : Number(field.max);
+              const typed = field.value === '' ? parseInt(valueBefore, 10) || 0 : Math.trunc(Number(field.value));
+              field.value = valueBefore = String(Math.min(max, Math.max(min, typed)));
+            }
+            options.onChange(field);
           });
-          
-          panel.appendChild(btnContainer);
         }
-        
-        container.appendChild(panel);
 
-        const applyFallbackLayout = () => {
-          const dimensions = getConfigPanelModalDimensions(options);
-          panel.style.width = `${dimensions.width}px`;
-          panel.style.maxWidth = `${dimensions.width}px`;
-          panel.style.maxHeight = `${dimensions.height}px`;
-          panel.style.display = panel.style.display === 'none' ? 'none' : 'flex';
+        const scroller = Style.scrollArea(contentEl);
+        scroller.style.flex = '1 1 auto';
+        scroller.style.minHeight = '0';
+        frame.appendChild(scroller);
+
+        const width = options.width ?? 350;
+        panel.dataset.maxHeight = String(options.height ?? 800);
+        panel.style.cssText = `display:none;flex-direction:column;box-sizing:border-box;z-index:${MOD_CONFIG_PANEL_Z_INDEX};` +
+          `width:min(${width}px, calc(100vw - ${MOD_TOGGLE_MARGIN * 2}px));`;
+
+        const onKeyDown = (event) => {
+          // Automations send their own Escape presses; only the player's key closes the window.
+          if (event.key !== 'Escape' || !event.isTrusted) return;
+          event.stopPropagation();
+          controller.hide();
         };
-
-        let fallbackResizeListener = null;
-
-        const startFallbackLayout = () => {
-          applyFallbackLayout();
-          if (!fallbackResizeListener) {
-            fallbackResizeListener = () => applyFallbackLayout();
-            window.addEventListener('resize', fallbackResizeListener);
-          }
+        // The press also reaches the game. Mod buttons are left out: they toggle the window themselves.
+        const onPressOutside = (event) => {
+          if (!event.isTrusted || panel.contains(event.target) || event.target.closest?.('button[data-mod-id]')) return;
+          controller.hide();
         };
-
-        const stopFallbackLayout = () => {
-          if (fallbackResizeListener) {
-            window.removeEventListener('resize', fallbackResizeListener);
-            fallbackResizeListener = null;
-          }
-        };
-        
-        // Add click event to overlay to close the panel
-        overlay.addEventListener('click', () => {
-          panel.style.display = 'none';
-          overlay.style.display = 'none';
-          stopFallbackLayout();
-        });
-        
-        return {
+        const onResize = () => placeConfigPanel(panel);
+        const controller = {
           element: panel,
-          show: () => { 
+          show: () => {
+            window.BestiaryModAPI.ui.hideAllConfigPanels();
             panel.style.display = 'flex';
-            overlay.style.display = 'block';
-            startFallbackLayout();
+            placeConfigPanel(panel);
+            document.addEventListener('keydown', onKeyDown, true);
+            document.addEventListener('pointerdown', onPressOutside, true);
+            window.addEventListener('resize', onResize);
             if (typeof options.onOpen === 'function') {
               try {
                 options.onOpen();
@@ -3808,100 +4231,73 @@ window.SuperModLink = window.SuperModLink || (() => {
               }
             }
           },
-          hide: () => { 
-            panel.style.display = 'none'; 
-            overlay.style.display = 'none';
-            stopFallbackLayout();
+          hide: () => {
+            // A field that is still being edited fires `change` now, so its value is saved
+            if (panel.contains(document.activeElement)) document.activeElement.blur();
+            panel.style.display = 'none';
+            document.removeEventListener('keydown', onKeyDown, true);
+            document.removeEventListener('pointerdown', onPressOutside, true);
+            window.removeEventListener('resize', onResize);
           },
-          toggle: () => { 
-            const willShow = panel.style.display === 'none';
-            panel.style.display = willShow ? 'flex' : 'none';
-            overlay.style.display = willShow ? 'block' : 'none';
-            if (willShow) {
-              startFallbackLayout();
-              if (typeof options.onOpen === 'function') {
-                try {
-                  options.onOpen();
-                } catch (error) {
-                  console.error('[Mod Loader] Config panel onOpen failed:', error);
-                }
-              }
-            } else {
-              stopFallbackLayout();
-            }
-          },
+          toggle: () => (panel.style.display === 'none' ? controller.show() : controller.hide()),
           remove: () => {
-            stopFallbackLayout();
-            if (panel.parentNode) {
-              panel.parentNode.removeChild(panel);
-            }
-            if (overlay.parentNode) {
-              overlay.parentNode.removeChild(overlay);
-            }
+            controller.hide();
+            panel.remove();
           }
         };
+        controller.close = controller.hide;
+        panel.baConfigPanel = controller;
+
+        if (buttons.length || footerNote) {
+          const footer = document.createElement('div');
+          footer.className = 'ba-cfg-footer';
+          if (footerNote) {
+            const note = document.createElement('span');
+            note.className = 'ba-cfg-footer-note text-valid'; // the game's green
+            note.textContent = footerNote;
+            footer.appendChild(note);
+          }
+          for (const btn of buttons) {
+            const btnEl = document.createElement('button');
+            btnEl.type = 'button';
+            btnEl.className = btn.primary ? Style.classes.buttonPrimary : Style.classes.button;
+            btnEl.textContent = btn.text || 'OK';
+            btnEl.disabled = !!btn.disabled;
+            btnEl.addEventListener('click', () => {
+              if (btn.onClick) btn.onClick(btnEl, panel);
+              if (btn.closeOnClick !== false) controller.hide();
+            });
+            footer.appendChild(btnEl);
+          }
+          const separator = Style.separator('my-2.5');
+          separator.style.flexShrink = '0';
+          frame.append(separator, footer);
+        }
+
+        container.appendChild(panel);
+        return controller;
       },
-      
+
       toggleConfigPanel: function(id) {
-        const panel = document.getElementById(id);
-        if (!panel) {
+        const controller = document.getElementById(id)?.baConfigPanel;
+        if (!controller) {
           console.warn(`Config panel with id ${id} not found`);
           return;
         }
-        
-        const isVisible = panel.style.display === 'none' || !panel.style.display;
-        panel.style.display = isVisible ? 'flex' : 'none';
-        if (isVisible) {
-          const dimensions = getConfigPanelModalDimensions({});
-          panel.style.width = `${dimensions.width}px`;
-          panel.style.maxWidth = `${dimensions.width}px`;
-          panel.style.maxHeight = `${dimensions.height}px`;
-        }
-        
-        // Find and toggle the overlay
-        const overlays = document.querySelectorAll('div[style*="position: fixed"][style*="top: 0"][style*="left: 0"][style*="right: 0"][style*="bottom: 0"][style*="background: rgba(0, 0, 0, 0.5)"]');
-        if (overlays.length > 0) {
-          // Find the matching overlay (the one without a visible modal)
-          const overlay = Array.from(overlays).find(o => !o.nextElementSibling || o.nextElementSibling.style.display === 'none');
-          if (overlay) {
-            overlay.style.display = isVisible ? 'block' : 'none';
-          }
-        }
+        controller.toggle();
       },
-      
+
       hideAllConfigPanels: function() {
-        const panels = document.querySelectorAll('.bestiary-mod-config-panel');
-        panels.forEach(panel => {
-          panel.style.display = 'none';
-        });
-        
-        // Hide all overlays
-        const overlays = document.querySelectorAll('div[style*="position: fixed"][style*="top: 0"][style*="left: 0"][style*="right: 0"][style*="bottom: 0"][style*="background: rgba(0, 0, 0, 0.5)"]');
-        overlays.forEach(overlay => {
-          overlay.style.display = 'none';
-        });
+        document.querySelectorAll('.bestiary-mod-config-panel').forEach(panel => panel.baConfigPanel?.hide());
       },
-      
+
       removeConfigPanel: function(id) {
-        const panel = document.getElementById(id);
-        if (panel && panel.parentNode) {
-          panel.parentNode.removeChild(panel);
-          
-          // Remove associated overlay if exists
-          const overlays = document.querySelectorAll('div[style*="position: fixed"][style*="top: 0"][style*="left: 0"][style*="right: 0"][style*="bottom: 0"][style*="background: rgba(0, 0, 0, 0.5)"]');
-          overlays.forEach(overlay => {
-            if (!overlay.nextElementSibling || overlay.nextElementSibling.style.display === 'none') {
-              if (overlay.parentNode) {
-                overlay.parentNode.removeChild(overlay);
-              }
-            }
-          });
-          
-          return true;
-        }
-        return false;
+        const controller = document.getElementById(id)?.baConfigPanel;
+        if (!controller) return false;
+        controller.remove();
+        return true;
       },
-      
+
       // New UI components
       components: {
         createModal: function(options) {

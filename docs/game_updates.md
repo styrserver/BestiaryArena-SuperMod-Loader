@@ -125,7 +125,7 @@ Add a hand-written override only when the class cannot be read (shared component
 
 The scene is built on the first hover of the ability icon (not when the creature view renders) and reused for
 later hovers. Sprite sizes (floor, caster) are measured when it is first shown, inside the hover handler. Timing
-constants live in `CYCLOPEDIA_SCENE_TIMELINE`. Each asset URL is probed (size check) once per page.
+constants live in `CYCLOPEDIA_SCENE_TIMING`. Each asset URL is probed (size check) once per page.
 
 ### Debugging
 

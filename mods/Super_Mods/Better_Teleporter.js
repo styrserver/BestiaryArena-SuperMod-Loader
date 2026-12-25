@@ -39,9 +39,6 @@
   const SEARCH_RESET_ATTR = `data-${NS}-search-reset`;
   const ROW_CONTEXT_BOUND_ATTR = `data-${NS}-row-context-bound`;
   const KEYBOARD_NAV_BOUND_ATTR = `data-${NS}-keyboard-nav-bound`;
-  const CONTEXT_MENU_ID = `${NS}-context-menu`;
-  const CONTEXT_MENU_OVERLAY_ID = `${NS}-context-menu-overlay`;
-  const CONTEXT_MENU_HOST_ATTR = `data-${NS}-context-menu-host`;
   const SEARCH_INPUT_CAPTURE = true;
   const RAID_TEXT_COLOR = '#ff6b6b';
   const EVENT_TEXT_COLOR = 'rgb(50, 205, 50)';
@@ -64,34 +61,6 @@
   ];
   const TELEPORTER_GRAY_CONTROL_CLASS = 'pixel-font-14 frame-1 surface-regular bg-grayRegular px-2 py-0.5 text-whiteRegular';
   const TELEPORTER_TOGGLE_BUTTON_CLASS = 'focus-style-visible frame-1 active:frame-pressed-1 surface-regular px-2 py-0.5 pb-[3px] pixel-font-14 text-whiteRegular';
-  const CONTEXT_MENU_PANEL_MEDIA = {
-    BACKGROUND: window.BAAssets.url('background-dark'),
-    FRAME: window.BAAssets.url('4-frame'),
-  };
-  const CONTEXT_MENU_SHIELD_EVENTS = ['mousedown', 'click', 'pointerdown'];
-  const CONTEXT_MENU_BUTTON_LAYOUT = {
-    width: '100%',
-    textAlign: 'left',
-    cursor: 'pointer',
-    whiteSpace: 'normal',
-    wordBreak: 'break-word',
-    lineHeight: '1.25',
-    minHeight: '24px',
-    boxSizing: 'border-box',
-    display: 'block',
-  };
-  const CONTEXT_MENU_UI = {
-    OVERLAY_Z: 9998,
-    MENU_Z: 9999,
-    MAX_WIDTH: 200,
-    ITEM_BASE_CLASS: 'focus-style-visible tracking-wide px-2 py-0.5 pb-[3px] pixel-font-14',
-    ENTRY_CLASSES: {
-      map: 'frame-1-red active:frame-pressed-1-red surface-red text-whiteHighlight',
-      creature: 'frame-1-green active:frame-pressed-1-green surface-green text-whiteHighlight',
-      equipment: 'frame-1-blue active:frame-pressed-1-blue surface-blue text-whiteHighlight',
-    },
-    CANCEL_CLASS: `focus-style-visible active:frame-pressed-1 ${TELEPORTER_GRAY_CONTROL_CLASS}`,
-  };
   const MODAL_CONFIG = {
     width: 750,
     height: 550,
@@ -102,7 +71,8 @@
   const UNOBTAINABLE_FOR_XP = new Set(['beer barrel', 'orc', 'sweaty cyclops']);
   const BUILD_RETRY_MS = 500;
   const BUILD_MAX_DURATION_MS = 30000;
-  const TELEPORTER_CENTERED_TRANSFORM = 'translate(-50%, -50%) scale(1)';
+  // Same value as the game's auto-centered class: rounded, so the window never sits between two pixels and blurs
+  const TELEPORTER_CENTERED_TRANSFORM = 'translate(round(-50%, 2px), round(-50%, 2px))';
   const TELEPORTER_TITLE_SELECTOR = 'h2.widget-top-text p, .widget-top.widget-top-text p, h2.widget-top:not(.sr-only) p';
   const ROOM_NAME_SELECTOR = 'p.hidden.sm\\:line-clamp-2, p.sm\\:line-clamp-2';
   const DIALOG_LAYOUT_REVERT_PROPS = [
@@ -571,36 +541,13 @@
         transform: ${TELEPORTER_CENTERED_TRANSFORM} !important;
         transition: none !important;
       }
-      div[role="dialog"][${TARGET_ATTR}] > div:not(#${CONTEXT_MENU_ID}):not(#${CONTEXT_MENU_OVERLAY_ID}) {
+      div[role="dialog"][${TARGET_ATTR}] > div {
         width: min(${width}px, calc(100vw - ${pad}px)) !important;
         max-width: min(${width}px, calc(100vw - ${pad}px)) !important;
         min-width: 0 !important;
         animation: none !important;
         transform: none !important;
         transition: none !important;
-      }
-      #${CONTEXT_MENU_ID} {
-        width: ${CONTEXT_MENU_UI.MAX_WIDTH}px !important;
-        max-width: ${CONTEXT_MENU_UI.MAX_WIDTH}px !important;
-        min-width: 0 !important;
-        height: auto !important;
-        max-height: none !important;
-        transform: none !important;
-      }
-      #${CONTEXT_MENU_ID} button {
-        width: 100% !important;
-        max-width: 100% !important;
-        min-width: 0 !important;
-        transform: none !important;
-        box-sizing: border-box !important;
-        border-radius: 2px !important;
-      }
-      #${CONTEXT_MENU_OVERLAY_ID} {
-        width: auto !important;
-        max-width: none !important;
-        height: auto !important;
-        max-height: none !important;
-        transform: none !important;
       }
     `;
   }
@@ -633,6 +580,15 @@
       }
       div[role="dialog"][${TARGET_ATTR}] table tbody td:nth-child(2) {
         overflow: hidden;
+      }
+      /* Every animated equipment icon is its own graphics layer, also when scrolled out of view, which made scrolling
+         slow. This skips the creature/equipment cells that are off screen (tr/td cannot take the property).
+         Only at the full window width: narrower, the icons wrap and the list height would change while scrolling. */
+      @media (min-width: ${MODAL_CONFIG.width + MODAL_CONFIG.viewportPadding * 2}px) {
+        div[role="dialog"][${TARGET_ATTR}] table tbody td:nth-child(2) > div {
+          content-visibility: auto;
+          contain-intrinsic-size: auto 34px;
+        }
       }
       div[role="dialog"][${TARGET_ATTR}] table thead th[${XP_STAM_ATTR}],
       div[role="dialog"][${TARGET_ATTR}] table tbody td[${XP_STAM_ATTR}] {
@@ -914,13 +870,7 @@
   function teardownTeleporterDialogEnhancements(dialog) {
     if (!dialog) return;
 
-    if (openRowContextMenu?.host === dialog) {
-      closeRowContextMenu();
-    } else if (dialog.hasAttribute(CONTEXT_MENU_HOST_ATTR)) {
-      document.getElementById(CONTEXT_MENU_OVERLAY_ID)?.remove();
-      document.getElementById(CONTEXT_MENU_ID)?.remove();
-      dialog.removeAttribute(CONTEXT_MENU_HOST_ATTR);
-    }
+    closeRowContextMenu();
 
     teardownTeleporterFilters(dialog);
     unbindTeleporterKeyboardNav(dialog);
@@ -1198,7 +1148,6 @@
     const tag = target.tagName;
     if (tag === 'SELECT' || tag === 'TEXTAREA') return true;
     if (forEnter && tag === 'BUTTON') return true;
-    if (target.closest(`#${CONTEXT_MENU_ID}, #${CONTEXT_MENU_OVERLAY_ID}`)) return true;
     return false;
   }
 
@@ -3341,526 +3290,80 @@
     });
   }
 
-  function stopContextMenuEvent(event) {
-    event.stopPropagation();
-    event.stopImmediatePropagation?.();
+  function closeRowContextMenu() {
+    openRowContextMenu?.closeMenu();
   }
 
-  function restoreContextMenuHost(host, hostPosition, hostOverflow) {
-    if (!host?.isConnected) return;
-    host.style.position = hostPosition;
-    host.style.overflow = hostOverflow;
-    host.removeAttribute(CONTEXT_MENU_HOST_ATTR);
-  }
-
-  function prepareContextMenuHost(host) {
-    const hostPosition = host.style.position;
-    const hostOverflow = host.style.overflow;
-    if (getComputedStyle(host).position === 'static') {
-      host.style.position = 'relative';
-    }
-    host.style.overflow = 'visible';
-    host.setAttribute(CONTEXT_MENU_HOST_ATTR, 'true');
-    return { hostPosition, hostOverflow };
-  }
-
-  function getContextMenuButtonClassName(kind) {
-    const entryClass = CONTEXT_MENU_UI.ENTRY_CLASSES[kind] || 'frame-1 surface-regular text-whiteRegular';
-    return `${CONTEXT_MENU_UI.ITEM_BASE_CLASS} ${entryClass}`;
-  }
-
-  function applyContextMenuEntryChrome(button) {
-    Object.assign(button.style, {
-      border: 'none',
-      borderImage: '',
-      background: '',
-      backgroundImage: '',
-      backgroundColor: '',
-      color: '',
+  function openTeleporterContextMenu(x, y, title) {
+    closeRowContextMenu();
+    const menu = window.BAPanelStyle.contextMenu({
+      x,
+      y,
+      title,
+      width: '220px',
+      onClose: () => { openRowContextMenu = null; },
     });
-  }
-
-  function bindContextMenuHoverBrightness(button, { activeColor, idleColor } = {}) {
-    button.addEventListener('mouseenter', () => {
-      if (activeColor) button.style.color = activeColor;
-      button.style.filter = 'brightness(1.12)';
-    });
-    button.addEventListener('mouseleave', () => {
-      if (idleColor) button.style.color = idleColor;
-      button.style.filter = '';
-    });
-  }
-
-  function bindContextMenuActivation(button, onActivate) {
-    button.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      stopContextMenuEvent(event);
-      onActivate();
-    });
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-    });
-  }
-
-  function createContextMenuSeparator() {
-    const separator = document.createElement('div');
-    separator.setAttribute('aria-hidden', 'true');
-    separator.style.height = '1px';
-    separator.style.background = '#555';
-    separator.style.margin = '2px 0';
-    separator.style.opacity = '0.75';
-    separator.style.flexShrink = '0';
-    return separator;
-  }
-
-  function createContextMenuActionButton(label, { kind, roomId = null, onClick = null } = {}) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = getContextMenuButtonClassName(kind);
-    button.textContent = label;
-    applyContextMenuEntryChrome(button);
-    Object.assign(button.style, CONTEXT_MENU_BUTTON_LAYOUT);
-    bindContextMenuHoverBrightness(button);
-    bindContextMenuActivation(button, () => {
-      closeRowContextMenu();
-      onClick?.();
-    });
-    return button;
-  }
-
-  function createContextMenuText(className, text, style = {}) {
-    const el = document.createElement('div');
-    el.className = className;
-    el.textContent = text;
-    Object.assign(el.style, style);
-    return el;
-  }
-
-  function createContextMenuOverlay() {
-    const overlay = document.createElement('div');
-    overlay.id = CONTEXT_MENU_OVERLAY_ID;
-    overlay.style.position = 'absolute';
-    overlay.style.inset = '0';
-    overlay.style.zIndex = String(CONTEXT_MENU_UI.OVERLAY_Z);
-    overlay.style.backgroundColor = 'transparent';
-    overlay.style.pointerEvents = 'auto';
-    overlay.style.cursor = 'default';
-    setImportantStyles(overlay, [
-      ['width', 'auto'],
-      ['max-width', 'none'],
-      ['height', 'auto'],
-      ['max-height', 'none'],
-      ['transform', 'none'],
-    ]);
-    return overlay;
-  }
-
-  function createContextMenuPanel() {
-    const menu = document.createElement('div');
-    menu.id = CONTEXT_MENU_ID;
-    menu.style.zIndex = String(CONTEXT_MENU_UI.MENU_Z);
-    menu.style.pointerEvents = 'auto';
-    menu.style.boxSizing = 'border-box';
-    setImportantStyles(menu, [
-      ['width', `${CONTEXT_MENU_UI.MAX_WIDTH}px`],
-      ['max-width', `${CONTEXT_MENU_UI.MAX_WIDTH}px`],
-      ['min-width', '0'],
-      ['height', 'auto'],
-      ['max-height', 'none'],
-      ['transform', 'none'],
-    ]);
-    menu.style.background = `url('${CONTEXT_MENU_PANEL_MEDIA.BACKGROUND}') repeat`;
-    menu.style.border = '4px solid transparent';
-    menu.style.borderImage = `url("${CONTEXT_MENU_PANEL_MEDIA.FRAME}") 6 fill stretch`;
-    menu.style.borderRadius = '6px';
-    menu.style.padding = '12px';
-    menu.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.5)';
+    openRowContextMenu = menu;
     return menu;
   }
 
-  function createContextMenuActionsContainer() {
-    const actionsContainer = document.createElement('div');
-    actionsContainer.style.display = 'flex';
-    actionsContainer.style.flexDirection = 'column';
-    actionsContainer.style.gap = '8px';
-    actionsContainer.style.marginBottom = '12px';
-    actionsContainer.style.width = '100%';
-    actionsContainer.style.maxWidth = '100%';
-    actionsContainer.style.boxSizing = 'border-box';
-    return actionsContainer;
+  function addContextMenuText(menu, text) {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.textAlign = 'center';
+    menu.body.appendChild(el);
   }
 
-  function populateContextMenuActions(container, { roomId, mapEnabled, mapName, creatureNames, equipmentNames }) {
-    let hasSection = false;
-    const appendSeparatorIfNeeded = () => {
-      if (!hasSection) return;
-      container.appendChild(createContextMenuSeparator());
-    };
-
-    if (mapEnabled) {
-      container.appendChild(createContextMenuActionButton(mapName, {
-        kind: 'map',
-        roomId,
-        onClick: () => navigateCyclopediaFromRoom(roomId, 'map'),
-      }));
-      hasSection = true;
-    }
-
-    if (creatureNames.length) {
-      appendSeparatorIfNeeded();
-      for (const creatureName of creatureNames) {
-        container.appendChild(createContextMenuActionButton(creatureName, {
-          kind: 'creature',
-          roomId,
-          onClick: () => navigateCyclopediaFromRoom(roomId, 'creature', creatureName),
-        }));
-      }
-      hasSection = true;
-    }
-
-    if (equipmentNames.length) {
-      appendSeparatorIfNeeded();
-      for (const equipmentName of equipmentNames) {
-        container.appendChild(createContextMenuActionButton(equipmentName, {
-          kind: 'equipment',
-          roomId,
-          onClick: () => navigateCyclopediaFromRoom(roomId, 'equipment', equipmentName),
-        }));
-      }
-      hasSection = true;
-    }
-
-    if (!hasSection) {
-      container.appendChild(createContextMenuText('pixel-font-14', '—', {
-        color: '#888',
-        fontSize: '11px',
-        textAlign: 'center',
-      }));
-    }
-  }
-
-  function createContextMenuCancelButton(roomId, onCancel) {
-    const cancelButton = document.createElement('button');
-    cancelButton.type = 'button';
-    cancelButton.className = CONTEXT_MENU_UI.CANCEL_CLASS;
-    cancelButton.textContent = tf('common.close', 'Close');
-    cancelButton.style.width = '70px';
-    cancelButton.style.minHeight = '24px';
-    cancelButton.style.textAlign = 'center';
-    cancelButton.style.cursor = 'pointer';
-    cancelButton.style.color = '#888';
-    bindContextMenuHoverBrightness(cancelButton, { activeColor: '#ccc', idleColor: '#888' });
-    bindContextMenuActivation(cancelButton, () => {
-      onCancel();
-    });
-    return cancelButton;
-  }
-
-  function detachContextMenuListeners(menuState) {
-    if (!menuState) return;
-
-    const {
-      overlay,
-      escHandler,
-      overlayClickHandler,
-      modalClickHandler,
-      modalContent,
-    } = menuState;
-
-    overlay?.removeEventListener('mousedown', overlayClickHandler);
-    overlay?.removeEventListener('click', overlayClickHandler);
-    if (escHandler) document.removeEventListener('keydown', escHandler);
-    if (modalClickHandler && modalContent) {
-      modalContent.removeEventListener('mousedown', modalClickHandler);
-      modalContent.removeEventListener('click', modalClickHandler);
-    }
-  }
-
-  function closeRowContextMenu() {
-    const menuState = openRowContextMenu;
-    if (menuState?.closeMenu) {
-      menuState.closeMenu();
-      return;
-    }
-
-    detachContextMenuListeners(menuState);
-    menuState?.overlay?.remove();
-    menuState?.menu?.remove();
-    if (menuState) {
-      restoreContextMenuHost(menuState.host, menuState.hostPosition, menuState.hostOverflow);
-      openRowContextMenu = null;
-    }
-
-    document.getElementById(CONTEXT_MENU_ID)?.remove();
-    document.getElementById(CONTEXT_MENU_OVERLAY_ID)?.remove();
-  }
-
-  function positionContextMenuInHost(menu, host, x, y) {
-    const hostRect = host.getBoundingClientRect();
-    menu.style.position = 'absolute';
-    menu.style.left = `${x - hostRect.left}px`;
-    menu.style.top = `${y - hostRect.top}px`;
-
-    const rect = menu.getBoundingClientRect();
-    const pad = 10;
-    let left = parseFloat(menu.style.left);
-    let top = parseFloat(menu.style.top);
-
-    if (rect.right > window.innerWidth - pad) {
-      left -= rect.right - (window.innerWidth - pad);
-    }
-    if (rect.bottom > window.innerHeight - pad) {
-      top -= rect.bottom - (window.innerHeight - pad);
-    }
-    if (rect.left < pad) {
-      left += pad - rect.left;
-    }
-    if (rect.top < pad) {
-      top += pad - rect.top;
-    }
-
-    menu.style.left = `${left}px`;
-    menu.style.top = `${top}px`;
-  }
-
-  function shieldContextMenuEvents(menu) {
-    for (const eventName of CONTEXT_MENU_SHIELD_EVENTS) {
-      menu.addEventListener(eventName, (event) => {
-        event.stopPropagation();
-      });
-    }
+  function finishContextMenu(menu) {
+    menu.button(tf('common.close', 'Close'), menu.closeMenu, { parent: menu.footer });
+    menu.place();
   }
 
   function showRowContextMenu(x, y, roomId) {
-    if (!isCyclopediaModEnabled()) {
-      return;
-    }
+    if (!isCyclopediaModEnabled() || !findOpenTeleporterDialog()) return;
 
-    closeRowContextMenu();
-
-    const host = findOpenTeleporterDialog();
-    if (!host) {
-      return;
-    }
-
-    const creatureNames = getBoardEntryNames(roomId, 'creature');
-    const equipmentNames = getBoardEntryNames(roomId, 'equipment');
     const { mapName, regionName } = getRoomMapNavigationTarget(roomId);
-    const mapEnabled = Boolean(mapName && regionName);
+    const groups = [
+      ['map', 'danger', mapName && regionName ? [mapName] : []],
+      ['creature', 'primary', getBoardEntryNames(roomId, 'creature')],
+      ['equipment', 'info', getBoardEntryNames(roomId, 'equipment')],
+    ].filter(([, , names]) => names.length);
 
-    const { hostPosition, hostOverflow } = prepareContextMenuHost(host);
-    const overlay = createContextMenuOverlay();
-    const menu = createContextMenuPanel();
-
-    menu.appendChild(createContextMenuText('pixel-font-16', mapName || roomId, {
-      color: '#ffe066',
-      fontWeight: 'bold',
-      marginBottom: '4px',
-      textAlign: 'center',
-      wordBreak: 'break-word',
-      lineHeight: '1.25',
-    }));
-    menu.appendChild(createContextMenuText('pixel-font-14', tf('mods.betterTeleporter.contextMenuSubtitle', 'Open in Cyclopedia:'), {
-      color: '#cccccc',
-      fontSize: '11px',
-      marginBottom: '12px',
-      textAlign: 'center',
-    }));
-
-    const actionsContainer = createContextMenuActionsContainer();
-    populateContextMenuActions(actionsContainer, {
-      roomId,
-      mapEnabled,
-      mapName,
-      creatureNames,
-      equipmentNames,
-    });
-    menu.appendChild(actionsContainer);
-
-    const buttonContainer = document.createElement('div');
-    buttonContainer.style.display = 'flex';
-    buttonContainer.style.justifyContent = 'center';
-    buttonContainer.style.gap = '8px';
-
-    const menuState = {
-      host,
-      overlay,
-      menu,
-      hostPosition,
-      hostOverflow,
-      escHandler: null,
-      overlayClickHandler: null,
-      modalClickHandler: null,
-      modalContent: host,
-      closeMenu: null,
-    };
-
-    function closeMenu() {
-      detachContextMenuListeners(menuState);
-      overlay.remove();
-      menu.remove();
-      restoreContextMenuHost(host, hostPosition, hostOverflow);
-      if (openRowContextMenu === menuState) {
-        openRowContextMenu = null;
+    const menu = openTeleporterContextMenu(x, y, mapName || roomId);
+    addContextMenuText(menu, groups.length ? tf('mods.betterTeleporter.contextMenuSubtitle', 'Open in Cyclopedia:') : '—');
+    groups.forEach(([kind, tone, names], index) => {
+      if (index) menu.body.appendChild(window.BAPanelStyle.separator('my-0'));
+      for (const name of names) {
+        menu.button(name, () => {
+          menu.closeMenu();
+          navigateCyclopediaFromRoom(roomId, kind, kind === 'map' ? undefined : name);
+        }, { tone });
       }
-    }
-
-    menuState.closeMenu = closeMenu;
-    menuState.overlayClickHandler = (event) => {
-      if (event.target !== overlay) return;
-      stopContextMenuEvent(event);
-      closeMenu();
-    };
-    menuState.escHandler = (event) => {
-      if (event.key === 'Escape') {
-        closeMenu();
-      }
-    };
-    menuState.modalClickHandler = (event) => {
-      if (menu.contains(event.target) || overlay.contains(event.target)) return;
-      closeMenu();
-    };
-
-    buttonContainer.appendChild(createContextMenuCancelButton(roomId, closeMenu));
-    menu.appendChild(buttonContainer);
-
-    host.appendChild(overlay);
-    host.appendChild(menu);
-    positionContextMenuInHost(menu, host, x, y);
-    shieldContextMenuEvents(menu);
-
-    overlay.addEventListener('mousedown', menuState.overlayClickHandler);
-    overlay.addEventListener('click', menuState.overlayClickHandler);
-    document.addEventListener('keydown', menuState.escHandler);
-    host.addEventListener('mousedown', menuState.modalClickHandler);
-    host.addEventListener('click', menuState.modalClickHandler);
-
-    openRowContextMenu = menuState;
-  }
-
-  function createXpColumnCheckboxRow(labelText, isChecked, onToggle) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = getContextMenuButtonClassName();
-    applyContextMenuEntryChrome(row);
-    Object.assign(row.style, CONTEXT_MENU_BUTTON_LAYOUT);
-
-    const render = (checked) => {
-      row.textContent = `${checked ? '☑' : '☐'} ${labelText}`;
-    };
-    render(isChecked);
-
-    bindContextMenuHoverBrightness(row);
-    bindContextMenuActivation(row, () => {
-      render(onToggle());
     });
-    return row;
+    finishContextMenu(menu);
   }
 
   function showXpColumnContextMenu(x, y) {
-    closeRowContextMenu();
+    if (!findOpenTeleporterDialog()) return;
 
-    const host = findOpenTeleporterDialog();
-    if (!host) return;
+    const menu = openTeleporterContextMenu(x, y, tf('mods.betterTeleporter.columnMenuTitle', 'XP column'));
+    addContextMenuText(menu, tf('mods.betterTeleporter.columnMenuSubtitle', 'Show metrics:'));
 
-    const { hostPosition, hostOverflow } = prepareContextMenuHost(host);
-    const overlay = createContextMenuOverlay();
-    const menu = createContextMenuPanel();
-
-    menu.appendChild(createContextMenuText('pixel-font-16', tf('mods.betterTeleporter.columnMenuTitle', 'XP column'), {
-      color: '#ffe066',
-      fontWeight: 'bold',
-      marginBottom: '4px',
-      textAlign: 'center',
-    }));
-    menu.appendChild(createContextMenuText('pixel-font-14', tf('mods.betterTeleporter.columnMenuSubtitle', 'Show metrics:'), {
-      color: '#cccccc',
-      fontSize: '11px',
-      marginBottom: '12px',
-      textAlign: 'center',
-    }));
-
-    const toggle = (key) => {
-      const other = key === 'showPerStamina' ? 'showPerStaminaTotal' : 'showPerStamina';
-      const current = columnPrefs[key] !== false;
-      // Keep at least one metric visible.
-      if (current && columnPrefs[other] === false) return true;
-      columnPrefs[key] = !current;
-      saveColumnPrefs();
-      applyXpStamColumnVisibilityToOpenDialogs();
-      return columnPrefs[key] !== false;
+    const addMetric = (key, otherKey, label) => {
+      const input = menu.check(label, columnPrefs[key] !== false, (checked) => {
+        // Keep at least one metric visible.
+        if (!checked && columnPrefs[otherKey] === false) {
+          input.checked = true;
+          return;
+        }
+        columnPrefs[key] = checked;
+        saveColumnPrefs();
+        applyXpStamColumnVisibilityToOpenDialogs();
+      });
     };
-
-    const actionsContainer = createContextMenuActionsContainer();
-    actionsContainer.appendChild(createXpColumnCheckboxRow(
-      t('mods.betterTeleporter.xpStam'),
-      columnPrefs.showPerStamina !== false,
-      () => toggle('showPerStamina'),
-    ));
-    actionsContainer.appendChild(createXpColumnCheckboxRow(
-      t('mods.betterTeleporter.xpStamTotal'),
-      columnPrefs.showPerStaminaTotal !== false,
-      () => toggle('showPerStaminaTotal'),
-    ));
-    menu.appendChild(actionsContainer);
-
-    const buttonContainer = document.createElement('div');
-    buttonContainer.style.display = 'flex';
-    buttonContainer.style.justifyContent = 'center';
-    buttonContainer.style.gap = '8px';
-
-    const menuState = {
-      host,
-      overlay,
-      menu,
-      hostPosition,
-      hostOverflow,
-      escHandler: null,
-      overlayClickHandler: null,
-      modalClickHandler: null,
-      modalContent: host,
-      closeMenu: null,
-    };
-
-    function closeMenu() {
-      detachContextMenuListeners(menuState);
-      overlay.remove();
-      menu.remove();
-      restoreContextMenuHost(host, hostPosition, hostOverflow);
-      if (openRowContextMenu === menuState) {
-        openRowContextMenu = null;
-      }
-    }
-
-    menuState.closeMenu = closeMenu;
-    menuState.overlayClickHandler = (event) => {
-      if (event.target !== overlay) return;
-      stopContextMenuEvent(event);
-      closeMenu();
-    };
-    menuState.escHandler = (event) => {
-      if (event.key === 'Escape') closeMenu();
-    };
-    menuState.modalClickHandler = (event) => {
-      if (menu.contains(event.target) || overlay.contains(event.target)) return;
-      closeMenu();
-    };
-
-    buttonContainer.appendChild(createContextMenuCancelButton(null, closeMenu));
-    menu.appendChild(buttonContainer);
-
-    host.appendChild(overlay);
-    host.appendChild(menu);
-    positionContextMenuInHost(menu, host, x, y);
-    shieldContextMenuEvents(menu);
-
-    overlay.addEventListener('mousedown', menuState.overlayClickHandler);
-    overlay.addEventListener('click', menuState.overlayClickHandler);
-    document.addEventListener('keydown', menuState.escHandler);
-    host.addEventListener('mousedown', menuState.modalClickHandler);
-    host.addEventListener('click', menuState.modalClickHandler);
-
-    openRowContextMenu = menuState;
+    addMetric('showPerStamina', 'showPerStaminaTotal', t('mods.betterTeleporter.xpStam'));
+    addMetric('showPerStaminaTotal', 'showPerStamina', t('mods.betterTeleporter.xpStamTotal'));
+    finishContextMenu(menu);
   }
 
   function bindRowContextMenu(tr, roomId) {
@@ -4058,7 +3561,6 @@
     }
 
     closeRowContextMenu();
-    openRowContextMenu = null;
     openingNativeTeleporter = false;
     detachTeleporterKeyboardNavListener();
     unbindXpTooltipHandlers();

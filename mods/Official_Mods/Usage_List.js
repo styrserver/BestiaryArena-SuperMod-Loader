@@ -6,12 +6,12 @@
  * modal, icon tab bar, frame-pressed tab panels with a stats footer).
  *
  * Data source: `globalThis.state.player.getSnapshot().context.boardConfigs` —
- * the single native "Auto-setup" layout the game itself persists per map
+ * the native "Auto-setup" layouts the game itself persists per map and floor
  * (the same one the native Auto-setup button loads). This is NOT Setup
  * Manager's own library of named setups (stored separately in
  * localStorage) — a Setup Manager setup only counts here once it has also
- * been saved as that map's Auto-setup. Usage counts are how many maps'
- * Auto-setup places a given creature/equipment, not win rate or any
+ * been saved as that map's Auto-setup. Usage counts are how often the
+ * saved Auto-setups place a given creature/equipment, not win rate or any
  * in-battle performance data.
  *
  * Portraits are hover-only (a floating tooltip with usage stats and the
@@ -48,10 +48,9 @@ const USAGE_LIST_BUTTON_ID = 'usage-list-button';
 
 const USAGE_TIER_LABELS = ['S', 'A', 'B', 'C'];
 
-const USAGE_TAB_ICON_SIZE = 12;
 const USAGE_TAB_ICONS = {
-  creatures: { src: '/assets/icons/enemy.png', alt: 'Creatures' },
-  equipment: { src: '/assets/icons/equips.png', alt: 'Equipment' }
+  creatures: '/assets/icons/enemy.png',
+  equipment: '/assets/icons/equips.png'
 };
 
 
@@ -60,6 +59,7 @@ const USAGE_TAB_ICONS = {
 // =======================
 
 const t = (key) => api.i18n.t(key);
+const USAGE_MUTED_COLOR = '#A9B0BC';
 
 let activeUsageListModal = null;
 let usageListModalLayoutCleanup = null;
@@ -247,20 +247,27 @@ function getUsageTierColor(tier) {
 const USAGE_STAT_COLORS = {
   ad: '#ff6b6b',
   ap: '#5c8dff',
-  hp: '#4caf50'
+  hp: '#98c379'
 };
 
 function getUsageStatColor(stat) {
   return USAGE_STAT_COLORS[stat] || USAGE_STAT_COLORS.ad;
 }
 
-/** Colored accent strip along the tooltip's top edge, giving each tier its own identity at a glance. */
-function buildTooltipAccentBar(color) {
-  return `<div style="height:3px; margin:-8px -10px 8px -10px; border-radius:6px 6px 0 0; background:${color};"></div>`;
-}
-
-function buildTooltipTierBadge(tier, color) {
-  return `<span style="background:${color}; color:#111; font-weight:bold; font-size:10px; padding:1px 5px; border-radius:3px;">T${tier}</span>`;
+/** Name in its rarity colour, tier (and stat), how often it is used and the maps it is used on. */
+function buildUsageTooltipHtml(name, entry, stat = '') {
+  const statHtml = stat ? `<span style="color:${getUsageStatColor(stat)};">${stat.toUpperCase()}</span>` : '';
+  return `
+    <div style="display:flex; align-items:baseline; gap:6px;">
+      <span class="pixel-font-16" style="color:${getUsageTierColor(entry.tier)};">${escapeHtml(name)}</span>
+      ${statHtml}
+      <span>T${entry.tier}</span>
+    </div>
+    <div style="color:rgb(248, 200, 16);">${t('mods.usageList.usedTimes').replace('{count}', entry.count)}</div>
+    <div role="none" class="separator" style="margin:6px 0;"></div>
+    <div style="color:${USAGE_MUTED_COLOR};">${t('mods.usageList.usedOn')}</div>
+    ${formatUsedOnHtml(entry.regionGroups)}
+  `;
 }
 
 function closeUsageListTooltip() {
@@ -274,21 +281,15 @@ function showUsageListTooltip(anchorEl, html) {
   closeUsageListTooltip();
 
   const tooltip = document.createElement('div');
-  tooltip.className = 'pixel-font-14';
+  tooltip.className = 'usage-list-tooltip frame-1 surface-dark pixel-font-14 text-whiteRegular';
   tooltip.style.cssText = `
     position: fixed;
     z-index: 10000001;
-    max-width: 240px;
-    background: url('${window.BAAssets.url('background-dark')}') repeat;
-    border: 4px solid transparent;
-    border-image: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-    border-radius: 6px;
-    padding: 8px 10px;
-    color: #eee;
-    font-size: 12px;
-    line-height: 1.4;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(320px, calc(100vw - 16px));
+    padding: 6px 8px;
     pointer-events: none;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   `;
   tooltip.innerHTML = html;
   document.body.appendChild(tooltip);
@@ -318,9 +319,9 @@ function attachUsageListHoverTooltip(wrapperEl, buildHtml) {
 
 /** Renders a "Used on" section grouped by region, each region on its own line, in canonical order. */
 function formatUsedOnHtml(regionGroups) {
-  if (!regionGroups.length) return '<div style="color:#888;">—</div>';
+  if (!regionGroups.length) return '<div>—</div>';
   return regionGroups
-    .map((group) => `<div><span style="color:#8ab4f8; font-weight:bold;">${escapeHtml(group.regionName)}:</span> <span style="color:#ddd;">${escapeHtml(group.rooms.join(', '))}</span></div>`)
+    .map((group) => `<div><span style="color:#88c8ff;">${escapeHtml(group.regionName)}:</span> ${escapeHtml(group.rooms.join(', '))}</div>`)
     .join('');
 }
 
@@ -354,19 +355,6 @@ function pickMostUsedTier(tierCounts) {
 
 function getUsageListRoomNames() {
   return globalThis.state.utils.ROOM_NAME || {};
-}
-
-/**
- * Event maps (dynamic raids) rotate in and out and aren't a stable part of anyone's Auto-setup
- * roster, so — same rationale as Highscore_Improvements.js's isCountedRoomForImprovements —
- * they're excluded entirely from usage counting, not just from the "Used on" list.
- */
-function isUsageListCountedRoom(roomCode) {
-  const db = globalThis.mapsDatabase;
-  if (db && typeof db.isDynamicEventMap === 'function') {
-    return !db.isDynamicEventMap(roomCode);
-  }
-  return true;
 }
 
 /** Room → region lookup built from state.utils.REGIONS (same source maps-database.js reads). */
@@ -456,28 +444,59 @@ function groupRoomCodesByRegion(roomCodes, roomRegionLookup, roomNames) {
 // 6. Tab Content Builders
 // =======================
 
-function createUsageListScrollContainer() {
-  const scrollContainer = api.ui.components.createScrollContainer({
-    height: '100%',
-    padding: true,
-    content: ''
-  });
-  Object.assign(scrollContainer.element.style, {
-    flex: '1 1 0',
-    minHeight: '0',
-    height: 'auto',
-    width: '100%',
-    position: 'relative',
-    overflow: 'hidden'
-  });
-  return scrollContainer;
+function createUsageCountBadge(count) {
+  const badge = document.createElement('span');
+  badge.className = 'pixel-font-16';
+  badge.textContent = count;
+  badge.style.cssText = 'position:absolute; bottom:2px; left:3px; z-index:3; color:#fff; line-height:1; pointer-events:none; text-shadow:1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000;';
+  return badge;
 }
 
-function createUsageListEmptyState(message) {
-  const emptyEl = document.createElement('div');
-  emptyEl.style.cssText = 'text-align: center; color: #eee; padding: 20px;';
-  emptyEl.textContent = message;
-  return emptyEl;
+/**
+ * One tab: the used entries grouped by usage tier in a game list box, with the totals below.
+ * createPortrait(entry) returns { portrait, tooltipHtml } (tooltipHtml is a function, run on hover).
+ */
+function buildUsageTab({ list, emptyText, totalLines, createPortrait }) {
+  const listEl = document.createElement('div');
+  listEl.style.cssText = 'padding:4px 6px;';
+
+  bucketUsageIntoTiers(list).forEach((entries, idx) => {
+    if (entries.length === 0) return;
+
+    const { header, title } = window.BAPanelStyle.titledSeparator('shrink-0 text-whiteHighlight');
+    title.textContent = `${t('mods.usageList.tierPrefix')} ${USAGE_TIER_LABELS[idx]}`;
+    listEl.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid; grid-template-columns:repeat(auto-fill, 34px); gap:6px; justify-content:center; padding:6px 0;';
+    entries.forEach((entry) => {
+      const { portrait, tooltipHtml } = createPortrait(entry);
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'position:relative; width:34px; height:34px;';
+      wrapper.append(portrait, createUsageCountBadge(entry.count));
+      attachUsageListHoverTooltip(wrapper, tooltipHtml);
+      grid.appendChild(wrapper);
+    });
+    listEl.appendChild(grid);
+  });
+
+  if (list.length === 0) {
+    listEl.style.cssText += 'text-align:center; padding:20px;';
+    listEl.textContent = emptyText;
+  }
+
+  const stats = document.createElement('div');
+  stats.className = `${window.BAPanelStyle.classes.inset} p-2`;
+  stats.style.flexShrink = '0';
+  stats.innerHTML = `
+    ${totalLines.map((line) => `<div>${line}</div>`).join('')}
+    <div style="color:${USAGE_MUTED_COLOR};">${t('mods.usageList.explainer')}</div>
+  `;
+
+  const panel = document.createElement('div');
+  panel.style.cssText = 'display:none; flex-direction:column; flex:1 1 0; min-height:0; gap:4px;';
+  panel.append(window.BAPanelStyle.insetList(listEl), stats);
+  return panel;
 }
 
 /**
@@ -510,10 +529,9 @@ function buildCreaturesTabContent() {
     }
   });
 
-  Object.entries(boardConfigs).forEach(([roomCode, cfgs]) => {
-    if (!isUsageListCountedRoom(roomCode)) return;
-
-    cfgs.forEach(({ monsterId }) => {
+  // Event maps rotate in and out, so getSavedBoards() leaves them out of the counts
+  globalThis.mapsDatabase.getSavedBoards(boardConfigs).forEach(({ mapId, pieces }) => {
+    pieces.forEach(({ monsterId }) => {
       if (monsterId == null) return;
       const gid = monsterLookup.get(monsterId);
       if (gid == null) return;
@@ -529,7 +547,7 @@ function buildCreaturesTabContent() {
       }
 
       const rooms = roomUsageMap.get(gid) || new Set();
-      rooms.add(roomCode);
+      rooms.add(mapId);
       roomUsageMap.set(gid, rooms);
     });
   });
@@ -544,70 +562,30 @@ function buildCreaturesTabContent() {
     }))
     .sort((a, b) => b.count - a.count);
 
-  const tiers = bucketUsageIntoTiers(list);
-  const scrollContainer = createUsageListScrollContainer();
+  return buildUsageTab({
+    list,
+    emptyText: t('mods.usageList.emptyCreatures'),
+    totalLines: [
+      t('mods.usageList.distinctCreatures').replace('{count}', list.length),
+      t('mods.usageList.totalCreaturePlacements').replace('{count}', total)
+    ],
+    createPortrait: (monster) => {
+      let monsterName = `Monster #${monster.gameId}`;
+      try {
+        const monsterData = globalThis.state.utils.getMonster(monster.gameId);
+        if (monsterData?.metadata?.name) monsterName = monsterData.metadata.name;
+      } catch (e) { /* ignore */ }
 
-  if (list.length > 0) {
-    tiers.forEach((chunk, idx) => {
-      if (chunk.length === 0) return;
+      const portrait = unwrapPortraitButton(api.ui.components.createMonsterPortrait({ monsterId: monster.gameId, tier: monster.tier }));
+      // The portrait's level text would sit under our usage count
+      portrait.querySelectorAll('span').forEach((span) => span.remove());
 
-      const tierHeader = document.createElement('h3');
-      tierHeader.textContent = `${t('mods.usageList.tierPrefix')} ${USAGE_TIER_LABELS[idx] || idx + 1}`;
-      tierHeader.style.cssText = 'margin: 8px 0 4px; font-size: 1.2rem; border-bottom: 1px solid #444; padding-bottom: 2px; color: white;';
-
-      const monsterContainer = document.createElement('div');
-      monsterContainer.style.cssText = 'display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;';
-
-      chunk.forEach((monster) => {
-        let monsterName = `Monster #${monster.gameId}`;
-        try {
-          const monsterData = globalThis.state.utils.getMonster(monster.gameId);
-          if (monsterData?.metadata?.name) monsterName = monsterData.metadata.name;
-        } catch (e) { /* ignore */ }
-
-        const monsterWrapper = document.createElement('div');
-        monsterWrapper.style.cssText = 'position: relative; width: 34px; height: 34px;';
-
-        const monsterPortrait = api.ui.components.createMonsterPortrait({
-          monsterId: monster.gameId,
-          level: monster.count,
-          tier: monster.tier
-        });
-
-        attachUsageListHoverTooltip(monsterWrapper, () => {
-          const tierColor = getUsageTierColor(monster.tier);
-          return `
-            ${buildTooltipAccentBar(tierColor)}
-            <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px;">
-              <span style="font-weight:bold; color:#fff;">${escapeHtml(monsterName)}</span>
-              ${buildTooltipTierBadge(monster.tier, tierColor)}
-            </div>
-            <div style="color:#ffd54f;">${t('mods.usageList.usedTimes').replace('{count}', monster.count)}</div>
-            <div style="margin-top:6px; color:#aaa;">${t('mods.usageList.usedOn')}</div>
-            ${formatUsedOnHtml(monster.regionGroups)}
-          `;
-        });
-
-        monsterWrapper.appendChild(monsterPortrait);
-        monsterContainer.appendChild(monsterWrapper);
-      });
-
-      scrollContainer.addContent(tierHeader);
-      scrollContainer.addContent(monsterContainer);
-    });
-  } else {
-    scrollContainer.addContent(createUsageListEmptyState(t('mods.usageList.emptyCreatures')));
-  }
-
-  const statsContainer = document.createElement('div');
-  statsContainer.className = 'frame-pressed-1 surface-dark p-2 pixel-font-14';
-  statsContainer.innerHTML = `
-    <div>${t('mods.usageList.distinctCreatures').replace('{count}', list.length)}</div>
-    <div>${t('mods.usageList.totalCreaturePlacements').replace('{count}', total)}</div>
-    <div style="color: #999; font-size: 11px; margin-top: 4px;">${t('mods.usageList.explainer')}</div>
-  `;
-
-  return { scrollContainer, statsContainer };
+      return {
+        portrait,
+        tooltipHtml: () => buildUsageTooltipHtml(monsterName, monster)
+      };
+    }
+  });
 }
 
 /** Equipment usage is split per stat variant, so "Fire Axe (AD)" and "Fire Axe (AP)" are tracked separately. */
@@ -639,10 +617,9 @@ function buildEquipmentTabContent() {
     return entry;
   };
 
-  Object.entries(boardConfigs).forEach(([roomCode, cfgs]) => {
-    if (!isUsageListCountedRoom(roomCode)) return;
-
-    cfgs.forEach(({ equipId }) => {
+  // Event maps rotate in and out, so getSavedBoards() leaves them out of the counts
+  globalThis.mapsDatabase.getSavedBoards(boardConfigs).forEach(({ mapId, pieces }) => {
+    pieces.forEach(({ equipId }) => {
       if (equipId == null) return;
       const equip = equipById.get(equipId);
       if (!equip) return;
@@ -653,7 +630,7 @@ function buildEquipmentTabContent() {
         const clampedTier = Math.min(5, Math.max(1, equip.tier));
         entry.tierCounts[clampedTier]++;
       }
-      entry.rooms.add(roomCode);
+      entry.rooms.add(mapId);
     });
   });
 
@@ -668,193 +645,63 @@ function buildEquipmentTabContent() {
     }))
     .sort((a, b) => b.count - a.count);
 
-  const tiers = bucketUsageIntoTiers(list);
-  const scrollContainer = createUsageListScrollContainer();
+  return buildUsageTab({
+    list,
+    emptyText: t('mods.usageList.emptyEquipment'),
+    totalLines: [
+      t('mods.usageList.distinctEquipment').replace('{count}', list.length),
+      t('mods.usageList.totalEquipmentPlacements').replace('{count}', total)
+    ],
+    createPortrait: (item) => {
+      let spriteId = '';
+      let equipName = 'Unknown Item';
+      try {
+        const equipData = globalThis.state.utils.getEquipment(item.gameId);
+        spriteId = equipData.metadata.spriteId;
+        equipName = equipData.metadata.name;
+      } catch (e) { /* ignore */ }
 
-  if (list.length > 0) {
-    tiers.forEach((chunk, idx) => {
-      if (chunk.length === 0) return;
-
-      const tierHeader = document.createElement('h3');
-      tierHeader.textContent = `${t('mods.usageList.tierPrefix')} ${USAGE_TIER_LABELS[idx] || idx + 1}`;
-      tierHeader.style.cssText = 'margin: 8px 0 4px; font-size: 1.2rem; border-bottom: 1px solid #444; padding-bottom: 2px; color: white;';
-
-      const itemContainer = document.createElement('div');
-      itemContainer.style.cssText = 'display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;';
-
-      chunk.forEach((item) => {
-        let spriteId;
-        let equipName = 'Unknown Item';
-        try {
-          const equipData = globalThis.state.utils.getEquipment(item.gameId);
-          spriteId = equipData.metadata.spriteId;
-          equipName = equipData.metadata.name;
-        } catch (e) {
-          spriteId = '';
-        }
-
-        const displayStat = item.stat || 'ad';
-
-        const itemWrapper = document.createElement('div');
-        itemWrapper.style.cssText = 'position: relative; width: 32px; height: 32px;';
-
-        const itemPortrait = unwrapPortraitButton(api.ui.components.createItemPortrait({
-          itemId: spriteId,
-          stat: displayStat,
-          tier: item.tier
-        }));
-
-        attachUsageListHoverTooltip(itemWrapper, () => {
-          const tierColor = getUsageTierColor(item.tier);
-          const statColor = getUsageStatColor(displayStat);
-          return `
-            ${buildTooltipAccentBar(tierColor)}
-            <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
-              <span style="font-weight:bold; color:#fff;">${escapeHtml(equipName)}</span>
-              <span style="background:${statColor}; color:#111; font-weight:bold; font-size:10px; padding:1px 5px; border-radius:3px;">${displayStat.toUpperCase()}</span>
-              ${buildTooltipTierBadge(item.tier, tierColor)}
-            </div>
-            <div style="color:#ffd54f;">${t('mods.usageList.usedTimes').replace('{count}', item.count)}</div>
-            <div style="margin-top:6px; color:#aaa;">${t('mods.usageList.usedOn')}</div>
-            ${formatUsedOnHtml(item.regionGroups)}
-          `;
-        });
-
-        const countBadge = document.createElement('div');
-        countBadge.textContent = item.count;
-        countBadge.style.cssText = 'position: absolute; bottom: 0; right: 0; background: rgba(0,0,0,0.7); color: white; font-size: 10px; padding: 1px 2px; z-index: 3; border-radius: 2px; line-height: 1;';
-
-        itemWrapper.appendChild(itemPortrait);
-        itemWrapper.appendChild(countBadge);
-        itemContainer.appendChild(itemWrapper);
-      });
-
-      scrollContainer.addContent(tierHeader);
-      scrollContainer.addContent(itemContainer);
-    });
-  } else {
-    scrollContainer.addContent(createUsageListEmptyState(t('mods.usageList.emptyEquipment')));
-  }
-
-  const statsContainer = document.createElement('div');
-  statsContainer.className = 'frame-pressed-1 surface-dark p-2 pixel-font-14';
-  statsContainer.innerHTML = `
-    <div>${t('mods.usageList.distinctEquipment').replace('{count}', list.length)}</div>
-    <div>${t('mods.usageList.totalEquipmentPlacements').replace('{count}', total)}</div>
-    <div style="color: #999; font-size: 11px; margin-top: 4px;">${t('mods.usageList.explainer')}</div>
-  `;
-
-  return { scrollContainer, statsContainer };
+      const stat = item.stat || 'ad';
+      return {
+        portrait: unwrapPortraitButton(api.ui.components.createItemPortrait({ itemId: spriteId, stat, tier: item.tier })),
+        tooltipHtml: () => buildUsageTooltipHtml(equipName, item, stat)
+      };
+    }
+  });
 }
 
 // =======================
 // 7. Tab Shell
 // =======================
 
-function getUsageListTabButtonClassName(isActive) {
-  return isActive
-    ? 'frame-pressed-1 surface-regular px-2 py-1 flex-1 tab-active pixel-font-14'
-    : 'frame-pressed-1 surface-dark px-2 py-1 flex-1 pixel-font-14';
-}
-
-function setUsageListTabButtonLabel(button, iconDef, label) {
-  button.replaceChildren();
-
-  const iconWrap = document.createElement('span');
-  iconWrap.style.display = 'inline-flex';
-  iconWrap.style.alignItems = 'center';
-  iconWrap.style.justifyContent = 'center';
-  iconWrap.style.width = `${USAGE_TAB_ICON_SIZE}px`;
-  iconWrap.style.height = `${USAGE_TAB_ICON_SIZE}px`;
-  iconWrap.style.flexShrink = '0';
-
-  const img = document.createElement('img');
-  img.src = iconDef.src;
-  img.alt = iconDef.alt || label;
-  img.className = 'pixelated';
-  img.style.width = `${USAGE_TAB_ICON_SIZE}px`;
-  img.style.height = `${USAGE_TAB_ICON_SIZE}px`;
-  img.style.objectFit = 'contain';
-  img.style.display = 'block';
-  iconWrap.appendChild(img);
-  button.appendChild(iconWrap);
-
-  const text = document.createElement('span');
-  text.textContent = label;
-  text.style.lineHeight = '1';
-  button.appendChild(text);
-}
-
-function createUsageListTabButton(iconDef, label, isActive) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = getUsageListTabButtonClassName(isActive);
-  button.style.display = 'inline-flex';
-  button.style.alignItems = 'center';
-  button.style.justifyContent = 'center';
-  button.style.gap = '4px';
-  setUsageListTabButtonLabel(button, iconDef, label);
-  return button;
-}
-
-function createUsageListTabPanel(content) {
-  const panel = document.createElement('div');
-  panel.style.display = 'none';
-  panel.style.flexDirection = 'column';
-  panel.style.flex = '1 1 0';
-  panel.style.minHeight = '0';
-  panel.appendChild(content.scrollContainer.element);
-
-  const separator = document.createElement('div');
-  separator.setAttribute('role', 'none');
-  separator.className = 'separator my-2.5';
-  panel.appendChild(separator);
-  content.statsContainer.style.flexShrink = '0';
-  panel.appendChild(content.statsContainer);
-
-  return panel;
-}
-
-function createUsageListTabs(creaturesContent, equipmentContent) {
+function createUsageListTabs(creaturesPanel, equipmentPanel) {
+  window.BAPanelStyle.ensureStyles();
   const container = document.createElement('div');
-  container.className = 'flex flex-col usage-list-modal-content';
-  container.style.height = '100%';
-  container.style.minHeight = '0';
+  container.className = 'usage-list-modal-content pixel-font-14';
+  container.style.gap = '4px';
 
-  const tabButtons = document.createElement('div');
-  tabButtons.className = 'flex mb-2';
+  const panels = { creatures: creaturesPanel, equipment: equipmentPanel };
+  const { bar, buttons, setActive } = window.BAPanelStyle.tabBar([
+    { id: 'creatures', label: t('mods.usageList.tabCreatures') },
+    { id: 'equipment', label: t('mods.usageList.tabEquipment') }
+  ], { onSelect: activateTab });
 
-  const tabDefs = [
-    { label: t('mods.usageList.tabCreatures'), icon: USAGE_TAB_ICONS.creatures, content: creaturesContent },
-    { label: t('mods.usageList.tabEquipment'), icon: USAGE_TAB_ICONS.equipment, content: equipmentContent }
-  ];
-
-  const buttons = tabDefs.map((tab, index) => {
-    const button = createUsageListTabButton(tab.icon, tab.label, index === 0);
-    tabButtons.appendChild(button);
-    return button;
-  });
-
-  const panels = tabDefs.map((tab, index) => {
-    const panel = createUsageListTabPanel(tab.content);
-    if (index === 0) panel.style.display = 'flex';
-    return panel;
-  });
-
-  const activateTab = (index) => {
+  function activateTab(id) {
     closeUsageListTooltip();
-    buttons.forEach((button, i) => {
-      button.className = getUsageListTabButtonClassName(i === index);
-      panels[i].style.display = i === index ? 'flex' : 'none';
-    });
-  };
+    setActive(id);
+    for (const [panelId, panel] of Object.entries(panels)) panel.style.display = panelId === id ? 'flex' : 'none';
+  }
 
-  buttons.forEach((button, index) => {
-    button.addEventListener('click', () => activateTab(index));
-  });
+  for (const [id, button] of Object.entries(buttons)) {
+    const icon = document.createElement('img');
+    icon.src = USAGE_TAB_ICONS[id];
+    icon.alt = '';
+    icon.className = 'pixelated';
+    button.prepend(icon);
+  }
 
-  container.appendChild(tabButtons);
-  panels.forEach((panel) => container.appendChild(panel));
+  container.append(bar, creaturesPanel, equipmentPanel);
+  activateTab('creatures');
 
   return {
     element: container,
@@ -871,9 +718,9 @@ function showUsageListModal() {
   clearUsageListModalCleanup();
 
   try {
-    const creaturesContent = buildCreaturesTabContent();
-    const equipmentContent = buildEquipmentTabContent();
-    const tabbedContent = createUsageListTabs(creaturesContent, equipmentContent);
+    const creaturesPanel = buildCreaturesTabContent();
+    const equipmentPanel = buildEquipmentTabContent();
+    const tabbedContent = createUsageListTabs(creaturesPanel, equipmentPanel);
 
     const modalDims = getUsageListModalDimensions();
     const modalRef = api.ui.components.createModal({

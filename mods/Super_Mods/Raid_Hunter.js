@@ -86,17 +86,11 @@ const RAID_PRIORITY = {
 };
 
 // Colors
-const COLOR_ACCENT = '#ffe066';
 const COLOR_WHITE = '#fff';
-const COLOR_GRAY = '#888';
 const COLOR_RED = '#ff6b6b';
 const COLOR_YELLOW = '#ffd93d';
 const COLOR_GREEN = '#22c55e';
 const COLOR_DARK_GREEN = '#16a34a';
-const COLOR_DARK_GRAY = '#333';
-const COLOR_BORDER = '#444';
-const COLOR_BORDER_DARK = '#555';
-const COLOR_SUCCESS = '#4ade80';
 
 /** Vanilla quest nav icon (fallback when originalState was never captured). */
 const DEFAULT_QUEST_ICON_SRC = 'https://bestiaryarena.com/assets/icons/quest.png';
@@ -1246,21 +1240,16 @@ function createCheckboxSetting(id, labelText, description, checked = false) {
         margin-bottom: 4px;
     `;
     
-    const checkbox = createStyledInput('checkbox', id, undefined, `
-        width: 16px;
-        height: 16px;
-        accent-color: ${COLOR_ACCENT};
-    `, { checked });
+    const checkbox = createStyledInput('checkbox', id, undefined, '', { checked });
+    checkbox.className = 'ba-check';
     // Add auto-save listener immediately
     checkbox.addEventListener('change', autoSaveSettings);
     checkboxLabelContainer.appendChild(checkbox);
     
     const label = document.createElement('label');
     label.textContent = labelText;
-    label.className = 'pixel-font-16';
+    label.className = 'pixel-font-14';
     label.style.cssText = `
-        font-weight: bold;
-        color: ${COLOR_WHITE};
         cursor: pointer;
     `;
     label.setAttribute('for', id);
@@ -1268,16 +1257,13 @@ function createCheckboxSetting(id, labelText, description, checked = false) {
     
     settingDiv.appendChild(checkboxLabelContainer);
     
-    const desc = document.createElement('div');
-    desc.textContent = description;
-    desc.className = 'pixel-font-16';
-    desc.style.cssText = `
-        font-size: 11px;
-        color: ${COLOR_GRAY};
-        font-style: italic;
-        margin-top: 2px;
-    `;
-    settingDiv.appendChild(desc);
+    if (description) {
+        const desc = document.createElement('div');
+        desc.className = 'pixel-font-14';
+        desc.style.color = 'rgb(160, 160, 160)';
+        desc.textContent = description;
+        settingDiv.appendChild(desc);
+    }
     
     return settingDiv;
 }
@@ -1293,39 +1279,23 @@ function createDropdownSetting(id, label, description, value = 'Auto-setup', opt
     
     const labelElement = document.createElement('label');
     labelElement.textContent = label;
-    labelElement.className = 'pixel-font-16';
+    labelElement.className = 'pixel-font-14';
     labelElement.setAttribute('for', id);
     labelElement.style.cssText = `
-        font-weight: bold;
-        color: ${COLOR_WHITE};
         margin-bottom: 4px;
     `;
     settingDiv.appendChild(labelElement);
     
     const selectElement = document.createElement('select');
     selectElement.id = id;
-    selectElement.className = 'pixel-font-16';
-    selectElement.style.cssText = `
-        width: 100%;
-        padding: 6px;
-        background: ${COLOR_DARK_GRAY};
-        border: 1px solid ${COLOR_ACCENT};
-        color: ${COLOR_WHITE};
-        border-radius: 3px;
-        box-sizing: border-box;
-        font-size: 14px;
-        cursor: pointer;
-    `;
+    selectElement.className = 'ba-select pixel-font-14';
+    selectElement.style.width = '100%';
     
     // Add options to dropdown
     options.forEach(option => {
         const optionElement = document.createElement('option');
         optionElement.value = option;
         optionElement.textContent = option;
-        optionElement.style.cssText = `
-            background: ${COLOR_DARK_GRAY};
-            color: ${COLOR_WHITE};
-        `;
         selectElement.appendChild(optionElement);
     });
     
@@ -1334,16 +1304,13 @@ function createDropdownSetting(id, label, description, value = 'Auto-setup', opt
     selectElement.addEventListener('change', autoSaveSettings);
     settingDiv.appendChild(selectElement);
     
-    const descElement = document.createElement('div');
-    descElement.textContent = description;
-    descElement.className = 'pixel-font-16';
-    descElement.style.cssText = `
-        font-size: 11px;
-        color: ${COLOR_GRAY};
-        font-style: italic;
-        margin-top: 2px;
-    `;
-    settingDiv.appendChild(descElement);
+    if (description) {
+        const descElement = document.createElement('div');
+        descElement.className = 'pixel-font-14';
+        descElement.style.color = 'rgb(160, 160, 160)';
+        descElement.textContent = description;
+        settingDiv.appendChild(descElement);
+    }
     
     return settingDiv;
 }
@@ -4860,13 +4827,8 @@ function openRaidHunterSettingsModal() {
                                         // Create auto-save indicator
                                         const autoSaveIndicator = document.createElement('div');
                                         autoSaveIndicator.textContent = t('common.settingsAutoSave');
-                                        autoSaveIndicator.className = 'pixel-font-16';
-                                        autoSaveIndicator.style.cssText = `
-                                            font-size: 11px;
-                                            color: ${COLOR_SUCCESS};
-                                            font-style: italic;
-                                            margin-right: auto;
-                                        `;
+                                        autoSaveIndicator.className = 'pixel-font-14 text-valid';
+                                        autoSaveIndicator.style.marginRight = 'auto';
                                         
                                         // Modify footer to use space-between layout
                                         footer.style.cssText = `
@@ -4950,7 +4912,7 @@ function openRaidHunterSettingsModal() {
 function createSettingsContent() {
     // Main container with 2-column layout
     const mainContainer = document.createElement('div');
-    mainContainer.className = 'raid-hunter-modal-root';
+    mainContainer.className = 'raid-hunter-modal-root text-whiteRegular';
     mainContainer.style.cssText = `
         display: flex;
         flex-direction: row;
@@ -4963,34 +4925,27 @@ function createSettingsContent() {
         flex: 1 1 auto;
         box-sizing: border-box;
         overflow: hidden;
-        background: url('${window.BAAssets.url('background-dark')}') repeat;
-        color: ${COLOR_WHITE};
-        font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-        border: 4px solid transparent;
-        border-image: url('${window.BAAssets.url('3-frame')}') 6 fill stretch;
-        border-radius: 6px;
+        gap: 2px;
     `;
     
     // Left column - Auto-Raid Settings
     const leftColumn = document.createElement('div');
-    leftColumn.className = 'raid-hunter-modal-left';
+    leftColumn.className = `raid-hunter-modal-left ${window.BAPanelStyle.classes.inset} ba-scroll-native`;
     leftColumn.style.cssText = `
         width: 200px;
         min-width: 200px;
         max-width: 200px;
         display: flex;
         flex-direction: column;
-        border-right: 1px solid ${COLOR_BORDER};
         overflow-y: auto;
         min-height: 0;
         padding: 0;
         margin: 0;
-        background: rgba(0, 0, 0, 0.2);
     `;
     
     // Right column - Other Settings
     const rightColumn = document.createElement('div');
-    rightColumn.className = 'raid-hunter-modal-right';
+    rightColumn.className = `raid-hunter-modal-right ${window.BAPanelStyle.classes.inset} ba-scroll-native`;
     rightColumn.style.cssText = `
         flex: 1 1 0%;
         padding: 0;
@@ -4999,7 +4954,6 @@ function createSettingsContent() {
         flex-direction: column;
         min-height: 0;
         overflow-y: auto;
-        background: rgba(0, 0, 0, 0.1);
         width: auto;
         height: 100%;
     `;
@@ -5028,19 +4982,14 @@ function createAutoRaidSettings() {
         height: 100%;
         padding: 10px;
         box-sizing: border-box;
-        justify-content: space-between;
     `;
     
     const title = document.createElement('h3');
     title.textContent = t('mods.raidHunter.autoRaidSettings');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
-        color: ${COLOR_ACCENT};
-        font-size: 16px;
-        font-weight: bold;
         text-align: center;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     `;
     container.appendChild(title);
     
@@ -5125,6 +5074,7 @@ function createAutoRaidSettings() {
     // Credit section - subtle at bottom
     const creditDiv = document.createElement('div');
     creditDiv.style.cssText = `
+        margin-top: auto;
         padding: 8px 0 0 0;
         text-align: center;
         border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -5132,11 +5082,9 @@ function createAutoRaidSettings() {
     
     const creditText = document.createElement('div');
     creditText.innerHTML = t('mods.raidHunter.creditText');
-    creditText.className = 'pixel-font-16';
+    creditText.className = 'pixel-font-14';
     creditText.style.cssText = `
-        font-size: 10px;
-        color: #666;
-        font-style: italic;
+        color: rgb(160, 160, 160);
     `;
     creditDiv.appendChild(creditText);
     container.appendChild(creditDiv);
@@ -5151,10 +5099,8 @@ function createOtherSettings() {
         display: flex;
         flex-direction: column;
         width: 100%;
-        height: 100%;
-        padding: 10px;
+        padding: 8px;
         box-sizing: border-box;
-        gap: 20px;
         min-height: 0;
         flex: 1 1 0;
     `;
@@ -5207,10 +5153,6 @@ function buildRaidListGroups() {
 function createRaidMapSelection() {
     const section = document.createElement('div');
     section.style.cssText = `
-        padding: 15px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid ${COLOR_BORDER};
-        border-radius: 5px;
         margin: 0;
         flex: 1 1 0;
         min-height: 0;
@@ -5230,67 +5172,26 @@ function createRaidMapSelection() {
     
     const title = document.createElement('h3');
     title.textContent = t('mods.raidHunter.raidMapSelection');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0;
-        color: ${COLOR_ACCENT};
-        font-size: 16px;
-        font-weight: bold;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     `;
     titleContainer.appendChild(title);
     
     // Question mark icon with tooltip
     const helpIcon = document.createElement('div');
     helpIcon.textContent = '?';
-    helpIcon.className = 'pixel-font-16';
-    helpIcon.style.cssText = `
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-        background: radial-gradient(circle at 30% 30%, rgba(255, 224, 102, 0.35), rgba(255, 224, 102, 0.12));
-        color: ${COLOR_ACCENT};
-        border: 1px solid rgba(255, 224, 102, 0.8);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: help;
-        font-size: 15px;
-        font-weight: 900;
-        font-family: "Segoe UI", Arial, sans-serif;
-        line-height: 1;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.35);
-        position: relative;
-        flex-shrink: 0;
-    `;
+    helpIcon.className = 'frame-1 surface-regular pixel-font-14 text-whiteRegular';
+    helpIcon.style.cssText = 'width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: help; position: relative; flex-shrink: 0;';
     
     // Tooltip content
     const tooltip = document.createElement('div');
-    tooltip.className = 'pixel-font-16';
-    tooltip.style.cssText = `
-        position: absolute;
-        top: 100%;
-        right: 0;
-        margin-top: 8px;
-        padding: 10px;
-        background: ${COLOR_DARK_GRAY};
-        border: 1px solid ${COLOR_ACCENT};
-        border-radius: 5px;
-        color: ${COLOR_WHITE};
-        font-size: 12px;
-        min-width: 250px;
-        max-width: 300px;
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
-        z-index: 99999;
-        display: none;
-        pointer-events: none;
-        line-height: 1.6;
-    `;
+    tooltip.className = 'frame-1 surface-regular pixel-font-14 text-whiteRegular';
+    tooltip.style.cssText = 'position: absolute; top: 100%; right: 0; margin-top: 4px; padding: 6px; width: 280px; z-index: 99999; display: none; pointer-events: none;';
     tooltip.innerHTML = `${t('mods.raidHunter.priorityLevelsTitle')}<br><br>` +
-        `<strong style="color: ${COLOR_RED}">${t('mods.raidHunter.priorityHighLabel')}</strong> ${t('mods.raidHunter.priorityHighDesc')}<br>` +
-        `<strong style="color: ${COLOR_GREEN}">${t('mods.raidHunter.priorityMediumLabel')}</strong> ${t('mods.raidHunter.priorityMediumDesc')}<br>` +
-        `<strong style="color: ${COLOR_YELLOW}">${t('mods.raidHunter.priorityLowLabel')}</strong> ${t('mods.raidHunter.priorityLowDesc')}`;
+        `<span style="color: ${COLOR_RED}">${t('mods.raidHunter.priorityHighLabel')}</span> ${t('mods.raidHunter.priorityHighDesc')}<br>` +
+        `<span style="color: ${COLOR_GREEN}">${t('mods.raidHunter.priorityMediumLabel')}</span> ${t('mods.raidHunter.priorityMediumDesc')}<br>` +
+        `<span style="color: ${COLOR_YELLOW}">${t('mods.raidHunter.priorityLowLabel')}</span> ${t('mods.raidHunter.priorityLowDesc')}`;
     helpIcon.appendChild(tooltip);
     
     // Show/hide tooltip on hover
@@ -5309,15 +5210,8 @@ function createRaidMapSelection() {
     mapContainer.style.cssText = `
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        flex: 1 1 0;
-        min-height: 0;
-        max-height: none;
-        overflow-y: auto;
-        border: 1px solid ${COLOR_BORDER_DARK};
-        border-radius: 3px;
-        padding: 10px;
-        background: rgba(0, 0, 0, 0.3);
+        gap: 4px;
+        padding: 6px;
     `;
     
     const raidGroups = buildRaidListGroups();
@@ -5332,15 +5226,11 @@ function createRaidMapSelection() {
         // Region header
         const regionHeader = document.createElement('div');
         regionHeader.textContent = region;
-        regionHeader.className = 'pixel-font-16';
+        regionHeader.className = 'pixel-font-14 text-whiteBrightest';
         regionHeader.style.cssText = `
-            font-weight: bold;
-            color: ${COLOR_ACCENT};
             margin: 10px 0 5px 0;
-            font-size: 14px;
-            border-bottom: 1px solid #555;
+            border-bottom: 1px solid #444;
             padding-bottom: 3px;
-            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
         `;
         mapContainer.appendChild(regionHeader);
         
@@ -5359,20 +5249,15 @@ function createRaidMapSelection() {
             const enabledMaps = settings.enabledRaidMaps || [];
             const isChecked = enabledMaps.includes(raidName);
             
-            const checkbox = createStyledInput('checkbox', `raid-${raidName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`, undefined, `
-                width: 16px;
-                height: 16px;
-                accent-color: ${COLOR_ACCENT};
-            `, { checked: isChecked });
+            const checkbox = createStyledInput('checkbox', `raid-${raidName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`, undefined, '', { checked: isChecked });
+            checkbox.className = 'ba-check';
             // Add auto-save listener for both static and event raids
             checkbox.addEventListener('change', autoSaveSettings);
             
             const label = document.createElement('label');
             label.textContent = raidName;
-            label.className = 'pixel-font-16';
+            label.className = 'pixel-font-14';
             label.style.cssText = `
-                color: ${COLOR_WHITE};
-                font-size: 13px;
                 cursor: pointer;
                 flex: 1;
             `;
@@ -5398,40 +5283,17 @@ function createRaidMapSelection() {
             if (!isStaticRaidEventName(raidName)) {
                 const eventBadge = document.createElement('span');
                 eventBadge.textContent = t('mods.raidHunter.event');
-                eventBadge.className = 'pixel-font-16';
-                eventBadge.style.cssText = `
-                    font-size: 10px;
-                    padding: 2px 6px;
-                    background: rgba(255, 107, 107, 0.2);
-                    color: ${COLOR_RED};
-                    border: 1px solid ${COLOR_RED};
-                    border-radius: 3px;
-                    font-weight: bold;
-                    margin-right: 6px;
-                `;
+                eventBadge.className = 'raid-event-badge pixel-font-14';
+                eventBadge.style.cssText = `color: ${COLOR_RED}; flex-shrink: 0;`;
                 raidDiv.appendChild(eventBadge);
             }
 
             // Priority dropdown for all raids
             const prioritySelect = document.createElement('select');
             prioritySelect.id = `priority-${raidName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`;
-            prioritySelect.className = 'pixel-font-16';
+            prioritySelect.className = 'ba-select pixel-font-14';
             prioritySelect.setAttribute('data-raid-name', raidName);
-            prioritySelect.style.cssText = `
-                font-size: 10px;
-                padding: 2px 18px 2px 6px;
-                border-radius: 3px;
-                font-weight: bold;
-                cursor: pointer;
-                outline: none;
-                appearance: none;
-                -webkit-appearance: none;
-                -moz-appearance: none;
-                min-width: 90px;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23ffffff' d='M1 0l4 4 4-4 1 1-5 5-5-5z'/%3E%3C/svg%3E");
-                background-repeat: no-repeat;
-                background-position: right 6px center;
-            `;
+            prioritySelect.style.minWidth = '90px';
             const opts = [
                 {v:'low', t:t('mods.raidHunter.lowPriority')},
                 {v:'medium', t:t('mods.raidHunter.mediumPriority')},
@@ -5457,26 +5319,9 @@ function createRaidMapSelection() {
             // Floor dropdown for all raids
             const floorSelect = document.createElement('select');
             floorSelect.id = `floor-${raidName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`;
-            floorSelect.className = 'pixel-font-16';
+            floorSelect.className = 'ba-select pixel-font-14';
             floorSelect.setAttribute('data-raid-name', raidName);
-            floorSelect.style.cssText = `
-                font-size: 10px;
-                padding: 2px 18px 2px 6px;
-                border-radius: 3px;
-                font-weight: bold;
-                cursor: pointer;
-                outline: none;
-                appearance: none;
-                -webkit-appearance: none;
-                -moz-appearance: none;
-                min-width: 60px;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23ffffff' d='M1 0l4 4 4-4 1 1-5 5-5-5z'/%3E%3C/svg%3E");
-                background-repeat: no-repeat;
-                background-position: right 6px center;
-                background-color: rgba(255, 211, 61, 0.2);
-                color: rgb(255, 217, 61);
-                border: 1px solid rgb(255, 217, 61);
-            `;
+            floorSelect.style.minWidth = '60px';
             // Create options for floors 0-15 and auto modes
             for (let i = 0; i <= 15; i++) {
                 const opt = document.createElement('option');
@@ -5535,7 +5380,7 @@ function createRaidMapSelection() {
         });
     });
     
-    section.appendChild(mapContainer);
+    section.appendChild(window.BAPanelStyle.insetList(mapContainer));
     
     // Add select all/none buttons
     const buttonContainer = document.createElement('div');
@@ -5557,6 +5402,9 @@ function createRaidMapSelection() {
         autoSaveSettings(); // Auto-save after selecting none
     });
     
+    selectAllBtn.className = window.BAPanelStyle.classes.buttonPrimary;
+    selectNoneBtn.className = window.BAPanelStyle.classes.buttonDanger;
+    [selectAllBtn, selectNoneBtn].forEach((button) => { button.style.cssText = 'flex: 1 1 0%; height: 25px;'; });
     buttonContainer.appendChild(selectAllBtn);
     buttonContainer.appendChild(selectNoneBtn);
     section.appendChild(buttonContainer);
@@ -5574,22 +5422,10 @@ function applyEventRaidAvailabilityUI() {
     } catch (_) {}
 }
 
-// Style the priority dropdown to look like a colored badge
+// Color the priority dropdown's value by priority
 function stylePrioritySelect(selectEl) {
-    const v = (selectEl.value || 'low').toLowerCase();
-    if (v === 'low') {
-        selectEl.style.backgroundColor = 'rgba(255, 211, 61, 0.2)';
-        selectEl.style.color = `${COLOR_YELLOW}`;
-        selectEl.style.border = `1px solid ${COLOR_YELLOW}`;
-    } else if (v === 'high') {
-        selectEl.style.backgroundColor = 'rgba(255, 107, 107, 0.2)';
-        selectEl.style.color = `${COLOR_RED}`;
-        selectEl.style.border = `1px solid ${COLOR_RED}`;
-    } else { // medium (green)
-        selectEl.style.backgroundColor = 'rgba(34, 197, 94, 0.2)';
-        selectEl.style.color = `${COLOR_GREEN}`;
-        selectEl.style.border = `1px solid ${COLOR_GREEN}`;
-    }
+    const color = { low: COLOR_YELLOW, high: COLOR_RED }[(selectEl.value || 'low').toLowerCase()] || COLOR_GREEN;
+    selectEl.style.setProperty('--ba-select-color', color);
 }
 
 /**
@@ -5607,11 +5443,10 @@ function updateRaidCustomSettingsIndicator(raidDiv, raidName) {
     // Add indicator if raid has custom settings
     if (hasRaidCustomSettings(raidName)) {
         const indicator = document.createElement('span');
-        indicator.className = 'raid-custom-settings-indicator pixel-font-16';
+        indicator.className = 'raid-custom-settings-indicator pixel-font-14';
         indicator.textContent = '⚙';
         indicator.title = t('common.customSettingsTooltip');
         indicator.style.cssText = `
-            font-size: 14px;
             color: #ff4444;
             margin-right: 6px;
             cursor: help;
@@ -5629,7 +5464,7 @@ function updateRaidCustomSettingsIndicator(raidDiv, raidName) {
             while (current) {
                 // Insert before first select element or Event badge
                 if (current.tagName === 'SELECT' || 
-                    (current.classList && current.classList.contains('pixel-font-16') && current.textContent === t('mods.raidHunter.event'))) {
+                    current.classList?.contains('raid-event-badge')) {
                     insertBefore = current;
                     break;
                 }
@@ -5673,349 +5508,67 @@ function createRaidContextMenu(raidName, x, y, onClose) {
         : settings.autoRefillStamina === true; // Inherit global default
     const currentSetupMethod = raidSetting.setupMethod || 'default';
     
-    // Create overlay to close menu on outside click
-    const overlay = document.createElement('div');
-    overlay.style.position = 'fixed';
-    overlay.style.top = '0';
-    overlay.style.left = '0';
-    overlay.style.width = '100%';
-    overlay.style.height = '100%';
-    overlay.style.zIndex = '9998';
-    overlay.style.backgroundColor = 'transparent';
-    overlay.style.pointerEvents = 'auto';
-    overlay.style.cursor = 'default';
+    const menu = window.BAPanelStyle.contextMenu({
+        x,
+        y,
+        title: raidName,
+        minWidth: 250,
+        onClose: () => {
+            openContextMenu = null;
+            if (onClose) onClose();
+        }
+    });
+    openContextMenu = menu;
     
-    // Create menu container
-    const menu = document.createElement('div');
-    menu.style.position = 'fixed';
-    menu.style.left = `${x}px`;
-    menu.style.top = `${y}px`;
-    menu.style.zIndex = '9999';
-    menu.style.minWidth = '250px';
-    menu.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-    menu.style.border = '4px solid transparent';
-    menu.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-    menu.style.borderRadius = '6px';
-    menu.style.padding = '12px';
-    menu.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.5)';
-    
-    // Title
-    const title = document.createElement('div');
-    title.className = 'pixel-font-16';
-    title.textContent = raidName;
-    title.style.color = COLOR_ACCENT;
-    title.style.fontWeight = 'bold';
-    title.style.marginBottom = '12px';
-    title.style.textAlign = 'center';
-    menu.appendChild(title);
-    
-    // Autorefill Stamina checkbox container
-    const staminaContainer = document.createElement('div');
-    staminaContainer.style.cssText = `
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 12px;
-    `;
-    
-    const staminaCheckbox = document.createElement('input');
-    staminaCheckbox.type = 'checkbox';
-    staminaCheckbox.checked = currentAutoRefillStamina;
-    staminaCheckbox.style.cssText = `
-        width: 18px;
-        height: 18px;
-        accent-color: ${COLOR_ACCENT};
-        cursor: pointer;
-    `;
-    
-    const staminaLabel = document.createElement('label');
-    staminaLabel.textContent = t('mods.raidHunter.autoRefillStamina') || 'Autorefill Stamina';
-    staminaLabel.className = 'pixel-font-14';
-    staminaLabel.style.cssText = `
-        color: ${COLOR_WHITE};
-        font-size: 13px;
-        cursor: pointer;
-        flex: 1;
-    `;
-    staminaLabel.setAttribute('for', `raid-stamina-${raidName.replace(/[^a-zA-Z0-9]/g, '-')}`);
-    staminaCheckbox.id = `raid-stamina-${raidName.replace(/[^a-zA-Z0-9]/g, '-')}`;
-    
-    staminaContainer.appendChild(staminaCheckbox);
-    staminaContainer.appendChild(staminaLabel);
-    menu.appendChild(staminaContainer);
-    
-    // Setup Method dropdown container
-    const setupContainer = document.createElement('div');
-    setupContainer.style.cssText = `
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        margin-bottom: 12px;
-    `;
-    
-    const setupLabel = document.createElement('label');
-    setupLabel.textContent = t('common.setupMethod');
-    setupLabel.className = 'pixel-font-14';
-    setupLabel.style.cssText = `
-        color: ${COLOR_WHITE};
-        font-size: 13px;
-        font-weight: bold;
-    `;
-    setupContainer.appendChild(setupLabel);
+    const staminaCheckbox = menu.check(t('mods.raidHunter.autoRefillStamina') || 'Autorefill Stamina', currentAutoRefillStamina);
     
     const setupSelect = document.createElement('select');
-    setupSelect.className = 'pixel-font-14';
-    setupSelect.style.cssText = `
-        width: 100%;
-        padding: 6px;
-        background: ${COLOR_DARK_GRAY};
-        border: 1px solid ${COLOR_ACCENT};
-        color: ${COLOR_WHITE};
-        border-radius: 3px;
-        font-size: 13px;
-        cursor: pointer;
-        box-sizing: border-box;
-    `;
-    
-    // Add "default" as first option
-    const defaultOption = document.createElement('option');
-    defaultOption.value = 'default';
-    defaultOption.textContent = 'default';
-    setupSelect.appendChild(defaultOption);
-    
-    // Add all available setup options
+    setupSelect.className = 'ba-select pixel-font-14';
     const availableOptions = getAvailableSetupOptions();
-    availableOptions.forEach(option => {
+    ['default', ...availableOptions].forEach(option => {
         const optionElement = document.createElement('option');
         optionElement.value = option;
         optionElement.textContent = option;
         setupSelect.appendChild(optionElement);
     });
-    
     // A per-raid setup that was deleted in Better Setups falls back to "default".
-    setupSelect.value = currentSetupMethod === 'default' || availableOptions.includes(currentSetupMethod) ? currentSetupMethod : 'default';
-    setupContainer.appendChild(setupSelect);
-    menu.appendChild(setupContainer);
+    setupSelect.value = availableOptions.includes(currentSetupMethod) ? currentSetupMethod : 'default';
+    menu.field(t('common.setupMethod'), setupSelect);
     
-    // Button container
-    const buttonContainer = document.createElement('div');
-    buttonContainer.style.display = 'flex';
-    buttonContainer.style.gap = '6px';
-    buttonContainer.style.justifyContent = 'center';
+    const clearButton = menu.button(t('common.clear'), () => {
+        const settings = loadSettings();
+        if (settings.raidSettings && settings.raidSettings[raidName]) {
+            delete settings.raidSettings[raidName];
+            // Clean up empty raidSettings object
+            if (Object.keys(settings.raidSettings).length === 0) {
+                delete settings.raidSettings;
+            }
+            localStorage.setItem('raidHunterSettings', JSON.stringify(settings));
+            console.log(`[Raid Hunter] Cleared per-raid settings for ${raidName}`);
+        }
+        menu.closeMenu();
+    }, { parent: menu.footer });
+    clearButton.disabled = !hasRaidCustomSettings(raidName);
+    menu.button(t('common.close'), menu.closeMenu, { parent: menu.footer });
     
-    // Save button
-    const saveButton = document.createElement('button');
-    saveButton.className = 'pixel-font-14';
-    saveButton.textContent = t('common.save');
-    saveButton.style.cssText = `
-        width: 70px;
-        height: 28px;
-        background: #1a3a1a;
-        color: #4CAF50;
-        border: 1px solid #555;
-        border-radius: 3px;
-        cursor: pointer;
-        font-size: 12px;
-        font-weight: bold;
-    `;
-    
-    saveButton.addEventListener('mouseenter', () => {
-        saveButton.style.backgroundColor = '#2a4a2a';
-        saveButton.style.borderColor = '#4CAF50';
-    });
-    saveButton.addEventListener('mouseleave', () => {
-        saveButton.style.backgroundColor = '#1a3a1a';
-        saveButton.style.borderColor = '#555';
-    });
-    
-    saveButton.addEventListener('click', () => {
-        // Save per-raid settings
+    const saveRaidSettings = () => {
         const settings = loadSettings();
         if (!settings.raidSettings) {
             settings.raidSettings = {};
         }
-        if (!settings.raidSettings[raidName]) {
-            settings.raidSettings[raidName] = {};
-        }
-        
-        settings.raidSettings[raidName].autoRefillStamina = staminaCheckbox.checked;
-        settings.raidSettings[raidName].setupMethod = setupSelect.value;
-        
-        // Save to localStorage
+        settings.raidSettings[raidName] = {
+            ...settings.raidSettings[raidName],
+            autoRefillStamina: staminaCheckbox.checked,
+            setupMethod: setupSelect.value
+        };
         localStorage.setItem('raidHunterSettings', JSON.stringify(settings));
         console.log(`[Raid Hunter] Saved per-raid settings for ${raidName}:`, settings.raidSettings[raidName]);
-        
-        closeMenu();
-    });
-    
-    // Clear button (only show if custom settings exist)
-    let clearButton = null;
-    if (hasRaidCustomSettings(raidName)) {
-        clearButton = document.createElement('button');
-        clearButton.className = 'pixel-font-14';
-        clearButton.textContent = t('common.clear');
-        clearButton.style.cssText = `
-            width: 70px;
-            height: 28px;
-            background: #1a1a1a;
-            color: #888888;
-            border: 1px solid #555;
-            border-radius: 3px;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: bold;
-        `;
-        
-        clearButton.addEventListener('mouseenter', () => {
-            clearButton.style.backgroundColor = '#2a2a2a';
-            clearButton.style.color = '#ff6b6b';
-        });
-        clearButton.addEventListener('mouseleave', () => {
-            clearButton.style.backgroundColor = '#1a1a1a';
-            clearButton.style.color = '#888888';
-        });
-        
-        clearButton.addEventListener('click', () => {
-            // Clear per-raid settings
-            const settings = loadSettings();
-            if (settings.raidSettings && settings.raidSettings[raidName]) {
-                delete settings.raidSettings[raidName];
-                // Clean up empty raidSettings object
-                if (Object.keys(settings.raidSettings).length === 0) {
-                    delete settings.raidSettings;
-                }
-                // Save to localStorage
-                localStorage.setItem('raidHunterSettings', JSON.stringify(settings));
-                console.log(`[Raid Hunter] Cleared per-raid settings for ${raidName}`);
-            }
-            // Refresh the indicator after clearing
-            if (onClose) {
-                onClose();
-            }
-            closeMenu();
-        });
-    }
-    
-    // Cancel button
-    const cancelButton = document.createElement('button');
-    cancelButton.className = 'pixel-font-14';
-    cancelButton.textContent = t('common.cancel');
-    cancelButton.style.cssText = `
-        width: 70px;
-        height: 28px;
-        background: #1a1a1a;
-        color: #888888;
-        border: 1px solid #555;
-        border-radius: 3px;
-        cursor: pointer;
-        font-size: 12px;
-        font-weight: bold;
-    `;
-    
-    cancelButton.addEventListener('mouseenter', () => {
-        cancelButton.style.backgroundColor = '#2a2a2a';
-        cancelButton.style.color = '#4CAF50';
-    });
-    cancelButton.addEventListener('mouseleave', () => {
-        cancelButton.style.backgroundColor = '#1a1a1a';
-        cancelButton.style.color = '#888888';
-    });
-    
-    cancelButton.addEventListener('click', closeMenu);
-    
-    buttonContainer.appendChild(saveButton);
-    if (clearButton) {
-        buttonContainer.appendChild(clearButton);
-    }
-    buttonContainer.appendChild(cancelButton);
-    menu.appendChild(buttonContainer);
-    
-    // Close menu function
-    function closeMenu() {
-        // Remove event listeners before removing from DOM
-        overlay.removeEventListener('mousedown', overlayClickHandler);
-        overlay.removeEventListener('click', overlayClickHandler);
-        document.removeEventListener('keydown', escHandler);
-        
-        // Remove modal click handlers if they exist
-        if (openContextMenu && openContextMenu.modalClickHandler && openContextMenu.modalContent) {
-            openContextMenu.modalContent.removeEventListener('mousedown', openContextMenu.modalClickHandler);
-            openContextMenu.modalContent.removeEventListener('click', openContextMenu.modalClickHandler);
-        }
-        
-        if (overlay.parentNode) {
-            overlay.parentNode.removeChild(overlay);
-        }
-        if (menu.parentNode) {
-            menu.parentNode.removeChild(menu);
-        }
-        // Clear the global reference
-        if (openContextMenu && (openContextMenu.overlay === overlay || openContextMenu.menu === menu)) {
-            openContextMenu = null;
-        }
-        if (onClose) {
-            onClose();
-        }
-    }
-    
-    // Store reference to this menu
-    openContextMenu = {
-        overlay: overlay,
-        menu: menu,
-        closeMenu: closeMenu
+        clearButton.disabled = false;
     };
-    
-    // Close on overlay click/mousedown (use mousedown for better reliability)
-    const overlayClickHandler = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        closeMenu();
-    };
-    
-    // Close on ESC key
-    const escHandler = (e) => {
-        if (e.key === 'Escape') {
-            closeMenu();
-        }
-    };
-    
-    // Append to document first (overlay first, then menu on top)
-    document.body.appendChild(overlay);
-    document.body.appendChild(menu);
-    
-    // Attach event listeners after elements are in DOM
-    overlay.addEventListener('mousedown', overlayClickHandler);
-    overlay.addEventListener('click', overlayClickHandler);
-    document.addEventListener('keydown', escHandler);
-    
-    // Also close menu when clicking inside the settings modal (but outside the menu)
-    const modalContent = document.querySelector('[role="dialog"][data-state="open"]');
-    if (modalContent) {
-        const modalClickHandler = (e) => {
-            // Only close if click is not on the menu itself
-            if (!menu.contains(e.target)) {
-                closeMenu();
-                modalContent.removeEventListener('mousedown', modalClickHandler);
-                modalContent.removeEventListener('click', modalClickHandler);
-            }
-        };
-        modalContent.addEventListener('mousedown', modalClickHandler);
-        modalContent.addEventListener('click', modalClickHandler);
-        
-        // Store handler for cleanup
-        openContextMenu.modalClickHandler = modalClickHandler;
-        openContextMenu.modalContent = modalContent;
-    }
-    
-    // Prevent clicks on menu from closing it (stop propagation to overlay)
-    menu.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-    });
-    menu.addEventListener('click', (e) => {
-        e.stopPropagation();
-    });
-    
-    return menu;
+    staminaCheckbox.addEventListener('change', saveRaidSettings);
+    setupSelect.addEventListener('change', saveRaidSettings);
+    menu.place();
+    return menu.menu;
 }
 
 // Default settings with validation
@@ -6298,7 +5851,7 @@ function autoSaveSettings() {
         
     } catch (error) {
         console.error('[Raid Hunter] Error auto-saving settings:', error);
-        showValidationMessage(t('common.settingsSaveFailed'), 'error');
+        showToast(t('common.settingsSaveFailed'));
     }
 }
 
@@ -6397,61 +5950,7 @@ function loadAndApplySettings() {
         try { applyEventRaidAvailabilityUI(); } catch (_) {}
     } catch (error) {
         console.error('[Raid Hunter] Error loading and applying settings:', error);
-        showValidationMessage(t('common.settingsLoadFailed'), 'error');
-    }
-}
-
-// Show validation message to user
-function showValidationMessage(message, type = 'info') {
-    try {
-        // Create a temporary notification
-        const notification = document.createElement('div');
-        notification.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 12px 16px;
-            border-radius: 4px;
-            color: white;
-            font-family: 'Courier New', monospace;
-            font-size: 14px;
-            z-index: 10000;
-            max-width: 300px;
-            word-wrap: break-word;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-        `;
-        
-        // Set color based on type
-        switch (type) {
-            case 'error':
-                notification.style.backgroundColor = COLOR_RED;
-                break;
-            case 'warning':
-                notification.style.backgroundColor = COLOR_YELLOW;
-                notification.style.color = COLOR_DARK_GRAY;
-                break;
-            case 'success':
-                notification.style.backgroundColor = COLOR_GREEN;
-                break;
-            default:
-                notification.style.backgroundColor = COLOR_ACCENT;
-                notification.style.color = COLOR_DARK_GRAY;
-        }
-        
-        notification.textContent = message;
-        document.body.appendChild(notification);
-        
-        // Auto-remove after 3 seconds
-        setTimeout(() => {
-            if (notification.parentNode) {
-                notification.parentNode.removeChild(notification);
-            }
-        }, 3000);
-        
-    } catch (error) {
-        console.error('[Raid Hunter] Error showing validation message:', error);
-        // Fallback to console
-        console.log(`[Raid Hunter] ${type.toUpperCase()}: ${message}`);
+        showToast(t('common.settingsLoadFailed'));
     }
 }
 

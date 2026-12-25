@@ -254,6 +254,7 @@ Enhances the Exaltation Chest interface with automated opening and intelligent e
 Comprehensive equipment management system with advanced disenchanting capabilities:
 - Arsenal management with search and tier filtering functionality
 - Batch disenchanting with confirmation system and progress tracking
+- Auto-upgrade: forges equipment step by step to the tier you choose
 - Real-time dust display and inventory updates
 - Equipment search by name and filter by tier (T1-T5)
 - Visual progress bar and status updates during disenchanting
@@ -288,7 +289,7 @@ Comprehensive setup label management system for organizing team configurations:
 - Add, edit, and remove custom setup labels for different strategies
 - Edit individual setup labels directly from the setup interface
 - Automatic integration with the game's native setup system
-- Backup reminder integration with Configurator for safe label management
+- Lists saved setups with missing equipment
 
 #### Better Tasker
 Advanced quest automation system that streamlines task completion and management:
@@ -360,7 +361,7 @@ Automates repeated manual runs until victory, target S+ rank, or maximum floor:
 Centralized mod configuration and backup system with UI enhancements:
 - Stamina timer showing exact time when stamina will be full with real-time tracking
 - Visual enhancements: Max Creatures and Shinies highlighting with 6 customizable color themes (Prismatic, Demonic, Frosty, Venomous, Divine, Undead)
-- Favorites system to mark creatures with custom symbols (heart or stat icons) and Shiny Enemies feature for battles
+- Favorites system to mark creatures with custom symbols (game icons such as a star, or stat icons) and Shiny Enemies feature for battles
 - Live player count display in header with 30-second updates and setup labels visibility toggle
 - Backup/restore configuration including active mods, settings, and game data with integrated settings panel
 - Firebase best runs upload: Upload your best runs to Firebase with password encryption, auto-upload when new best runs are recorded, and download runs as .txt files with $replay links

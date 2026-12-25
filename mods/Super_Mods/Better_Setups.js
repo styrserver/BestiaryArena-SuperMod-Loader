@@ -87,20 +87,8 @@ let missingEquipmentAuditBadgeCache = {
   count: 0
 };
 
-// Game UI media URLs (loaded from bestiaryarena.com CDN)
-const MEDIA_URLS = {
-  BACKGROUND_BLUE: window.BAAssets.url('background-blue'),
-  BORDER_BLUE: window.BAAssets.url('1-frame-blue'),
-  BACKGROUND_GREEN: window.BAAssets.url('background-green'),
-  BORDER_GREEN: window.BAAssets.url('1-frame-green'),
-  BACKGROUND_RED: window.BAAssets.url('background-red'),
-  BORDER_RED: window.BAAssets.url('1-frame-red'),
-  BACKGROUND_REGULAR: window.BAAssets.url('background-regular'),
-  BORDER_REGULAR: window.BAAssets.url('1-frame'),
-  BACKGROUND_DARK: window.BAAssets.url('background-dark'),
-  BACKGROUND_DARKER: window.BAAssets.url('background-darker'),
-  FRAME_BORDER: window.BAAssets.url('3-frame')
-};
+const TEXT_MUTED = '#A9B0BC';
+const TEXT_WARNING = '#ff7b6b';
 
 const SETTINGS_MODAL_CONFIG = {
   width: 350,
@@ -112,38 +100,6 @@ const SETTINGS_MODAL_CONFIG = {
 };
 
 let betterSetupsModalLayoutCleanup = null;
-
-const BETTER_SETUPS_SETTINGS_BUTTON_CLASS = {
-  primary: 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular frame-1-green active:frame-pressed-1-green surface-green gap-1 px-2 py-0.5 pb-[3px] pixel-font-14',
-  secondary: 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14',
-  danger: 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular frame-1-red active:frame-pressed-1-red surface-red gap-1 px-2 py-0.5 pb-[3px] pixel-font-14'
-};
-
-// Button styling constants
-const BUTTON_STYLES = {
-  BASE: 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 gap-1 px-2 py-0.5 pb-[3px] pixel-font-14',
-  EDIT: {
-    backgroundImage: `url("${MEDIA_URLS.BACKGROUND_BLUE}"), url("${MEDIA_URLS.BORDER_BLUE}")`,
-    backgroundSize: 'auto, 100% 100%',
-    backgroundPosition: 'top left, center',
-    backgroundRepeat: 'repeat, no-repeat',
-    color: '#fff'
-  },
-  ADD: {
-    backgroundImage: `url("${MEDIA_URLS.BACKGROUND_GREEN}"), url("${MEDIA_URLS.BORDER_GREEN}")`,
-    backgroundSize: 'auto, 100% 100%',
-    backgroundPosition: 'top left, center',
-    backgroundRepeat: 'repeat, no-repeat',
-    color: '#fff'
-  },
-  REMOVE: {
-    backgroundImage: `url("${MEDIA_URLS.BACKGROUND_RED}"), url("${MEDIA_URLS.BORDER_RED}")`,
-    backgroundSize: 'auto, 100% 100%',
-    backgroundPosition: 'top left, center',
-    backgroundRepeat: 'repeat, no-repeat',
-    color: '#fff'
-  }
-};
 
 // Storage keys for setup data
 const STORAGE_KEYS = {
@@ -541,25 +497,25 @@ function injectEditLabelsButton(setupContainer) {
   if (existingUtilityContainer && existingUtilityContainer === setupContainer.lastElementChild) {
     // Already in place at the end: refresh the badge instead of rebuilding (avoids mutation churn).
     const existingSettings = existingUtilityContainer.querySelector('.settings-btn');
-    if (existingSettings) updateSettingsMissingEquipmentWarningBadge(existingSettings);
+    if (existingSettings) updateMissingEquipmentWarningBadge(existingSettings, t('common.settings'));
     return true;
   }
   if (existingUtilityContainer) {
     existingUtilityContainer.remove();
   }
   
-  const loadSetupButton = createSetupButton(t('mods.betterSetups.loadSetup'), 'edit', () => {
+  const loadSetupButton = createSetupButton(t('mods.betterSetups.loadSetup'), 'Info', () => {
     console.log('[Better Setups] Load Setup clicked');
     showLoadSetupModal();
   });
   loadSetupButton.classList.add('load-setup-btn');
 
-  const settingsButton = createSetupButton(t('common.settings'), 'add', () => {
+  const settingsButton = createSetupButton(t('common.settings'), 'Primary', () => {
     console.log('[Better Setups] Settings clicked');
     showSettingsModal();
   });
   settingsButton.classList.add('settings-btn');
-  updateSettingsMissingEquipmentWarningBadge(settingsButton);
+  updateMissingEquipmentWarningBadge(settingsButton, t('common.settings'));
   
   const utilityContainer = document.createElement('div');
   utilityContainer.className = 'flex items-center gap-2 better-setups-utility-container';
@@ -591,20 +547,17 @@ function getCachedMissingEquipmentSetupCount() {
   }
 }
 
-function updateSettingsMissingEquipmentWarningBadge(settingsButton) {
-  if (!settingsButton) return;
-  const settingsText = t('common.settings');
+// Button text, with the game's exclamation icon and a tooltip when saved setups miss equipment
+function updateMissingEquipmentWarningBadge(button, label) {
+  if (!button) return;
   const missingCount = getCachedMissingEquipmentSetupCount();
 
+  button.replaceChildren(label);
   if (missingCount > 0) {
-    settingsButton.innerHTML = `
-      <span aria-hidden="true" style="display:inline-flex;align-items:center;color:#f4d35e;">&#9888;</span>
-      <span>${settingsText}</span>
-    `;
-    settingsButton.title = formatMissingEquipmentSetupCount(missingCount);
+    button.prepend(window.BANativeIcon.el('exclamationmark', 11));
+    button.title = formatMissingEquipmentSetupCount(missingCount);
   } else {
-    settingsButton.textContent = settingsText;
-    settingsButton.removeAttribute('title');
+    button.removeAttribute('title');
   }
 }
 
@@ -612,23 +565,6 @@ function formatMissingEquipmentSetupCount(count) {
   return count === 1
     ? t('mods.betterSetups.auditMissingCountOne')
     : tReplace('mods.betterSetups.auditMissingCountMany', { n: String(count) });
-}
-
-function updateMissingEquipmentAuditButtonWarningBadge(button) {
-  if (!button) return;
-  const missingCount = getCachedMissingEquipmentSetupCount();
-  const label = t('mods.betterSetups.auditButton');
-
-  if (missingCount > 0) {
-    button.innerHTML = `
-      <span aria-hidden="true" style="display:inline-flex;align-items:center;color:#f4d35e;">&#9888;</span>
-      <span>${label}</span>
-    `;
-    button.title = formatMissingEquipmentSetupCount(missingCount);
-  } else {
-    button.textContent = label;
-    button.removeAttribute('title');
-  }
 }
 
 // Function to process setup interface and inject buttons
@@ -792,61 +728,33 @@ function stopSetupInterfaceObserver() {
 // 5. UI Creation Functions
 // =======================
 
-// Helper function to create styled text input (matching Dice_Roller.js style)
+// Text field in the game's look
 function createStyledTextInput(options = {}) {
+  window.BAPanelStyle.ensureStyles();
   const input = document.createElement('input');
   input.type = 'text';
-  
-  // Apply Dice_Roller.js style
-  input.style.background = 'rgba(255, 255, 255, 0.1)';
-  input.style.color = 'rgb(255, 255, 255)';
-  input.style.border = '1px solid rgba(255, 255, 255, 0.2)';
-  input.style.padding = '3px 6px';
-  input.style.borderRadius = '2px';
-  input.style.fontSize = '12px';
-  input.style.width = '100%';
-  input.style.fontFamily = 'inherit';
-  input.style.outline = 'none';
-  input.style.boxSizing = 'border-box';
-  
-  // Apply custom options
+  input.className = 'ba-num pixel-font-14';
+  input.style.cssText = 'width: 100%; min-width: 0; height: 25px; text-align: left;';
   if (options.value !== undefined) input.value = options.value;
   if (options.placeholder) input.placeholder = options.placeholder;
-  if (options.datasetIndex !== undefined) input.dataset.index = options.datasetIndex;
-  
-  // Apply custom styles (these will override the base styles if needed)
-  if (options.styles) {
-    Object.assign(input.style, options.styles);
-  }
-  
   return input;
 }
 
-// Helper function to create setup buttons with consistent styling
-function createSetupButton(text, type, onClick) {
+// Game button. variant: '' (grey) | 'Primary' (green) | 'Info' (blue) | 'Danger' (red)
+function createSetupButton(text, variant, onClick) {
+  window.BAPanelStyle.ensureStyles();
   const button = document.createElement('button');
-  button.className = BUTTON_STYLES.BASE;
+  button.type = 'button';
+  button.className = window.BAPanelStyle.classes[`button${variant}`];
   button.textContent = text;
   button.onclick = onClick;
-  
-  // Apply background styles based on button type
-  if (type === 'edit') {
-    Object.assign(button.style, BUTTON_STYLES.EDIT);
-  } else if (type === 'add') {
-    Object.assign(button.style, BUTTON_STYLES.ADD);
-  }
-  
   return button;
 }
 
 // Helper function to create edit buttons with pencil icon
 function createEditButton(onClick) {
-  const button = document.createElement('button');
-  button.className = `${BUTTON_STYLES.BASE} edit-label-btn`;
-  button.onclick = onClick;
-  
-  // Apply edit button styles
-  Object.assign(button.style, BUTTON_STYLES.EDIT);
+  const button = createSetupButton('', 'Info', onClick);
+  button.classList.add('edit-label-btn');
   
   // Add pencil icon
   button.innerHTML = `
@@ -1362,39 +1270,21 @@ function showLoadSetupModal() {
     clearBetterSetupsModalLayoutCleanup();
     let modalRef = null;
     const modalDimensions = getBetterSetupsModalDimensions();
-    const content = document.createElement('div');
-    content.className = 'better-setups-modal-root';
-    content.style.cssText = 'width:100%;height:100%;min-height:0;flex:1 1 0;display:flex;flex-direction:column;box-sizing:border-box;position:relative;border-radius:8px;overflow:hidden;';
-    content.style.backgroundImage = `url("${MEDIA_URLS.BACKGROUND_BLUE}")`;
-    content.style.backgroundSize = 'auto';
-    content.style.backgroundPosition = 'top left';
-    content.style.backgroundRepeat = 'repeat';
-    content.style.padding = '10px';
-
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 8px;';
-    overlay.style.backgroundImage = `url("${MEDIA_URLS.BACKGROUND_DARK}")`;
-    overlay.style.backgroundSize = 'auto';
-    overlay.style.backgroundPosition = 'top left';
-    overlay.style.backgroundRepeat = 'repeat';
-    content.appendChild(overlay);
-
-    const contentContainer = document.createElement('div');
-    contentContainer.className = 'better-setups-load-content';
-    contentContainer.style.cssText = 'position: relative; z-index: 1; color: #fff; display: flex; flex-direction: column; gap: 10px; flex: 1 1 0; min-height: 0; height: 100%; box-sizing: border-box;';
+    const content = createModalRoot();
 
     const description = document.createElement('p');
-    description.style.cssText = 'margin: 0; font-size: 14px; line-height: 1.4;';
+    description.style.margin = '0';
     description.textContent = t('mods.betterSetups.loadSetupDescription');
-    contentContainer.appendChild(description);
+    content.appendChild(description);
 
     const commandTextarea = document.createElement('textarea');
-    commandTextarea.className = 'better-setups-load-textarea';
+    commandTextarea.className = 'ba-num ba-scroll-native pixel-font-14';
     commandTextarea.placeholder = t('mods.betterSetups.loadSetupPlaceholder');
-    commandTextarea.style.cssText = 'width: 100%; flex: 1 1 0; min-height: 120px; background-color: rgba(0, 0, 0, 0.4); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 8px; font-family: monospace; font-size: 12px; resize: none; box-sizing: border-box; overflow-y: auto;';
-    contentContainer.appendChild(commandTextarea);
+    commandTextarea.style.cssText = 'width: 100%; flex: 1 1 0; min-height: 80px; padding: 6px; text-align: left; resize: none; overflow-y: auto;';
+    commandTextarea.spellcheck = false;
+    content.appendChild(commandTextarea);
 
-    const applyButton = createSetupButton(t('mods.betterSetups.applySetup'), 'add', () => {
+    const applyButton = createSetupButton(t('mods.betterSetups.applySetup'), 'Primary', () => {
       const commandText = commandTextarea.value.trim();
       if (!commandText) {
         showSetupNotification(t('mods.betterSetups.toast.pasteValidConfig'), 'warning');
@@ -1409,11 +1299,8 @@ function showLoadSetupModal() {
         showSetupNotification(getLoadSetupErrorMessage(error), 'error');
       }
     });
-    applyButton.style.width = '100%';
     applyButton.style.flexShrink = '0';
-    contentContainer.appendChild(applyButton);
-
-    content.appendChild(contentContainer);
+    content.appendChild(applyButton);
 
     modalRef = api.ui.components.createModal({
       title: t('mods.betterSetups.loadSetupTitle'),
@@ -1444,135 +1331,36 @@ function showEditSingleLabelModal(currentLabelText) {
   console.log('[Better Setups] showEditSingleLabelModal() called for:', currentLabelText);
   
   try {
-    // Extract the label name from the button text (e.g., "Setup (rank)" -> "rank")
-    const labelMatch = currentLabelText.match(/\(([^)]+)\)/);
-    const currentLabel = labelMatch ? labelMatch[1] : currentLabelText;
-    
-    // Get current labels
-    const existingLabels = window.localStorage.getItem('stored-setup-labels');
-    let currentLabels = getDefaultLabels();
-    
-    if (existingLabels) {
-      try {
-        currentLabels = JSON.parse(existingLabels);
-      } catch (e) {
-        console.warn('[Better Setups] Failed to parse existing labels, using defaults');
-      }
-    }
-    
-    // Create modal content with blue background
+    const currentLabel = extractLabelFromSetupButton(currentLabelText) || currentLabelText;
+
     const content = document.createElement('div');
-    content.style.backgroundImage = `url("${MEDIA_URLS.BACKGROUND_BLUE}")`;
-    content.style.backgroundSize = 'auto';
-    content.style.backgroundPosition = 'top left';
-    content.style.backgroundRepeat = 'repeat';
-    content.style.padding = '10px';
-    content.style.borderRadius = '8px';
-    content.style.minHeight = 'auto';
-    content.style.position = 'relative';
-    
-    // Add overlay for better text readability
-    const overlay = document.createElement('div');
-    overlay.style.position = 'absolute';
-    overlay.style.top = '0';
-    overlay.style.left = '0';
-    overlay.style.right = '0';
-    overlay.style.bottom = '0';
-    overlay.style.backgroundImage = `url("${MEDIA_URLS.BACKGROUND_DARK}")`;
-    overlay.style.backgroundSize = 'auto';
-    overlay.style.backgroundPosition = 'top left';
-    overlay.style.backgroundRepeat = 'repeat';
-    overlay.style.borderRadius = '8px';
-    content.appendChild(overlay);
-    
-    // Create content container
-    const contentContainer = document.createElement('div');
-    contentContainer.style.position = 'relative';
-    contentContainer.style.zIndex = '1';
-    contentContainer.style.color = '#fff';
+    content.className = 'pixel-font-14 text-whiteRegular';
+    content.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
+
     const editLabelText = document.createElement('p');
-    editLabelText.style.cssText = 'margin: 0 0 8px 0; font-size: 14px;';
-    editLabelText.appendChild(document.createTextNode(`${t('mods.betterSetups.editLabelPrefix')} `));
-    const editLabelHighlight = document.createElement('strong');
-    editLabelHighlight.style.color = '#ffe066';
+    editLabelText.style.margin = '0';
+    const editLabelHighlight = document.createElement('span');
+    editLabelHighlight.className = 'text-whiteBrightest';
     editLabelHighlight.textContent = currentLabel;
-    editLabelText.appendChild(editLabelHighlight);
-    contentContainer.appendChild(editLabelText);
-    
-    const input = createStyledTextInput({
-      value: currentLabel,
-      styles: { marginTop: '5px' }
-    });
-    
-    contentContainer.appendChild(input);
-    content.appendChild(contentContainer);
-    
-    // Show modal
-    api.ui.components.createModal({
+    editLabelText.append(`${t('mods.betterSetups.editLabelPrefix')} `, editLabelHighlight);
+
+    const input = createStyledTextInput({ value: currentLabel });
+    content.append(editLabelText, input);
+
+    const modalRef = api.ui.components.createModal({
       title: t('mods.betterSetups.editSetupLabelTitle'),
       content: content,
       buttons: [
         {
           text: t('common.cancel'),
-          primary: false,
-          onClick: () => {
-            console.log('[Better Setups] Edit label cancelled');
-          }
+          primary: false
         },
         {
           text: t('common.save'),
           primary: true,
+          closeOnClick: false, // stays open when the name is empty or already used
           onClick: () => {
-            const newLabel = input.value.trim();
-            if (!newLabel) {
-              showSetupNotification(t('mods.betterSetups.toast.enterLabelName'), 'warning');
-              return;
-            }
-            
-            if (newLabel === currentLabel) {
-              console.log('[Better Setups] No changes made');
-              return;
-            }
-            
-            // Update the label in the array
-            const labelIndex = currentLabels.indexOf(currentLabel);
-            if (labelIndex !== -1) {
-              currentLabels[labelIndex] = newLabel;
-            } else {
-              // If not found, add it
-              currentLabels.push(newLabel);
-            }
-            
-            // Update setup data in localStorage to rename setups
-            console.log('[Better Setups] About to update setup data in localStorage');
-            updateSetupDataLabel(currentLabel, newLabel);
-            
-            // Save updated labels
-            console.log('[Better Setups] Saving updated labels to localStorage:', currentLabels);
-            window.localStorage.setItem(STORAGE_KEYS.SETUP_LABELS, JSON.stringify(currentLabels));
-            console.log('[Better Setups] Labels saved successfully');
-            
-            // Update game state
-            globalThis.state.menu.trigger.setState({
-              fn: (prev) => ({
-                ...prev,
-                flags: { ...prev.flags, storedSetups: true },
-              }),
-            });
-            
-            // Update the button text immediately
-            updateButtonText(currentLabel, newLabel);
-            
-            // Re-inject edit buttons to ensure they appear on updated buttons
-            setTimeout(() => {
-              console.log('[Better Setups] Re-injecting edit buttons after label update');
-              processSetupInterface();
-            }, 100);
-            
-            showSetupNotification(tReplace('mods.betterSetups.toast.labelUpdated', {
-              oldLabel: currentLabel,
-              newLabel
-            }), 'success');
+            if (renameSetupLabel(currentLabel, input.value)) closeModalInstance(modalRef);
           }
         }
       ]
@@ -1582,29 +1370,12 @@ function showEditSingleLabelModal(currentLabelText) {
   }
 }
 
-function createSettingsActionButton(text, options = {}) {
-  const { fullWidth = false, variant = 'secondary' } = options;
-  const variantClassMap = {
-    gray: 'secondary',
-    secondary: 'secondary',
-    blue: 'secondary',
-    green: 'primary',
-    red: 'danger'
-  };
-  const classKey = variantClassMap[variant] || 'secondary';
-
-  const button = document.createElement('button');
-  button.className = BETTER_SETUPS_SETTINGS_BUTTON_CLASS[classKey];
-  button.style.cursor = 'pointer';
-  if (fullWidth) {
-    button.style.width = '100%';
-  }
-
-  const textSpan = document.createElement('span');
-  textSpan.textContent = text;
-  button.appendChild(textSpan);
-
-  return button;
+// Window content: a column that fills the window's height (applyBetterSetupsModalLayout sizes the window)
+function createModalRoot() {
+  const root = document.createElement('div');
+  root.className = 'better-setups-modal-root pixel-font-14 text-whiteRegular';
+  root.style.cssText = 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-width: 0; min-height: 0; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden;';
+  return root;
 }
 
 function getBetterSetupsModalDimensions() {
@@ -1684,46 +1455,6 @@ function applyBetterSetupsModalLayout(modalRef, contentRoot, dimensions) {
       display: 'flex',
       flexDirection: 'column'
     });
-
-    const settingsPanel = contentRoot.querySelector('#better-setups-settings-panel');
-    if (settingsPanel) {
-      Object.assign(settingsPanel.style, {
-        flex: '1 1 0',
-        minHeight: '0',
-        height: '100%',
-        overflow: 'hidden'
-      });
-    }
-
-    const labelsList = contentRoot.querySelector('#better-setups-labels-list');
-    if (labelsList) {
-      Object.assign(labelsList.style, {
-        flex: '1 1 0',
-        minHeight: '0',
-        overflowY: 'auto'
-      });
-    }
-
-    const loadContainer = contentRoot.querySelector('.better-setups-load-content');
-    if (loadContainer) {
-      Object.assign(loadContainer.style, {
-        flex: '1 1 0',
-        minHeight: '0',
-        height: '100%',
-        overflow: 'hidden'
-      });
-    }
-
-    const loadTextarea = contentRoot.querySelector('.better-setups-load-textarea');
-    if (loadTextarea) {
-      Object.assign(loadTextarea.style, {
-        flex: '1 1 0',
-        minHeight: '120px',
-        maxHeight: 'none',
-        height: 'auto',
-        overflowY: 'auto'
-      });
-    }
   }
 }
 
@@ -1751,24 +1482,12 @@ function injectSettingsModalAutosaveFooter() {
     if (!footer || footer.querySelector('.better-setups-autosave-indicator')) return;
 
     const autoSaveIndicator = document.createElement('div');
-    autoSaveIndicator.className = 'pixel-font-16 better-setups-autosave-indicator';
-    autoSaveIndicator.style.cssText = 'font-size: 11px; color: rgb(74, 222, 128); font-style: italic; margin-right: auto;';
+    autoSaveIndicator.className = 'pixel-font-14 text-valid better-setups-autosave-indicator';
+    autoSaveIndicator.style.cssText = 'margin-right: auto;';
     autoSaveIndicator.textContent = getSettingsAutosaveText();
 
     footer.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px;';
     footer.insertBefore(autoSaveIndicator, footer.firstChild);
-
-    footer.querySelectorAll('button').forEach((button) => {
-      button.className = BETTER_SETUPS_SETTINGS_BUTTON_CLASS.secondary;
-      button.style.cssText = 'cursor: pointer;';
-      const label = button.textContent?.trim();
-      if (label && !button.querySelector('span')) {
-        button.textContent = '';
-        const textSpan = document.createElement('span');
-        textSpan.textContent = label;
-        button.appendChild(textSpan);
-      }
-    });
   }, 100);
 }
 
@@ -1901,23 +1620,22 @@ function showLabelRemoveConfirmation(labelRow, label, refreshPanel) {
 
   labelRow.innerHTML = '';
   labelRow.classList.add('better-setups-label-remove-confirm');
-  labelRow.style.cssText = 'display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(139, 0, 0, 0.15); border: 1px solid rgba(231, 76, 60, 0.3); border-radius: 4px; margin-bottom: 4px;';
+  labelRow.classList.add('frame-1', 'surface-regular');
+  labelRow.style.cssText = 'display: flex; flex-direction: column; gap: 6px; padding: 6px;';
 
   const message = document.createElement('p');
-  message.style.cssText = 'margin: 0; font-size: 12px; color: #e74c3c; line-height: 1.4;';
+  message.style.cssText = `margin: 0; color: ${TEXT_WARNING}; overflow-wrap: anywhere;`;
   message.textContent = getRemoveLabelConfirmationText(label, setupCount);
 
   const actions = document.createElement('div');
   actions.style.cssText = 'display: flex; gap: 6px; justify-content: flex-end;';
 
-  const cancelBtn = createSettingsActionButton(t('common.cancel'), { variant: 'secondary' });
-  cancelBtn.onclick = () => cancelLabelRemoveConfirmation();
+  const cancelBtn = createSetupButton(t('common.cancel'), '', () => cancelLabelRemoveConfirmation());
 
-  const confirmBtn = createSettingsActionButton(t('common.remove'), { variant: 'red' });
-  confirmBtn.onclick = () => {
+  const confirmBtn = createSetupButton(t('common.remove'), 'Danger', () => {
     clearLabelRemoveConfirmationListener();
     performRemoveSetupLabel(label, refreshPanel);
-  };
+  });
 
   const outsideClickHandler = (event) => {
     if (labelRow.contains(event.target)) return;
@@ -1982,12 +1700,10 @@ function ensureLabelDragStyles() {
       display: block;
       width: 12px;
       height: 2px;
-      background: #777;
-      border-radius: 1px;
-      transition: background 0.15s ease;
+      background: #a9b0bc;
     }
     .better-setups-drag-handle:hover .better-setups-drag-handle-line {
-      background: #bbb;
+      background: #fff;
     }
   `;
   document.head.appendChild(style);
@@ -2094,28 +1810,18 @@ function renderLabelsSettingsPanel(container) {
   clearLabelRemoveConfirmationListener();
   container.innerHTML = '';
 
-  Object.assign(container.style, {
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    minHeight: '0',
-    boxSizing: 'border-box',
-    overflow: 'hidden'
-  });
-
-  const sectionTitle = document.createElement('h4');
-  sectionTitle.textContent = t('mods.betterSetups.setupLabelsTitle');
-  sectionTitle.style.cssText = 'margin: 0 0 4px 0; color: #fff; font-size: 14px; border-bottom: 1px solid #444; padding-bottom: 6px; flex-shrink: 0;';
-  container.appendChild(sectionTitle);
+  const { header, title } = window.BAPanelStyle.titledSeparator('shrink-0 text-whiteHighlight');
+  title.textContent = t('mods.betterSetups.setupLabelsTitle');
+  container.appendChild(header);
 
   const sectionHint = document.createElement('p');
   sectionHint.textContent = t('mods.betterSetups.setupLabelsHint');
-  sectionHint.style.cssText = 'margin: 0 0 8px 0; font-size: 11px; color: #888; flex-shrink: 0;';
+  sectionHint.style.cssText = `margin: 0; color: ${TEXT_MUTED}; flex-shrink: 0;`;
   container.appendChild(sectionHint);
 
   const labelsList = document.createElement('div');
   labelsList.id = 'better-setups-labels-list';
-  labelsList.style.cssText = 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; overflow-y: auto;';
+  labelsList.style.cssText = 'display: flex; flex-direction: column; gap: 6px; padding: 6px;';
 
   const refreshPanel = () => renderLabelsSettingsPanel(container);
 
@@ -2123,12 +1829,9 @@ function renderLabelsSettingsPanel(container) {
   labels.forEach((label) => {
     const labelRow = document.createElement('div');
     labelRow.dataset.labelName = label;
-    labelRow.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.1);';
+    labelRow.style.cssText = 'display: flex; align-items: center; gap: 6px;';
 
-    const labelInput = createStyledTextInput({
-      value: label,
-      styles: { flex: '1', fontSize: '12px' }
-    });
+    const labelInput = createStyledTextInput({ value: label });
     labelInput.dataset.originalLabel = label;
 
     const dragHandle = attachLabelRowDragDrop(labelRow, labelsList);
@@ -2155,14 +1858,13 @@ function renderLabelsSettingsPanel(container) {
       }
     });
 
-    const removeBtn = createSettingsActionButton(t('common.remove'), { variant: 'red' });
-    removeBtn.onclick = () => {
+    const removeBtn = createSetupButton(t('common.remove'), 'Danger', () => {
       showLabelRemoveConfirmation(
         labelRow,
         labelInput.dataset.originalLabel,
         refreshPanel
       );
-    };
+    });
 
     labelRow.appendChild(dragHandle);
     labelRow.appendChild(labelInput);
@@ -2170,23 +1872,21 @@ function renderLabelsSettingsPanel(container) {
     labelsList.appendChild(labelRow);
   });
 
-  container.appendChild(labelsList);
+  container.appendChild(window.BAPanelStyle.insetList(labelsList));
 
   const addRow = document.createElement('div');
   addRow.id = 'better-setups-add-label-row';
-  addRow.style.cssText = 'display: flex; align-items: center; gap: 6px; margin-top: auto; flex-shrink: 0; padding-top: 8px;';
+  addRow.style.cssText = 'display: flex; align-items: center; gap: 6px; flex-shrink: 0;';
 
   const addInput = createStyledTextInput({
-    placeholder: t('mods.betterSetups.newLabelPlaceholder'),
-    styles: { flex: '1', fontSize: '12px' }
+    placeholder: t('mods.betterSetups.newLabelPlaceholder')
   });
 
-  const addBtn = createSettingsActionButton(t('common.add'), { variant: 'green' });
-  addBtn.onclick = () => {
+  const addBtn = createSetupButton(t('common.add'), 'Primary', () => {
     if (addSetupLabel(addInput.value, refreshPanel)) {
       addInput.value = '';
     }
-  };
+  });
   addInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -2198,17 +1898,10 @@ function renderLabelsSettingsPanel(container) {
   addRow.appendChild(addBtn);
   container.appendChild(addRow);
 
-  const actionsRow = document.createElement('div');
-  actionsRow.style.cssText = 'display: flex; align-items: center; gap: 6px; margin: 8px 0 0 0; flex-shrink: 0;';
-
-  const auditMissingEquipmentBtn = createSettingsActionButton(t('mods.betterSetups.auditButton'), { variant: 'secondary' });
-  auditMissingEquipmentBtn.style.width = '100%';
-  updateMissingEquipmentAuditButtonWarningBadge(auditMissingEquipmentBtn);
-  auditMissingEquipmentBtn.onclick = () => {
-    showMissingEquipmentAuditModal();
-  };
-  actionsRow.appendChild(auditMissingEquipmentBtn);
-  container.appendChild(actionsRow);
+  const auditMissingEquipmentBtn = createSetupButton('', '', () => showMissingEquipmentAuditModal());
+  auditMissingEquipmentBtn.style.flexShrink = '0';
+  updateMissingEquipmentWarningBadge(auditMissingEquipmentBtn, t('mods.betterSetups.auditButton'));
+  container.appendChild(auditMissingEquipmentBtn);
 }
 
 function buildSetupEquipmentRequirementKey(gameId, stat, tier) {
@@ -2441,16 +2134,10 @@ function showMissingEquipmentAuditModal() {
     const modalDimensions = getBetterSetupsModalDimensions();
     const { results, totalScanned } = findSetupsWithMissingEquipment();
 
-    const content = document.createElement('div');
-    content.className = 'better-setups-modal-root';
-    content.style.cssText = 'width:100%;height:100%;min-height:0;flex:1 1 0;display:flex;flex-direction:column;box-sizing:border-box;position:relative;border-radius:8px;overflow:hidden;padding:10px;gap:8px;';
-    content.style.backgroundImage = `url("${MEDIA_URLS.BACKGROUND_DARK}")`;
-    content.style.backgroundSize = 'auto';
-    content.style.backgroundPosition = 'top left';
-    content.style.backgroundRepeat = 'repeat';
+    const content = createModalRoot();
 
     const description = document.createElement('p');
-    description.style.cssText = 'margin:0;color:#fff;font-size:12px;line-height:1.4;';
+    description.style.margin = '0';
     description.textContent = tReplace('mods.betterSetups.auditSummary', {
       scanned: String(totalScanned),
       found: String(results.length)
@@ -2458,41 +2145,40 @@ function showMissingEquipmentAuditModal() {
     content.appendChild(description);
 
     const list = document.createElement('div');
-    list.style.cssText = 'display:flex;flex-direction:column;gap:6px;flex:1 1 0;min-height:0;overflow-y:auto;padding-right:2px;';
+    list.style.cssText = 'display: flex; flex-direction: column; gap: 4px; padding: 4px;';
 
     if (!results.length) {
       const emptyState = document.createElement('div');
-      emptyState.style.cssText = 'color:#8fd18f;font-size:12px;padding:8px;border:1px solid rgba(143,209,143,0.35);background:rgba(10,45,10,0.35);border-radius:4px;';
+      emptyState.style.cssText = 'color: #98c379; padding: 16px; text-align: center;';
       emptyState.textContent = t('mods.betterSetups.auditEmpty');
       list.appendChild(emptyState);
     } else {
       results.forEach((entry) => {
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.28);border-radius:4px;color:#fff;';
+        row.className = 'frame-1 surface-regular';
+        row.style.cssText = 'display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 6px; overflow-wrap: anywhere;';
 
         const title = document.createElement('button');
         title.type = 'button';
-        title.style.cssText = 'font-size:12px;font-weight:700;line-height:1.3;text-align:left;color:#9dd2ff;background:transparent;border:none;padding:0;cursor:pointer;text-decoration:underline;';
-        title.textContent = `${entry.label} (${entry.key})`;
+        title.className = 'focus-style-visible';
+        title.style.cssText = 'text-align: left; color: #61afef; text-decoration: underline; cursor: pointer;';
+        title.textContent = entry.mapId ? entry.mapName : entry.key;
         title.title = tReplace('mods.betterSetups.auditNavigateTooltip', { map: entry.mapName });
         title.onclick = () => navigateToSetupMapFromAudit(entry);
-        row.appendChild(title);
 
-        const mapLine = document.createElement('div');
-        mapLine.style.cssText = 'font-size:11px;color:#b8c7d9;line-height:1.3;';
-        mapLine.textContent = tReplace('mods.betterSetups.auditMapLine', { map: entry.mapName });
-        row.appendChild(mapLine);
+        const label = document.createElement('div');
+        label.textContent = entry.label;
 
         const missingLine = document.createElement('div');
-        missingLine.style.cssText = 'font-size:11px;color:#ffb3b3;line-height:1.4;';
+        missingLine.style.color = TEXT_WARNING;
         missingLine.textContent = tReplace('mods.betterSetups.auditMissingLine', { items: entry.missingItems.map(formatMissingEquipmentAuditItem).join(', ') });
-        row.appendChild(missingLine);
 
+        row.append(title, label, missingLine);
         list.appendChild(row);
       });
     }
 
-    content.appendChild(list);
+    content.appendChild(window.BAPanelStyle.insetList(list));
 
     const modalRef = api.ui.components.createModal({
       title: t('mods.betterSetups.auditTitle'),
@@ -2531,38 +2217,11 @@ function showSettingsModal() {
     console.log('[Better Setups] showSettingsModal() called');
 
     const modalDimensions = getBetterSetupsModalDimensions();
-    const content = document.createElement('div');
-    content.className = 'better-setups-modal-root';
-    Object.assign(content.style, {
-      width: '100%',
-      height: '100%',
-      minWidth: '0',
-      maxWidth: '100%',
-      minHeight: '0',
-      maxHeight: 'none',
-      boxSizing: 'border-box',
-      overflow: 'hidden',
-      display: 'flex',
-      flexDirection: 'column',
-      flex: '1 1 0',
-      border: '6px solid transparent',
-      borderImage: `url("${MEDIA_URLS.FRAME_BORDER}") 6 fill`,
-      backgroundImage: `url("${MEDIA_URLS.BACKGROUND_DARK}")`,
-      padding: '8px'
-    });
+    const content = createModalRoot();
 
     const settingsPanel = document.createElement('div');
     settingsPanel.id = 'better-setups-settings-panel';
-    Object.assign(settingsPanel.style, {
-      height: '100%',
-      flex: '1 1 0',
-      display: 'flex',
-      flexDirection: 'column',
-      minHeight: '0',
-      overflow: 'hidden',
-      padding: '2px 4px',
-      boxSizing: 'border-box'
-    });
+    settingsPanel.style.cssText = 'display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0;';
 
     renderLabelsSettingsPanel(settingsPanel);
     content.appendChild(settingsPanel);
@@ -3122,9 +2781,9 @@ function ensureSetupPreviewLevelBadge(slot, level) {
   if (slot.querySelector('.better-setups-preview-level')) return;
 
   const levelBadge = document.createElement('span');
-  levelBadge.className = 'better-setups-preview-level';
+  levelBadge.className = 'better-setups-preview-level pixel-font-16';
   levelBadge.textContent = String(level);
-  levelBadge.style.cssText = 'position: absolute; bottom: 0; left: 2px; z-index: 3; color: #fff; font-size: 10px; line-height: 1; background: rgba(0, 0, 0, 0.7); padding: 2px; pointer-events: none;';
+  levelBadge.style.cssText = 'position: absolute; bottom: 1px; left: 2px; z-index: 3; color: #fff; line-height: 1; text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000; pointer-events: none;';
   slot.appendChild(levelBadge);
 }
 
@@ -3395,7 +3054,7 @@ function showSetupPreview(anchorButton) {
   hideSetupPreview();
 
   const preview = document.createElement('div');
-  preview.className = 'better-setups-setup-preview';
+  preview.className = 'better-setups-setup-preview frame-1 surface-dark';
   preview.style.cssText = `
     position: fixed;
     z-index: 10000001;
@@ -3404,11 +3063,6 @@ function showSetupPreview(anchorButton) {
     max-width: ${SETUP_PREVIEW_CONTENT_WIDTH + (SETUP_PREVIEW_PADDING * 2)}px;
     box-sizing: border-box;
     pointer-events: none;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    border: 4px solid transparent;
-    border-image: url("${MEDIA_URLS.FRAME_BORDER}") 6 fill;
-    background: url("${MEDIA_URLS.BACKGROUND_DARK}") repeat;
-    border-radius: 4px;
   `;
   preview.appendChild(previewContent);
   document.body.appendChild(preview);
@@ -3883,6 +3537,9 @@ function stopPrivateRuns() {
     cleanup: () => {
       window.BAToast?.clearMod(t('mods.betterSetups.modName'));
       stopPrivateRuns();
+      closeModalInstance(activeSettingsModal);
+      activeSettingsModal = null;
+      clearLabelRemoveConfirmationListener();
       clearBetterSetupsModalLayoutCleanup();
       hideSetupPreview();
       stopSetupInterfaceObserver();

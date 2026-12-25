@@ -574,20 +574,29 @@ To remove every button a mod added (returns the number removed):
 api.ui.removeButtonsByModId('my-mod');
 ```
 
-##### Config Sections
+##### Config Sections and Rows
 
-A collapsible section for config panel content. The open state is remembered per `modId` and `sectionId`.
+Build settings windows from sections and rows; both bring the game's look, so add no colours or borders of your own.
 
 ```javascript
-const { body, setExpanded, isExpanded } = api.ui.createConfigSection({
+const { body } = api.ui.createConfigSection({
   title: 'Display',
-  modId: 'my-mod',
   sectionId: 'display',
-  defaultExpanded: true,   // default: false
   parent: contentDiv       // optional; otherwise append the returned `section` yourself
 });
-body.appendChild(myControl);
+
+const enabled = Object.assign(document.createElement('input'), { type: 'checkbox', id: 'my-mod-enabled' });
+const { row, warningIcon } = api.ui.createConfigRow({
+  label: 'Enabled',        // a trailing colon is removed
+  controls: [enabled],     // inputs, selects, buttons or short texts such as 'ms', shown on the right
+  info: 'Tooltip text',    // optional info icon; `warning` adds a warning icon
+  indent: false,           // true for a setting that belongs to the row above
+  parent: body
+});
 ```
+
+Give each input an `id`, so that clicking the label works. Hide a row with `row.hidden = true`. Text below the sections can
+use the classes `ba-cfg-muted` and `ba-cfg-warning`.
 
 ##### Configuration Panel Management
 
@@ -607,6 +616,7 @@ const panel = api.ui.createConfigPanel({
         // Apply button clicked
         // button is the clicked element, panel is the panel element
       },
+      disabled: false,         // Optional
       closeOnClick: true       // Whether to close the panel when clicked
     },
     {
@@ -616,15 +626,20 @@ const panel = api.ui.createConfigPanel({
       closeOnClick: true       // Defaults to true
     }
   ],
-  width: 350,                  // Optional desktop max width (default 350)
-  height: 800,                 // Optional desktop max height (default 800)
+  footerNote: t('common.settingsAutoSave'), // Optional green text beside the buttons
+  width: 350,                  // Optional max width (default 350)
+  height: 800,                 // Optional max height (default 800)
   onOpen: () => {              // Optional callback when the panel opens
     // Refresh form fields from saved config
+  },
+  onChange: (field) => {       // Optional auto-save: runs after each changed field
+    // Save. Number fields already hold a whole number within their min/max
   }
 });
 ```
 
-On desktop the panel opens at up to **350×800** (or your `width`/`height` caps). On narrow viewports it clamps to the available screen with 16px padding (minimum 280×200). Tall content scrolls inside the panel; layout updates on window resize and cleans up when the panel closes.
+The window opens beside the mod bar, in the bar's screen corner, and never exceeds the screen. Tall content scrolls. Escape or a click outside closes it. The panel stays in the
+document while hidden, so fields can be found by id. Remove it in your mod's `cleanup` with `removeConfigPanel`.
 
 Content can be:
 - An HTML string
@@ -790,7 +805,7 @@ context.exports = {
 5. Always provide tooltips on mod bar buttons (used on hover and as a text fallback)
 6. Always clean up your UI elements if your mod is disabled or removed
 7. Keep configuration panels simple and focused
-8. Use the standard Apply/Cancel pattern for configuration panels
+8. Save settings automatically: pass `onChange` and `footerNote` to `createConfigPanel` instead of an Apply button
 9. Update button text through `api.ui.updateButton`, not direct `textContent` changes
 
 #### Troubleshooting

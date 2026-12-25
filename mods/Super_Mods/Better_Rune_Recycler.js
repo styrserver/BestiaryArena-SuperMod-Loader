@@ -16,13 +16,14 @@
   const MOD_NAME = 'Better Rune Recycler';
   
   const RUNE_RECYCLER_MODAL_CONFIG = {
-    width: 750,
-    height: 535,
-    contentInset: 35,
+    width: 650,
+    height: 515,
     viewportPadding: 16,
     minWidth: 280,
     minHeight: 280
   };
+
+  const STYLE_ID = 'better-rune-recycler-css';
 
   let runeRecyclerModalLayoutCleanup = null;
   let activeRuneRecyclerModal = null;
@@ -754,80 +755,103 @@
   }
 
   /**
-   * Create a box component (matching Better Forge style)
+   * Layout only: the look comes from the game's own classes via window.BAPanelStyle (content/client.js).
    */
-  function createBox({title, content}) {
-    const box = document.createElement('div');
-    box.style.flex = '1 1 0';
-    box.style.display = 'flex';
-    box.style.flexDirection = 'column';
-    box.style.margin = '0';
-    box.style.padding = '0';
-    box.style.minHeight = '0';
-    box.style.height = '100%';
-    box.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-    box.style.border = '4px solid transparent';
-    box.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-    box.style.borderRadius = '6px';
-    box.style.overflow = 'hidden';
-    
-    const titleEl = document.createElement('h2');
-    titleEl.className = 'widget-top widget-top-text pixel-font-16';
-    titleEl.style.margin = '0';
-    titleEl.style.padding = '2px 8px';
-    titleEl.style.textAlign = 'center';
-    titleEl.style.color = 'rgb(255, 255, 255)';
-    
-    const p = document.createElement('p');
-    p.textContent = title;
-    p.className = 'pixel-font-16';
-    p.style.margin = '0';
-    p.style.padding = '0';
-    p.style.textAlign = 'center';
-    p.style.color = 'rgb(255, 255, 255)';
-    titleEl.appendChild(p);
-    box.appendChild(titleEl);
-    
-    const contentWrapper = document.createElement('div');
-    contentWrapper.className = 'column-content-wrapper';
-    contentWrapper.style.flex = '1 1 0';
-    contentWrapper.style.height = '100%';
-    contentWrapper.style.minHeight = '0';
-    contentWrapper.style.overflowY = 'auto';
-    contentWrapper.style.overflowX = 'hidden';
-    contentWrapper.style.display = 'flex';
-    contentWrapper.style.flexDirection = 'column';
-    contentWrapper.style.alignItems = 'stretch';
-    contentWrapper.style.justifyContent = 'flex-start';
-    contentWrapper.style.padding = '0';
-    
-    if (typeof content === 'string') {
-      contentWrapper.innerHTML = content;
-    } else if (content instanceof HTMLElement) {
-      contentWrapper.appendChild(content);
-    }
-    box.appendChild(contentWrapper);
-    return box;
+  function ensureModalStyles() {
+    window.BAPanelStyle.ensureStyles();
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      .brr-root {
+        --brr-muted: #A9B0BC;
+        --brr-green: #98C379;
+        --brr-red: #E06C75;
+        --brr-gold: rgb(248, 200, 16);
+        flex: 1 1 0; min-width: 0; min-height: 0;
+        display: flex; flex-direction: column;
+        container-type: inline-size;
+      }
+      .brr-columns { flex: 1 1 0; min-height: 0; display: flex; gap: 8px; }
+      .brr-column { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+      .brr-config { flex-grow: 354; }
+      .brr-stats { flex-grow: 254; }
+      .brr-column > h2 { margin: 0; flex: 0 0 auto; }
+      .brr-body { flex: 1 1 0; min-height: 0; box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; gap: 6px; line-height: 17px; }
+      .brr-body > :not(.brr-fill) { flex: 0 0 auto; }
+      .brr-fill { flex: 1 1 0; min-height: 0; }
+      /* Info text and rune cards: one block, centered above the first separator; shrinks and scrolls when low on room */
+      .brr-config .brr-body > :first-child { margin-top: auto; }
+      .brr-config .brr-fill { flex: 0 1 auto; margin-bottom: auto; }
+      .brr-muted { color: var(--brr-muted); }
+      .brr-center { text-align: center; }
+      .brr-rune-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+      .brr-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+      .brr-card { box-sizing: border-box; padding: 4px 6px; }
+      .brr-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .brr-group > img { flex-shrink: 0; }
+      .brr-rune-icon { width: 32px; height: 32px; image-rendering: pixelated; }
+      .brr-mini-icon { width: 12px; height: auto; image-rendering: pixelated; }
+      .brr-help { cursor: help; }
+      .brr-root label { cursor: pointer; user-select: none; }
+      .brr-rune-input { width: 44px; height: 25px; }
+      .brr-cycles-input { width: 64px; height: 25px; }
+      .brr-status { min-height: 34px; display: flex; align-items: center; justify-content: center; text-align: center; }
+      .brr-status[data-type="idle"] { color: var(--brr-muted); }
+      .brr-status[data-type="success"] { color: var(--brr-green); }
+      .brr-status[data-type="warning"] { color: var(--brr-gold); }
+      .brr-status[data-type="error"] { color: var(--brr-red); }
+      .brr-start { width: 100%; min-height: 27px; cursor: pointer; }
+      .brr-stats-list { display: flex; flex-direction: column; gap: 2px; padding-right: 6px; }
+      .brr-section { display: flex; flex-direction: column; gap: 4px; }
+      .brr-section > :first-child { flex: 0 0 auto; }
+      /* Whole pixels: an even split can put the second section's separators on a half pixel */
+      .brr-section:first-child { flex: 0 0 round(down, calc(50% - 40px), 1px); }
+      .brr-consumed { color: var(--brr-red); }
+      .brr-created { color: var(--brr-green); }
+      /* The game tiles a 158px image for this line; between pixels its tiles get different brightness. Same colours
+         as borders stay even at any position or zoom. Includes the dialog's own line above the footer. */
+      [role="dialog"]:has(.brr-root) .separator {
+        box-sizing: border-box; background: none;
+        border: solid; border-width: 1px 0; border-color: rgb(41, 41, 41) transparent rgb(117, 117, 117);
+      }
+      /* Phones: stack the columns and scroll the window body */
+      @container (max-width: 520px) {
+        .brr-columns { flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) rgba(0, 0, 0, 0.35); }
+        .brr-column, .brr-body, .brr-config .brr-fill { flex: 0 0 auto; }
+        .brr-section, .brr-section:first-child { flex: 0 0 150px; }
+      }
+      @media (pointer: coarse) {
+        .brr-rune-input, .brr-cycles-input, .brr-start { height: 32px; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function createEl(tag, className = '', text = '') {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  }
+
+  /**
+   * One modal column: inset game frame with a title bar
+   */
+  function createColumn(title, body, className) {
+    const column = createEl('div', `brr-column ${className} ${window.BAPanelStyle.classes.inset}`);
+    body.classList.add('brr-body');
+    column.append(createEl('h2', 'widget-top widget-top-text pixel-font-16 brr-center', title), body);
+    return column;
   }
 
   function getRuneRecyclerModalDimensions() {
-    const pad = RUNE_RECYCLER_MODAL_CONFIG.viewportPadding * 2;
+    const { width, height, minWidth, minHeight, viewportPadding } = RUNE_RECYCLER_MODAL_CONFIG;
+    const fit = (size, min, viewport) => Math.max(min, Math.min(size, viewport - viewportPadding * 2));
     return {
-      width: Math.max(
-        RUNE_RECYCLER_MODAL_CONFIG.minWidth,
-        Math.min(RUNE_RECYCLER_MODAL_CONFIG.width, window.innerWidth - pad)
-      ),
-      height: Math.max(
-        RUNE_RECYCLER_MODAL_CONFIG.minHeight,
-        Math.min(RUNE_RECYCLER_MODAL_CONFIG.height, window.innerHeight - pad)
-      )
+      width: fit(width, minWidth, window.innerWidth),
+      height: fit(height, minHeight, window.innerHeight)
     };
-  }
-
-  function getRuneRecyclerDialog(modalRef) {
-    if (modalRef?.element) return modalRef.element;
-    if (modalRef instanceof HTMLElement) return modalRef;
-    return document.querySelector('div[role="dialog"][data-state="open"]');
   }
 
   function clearRuneRecyclerModalLayoutCleanup() {
@@ -837,98 +861,18 @@
     }
   }
 
-  function applyRuneRecyclerModalLayout(modalRef, contentRoot, dimensions) {
-    const dialog = getRuneRecyclerDialog(modalRef);
-    if (!dialog) return;
-
-    const { width, height } = dimensions;
-
-    dialog.style.width = `${width}px`;
-    dialog.style.minWidth = '0';
-    dialog.style.maxWidth = `${width}px`;
-    dialog.style.height = `${height}px`;
-    dialog.style.minHeight = '0';
-    dialog.style.maxHeight = `${height}px`;
-    dialog.style.boxSizing = 'border-box';
-    dialog.classList.remove('max-w-[300px]');
-
-    const rootWrapper = dialog.querySelector(':scope > div');
-    if (rootWrapper) {
-      rootWrapper.style.height = '100%';
-      rootWrapper.style.display = 'flex';
-      rootWrapper.style.flexDirection = 'column';
-      rootWrapper.style.flex = '1 1 0';
-      rootWrapper.style.minHeight = '0';
-    }
-
-    const contentContainer = dialog.querySelector('.widget-bottom');
-    if (contentContainer) {
-      Object.assign(contentContainer.style, {
-        flex: '1 1 auto',
-        minHeight: '0',
-        overflowY: 'hidden',
-        overflowX: 'hidden',
-        display: 'flex',
-        flexDirection: 'column'
-      });
-    }
-
-    if (contentRoot) {
-      Object.assign(contentRoot.style, {
-        flex: '1 1 0',
-        minHeight: '0',
-        height: '100%',
-        maxHeight: 'none',
-        width: '100%',
-        minWidth: '0',
-        maxWidth: '100%',
-        boxSizing: 'border-box',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column'
-      });
-
-      const mainRow = contentRoot.querySelector('.better-rune-recycler-main-row');
-      if (mainRow) {
-        Object.assign(mainRow.style, {
-          flex: '1 1 0',
-          minHeight: '0',
-          height: 'auto',
-          maxHeight: 'none',
-          overflow: 'hidden'
-        });
-      }
-
-      contentRoot.querySelectorAll('.better-rune-recycler-config-col, .better-rune-recycler-stats-col').forEach((col) => {
-        Object.assign(col.style, {
-          flex: '1 1 0',
-          minWidth: '0',
-          minHeight: '0',
-          height: '100%'
-        });
-      });
-
-      contentRoot.querySelectorAll('.column-content-wrapper').forEach((wrapper) => {
-        Object.assign(wrapper.style, {
-          minHeight: '0',
-          flex: '1 1 0',
-          display: 'flex',
-          flexDirection: 'column',
-          overflowY: 'hidden'
-        });
-      });
-    }
-  }
-
-  function setupRuneRecyclerModalResponsiveLayout(modalRef, contentRoot) {
+  /**
+   * createModal sizes the dialog when it opens; this keeps it inside the window afterwards.
+   */
+  function setupRuneRecyclerModalResponsiveLayout(dialog) {
     clearRuneRecyclerModalLayoutCleanup();
-    const apply = () => applyRuneRecyclerModalLayout(modalRef, contentRoot, getRuneRecyclerModalDimensions());
-    requestAnimationFrame(() => apply());
-    const onResize = () => apply();
-    window.addEventListener('resize', onResize);
-    runeRecyclerModalLayoutCleanup = () => {
-      window.removeEventListener('resize', onResize);
+    const onResize = () => {
+      const { width, height } = getRuneRecyclerModalDimensions();
+      dialog.style.width = dialog.style.minWidth = dialog.style.maxWidth = `${width}px`;
+      dialog.style.height = dialog.style.minHeight = dialog.style.maxHeight = `${height}px`;
     };
+    window.addEventListener('resize', onResize);
+    runeRecyclerModalLayoutCleanup = () => window.removeEventListener('resize', onResize);
   }
 
   /**
@@ -956,49 +900,14 @@
         try {
           const modalDimensions = getRuneRecyclerModalDimensions();
 
-          const contentDiv = document.createElement('div');
-          contentDiv.className = 'better-rune-recycler-modal-root';
-          contentDiv.style.width = '100%';
-          contentDiv.style.height = '100%';
-          contentDiv.style.minWidth = '0';
-          contentDiv.style.maxWidth = '100%';
-          contentDiv.style.minHeight = '0';
-          contentDiv.style.maxHeight = 'none';
-          contentDiv.style.boxSizing = 'border-box';
-          contentDiv.style.overflow = 'hidden';
-          contentDiv.style.display = 'flex';
-          contentDiv.style.flexDirection = 'column';
-          contentDiv.style.gap = '8px';
-          contentDiv.style.flex = '1 1 0';
-          
-          // Row wrapper: Configuration | Statistics (so "Created by" can sit below)
-          const mainRow = document.createElement('div');
-          mainRow.className = 'better-rune-recycler-main-row';
-          mainRow.style.cssText = 'display: flex; flex-direction: row; gap: 8px; flex: 1 1 0; min-height: 0; overflow: hidden; width: 100%; box-sizing: border-box;';
-          
-          // Col1: Configuration
-          const configBox = createBox({
-            title: t('mods.betterRuneRecycler.configuration'),
-            content: getConfigContent()
-          });
-          configBox.classList.add('better-rune-recycler-config-col');
-          configBox.style.flex = '1 1 0';
-          configBox.style.minWidth = '0';
-          configBox.style.height = '100%';
-          
-          // Col2: Statistics
-          const statsBox = createBox({
-            title: t('mods.betterRuneRecycler.statistics'),
-            content: getStatsContent()
-          });
-          statsBox.classList.add('better-rune-recycler-stats-col');
-          statsBox.style.flex = '1 1 0';
-          statsBox.style.minWidth = '0';
-          statsBox.style.height = '100%';
-          
-          mainRow.appendChild(configBox);
-          mainRow.appendChild(statsBox);
-          contentDiv.appendChild(mainRow);
+          ensureModalStyles();
+          const contentDiv = createEl('div', 'brr-root pixel-font-14 text-whiteRegular');
+          const columns = createEl('div', 'brr-columns');
+          columns.append(
+            createColumn(t('mods.betterRuneRecycler.configuration'), getConfigContent(), 'brr-config'),
+            createColumn(t('mods.betterRuneRecycler.statistics'), getStatsContent(), 'brr-stats')
+          );
+          contentDiv.appendChild(columns);
           
           const modalInstance = api.ui.components.createModal({
             title: t('mods.betterRuneRecycler.modalTitle'),
@@ -1017,17 +926,7 @@
           });
 
           activeRuneRecyclerModal = modalInstance;
-          setupRuneRecyclerModalResponsiveLayout(modalInstance, contentDiv);
-          
-          if (modalInstance && typeof modalInstance.onClose === 'function') {
-            modalInstance.onClose(() => {
-              clearRuneRecyclerModalLayoutCleanup();
-              activeRuneRecyclerModal = null;
-              if (recycleInProgress) {
-                stopRecycling();
-              }
-            });
-          }
+          setupRuneRecyclerModalResponsiveLayout(modalInstance.element);
           
           // Setup event listeners after modal is created (only if our modal is still open)
           setTimeout(() => {
@@ -1052,162 +951,123 @@
   }
 
   /**
+   * Rune icon with the owned count next to it
+   */
+  function createRuneCount(rune, count) {
+    const group = createEl('div', 'brr-group brr-help');
+    group.title = rune.displayName;
+    const img = createEl('img', 'brr-rune-icon');
+    img.src = rune.icon;
+    img.alt = rune.displayName;
+    const countEl = createEl('span', 'rune-count-display brr-muted', `(${count || 0})`);
+    countEl.dataset.runeKey = rune.key;
+    group.append(img, countEl);
+    return group;
+  }
+
+  function createNumberInput({ id, className, min, max, value }) {
+    const input = createEl('input', `ba-num focus-style-visible pixel-font-14 ${className}`);
+    input.type = 'number';
+    input.id = id;
+    input.min = String(min);
+    input.max = String(max);
+    input.value = String(value);
+    return input;
+  }
+
+  function createCheckbox(id, checked, title) {
+    const checkbox = createEl('input', 'ba-check focus-style-visible');
+    checkbox.type = 'checkbox';
+    checkbox.id = id;
+    checkbox.checked = checked;
+    checkbox.title = title;
+    return checkbox;
+  }
+
+  /**
    * Get configuration column content
    */
   function getConfigContent() {
+    const PS = window.BAPanelStyle;
     const runeCounts = getAllRuneCounts();
+    const container = createEl('div');
+    container.appendChild(createEl('div', 'brr-muted brr-center', t('mods.betterRuneRecycler.infoText')));
     
-    const recyclableRunes = RECYCLABLE_RUNE_TYPES;
-    
-    const container = document.createElement('div');
-    container.className = 'better-rune-recycler-config-content';
-    container.style.cssText = 'padding: 12px; display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; flex: 1 1 0;';
-    
-    // Info text
-    const infoText = document.createElement('div');
-    infoText.style.cssText = 'color: rgba(255,255,255,0.8); font-size: 15px; text-align: center; padding: 8px; background: rgba(0,0,0,0.3); border-radius: 3px; flex-shrink: 0;';
-    infoText.textContent = t('mods.betterRuneRecycler.infoText');
-    container.appendChild(infoText);
-    
-    // Rune config grid
-    const runeGrid = document.createElement('div');
+    // One card per rune
+    const runeGrid = createEl('div', 'brr-rune-grid');
     runeGrid.id = 'config-rune-grid';
-    runeGrid.style.cssText = 'display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; align-content: start;';
+    const addCard = (rune, control) => {
+      const card = createEl('div', 'brr-row brr-card frame-1 surface-regular');
+      card.append(createRuneCount(rune, runeCounts[rune.key]), control);
+      runeGrid.appendChild(card);
+    };
     
-    recyclableRunes.forEach(rune => {
-      const item = document.createElement('div');
-      item.style.cssText = 'display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 4px 6px;';
-      
-      const left = document.createElement('div');
-      left.style.cssText = 'display: flex; align-items: center; gap: 4px;';
-      
-      const img = document.createElement('img');
-      img.src = rune.icon;
-      img.alt = rune.displayName;
-      img.title = rune.displayName;
-      img.style.cssText = 'width: 30px; height: 30px; cursor: help;';
-      
-      const count = document.createElement('span');
-      count.style.cssText = 'font-size: 14px; color: #808080;';
-      count.textContent = `(${runeCounts[rune.key] || 0})`;
-      count.className = 'rune-count-display';
-      count.dataset.runeKey = rune.key;
-      
-      left.appendChild(img);
-      left.appendChild(count);
-      
-      const input = document.createElement('input');
-      input.type = 'number';
-      input.id = `config-${rune.key}`;
-      input.min = '0';
-      input.max = '3';
-      input.value = String(recyclingConfig[rune.key] ?? 0);
+    RECYCLABLE_RUNE_TYPES.forEach(rune => {
+      const input = createNumberInput({
+        id: `config-${rune.key}`,
+        className: 'brr-rune-input',
+        min: 0,
+        max: 3,
+        value: recyclingConfig[rune.key] ?? 0
+      });
       input.dataset.runeKey = rune.key;
-      input.style.cssText = 'width: 55px; padding: 5px 8px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: rgb(255,255,255); font-size: 16px; text-align: center; font-weight: bold;';
-      
-      item.appendChild(left);
-      item.appendChild(input);
-      runeGrid.appendChild(item);
+      input.setAttribute('aria-label', rune.displayName);
+      addCard(rune, input);
     });
     
-    // Blank Rune cell inside same grid: icon + count, checkbox (Use when available)
+    // Blank Rune: checkbox (use when available) instead of an amount
     const blankRune = RUNE_TYPES.find(r => r.key === 'runeBlank');
     if (blankRune) {
-      const item = document.createElement('div');
-      item.style.cssText = 'display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 4px 6px;';
-      const left = document.createElement('div');
-      left.style.cssText = 'display: flex; align-items: center; gap: 4px;';
-      const img = document.createElement('img');
-      img.src = blankRune.icon;
-      img.alt = blankRune.displayName;
-      img.title = blankRune.displayName;
-      img.style.cssText = 'width: 30px; height: 30px; cursor: help;';
-      const count = document.createElement('span');
-      count.style.cssText = 'font-size: 14px; color: #808080;';
-      count.textContent = `(${runeCounts.runeBlank || 0})`;
-      count.className = 'rune-count-display';
-      count.dataset.runeKey = 'runeBlank';
-      left.appendChild(img);
-      left.appendChild(count);
-      item.appendChild(left);
-      const right = document.createElement('div');
-      right.style.cssText = 'display: flex; align-items: center; gap: 4px;';
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.id = 'config-useBlankRune';
-      checkbox.checked = !!recyclingConfig.useBlankRune;
-      checkbox.style.cssText = 'width: 18px; height: 18px; cursor: pointer; margin: 0;';
-      right.appendChild(checkbox);
-      const help = document.createElement('span');
-      help.textContent = '(?)';
-      help.title = t('mods.betterRuneRecycler.useBlankRuneHelp');
-      help.style.cssText = 'font-size: 14px; color: rgba(255,255,255,0.7); cursor: help; font-weight: bold;';
-      right.appendChild(help);
-      item.appendChild(right);
-      runeGrid.appendChild(item);
+      const helpText = t('mods.betterRuneRecycler.useBlankRuneHelp');
+      const right = createEl('div', 'brr-group');
+      const help = createEl('span', 'brr-help brr-muted', '(?)');
+      help.title = helpText;
+      right.append(createCheckbox('config-useBlankRune', !!recyclingConfig.useBlankRune, helpText), help);
+      addCard(blankRune, right);
     }
     
-    container.appendChild(runeGrid);
+    const runeScroll = PS.scrollArea(runeGrid);
+    runeScroll.classList.add('brr-fill');
+    container.append(runeScroll, PS.separator());
     
     // Cycles input + Max checkbox
-    const cyclesRow = document.createElement('div');
-    cyclesRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 6px 8px; flex-shrink: 0;';
-    
-    const cyclesLabel = document.createElement('span');
-    cyclesLabel.style.cssText = 'font-size: 16px; color: rgb(255,255,255); font-weight: bold;';
-    cyclesLabel.textContent = t('mods.betterRuneRecycler.numberOfCycles');
-    
-    const cyclesRight = document.createElement('div');
-    cyclesRight.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-    
-    const cyclesInput = document.createElement('input');
-    cyclesInput.type = 'number';
-    cyclesInput.id = 'config-cycles';
-    cyclesInput.min = '1';
     const initialMax = getMaxCycles();
-    cyclesInput.max = String(initialMax);
     const initialCycles = Math.min(recyclingConfig.cycles ?? 1, initialMax);
-    cyclesInput.value = String(initialCycles);
     recyclingConfig.cycles = initialCycles;
-    const cyclesInputStyleNormal = 'width: 80px; padding: 8px 12px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: rgb(255,255,255); font-size: 18px; text-align: center; font-weight: bold; cursor: text; opacity: 1;';
-    const cyclesInputStyleDisabled = 'width: 80px; padding: 8px 12px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; color: rgba(255,255,255,0.5); font-size: 18px; text-align: center; font-weight: bold; cursor: not-allowed; opacity: 0.7;';
-    cyclesInput.style.cssText = cyclesInputStyleNormal;
+    const cyclesInput = createNumberInput({
+      id: 'config-cycles',
+      className: 'brr-cycles-input',
+      min: 1,
+      max: initialMax,
+      value: initialCycles
+    });
+    cyclesInput.disabled = !!recyclingConfig.useMaxCycles;
     
-    const maxCheckbox = document.createElement('input');
-    maxCheckbox.type = 'checkbox';
-    maxCheckbox.id = 'config-useMaxCycles';
-    maxCheckbox.checked = !!recyclingConfig.useMaxCycles;
-    maxCheckbox.style.cssText = 'width: 18px; height: 18px; cursor: pointer; margin: 0;';
-    maxCheckbox.title = t('mods.betterRuneRecycler.maxCheckboxTitle');
-    const maxLabel = document.createElement('label');
+    const cyclesLabel = createEl('label', '', t('mods.betterRuneRecycler.numberOfCycles'));
+    cyclesLabel.htmlFor = 'config-cycles';
+    const maxLabel = createEl('label', '', t('mods.betterRuneRecycler.maxCheckboxLabel'));
     maxLabel.htmlFor = 'config-useMaxCycles';
-    maxLabel.style.cssText = 'font-size: 14px; color: rgb(255,255,255); cursor: pointer; font-weight: bold; user-select: none;';
-    maxLabel.textContent = t('mods.betterRuneRecycler.maxCheckboxLabel');
     
-    cyclesRight.appendChild(cyclesInput);
-    cyclesRight.appendChild(maxCheckbox);
-    cyclesRight.appendChild(maxLabel);
-    cyclesRow.appendChild(cyclesLabel);
-    cyclesRow.appendChild(cyclesRight);
-    container.appendChild(cyclesRow);
-    
-    if (recyclingConfig.useMaxCycles) {
-      cyclesInput.disabled = true;
-      cyclesInput.style.cssText = cyclesInputStyleDisabled;
-    }
+    const cyclesRight = createEl('div', 'brr-group');
+    cyclesRight.append(
+      cyclesInput,
+      createCheckbox('config-useMaxCycles', !!recyclingConfig.useMaxCycles, t('mods.betterRuneRecycler.maxCheckboxTitle')),
+      maxLabel
+    );
+    const cyclesRow = createEl('div', 'brr-row');
+    cyclesRow.append(cyclesLabel, cyclesRight);
+    container.append(cyclesRow, PS.separator());
     
     // Status message (above button) - always visible
-    const statusMsg = document.createElement('div');
+    const statusMsg = createEl('div', 'brr-status', t('mods.betterRuneRecycler.noRunesSelected'));
     statusMsg.id = 'status-message';
-    statusMsg.style.cssText = 'padding: 10px; border-radius: 3px; font-size: 15px; text-align: center; font-weight: bold; background: rgba(100,100,100,0.4); border: 1px solid rgba(140,140,140,0.6); color: rgba(255,255,255,0.9); flex-shrink: 0;';
-    statusMsg.textContent = t('mods.betterRuneRecycler.noRunesSelected');
+    statusMsg.dataset.type = 'idle';
     container.appendChild(statusMsg);
     
     // Start button
-    const startBtn = document.createElement('button');
+    const startBtn = createEl('button', `brr-start ${PS.classes.buttonPrimary}`, t('mods.betterRuneRecycler.startRecycling'));
+    startBtn.type = 'button';
     startBtn.id = 'start-stop-btn';
-    startBtn.style.cssText = 'width: 100%; padding: 12px; background: linear-gradient(180deg, rgba(60,150,100,0.8) 0%, rgba(40,120,80,0.8) 100%); border: 2px solid rgba(80,180,120,0.6); border-radius: 4px; color: rgb(255, 255, 255); font-size: 17px; font-weight: bold; cursor: pointer; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); flex-shrink: 0;';
-    startBtn.textContent = t('mods.betterRuneRecycler.startRecycling');
     container.appendChild(startBtn);
     
     return container;
@@ -1217,68 +1077,37 @@
    * Get statistics column content (col2)
    */
   function getStatsContent() {
-    const container = document.createElement('div');
-    container.style.cssText = 'padding: 12px; display: flex; flex-direction: column; gap: 8px; width: 100%; box-sizing: border-box; height: 100%; min-height: 0; flex: 1 1 0;';
+    const PS = window.BAPanelStyle;
+    const container = createEl('div');
     
-    // Stats grid
-    const statsGrid = document.createElement('div');
-    statsGrid.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; min-height: 0;';
+    const addSection = (titleText, listId) => {
+      const section = createEl('div', 'brr-section brr-fill');
+      const { header, title } = PS.titledSeparator();
+      title.textContent = titleText;
+      const list = createEl('div', 'brr-stats-list');
+      list.id = listId;
+      const scroll = PS.scrollArea(list);
+      scroll.classList.add('brr-fill');
+      section.append(header, scroll);
+      container.appendChild(section);
+    };
+    addSection(t('mods.betterRuneRecycler.consumed'), 'consumed-stats');
+    addSection(t('mods.betterRuneRecycler.created'), 'created-stats');
+    container.appendChild(PS.separator());
     
-    // Consumed box
-    const consumedBox = document.createElement('div');
-    consumedBox.style.cssText = 'background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 6px; display: flex; flex-direction: column; min-height: 0;';
-    const consumedTitle = document.createElement('div');
-    consumedTitle.style.cssText = 'font-size: 13px; color: rgba(255,255,255,0.6); margin-bottom: 6px; text-transform: uppercase; font-weight: bold; text-align: center;';
-    consumedTitle.textContent = t('mods.betterRuneRecycler.consumed');
-    consumedBox.appendChild(consumedTitle);
-    const consumedStats = document.createElement('div');
-    consumedStats.id = 'consumed-stats';
-    consumedStats.style.cssText = 'display: flex; flex-direction: column; gap: 4px; font-size: 15px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;';
-    consumedStats.innerHTML = `<div style="color: rgba(255,255,255,0.5);">${t('mods.betterRuneRecycler.noDataYet')}</div>`;
-    consumedBox.appendChild(consumedStats);
-    statsGrid.appendChild(consumedBox);
-    
-    // Created box
-    const createdBox = document.createElement('div');
-    createdBox.style.cssText = 'background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 6px; display: flex; flex-direction: column; min-height: 0;';
-    const createdTitle = document.createElement('div');
-    createdTitle.style.cssText = 'font-size: 13px; color: rgba(255,255,255,0.6); margin-bottom: 6px; text-transform: uppercase; font-weight: bold; text-align: center;';
-    createdTitle.textContent = t('mods.betterRuneRecycler.created');
-    createdBox.appendChild(createdTitle);
-    const createdStats = document.createElement('div');
-    createdStats.id = 'created-stats';
-    createdStats.style.cssText = 'display: flex; flex-direction: column; gap: 4px; font-size: 15px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;';
-    createdStats.innerHTML = `<div style="color: rgba(255,255,255,0.5);">${t('mods.betterRuneRecycler.noDataYet')}</div>`;
-    createdBox.appendChild(createdStats);
-    statsGrid.appendChild(createdBox);
-    
-    container.appendChild(statsGrid);
-    
-    // Summary stats
-    const summaryDiv = document.createElement('div');
-    summaryDiv.style.cssText = 'display: flex; flex-direction: column; gap: 4px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; padding: 6px; flex-shrink: 0;';
-    const goldLabel = t('mods.betterRuneRecycler.goldSpent');
-    const cyclesLabelStat = t('mods.betterRuneRecycler.cycles');
-    summaryDiv.innerHTML = `
-      <div style="display: flex; justify-content: space-between; font-size: 15px;">
-        <span style="color: rgba(255,255,255,0.8);">${window.BANativeIcon.html('goldpile', 14)} ${goldLabel}</span>
-        <span id="gold-spent-stat" style="color: rgb(255,255,255); font-weight: bold;">0</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; font-size: 15px;">
-        <span style="color: rgba(255,255,255,0.8);">${window.BANativeIcon.html('rune-recycle', 14)} ${cyclesLabelStat}</span>
-        <span id="cycles-completed-stat" style="color: rgb(255,255,255); font-weight: bold;">0</span>
-      </div>
-    `;
-    container.appendChild(summaryDiv);
+    const addTotal = (icon, labelText, valueId) => {
+      const row = createEl('div', 'brr-row');
+      const label = createEl('div', 'brr-group');
+      label.append(window.BANativeIcon.el(icon, 16), createEl('span', '', labelText));
+      const value = createEl('span', 'text-whiteBrightest', '0');
+      value.id = valueId;
+      row.append(label, value);
+      container.appendChild(row);
+    };
+    addTotal('goldpile', t('mods.betterRuneRecycler.goldSpent'), 'gold-spent-stat');
+    addTotal('rune-recycle', t('mods.betterRuneRecycler.cycles'), 'cycles-completed-stat');
     
     return container;
-  }
-
-  /**
-   * Close modal (not needed anymore - API handles it)
-   */
-  function closeRuneRecyclerModal() {
-    // The API modal handles closing automatically
   }
 
   /**
@@ -1290,9 +1119,9 @@
       if (!buttonContainer) return;
       if (!buttonContainer.closest('div[role="dialog"]')?.querySelector('#start-stop-btn')) return;
       const createdBy = document.createElement('div');
-      createdBy.className = 'pixel-font-16 flex items-center text-whiteRegular mr-auto';
-      createdBy.style.cssText = 'font-size: 11px; color: rgba(255,255,255,0.6); font-style: italic;';
-      const createdByText = document.createTextNode(t('mods.betterRuneRecycler.createdBy') + ' ');
+      createdBy.className = 'pixel-font-14 mr-auto';
+      createdBy.style.cssText = 'align-self: center; color: #A9B0BC;';
+      const createdByText = document.createTextNode(t('mods.betterRuneRecycler.createdBy').trim() + ' ');
       const btlucasLink = document.createElement('a');
       btlucasLink.href = 'https://bestiaryarena.com/profile/btlucas';
       btlucasLink.target = '_blank';
@@ -1368,16 +1197,13 @@
         });
       }
 
-      // Max cycles checkbox: disable cycles input and grey it out when checked
+      // Max cycles checkbox: disable cycles input when checked
       const maxCheckbox = document.getElementById('config-useMaxCycles');
       const cyclesInputForMax = document.getElementById('config-cycles');
       if (maxCheckbox && cyclesInputForMax) {
-        const styleNormal = 'width: 80px; padding: 8px 12px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: rgb(255,255,255); font-size: 18px; text-align: center; font-weight: bold; cursor: text; opacity: 1;';
-        const styleDisabled = 'width: 80px; padding: 8px 12px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; color: rgba(255,255,255,0.5); font-size: 18px; text-align: center; font-weight: bold; cursor: not-allowed; opacity: 0.7;';
         maxCheckbox.addEventListener('change', () => {
           recyclingConfig.useMaxCycles = maxCheckbox.checked;
           cyclesInputForMax.disabled = maxCheckbox.checked;
-          cyclesInputForMax.style.cssText = maxCheckbox.checked ? styleDisabled : styleNormal;
           validateRuneSelection();
         });
       }
@@ -1411,52 +1237,32 @@
   function validateRuneSelection() {
     const total = getSacrificeCountPerCycle(recyclingConfig);
     
-    const statusMsg = document.getElementById('status-message');
-    if (!statusMsg) return;
-
     // Update cycles input max from inventory (limited by lowest rune count)
     updateCyclesInputLimit();
 
-    const baseStyle = 'padding: 10px; border-radius: 3px; font-size: 15px; text-align: center; font-weight: bold;';
     if (total === 0) {
-      statusMsg.style.cssText = baseStyle + ' background: rgba(100,100,100,0.4); border: 1px solid rgba(140,140,140,0.6); color: rgba(255,255,255,0.9);';
-      statusMsg.textContent = t('mods.betterRuneRecycler.noRunesSelected');
+      updateStatusMessage(t('mods.betterRuneRecycler.noRunesSelected'), 'idle');
     } else if (total !== 3) {
-      statusMsg.style.cssText = baseStyle + ' background: rgba(220,160,60,0.4); border: 1px solid rgba(240,180,80,0.6); color: rgb(255,240,200);';
-      statusMsg.textContent = t('mods.betterRuneRecycler.mustSelectThree').replace('{total}', String(total));
+      updateStatusMessage(t('mods.betterRuneRecycler.mustSelectThree').replace('{total}', String(total)), 'warning');
+    } else if (recyclingConfig.useMaxCycles) {
+      updateStatusMessage(t('mods.betterRuneRecycler.readyMax'));
     } else {
-      statusMsg.style.cssText = baseStyle + ' background: rgba(70,120,200,0.4); border: 1px solid rgba(90,150,230,0.6); color: rgb(200,220,255);';
-      if (recyclingConfig.useMaxCycles) {
-        statusMsg.textContent = t('mods.betterRuneRecycler.readyMax');
-      } else {
-        const cycles = recyclingConfig.cycles;
-        const goldCost = cycles * 5000;
-        statusMsg.textContent = t('mods.betterRuneRecycler.readyCycles')
-          .replace('{cycles}', String(cycles))
-          .replace('{runes}', String(cycles * 3))
-          .replace('{gold}', goldCost.toLocaleString());
-      }
+      const cycles = recyclingConfig.cycles;
+      const goldCost = cycles * 5000;
+      updateStatusMessage(t('mods.betterRuneRecycler.readyCycles')
+        .replace('{cycles}', String(cycles))
+        .replace('{runes}', String(cycles * 3))
+        .replace('{gold}', goldCost.toLocaleString()));
     }
   }
 
   /**
-   * Update the status message
+   * Update the status message. type: idle | info | success | warning | error (colours in ensureModalStyles)
    */
   function updateStatusMessage(message, type = 'info') {
     const statusMsg = document.getElementById('status-message');
     if (!statusMsg) return;
-
-    statusMsg.style.display = 'block';
-    
-    // Apply styles based on type
-    const styles = {
-      info: 'background: rgba(70,120,200,0.4); border: 1px solid rgba(90,150,230,0.6); color: rgb(200,220,255);',
-      success: 'background: rgba(70,170,120,0.4); border: 1px solid rgba(90,210,150,0.6); color: rgb(200,255,220);',
-      error: 'background: rgba(200,80,80,0.4); border: 1px solid rgba(220,100,100,0.6); color: rgb(255,200,200);',
-      warning: 'background: rgba(220,160,60,0.4); border: 1px solid rgba(240,180,80,0.6); color: rgb(255,240,200);'
-    };
-    
-    statusMsg.style.cssText = `padding: 10px; border-radius: 3px; font-size: 15px; text-align: center; font-weight: bold; ${styles[type] || styles.info}`;
+    statusMsg.dataset.type = type;
     statusMsg.textContent = message;
   }
 
@@ -1466,14 +1272,9 @@
   function updateStartStopButton(isRunning) {
     const btn = document.getElementById('start-stop-btn');
     if (!btn) return;
-
-    if (isRunning) {
-      btn.style.cssText = 'width: 100%; padding: 12px; background: linear-gradient(180deg, rgba(180,80,80,0.8) 0%, rgba(140,50,50,0.8) 100%); border: 2px solid rgba(200,100,100,0.6); border-radius: 4px; color: rgb(255,255,255); font-size: 17px; font-weight: bold; cursor: pointer; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);';
-      btn.textContent = t('mods.betterRuneRecycler.stopRecycling');
-    } else {
-      btn.style.cssText = 'width: 100%; padding: 12px; background: linear-gradient(180deg, rgba(60,150,100,0.8) 0%, rgba(40,120,80,0.8) 100%); border: 2px solid rgba(80,180,120,0.6); border-radius: 4px; color: rgb(255,255,255); font-size: 17px; font-weight: bold; cursor: pointer; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);';
-      btn.textContent = t('mods.betterRuneRecycler.startRecycling');
-    }
+    const { buttonPrimary, buttonDanger } = window.BAPanelStyle.classes;
+    btn.className = `brr-start ${isRunning ? buttonDanger : buttonPrimary}`;
+    btn.textContent = t(isRunning ? 'mods.betterRuneRecycler.stopRecycling' : 'mods.betterRuneRecycler.startRecycling');
   }
 
   /**
@@ -1496,66 +1297,36 @@
   }
 
   /**
+   * Fill one statistics list (Consumed / Created) with [runeKey, count] rows
+   */
+  function renderRuneStats(listId, entries, sign, colorClass) {
+    const list = document.getElementById(listId);
+    if (!list) return;
+    const rows = entries.filter(([, count]) => count > 0).map(([runeKey, count]) => {
+      const rune = inventoryDB.getRuneType(runeKey);
+      const row = createEl('div', 'brr-row');
+      const label = createEl('div', 'brr-group');
+      const img = createEl('img', 'brr-mini-icon');
+      img.src = inventoryDB.miniIcons[rune?.key] || inventoryDB.miniIcons.runeBlank;
+      img.alt = '';
+      img.addEventListener('error', () => { img.style.display = 'none'; });
+      const name = createEl('span', 'ba-clip', rune ? rune.displayName.replace(' Rune', '') : runeKey.replace('rune', ''));
+      name.title = rune?.displayName || runeKey;
+      label.append(img, name);
+      row.append(label, createEl('span', colorClass, `${sign}${count}`));
+      return row;
+    });
+    if (!rows.length) rows.push(createEl('div', 'brr-muted brr-center', t('mods.betterRuneRecycler.noDataYet')));
+    list.replaceChildren(...rows);
+  }
+
+  /**
    * Update the statistics display
    */
   function updateStatsDisplay() {
     if (!isRuneRecyclerModalOpen()) return;
-    // Update consumed stats
-    const consumedStats = document.getElementById('consumed-stats');
-    if (consumedStats) {
-      const hasConsumed = Object.values(recyclingStats.runesConsumed).some(v => v > 0);
-      
-      if (hasConsumed) {
-        consumedStats.innerHTML = Object.entries(recyclingStats.runesConsumed)
-          .filter(([_, count]) => count > 0)
-          .map(([runeKey, count]) => {
-            const rune = inventoryDB.getRuneType(runeKey);
-            const displayName = rune ? rune.displayName.replace(' Rune', '') : runeKey.replace('rune', '');
-            const iconPath = rune ? rune.icon : '/assets/icons/rune-blank.png';
-            
-            return `
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <img src="${iconPath}" style="width: 30px; height: 30px;" onerror="this.style.display='none'" />
-                  <span style="color: rgba(255,255,255,0.9); font-size: 15px;">${displayName}</span>
-                </div>
-                <span style="color: rgb(255,150,150); font-weight: bold; font-size: 15px;">-${count}</span>
-              </div>
-            `;
-          }).join('');
-      } else {
-        consumedStats.innerHTML = `<div style="color: rgba(255,255,255,0.5);">${t('mods.betterRuneRecycler.noDataYet')}</div>`;
-      }
-    }
-
-    // Update created stats
-    const createdStats = document.getElementById('created-stats');
-    if (createdStats) {
-      const hasCreated = Object.values(recyclingStats.runesCreated).some(v => v > 0);
-      
-      if (hasCreated) {
-        createdStats.innerHTML = Object.entries(recyclingStats.runesCreated)
-          .filter(([_, count]) => count > 0)
-          .sort((a, b) => b[1] - a[1]) // Sort by count descending
-          .map(([runeKey, count]) => {
-            const rune = inventoryDB.getRuneType(runeKey);
-            const displayName = rune ? rune.displayName.replace(' Rune', '') : runeKey.replace('rune', '');
-            const iconPath = rune ? rune.icon : '/assets/icons/rune-blank.png';
-            
-            return `
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <img src="${iconPath}" style="width: 30px; height: 30px;" onerror="this.style.display='none'" />
-                  <span style="color: rgba(255,255,255,0.9); font-size: 15px;">${displayName}</span>
-                </div>
-                <span style="color: rgb(150,255,150); font-weight: bold; font-size: 15px;">+${count}</span>
-              </div>
-            `;
-          }).join('');
-      } else {
-        createdStats.innerHTML = `<div style="color: rgba(255,255,255,0.5);">${t('mods.betterRuneRecycler.noDataYet')}</div>`;
-      }
-    }
+    renderRuneStats('consumed-stats', Object.entries(recyclingStats.runesConsumed), '-', 'brr-consumed');
+    renderRuneStats('created-stats', Object.entries(recyclingStats.runesCreated).sort((a, b) => b[1] - a[1]), '+', 'brr-created');
 
     // Update gold spent
     const goldSpentStat = document.getElementById('gold-spent-stat');
@@ -1570,9 +1341,6 @@
     }
   }
 
-  /**
-   * Close the Better Rune Recycler modal
-   */
   // =====================================================
   // Initialization
   // =====================================================
@@ -1589,6 +1357,8 @@
    * Cleanup function
    */
   function cleanup() {
+    // Closing runs onClose, which also stops a running recycle
+    activeRuneRecyclerModal?.close();
     clearRuneRecyclerModalLayoutCleanup();
     activeRuneRecyclerModal = null;
 
@@ -1608,8 +1378,7 @@
     const button = document.querySelector('.better-rune-recycler-inventory-button');
     if (button) button.remove();
     
-    // Close modal
-    closeRuneRecyclerModal();
+    document.getElementById(STYLE_ID)?.remove();
     
     console.log('[Better Rune Recycler] Cleanup complete');
   }

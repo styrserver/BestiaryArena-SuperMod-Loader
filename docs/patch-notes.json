@@ -4,6 +4,216 @@
   },
   "notes": [
     {
+      "version": "6.0.0",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "changed",
+          "text": "The window has the game's look, and right-click menus save changes when they close."
+        },
+        {
+          "mod": "Awaken Tracker",
+          "type": "changed",
+          "text": "Larger, clearer text in the game's look. Click a card's last result line to open its log; finished creatures are listed last."
+        },
+        {
+          "mod": "Bestiary Automator",
+          "type": "changed",
+          "text": "The settings window has the game's look and shows every option at once. \"Threshold\" is now \"Save at least\": how many of each potion to leave unused."
+        },
+        {
+          "mod": "Better Boosted Maps",
+          "type": "changed",
+          "text": "The settings window has the game's look."
+        },
+        {
+          "mod": "Better Exaltation Chest",
+          "type": "changed",
+          "text": "The settings window has the game's look, and its columns stack on phones."
+        },
+        {
+          "mod": "Better Forge",
+          "type": "changed",
+          "text": "The window has the game's look."
+        },
+        {
+          "mod": "Better Forge",
+          "type": "fixed",
+          "text": "Auto-upgrade stops with a clear message after a failed step instead of trying to forge an item with itself."
+        },
+        {
+          "mod": "Better Highscores",
+          "type": "fixed",
+          "text": "Maximum rank points include the bonus for unexploded Beer Barrels. Also in Cyclopedia and Highscore Improvements."
+        },
+        {
+          "mod": "Better Hy'genie",
+          "type": "changed",
+          "text": "Fuse buttons have the game's look and are greyed out when you have too few items."
+        },
+        {
+          "mod": "Better Hy'genie",
+          "type": "fixed",
+          "text": "A failed fusion no longer says it succeeded, and the number box allows your new amount after a fusion."
+        },
+        {
+          "mod": "Better Rune Recycler",
+          "type": "changed",
+          "text": "The window now has the game's own look and fits phone screens."
+        },
+        {
+          "mod": "Better Setups",
+          "type": "changed",
+          "text": "The windows, buttons and setup preview have the game's look, and the missing equipment list shows map names first."
+        },
+        {
+          "mod": "Better Setups",
+          "type": "fixed",
+          "text": "Renaming a label to a name already in use no longer overwrites the setups saved under it."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "changed",
+          "text": "The settings window has the game's look."
+        },
+        {
+          "mod": "Better Teleporter",
+          "type": "fixed",
+          "text": "Scrolling the map list is smoother, and the window no longer has blurry frame edges."
+        },
+        {
+          "mod": "Better Yasir",
+          "type": "changed",
+          "text": "The Orders window has the game's look, and number boxes accept only digits."
+        },
+        {
+          "mod": "Board Analyzer",
+          "type": "changed",
+          "text": "The settings window has the game's look, shows every option at once and saves changes automatically. The results chart has the game's look too, shows up to the latest 1000 runs, and can be scrolled to on low screens."
+        },
+        {
+          "mod": "Custom Display",
+          "type": "changed",
+          "text": "The settings window has the game's look, shows every option at once and saves changes automatically."
+        },
+        {
+          "mod": "Custom Display",
+          "type": "fixed",
+          "text": "Saving settings no longer resets your hitbox, walkable path and grid colors."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Usage counts a map once even when it has setups on several floors, and leaves out event maps."
+        },
+        {
+          "mod": "Depot Manager",
+          "type": "changed",
+          "text": "Favorites have eight new icons, all from the game; a star replaces the heart."
+        },
+        {
+          "mod": "Depot Manager",
+          "type": "fixed",
+          "text": "The Favorite submenu stays on screen, and Favorite uses your default symbol."
+        },
+        {
+          "mod": "Dice Roller",
+          "type": "changed",
+          "text": "Larger, clearer text and buttons in the game's look."
+        },
+        {
+          "mod": "Hero Editor",
+          "type": "changed",
+          "text": "The window and right-click panel have the game's look, with larger text and fields."
+        },
+        {
+          "mod": "Hero Editor",
+          "type": "fixed",
+          "text": "A change typed just before closing the right-click panel is no longer lost."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Shorter loot luck tooltip with only the key numbers."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Unknown rewards show an icon instead of a broken image."
+        },
+        {
+          "mod": "Manual Runner",
+          "type": "changed",
+          "text": "All its windows have the game's look. Settings show every option at once and save automatically. Results chart every win and loss, with sort buttons: click a bar to copy its replay. Stop skips the current battle when it can and shows the results sooner."
+        },
+        {
+          "mod": "Manual Runner",
+          "type": "fixed",
+          "text": "\"Max Floor Completed\" no longer counts a floor you only lost."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "changed",
+          "text": "Old Board Advisor runs are deleted, freeing up to 1 GB of browser storage. Right-click menus, search fields, dropdowns, number fields and checkboxes have the game's look."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "fixed",
+          "text": "Mod windows no longer have blurry or uneven frame edges, and settings windows close when you click outside them."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "changed",
+          "text": "The Depot tab offers the new favorite icons, and the default is now a star."
+        },
+        {
+          "mod": "Quests",
+          "type": "fixed",
+          "text": "Item icons and tile effects that stopped loading show again."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "changed",
+          "text": "The settings window has the game's look, and a raid's right-click menu saves changes automatically."
+        },
+        {
+          "mod": "Setup Manager",
+          "type": "fixed",
+          "text": "Auto-setup shows and loads the team saved for the current floor instead of an outdated one."
+        },
+        {
+          "mod": "Stamina Optimizer",
+          "type": "changed",
+          "text": "The settings window has the game's look and opens beside the mod bar."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Shorter loot luck text in Hunt Analyzer."
+        },
+        {
+          "mod": "Tick Tracker",
+          "type": "changed",
+          "text": "The settings window has the game's look, shows every option at once and saves changes automatically."
+        },
+        {
+          "mod": "Tick Tracker",
+          "type": "fixed",
+          "text": "Failed runs show an icon again."
+        },
+        {
+          "mod": "Usage List",
+          "type": "changed",
+          "text": "The window and hover boxes have the game's look, with larger, clearer text."
+        },
+        {
+          "mod": "Usage List",
+          "type": "fixed",
+          "text": "The \"Used on\" list shows map names instead of codes, each map once, and leaves out event maps."
+        }
+      ]
+    },
+    {
       "version": "5.9.13",
       "changes": [
         {

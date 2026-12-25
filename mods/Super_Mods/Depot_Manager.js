@@ -19,7 +19,7 @@ const FAVORITES_STORAGE_KEY = 'depot-manager-favorites';
 
 const defaultDepotConfig = {
   enableFavorites: false,
-  favoriteSymbol: 'heart',
+  favoriteSymbol: 'star',
   /** Always on: creature/equipment depot behavior is not user-toggleable anymore. */
   enableCreatureDepot: true
 };
@@ -94,8 +94,9 @@ const TIMEOUT_DELAYS = {
 /** Tab remount stagger: equipment + optional bestiary `applyDepotLayout` (see `tabReapplyDelayedCreatureAndEquipmentPass`). */
 const TAB_REAPPLY_CREATURE_GRID_DELAYS_MS = [0, 120, 320, 700, 1300];
 
+/** Native game icons only, in submenu order (fills the left column first). Stored keys that no longer exist (e.g. 'heart') resolve to DEFAULT_FAVORITE_SYMBOL. */
+const DEFAULT_FAVORITE_SYMBOL = 'star';
 const FAVORITE_SYMBOLS = {
-  heart: { name: 'Heart', icon: '❤️' },
   hp: { name: 'HP', icon: 'https://bestiaryarena.com/assets/icons/heal.png' },
   attackdamage: { name: 'AD', icon: 'https://bestiaryarena.com/assets/icons/attackdamage.png' },
   abilitypower: { name: 'AP', icon: 'https://bestiaryarena.com/assets/icons/abilitypower.png' },
@@ -103,9 +104,34 @@ const FAVORITE_SYMBOLS = {
   armor: { name: 'ARM', icon: 'https://bestiaryarena.com/assets/icons/armor.png' },
   magicresist: { name: 'MR', icon: 'https://bestiaryarena.com/assets/icons/magicresist.png' },
   speed: { name: 'SPD', icon: 'https://bestiaryarena.com/assets/icons/speed.png' },
-  shinystar: { name: 'Shiny', icon: 'https://bestiaryarena.com/assets/icons/shiny-star.png' },
+  star: { labelKey: 'mods.betterUI.favoriteSymbolStar', icon: 'https://bestiaryarena.com/assets/icons/grade.png' },
+  shinystar: { labelKey: 'mods.betterUI.favoriteSymbolShiny', icon: 'https://bestiaryarena.com/assets/icons/shiny-star.png' },
+  raid: { labelKey: 'mods.betterUI.favoriteSymbolRaid', icon: 'https://bestiaryarena.com/assets/icons/raid.png' },
+  enemy: { labelKey: 'mods.betterUI.favoriteSymbolEnemy', icon: 'https://bestiaryarena.com/assets/icons/enemy.png' },
+  trophy: { labelKey: 'mods.betterUI.favoriteSymbolTrophy', icon: 'https://bestiaryarena.com/assets/icons/highscore.png' },
+  stamina: { labelKey: 'mods.betterUI.favoriteSymbolStamina', icon: 'https://bestiaryarena.com/assets/icons/stamina.png' },
+  gold: { labelKey: 'mods.betterUI.favoriteSymbolGold', icon: 'https://bestiaryarena.com/assets/icons/goldpile.png' },
+  dust: { labelKey: 'mods.betterUI.favoriteSymbolDust', icon: 'https://bestiaryarena.com/assets/icons/dust.png' },
+  check: { labelKey: 'mods.betterUI.favoriteSymbolCheck', icon: 'https://bestiaryarena.com/assets/icons/yes.png' },
+  cross: { labelKey: 'mods.betterUI.favoriteSymbolCross', icon: 'https://bestiaryarena.com/assets/icons/no.png' },
   none: { name: '(none)', icon: null, isNone: true }
 };
+const FAVORITE_SUBMENU_ROWS = Math.ceil(Object.keys(FAVORITE_SYMBOLS).length / 2);
+
+function favoriteSymbolLabel(symbol) {
+  return symbol.labelKey ? t(symbol.labelKey) : symbol.name;
+}
+
+function resolveFavoriteSymbolKey(symbolKey) {
+  return Object.hasOwn(FAVORITE_SYMBOLS, symbolKey) && !FAVORITE_SYMBOLS[symbolKey].isNone
+    ? symbolKey
+    : DEFAULT_FAVORITE_SYMBOL;
+}
+
+function favoriteSymbolImgHtml(symbolKey) {
+  const symbol = FAVORITE_SYMBOLS[resolveFavoriteSymbolKey(symbolKey)];
+  return `<img src="${symbol.icon}" width="12" height="12" style="image-rendering: pixelated; object-fit: none; object-position: right bottom;" alt="${favoriteSymbolLabel(symbol)}">`;
+}
 
 const favoritesState = {
   creatures: new Map(),
@@ -1740,10 +1766,19 @@ function createDepotModalColumnFrame(titleText) {
   return frame;
 }
 
-function createDepotModalSearchWrap() {
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'display:flex;align-items:center;flex-wrap:nowrap;padding:4px 6px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);border-radius:3px;margin:4px 4px 4px 4px;width:calc(100% - 8px);box-sizing:border-box;';
-  return wrap;
+/** Search field and filter button above a depot column. */
+function createDepotModalSearchRow(placeholder, title) {
+  const { bar, input } = window.BAPanelStyle.searchInput({ placeholder, title, clearTitle: t('common.clear') });
+  const filterButton = document.createElement('button');
+  filterButton.type = 'button';
+  filterButton.className = window.BAPanelStyle.classes.button;
+  filterButton.textContent = t('common.all');
+  filterButton.style.minWidth = '50px';
+  const row = document.createElement('div');
+  row.className = 'ba-form-row';
+  row.style.cssText = 'grid-template-columns: minmax(0, 1fr) auto; flex-shrink: 0; margin: 4px;';
+  row.append(bar, filterButton);
+  return { row, input, filterButton };
 }
 
 function createDepotModalGridArea(uiConfig) {
@@ -1817,48 +1852,18 @@ function showDepotModal() {
     columnsWrap.appendChild(equipmentFrame);
     columnsWrap.appendChild(inventoryItemsFrame);
 
-    const creatureSearchWrap = createDepotModalSearchWrap();
-    const creatureSearch = document.createElement('input');
-    creatureSearch.type = 'text';
-    creatureSearch.placeholder = t('common.searchCreatures');
-    creatureSearch.title = t('common.searchHelpCreature');
-    creatureSearch.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 6px;border-radius:2px;font-size:12px;flex:1;min-width:0;font-family:inherit;outline:none;box-sizing:border-box;';
-    const creatureFilterBtn = document.createElement('button');
-    creatureFilterBtn.textContent = t('common.all');
-    creatureFilterBtn.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 8px;border-radius:2px;font-size:12px;cursor:pointer;font-family:inherit;outline:none;white-space:nowrap;min-width:50px;margin-left:4px;';
-    creatureSearchWrap.appendChild(creatureSearch);
-    creatureSearchWrap.appendChild(creatureFilterBtn);
-    creatureFrame.appendChild(creatureSearchWrap);
+    const { row: creatureSearchRow, input: creatureSearch, filterButton: creatureFilterBtn } = createDepotModalSearchRow(t('common.searchCreatures'), t('common.searchHelpCreature'));
+    creatureFrame.appendChild(creatureSearchRow);
     const creatureArea = createDepotModalGridArea(DEPOT_UI);
     creatureFrame.appendChild(creatureArea);
 
-    const equipmentSearchWrap = createDepotModalSearchWrap();
-    const equipmentSearch = document.createElement('input');
-    equipmentSearch.type = 'text';
-    equipmentSearch.placeholder = t('common.searchEquipment');
-    equipmentSearch.title = t('common.searchHelpName');
-    equipmentSearch.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 6px;border-radius:2px;font-size:12px;flex:1;min-width:0;font-family:inherit;outline:none;box-sizing:border-box;';
-    const equipmentFilterBtn = document.createElement('button');
-    equipmentFilterBtn.textContent = t('common.all');
-    equipmentFilterBtn.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 8px;border-radius:2px;font-size:12px;cursor:pointer;font-family:inherit;outline:none;white-space:nowrap;min-width:50px;margin-left:4px;';
-    equipmentSearchWrap.appendChild(equipmentSearch);
-    equipmentSearchWrap.appendChild(equipmentFilterBtn);
-    equipmentFrame.appendChild(equipmentSearchWrap);
+    const { row: equipmentSearchRow, input: equipmentSearch, filterButton: equipmentFilterBtn } = createDepotModalSearchRow(t('common.searchEquipment'), t('common.searchHelpName'));
+    equipmentFrame.appendChild(equipmentSearchRow);
     const equipmentArea = createDepotModalGridArea(DEPOT_UI);
     equipmentFrame.appendChild(equipmentArea);
 
-    const inventoryItemSearchWrap = createDepotModalSearchWrap();
-    const inventoryItemSearch = document.createElement('input');
-    inventoryItemSearch.type = 'text';
-    inventoryItemSearch.placeholder = t('mods.depot.searchItems');
-    inventoryItemSearch.title = t('common.searchHelpName');
-    inventoryItemSearch.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 6px;border-radius:2px;font-size:12px;flex:1;min-width:0;font-family:inherit;outline:none;box-sizing:border-box;';
-    const inventoryItemFilterBtn = document.createElement('button');
-    inventoryItemFilterBtn.textContent = t('common.all');
-    inventoryItemFilterBtn.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);padding:3px 8px;border-radius:2px;font-size:12px;cursor:pointer;font-family:inherit;outline:none;white-space:nowrap;min-width:50px;margin-left:4px;';
-    inventoryItemSearchWrap.appendChild(inventoryItemSearch);
-    inventoryItemSearchWrap.appendChild(inventoryItemFilterBtn);
-    inventoryItemsFrame.appendChild(inventoryItemSearchWrap);
+    const { row: inventoryItemSearchRow, input: inventoryItemSearch, filterButton: inventoryItemFilterBtn } = createDepotModalSearchRow(t('mods.depot.searchItems'), t('common.searchHelpName'));
+    inventoryItemsFrame.appendChild(inventoryItemSearchRow);
     const inventoryItemArea = createDepotModalGridArea(DEPOT_UI);
     inventoryItemsFrame.appendChild(inventoryItemArea);
 
@@ -3483,7 +3488,7 @@ function updateLocalCreatureLock(uniqueId) {
   }
 }
 
-async function toggleFavorite(uniqueId, symbolKey = 'heart') {
+async function toggleFavorite(uniqueId, symbolKey) {
   if (favoritesState.creatures.has(uniqueId)) {
     favoritesState.creatures.set(uniqueId, symbolKey);
   } else {
@@ -3582,7 +3587,7 @@ function createFavoriteSubmenu(uniqueId, currentSymbol) {
   submenu.setAttribute('aria-orientation', 'vertical');
   submenu.setAttribute('data-state', 'closed');
   submenu.setAttribute('data-radix-menu-content', '');
-  submenu.style.cssText = 'position: absolute; left: 100%; top: 0; display: none; z-index: 1000; min-width: 120px;';
+  submenu.style.cssText = `position: absolute; left: 100%; top: 0; display: none; z-index: 1000; width: max-content; grid-auto-flow: column; grid-template-rows: repeat(${FAVORITE_SUBMENU_ROWS}, auto);`;
 
   const isFavorite = uniqueId ? favoritesState.creatures.has(uniqueId) : false;
 
@@ -3598,15 +3603,10 @@ function createFavoriteSubmenu(uniqueId, currentSymbol) {
     symbolItem.addEventListener('mouseenter', () => { symbolItem.style.background = 'rgba(255, 255, 255, 0.15)'; });
     symbolItem.addEventListener('mouseleave', () => { symbolItem.style.background = 'transparent'; });
 
-    const isCurrentSymbol = isFavorite && currentSymbol === symbolKey;
-    let iconElement = '';
-    if (!symbol.isNone) {
-      iconElement = symbolKey === 'heart'
-        ? `<span style="font-size: 12px; line-height: 1;">${symbol.icon}</span>`
-        : `<img src="${symbol.icon}" width="12" height="12" style="image-rendering: pixelated;" alt="${symbol.name}">`;
-    }
+    const isCurrentSymbol = isFavorite && resolveFavoriteSymbolKey(currentSymbol) === symbolKey;
+    const iconElement = symbol.isNone ? '' : favoriteSymbolImgHtml(symbolKey);
 
-    symbolItem.innerHTML = `${iconElement}${symbol.name}${isCurrentSymbol ? ' ✓' : ''}`;
+    symbolItem.innerHTML = `${iconElement}${favoriteSymbolLabel(symbol)}${isCurrentSymbol ? ' ✓' : ''}`;
 
     symbolItem.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3631,13 +3631,35 @@ function createFavoriteSubmenu(uniqueId, currentSymbol) {
   return submenu;
 }
 
+// Opens to the right of the menu, level with its top; flips left or moves up when that leaves the screen.
+// Where neither side has room (phones), it overlaps the menu instead.
+function positionFavoriteSubmenu(submenu) {
+  const margin = 4;
+  submenu.style.left = '100%';
+  submenu.style.right = 'auto';
+  submenu.style.top = '0';
+
+  const rect = submenu.getBoundingClientRect();
+  if (rect.right > window.innerWidth) {
+    submenu.style.left = 'auto';
+    submenu.style.right = '100%';
+    const cutOff = margin - submenu.getBoundingClientRect().left;
+    if (cutOff > 0) submenu.style.right = `calc(100% - ${cutOff}px)`;
+  }
+  const overflow = rect.bottom + margin - window.innerHeight;
+  if (overflow > 0) {
+    submenu.style.top = `${-Math.min(overflow, Math.max(0, rect.top - margin))}px`;
+  }
+}
+
 function attachSubmenuHandlers(mainItem, submenu) {
   mainItem.addEventListener('mouseenter', () => {
     mainItem.style.background = 'rgba(255, 255, 255, 0.15)';
     mainItem.setAttribute('data-state', 'open');
     mainItem.setAttribute('aria-expanded', 'true');
     submenu.setAttribute('data-state', 'open');
-    submenu.style.display = 'block';
+    submenu.style.display = 'grid';
+    positionFavoriteSubmenu(submenu);
   });
 
   mainItem.addEventListener('mouseleave', () => {
@@ -3653,7 +3675,7 @@ function attachSubmenuHandlers(mainItem, submenu) {
   });
 
   submenu.addEventListener('mouseenter', () => {
-    submenu.style.display = 'block';
+    submenu.style.display = 'grid';
     submenu.setAttribute('data-state', 'open');
   });
 
@@ -3696,11 +3718,12 @@ function injectFavoriteButton(menuElem) {
 
   attachSubmenuHandlers(favoriteMainItem, submenu);
 
+  const defaultSymbolKey = resolveFavoriteSymbolKey(depotConfig.favoriteSymbol);
   favoriteMainItem.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>${t('mods.betterUI.favoriteMenuLabel')}<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right ml-auto" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>`;
 
   favoriteMainItem.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (uniqueId) toggleFavorite(uniqueId, 'heart');
+    if (uniqueId) toggleFavorite(uniqueId, defaultSymbolKey);
     currentRightClickedCreature = null;
     scheduleTimeout(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
@@ -3775,9 +3798,7 @@ function updateFavoriteHearts(targetUniqueId = null) {
       creaturesChecked++;
       if (slot.getAttribute(DATA_DEPOT_HIDDEN) === 'true') continue;
       if (favoritesState.creatures.has(uniqueId)) {
-        const symbolKey = favoritesState.creatures.get(uniqueId) || 'heart';
-        const symbol = FAVORITE_SYMBOLS[symbolKey] || FAVORITE_SYMBOLS.heart;
-        const heart = createFavoriteHeartElement(symbolKey, symbol);
+        const heart = createFavoriteHeartElement(favoritesState.creatures.get(uniqueId));
         img.parentElement.appendChild(heart);
         heartsAdded++;
       }
@@ -3808,28 +3829,17 @@ function updateSingleFavoriteHeart(targetUniqueId, slotEntries) {
     const existingHeart = container.querySelector('.favorite-heart');
     if (existingHeart) existingHeart.remove();
     if (favoritesState.creatures.has(sid)) {
-      const symbolKey = favoritesState.creatures.get(sid) || 'heart';
-      const symbol = FAVORITE_SYMBOLS[symbolKey] || FAVORITE_SYMBOLS.heart;
-      container.appendChild(createFavoriteHeartElement(symbolKey, symbol));
+      container.appendChild(createFavoriteHeartElement(favoritesState.creatures.get(sid)));
     }
     return;
   }
 }
 
-function createFavoriteHeartElement(symbolKey, symbol) {
+function createFavoriteHeartElement(symbolKey) {
   const heart = document.createElement('div');
   heart.className = 'favorite-heart pixelated';
   heart.style.cssText = 'position: absolute; bottom: 1px; right: 0; z-index: 3; width: 12px; height: 12px; pointer-events: none;';
-  if (symbolKey === 'heart') {
-    heart.innerHTML = symbol.icon;
-    heart.style.fontSize = '12px';
-    heart.style.display = 'flex';
-    heart.style.alignItems = 'center';
-    heart.style.justifyContent = 'center';
-    heart.style.lineHeight = '1';
-  } else {
-    heart.innerHTML = `<img src="${symbol.icon}" width="12" height="12" style="image-rendering: pixelated;" alt="${symbol.name}">`;
-  }
+  heart.innerHTML = favoriteSymbolImgHtml(symbolKey);
   return heart;
 }
 

@@ -54,15 +54,12 @@
     // UI Constants
     const UI_CONSTANTS = {
         MODAL_WIDTH: 530,
-        MODAL_HEIGHT: 500,
+        MODAL_HEIGHT: 520,
         MODAL_VIEWPORT_PADDING: 16,
         MODAL_MIN_WIDTH: 280,
         MODAL_MIN_HEIGHT: 280,
         MODAL_CONTENT_HEIGHT: 310,
         LEFT_COLUMN_WIDTH: 140,
-        RIGHT_COLUMN_WIDTH: 320,
-        INPUT_WIDTH: 48,
-        INPUT_STEP: 1,
         SQUEEZE_GENE_MIN: 80,
         SQUEEZE_GENE_MAX: 100,
         SELL_GENE_MIN: 5,
@@ -71,55 +68,12 @@
         SEALED_SELL_GENE_MIN: 5,
         SEALED_SELL_GENE_MAX: 100,
         MAX_EXP_DEFAULT: 52251,
-        // Button colors
-        BUTTON_COLORS: {
-            ACTIVE_GREEN_BG: '#1a3a1a',
-            ACTIVE_RED_BG: '#3a1a1a',
-            INACTIVE_BG: '#1a1a1a',
-            ACTIVE_GREEN_TEXT: '#4CAF50',
-            ACTIVE_RED_TEXT: '#ff6b6b',
-            INACTIVE_TEXT: '#888888',
-            PRIMARY_TEXT: '#ffe066',
-            INPUT_BG: '#2a2a2a',
-            BORDER: '#555'
-        },
-        // Text shadows
-        TEXT_SHADOW: {
-            GREEN: '0 0 4px rgba(76, 175, 80, 0.5)',
-            RED: '0 0 4px rgba(255, 107, 107, 0.5)',
-            NONE: 'none'
-        },
-        // Button sizes
-        BUTTON_SIZES: {
-            WIDTH: '100px',
-            HEIGHT: '28px'
-        },
         // Spacing
         SPACING: {
             GAP_SMALL: '4px',
             GAP_MEDIUM: '8px',
             GAP_LARGE: '12px',
             MARGIN_BOTTOM_BUTTON: '10px'
-        },
-        // Input styles
-        INPUT_STYLES: {
-            WIDTH_SMALL: '40px',
-            WIDTH_MEDIUM: '48px',
-            PADDING: '2px 4px',
-            FONT_SIZE_SMALL: '12px',
-            FONT_SIZE_MEDIUM: '14px',
-            BACKGROUND: '#2a2a2a',
-            BORDER: '1px solid #555',
-            BORDER_RADIUS: '3px'
-        },
-        // Common styles
-        COMMON_STYLES: {
-            PIXEL_FONT: 'pixel-font-16',
-            PRIMARY_COLOR: '#ffe066',
-            SECONDARY_COLOR: '#cccccc',
-            BACKGROUND_COLOR: '#232323',
-            BORDER_RADIUS: '3px',
-            INPUT_BORDER: '1px solid #ffe066'
         },
         // CSS Classes
         CSS_CLASSES: {
@@ -341,53 +295,6 @@
     // =======================
     
     /**
-     * Gets button style object based on active state and color type
-     * @param {boolean} isActive - Whether the button is active
-     * @param {string} colorType - 'green' or 'red'
-     * @param {Object} options - Additional style options
-     * @returns {Object} Style object
-     */
-    function getButtonStyles(isActive, colorType = 'green', options = {}) {
-        const colors = UI_CONSTANTS.BUTTON_COLORS;
-        const shadows = UI_CONSTANTS.TEXT_SHADOW;
-        const sizes = UI_CONSTANTS.BUTTON_SIZES;
-        
-        let backgroundColor, color, textShadow;
-        if (isActive) {
-            if (colorType === 'red') {
-                backgroundColor = colors.ACTIVE_RED_BG;
-                color = colors.ACTIVE_RED_TEXT;
-                textShadow = shadows.RED;
-            } else {
-                backgroundColor = colors.ACTIVE_GREEN_BG;
-                color = colors.ACTIVE_GREEN_TEXT;
-                textShadow = shadows.GREEN;
-            }
-        } else {
-            backgroundColor = colors.INACTIVE_BG;
-            color = colors.INACTIVE_TEXT;
-            textShadow = shadows.NONE;
-        }
-        
-        return {
-            width: sizes.WIDTH,
-            height: sizes.HEIGHT,
-            border: `2px solid ${colors.BORDER}`,
-            borderRadius: '4px',
-            backgroundColor: backgroundColor,
-            color: color,
-            cursor: isActive ? 'default' : 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold',
-            transition: 'background-color 0.2s, color 0.2s',
-            textAlign: 'center',
-            padding: '0',
-            textShadow: textShadow,
-            ...options
-        };
-    }
-    
-    /**
      * Applies button styles to an element
      * @param {HTMLElement} button - Button element
      * @param {boolean} isActive - Whether the button is active
@@ -395,8 +302,9 @@
      * @param {Object} options - Additional style options
      */
     function applyButtonStyles(button, isActive, colorType = 'green', options = {}) {
-        const styles = getButtonStyles(isActive, colorType, options);
-        Object.assign(button.style, styles);
+        const classes = window.BAPanelStyle.classes;
+        button.className = !isActive ? classes.button : colorType === 'red' ? classes.buttonDanger : classes.buttonPrimary;
+        Object.assign(button.style, { width: '100px', height: '25px', cursor: 'pointer', ...options });
     }
     
     /**
@@ -970,20 +878,6 @@
         }
         return null;
     };
-    
-    function createLabel(text, options = {}) {
-        return createElement('span', {
-            text: text,
-            className: UI_CONSTANTS.COMMON_STYLES.PIXEL_FONT,
-            styles: {
-                color: options.color || UI_CONSTANTS.COMMON_STYLES.SECONDARY_COLOR,
-                fontSize: options.fontSize || '14px',
-                fontWeight: options.fontWeight || 'bold',
-                marginRight: options.marginRight || '6px',
-                ...options.styles
-            }
-        });
-    }
     
     // =======================
     // 3.1. Shared serverResults extraction and filtering
@@ -2934,310 +2828,16 @@
     // 6. UI Utilities & Components
     // =======================
     
-    function createElement(tag, options = {}) {
-        const element = document.createElement(tag);
-        
-        if (options.styles) {
-            Object.assign(element.style, options.styles);
-        }
-        
-        if (options.attributes) {
-            Object.entries(options.attributes).forEach(([key, value]) => {
-                element.setAttribute(key, value);
-            });
-        }
-        
-        if (options.className) {
-            element.className = options.className;
-        }
-        
-        if (options.text) {
-            element.textContent = options.text;
-        }
-        
-        if (options.html) {
-            element.innerHTML = options.html;
-        }
-        
-        if (options.events) {
-            Object.entries(options.events).forEach(([event, handler]) => {
-                element.addEventListener(event, handler);
-            });
-        }
-        
-        if (options.children) {
-            options.children.forEach(child => {
-                if (typeof child === 'string') {
-                    element.appendChild(document.createTextNode(child));
-                } else {
-                    element.appendChild(child);
-                }
-            });
-        }
-        
-        return element;
-    }
-    
-    function createInput(options = {}) {
-        const defaultStyles = {
-            width: options.width || 'auto',
-            marginRight: options.marginRight || '0',
-            textAlign: options.textAlign || 'left',
-            borderRadius: options.borderRadius || UI_CONSTANTS.COMMON_STYLES.BORDER_RADIUS,
-            border: options.border || UI_CONSTANTS.COMMON_STYLES.INPUT_BORDER,
-            background: options.background || UI_CONSTANTS.COMMON_STYLES.BACKGROUND_COLOR,
-            color: options.color || UI_CONSTANTS.COMMON_STYLES.PRIMARY_COLOR,
-            fontWeight: options.fontWeight || 'bold',
-            fontSize: options.fontSize || '16px',
-            ...options.styles
-        };
-        
-        window.BAPanelStyle.ensureStyles();
-        const inputKindClass = options.type === 'number' ? ' ba-num' : options.type === 'checkbox' ? ' ba-check' : '';
-        return createElement('input', {
-            attributes: {
-                type: options.type || 'text',
-                ...(options.min !== undefined && { min: options.min }),
-                ...(options.max !== undefined && { max: options.max }),
-                ...(options.step !== undefined && { step: options.step }),
-                ...(options.id && { id: options.id }),
-                ...(options.autocomplete && { autocomplete: options.autocomplete })
-            },
-            styles: defaultStyles,
-            className: (options.className || UI_CONSTANTS.COMMON_STYLES.PIXEL_FONT) + inputKindClass,
-            events: options.events || {},
-            ...options
-        });
-    }
-    
-    
-    function createDescriptionRow(description) {
-        return createElement('div', {
-            styles: {
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                margin: '6px 0 10px 0'
-            },
-            children: [
-                createLabel(description, { fontSize: '13px' })
-            ]
-        });
-    }
-    
-    function createWarningRow(warningText, showTooltip = false) {
-        // Handle both "ALL" (English) and "TODAS" (Portuguese)
-        const allWord = warningText.includes('TODAS') ? 'TODAS' : 'ALL';
-        const parts = warningText.split(allWord);
-        const beforeAll = parts[0];
-        const afterAll = parts[1];
-        
-        const allSpan = createElement('span', { 
-            text: allWord,
-            styles: { 
-                textDecoration: 'underline',
-                color: '#4A90E2',
-                cursor: showTooltip ? 'help' : 'default'
-            }
-        });
-        
-        if (showTooltip) {
-            // Check for both English "sell" and Portuguese "venderá"
-            const isAutosell = warningText.includes('sell') || warningText.includes('venderá');
-            const tooltipText = isAutosell 
-                ? t('mods.autoseller.tooltipSellAll')
-                : t('mods.autoseller.tooltipSqueezeAll');
-            
-            allSpan.title = tooltipText;
-            
-            allSpan.addEventListener('mouseenter', () => {
-                allSpan.style.textDecoration = 'underline double';
-                allSpan.style.color = '#87CEEB';
-            });
-            
-            allSpan.addEventListener('mouseleave', () => {
-                allSpan.style.textDecoration = 'underline';
-                allSpan.style.color = '#4A90E2';
-            });
-        }
-        
-        return createElement('div', {
-            styles: {
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                margin: '4px 0 8px 0'
-            },
-            children: [
-                createElement('span', {
-                    html: window.BANativeIcon.html('exclamationmark', 16),
-                    className: 'pixel-font-16',
-                    styles: {
-                        color: '#ff6b6b',
-                        fontSize: '13px',
-                        fontWeight: 'bold'
-                    }
-                }),
-                createElement('span', {
-                    className: 'pixel-font-16',
-                    styles: {
-                        color: '#ff6b6b',
-                        fontSize: '13px',
-                        fontWeight: 'bold'
-                    },
-                    children: [
-                        createElement('span', { text: beforeAll }),
-                        allSpan,
-                        createElement('span', { text: afterAll })
-                    ]
-                })
-            ]
-        });
-    }
-    
-    function createCheckboxRow(persistKey, label, icon = null) {
-        const checkbox = createInput({
-            type: 'checkbox',
-            id: persistKey + '-checkbox',
-            styles: {
-                marginRight: '8px'
-            }
-        });
-        
-        const labelEl = createElement('label', {
-            attributes: { htmlFor: checkbox.id },
-            className: 'pixel-font-16',
-            styles: {
-                fontWeight: 'bold',
-                fontSize: '14px',
-                color: '#ffffff',
-                marginRight: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px'
-            }
-        });
-        
-        if (icon) {
-            const iconImg = createElement('img', {
-                attributes: {
-                    src: icon,
-                    alt: 'Icon',
-                    width: '14',
-                    height: '14'
-                },
-                styles: {
-                    verticalAlign: 'middle'
-                }
-            });
-            labelEl.appendChild(iconImg);
-        }
-        
-        const labelText = createElement('span', {
-            text: label
-        });
-        labelEl.appendChild(labelText);
-        
-        const row = createElement('div', {
-            styles: {
-                display: 'flex',
-                alignItems: 'center',
-                width: '100%',
-                marginBottom: '10px'
-            },
-            children: [checkbox, labelEl]
-        });
-        
-        return { row, checkbox, label: labelEl };
-    }
-    
-    function createGeneInputRow(opts) {
-        const row = document.createElement('div');
-        row.style.display = 'flex';
-        row.style.alignItems = 'center';
-        row.style.width = '100%';
-        row.style.marginBottom = '12px';
-        
-        const inputLabel = document.createElement('span');
-        inputLabel.textContent = opts.inputLabel + ': ' + t('mods.autoseller.between');
-        inputLabel.className = 'pixel-font-16';
-        inputLabel.style.marginRight = '6px';
-        inputLabel.style.fontWeight = 'bold';
-        inputLabel.style.fontSize = '14px';
-        inputLabel.style.color = '#cccccc';
-        row.appendChild(inputLabel);
-        
-        const inputMin = document.createElement('input');
-        inputMin.type = 'number';
-        inputMin.classList.add('ba-num');
-        inputMin.min = opts.inputMin;
-        inputMin.max = opts.inputMax;
-        inputMin.value = opts.defaultMin;
-        inputMin.className = 'pixel-font-16';
-        inputMin.style.width = UI_CONSTANTS.INPUT_WIDTH + 'px';
-        inputMin.style.marginRight = '4px';
-        inputMin.style.textAlign = 'center';
-        inputMin.style.borderRadius = '3px';
-        inputMin.style.border = '1px solid #ffe066';
-        inputMin.style.background = '#232323';
-        inputMin.style.color = '#ffe066';
-        inputMin.style.fontWeight = 'bold';
-        inputMin.style.fontSize = '16px';
-        inputMin.step = UI_CONSTANTS.INPUT_STEP;
-        row.appendChild(inputMin);
-        
-        const andText = document.createElement('span');
-        andText.textContent = t('mods.autoseller.and');
-        andText.className = 'pixel-font-16';
-        andText.style.margin = '0 4px';
-        andText.style.color = '#cccccc';
-        row.appendChild(andText);
-        
-        const inputMax = document.createElement('input');
-        inputMax.type = 'number';
-        inputMax.classList.add('ba-num');
-        inputMax.min = opts.inputMin;
-        inputMax.max = opts.inputMax;
-        inputMax.value = opts.defaultMax;
-        inputMax.className = 'pixel-font-16';
-        inputMax.style.width = UI_CONSTANTS.INPUT_WIDTH + 'px';
-        inputMax.style.marginRight = '4px';
-        inputMax.style.textAlign = 'center';
-        inputMax.style.borderRadius = '3px';
-        inputMax.style.border = '1px solid #ffe066';
-        inputMax.style.background = '#232323';
-        inputMax.style.color = '#ffe066';
-        inputMax.style.fontWeight = 'bold';
-        inputMax.style.fontSize = '16px';
-        inputMax.step = UI_CONSTANTS.INPUT_STEP;
-        row.appendChild(inputMax);
-        
-        const percent = document.createElement('span');
-        percent.textContent = '%';
-        percent.className = 'pixel-font-16';
-        percent.style.fontWeight = 'bold';
-        percent.style.fontSize = '16px';
-        percent.style.color = '#cccccc';
-        row.appendChild(percent);
-        
-        return { row, inputMin, inputMax };
-    }
-    
-    
-    
     /**
-     * Creates a checkbox with label and optional number input row (for autoplant gene settings)
+     * Creates a checkbox with label (for autoplant settings)
      * @param {Object} options - Configuration options
      * @param {string} options.checkboxId - ID for the checkbox
      * @param {string} options.labelText - Label text
      * @param {boolean} options.checked - Initial checked state
      * @param {Function} options.onCheckboxChange - Callback when checkbox changes
-     * @param {Object} options.input - Optional input configuration { min, max, value, onChange, settingKey }
-     * @param {string} options.suffixText - Optional suffix text after input
-     * @returns {Object} { container, checkbox, label, input, suffix }
+     * @returns {Object} { container, checkbox, label }
      */
-    function createCheckboxLabelInputRow({ checkboxId, labelText, checked, onCheckboxChange, input, suffixText }) {
+    function createCheckboxLabelInputRow({ checkboxId, labelText, checked, onCheckboxChange }) {
         const container = document.createElement('div');
         container.style.display = 'flex';
         container.style.alignItems = 'center';
@@ -3258,107 +2858,13 @@
         const label = document.createElement('label');
         label.className = 'pixel-font-14';
         label.textContent = labelText;
-        const inputStyles = UI_CONSTANTS.INPUT_STYLES;
-        const colors = UI_CONSTANTS.BUTTON_COLORS;
-        label.style.fontSize = inputStyles.FONT_SIZE_MEDIUM;
-        label.style.color = colors.PRIMARY_TEXT;
         label.style.cursor = 'pointer';
         label.htmlFor = checkboxId;
         
         container.appendChild(checkbox);
         container.appendChild(label);
         
-        let inputElement = null;
-        let suffixElement = null;
-        
-        if (input) {
-            inputElement = document.createElement('input');
-            inputElement.type = 'number';
-            inputElement.classList.add('ba-num');
-            inputElement.min = input.min;
-            inputElement.max = input.max;
-            inputElement.step = '1';
-            inputElement.value = input.value;
-            Object.assign(inputElement.style, {
-                width: inputStyles.WIDTH_MEDIUM,
-                padding: inputStyles.PADDING,
-                fontSize: inputStyles.FONT_SIZE_SMALL,
-                textAlign: 'center',
-                backgroundColor: inputStyles.BACKGROUND,
-                color: colors.PRIMARY_TEXT,
-                border: inputStyles.BORDER,
-                borderRadius: inputStyles.BORDER_RADIUS
-            });
-            
-            if (input.onChange) {
-                inputElement.addEventListener('change', input.onChange);
-            }
-            
-            container.appendChild(inputElement);
-            
-            if (suffixText) {
-                suffixElement = document.createElement('span');
-                suffixElement.className = 'pixel-font-14';
-                suffixElement.textContent = suffixText;
-                suffixElement.style.fontSize = inputStyles.FONT_SIZE_MEDIUM;
-                suffixElement.style.color = colors.PRIMARY_TEXT;
-                container.appendChild(suffixElement);
-            }
-        }
-        
-        return { container, checkbox, label, input: inputElement, suffix: suffixElement };
-    }
-    
-    function createMinCountRow(opts) {
-        const row = document.createElement('div');
-        row.style.display = 'flex';
-        row.style.alignItems = 'center';
-        row.style.width = '100%';
-        row.style.marginBottom = '12px';
-        
-        const minCountLabel = document.createElement('span');
-        minCountLabel.textContent = t('mods.autoseller.triggerWhen');
-        minCountLabel.className = 'pixel-font-16';
-        minCountLabel.style.marginRight = '6px';
-        minCountLabel.style.fontWeight = 'bold';
-        minCountLabel.style.fontSize = '14px';
-        minCountLabel.style.color = '#cccccc';
-        row.appendChild(minCountLabel);
-        
-        const minCountInput = document.createElement('input');
-        minCountInput.type = 'number';
-        minCountInput.classList.add('ba-num');
-        minCountInput.min = 1;
-        minCountInput.max = 20;
-        minCountInput.value = opts.defaultMinCount || 1;
-        minCountInput.className = 'pixel-font-16';
-        minCountInput.style.width = '48px';
-        minCountInput.style.marginRight = '4px';
-        minCountInput.style.textAlign = 'center';
-        minCountInput.style.borderRadius = '3px';
-        minCountInput.style.border = '1px solid #ffe066';
-        minCountInput.style.background = '#232323';
-        minCountInput.style.color = '#ffe066';
-        minCountInput.style.fontWeight = 'bold';
-        minCountInput.style.fontSize = '16px';
-        minCountInput.step = '1';
-        
-        function validateMinCountInput() {
-            const val = Math.max(1, Math.min(20, parseInt(minCountInput.value, 10) || 1));
-            minCountInput.value = val;
-        }
-        
-        minCountInput.addEventListener('input', validateMinCountInput);
-        minCountInput.addEventListener('blur', validateMinCountInput);
-        row.appendChild(minCountInput);
-        
-        const minCountSuffix = document.createElement('span');
-        minCountSuffix.textContent = t('mods.autoseller.creaturesSuffix');
-        minCountSuffix.className = 'pixel-font-16';
-        minCountSuffix.style.color = '#cccccc';
-        row.appendChild(minCountSuffix);
-        
-        return { row, minCountInput, validateMinCountInput };
+        return { container, checkbox, label };
     }
     
     function createAutplantPlaceholder() {
@@ -3383,7 +2889,6 @@
         // Function to create a toggle button (like autosqueeze/autoduster style)
         const createToggleButton = (text, isActive, onClick, activeColor = 'green') => {
             const button = document.createElement('button');
-            button.className = 'pixel-font-14';
             button.type = 'button';
             button.textContent = text;
             
@@ -3578,7 +3083,6 @@
         });
         const globalInjectWarningIcon = document.createElement('span');
         globalInjectWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
-        globalInjectWarningIcon.style.fontSize = '11px';
         globalInjectWarningIcon.style.cursor = 'help';
         globalInjectWarningIcon.title = t('mods.autoseller.autoInjectWarningTooltip') || 'Auto-inject first tries sealed creatures into awakened same-creature targets (costs gold), then auto-sell/devour only if genes do not increase the awakened creature.';
         sealedGlobalInjectRow.container.insertBefore(globalInjectWarningIcon, sealedGlobalInjectRow.label);
@@ -3591,20 +3095,13 @@
         statusArea.style.flexDirection = 'column';
         statusArea.style.width = '100%';
         statusArea.style.flexShrink = '0';
-
-        const separator = document.createElement('div');
-        separator.className = 'separator my-2.5';
-        separator.setAttribute('role', 'none');
-        separator.style.margin = '16px 0px 6px';
+        statusArea.style.margin = '10px 0';
 
         const summary = document.createElement('div');
-        summary.className = 'pixel-font-16';
-        summary.style.color = '#ffe066';
-        summary.style.fontSize = '13px';
-        summary.style.margin = '8px 0 0 0';
+        summary.className = 'pixel-font-14';
+        summary.style.margin = '0';
         summary.id = 'autoplant-status';
 
-        statusArea.appendChild(separator);
         statusArea.appendChild(summary);
         placeholder.appendChild(statusArea);
 
@@ -3658,7 +3155,7 @@
             }
             
             summary.textContent = statusText;
-            summary.style.color = isEnabled ? '#4CAF50' : '#ff6b6b'; // Green when enabled, red when disabled
+            summary.className = `pixel-font-14 ${isEnabled ? 'text-valid' : 'text-invalid'}`;
             
             // Update segments if they exist
             if (typeof updateSegments === 'function') {
@@ -3811,52 +3308,16 @@
     // Helper function to create creature boxes for Autoplant
     function createAutoplantCreaturesBox({title, items, selectedCreature, onSelectCreature, isIgnoreList = false, enableContextMenu = false, showKeepRangeLock = false, contextMenuType = 'creature', showAutodusterIndicator = false, sealedActionVerb = 'Sell', contextDefaultRangeMin = 0, contextDefaultRangeMax = 100, prioritizedNamesSet = null}) {
         const box = document.createElement('div');
-        box.style.display = 'flex';
-        box.style.flexDirection = 'column';
-        box.style.margin = '0';
-        box.style.padding = '0';
-        box.style.minHeight = '0';
-        box.style.height = '100%';
-        box.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-        box.style.border = '4px solid transparent';
-        box.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-        box.style.borderRadius = '6px';
-        box.style.overflow = 'hidden';
+        box.style.cssText = 'display: flex; flex-direction: column; min-height: 0; height: 100%;';
         
-        const titleEl = document.createElement('h2');
-        titleEl.className = 'widget-top widget-top-text pixel-font-16';
-        titleEl.style.margin = '0';
-        titleEl.style.padding = '2px 8px';
-        titleEl.style.textAlign = 'center';
-        titleEl.style.color = 'rgb(255, 255, 255)';
-        
-        const p = document.createElement('p');
-        p.textContent = title;
-        p.className = 'pixel-font-16';
-        p.style.margin = '0';
-        p.style.padding = '0';
-        p.style.textAlign = 'center';
-        // Set color based on title: "Sell"/"Squeeze"/"Disenchant" = red, "Keep" = green, otherwise white
-        // Check against both English and translated versions for compatibility
-        const sellTitle = t('mods.autoseller.actionTitleSell');
-        const squeezeTitle = t('mods.autoseller.actionTitleSqueeze');
-        const disenchantTitle = t('mods.autoseller.actionTitleDisenchant');
-        const keepTitle = t('mods.autoseller.actionTitleKeep');
-        if (title === 'Sell' || title === 'Squeeze' || title === 'Disenchant' || 
-            title === sellTitle || title === squeezeTitle || title === disenchantTitle) {
-            p.style.color = 'rgb(255, 100, 100)'; // Red
-        } else if (title === 'Keep' || title === keepTitle) {
-            p.style.color = 'rgb(100, 255, 100)'; // Green
-        } else {
-            p.style.color = 'rgb(255, 255, 255)'; // White (default)
-        }
-        titleEl.appendChild(p);
+        // Action column ("Sell" / "Squeeze" / "Disenchant") red, "Keep" green
+        const titleEl = document.createElement('div');
+        titleEl.className = `pixel-font-16 ${isIgnoreList ? 'text-valid' : 'text-invalid'}`;
+        titleEl.style.cssText = 'padding-bottom: 4px; text-align: center;';
+        titleEl.textContent = title;
         box.appendChild(titleEl);
         
         const scrollContainer = document.createElement('div');
-        scrollContainer.style.flex = '1 1 0';
-        scrollContainer.style.minHeight = '0';
-        scrollContainer.style.overflowY = 'auto';
         scrollContainer.style.padding = '4px';
         let activeHoverTooltip = null;
         let hoverTooltipTimer = null;
@@ -3901,22 +3362,15 @@
             bindHoverTooltipCleanupHandlers();
             hideHoverTooltip();
             const tooltip = document.createElement('div');
-            tooltip.className = 'pixel-font-14';
+            tooltip.className = 'frame-1 surface-regular pixel-font-14 text-whiteRegular';
             tooltip.style.position = 'fixed';
             tooltip.style.left = `${x + 12}px`;
             tooltip.style.top = `${y + 12}px`;
             tooltip.style.zIndex = '10020';
             tooltip.style.maxWidth = '300px';
             tooltip.style.padding = '8px';
-            tooltip.style.borderRadius = '4px';
-            tooltip.style.border = '1px solid #ffe066';
-            tooltip.style.background = 'rgba(20, 20, 20, 0.95)';
-            tooltip.style.color = '#e6d7b0';
-            tooltip.style.fontSize = '12px';
-            tooltip.style.lineHeight = '1.4';
             tooltip.style.whiteSpace = 'normal';
             tooltip.style.pointerEvents = 'none';
-            tooltip.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.45)';
             if (typeof content === 'string') {
                 tooltip.style.whiteSpace = 'pre-line';
                 tooltip.textContent = content;
@@ -3935,11 +3389,7 @@
             return root;
         }
 
-        const TOOLTIP_TONE_COLORS = {
-            keep: 'rgb(100, 255, 100)',
-            action: 'rgb(255, 100, 100)',
-            neutral: '#e6d7b0'
-        };
+        const TOOLTIP_TONE_CLASSES = { keep: 'text-valid', action: 'text-invalid', neutral: '' };
 
         function appendTooltipIconLine(root, { iconUrl = null, iconActive = true, text, tone = 'neutral' }) {
             const line = document.createElement('div');
@@ -3962,7 +3412,7 @@
 
             const label = document.createElement('span');
             label.textContent = text;
-            label.style.color = TOOLTIP_TONE_COLORS[tone] || TOOLTIP_TONE_COLORS.neutral;
+            label.className = TOOLTIP_TONE_CLASSES[tone] || '';
             line.appendChild(label);
             root.appendChild(line);
             return line;
@@ -4146,73 +3596,24 @@
         const orderedItems = [...mapPriorityItems, ...nonPriorityItems];
         const separatorIndex = mapPriorityItems.length;
 
-        if (separatorIndex > 0) {
-            const topCaption = document.createElement('div');
-            topCaption.style.display = 'flex';
-            topCaption.style.alignItems = 'center';
-            topCaption.style.gap = '6px';
-            topCaption.style.margin = '1px 2px 5px';
-            topCaption.style.pointerEvents = 'none';
-            topCaption.style.opacity = '0.9';
-
-            const topLeftLine = document.createElement('div');
-            topLeftLine.style.flex = '1 1 0';
-            topLeftLine.style.height = '0';
-            topLeftLine.style.borderTop = '1px solid rgba(100, 255, 100, 0.45)';
-
-            const topLabel = document.createElement('span');
-            topLabel.className = 'pixel-font-14';
-            topLabel.textContent = t('mods.autoseller.mapPriorityCurrentLabel') || 'Current map';
-            topLabel.style.fontSize = '10px';
-            topLabel.style.color = 'rgba(100, 255, 100, 0.9)';
-            topLabel.style.textTransform = 'uppercase';
-            topLabel.style.letterSpacing = '0.4px';
-            topLabel.style.whiteSpace = 'nowrap';
-
-            const topRightLine = document.createElement('div');
-            topRightLine.style.flex = '1 1 0';
-            topRightLine.style.height = '0';
-            topRightLine.style.borderTop = '1px solid rgba(100, 255, 100, 0.45)';
-
-            topCaption.appendChild(topLeftLine);
-            topCaption.appendChild(topLabel);
-            topCaption.appendChild(topRightLine);
-            scrollContainer.appendChild(topCaption);
-        }
-
-        const appendOtherDivider = () => {
-            const separator = document.createElement('div');
-            separator.style.display = 'flex';
-            separator.style.alignItems = 'center';
-            separator.style.gap = '6px';
-            separator.style.margin = '6px 2px 5px';
-            separator.style.pointerEvents = 'none';
-            separator.style.opacity = '0.85';
-
-            const leftLine = document.createElement('div');
-            leftLine.style.flex = '1 1 0';
-            leftLine.style.height = '0';
-            leftLine.style.borderTop = '1px solid rgba(255, 100, 100, 0.45)';
-
-            const label = document.createElement('span');
-            label.className = 'pixel-font-14';
-            label.textContent = t('mods.autoseller.mapPrioritySeparatorLabel') || 'Other';
-            label.style.fontSize = '10px';
-            label.style.color = 'rgba(255, 100, 100, 0.9)';
-            label.style.textTransform = 'uppercase';
-            label.style.letterSpacing = '0.4px';
-            label.style.whiteSpace = 'nowrap';
-
-            const rightLine = document.createElement('div');
-            rightLine.style.flex = '1 1 0';
-            rightLine.style.height = '0';
-            rightLine.style.borderTop = '1px solid rgba(255, 100, 100, 0.45)';
-
-            separator.appendChild(leftLine);
-            separator.appendChild(label);
-            separator.appendChild(rightLine);
-            scrollContainer.appendChild(separator);
+        // Caption with a line on each side
+        const appendCaption = (text, toneClass) => {
+            const caption = document.createElement('div');
+            caption.className = `pixel-font-14 ${toneClass}`;
+            caption.style.cssText = 'display: flex; align-items: center; gap: 6px; margin: 2px 2px 4px; white-space: nowrap; pointer-events: none;';
+            const makeLine = () => {
+                const line = document.createElement('div');
+                line.style.cssText = 'flex: 1 1 0; border-top: 1px solid currentColor; opacity: 0.45;';
+                return line;
+            };
+            caption.append(makeLine(), text, makeLine());
+            scrollContainer.appendChild(caption);
         };
+        const appendOtherDivider = () => appendCaption(t('mods.autoseller.mapPrioritySeparatorLabel') || 'Other', 'text-invalid');
+
+        if (separatorIndex > 0) {
+            appendCaption(t('mods.autoseller.mapPriorityCurrentLabel') || 'Current map', 'text-valid');
+        }
 
         if (separatorIndex === 0 && nonPriorityItems.length > 0) {
             appendOtherDivider();
@@ -4225,10 +3626,8 @@
 
             const item = document.createElement('div');
             item.className = 'pixel-font-14 autoplant-creature-item';
-            item.style.color = 'rgb(230, 215, 176)';
             item.style.cursor = 'pointer';
             item.style.padding = '2px 4px';
-            item.style.borderRadius = '2px';
             item.style.textAlign = 'left';
             item.style.marginBottom = '1px';
             item.style.position = 'relative';
@@ -4258,9 +3657,8 @@
                 if (isCreatureKeepUpgradeLadderEnabled(name)) {
                     const ladderIndicator = document.createElement('span');
                     ladderIndicator.textContent = '⬆';
-                    ladderIndicator.style.fontSize = '10px';
                     ladderIndicator.style.flexShrink = '0';
-                    ladderIndicator.style.color = '#ffe066';
+                    ladderIndicator.className = 'text-valid';
                     if (isIgnoreList) {
                         ladderIndicator.style.opacity = '0.5';
                         ladderIndicator.style.filter = 'grayscale(100%)';
@@ -4460,7 +3858,7 @@
             scrollContainer.appendChild(item);
         });
         
-        box.appendChild(scrollContainer);
+        box.appendChild(window.BAPanelStyle.insetList(scrollContainer));
         return box;
     }
     
@@ -4482,503 +3880,124 @@
         const sealedSellBlocked = isSealedTier5SellBlocked(creatureName);
         const sealedInjectAllowed = isSealedTier5InjectAllowed(creatureName);
         
-        // Create overlay to close menu on outside click
-        const overlay = document.createElement('div');
-        overlay.style.position = 'fixed';
-        overlay.style.top = '0';
-        overlay.style.left = '0';
-        overlay.style.width = '100%';
-        overlay.style.height = '100%';
-        overlay.style.zIndex = '9998';
-        overlay.style.backgroundColor = 'transparent';
-        overlay.style.pointerEvents = 'auto';
-        overlay.style.cursor = 'default';
+        const menu = window.BAPanelStyle.contextMenu({
+            x,
+            y,
+            title: creatureName,
+            onClose: () => {
+                saveChanges();
+                openContextMenu = null;
+                if (onClose) onClose();
+            }
+        });
+        openContextMenu = menu;
         
-        // Create menu container
-        const menu = document.createElement('div');
-        menu.style.position = 'fixed';
-        menu.style.left = `${x}px`;
-        menu.style.top = `${y}px`;
-        menu.style.zIndex = '9999';
-        menu.style.minWidth = '200px';
-        menu.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-        menu.style.border = '4px solid transparent';
-        menu.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-        menu.style.borderRadius = '6px';
-        menu.style.padding = '12px';
-        menu.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.5)';
-        
-        // Title
-        const title = document.createElement('div');
-        title.className = 'pixel-font-16';
-        title.textContent = creatureName;
-        title.style.color = '#ffe066';
-        title.style.fontWeight = 'bold';
-        title.style.marginBottom = '8px';
-        title.style.textAlign = 'center';
-        menu.appendChild(title);
-        
-        // Description
         const desc = document.createElement('div');
-        desc.className = 'pixel-font-14';
         desc.textContent = t('mods.autoseller.keepRangeDescription') || 'Keep creatures with genes between:';
-        desc.style.color = '#cccccc';
-        desc.style.fontSize = '12px';
-        desc.style.marginBottom = '8px';
-        desc.style.textAlign = 'center';
-        menu.appendChild(desc);
+        menu.body.appendChild(desc);
         
-        // Input container
+        const makePercentInput = (value) => {
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.className = 'ba-num pixel-font-14';
+            input.min = '0';
+            input.max = '100';
+            input.step = '1';
+            input.value = value;
+            input.style.width = '50px';
+            input.style.height = '21px';
+            return input;
+        };
+        const minInput = makePercentInput(currentRange ? currentRange.min : String(defaultRangeMin));
+        const maxInput = makePercentInput(currentRange ? currentRange.max : String(defaultRangeMax));
         const inputContainer = document.createElement('div');
-        inputContainer.style.display = 'flex';
-        inputContainer.style.alignItems = 'center';
-        inputContainer.style.gap = '6px';
-        inputContainer.style.marginBottom = '12px';
-        inputContainer.style.justifyContent = 'center';
-        
-        // Min input
-        const minInput = document.createElement('input');
-        minInput.type = 'number';
-        minInput.classList.add('ba-num');
-        minInput.min = '0';
-        minInput.max = '100';
-        minInput.step = '1';
-        minInput.value = currentRange ? currentRange.min : String(defaultRangeMin);
-        minInput.className = 'pixel-font-14';
-        Object.assign(minInput.style, {
-            width: '50px',
-            padding: '4px',
-            fontSize: '12px',
-            textAlign: 'center',
-            backgroundColor: '#2a2a2a',
-            color: '#ffe066',
-            border: '1px solid #ffe066',
-            borderRadius: '3px'
-        });
-        
-        // Between text
-        const betweenText = document.createElement('span');
-        betweenText.className = 'pixel-font-14';
-        betweenText.textContent = t('mods.autoseller.and') || 'and';
-        betweenText.style.color = '#cccccc';
-        betweenText.style.fontSize = '12px';
-        
-        // Max input
-        const maxInput = document.createElement('input');
-        maxInput.type = 'number';
-        maxInput.classList.add('ba-num');
-        maxInput.min = '0';
-        maxInput.max = '100';
-        maxInput.step = '1';
-        maxInput.value = currentRange ? currentRange.max : String(defaultRangeMax);
-        maxInput.className = 'pixel-font-14';
-        Object.assign(maxInput.style, {
-            width: '50px',
-            padding: '4px',
-            fontSize: '12px',
-            textAlign: 'center',
-            backgroundColor: '#2a2a2a',
-            color: '#ffe066',
-            border: '1px solid #ffe066',
-            borderRadius: '3px'
-        });
-        
-        // Percent text
-        const percentText = document.createElement('span');
-        percentText.className = 'pixel-font-14';
-        percentText.textContent = '%';
-        percentText.style.color = '#cccccc';
-        percentText.style.fontSize = '12px';
-        
-        inputContainer.appendChild(minInput);
-        inputContainer.appendChild(betweenText);
-        inputContainer.appendChild(maxInput);
-        inputContainer.appendChild(percentText);
-        menu.appendChild(inputContainer);
+        inputContainer.style.cssText = 'display: flex; align-items: center; justify-content: center; gap: 6px;';
+        inputContainer.append(minInput, t('mods.autoseller.and') || 'and', maxInput, '%');
+        menu.body.appendChild(inputContainer);
 
-        const sealedToggleRow = document.createElement('div');
-        sealedToggleRow.style.display = 'flex';
-        sealedToggleRow.style.alignItems = 'center';
-        sealedToggleRow.style.justifyContent = 'flex-start';
-        sealedToggleRow.style.gap = '6px';
-        sealedToggleRow.style.marginBottom = '12px';
-
-        const sealedToggle = document.createElement('input');
-        sealedToggle.type = 'checkbox';
-        sealedToggle.classList.add('ba-check');
-        sealedToggle.style.cursor = 'pointer';
-
-        const sealedToggleLabel = document.createElement('label');
-        sealedToggleLabel.className = 'pixel-font-14';
         const squeezeActionTitle = String(t('mods.autoseller.actionTitleSqueeze') || 'Squeeze').toLowerCase();
         const normalizedSealedActionVerb = String(sealedActionVerb || '').trim().toLowerCase();
         const isSqueezeContext = normalizedSealedActionVerb === squeezeActionTitle;
-        const sealedSellAllowed = isSqueezeContext
-            ? isSealedTier5SqueezeAllowed(creatureName)
-            : isSealedTier5SellAllowed(creatureName);
-        sealedToggle.checked = sealedSellAllowed;
-        let sealedInjectToggle = null;
-        sealedToggleLabel.textContent = normalizedSealedActionVerb === squeezeActionTitle
-            ? t('mods.autoseller.autoSqueezeSealedCreatures') || 'Auto-squeeze sealed creatures'
-            : t('mods.autoseller.autoSellSealedCreatures') || 'Sell or devour sealed creatures';
-        sealedToggleLabel.style.fontSize = '12px';
-        sealedToggleLabel.style.color = '#ffe066';
-        sealedToggleLabel.style.cursor = 'pointer';
-
-        sealedToggleLabel.addEventListener('click', () => {
-            sealedToggle.checked = !sealedToggle.checked;
-        });
-
-        if (isSqueezeContext) {
-            sealedToggleRow.appendChild(sealedToggle);
-            sealedToggleRow.appendChild(sealedToggleLabel);
-            menu.appendChild(sealedToggleRow);
-        }
-
+        let sealedToggle = null;
         let sealedSellDenyToggle = null;
-        if (!isSqueezeContext) {
-            const sealedSellDenyRow = document.createElement('div');
-            sealedSellDenyRow.style.display = 'flex';
-            sealedSellDenyRow.style.alignItems = 'center';
-            sealedSellDenyRow.style.justifyContent = 'flex-start';
-            sealedSellDenyRow.style.gap = '6px';
-            sealedSellDenyRow.style.marginBottom = '12px';
-
-            sealedSellDenyToggle = document.createElement('input');
-            sealedSellDenyToggle.type = 'checkbox';
-            sealedSellDenyToggle.classList.add('ba-check');
-            sealedSellDenyToggle.checked = sealedSellBlocked;
-            sealedSellDenyToggle.style.cursor = 'pointer';
-
-            const sealedSellDenyLabel = document.createElement('label');
-            sealedSellDenyLabel.className = 'pixel-font-14';
-            sealedSellDenyLabel.textContent = t('mods.autoseller.dontAutoSellSealedCreature') || "Don't sell or devour sealed creature";
-            sealedSellDenyLabel.style.fontSize = '12px';
-            sealedSellDenyLabel.style.color = '#ffe066';
-            sealedSellDenyLabel.style.cursor = 'pointer';
-            sealedSellDenyLabel.addEventListener('click', () => {
-                sealedSellDenyToggle.checked = !sealedSellDenyToggle.checked;
-            });
-
-            sealedSellDenyRow.appendChild(sealedSellDenyToggle);
-            sealedSellDenyRow.appendChild(sealedSellDenyLabel);
-            menu.appendChild(sealedSellDenyRow);
-        }
-
-        if (!isSqueezeContext) {
-            const sealedInjectToggleRow = document.createElement('div');
-            sealedInjectToggleRow.style.display = 'flex';
-            sealedInjectToggleRow.style.alignItems = 'center';
-            sealedInjectToggleRow.style.justifyContent = 'flex-start';
-            sealedInjectToggleRow.style.gap = '6px';
-            sealedInjectToggleRow.style.marginBottom = '12px';
-
-            sealedInjectToggle = document.createElement('input');
-            sealedInjectToggle.type = 'checkbox';
-            sealedInjectToggle.classList.add('ba-check');
-            sealedInjectToggle.checked = !sealedInjectAllowed;
-            sealedInjectToggle.style.cursor = 'pointer';
-
-            const sealedInjectToggleLabel = document.createElement('label');
-            sealedInjectToggleLabel.className = 'pixel-font-14';
-            sealedInjectToggleLabel.textContent = t('mods.autoseller.dontAutoInjectCreature') || "Don't auto-inject creature";
-            sealedInjectToggleLabel.style.fontSize = '12px';
-            sealedInjectToggleLabel.style.color = '#ffe066';
-            sealedInjectToggleLabel.style.cursor = 'pointer';
-
-            sealedInjectToggleLabel.addEventListener('click', () => {
-                sealedInjectToggle.checked = !sealedInjectToggle.checked;
-            });
-
-            sealedInjectToggleRow.appendChild(sealedInjectToggle);
-            sealedInjectToggleRow.appendChild(sealedInjectToggleLabel);
-            menu.appendChild(sealedInjectToggleRow);
-        }
-
+        let sealedInjectToggle = null;
         let upgradeLadderToggle = null;
-        if (!isSqueezeContext) {
-            const upgradeLadderRow = document.createElement('div');
-            upgradeLadderRow.style.display = 'flex';
-            upgradeLadderRow.style.alignItems = 'center';
-            upgradeLadderRow.style.justifyContent = 'flex-start';
-            upgradeLadderRow.style.gap = '6px';
-            upgradeLadderRow.style.marginBottom = '12px';
-
-            upgradeLadderToggle = document.createElement('input');
-            upgradeLadderToggle.type = 'checkbox';
-            upgradeLadderToggle.classList.add('ba-check');
-            upgradeLadderToggle.checked = isCreatureKeepUpgradeLadderEnabled(creatureName);
-            upgradeLadderToggle.style.cursor = 'pointer';
-
-            const upgradeLadderLabel = document.createElement('label');
-            upgradeLadderLabel.className = 'pixel-font-14';
-            upgradeLadderLabel.textContent = t('mods.autoseller.keepUpgradeLadder') || 'Keep upgrades to level 50';
-            upgradeLadderLabel.style.fontSize = '12px';
-            upgradeLadderLabel.style.color = '#ffe066';
-            upgradeLadderLabel.style.cursor = 'pointer';
-            upgradeLadderLabel.addEventListener('click', () => {
-                upgradeLadderToggle.checked = !upgradeLadderToggle.checked;
-            });
-
-            upgradeLadderRow.appendChild(upgradeLadderToggle);
-            upgradeLadderRow.appendChild(upgradeLadderLabel);
-            menu.appendChild(upgradeLadderRow);
+        if (isSqueezeContext) {
+            sealedToggle = menu.check(t('mods.autoseller.autoSqueezeSealedCreatures') || 'Auto-squeeze sealed creatures', isSealedTier5SqueezeAllowed(creatureName));
+        } else {
+            sealedSellDenyToggle = menu.check(t('mods.autoseller.dontAutoSellSealedCreature') || "Don't sell or devour sealed creature", sealedSellBlocked);
+            sealedInjectToggle = menu.check(t('mods.autoseller.dontAutoInjectCreature') || "Don't auto-inject creature", !sealedInjectAllowed);
+            upgradeLadderToggle = menu.check(t('mods.autoseller.keepUpgradeLadder') || 'Keep upgrades to level 50', isCreatureKeepUpgradeLadderEnabled(creatureName));
         }
         
-        // Button container
-        const buttonContainer = document.createElement('div');
-        buttonContainer.style.display = 'flex';
-        buttonContainer.style.gap = '6px';
-        buttonContainer.style.justifyContent = 'center';
-        
-        // Save button
-        const saveButton = document.createElement('button');
-        saveButton.className = 'pixel-font-14';
-        saveButton.textContent = t('common.save') || 'Save';
-        applyButtonStyles(saveButton, true, 'green', {
-            width: '70px',
-            height: '24px',
-            fontSize: '11px'
-        });
-        // Add hover effect to Save button (active button)
-        saveButton.addEventListener('mouseenter', () => {
-            saveButton.style.backgroundColor = '#2a4a2a';
-            saveButton.style.borderColor = '#4CAF50';
-        });
-        saveButton.addEventListener('mouseleave', () => {
-            saveButton.style.backgroundColor = UI_CONSTANTS.BUTTON_COLORS.ACTIVE_GREEN_BG;
-            saveButton.style.borderColor = UI_CONSTANTS.BUTTON_COLORS.BORDER;
-        });
-        
-        saveButton.addEventListener('click', () => {
-            const min = Math.max(0, Math.min(100, parseInt(minInput.value, 10) || 0));
-            const max = Math.max(0, Math.min(100, parseInt(maxInput.value, 10) || 100));
-            
-            // Ensure min <= max
-            const finalMin = Math.min(min, max);
-            const finalMax = Math.max(min, max);
-
-            // Don't create a keep-range lock for the default full range unless it already existed.
-            // This allows "sealed sell/squeeze" to be toggled without also showing a lock icon.
-            const isDefaultFullRange = finalMin === 0 && finalMax === 100;
-            if (isDefaultFullRange && !currentRange) {
-                clearCreatureKeepRange(creatureName);
-            } else {
-                setCreatureKeepRange(creatureName, finalMin, finalMax);
-            }
-            const finalSealedInjectAllowed = sealedInjectToggle ? !sealedInjectToggle.checked : sealedInjectAllowed;
-            const finalSealedSellAllowed = sealedToggle.checked;
-            let effectiveSealedInjectAllowed = finalSealedInjectAllowed;
-            if (isSqueezeContext) {
-                setSealedTier5SellAllowed(creatureName, finalSealedSellAllowed);
-                if (finalSealedSellAllowed) {
-                    // Keep squeeze/sell and auto-inject mutually exclusive per creature.
-                    effectiveSealedInjectAllowed = false;
+        // Saved once, when the menu closes: these settings sell and squeeze creatures, so a half-made choice
+        // must never be stored. Only what was changed is written.
+        const readPercent = (input) => {
+            const value = Number(input.value);
+            const valid = input.value.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= 100;
+            input.setAttribute('aria-invalid', String(!valid));
+            return valid ? value : null;
+        };
+        for (const input of [minInput, maxInput]) input.addEventListener('input', () => readPercent(input));
+        const initial = {
+            min: minInput.value,
+            max: maxInput.value,
+            sealed: sealedToggle?.checked,
+            sellDeny: sealedSellDenyToggle?.checked,
+            injectDeny: sealedInjectToggle?.checked,
+            ladder: upgradeLadderToggle?.checked
+        };
+        let cleared = false;
+        const saveChanges = () => {
+            if (cleared) return;
+            if (minInput.value !== initial.min || maxInput.value !== initial.max) {
+                const min = readPercent(minInput);
+                const max = readPercent(maxInput);
+                if (min !== null && max !== null) {
+                    // The full range keeps everything: no lock needed unless there already was one
+                    if (Math.min(min, max) === 0 && Math.max(min, max) === 100 && !currentRange) {
+                        clearCreatureKeepRange(creatureName);
+                    } else {
+                        setCreatureKeepRange(creatureName, Math.min(min, max), Math.max(min, max));
+                    }
                 }
-            } else if (sealedSellDenyToggle) {
+            }
+            if (sealedToggle && sealedToggle.checked !== initial.sealed) {
+                setSealedTier5SellAllowed(creatureName, sealedToggle.checked);
+                // Squeeze and auto-inject are mutually exclusive per creature
+                if (sealedToggle.checked) setSealedTier5InjectAllowed(creatureName, false);
+            }
+            if (sealedSellDenyToggle && sealedSellDenyToggle.checked !== initial.sellDeny) {
                 setSealedTier5SellBlocked(creatureName, sealedSellDenyToggle.checked);
             }
-            setSealedTier5InjectAllowed(creatureName, effectiveSealedInjectAllowed);
-            if (upgradeLadderToggle) {
+            if (sealedInjectToggle && sealedInjectToggle.checked !== initial.injectDeny) {
+                setSealedTier5InjectAllowed(creatureName, !sealedInjectToggle.checked);
+            }
+            if (upgradeLadderToggle && upgradeLadderToggle.checked !== initial.ladder) {
                 setCreatureKeepUpgradeLadder(creatureName, upgradeLadderToggle.checked);
             }
-            closeMenu();
-        });
+        };
         
-        // Clear button
-        const clearButton = document.createElement('button');
-        clearButton.className = 'pixel-font-14';
-        clearButton.textContent = t('common.clear') || 'Clear';
-        applyButtonStyles(clearButton, false, 'red', {
-            width: '70px',
-            height: '24px',
-            fontSize: '11px'
-        });
-        
-        // Add hover effect to Clear button (inactive button)
-        clearButton.addEventListener('mouseenter', () => {
-            clearButton.style.backgroundColor = '#2a2a2a';
-            clearButton.style.color = '#ff6b6b';
-            clearButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.RED;
-        });
-        clearButton.addEventListener('mouseleave', () => {
-            clearButton.style.backgroundColor = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_BG;
-            clearButton.style.color = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_TEXT;
-            clearButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.NONE;
-        });
-        
-        clearButton.addEventListener('click', () => {
+        const clearButton = menu.button(t('common.clear') || 'Clear', () => {
+            cleared = true;
             clearCreatureKeepRange(creatureName);
             clearCreatureKeepUpgradeLadder(creatureName);
             setSealedTier5SellAllowed(creatureName, false);
             setSealedTier5SellBlocked(creatureName, false);
             setSealedTier5InjectAllowed(creatureName, true);
-            closeMenu();
-        });
-
-        // Reset button (resets fields to defaults without saving immediately)
-        const resetButton = document.createElement('button');
-        resetButton.className = 'pixel-font-14';
-        resetButton.textContent = t('common.reset') || 'Reset';
-        applyButtonStyles(resetButton, false, 'red', {
-            width: '70px',
-            height: '24px',
-            fontSize: '11px'
-        });
-        resetButton.addEventListener('mouseenter', () => {
-            resetButton.style.backgroundColor = '#2a2a2a';
-            resetButton.style.color = '#ff6b6b';
-            resetButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.RED;
-        });
-        resetButton.addEventListener('mouseleave', () => {
-            resetButton.style.backgroundColor = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_BG;
-            resetButton.style.color = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_TEXT;
-            resetButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.NONE;
-        });
-        resetButton.addEventListener('click', () => {
-            minInput.value = String(defaultRangeMin);
-            maxInput.value = String(defaultRangeMax);
-            if (isSqueezeContext) {
-                // Default: no per-creature sealed override in squeeze context.
-                sealedToggle.checked = false;
-            } else {
-                if (sealedSellDenyToggle) sealedSellDenyToggle.checked = false;
-                if (sealedInjectToggle) sealedInjectToggle.checked = false;
-                if (upgradeLadderToggle) upgradeLadderToggle.checked = false;
-            }
-        });
-        
-        // Cancel button
-        const cancelButton = document.createElement('button');
-        cancelButton.className = 'pixel-font-14';
-        cancelButton.textContent = t('common.cancel') || 'Cancel';
-        applyButtonStyles(cancelButton, false, 'green', {
-            width: '70px',
-            height: '24px',
-            fontSize: '11px'
-        });
-        
-        // Add hover effect to Cancel button (inactive button)
-        cancelButton.addEventListener('mouseenter', () => {
-            cancelButton.style.backgroundColor = '#2a2a2a';
-            cancelButton.style.color = '#4CAF50';
-            cancelButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.GREEN;
-        });
-        cancelButton.addEventListener('mouseleave', () => {
-            cancelButton.style.backgroundColor = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_BG;
-            cancelButton.style.color = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_TEXT;
-            cancelButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.NONE;
-        });
-        
-        cancelButton.addEventListener('click', closeMenu);
-        
-        buttonContainer.appendChild(saveButton);
-        if (currentRange || isCreatureKeepUpgradeLadderEnabled(creatureName)) {
-            buttonContainer.appendChild(clearButton);
-        }
-        buttonContainer.appendChild(resetButton);
-        buttonContainer.appendChild(cancelButton);
-        menu.appendChild(buttonContainer);
-        
-        // Close menu function
-        function closeMenu() {
-            // Remove event listeners before removing from DOM
-            overlay.removeEventListener('mousedown', overlayClickHandler);
-            overlay.removeEventListener('click', overlayClickHandler);
-            document.removeEventListener('keydown', escHandler);
-            
-            // Remove modal click handlers if they exist
-            if (openContextMenu && openContextMenu.modalClickHandler && openContextMenu.modalContent) {
-                openContextMenu.modalContent.removeEventListener('mousedown', openContextMenu.modalClickHandler);
-                openContextMenu.modalContent.removeEventListener('click', openContextMenu.modalClickHandler);
-            }
-            
-            if (overlay.parentNode) {
-                overlay.parentNode.removeChild(overlay);
-            }
-            if (menu.parentNode) {
-                menu.parentNode.removeChild(menu);
-            }
-            // Clear the global reference
-            if (openContextMenu && (openContextMenu.overlay === overlay || openContextMenu.menu === menu)) {
-                openContextMenu = null;
-            }
-            if (onClose) {
-                onClose();
-            }
-        }
-        
-        // Store reference to this menu
-        openContextMenu = {
-            overlay: overlay,
-            menu: menu,
-            closeMenu: closeMenu
-        };
-        
-        // Close on overlay click/mousedown (use mousedown for better reliability)
-        const overlayClickHandler = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            closeMenu();
-        };
-        
-        // Close on ESC key
-        const escHandler = (e) => {
-            if (e.key === 'Escape') {
-                closeMenu();
-            }
-        };
-        
-        // Append to document first (overlay first, then menu on top)
-        document.body.appendChild(overlay);
-        document.body.appendChild(menu);
-        
-        // Attach event listeners after elements are in DOM
-        overlay.addEventListener('mousedown', overlayClickHandler);
-        overlay.addEventListener('click', overlayClickHandler);
-        document.addEventListener('keydown', escHandler);
-        
-        // Also close menu when clicking inside the autoseller modal (but outside the menu)
-        const modalContent = document.querySelector('[role="dialog"][data-state="open"]');
-        if (modalContent) {
-            const modalClickHandler = (e) => {
-                // Only close if click is not on the menu itself
-                if (!menu.contains(e.target)) {
-                    closeMenu();
-                    modalContent.removeEventListener('mousedown', modalClickHandler);
-                    modalContent.removeEventListener('click', modalClickHandler);
-                }
-            };
-            modalContent.addEventListener('mousedown', modalClickHandler);
-            modalContent.addEventListener('click', modalClickHandler);
-            
-            // Store handler for cleanup
-            openContextMenu.modalClickHandler = modalClickHandler;
-            openContextMenu.modalContent = modalContent;
-        }
-        
-        // Prevent clicks on menu from closing it (stop propagation to overlay)
-        menu.addEventListener('mousedown', (e) => {
-            e.stopPropagation();
-        });
-        menu.addEventListener('click', (e) => {
-            e.stopPropagation();
-        });
-        
-        // Adjust position if menu goes off screen
-        const rect = menu.getBoundingClientRect();
-        if (rect.right > window.innerWidth) {
-            menu.style.left = `${window.innerWidth - rect.width - 10}px`;
-        }
-        if (rect.bottom > window.innerHeight) {
-            menu.style.top = `${window.innerHeight - rect.height - 10}px`;
-        }
+            menu.closeMenu();
+        }, { parent: menu.footer });
+        clearButton.disabled = !(currentRange || sealedSellBlocked || isCreatureKeepUpgradeLadderEnabled(creatureName) ||
+            hasPerCreatureSealedTier5SellOverride(creatureName) ||
+            (getSettings().sealedTier5InjectDenyList || []).includes(creatureName));
+        menu.button(t('common.close') || 'Close', menu.closeMenu, { parent: menu.footer });
+        menu.place();
         
         // Focus first input
         minInput.focus();
         minInput.select();
         
-        return menu;
+        return menu.menu;
     }
     
     /**
@@ -4998,58 +4017,21 @@
         // Get settings for this specific equipment
         const keepStats = getAutodusterKeepStats(equipmentName);
         
-        // Create overlay to close menu on outside click
-        const overlay = document.createElement('div');
-        overlay.style.position = 'fixed';
-        overlay.style.top = '0';
-        overlay.style.left = '0';
-        overlay.style.width = '100%';
-        overlay.style.height = '100%';
-        overlay.style.zIndex = '9998';
-        overlay.style.backgroundColor = 'transparent';
-        overlay.style.pointerEvents = 'auto';
-        overlay.style.cursor = 'default';
+        const menu = window.BAPanelStyle.contextMenu({
+            x,
+            y,
+            title: equipmentName || t('mods.autoseller.autodusterSettingsTitle'),
+            onClose: () => {
+                saveChanges();
+                openContextMenu = null;
+                if (onClose) onClose();
+            }
+        });
+        openContextMenu = menu;
         
-        // Create menu container
-        const menu = document.createElement('div');
-        menu.style.position = 'fixed';
-        menu.style.left = `${x}px`;
-        menu.style.top = `${y}px`;
-        menu.style.zIndex = '9999';
-        menu.style.minWidth = '200px';
-        menu.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-        menu.style.border = '4px solid transparent';
-        menu.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-        menu.style.borderRadius = '6px';
-        menu.style.padding = '12px';
-        menu.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.5)';
-        
-        // Title with equipment name
-        const title = document.createElement('div');
-        title.className = 'pixel-font-16';
-        title.textContent = equipmentName || t('mods.autoseller.autodusterSettingsTitle');
-        title.style.color = '#ffe066';
-        title.style.fontWeight = 'bold';
-        title.style.marginBottom = '4px';
-        title.style.textAlign = 'center';
-        menu.appendChild(title);
-        
-        // Subtitle
         const subtitle = document.createElement('div');
-        subtitle.className = 'pixel-font-14';
         subtitle.textContent = t('mods.autoseller.disenchantStatTypes');
-        subtitle.style.color = '#cccccc';
-        subtitle.style.fontSize = '11px';
-        subtitle.style.marginBottom = '12px';
-        subtitle.style.textAlign = 'center';
-        menu.appendChild(subtitle);
-        
-        // Stat checkboxes container
-        const checkboxesContainer = document.createElement('div');
-        checkboxesContainer.style.display = 'flex';
-        checkboxesContainer.style.flexDirection = 'column';
-        checkboxesContainer.style.gap = '8px';
-        checkboxesContainer.style.marginBottom = '12px';
+        menu.body.appendChild(subtitle);
         
         // Stat types to show
         const statTypes = [
@@ -5061,103 +4043,35 @@
         const checkboxStates = {};
         
         statTypes.forEach(statType => {
-            const checkboxRow = document.createElement('div');
-            checkboxRow.style.display = 'flex';
-            checkboxRow.style.alignItems = 'center';
-            checkboxRow.style.gap = '8px';
-            
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.classList.add('ba-check');
-            checkbox.id = `autoduster-stat-${statType.key}`;
-            // Inverted logic: checked = disenchant (keepStats[statType.key] === false), unchecked = keep (keepStats[statType.key] === true)
-            checkbox.checked = keepStats[statType.key] === false; // Default to false (unchecked = keep) if not set
-            checkboxStates[statType.key] = checkbox.checked;
-            
-            checkbox.style.width = '16px';
-            checkbox.style.height = '16px';
-            checkbox.style.cursor = 'pointer';
-            
-            // Create status indicator span
-            const statusIndicator = document.createElement('span');
-            statusIndicator.className = 'pixel-font-14';
-            statusIndicator.style.marginLeft = '4px';
-            
-            // Function to update status indicator
-            const updateStatusIndicator = (isChecked) => {
-                if (isChecked) {
-                    statusIndicator.textContent = t('mods.autoseller.statStatusDisenchant');
-                    statusIndicator.style.color = '#ff6b6b'; // Red
-                } else {
-                    statusIndicator.textContent = t('mods.autoseller.statStatusKeep');
-                    statusIndicator.style.color = '#4CAF50'; // Green
-                }
-            };
-            
-            // Initialize status indicator
-            updateStatusIndicator(checkbox.checked);
-            
-            checkbox.addEventListener('change', () => {
-                checkboxStates[statType.key] = checkbox.checked;
-                updateStatusIndicator(checkbox.checked);
-            });
-            
-            // Create icon
             const icon = document.createElement('img');
             icon.src = statType.icon;
-            icon.style.width = '11px';
-            icon.style.height = '11px';
-            icon.style.flexShrink = '0';
+            icon.style.cssText = 'width: 11px; height: 11px; flex-shrink: 0;';
             
-            const label = document.createElement('label');
-            label.htmlFor = `autoduster-stat-${statType.key}`;
-            label.className = 'pixel-font-14';
-            label.style.display = 'flex';
-            label.style.alignItems = 'center';
-            label.style.gap = '6px';
-            label.style.color = '#cccccc';
-            label.style.cursor = 'pointer';
-            label.style.userSelect = 'none';
+            const statusIndicator = document.createElement('span');
+            const updateStatusIndicator = (isChecked) => {
+                statusIndicator.textContent = t(isChecked ? 'mods.autoseller.statStatusDisenchant' : 'mods.autoseller.statStatusKeep');
+                statusIndicator.className = isChecked ? 'text-invalid' : 'text-valid';
+            };
             
-            // Add icon and text to label
-            label.appendChild(icon);
-            const labelText = document.createElement('span');
-            labelText.textContent = statType.label;
-            label.appendChild(labelText);
-            label.appendChild(statusIndicator);
+            const label = document.createElement('span');
+            label.style.cssText = 'display: flex; align-items: center; gap: 6px;';
+            label.append(icon, statType.label, statusIndicator);
             
-            checkboxRow.appendChild(checkbox);
-            checkboxRow.appendChild(label);
-            checkboxesContainer.appendChild(checkboxRow);
+            // Inverted logic: checked = disenchant (keepStats false), unchecked = keep (default)
+            checkboxStates[statType.key] = keepStats[statType.key] === false;
+            updateStatusIndicator(checkboxStates[statType.key]);
+            menu.check(label, checkboxStates[statType.key], (checked) => {
+                checkboxStates[statType.key] = checked;
+                updateStatusIndicator(checked);
+            });
         });
         
-        menu.appendChild(checkboxesContainer);
-        
-        // Button container
-        const buttonContainer = document.createElement('div');
-        buttonContainer.style.display = 'flex';
-        buttonContainer.style.gap = '6px';
-        buttonContainer.style.justifyContent = 'center';
-        
-        // Save button
-        const saveButton = document.createElement('button');
-        saveButton.className = 'pixel-font-14';
-        saveButton.textContent = t('common.save') || 'Save';
-        applyButtonStyles(saveButton, true, 'green', {
-            width: '70px',
-            height: '24px',
-            fontSize: '11px'
-        });
-        saveButton.addEventListener('mouseenter', () => {
-            saveButton.style.backgroundColor = '#2a4a2a';
-            saveButton.style.borderColor = '#4CAF50';
-        });
-        saveButton.addEventListener('mouseleave', () => {
-            saveButton.style.backgroundColor = UI_CONSTANTS.BUTTON_COLORS.ACTIVE_GREEN_BG;
-            saveButton.style.borderColor = UI_CONSTANTS.BUTTON_COLORS.BORDER;
-        });
-        
-        saveButton.addEventListener('click', () => {
+        // Saved once, when the menu closes. Every stat starts ticked, so saving on each click would start
+        // disenchanting an item you keep while you are still unticking its stats.
+        const initialStates = { ...checkboxStates };
+        let cleared = false;
+        const saveChanges = () => {
+            if (cleared || statTypes.every(({ key }) => checkboxStates[key] === initialStates[key])) return;
             // Save the checkbox states for this specific equipment
             // Inverted logic: checked = disenchant (false), unchecked = keep (true)
             const keepStats = {
@@ -5189,157 +4103,18 @@
                 autodusterIgnoreList: ignoreList,
                 autodusterSellList: sellList
             });
-            closeMenu();
-        });
+        };
         
-        // Reset button (only show if this equipment has custom settings)
-        const resetButton = document.createElement('button');
-        resetButton.className = 'pixel-font-14';
-        resetButton.textContent = t('common.reset') || 'Reset';
-        applyButtonStyles(resetButton, false, 'red', {
-            width: '70px',
-            height: '24px',
-            fontSize: '11px'
-        });
-        resetButton.addEventListener('mouseenter', () => {
-            resetButton.style.backgroundColor = '#2a2a2a';
-            resetButton.style.color = '#ff6b6b';
-            resetButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.RED;
-        });
-        resetButton.addEventListener('mouseleave', () => {
-            resetButton.style.backgroundColor = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_BG;
-            resetButton.style.color = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_TEXT;
-            resetButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.NONE;
-        });
-        
-        resetButton.addEventListener('click', () => {
-            // Reset to default values (all checked = disenchant all) by clearing custom settings
+        const clearButton = menu.button(t('common.clear') || 'Clear', () => {
+            cleared = true;
             clearAutodusterKeepStats(equipmentName);
-            closeMenu();
-        });
+            menu.closeMenu();
+        }, { parent: menu.footer });
+        clearButton.disabled = !hasCustomAutodusterStats(equipmentName);
+        menu.button(t('common.close') || 'Close', menu.closeMenu, { parent: menu.footer });
+        menu.place();
         
-        // Cancel button
-        const cancelButton = document.createElement('button');
-        cancelButton.className = 'pixel-font-14';
-        cancelButton.textContent = t('common.cancel') || 'Cancel';
-        applyButtonStyles(cancelButton, false, 'green', {
-            width: '70px',
-            height: '24px',
-            fontSize: '11px'
-        });
-        cancelButton.addEventListener('mouseenter', () => {
-            cancelButton.style.backgroundColor = '#2a2a2a';
-            cancelButton.style.color = '#4CAF50';
-            cancelButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.GREEN;
-        });
-        cancelButton.addEventListener('mouseleave', () => {
-            cancelButton.style.backgroundColor = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_BG;
-            cancelButton.style.color = UI_CONSTANTS.BUTTON_COLORS.INACTIVE_TEXT;
-            cancelButton.style.textShadow = UI_CONSTANTS.TEXT_SHADOW.NONE;
-        });
-        
-        cancelButton.addEventListener('click', closeMenu);
-        
-        buttonContainer.appendChild(saveButton);
-        if (hasCustomAutodusterStats(equipmentName)) {
-            buttonContainer.appendChild(resetButton);
-        }
-        buttonContainer.appendChild(cancelButton);
-        menu.appendChild(buttonContainer);
-        
-        // Close menu function
-        function closeMenu() {
-            // Remove event listeners before removing from DOM
-            overlay.removeEventListener('mousedown', overlayClickHandler);
-            overlay.removeEventListener('click', overlayClickHandler);
-            document.removeEventListener('keydown', escHandler);
-            
-            // Remove modal click handlers if they exist
-            if (openContextMenu && openContextMenu.modalClickHandler && openContextMenu.modalContent) {
-                openContextMenu.modalContent.removeEventListener('mousedown', openContextMenu.modalClickHandler);
-                openContextMenu.modalContent.removeEventListener('click', openContextMenu.modalClickHandler);
-            }
-            
-            if (overlay.parentNode) {
-                overlay.parentNode.removeChild(overlay);
-            }
-            if (menu.parentNode) {
-                menu.parentNode.removeChild(menu);
-            }
-            // Clear the global reference
-            if (openContextMenu && (openContextMenu.overlay === overlay || openContextMenu.menu === menu)) {
-                openContextMenu = null;
-            }
-            if (onClose) {
-                onClose();
-            }
-        }
-        
-        // Store reference to this menu
-        openContextMenu = {
-            overlay: overlay,
-            menu: menu,
-            closeMenu: closeMenu
-        };
-        
-        // Close on overlay click/mousedown
-        const overlayClickHandler = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            closeMenu();
-        };
-        
-        // Close on ESC key
-        const escHandler = (e) => {
-            if (e.key === 'Escape') {
-                closeMenu();
-            }
-        };
-        
-        // Append to document first (overlay first, then menu on top)
-        document.body.appendChild(overlay);
-        document.body.appendChild(menu);
-        
-        // Attach event listeners after elements are in DOM
-        overlay.addEventListener('mousedown', overlayClickHandler);
-        overlay.addEventListener('click', overlayClickHandler);
-        document.addEventListener('keydown', escHandler);
-        
-        // Also close menu when clicking inside the autoseller modal (but outside the menu)
-        const modalContent = document.querySelector('[role="dialog"][data-state="open"]');
-        if (modalContent) {
-            const modalClickHandler = (e) => {
-                // Only close if click is not on the menu itself
-                if (!menu.contains(e.target)) {
-                    closeMenu();
-                    modalContent.removeEventListener('mousedown', modalClickHandler);
-                    modalContent.removeEventListener('click', modalClickHandler);
-                }
-            };
-            modalContent.addEventListener('mousedown', modalClickHandler);
-            modalContent.addEventListener('click', modalClickHandler);
-            openContextMenu.modalClickHandler = modalClickHandler;
-            openContextMenu.modalContent = modalContent;
-        }
-        
-        // Prevent clicks on menu from closing it (stop propagation to overlay)
-        menu.addEventListener('mousedown', (e) => {
-            e.stopPropagation();
-        });
-        menu.addEventListener('click', (e) => {
-            e.stopPropagation();
-        });
-        
-        // Adjust position if menu goes off screen
-        const rect = menu.getBoundingClientRect();
-        if (rect.right > window.innerWidth) {
-            menu.style.left = `${window.innerWidth - rect.width - 10}px`;
-        }
-        if (rect.bottom > window.innerHeight) {
-            menu.style.top = `${window.innerHeight - rect.height - 10}px`;
-        }
-        
-        return menu;
+        return menu.menu;
     }
 
     // =======================
@@ -5579,6 +4354,7 @@
             if (!columnsContainer) {
                 columnsContainer = document.createElement('div');
                 columnsContainer.className = 'creature-columns-container';
+                columnsContainer.style.marginTop = '6px';
                 columnsContainer.style.display = 'flex';
                 columnsContainer.style.gap = '8px';
                 columnsContainer.style.justifyContent = 'center';
@@ -5720,6 +4496,7 @@
             if (!columnsContainer) {
                 columnsContainer = document.createElement('div');
                 columnsContainer.className = 'equipment-columns-container';
+                columnsContainer.style.marginTop = '6px';
                 columnsContainer.style.display = 'flex';
                 columnsContainer.style.gap = '8px';
                 columnsContainer.style.justifyContent = 'center';
@@ -5963,344 +4740,205 @@
         section.style.height = '100%';
         section.style.minHeight = '0';
         
-        // Skip description and warning for autosqueeze and autoduster
-        if (opts.summaryType !== 'Autosqueeze' && opts.summaryType !== 'Autoduster') {
-            const descWrapper = createDescriptionRow(opts.desc);
-            section.appendChild(descWrapper);
-            
-            const warningText = opts.summaryType === 'Autosell' 
-                ? t('mods.autoseller.warningSellAll')
-                : t('mods.autoseller.warningSqueezeAll');
-            const warningWrapper = createWarningRow(warningText, true);
-            section.appendChild(warningWrapper);
-        }
+        let inputMin = null;
+        let inputMax = null;
         
-        // For autosqueeze and autoduster, use a different layout structure to match autoplant
-        let contentArea, checkbox, label, inputMin, inputMax, minCountInput = null;
+        // Autosqueeze/Autoduster layout: enable/disable button and gene inputs at top, then creature columns with autofit
+        const settings = getSettings();
+        const isAutoduster = opts.summaryType === 'Autoduster';
+        const settingsKeys = getSettingsKeys(opts.summaryType);
+        const checkedKey = settingsKeys.checked;
+        const genesMinKey = settingsKeys.genesMin;
+        const genesMaxKey = settingsKeys.genesMax;
+        const isEnabled = settings[checkedKey] || false;
         
-        if (opts.summaryType === 'Autosqueeze' || opts.summaryType === 'Autoduster') {
-            // Autosqueeze/Autoduster layout: enable/disable button and gene inputs at top, then creature columns with autofit
-            const settings = getSettings();
-            const isAutoduster = opts.summaryType === 'Autoduster';
-            const settingsKeys = getSettingsKeys(opts.summaryType);
-            const checkedKey = settingsKeys.checked;
-            const genesMinKey = settingsKeys.genesMin;
-            const genesMaxKey = settingsKeys.genesMax;
-            const isEnabled = settings[checkedKey] || false;
+        // Create toggleable button - red when disabled, green when enabled
+        const toggleButton = document.createElement('button');
+        toggleButton.type = 'button';
+        toggleButton.textContent = opts.label || (opts.summaryType === 'Autoduster' ? 'Autodust' : 'Autosqueeze');
+        
+        // Apply button styles using helper function
+        applyButtonStyles(toggleButton, isEnabled, 'green', { marginBottom: UI_CONSTANTS.SPACING.MARGIN_BOTTOM_BUTTON });
+        
+        toggleButton.addEventListener('click', () => {
+            const currentSettings = getSettings();
+            const newState = !currentSettings[checkedKey];
+            const settingsUpdate = {};
+            settingsUpdate[checkedKey] = newState;
+            setSettings(settingsUpdate);
             
-            // Create toggleable button - red when disabled, green when enabled
-            const toggleButton = document.createElement('button');
-            toggleButton.className = 'pixel-font-14';
-            toggleButton.type = 'button';
-            toggleButton.textContent = opts.label || (opts.summaryType === 'Autoduster' ? 'Autodust' : 'Autosqueeze');
+            // Update button appearance using helper function
+            applyButtonStyles(toggleButton, newState, 'green', { marginBottom: UI_CONSTANTS.SPACING.MARGIN_BOTTOM_BUTTON });
             
-            // Apply button styles using helper function
-            applyButtonStyles(toggleButton, isEnabled, 'green', { marginBottom: UI_CONSTANTS.SPACING.MARGIN_BOTTOM_BUTTON });
+            // Update widget immediately when tab is enabled/disabled
+            manageAutosellerWidget();
+            updateAutosellerSessionWidget();
             
-            toggleButton.addEventListener('click', () => {
-                const currentSettings = getSettings();
-                const newState = !currentSettings[checkedKey];
+            // Update summary if it exists
+            if (typeof updateSummary === 'function') {
+                updateSummary();
+            }
+        });
+        
+        section.appendChild(toggleButton);
+        
+        // Create a dummy checkbox for compatibility with existing code
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.classList.add('ba-check');
+        checkbox.id = opts.persistKey + '-checkbox';
+        checkbox.checked = isEnabled;
+        // Sync checkbox with button state
+        Object.defineProperty(checkbox, 'checked', {
+            get: () => {
+                const settings = getSettings();
+                return settings[checkedKey] || false;
+            },
+            set: (value) => {
                 const settingsUpdate = {};
-                settingsUpdate[checkedKey] = newState;
+                settingsUpdate[checkedKey] = value;
                 setSettings(settingsUpdate);
-                
                 // Update button appearance using helper function
-                applyButtonStyles(toggleButton, newState, 'green', { marginBottom: UI_CONSTANTS.SPACING.MARGIN_BOTTOM_BUTTON });
-                
-                // Update widget immediately when tab is enabled/disabled
+                applyButtonStyles(toggleButton, value, 'green', { marginBottom: UI_CONSTANTS.SPACING.MARGIN_BOTTOM_BUTTON });
+                // Update widget immediately when checkbox state changes
                 manageAutosellerWidget();
                 updateAutosellerSessionWidget();
-                
-                // Update summary if it exists
-                if (typeof updateSummary === 'function') {
-                    updateSummary();
-                }
-            });
-            
-            section.appendChild(toggleButton);
-            
-            // Create a dummy checkbox for compatibility with existing code
-            checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.classList.add('ba-check');
-            checkbox.id = opts.persistKey + '-checkbox';
-            checkbox.checked = isEnabled;
-            // Sync checkbox with button state
-            Object.defineProperty(checkbox, 'checked', {
-                get: () => {
-                    const settings = getSettings();
-                    return settings[checkedKey] || false;
-                },
-                set: (value) => {
-                    const settingsUpdate = {};
-                    settingsUpdate[checkedKey] = value;
-                    setSettings(settingsUpdate);
-                    // Update button appearance using helper function
-                    applyButtonStyles(toggleButton, value, 'green', { marginBottom: UI_CONSTANTS.SPACING.MARGIN_BOTTOM_BUTTON });
-                    // Update widget immediately when checkbox state changes
-                    manageAutosellerWidget();
-                    updateAutosellerSessionWidget();
-                }
-            });
-            
-            label = null; // No label needed for button
-            
-            // Create gene input row with same style as autoplant (skip for autoduster)
-            if (!isAutoduster) {
-                const genesContainer = document.createElement('div');
-                genesContainer.style.display = 'flex';
-                genesContainer.style.alignItems = 'center';
-                genesContainer.style.justifyContent = 'flex-start';
-                genesContainer.style.gap = '6px';
-                genesContainer.style.marginTop = UI_CONSTANTS.SPACING.GAP_SMALL;
-                genesContainer.style.marginBottom = UI_CONSTANTS.SPACING.GAP_SMALL;
-                
-                const genesLabel = document.createElement('label');
-                genesLabel.className = 'pixel-font-14';
-                genesLabel.textContent = t('mods.autoseller.squeezeGenesBetween');
-                genesLabel.style.fontSize = UI_CONSTANTS.INPUT_STYLES.FONT_SIZE_MEDIUM;
-                genesLabel.style.color = UI_CONSTANTS.BUTTON_COLORS.PRIMARY_TEXT;
-                
-                const inputStyles = UI_CONSTANTS.INPUT_STYLES;
-                const colors = UI_CONSTANTS.BUTTON_COLORS;
-                
-                const genesInputMin = document.createElement('input');
-                genesInputMin.type = 'number';
-                genesInputMin.classList.add('ba-num');
-                genesInputMin.min = opts.inputMin || 80;
-                genesInputMin.max = opts.inputMax || 100;
-                genesInputMin.step = '1';
-                genesInputMin.value = settings[genesMinKey] !== undefined ? settings[genesMinKey] : (opts.defaultMin || 80);
-                Object.assign(genesInputMin.style, {
-                    width: '50px',
-                    padding: inputStyles.PADDING,
-                    fontSize: inputStyles.FONT_SIZE_SMALL,
-                    textAlign: 'center',
-                    backgroundColor: inputStyles.BACKGROUND,
-                    color: colors.PRIMARY_TEXT,
-                    border: inputStyles.BORDER,
-                    borderRadius: inputStyles.BORDER_RADIUS
-                });
-                
-                const betweenText = document.createElement('span');
-                betweenText.className = 'pixel-font-14';
-                betweenText.textContent = 'and';
-                betweenText.style.fontSize = inputStyles.FONT_SIZE_MEDIUM;
-                betweenText.style.color = colors.PRIMARY_TEXT;
-                
-                const genesInputMax = document.createElement('input');
-                genesInputMax.type = 'number';
-                genesInputMax.classList.add('ba-num');
-                genesInputMax.min = opts.inputMin || 80;
-                genesInputMax.max = opts.inputMax || 100;
-                genesInputMax.step = '1';
-                genesInputMax.value = settings[genesMaxKey] !== undefined ? settings[genesMaxKey] : (opts.defaultMax || 100);
-                Object.assign(genesInputMax.style, {
-                    width: '50px',
-                    padding: inputStyles.PADDING,
-                    fontSize: inputStyles.FONT_SIZE_SMALL,
-                    textAlign: 'center',
-                    backgroundColor: inputStyles.BACKGROUND,
-                    color: colors.PRIMARY_TEXT,
-                    border: inputStyles.BORDER,
-                    borderRadius: inputStyles.BORDER_RADIUS
-                });
-                
-                // Validation function to ensure min <= max
-                function validateSqueezeInputs(e) {
-                    const inputMin = opts.inputMin || 80;
-                    const inputMax = opts.inputMax || 100;
-                    const defaultMin = opts.defaultMin || 80;
-                    const defaultMax = opts.defaultMax || 100;
-                    
-                    let minVal = validateGeneInput(genesInputMin.value, inputMin, inputMax, defaultMin);
-                    let maxVal = validateGeneInput(genesInputMax.value, inputMin, inputMax, defaultMax);
-                    
-                    if (e && e.target === genesInputMin && minVal >= maxVal) {
-                        maxVal = Math.min(inputMax, minVal + 1);
-                    } else if (e && e.target === genesInputMax && maxVal <= minVal) {
-                        minVal = Math.max(inputMin, maxVal - 1);
-                    }
-                    
-                    genesInputMin.value = minVal;
-                    genesInputMax.value = maxVal;
-                    const settingsUpdate = {};
-                    settingsUpdate[genesMinKey] = minVal;
-                    settingsUpdate[genesMaxKey] = maxVal;
-                    setSettings(settingsUpdate);
-                }
-                
-                genesInputMin.addEventListener('input', validateSqueezeInputs);
-                genesInputMax.addEventListener('input', validateSqueezeInputs);
-                genesInputMin.addEventListener('blur', validateSqueezeInputs);
-                genesInputMax.addEventListener('blur', validateSqueezeInputs);
-                
-                const genesPercent = document.createElement('span');
-                genesPercent.className = 'pixel-font-14';
-                genesPercent.textContent = '%';
-                genesPercent.style.fontSize = inputStyles.FONT_SIZE_MEDIUM;
-                genesPercent.style.color = colors.PRIMARY_TEXT;
-                
-                genesContainer.appendChild(genesLabel);
-                genesContainer.appendChild(genesInputMin);
-                genesContainer.appendChild(betweenText);
-                genesContainer.appendChild(genesInputMax);
-                genesContainer.appendChild(genesPercent);
-                section.appendChild(genesContainer);
-                
-                inputMin = genesInputMin;
-                inputMax = genesInputMax;
-            } else {
-                // For autoduster, set inputMin and inputMax to null since we don't have inputs
-                inputMin = null;
-                inputMax = null;
             }
-        } else {
-            // Other sections use the original content area layout
-            contentArea = document.createElement('div');
-            contentArea.style.display = 'flex';
-            contentArea.style.flexDirection = 'column';
-            contentArea.style.flex = '1 1 0';
-            contentArea.style.minHeight = '0';
-            contentArea.style.justifyContent = 'center';
-            contentArea.style.gap = '12px';
-            
-            const { row: row1, checkbox: cb, label: lbl } = createCheckboxRow(opts.persistKey, opts.label, opts.icon);
-            checkbox = cb;
-            label = lbl;
-            
-            // Store reference to Autosell checkbox globally for mutual exclusivity
-            if (opts.persistKey === 'autosell') {
-                window.autosellCheckbox = checkbox;
-            }
-            contentArea.appendChild(row1);
-            
-            const { row: row2, inputMin: iMin, inputMax: iMax } = createGeneInputRow(opts);
-            inputMin = iMin;
-            inputMax = iMax;
-            contentArea.appendChild(row2);
-            
-            const { row: row3, minCountInput: minCount } = createMinCountRow(opts);
-            contentArea.appendChild(row3);
-            minCountInput = minCount;
-        }
+        });
         
-        // Only add validateInputs for sections that have input fields (autosqueeze and autoduster have their own validation or no inputs)
-        if (opts.summaryType !== 'Autosqueeze' && opts.summaryType !== 'Autoduster' && inputMin && inputMax) {
-            function validateInputs(e) {
-                let minVal = Math.max(opts.inputMin, Math.min(opts.inputMax, parseInt(inputMin.value, 10) || opts.inputMin));
-                let maxVal = Math.max(opts.inputMin, Math.min(opts.inputMax, parseInt(inputMax.value, 10) || opts.inputMax));
+        // Create gene input row with same style as autoplant (skip for autoduster)
+        if (!isAutoduster) {
+            const genesContainer = document.createElement('div');
+            genesContainer.style.display = 'flex';
+            genesContainer.style.alignItems = 'center';
+            genesContainer.style.justifyContent = 'flex-start';
+            genesContainer.style.gap = '6px';
+            genesContainer.style.marginTop = UI_CONSTANTS.SPACING.GAP_SMALL;
+            genesContainer.style.marginBottom = UI_CONSTANTS.SPACING.GAP_SMALL;
+            
+            const genesLabel = document.createElement('label');
+            genesLabel.className = 'pixel-font-14';
+            genesLabel.textContent = t('mods.autoseller.squeezeGenesBetween');
+            
+            const genesInputMin = document.createElement('input');
+            genesInputMin.type = 'number';
+            genesInputMin.min = opts.inputMin || 80;
+            genesInputMin.max = opts.inputMax || 100;
+            genesInputMin.step = '1';
+            genesInputMin.value = settings[genesMinKey] !== undefined ? settings[genesMinKey] : (opts.defaultMin || 80);
+            genesInputMin.className = 'ba-num pixel-font-14';
+            genesInputMin.style.width = '50px';
+            
+            const betweenText = document.createElement('span');
+            betweenText.className = 'pixel-font-14';
+            betweenText.textContent = t('mods.autoseller.and') || 'and';
+            
+            const genesInputMax = document.createElement('input');
+            genesInputMax.type = 'number';
+            genesInputMax.min = opts.inputMin || 80;
+            genesInputMax.max = opts.inputMax || 100;
+            genesInputMax.step = '1';
+            genesInputMax.value = settings[genesMaxKey] !== undefined ? settings[genesMaxKey] : (opts.defaultMax || 100);
+            genesInputMax.className = 'ba-num pixel-font-14';
+            genesInputMax.style.width = '50px';
+            
+            // Validation function to ensure min <= max
+            function validateSqueezeInputs(e) {
+                const inputMin = opts.inputMin || 80;
+                const inputMax = opts.inputMax || 100;
+                const defaultMin = opts.defaultMin || 80;
+                const defaultMax = opts.defaultMax || 100;
                 
-                if (e && e.target === inputMin && minVal >= maxVal) {
-                    maxVal = Math.min(opts.inputMax, minVal + 1);
-                } else if (e && e.target === inputMax && maxVal <= minVal) {
-                    minVal = Math.max(opts.inputMin, maxVal - 1);
+                let minVal = validateGeneInput(genesInputMin.value, inputMin, inputMax, defaultMin);
+                let maxVal = validateGeneInput(genesInputMax.value, inputMin, inputMax, defaultMax);
+                
+                if (e && e.target === genesInputMin && minVal >= maxVal) {
+                    maxVal = Math.min(inputMax, minVal + 1);
+                } else if (e && e.target === genesInputMax && maxVal <= minVal) {
+                    minVal = Math.max(inputMin, maxVal - 1);
                 }
                 
-                inputMin.value = minVal;
-                inputMax.value = maxVal;
+                genesInputMin.value = minVal;
+                genesInputMax.value = maxVal;
+                const settingsUpdate = {};
+                settingsUpdate[genesMinKey] = minVal;
+                settingsUpdate[genesMaxKey] = maxVal;
+                setSettings(settingsUpdate);
             }
             
-            inputMin.addEventListener('input', validateInputs);
-            inputMax.addEventListener('input', validateInputs);
-            inputMin.addEventListener('blur', validateInputs);
-            inputMax.addEventListener('blur', validateInputs);
+            // 'change', not 'input': a half-typed number must not widen what gets squeezed
+            genesInputMin.addEventListener('change', validateSqueezeInputs);
+            genesInputMax.addEventListener('change', validateSqueezeInputs);
+            
+            const genesPercent = document.createElement('span');
+            genesPercent.className = 'pixel-font-14';
+            genesPercent.textContent = '%';
+            
+            genesContainer.appendChild(genesLabel);
+            genesContainer.appendChild(genesInputMin);
+            genesContainer.appendChild(betweenText);
+            genesContainer.appendChild(genesInputMax);
+            genesContainer.appendChild(genesPercent);
+            section.appendChild(genesContainer);
+            
+            inputMin = genesInputMin;
+            inputMax = genesInputMax;
         }
 
         const summary = document.createElement('div');
-        summary.className = 'pixel-font-16';
-        summary.style.color = '#ffe066';
-        summary.style.fontSize = '13px';
-        summary.style.margin = '8px 0 0 0';
+        summary.className = 'pixel-font-14';
+        summary.style.margin = '0';
         
-        // Layout structure differs for autosqueeze and autoduster vs other sections
-        if (opts.summaryType === 'Autosqueeze' || opts.summaryType === 'Autoduster') {
-            // Autosqueeze/Autoduster: checkbox and inputs at top, then creature columns with autofit, then status at bottom
-            // Status area at bottom (create first so we can insert columns before it)
-            const statusArea = document.createElement('div');
-            statusArea.style.display = 'flex';
-            statusArea.style.flexDirection = 'column';
-            statusArea.style.width = '100%';
-            statusArea.style.flexShrink = '0';
-            
-            const separator = document.createElement('div');
-            separator.className = 'separator my-2.5';
-            separator.setAttribute('role', 'none');
-            separator.style.margin = '16px 0px 6px';
-            
-            statusArea.appendChild(separator);
-            statusArea.appendChild(summary);
-            section.appendChild(statusArea);
-            
-            // Add filter columns (insert before status area, with autofit)
-            const ignoreListKey = opts.summaryType === 'Autoduster' ? 'autodusterIgnoreList' : 'autosqueezeIgnoreList';
-            if (opts.summaryType === 'Autoduster') {
-                // Use equipment filter columns for autoduster
-                createEquipmentFilterColumns({
-                    container: section,
-                    settingKey: ignoreListKey,
-                    insertBefore: statusArea,
-                    actionTitle: t('mods.autoseller.actionTitleDisenchant'),
-                    enableContextMenu: true, // Enable context menu for autoduster stat selection
-                    onUpdate: () => {
-                        // Ignore list is applied during processing
-                        // Update summary to show ignore count
-                        if (typeof updateSummary === 'function') {
-                            updateSummary();
-                        }
+        // Autosqueeze/Autoduster: checkbox and inputs at top, then creature columns with autofit, then status at bottom
+        // Status area at bottom (create first so we can insert columns before it)
+        const statusArea = document.createElement('div');
+        statusArea.style.display = 'flex';
+        statusArea.style.flexDirection = 'column';
+        statusArea.style.width = '100%';
+        statusArea.style.flexShrink = '0';
+        statusArea.style.margin = '10px 0';
+        
+        statusArea.appendChild(summary);
+        section.appendChild(statusArea);
+        
+        // Add filter columns (insert before status area, with autofit)
+        const ignoreListKey = opts.summaryType === 'Autoduster' ? 'autodusterIgnoreList' : 'autosqueezeIgnoreList';
+        if (opts.summaryType === 'Autoduster') {
+            // Use equipment filter columns for autoduster
+            createEquipmentFilterColumns({
+                container: section,
+                settingKey: ignoreListKey,
+                insertBefore: statusArea,
+                actionTitle: t('mods.autoseller.actionTitleDisenchant'),
+                enableContextMenu: true, // Enable context menu for autoduster stat selection
+                onUpdate: () => {
+                    // Ignore list is applied during processing
+                    // Update summary to show ignore count
+                    if (typeof updateSummary === 'function') {
+                        updateSummary();
                     }
-                });
-            } else {
-                // Use creature filter columns for autosqueeze
-                createCreatureFilterColumns({
-                    container: section,
-                    settingKey: ignoreListKey,
-                    insertBefore: statusArea,
-                    actionTitle: t('mods.autoseller.actionTitleSqueeze'),
-                    enableContextMenu: true, // Enable right-click context menu for autosqueeze creatures
-                    showKeepRangeLock: false, // Don't show lock for autosqueeze
-                    onUpdate: () => {
-                        // Ignore list is applied during processing
-                        // Update summary to show ignore count
-                        if (typeof updateSummary === 'function') {
-                            updateSummary();
-                        }
-                    }
-                });
-            }
+                }
+            });
         } else {
-            // Other sections: use original layout with content area
-            // First separator
-            const separator = document.createElement('div');
-            separator.className = 'separator my-2.5';
-            separator.setAttribute('role', 'none');
-            separator.style.margin = '6px 0px';
-            separator.style.flexShrink = '0';
-            section.appendChild(separator);
-            
-            // Add content area between separators
-            section.appendChild(contentArea);
-            
-            // Status area at bottom
-            const statusArea = document.createElement('div');
-            statusArea.style.display = 'flex';
-            statusArea.style.flexDirection = 'column';
-            statusArea.style.justifyContent = 'flex-end';
-            statusArea.style.flexShrink = '0';
-            statusArea.style.marginTop = 'auto';
-            const separator2 = document.createElement('div');
-            separator2.className = 'separator my-2.5';
-            separator2.setAttribute('role', 'none');
-            separator2.style.margin = '6px 0px';
-            statusArea.appendChild(separator2);
-            statusArea.appendChild(summary);
-            section.appendChild(statusArea);
+            // Use creature filter columns for autosqueeze
+            createCreatureFilterColumns({
+                container: section,
+                settingKey: ignoreListKey,
+                insertBefore: statusArea,
+                actionTitle: t('mods.autoseller.actionTitleSqueeze'),
+                enableContextMenu: true, // Enable right-click context menu for autosqueeze creatures
+                showKeepRangeLock: false, // Don't show lock for autosqueeze
+                onUpdate: () => {
+                    // Ignore list is applied during processing
+                    // Update summary to show ignore count
+                    if (typeof updateSummary === 'function') {
+                        updateSummary();
+                    }
+                }
+            });
         }
-        
+
         checkbox.tabIndex = 1;
-        if (label) {
-            label.htmlFor = checkbox.id;
-        }
         if (inputMin && inputMax) {
             inputMin.tabIndex = 2;
             inputMax.tabIndex = 3;
@@ -6309,28 +4947,10 @@
             inputMin.setAttribute('autocomplete', 'off');
             inputMax.setAttribute('autocomplete', 'off');
         }
-        const focusableElements = [checkbox];
-        if (inputMin) focusableElements.push(inputMin);
-        if (inputMax) focusableElements.push(inputMax);
-        focusableElements.forEach(el => {
-            el.addEventListener('focus', () => {
-                el.style.boxShadow = '0 0 0 2px #ffe066, 0 0 8px #ffe06677';
-            });
-            el.addEventListener('blur', () => {
-                el.style.boxShadow = '';
-            });
-        });
-        focusableElements.forEach(el => {
-            el.addEventListener('change', () => {
-                el.style.boxShadow = '0 0 0 2px #ffe066, 0 0 8px #ffe06677';
-                setTimeout(() => { el.style.boxShadow = ''; }, 400);
-            });
-        });
         const saved = getSettings();
         if (typeof saved[opts.persistKey + 'Checked'] === 'boolean') checkbox.checked = saved[opts.persistKey + 'Checked'];
         if (inputMin && typeof saved[opts.persistKey + 'GenesMin'] === 'number') inputMin.value = saved[opts.persistKey + 'GenesMin'];
         if (inputMax && typeof saved[opts.persistKey + 'GenesMax'] === 'number') inputMax.value = saved[opts.persistKey + 'GenesMax'];
-        if (minCountInput && typeof saved[opts.persistKey + 'MinCount'] === 'number') minCountInput.value = saved[opts.persistKey + 'MinCount'];
         function saveSettings() {
             const settingsUpdate = {
                 [opts.persistKey + 'Checked']: checkbox.checked
@@ -6342,46 +4962,15 @@
                 settingsUpdate[opts.persistKey + 'GenesMax'] = parseInt(inputMax.value, 10);
             }
             
-            // Only save minCount if the input exists (not for autosqueeze)
-            if (minCountInput) {
-                settingsUpdate[opts.persistKey + 'MinCount'] = parseInt(minCountInput.value, 10);
-            }
-            
-            // Track last active mode when autosell is checked
-            if (opts.persistKey === 'autosell' && checkbox.checked) {
-                settingsUpdate.lastActiveMode = 'autosell';
-            }
-            
             setSettings(settingsUpdate);
             
             // Update widget visibility when checkbox state changes
             // Don't reset stats when enabling/disabling features - preserve session stats
             manageAutosellerWidget();
-            
-            // If Autosell is being checked, uncheck Autoplant
-            if (opts.persistKey === 'autosell' && checkbox.checked) {
-                setTimeout(() => {
-                    // Try to find the Autoplant checkbox using stored reference or DOM search
-                    let autoplantCheckbox = window.autoplantCheckbox;
-                    if (!autoplantCheckbox) {
-                        // Fallback to DOM search
-                        autoplantCheckbox = document.querySelector('input[id="autoplant-checkbox"]');
-                    }
-                    
-                    if (autoplantCheckbox && autoplantCheckbox.checked) {
-                        console.log('[Autoseller] Autosell enabled, disabling Autoplant (mutual exclusivity)');
-                        autoplantCheckbox.checked = false;
-                        autoplantCheckbox.dispatchEvent(new Event('change'));
-                    }
-                }, 0);
-            }
         }
         const settingsInputs = [checkbox];
         if (inputMin) settingsInputs.push(inputMin);
         if (inputMax) settingsInputs.push(inputMax);
-        if (minCountInput) {
-            settingsInputs.push(minCountInput);
-        }
         settingsInputs.forEach(el => {
             el.addEventListener('change', saveSettings);
         });
@@ -6392,30 +4981,15 @@
                 const monsters = globalThis.state?.player?.getSnapshot?.()?.context?.monsters || [];
                 if (!Array.isArray(monsters)) throw new Error('Creature list unavailable');
                 
-                if (type === 'Autosell') {
-                    const eligibleMonsters = [];
-                    for (const monster of monsters) {
-                        if (typeof monster.genes === 'number' && 
-                            monster.genes >= minThreshold && 
-                            monster.genes <= maxThreshold) {
-                            const inDaycare = await isCreatureInDaycare(monster.id);
-                            if (!inDaycare) {
-                                eligibleMonsters.push(monster);
-                            }
-                        }
-                    }
-                    return eligibleMonsters.length;
-                } else {
-                    return monsters.filter(m => 
-                        typeof m.genes === 'number' && 
-                        m.genes >= minThreshold && 
-                        m.genes <= maxThreshold
-                    ).length;
-                }
+                return monsters.filter(m => 
+                    typeof m.genes === 'number' && 
+                    m.genes >= minThreshold && 
+                    m.genes <= maxThreshold
+                ).length;
             } catch (e) {
                 console.warn(`[${modName}][WARN][safeGetCreatureCount] Error getting creature count for ${type}: ${e?.message || 'Unknown error'}`, e);
                 summaryDiv.textContent = `${type} error: ${e?.message || 'Unknown error'}`;
-                summaryDiv.style.color = '#ff6b6b';
+                summaryDiv.className = 'pixel-font-14 text-invalid';
                 return null;
             }
         }
@@ -6435,7 +5009,7 @@
                 } else {
                     summary.textContent = tReplace('mods.autoseller.statusDisabled', { type: opts.summaryType });
                 }
-                summary.style.color = checkbox.checked ? '#4CAF50' : '#ff6b6b';
+                summary.className = `pixel-font-14 ${checkbox.checked ? 'text-valid' : 'text-invalid'}`;
                 return;
             }
             
@@ -6444,43 +5018,23 @@
             let count = await safeGetCreatureCount(minVal, maxVal, checkbox.checked, summary, opts.summaryType);
             if (typeof count === 'number') {
                 if (checkbox.checked) {
-                    if (opts.summaryType === 'Autosell') {
-                        const minCountVal = minCountInput ? parseInt(minCountInput.value, 10) : 1;
-                        summary.textContent = tReplace('mods.autoseller.summarySelling', { min: minVal, max: maxVal, minCount: minCountVal });
-                    } else if (opts.summaryType === 'Autosqueeze') {
-                        // Autosqueeze only processes serverResults, so no min count needed
-                        let statusText = tReplace('mods.autoseller.summarySqueezingFromRewards', { min: minVal, max: maxVal });
-                        const ignoreList = settings.autosqueezeIgnoreList || [];
-                        if (ignoreList.length > 0) {
-                            const plural = ignoreList.length === 1 ? '' : 's';
-                            statusText += tReplace('mods.autoseller.ignoringCreatures', { count: ignoreList.length, plural });
-                        }
-                        summary.textContent = statusText;
-                    } else {
-                        const minCountVal = minCountInput ? parseInt(minCountInput.value, 10) : 1;
-                        const plural = count === 1 ? '' : 's';
-                        // Portuguese ending: "ser" + "á" (singular) / "ão" (plural)
-                        const plural2 = count === 1 ? 'á' : 'ão';
-                        summary.textContent = tReplace('mods.autoseller.summaryCreatures', { 
-                            count: count, 
-                            plural: plural,
-                            plural2: plural2,
-                            type: opts.summaryType.toLowerCase(),
-                            minCount: minCountVal
-                        });
+                    // Autosqueeze only processes serverResults, so no min count needed
+                    let statusText = tReplace('mods.autoseller.summarySqueezingFromRewards', { min: minVal, max: maxVal });
+                    const ignoreList = settings.autosqueezeIgnoreList || [];
+                    if (ignoreList.length > 0) {
+                        const plural = ignoreList.length === 1 ? '' : 's';
+                        statusText += tReplace('mods.autoseller.ignoringCreatures', { count: ignoreList.length, plural });
                     }
+                    summary.textContent = statusText;
                 } else {
                     summary.textContent = tReplace('mods.autoseller.statusDisabled', { type: opts.summaryType });
                 }
-                summary.style.color = checkbox.checked ? '#4CAF50' : '#ff6b6b'; // Green when enabled, red when disabled
+                summary.className = `pixel-font-14 ${checkbox.checked ? 'text-valid' : 'text-invalid'}`;
             }
         }
         const summaryInputs = [checkbox];
         if (inputMin) summaryInputs.push(inputMin);
         if (inputMax) summaryInputs.push(inputMax);
-        if (minCountInput) {
-            summaryInputs.push(minCountInput);
-        }
         summaryInputs.forEach(el => {
             el.addEventListener('input', () => updateSummary());
             el.addEventListener('change', () => updateSummary());
@@ -6489,9 +5043,6 @@
         section._checkbox = checkbox;
         if (inputMin) section._inputMin = inputMin;
         if (inputMax) section._inputMax = inputMax;
-        if (minCountInput) {
-            section._minCountInput = minCountInput;
-        }
 
         return section;
     }
@@ -8058,16 +6609,14 @@
         if (modalWidth >= UI_CONSTANTS.MODAL_WIDTH) {
             return {
                 contentWidth: UI_CONSTANTS.MODAL_WIDTH - 30,
-                leftWidth: UI_CONSTANTS.LEFT_COLUMN_WIDTH,
-                rightWidth: UI_CONSTANTS.RIGHT_COLUMN_WIDTH
+                leftWidth: UI_CONSTANTS.LEFT_COLUMN_WIDTH
             };
         }
         const leftWidth = Math.min(
             UI_CONSTANTS.LEFT_COLUMN_WIDTH,
             Math.max(90, Math.floor(contentWidth * 0.32))
         );
-        const rightWidth = Math.max(120, contentWidth - leftWidth - 18);
-        return { contentWidth, leftWidth, rightWidth };
+        return { contentWidth, leftWidth };
     }
 
     function getAutosellerDialog(modalRef) {
@@ -8088,7 +6637,7 @@
         if (!dialog) return;
 
         const { width, height } = dimensions;
-        const { contentWidth, leftWidth, rightWidth } = getAutosellerColumnWidths(width);
+        const { contentWidth, leftWidth } = getAutosellerColumnWidths(width);
 
         dialog.style.width = `${width}px`;
         dialog.style.minWidth = '0';
@@ -8160,14 +6709,6 @@
             });
         }
 
-        if (elements?.rightColumn) {
-            Object.assign(elements.rightColumn.style, {
-                width: `${rightWidth}px`,
-                minWidth: '0',
-                maxWidth: `${rightWidth}px`,
-                flex: `1 1 ${rightWidth}px`
-            });
-        }
     }
 
     function setupAutosellerModalResponsiveLayout(modalRef, elements) {
@@ -8217,7 +6758,7 @@
 
             // Create main content container with tabs (Mod Settings style)
             const content = document.createElement('div');
-            content.className = 'autoseller-modal-root';
+            content.className = 'autoseller-modal-root pixel-font-14 text-whiteRegular';
             
             // Apply sizing and layout styles to content
             const contentWidth = columnWidths.contentWidth;
@@ -8232,11 +6773,7 @@
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
-                flex: '1 1 auto',
-                border: '6px solid transparent',
-                borderImage: 'url("' + window.BAAssets.url('3-frame') + '") 6 fill',
-                backgroundImage: 'url("' + window.BAAssets.url('background-dark') + '")',
-                padding: '8px'
+                flex: '1 1 auto'
             });
             
             // Create main content container with 2-column layout
@@ -8245,7 +6782,7 @@
             Object.assign(mainContent.style, {
                 display: 'flex',
                 flexDirection: 'row',
-                gap: '8px',
+                gap: '2px',
                 height: 'auto',
                 flex: '1 1 0',
                 minHeight: '0',
@@ -8255,6 +6792,7 @@
             
             // Left column - Menu items (tabs)
             const leftColumn = document.createElement('div');
+            leftColumn.className = `ba-panel-tabs ${window.BAPanelStyle.classes.inset} ba-scroll-native`;
             Object.assign(leftColumn.style, {
                 width: `${columnWidths.leftWidth}px`,
                 minWidth: `${columnWidths.leftWidth}px`,
@@ -8263,83 +6801,49 @@
                 flex: `0 0 ${columnWidths.leftWidth}px`,
                 display: 'flex',
                 flexDirection: 'column',
-                padding: '0px',
-                margin: '0px 10px 0px 0px',
-                borderRight: '6px solid transparent',
-                borderImage: 'url("' + window.BAAssets.url('3-frame') + '") 6 fill',
+                gap: '2px',
+                padding: '4px',
                 overflowY: 'auto',
                 minHeight: '0px'
             });
             
             // Right column - Content
             const rightColumn = document.createElement('div');
+            rightColumn.className = `${window.BAPanelStyle.classes.inset} ba-scroll-native`;
             Object.assign(rightColumn.style, {
-                width: `${columnWidths.rightWidth}px`,
                 minWidth: '0',
-                maxWidth: `${columnWidths.rightWidth}px`,
-                flex: `1 1 ${columnWidths.rightWidth}px`,
+                flex: '1 1 0%',
                 height: '100%',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px',
                 overflowY: 'auto',
-                padding: '2px'
+                padding: '8px 8px 0'
             });
             
             // Helper function to apply menu item styling
             function applyMenuItemStyle(element, selected, enabled) {
-                if (selected) {
-                    element.style.border = '6px solid transparent';
-                    element.style.borderImage = 'url("' + window.BAAssets.url('1-frame-pressed') + '") 6 fill';
-                    element.style.backgroundColor = 'transparent';
-                } else {
-                    element.style.border = '6px solid transparent';
-                    element.style.borderImage = 'url("' + window.BAAssets.url('1-frame') + '") 6 fill';
-                    element.style.backgroundColor = 'transparent';
-                }
-                
-                // Apply color based on enabled/disabled state
-                const span = element.querySelector('span');
-                if (span) {
-                    if (enabled) {
-                        span.style.color = '#22c55e'; // Green when enabled
-                    } else {
-                        span.style.color = '#ef4444'; // Red when disabled
-                    }
-                }
+                window.BAPanelStyle.setTabActive(element, selected);
+                setMenuItemEnabled(element, enabled);
+            }
+            
+            // Game yes/no icon at the right end: feature on or off (the label colour shows the open tab)
+            function setMenuItemEnabled(element, enabled) {
+                if (!element) return;
+                element.querySelector('.autoseller-state-icon')?.remove();
+                const icon = window.BANativeIcon.el(enabled ? 'yes' : 'no', 12);
+                icon.classList.add('autoseller-state-icon');
+                icon.style.marginLeft = 'auto';
+                element.appendChild(icon);
             }
             
             // Function to update menu item colors based on current settings
             function updateMenuItemColors() {
                 const currentSettings = getSettings();
-                // Find menu items dynamically from DOM
-                const autoplantMenuItem = document.querySelector('[data-category="autoplant"]');
-                const autosqueezeMenuItem = document.querySelector('[data-category="autosqueeze"]');
-                const autodusterMenuItem = document.querySelector('[data-category="autoduster"]');
-                
-                if (autoplantMenuItem) {
-                    const isEnabled = currentSettings.autoMode === 'autoplant' || currentSettings.autoMode === 'autosell';
-                    const span = autoplantMenuItem.querySelector('span');
-                    if (span) {
-                        span.style.color = isEnabled ? '#22c55e' : '#ef4444';
-                    }
-                }
-                
-                if (autosqueezeMenuItem) {
-                    const isEnabled = currentSettings.autosqueezeChecked || false;
-                    const span = autosqueezeMenuItem.querySelector('span');
-                    if (span) {
-                        span.style.color = isEnabled ? '#22c55e' : '#ef4444';
-                    }
-                }
-                
-                if (autodusterMenuItem) {
-                    const isEnabled = currentSettings.autodusterChecked || false;
-                    const span = autodusterMenuItem.querySelector('span');
-                    if (span) {
-                        span.style.color = isEnabled ? '#22c55e' : '#ef4444';
-                    }
-                }
+                const setEnabled = (id, enabled) => setMenuItemEnabled(document.querySelector(`[data-category="${id}"]`), enabled);
+                setEnabled('autoplant', currentSettings.autoMode === 'autoplant' || currentSettings.autoMode === 'autosell');
+                setEnabled('autosqueeze', !!currentSettings.autosqueezeChecked);
+                setEnabled('autoduster', !!currentSettings.autodusterChecked);
             }
             
             // Store function globally so it can be called from outside the modal
@@ -8438,18 +6942,11 @@
             }
             
             menuItems.forEach(item => {
-                const menuItem = document.createElement('div');
-                menuItem.className = 'menu-item pixel-font-16';
+                const menuItem = document.createElement('button');
+                menuItem.type = 'button';
+                menuItem.className = `menu-item ba-panel-tab ${window.BAPanelStyle.classes.button}`;
                 menuItem.dataset.category = item.id;
-                Object.assign(menuItem.style, {
-                    cursor: 'pointer',
-                    padding: '2px 4px',
-                    borderRadius: '2px',
-                    textAlign: 'left',
-                    color: 'rgb(255, 255, 255)',
-                    background: 'none',
-                    filter: 'none'
-                });
+                menuItem.style.cssText = 'width: 100%; min-height: 27px; flex: 0 0 auto; justify-content: flex-start;';
                 
                 // Create inner flex container
                 const innerDiv = document.createElement('div');
@@ -8504,20 +7001,6 @@
                     // Update right column content
                     updateRightColumn(item.id);
                     autosellerActiveCategoryId = item.id;
-                });
-                
-                // Add hover effect
-                menuItem.addEventListener('mouseenter', () => {
-                    const isSelected = menuItem.style.borderImage && menuItem.style.borderImage.includes('pressed');
-                    if (!isSelected) {
-                        menuItem.style.background = 'rgba(255,255,255,0.08)';
-                    }
-                });
-                menuItem.addEventListener('mouseleave', () => {
-                    const isSelected = menuItem.style.borderImage && menuItem.style.borderImage.includes('pressed');
-                    if (!isSelected) {
-                        menuItem.style.background = 'none';
-                    }
                 });
                 
                 leftColumn.appendChild(menuItem);
@@ -8613,26 +7096,7 @@
                 height: modalDimensions.height,
                 content: content,
                 buttons: [
-                    {
-                        text: t('common.close'),
-                        primary: true,
-                        className: 'diceroller-btn',
-                        style: {
-                            width: '120px',
-                            padding: '6px 28px',
-                            margin: '0 4px',
-                            boxSizing: 'border-box',
-                            fontSize: '12px',
-                            fontWeight: 'bold',
-                            border: '6px solid transparent',
-                            borderColor: '#ffe066',
-                            borderImage: 'url(' + window.BAAssets.url('4-frame') + ') 6 fill stretch',
-                            color: '#e6d7b0',
-                            background: 'url(' + window.BAAssets.url('background-regular') + ') repeat',
-                            borderRadius: '0',
-                            fontFamily: "'Trebuchet MS', 'Arial Black', Arial, sans-serif"
-                        }
-                    }
+                    { text: t('common.close'), primary: true }
                 ]
             });
             
@@ -8657,7 +7121,7 @@
                 };
             }
 
-            const modalLayoutElements = { content, mainContent, leftColumn, rightColumn };
+            const modalLayoutElements = { content, mainContent, leftColumn };
 
             setupAutosellerModalResponsiveLayout(modalInstance, modalLayoutElements);
 
@@ -8871,7 +7335,6 @@
             style.id = 'autoseller-widget-css';
             style.textContent = `
             #autoseller-session-widget {
-                font-family: 'Satoshi', 'Trebuchet MS', Arial, sans-serif;
                 max-width: 360px;
             }
             #autoseller-session-widget .stat-row {
@@ -8891,14 +7354,9 @@
                 grid-column: 1 / -1;
                 height: 1px;
                 margin: 2px 0;
-                background: #ffe066;
-                opacity: 0.35;
+                background: rgba(255, 255, 255, 0.15);
             }
             #autoseller-session-widget .stat-label {
-                font-family: pixel-font-16, monospace;
-                font-size: 13px;
-                color: #fff;
-                font-weight: bold;
                 display: flex;
                 align-items: center;
                 justify-content: flex-start;
@@ -8906,10 +7364,6 @@
                 width: 100%;
             }
             #autoseller-session-widget .stat-value {
-                font-family: pixel-font-16, monospace;
-                font-size: 12px;
-                color: #ffe066;
-                font-weight: bold;
                 display: flex;
                 align-items: center;
                 justify-content: flex-start;
@@ -9042,9 +7496,9 @@
                 ? t('mods.autoseller.devoured')
                 : t('mods.autoseller.sold');
             statRows.push(`
-                <div class="stat-label" data-stat="sold">${soldLabel}</div>
-                <div class="stat-value" id="autoseller-session-sold-count" data-stat="sold">0</div>
-                <div class="stat-value" id="autoseller-session-sold-gold" data-stat="sold">
+                <div class="stat-label pixel-font-14 text-whiteRegular" data-stat="sold">${soldLabel}</div>
+                <div class="stat-value pixel-font-14 text-whiteHighlight" id="autoseller-session-sold-count" data-stat="sold">0</div>
+                <div class="stat-value pixel-font-14 text-whiteHighlight" id="autoseller-session-sold-gold" data-stat="sold">
                     <img src="https://bestiaryarena.com/assets/icons/goldpile.png" alt="Gold" class="stat-icon pixelated">
                     <span>0</span>
                 </div>
@@ -9061,9 +7515,9 @@
                 statRows.push('<div class="separator"></div>');
             }
             statRows.push(`
-                <div class="stat-label" data-stat="squeezed">${t('mods.autoseller.squeezed')}</div>
-                <div class="stat-value" id="autoseller-session-squeezed-count" data-stat="squeezed">0</div>
-                <div class="stat-value" id="autoseller-session-squeezed-dust" data-stat="squeezed">
+                <div class="stat-label pixel-font-14 text-whiteRegular" data-stat="squeezed">${t('mods.autoseller.squeezed')}</div>
+                <div class="stat-value pixel-font-14 text-whiteHighlight" id="autoseller-session-squeezed-count" data-stat="squeezed">0</div>
+                <div class="stat-value pixel-font-14 text-whiteHighlight" id="autoseller-session-squeezed-dust" data-stat="squeezed">
                     <img src="https://bestiaryarena.com/assets/icons/dust.png" alt="Dust" class="stat-icon pixelated">
                     <span>0</span>
                 </div>
@@ -9079,9 +7533,9 @@
                 statRows.push('<div class="separator"></div>');
             }
             statRows.push(`
-                <div class="stat-label" data-stat="disenchanted">${t('mods.autoseller.dustingLabel')}</div>
-                <div class="stat-value" id="autoseller-session-disenchanted-count" data-stat="disenchanted">0</div>
-                <div class="stat-value" id="autoseller-session-disenchanted-dust" data-stat="disenchanted">
+                <div class="stat-label pixel-font-14 text-whiteRegular" data-stat="disenchanted">${t('mods.autoseller.dustingLabel')}</div>
+                <div class="stat-value pixel-font-14 text-whiteHighlight" id="autoseller-session-disenchanted-count" data-stat="disenchanted">0</div>
+                <div class="stat-value pixel-font-14 text-whiteHighlight" id="autoseller-session-disenchanted-dust" data-stat="disenchanted">
                     <img src="https://bestiaryarena.com/assets/icons/dust.png" alt="Dust" class="stat-icon pixelated">
                     <span>0</span>
                 </div>

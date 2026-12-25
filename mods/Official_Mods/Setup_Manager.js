@@ -34,6 +34,7 @@ let activeButtonElement = null;
 let mapShortcutsContainer = null;
 let mapShortcutsSubscription = null;
 let mapShortcutsMapId = null;
+let mapShortcutsFloor = null;
 let powerSavingSuppressed = false;
 
 // Add a reference to track active modals
@@ -551,10 +552,15 @@ function getMapSetups(mapId) {
   return config.savedSetups[mapId] || [];
 }
 
+function getCurrentFloor() {
+  return globalThis.state.board.getSnapshot()?.context?.floor ?? 0;
+}
+
+/** The game's own Auto-setup team for a map on the current floor. */
 function getBoardAutoSetupPieces(mapId) {
   try {
-    const boardSetup = globalThis.state.player.getSnapshot().context.boardConfigs?.[mapId];
-    return Array.isArray(boardSetup) ? boardSetup : [];
+    const { boardConfigs } = globalThis.state.player.getSnapshot().context;
+    return globalThis.mapsDatabase.getSavedBoardForFloor(boardConfigs, mapId, getCurrentFloor()) || [];
   } catch (error) {
     console.warn('[Setup Manager] Could not read boardConfigs for auto-setup compare:', error);
     return [];
@@ -691,13 +697,12 @@ function loadTeamSetup(mapId, setupName) {
     if (setupName === 'Auto-Setup') {
       try {
         // Get the player's saved configuration for this map
-        const playerContext = globalThis.state.player.getSnapshot().context;
-        const originalSetup = playerContext.boardConfigs[mapId];
+        const originalSetup = getBoardAutoSetupPieces(mapId);
         
         console.log('Loading original setup for map:', mapId, originalSetup);
         
         // Apply the setup with the player's saved configuration
-        if (originalSetup && Array.isArray(originalSetup) && originalSetup.length > 0) {
+        if (originalSetup.length > 0) {
           globalThis.state.board.send({
             type: "autoSetupBoard",
             setup: originalSetup
@@ -2076,10 +2081,9 @@ function createSetupCard(mapId, setupName, setupData, { matchesAutoSetup = false
   
   // For "Auto-Setup" setup, get monsters from the player's saved setup
   if (setupName === 'Auto-Setup') {
-    const playerContext = globalThis.state.player.getSnapshot().context;
-    const boardSetup = playerContext.boardConfigs[mapId];
+    const boardSetup = getBoardAutoSetupPieces(mapId);
     
-    if (boardSetup && Array.isArray(boardSetup) && boardSetup.length > 0) {
+    if (boardSetup.length > 0) {
       boardSetup.forEach(piece => {
         if (piece && piece.monsterId) {
           const monsterInfo = getMonsterInfo(piece.monsterId);
@@ -2174,11 +2178,8 @@ function createSetupCard(mapId, setupName, setupData, { matchesAutoSetup = false
   let setupCreatureCount = 0;
   if (setupName === 'Auto-Setup') {
     // For "Auto-Setup" setup, count from player's saved setup
-    const playerContext = globalThis.state.player.getSnapshot().context;
-    const boardSetup = playerContext.boardConfigs[mapId];
-    if (boardSetup && Array.isArray(boardSetup)) {
-      setupCreatureCount = boardSetup.filter(piece => piece && piece.monsterId).length;
-    }
+    const boardSetup = getBoardAutoSetupPieces(mapId);
+    setupCreatureCount = boardSetup.filter(piece => piece && piece.monsterId).length;
   } else if (setupData && setupData.setup && Array.isArray(setupData.setup)) {
     // For saved setups, count all pieces (player and custom)
     setupCreatureCount = setupData.setup.length;
@@ -2714,24 +2715,21 @@ function buildMapShortcutPreviewContent(mapId, setupName) {
   let setupNotes = '';
 
   if (setupName === 'Auto-Setup') {
-    const boardSetup = globalThis.state.player.getSnapshot().context.boardConfigs[mapId];
-    if (boardSetup && Array.isArray(boardSetup)) {
-      boardSetup.forEach((piece) => {
-        if (!piece?.monsterId) {
-          return;
-        }
+    getBoardAutoSetupPieces(mapId).forEach((piece) => {
+      if (!piece?.monsterId) {
+        return;
+      }
 
-        const monsterInfo = getMonsterInfo(piece.monsterId);
-        if (!monsterInfo) {
-          return;
-        }
+      const monsterInfo = getMonsterInfo(piece.monsterId);
+      if (!monsterInfo) {
+        return;
+      }
 
-        const pair = createCreatureEquipmentPair(monsterInfo, piece.equipId);
-        if (appendMapShortcutPreviewCombo(setupRow, pair)) {
-          added = true;
-        }
-      });
-    }
+      const pair = createCreatureEquipmentPair(monsterInfo, piece.equipId);
+      if (appendMapShortcutPreviewCombo(setupRow, pair)) {
+        added = true;
+      }
+    });
   } else {
     const savedSetup = config.savedSetups[mapId]?.find((setup) => setup.name === setupName);
     setupNotes = savedSetup?.notes ?? '';
@@ -3036,6 +3034,7 @@ function updateMapShortcuts() {
     return;
   }
 
+  mapShortcutsFloor = getCurrentFloor();
   const entries = getMapShortcutEntries(mapId);
   const canReuseContainer = mapShortcutsContainer &&
     mapShortcutsMapId === mapId &&
@@ -3107,7 +3106,8 @@ function initMapShortcuts() {
 
   mapShortcutsSubscription = globalThis.state.board.subscribe(() => {
     const mapId = getCurrentMapId();
-    if (mapId !== mapShortcutsMapId) {
+    // Auto-setup, and so which saved setup matches it, differs per floor
+    if (mapId !== mapShortcutsMapId || getCurrentFloor() !== mapShortcutsFloor) {
       updateMapShortcuts();
     } else if (mapShortcutsContainer &&
       (!mapShortcutsContainer.isConnected || mapShortcutsContainer.parentElement === document.body)) {

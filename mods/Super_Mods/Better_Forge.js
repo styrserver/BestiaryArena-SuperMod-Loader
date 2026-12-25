@@ -168,7 +168,6 @@
       if (globalThis.state?.inventory?.equipmentMap) {
         delete globalThis.state.inventory.equipmentMap;
       }
-      console.log(`[Better Forge] 🧹 Inventory cache cleared`);
     } catch (error) {
       console.error(`[Better Forge] 💥 Error clearing inventory cache:`, error);
     }
@@ -275,30 +274,18 @@
   // 3. DISENCHANTING CORE FUNCTIONS
   // ============================================================================
   
-  function updateDisenchantButtonState(button, state, hasHighTier = false) {
+  function updateDisenchantButtonState(button, state) {
+    const classes = window.BAPanelStyle.classes;
     const states = {
-      normal: {
-        text: t('mods.betterForge.disenchant'),
-        borderColor: '#ffe066',
-        color: '#e6d7b0'
-      },
-      confirmation: {
-        text: hasHighTier ? t('mods.betterForge.confirmDisenchant').replace(' ', '\n') : t('mods.betterForge.confirmDisenchant'),
-        borderColor: '#ff8800',
-        color: '#ff4444'
-      },
-      disenchanting: {
-        text: t('common.stop'),
-        borderColor: '#ff4444',
-        color: '#ffcccc'
-      }
+      normal: { text: t('mods.betterForge.disenchant'), className: classes.button },
+      confirmation: { text: t('mods.betterForge.confirmDisenchant'), className: classes.buttonDanger },
+      disenchanting: { text: t('common.stop'), className: classes.buttonDanger }
     };
     
     const buttonState = states[state];
     if (button && buttonState) {
       button.textContent = buttonState.text;
-      button.style.borderColor = buttonState.borderColor;
-      button.style.color = buttonState.color;
+      button.className = buttonState.className;
     }
   }
   
@@ -317,13 +304,7 @@
       return domCache.disenchantButton;
     }
     
-    domCache.disenchantButton = document.getElementById('better-forge-disenchant-action-btn') ||
-                                document.querySelector('button[textContent="Disenchant"]') ||
-                                document.querySelector('button[textContent="Confirm Disenchant"]') ||
-                                document.querySelector('button[textContent="Stop"]') ||
-                                document.querySelector('button[style*="border-color: #ffe066"]') ||
-                                document.querySelector('button[style*="border-color: #ff8800"]') ||
-                                document.querySelector('button[style*="border-color: #ff4444"]');
+    domCache.disenchantButton = document.getElementById('better-forge-disenchant-action-btn');
     domCache.lastUpdate = now;
     return domCache.disenchantButton;
   }
@@ -340,26 +321,14 @@
   function resetConfirmationMode() {
     forgeState.isConfirmationMode = false;
     
-    const buttons = document.querySelectorAll('button');
-    for (const button of buttons) {
-      if (button.textContent === 'Confirm Disenchant' || 
-          button.textContent === 'Confirm\nDisenchant' ||
-          button.textContent === t('mods.betterForge.confirmDisenchant') ||
-          button.textContent === t('mods.betterForge.confirmDisenchant').replace(' ', '\n') ||
-          button.style.borderColor === '#ff8800' ||
-          button.style.color === '#ffcc88' ||
-          button.style.color === '#ff4444') {
-        updateDisenchantButtonState(button, 'normal');
-        break;
-      }
-    }
+    const button = getDisenchantButton();
+    if (button) updateDisenchantButtonState(button, 'normal');
     
     removeEscKeyHandler();
     updateDisenchantStatus();
   }
 
   function resetForgeConfirmationMode() {
-    console.log('[Better Forge] 🔄 Forge confirmation mode exited');
     forgeState.isForgeConfirmationMode = false;
     
     const forgeBtn = document.getElementById('auto-upgrade-forge-btn');
@@ -374,7 +343,6 @@
   function resetForgeConfirmationModeIfActive() {
     // Only reset if confirmation mode is active
     if (forgeState.isForgeConfirmationMode) {
-      console.log('[Better Forge] 🔄 Forge confirmation mode reset due to selection change');
       resetForgeConfirmationMode();
     }
   }
@@ -492,7 +460,7 @@
         
         // Check for high-tier items and show appropriate message
         const hasHighTier = hasHighTierItems();
-        updateDisenchantButtonState(button, 'confirmation', hasHighTier);
+        updateDisenchantButtonState(button, 'confirmation');
         
         if (hasHighTier) {
           updateDisenchantStatus(t('mods.betterForge.highTierWarning'), true);
@@ -546,16 +514,6 @@
              forgeState.rateLimitedEquipment.clear();
        forgeState.rateLimitedEquipmentRetryCount.clear();
        
-       const progressFill = document.getElementById('disenchant-progress-fill');
-      const progressText = document.getElementById('disenchant-progress-text');
-      if (progressFill) {
-        progressFill.style.width = '0%';
-        progressFill.style.background = 'linear-gradient(90deg, #2196F3, #1976D2)';
-      }
-      if (progressText) {
-        progressText.textContent = '0%';
-      }
-      
       updateDisenchantStatus(t('mods.betterForge.disenchantStopped'));
       
     } catch (error) {
@@ -572,7 +530,6 @@
           resetConfirmationMode();
         }
         if (event.key === 'Escape' && forgeState.isForgeConfirmationMode) {
-          console.log('[Better Forge] 🔄 Forge confirmation mode exited via ESC key');
           resetForgeConfirmationMode();
         }
       };
@@ -650,7 +607,6 @@
       }
 
       // Skip pre-validation - let the forge plan creation handle it
-      console.log(`[Better Forge] 🚀 Attempting to create forge plan for ${equipment} ${stat} T${targetTier}`);
 
       if (!forgeState.isForgeConfirmationMode) {
         forgeState.isForgeConfirmationMode = true;
@@ -670,22 +626,24 @@
         return;
       }
 
-      console.log(`[Better Forge] 📋 Forge plan created: ${steps.length} steps`);
-      console.log(`[Better Forge] 📊 Steps breakdown:`, steps.map(s => `T${s.fromTier}→T${s.toTier}`));
 
       // Check dust cost
       const dustCost = calculateDustCost(equipment, stat, targetTier);
       const userDust = getUserCurrentDust();
-      
-      console.log(`[Better Forge] 💰 Dust check: Need ${dustCost}, Have ${userDust}`);
-      
+
       if (userDust < dustCost) {
         console.error(`[Better Forge] ❌ Insufficient dust: Need ${dustCost}, Have ${userDust}`);
         updateAutoUpgradeStatus(t('mods.betterForge.notEnoughDustForging'));
         return;
       }
 
-      console.log(`[Better Forge] 🚀 Starting forging process for ${equipment} ${stat} T${targetTier}`);
+      const planCounts = {};
+      for (const { fromTier, toTier } of steps) {
+        const key = `T${fromTier}→T${toTier}`;
+        planCounts[key] = (planCounts[key] || 0) + 1;
+      }
+      const planText = Object.entries(planCounts).map(([key, count]) => `${count}x ${key}`).join(', ');
+      console.log(`[Better Forge] Forge start: ${equipment} ${stat} T${targetTier} | ${planText} | dust ${dustCost} of ${userDust}`);
       
       forgeState.isForging = true;
       forgeState.isForgingInProgress = false; // Start as false, will be set to true when executing a step
@@ -700,13 +658,11 @@
       forgeState.totalSteps = steps.length;
       forgeState.completedSteps = 0;
       forgeState.isFinalStep = false;
+      forgeState.startedAt = performance.now();
       
       // Initialize progress bar to 0% for first step
       resetForgeProgressBar();
 
-      console.log(`[Better Forge] ✅ Forge state initialized`);
-      console.log(`[Better Forge] 🔄 Queue created with ${forgeState.forgeQueue.length} steps`);
-      console.log(`[Better Forge] 📋 Queue contents:`, forgeState.forgeQueue);
 
       updateForgeButtonState('forging');
       updateAutoUpgradeStatus(t('mods.betterForge.startingForge'));
@@ -716,7 +672,6 @@
           performForgeStep();
         }, 500); // 500ms between steps for faster operation
 
-              console.log(`[Better Forge] ⏱️ Forge interval started (500ms intervals)`);
 
     } catch (error) {
       console.error('[Better Forge] 💥 Error in startForging:', error);
@@ -727,8 +682,9 @@
 
   function stopForging() {
     try {
-      console.log('[Better Forge] ⏹️ Forging process stopped by user');
-      console.log('[Better Forge] 🧹 Cleaning up forge state...');
+      if (forgeState.isForging) {
+        console.log(`[Better Forge] Forge stopped: ${forgeState.completedSteps} steps done, ${forgeState.forgeQueue.length} left in queue`);
+      }
       
       forgeState.isForging = false;
       forgeState.isForgingInProgress = false;
@@ -744,7 +700,6 @@
       if (forgeState.forgeInterval) {
         clearInterval(forgeState.forgeInterval);
         forgeState.forgeInterval = null;
-        console.log('[Better Forge] ⏱️ Forge interval cleared');
       }
 
       updateForgeButtonState('normal');
@@ -754,7 +709,6 @@
       // Reset progress bar to 0%
       resetForgeProgressBar();
       
-      console.log('[Better Forge] ✅ Forge state cleanup completed');
 
     } catch (error) {
       console.error('[Better Forge] 💥 Error in stopForging:', error);
@@ -766,19 +720,16 @@
     try {
       // Check if we're refreshing inventory - if so, wait
       if (forgeState.isRefreshingInventory) {
-        console.log(`[Better Forge] ⏳ Inventory refresh in progress, waiting...`);
         return;
       }
       
       if (forgeState.isForgingInProgress || forgeState.forgeQueue.length === 0) {
-        console.log(`[Better Forge] ⚠️ Early return: InProgress=${forgeState.isForgingInProgress}, Queue=${forgeState.forgeQueue.length}`);
         
         if (forgeState.forgeQueue.length === 0 && forgeState.isForging) {
           // Check if we have enough items to create more steps
           const canCreateMoreSteps = checkIfCanCreateMoreSteps();
           
           if (canCreateMoreSteps) {
-            console.log(`[Better Forge] 🔄 Can create more steps, creating them now...`);
             
             // Find which tier we can create steps for and create them
             const { selectedEquipment, selectedTier, selectedStat } = getCurrentSelection();
@@ -786,14 +737,12 @@
               // Check if we've already reached the target tier
               const currentMaxTier = Math.max(...Array.from(forgeState.intermediateResults.keys()), 1);
               if (currentMaxTier >= selectedTier) {
-                console.log(`[Better Forge] 🎯 Already reached target tier T${selectedTier}, completing forging`);
                 completeForging();
                 return;
               }
               
               // Additional safety check: if we have a T5 item, we're definitely done
               if (forgeState.intermediateResults.has(5)) {
-                console.log(`[Better Forge] 🎯 T5 item detected, completing forging immediately`);
                 completeForging();
                 return;
               }
@@ -804,7 +753,6 @@
                 const itemsRequired = itemsNeeded * 2;
                 
                 if (availableItems.length >= itemsRequired) {
-                  console.log(`[Better Forge] ➕ Creating steps for T${tier} → T${tier + 1}`);
                   createNextTierSteps(tier, selectedEquipment, selectedStat, selectedTier);
                   break; // Only create steps for one tier at a time
                 }
@@ -815,12 +763,10 @@
             forgeState.isForgingInProgress = false;
             return;
           } else {
-            console.log('[Better Forge] 🎉 All forge steps completed!');
             // Clear the interval immediately to stop spam
             if (forgeState.forgeInterval) {
               clearInterval(forgeState.forgeInterval);
               forgeState.forgeInterval = null;
-              console.log('[Better Forge] ⏱️ Forge interval cleared to prevent spam');
             }
             // Mark as final step - completion will be handled after API call
             forgeState.isFinalStep = true;
@@ -835,8 +781,8 @@
 
       // If this step needs dynamic items, find available items now
       if (step.needsDynamicItems) {
-        const availableItems = findAvailableItemsForStep(step);
-        if (!availableItems) {
+        const [equipA, equipB] = getForgeableItemIds(step.fromTier, step.equipment, step.stat);
+        if (!equipB) {
           // Usually an earlier step failed, leaving fewer than two items of this tier. Dropping
           // just this step left the rest of the plan running on missing inputs, so stop and say why.
           console.warn(`[Better Forge] No available items found for T${step.fromTier}→T${step.toTier} — stopping`);
@@ -844,16 +790,10 @@
           updateAutoUpgradeStatus(t('mods.betterForge.stepMissingItems').replace('{tier}', step.fromTier));
           return;
         }
-        step.equipA = availableItems.item1.id;
-        step.equipB = availableItems.item2.id;
+        step.equipA = equipA;
+        step.equipB = equipB;
       }
       
-      // Log retry information if this is a retry attempt
-      if (step.retryCount && step.retryCount > 0) {
-        console.log(`[Better Forge] 🔄 Retry attempt ${step.retryCount}/${FORGE_CONFIG.MAX_RETRIES} for T${step.fromTier}→T${step.toTier}`);
-      }
-
-      console.log(`[Better Forge] 🔨 T${step.fromTier}→T${step.toTier} (${step.equipment} ${step.stat}) | Queue: ${forgeState.forgeQueue.length} remaining`);
 
       // Immediately reset progress bar to 0% (no transition) before starting animation
       const progressFill = document.getElementById('auto-upgrade-progress-fill');
@@ -862,7 +802,6 @@
         progressFill.style.transition = 'none'; // Disable transition for instant reset
         progressFill.style.width = '0%';
         progressText.textContent = '0%';
-        progressFill.style.background = 'linear-gradient(90deg, #2196F3, #1976D2)';
         // Force reflow to ensure instant update
         progressFill.offsetHeight;
         progressFill.style.transition = ''; // Re-enable transition
@@ -891,7 +830,7 @@
             // Store the forged equipment ID for use in subsequent steps
             if (result.nextEquip) {
               const newTier = result.nextEquip.tier;
-              console.log(`[Better Forge] ✅ T${step.fromTier}→T${newTier} | Created: ${result.nextEquip.id} | Dust: ${result.dustDiff}`);
+              console.log(`[Better Forge] Forge step ${forgeState.completedSteps + 1}: T${step.fromTier}→T${newTier} | ${step.equipA} + ${step.equipB} = ${result.nextEquip.id} | dust ${result.dustDiff} | queue ${forgeState.forgeQueue.length}`);
               
               if (!forgeState.intermediateResults.has(newTier)) {
                 forgeState.intermediateResults.set(newTier, []);
@@ -930,7 +869,6 @@
               
               // Check if we've reached the target tier and clear queue if needed
               if (result.nextEquip && result.nextEquip.tier >= step.targetTier) {
-                console.log(`[Better Forge] 🎯 Target T${step.targetTier} reached! Clearing ${forgeState.forgeQueue.length} remaining steps`);
                 forgeState.forgeQueue = [];
                 forgeState.isFinalStep = true;
               }
@@ -947,7 +885,6 @@
               setTimeout(() => {
                 // Set refreshing state to prevent premature step creation
                 forgeState.isRefreshingInventory = true;
-                console.log(`[Better Forge] 🔄 Processing next tier steps after successful forge...`);
                 
                 try {
                   // No need to wait for server state - we track everything locally via intermediateResults
@@ -957,40 +894,24 @@
                   if (nextTier < step.targetTier && nextTier < 5) {
                     
                     // Check if we have enough items at the current tier (including newly forged ones)
-                    const intermediateItems = forgeState.intermediateResults.get(nextTier) || [];
-                    const existingItems = getUserOwnedEquipment().filter(item => 
-                      item.name === step.equipment && 
-                      item.stat.toLowerCase() === step.stat.toLowerCase() &&
-                      item.tier === nextTier
-                    );
-                    const totalAvailable = intermediateItems.length + existingItems.length;
+                    const totalAvailable = getForgeableItemIds(nextTier, step.equipment, step.stat).length;
                     const itemsNeeded = Math.pow(2, step.targetTier - nextTier - 1);
                     const itemsRequired = itemsNeeded * 2; // Need 2 items per pair
-                    
-                    console.log(`[Better Forge] 📊 T${nextTier}: Have ${totalAvailable} (${intermediateItems.length} intermediate + ${existingItems.length} existing), Need ${itemsRequired} for ${itemsNeeded} pairs`);
-                    
+
                     if (totalAvailable >= itemsRequired) {
-                      console.log(`[Better Forge] ✅ Sufficient items available, creating next tier steps`);
                       createNextTierSteps(nextTier, step.equipment, step.stat, step.targetTier);
                       
                       // If new steps were added, let the interval handle the next step
                       if (forgeState.forgeQueue.length > 0) {
-                        console.log(`[Better Forge] 🔄 New steps added, waiting for next interval...`);
-                        console.log(`[Better Forge] �� Queue now contains:`, forgeState.forgeQueue.map(s => `T${s.fromTier}→T${s.toTier}`));
                         
                         // Reset the flag so the next interval can handle the next step
                         forgeState.isForgingInProgress = false;
                       }
-                    } else {
-                      console.log(`[Better Forge] ⏳ Waiting for more T${nextTier} items (need ${itemsRequired}, have ${totalAvailable})`);
-                      console.log(`[Better Forge] 🔄 Will check again when more items are available`);
                     }
                   } else {
-                    console.log(`[Better Forge] 🎯 Reached target tier or max tier (${nextTier})`);
                     
                     // Clear the queue since we've reached the target tier
                     if (forgeState.forgeQueue.length > 0) {
-                      console.log(`[Better Forge] 🧹 Clearing forge queue (${forgeState.forgeQueue.length} steps) - target tier reached`);
                       forgeState.forgeQueue = [];
                       forgeState.isFinalStep = true;
                     }
@@ -1000,7 +921,6 @@
                 } finally {
                   // Clear refreshing state
                   forgeState.isRefreshingInventory = false;
-                  console.log(`[Better Forge] ✅ Next tier processing completed`);
                 }
               }, 50); // Minimal delay to allow intermediate results to be recorded
             }
@@ -1011,22 +931,14 @@
               setTimeout(() => {
                 const canCreateMoreSteps = checkIfCanCreateMoreSteps();
                 if (canCreateMoreSteps) {
-                  console.log(`[Better Forge] 🔄 Periodic check: Can create more steps, creating them now...`);
                   const { selectedEquipment, selectedTier, selectedStat } = getCurrentSelection();
                   if (selectedEquipment && selectedTier && selectedStat) {
                           for (let tier = 1; tier < selectedTier; tier++) {
-        const intermediateItems = forgeState.intermediateResults.get(tier) || [];
-        const existingItems = getUserOwnedEquipment().filter(item => 
-          item.name === selectedEquipment && 
-          item.stat.toLowerCase() === selectedStat.toLowerCase() &&
-          item.tier === tier
-        );
-        const totalAvailable = intermediateItems.length + existingItems.length;
+        const totalAvailable = getForgeableItemIds(tier, selectedEquipment, selectedStat).length;
         const itemsNeeded = Math.pow(2, selectedTier - tier - 1);
         const itemsRequired = itemsNeeded * 2;
         
         if (totalAvailable >= itemsRequired) {
-          console.log(`[Better Forge] ➕ Periodic check: Creating steps for T${tier} → T${tier + 1}`);
           createNextTierSteps(tier, selectedEquipment, selectedStat, selectedTier);
           break;
         }
@@ -1038,9 +950,7 @@
 
             // Update dust - accumulate changes to prevent race conditions
             if (result.dustDiff) {
-              console.log(`[Better Forge] 💰 Dust change: ${result.dustDiff}, type: ${typeof result.dustDiff}`);
               const dustChange = Number(result.dustDiff) || 0;
-              console.log(`[Better Forge] 💰 Converted dust change: ${dustChange}`);
               // Accumulate dust change instead of updating immediately
               forgeState.cumulativeDustChange += dustChange;
               // Update display with cumulative delta so UI shows progressive decrease (state not updated until completion)
@@ -1054,24 +964,15 @@
             
                   // Check if this was the final step and complete forging
       if (forgeState.isFinalStep) {
-        console.log('[Better Forge] 🎯 Final step completed, calling completeForging...');
         completeForging();
         return; // Exit early to prevent further processing
       }
       
       // Additional safety check: if queue is empty and we're not forging, stop
       if (forgeState.forgeQueue.length === 0 && !forgeState.isForgingInProgress) {
-        console.log('[Better Forge] 🧹 Queue is empty, stopping forge process');
         completeForging();
         return;
       }
-            
-            // Add configurable sleep after successful forge to prevent API rate limiting
-            if (forgeState.forgeQueue.length > 0) {
-              const sleepDuration = FORGE_CONFIG.FORGE_DELAY_MS;
-              console.log(`[Better Forge] 😴 ${sleepDuration}ms sleep before next step to prevent rate limiting...`);
-            }
-            
           } else if (result.status === 429) {
             console.warn(`[Better Forge] ⏰ Rate limited (${result.status}): ${result.message}`);
             // Rate limited - put step back in queue
@@ -1086,7 +987,6 @@
             }
             
             // Clear inventory cache and wait longer for 404 errors
-            console.log(`[Better Forge] 🔄 404 error, retry ${step.retryCount + 1}/${FORGE_CONFIG.MAX_RETRIES}: ${result.message}`);
             if (typeof clearInventoryCache === 'function') {
               clearInventoryCache();
             }
@@ -1114,7 +1014,6 @@
             }
 
           forgeState.isForgingInProgress = false;
-          console.log(`[Better Forge] 🔓 Forge step completed, ready for next step`);
 
         })
         .catch(error => {
@@ -1145,12 +1044,10 @@
 
   function completeForging() {
     try {
-      console.log('[Better Forge] 🎉 Forging process completed successfully!');
-      console.log('[Better Forge] 🧹 Cleaning up forge state...');
+      console.log(`[Better Forge] Forge done: ${forgeState.completedSteps} steps, dust ${forgeState.cumulativeDustChange}, ${((performance.now() - forgeState.startedAt) / 1000).toFixed(1)}s`);
       
       // Apply accumulated dust change before cleanup
       if (forgeState.cumulativeDustChange !== 0) {
-        console.log(`[Better Forge] 💰 Applying cumulative dust change: ${forgeState.cumulativeDustChange}`);
         updateLocalInventoryGoldDust(0, forgeState.cumulativeDustChange);
         forgeState.cumulativeDustChange = 0; // Reset after applying
         updateDustDisplay();
@@ -1171,7 +1068,6 @@
       if (forgeState.forgeInterval) {
         clearInterval(forgeState.forgeInterval);
         forgeState.forgeInterval = null;
-        console.log('[Better Forge] ⏱️ Forge interval cleared');
       }
 
       updateForgeButtonState('normal');
@@ -1181,14 +1077,12 @@
       // Reset progress bar to 0% completion
       resetForgeProgressBar();
 
-      console.log('[Better Forge] 🔄 Refreshing UI...');
       refreshModalArsenalGrid();
       highlightEquipmentForForging(null, null, null);
 
               // Set completion status - UI will be refreshed after final API call completes
         setTimeout(() => {
           updateAutoUpgradeStatus(t('mods.betterForge.forgeCompletedSelectNew'));
-          console.log('[Better Forge] ✅ Completion status set');
         }, 1000);
 
     } catch (error) {
@@ -1202,25 +1096,17 @@
       const forgeBtn = document.getElementById('auto-upgrade-forge-btn');
       if (!forgeBtn) return;
 
+      const classes = window.BAPanelStyle.classes;
       const states = {
-        normal: {
-          text: t('mods.betterForge.forge'),
-          color: '#888888'
-        },
-        confirmation: {
-          text: t('mods.betterForge.confirmForge'),
-          color: '#ff8800'
-        },
-        forging: {
-          text: t('common.stop'),
-          color: '#ff4444'
-        }
+        normal: { text: t('mods.betterForge.forge'), className: classes.button },
+        confirmation: { text: t('mods.betterForge.confirmForge'), className: classes.buttonPrimary },
+        forging: { text: t('common.stop'), className: classes.buttonDanger }
       };
 
       const buttonState = states[state];
       if (buttonState) {
         forgeBtn.textContent = buttonState.text;
-        forgeBtn.style.color = buttonState.color;
+        forgeBtn.className = buttonState.className;
       }
     } catch (error) {
       handleError(error, 'updateForgeButtonState', false);
@@ -1256,15 +1142,6 @@
         progressFill.style.width = `${currentProgress}%`;
         progressText.textContent = `${Math.round(currentProgress)}%`;
         
-        // Update colors based on progress
-        if (currentProgress >= 100) {
-          progressFill.style.background = 'linear-gradient(90deg, #4CAF50, #45a049)';
-        } else if (currentProgress > 50) {
-          progressFill.style.background = 'linear-gradient(90deg, #FF9800, #F57C00)';
-        } else {
-          progressFill.style.background = 'linear-gradient(90deg, #2196F3, #1976D2)';
-        }
-        
         if (progress < 1) {
           currentAnimationFrame = requestAnimationFrame(animate);
         } else {
@@ -1291,10 +1168,9 @@
       const progressText = document.getElementById('auto-upgrade-progress-text');
       
       if (progressFill && progressText) {
-        // Immediately reset to 0% with blue color
+        // Immediately reset to 0%
         progressFill.style.width = '0%';
         progressText.textContent = '0%';
-        progressFill.style.background = 'linear-gradient(90deg, #2196F3, #1976D2)';
       }
     } catch (error) {
       handleError(error, 'resetForgeProgressBar', false);
@@ -1380,7 +1256,6 @@
 
   function addEquipmentToArsenal(equipment) {
     try {
-      console.log(`[Better Forge] 🖥️ Adding equipment to Arsenal: ${equipment.id} (${equipment.tier})`);
       
       // Find the Arsenal scroll area (modal grid when Better Forge is open)
       const arsenalScrollArea = getActiveArsenalEquipmentGrid();
@@ -1437,9 +1312,7 @@
       } else {
         arsenalScrollArea.insertBefore(newButton, existingButtons[insertIndex]);
       }
-      
-      console.log(`[Better Forge] ✅ Equipment added to Arsenal display at position ${insertIndex}`);
-      
+
     } catch (error) {
       console.error('[Better Forge] Error adding equipment to Arsenal:', error);
     }
@@ -1449,7 +1322,6 @@
     try {
       // Don't create steps if we're refreshing inventory
       if (forgeState.isRefreshingInventory) {
-        console.log(`[Better Forge] ⏳ Skipping step creation - inventory refresh in progress`);
         return false;
       }
       
@@ -1484,74 +1356,27 @@
     }
   }
 
-  function findAvailableItemsForStep(step) {
-    try {
-      const { fromTier, equipment, stat } = step;
-      
-      // First, check intermediate results (newly created items)
-      const intermediateItemIds = forgeState.intermediateResults.get(fromTier) || [];
-      
-      // Then, check user inventory for existing items
-      const userInventory = getUserOwnedEquipment();
-      const existingItems = userInventory.filter(item => 
-        item.name === equipment && 
-        item.stat.toLowerCase() === stat.toLowerCase() &&
-        item.tier === fromTier
-      );
-      
-      // Use intermediate items directly - they were just created by the API, so we can trust them
-      const intermediateItems = intermediateItemIds.map(id => {
-        // Check if we have the item details from the API response
-        const apiItem = forgeState.intermediateResults.get(fromTier)?.find(itemId => itemId === id);
-        if (apiItem) {
-          // Create item object from the intermediate results (we know it exists since API succeeded)
-          return {
-            id: id,
-            gameId: 29, // Default game ID
-            name: equipment,
-            tier: fromTier,
-            stat: stat,
-            count: 1
-          };
-        }
-        return null;
-      }).filter(Boolean); // Remove null items
-      
-      // Combine both sources
-      const allAvailableItems = [...intermediateItems, ...existingItems];
-      
-      if (allAvailableItems.length < 2) {
-        return null;
-      }
-      
-      // Take the first two available items
-      const item1 = allAvailableItems[0];
-      const item2 = allAvailableItems[1];
-      
-      return { item1, item2 };
-      
-    } catch (error) {
-      console.error('[Better Forge] 💥 Error finding available items for step:', error);
-      return null;
-    }
+  // Ids of every item of this tier that can be forged: new ones first, then the rest of the inventory.
+  // New items are in the local inventory too, so the Set keeps each item from counting twice.
+  function getForgeableItemIds(tier, equipment, stat) {
+    const newIds = forgeState.intermediateResults.get(tier) || [];
+    const ownedIds = getUserOwnedEquipment()
+      .filter(item => item.name === equipment && item.stat.toLowerCase() === stat.toLowerCase() && item.tier === tier)
+      .map(item => item.id);
+    return [...new Set([...newIds, ...ownedIds])];
   }
 
   function createNextTierSteps(currentTier, equipment, stat, targetTier) {
     try {
-      console.log(`[Better Forge] 🔄 Creating next tier steps for T${currentTier} → T${currentTier + 1}`);
       
       // Get available items at the current tier (including newly forged ones)
       const availableItems = forgeState.intermediateResults.get(currentTier) || [];
-      console.log(`[Better Forge] 📦 Available T${currentTier} items: ${availableItems.length} items`);
       
       if (availableItems.length >= 2) {
         const pairsToForge = Math.floor(availableItems.length / 2);
         const itemsNeeded = Math.pow(2, targetTier - currentTier - 1);
         const actualPairs = Math.min(pairsToForge, itemsNeeded);
-        
-        console.log(`[Better Forge] 📊 Pairs calculation: Available=${pairsToForge}, Needed=${itemsNeeded}, Actual=${actualPairs}`);
-        console.log(`[Better Forge] 🎯 Target tier: ${targetTier}, Current tier: ${currentTier}`);
-        
+
         if (actualPairs > 0) {
           // Validate that items actually exist before creating steps
           const userInventory = getUserOwnedEquipment();
@@ -1593,12 +1418,7 @@
           forgeState.totalSteps = forgeState.forgeQueue.length;
           
           updateAutoUpgradeStatus(t('mods.betterForge.createdSteps').replace('{count}', actualPairs).replace('{from}', currentTier).replace('{to}', currentTier + 1));
-        } else {
-          console.log(`[Better Forge] ⚠️ No new steps needed for T${currentTier} (${actualPairs} pairs calculated)`);
         }
-      } else {
-        console.log(`[Better Forge] ⚠️ Insufficient T${currentTier} items (${availableItems.length}) to create new steps`);
-        console.log(`[Better Forge] 💡 Need at least 2 items to forge, have ${availableItems.length}`);
       }
     } catch (error) {
       console.error('[Better Forge] 💥 Error creating next tier steps:', error);
@@ -1913,9 +1733,7 @@
     if (highlightedItems.length === 0) {
       return { canForge: false, steps: [], error: t('mods.betterForge.errHighlightedNotFound') };
     }
-    
-    console.log(`[Better Forge] 🔍 calculateForgeSteps - highlighted items:`, highlightedItems);
-    
+
     // Validate that highlighted items match the expected equipment, stat, and can reach target tier
     const validation = validateHighlightedEquipment(highlightedItems, equipment, stat, targetTier);
     if (!validation.valid) {
@@ -1930,18 +1748,13 @@
       }
       itemsByTier[item.tier].push(item);
     });
-    
-    console.log(`[Better Forge] 📊 User selected items by tier:`, itemsByTier);
-    
+
     // Check if we can directly forge to target tier
     const directTier = targetTier - 1; // We need items from the tier below target
     const directItems = itemsByTier[directTier] || [];
-    
-    console.log(`[Better Forge] 🔍 Direct forging check: Need T${directTier} items, have ${directItems.length}`);
-    
+
     if (directItems.length >= 2) {
       // We can directly forge from the tier below target
-      console.log(`[Better Forge] ✅ Direct forging possible: T${directTier} → T${targetTier}`);
       
       const forgePlan = [];
       for (let i = 0; i < Math.floor(directItems.length / 2); i++) {
@@ -1961,12 +1774,10 @@
         });
       }
       
-      console.log(`[Better Forge] 📋 Direct forge plan created: ${forgePlan.length} steps`);
       return { canForge: true, steps: forgePlan };
     }
     
     // Skip T1-equivalent validation - create plan based on what we have
-    console.log(`[Better Forge] 📊 Creating forge plan based on available items:`, itemsByTier);
     
     // Create a complete forging plan that accounts for intermediate results
     const forgePlan = [];
@@ -1976,18 +1787,13 @@
     for (let tier = 1; tier <= targetTier; tier++) {
       itemsNeededByTier[tier] = Math.pow(2, targetTier - tier);
     }
-    
-    console.log(`[Better Forge] 📊 Items needed by tier:`, itemsNeededByTier);
-    
+
     // Step 1: Create T2 items from T1 items
     const t1Items = (itemsByTier[1] || []).length;
     const t2Needed = itemsNeededByTier[2] || 0; // 8 for T5
     const t2ToCreate = Math.min(Math.floor(t1Items / 2), t2Needed);
-    
-    console.log(`[Better Forge] 🔍 T1: Have ${t1Items}, Need ${t2Needed * 2} (${t2Needed} pairs)`);
-    
+
     if (t2ToCreate > 0) {
-      console.log(`[Better Forge] ➕ Creating ${t2ToCreate} T1→T2 steps`);
       for (let i = 0; i < t2ToCreate; i++) {
         const item1 = itemsByTier[1][i * 2];
         const item2 = itemsByTier[1][i * 2 + 1];
@@ -2011,11 +1817,8 @@
     const t3Needed = itemsNeededByTier[3] || 0; // 4 for T5
     const totalT2Available = t2Items + t2ToCreate; // Include newly created T2s
     const t3ToCreate = Math.min(Math.floor(totalT2Available / 2), t3Needed);
-    
-    console.log(`[Better Forge] 🔍 T2: Have ${t2Items}, Need ${t3Needed * 2} (${t3Needed} pairs), Will create ${t2ToCreate} new`);
-    
+
     if (t3ToCreate > 0) {
-      console.log(`[Better Forge] ➕ Creating ${t3ToCreate} T2→T3 steps`);
       // We'll need to create these steps dynamically as T2 items become available
       for (let i = 0; i < t3ToCreate; i++) {
         forgePlan.push({
@@ -2038,11 +1841,8 @@
     const t4Needed = itemsNeededByTier[4] || 0; // 2 for T5
     const totalT3Available = t3Items + t3ToCreate; // Include newly created T3s
     const t4ToCreate = Math.min(Math.floor(totalT3Available / 2), t4Needed);
-    
-    console.log(`[Better Forge] 🔍 T3: Have ${t3Items}, Need ${t4Needed * 2} (${t4Needed} pairs), Will create ${t3ToCreate} new`);
-    
+
     if (t4ToCreate > 0) {
-      console.log(`[Better Forge] ➕ Creating ${t4ToCreate} T3→T4 steps`);
       for (let i = 0; i < t4ToCreate; i++) {
         forgePlan.push({
           type: 'forge',
@@ -2063,11 +1863,8 @@
     const t4Items = (itemsByTier[4] || []).length;
     const t5Needed = 1; // We only need 1 T5
     const totalT4Available = t4Items + t4ToCreate; // Include newly created T4s
-    
-    console.log(`[Better Forge] 🔍 T4: Have ${t4Items}, Need 2 (1 pair), Will create ${t4ToCreate} new`);
-    
+
     if (totalT4Available >= 2) {
-      console.log(`[Better Forge] ➕ Creating 1 T4→T5 step`);
       forgePlan.push({
         type: 'forge',
         equipA: null, // Will be filled dynamically
@@ -2084,16 +1881,7 @@
     
     // Sort by tier (T1 first, then T2, then T3, etc.)
     forgePlan.sort((a, b) => a.stepOrder - b.stepOrder);
-    
-    console.log(`[Better Forge] 📋 Complete forge plan: ${forgePlan.length} steps`);
-    forgePlan.forEach((step, index) => {
-      if (step.needsDynamicItems) {
-        console.log(`[Better Forge]   Step ${index + 1}: T${step.fromTier}→T${step.toTier} (dynamic - will be filled later)`);
-      } else {
-        console.log(`[Better Forge]   Step ${index + 1}: T${step.fromTier}→T${step.toTier} (${step.equipA} + ${step.equipB})`);
-      }
-    });
-    
+
     return { canForge: true, steps: forgePlan };
   }
 
@@ -2162,7 +1950,7 @@
       const col2 = document.getElementById('disenchant-col2');
       if (!col2) return;
       
-      col2.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
+      col2.innerHTML = `<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
       
       const disenchantBtn = getDisenchantButton();
       if (disenchantBtn) {
@@ -2320,7 +2108,7 @@
   // Helper function to create fallback equipment icon
   function createEquipmentFallbackIcon(container, equipment) {
     const fallbackDiv = document.createElement('div');
-    fallbackDiv.style.cssText = 'width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: #e6d7b0; font-size: 10px; text-align: center; border: 1px solid #666; background: rgba(255,255,255,0.05);';
+    fallbackDiv.style.cssText = 'width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; text-align: center; border: 1px solid #666; background: rgba(255,255,255,0.05);';
     fallbackDiv.textContent = equipment.substring(0, 3);
     container.appendChild(fallbackDiv);
   }
@@ -2429,50 +2217,27 @@
     };
   }
   
+  // Game scrollbar for a list that fills the rest of its box
+  function createListScroll(content) {
+    const scroll = window.BAPanelStyle.scrollArea(content);
+    scroll.style.flex = '1 1 0%';
+    scroll.style.minHeight = '0';
+    return scroll;
+  }
+
   function createBox({title, content}) {
     const box = document.createElement('div');
-    box.style.flex = '1 1 0';
-    box.style.display = 'flex';
-    box.style.flexDirection = 'column';
-    box.style.margin = '0';
-    box.style.padding = '0';
-    box.style.minHeight = '0';
-    box.style.height = '100%';
-    box.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-    box.style.border = '4px solid transparent';
-    box.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-    box.style.borderRadius = '6px';
-    box.style.overflow = 'hidden';
-    box.style.boxSizing = 'border-box';
+    box.style.cssText = 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; height: 100%; box-sizing: border-box;';
     
     const titleEl = document.createElement('h2');
     titleEl.className = 'widget-top widget-top-text pixel-font-16';
-    titleEl.style.margin = '0';
-    titleEl.style.padding = '2px 8px';
-    titleEl.style.textAlign = 'center';
-    titleEl.style.color = 'rgb(255, 255, 255)';
-    
-    const p = document.createElement('p');
-    p.textContent = title;
-    p.className = 'pixel-font-16';
-    p.style.margin = '0';
-    p.style.padding = '0';
-    p.style.textAlign = 'center';
-    p.style.color = 'rgb(255, 255, 255)';
-    titleEl.appendChild(p);
+    titleEl.style.cssText = 'justify-content: center; text-align: center;';
+    titleEl.textContent = title;
     box.appendChild(titleEl);
     
     const contentWrapper = document.createElement('div');
-    contentWrapper.className = 'column-content-wrapper';
-    contentWrapper.style.flex = '1 1 0';
-    contentWrapper.style.height = '100%';
-    contentWrapper.style.minHeight = '0';
-    contentWrapper.style.overflowY = 'auto';
-    contentWrapper.style.display = 'flex';
-    contentWrapper.style.flexDirection = 'column';
-    contentWrapper.style.alignItems = 'center';
-    contentWrapper.style.justifyContent = 'center';
-    contentWrapper.style.padding = '0';
+    contentWrapper.className = 'column-content-wrapper widget-bottom';
+    contentWrapper.style.cssText = 'flex: 1 1 0; min-height: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;';
     
     if (typeof content === 'string') {
       contentWrapper.innerHTML = content;
@@ -2521,14 +2286,14 @@
       }
       
       if (!equipment) {
-        detailsContent.innerHTML = `<div style="color: #888888; font-size: 11px; text-align: center;">${t('mods.betterForge.selectEquipmentForOptions')}</div>`;
+        detailsContent.innerHTML = `<div style="text-align: center;">${t('mods.betterForge.selectEquipmentForOptions')}</div>`;
         updateForgeButtonColor(null); // Reset to default (grey)
         updateAutoUpgradeStatus(t('mods.betterForge.selectEquipmentForOptions'));
         return;
       }
       
       if (!tier || !stat) {
-        detailsContent.innerHTML = `<div style="color: #888888; font-size: 11px; text-align: center;">${t('mods.betterForge.selectTierStatForDetails')}</div>`;
+        detailsContent.innerHTML = `<div style="text-align: center;">${t('mods.betterForge.selectTierStatForDetails')}</div>`;
         updateForgeButtonColor(null); // Reset to default (grey)
         updateAutoUpgradeStatus(t('mods.betterForge.selectTierStatForDetails'));
         return;
@@ -2537,7 +2302,7 @@
       const requirements = calculateForgeRequirements(tier, 1);
       
       if (requirements.items === 0) {
-        detailsContent.innerHTML = `<div style="color: #888888; font-size: 11px; text-align: center;">${t('mods.betterForge.invalidTierSelection')}</div>`;
+        detailsContent.innerHTML = `<div style="text-align: center;">${t('mods.betterForge.invalidTierSelection')}</div>`;
         updateForgeButtonColor(null); // Reset to default (grey)
         updateAutoUpgradeStatus(t('mods.betterForge.invalidTierSelection'));
         return;
@@ -2580,65 +2345,25 @@
       
       // Create status message
       const statusDiv = document.createElement('div');
-      statusDiv.style.cssText = 'font-size: 11px; text-align: center; font-weight: bold; margin-top: 4px;';
+      statusDiv.style.cssText = 'text-align: center; margin-top: 4px;';
       
       if (canForge.canForge) {
         const dustCost = calculateDustCost(equipment, stat, tier);
         const userDust = getUserCurrentDust();
         
         if (userDust >= dustCost) {
-          statusDiv.style.color = '#4CAF50'; // Green
+          statusDiv.className = 'text-valid';
           statusDiv.textContent = t('mods.betterForge.costDust').replace('{dust}', dustCost);
           // Update forge button color - can forge
           updateForgeButtonColor(true);
         } else {
-          statusDiv.style.color = '#ff4444'; // Red
+          statusDiv.className = 'text-invalid';
           statusDiv.textContent = t('mods.betterForge.notEnoughDust');
           // Update forge button color - cannot forge
           updateForgeButtonColor(false);
         }
-        
-        // Calculate and display forge plan
-        const { steps, error } = calculateForgeSteps(equipment, stat, tier);
-        
-        if (steps && steps.length > 0) {
-          // Create forge plan display
-          const planDiv = document.createElement('div');
-          planDiv.style.cssText = 'margin-top: 8px; padding: 8px; background: rgba(0,0,0,0.1); border-radius: 4px; font-size: 10px;';
-          
-          const planTitle = document.createElement('div');
-          planTitle.style.cssText = 'font-weight: bold; margin-bottom: 4px; color: #4CAF50;';
-          planTitle.textContent = t('mods.betterForge.forgePlan');
-          planDiv.appendChild(planTitle);
-          
-          steps.forEach((step, index) => {
-            const stepDiv = document.createElement('div');
-            stepDiv.style.cssText = 'margin: 2px 0; color: #888;';
-            
-            // Handle dynamic steps that haven't been populated yet
-            if (step.equipA && step.equipB && step.result && typeof step.equipA === 'object' && typeof step.equipB === 'object') {
-              const equipATier = step.equipA.tier || '?';
-              const equipBTier = step.equipB.tier || '?';
-              const resultTier = step.result.tier || '?';
-              stepDiv.textContent = t('mods.betterForge.planStep').replace('{n}', index + 1).replace('{a}', equipATier).replace('{b}', equipBTier).replace('{result}', resultTier);
-            } else {
-              // Show the planned tier progression
-              const fromTier = step.fromTier || '?';
-              const toTier = step.toTier || '?';
-              const resultTier = step.resultTier || '?';
-              stepDiv.textContent = t('mods.betterForge.planStep').replace('{n}', index + 1).replace('{a}', fromTier).replace('{b}', toTier).replace('{result}', resultTier);
-            }
-            
-            // Log step information for debugging
-            console.log(`[Better Forge] Step ${index + 1}: T${step.fromTier} → T${step.toTier}`);
-            
-            planDiv.appendChild(stepDiv);
-          });
-          
-          detailsContent.appendChild(planDiv);
-        }
       } else {
-        statusDiv.style.color = '#ff4444'; // Red
+        statusDiv.className = 'text-invalid';
         statusDiv.textContent = t('mods.betterForge.notEnoughItems');
         // Update forge button color - cannot forge
         updateForgeButtonColor(false);
@@ -2659,7 +2384,7 @@
       console.error('[Better Forge] Error updating details display:', error);
       const detailsContent = document.getElementById('auto-upgrade-details-col');
       if (detailsContent) {
-        detailsContent.innerHTML = `<div style="color: #ff4444; font-size: 11px; text-align: center;">${t('mods.betterForge.errorCalculating')}</div>`;
+        detailsContent.innerHTML = `<div class="text-invalid" style="text-align: center;">${t('mods.betterForge.errorCalculating')}</div>`;
       }
     }
   }
@@ -2919,13 +2644,10 @@
       const forgeBtn = document.getElementById('auto-upgrade-forge-btn');
       if (!forgeBtn) return;
       
-      if (canForge === true) {
-        forgeBtn.style.color = '#4CAF50'; // Green
-      } else if (canForge === false) {
-        forgeBtn.style.color = '#ff4444'; // Red
-      } else {
-        forgeBtn.style.color = '#888888'; // Grey (default)
-      }
+      // Green when it can be forged, red text when dust or items are missing
+      const classes = window.BAPanelStyle.classes;
+      forgeBtn.className = canForge === true ? classes.buttonPrimary : classes.button;
+      forgeBtn.classList.toggle('text-invalid', canForge === false);
     } catch (error) {
       console.error('[Better Forge] Error updating forge button color:', error);
     }
@@ -3121,7 +2843,7 @@
             const searchTerm = resolveSearchTerm(searchBarContent, globalSearchTerm);
             
             // Update filter button using centralized logic
-            const filterBtn = actualMainContent.querySelector('button');
+            const filterBtn = actualMainContent.querySelector('#better-forge-type');
             updateFilterButtonText(filterBtn, forgeState.globalTypeFilter);
             
             if (searchTerm) {
@@ -3192,9 +2914,11 @@
       );
       if (!item) return;
 
-      const colRect = col.getBoundingClientRect();
+      const viewport = col.closest('.ba-scroll-viewport');
+      if (!viewport) return;
+      const viewRect = viewport.getBoundingClientRect();
       const itemRect = item.getBoundingClientRect();
-      col.scrollTop += (itemRect.top - colRect.top) - (col.clientHeight - item.clientHeight) / 2;
+      viewport.scrollTop += (itemRect.top - viewRect.top) - (viewport.clientHeight - item.clientHeight) / 2;
     } catch (error) {
       console.warn('[Better Forge] Error scrolling auto-upgrade item into view:', error);
     }
@@ -3277,7 +3001,7 @@
         if (!emptyMsg) {
           emptyMsg = document.createElement('div');
           emptyMsg.className = 'auto-upgrade-equipment-empty';
-          emptyMsg.style.cssText = 'color:#bbb;text-align:center;padding:8px;font-size:11px;word-wrap:break-word;overflow-wrap:break-word;';
+          emptyMsg.style.cssText = 'color:rgb(160,160,160);text-align:center;padding:8px;word-wrap:break-word;overflow-wrap:break-word;';
           col.appendChild(emptyMsg);
         }
         emptyMsg.textContent = t('mods.betterForge.noEquipmentMatching').replace('{search}', searchTerm);
@@ -3314,7 +3038,6 @@
       position: relative;
       width: 34px;
       height: 34px;
-      border-radius: 3px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -3382,11 +3105,7 @@
     if (!spriteAdded) {
       const text = document.createElement('span');
       text.textContent = equipmentName.charAt(0).toUpperCase();
-      text.style.cssText = `
-        color: white;
-        font-size: 12px;
-        font-weight: bold;
-      `;
+      text.className = 'pixel-font-14 text-whiteHighlight';
       portrait.appendChild(text);
     }
 
@@ -3419,21 +3138,17 @@
 
     // Add quantity label (replacing tier label)
     const quantityLabel = document.createElement('div');
+    quantityLabel.className = 'pixel-font-14 text-whiteHighlight';
     quantityLabel.textContent = `x${count}`;
     quantityLabel.style.cssText = `
       position: absolute;
       top: -8px;
       right: -8px;
-      color: white;
-      font-size: 12px;
-      font-weight: bold;
-      padding: 1px 3px;
-      border-radius: 2px;
+      padding: 0 3px;
       min-width: 12px;
       text-align: center;
       z-index: 10;
       margin-top: 8px;
-      text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
     `;
     
     // Set quantity label background color based on tier
@@ -3460,8 +3175,6 @@
       align-items: center;
       gap: 2px;
       flex-wrap: wrap;
-      color: white;
-      font-size: 12px;
     `;
 
     // Get gameId from existing inventory data
@@ -3481,10 +3194,7 @@
       // Show missing items display
       const missingLabel = document.createElement('span');
       missingLabel.textContent = t('mods.betterForge.needLabel');
-      missingLabel.style.cssText = `
-        color: #ff4444;
-        font-weight: bold;
-      `;
+      missingLabel.className = 'text-invalid';
       container.appendChild(missingLabel);
 
       // Calculate total T1 items needed for the target tier
@@ -3504,13 +3214,8 @@
       // Add arrow
       const arrow = document.createElement('span');
       arrow.textContent = '→';
-      arrow.style.cssText = `
-        color: #f39c12;
-        font-weight: bold;
-        margin: 0 1px;
-        font-size: 14px;
-        text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
-      `;
+      arrow.className = 'text-whiteHighlight';
+      arrow.style.margin = '0 2px';
       container.appendChild(arrow);
       
       // Add target tier item
@@ -3530,13 +3235,8 @@
             // Add plus sign between multiple items
             const plusSign = document.createElement('span');
             plusSign.textContent = '+';
-            plusSign.style.cssText = `
-              color: #f39c12;
-              font-weight: bold;
-              margin: 0 1px;
-              font-size: 14px;
-              text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
-            `;
+            plusSign.className = 'text-whiteHighlight';
+      plusSign.style.margin = '0 2px';
             pathElements.push(plusSign);
           }
           
@@ -3548,13 +3248,8 @@
       if (pathElements.length > 0) {
         const arrow = document.createElement('span');
         arrow.textContent = '→';
-        arrow.style.cssText = `
-          color: #f39c12;
-          font-weight: bold;
-          margin: 0 1px;
-          font-size: 14px;
-          text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
-        `;
+        arrow.className = 'text-whiteHighlight';
+      arrow.style.margin = '0 2px';
         pathElements.push(arrow);
       }
 
@@ -3705,15 +3400,6 @@
       // Generate forging steps to reach target tier
       const forgingSteps = generateForgingSteps(itemsToConsume, targetTier);
       result.forgeSteps.push(...forgingSteps);
-      
-      // Consolidated logging - single summary
-      const consumptionSteps = result.forgeSteps.filter(step => step.action === 'consume');
-      const forgingStepsSummary = result.forgeSteps.filter(step => step.action === 'forge');
-      const consumptionSummary = consumptionSteps.map(s => `${s.count}x T${s.tier}`).join(', ');
-      const forgingSummary = forgingStepsSummary.map(s => `${s.count}x T${s.fromTier}→T${s.toTier}`).join(', ');
-      
-      console.log(`[Better Forge] ✅ T${targetTier} plan: ${consumptionSteps.length} consume (${consumptionSummary}), ${forgingStepsSummary.length} forge (${forgingSummary})`);
-      
     } else {
       // We can't forge, calculate what's missing
       const missingT1 = totalT1Needed - existingT1Equivalent;
@@ -4087,9 +3773,6 @@
     clearBetterForgeModalLayoutCleanup();
     activeBetterForgeModal = null;
 
-    if (forgeState.isForgeConfirmationMode) {
-      console.log('[Better Forge] 🔄 Forge confirmation mode reset due to closing modal');
-    }
     resetForgeConfirmationModeIfActive();
 
     if (forgeState.isDisenchanting || forgeState.isDisenchantingInProgress || forgeState.isConfirmationMode) {
@@ -4115,10 +3798,6 @@
   
      function showBetterForgeModal() {
        try {
-         // Reset forge confirmation mode when opening modal
-         if (forgeState.isForgeConfirmationMode) {
-           console.log('[Better Forge] 🔄 Forge confirmation mode reset due to opening modal');
-         }
          resetForgeConfirmationModeIfActive();
          
          if (forgeState.isDisenchanting || forgeState.isDisenchantingInProgress || forgeState.isConfirmationMode) {
@@ -4151,7 +3830,7 @@
          setTimeout(() => {
            try {
              const contentDiv = document.createElement('div');
-             contentDiv.className = 'better-forge-modal-root';
+             contentDiv.className = 'better-forge-modal-root ba-scroll-native pixel-font-14 text-whiteRegular';
              contentDiv.style.width = '100%';
              contentDiv.style.height = '100%';
              contentDiv.style.boxSizing = 'border-box';
@@ -4252,7 +3931,7 @@
                function getArsenalContent() {
                  try {
                    const div = document.createElement('div');
-                   div.style.cssText = 'padding: 10px; display: flex; flex-direction: column; gap: 0; height: 100%; width: 100%; box-sizing: border-box;';
+                   div.style.cssText = 'padding: 6px; display: flex; flex-direction: column; gap: 0; height: 100%; width: 100%; box-sizing: border-box;';
                    
                    const availableEquipment = getUserOwnedEquipment();
                    
@@ -4261,7 +3940,7 @@
                    
                    const scrollArea = document.createElement('div');
                    scrollArea.id = 'better-forge-modal-arsenal-grid';
-                   scrollArea.style.cssText = 'flex: 1 1 0; height: calc(100% - 40px); min-height: 0; width: 100%; max-width: 100%; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 34px); grid-auto-rows: 34px; gap: 0; padding: 5px; background: rgba(40,40,40,0.96); box-sizing: border-box; justify-content: center;';
+                   scrollArea.style.cssText = 'display: grid; grid-template-columns: repeat(6, 34px); grid-auto-rows: 34px; gap: 0; padding: 4px 0; box-sizing: border-box; justify-content: center;';
                    
                    let currentFilter = forgeState.globalTypeFilter || 'all';
                    let filteredEquipment = availableEquipment;
@@ -4272,6 +3951,7 @@
                    // Set search input to global search term
                    if (currentSearchTerm) {
                      searchInput.value = currentSearchTerm;
+                     searchInput.dispatchEvent(new Event('input')); // turns the clear button on
                    }
                    
           // Set filter button to global tier filter using centralized logic
@@ -4375,11 +4055,11 @@
                      filteredEquipment = applyTypeFilter(baseEquipment, currentFilter);
                      
                      if (!filteredEquipment.length) {
-                       scrollArea.innerHTML = '<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('mods.betterForge.noEquipmentFound') + '</div>';
+                       scrollArea.innerHTML = '<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('mods.betterForge.noEquipmentFound') + '</div>';
                        return;
                      }
                      
-                     scrollArea.style.cssText = 'flex: 1 1 0; height: calc(100% - 40px); min-height: 0; width: 100%; max-width: 100%; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 34px); grid-auto-rows: 34px; gap: 0; padding: 5px; background: rgba(40,40,40,0.96); box-sizing: border-box; justify-content: center;';
+                     scrollArea.style.cssText = 'display: grid; grid-template-columns: repeat(6, 34px); grid-auto-rows: 34px; gap: 0; padding: 4px 0; box-sizing: border-box; justify-content: center;';
                      renderEquipmentList(scrollArea, filteredEquipment, transferToDisenchant);
                      
                      setTimeout(() => {
@@ -4388,7 +4068,7 @@
                      }, 50);
                    });
                    
-                   div.appendChild(scrollArea);
+                   div.appendChild(window.BAPanelStyle.insetList(scrollArea));
                    
                    return div;
                  } catch (error) {
@@ -4470,40 +4150,24 @@
      
      function createEquipmentSearchBar() {
        try {
-         const searchContainer = document.createElement('div');
-         searchContainer.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 3px; margin: 0; width: 100%; margin-left: 0; margin-right: 0; box-sizing: border-box;';
-       
-         const searchInput = document.createElement('input');
-         searchInput.id = 'better-forge-search';
-         searchInput.placeholder = t('common.searchEquipment');
-         searchInput.style.cssText = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 6px; border-radius: 2px; font-size: 12px; flex: 1; font-family: inherit; outline: none; box-sizing: border-box;';
-         
-         eventManager.add(searchInput, 'focus', () => {
-           searchInput.style.borderColor = 'rgba(255, 255, 255, 0.4)';
-         });
-         
-         eventManager.add(searchInput, 'blur', () => {
-           searchInput.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+         const { bar, input: searchInput } = window.BAPanelStyle.searchInput({
+           id: 'better-forge-search',
+           placeholder: t('common.searchEquipment'),
+           clearTitle: t('common.clear')
          });
          
          const filterBtn = document.createElement('button');
+         filterBtn.type = 'button';
          filterBtn.id = 'better-forge-type';
+         filterBtn.className = window.BAPanelStyle.classes.button;
          filterBtn.title = t('mods.betterForge.filterType');
          filterBtn.textContent = t('common.all');
-         filterBtn.style.cssText = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 8px; border-radius: 2px; font-size: 12px; cursor: pointer; font-family: inherit; outline: none; white-space: nowrap; min-width: 50px;';
+         filterBtn.style.minWidth = '50px';
          
-         eventManager.add(filterBtn, 'mouseenter', () => {
-           filterBtn.style.background = 'rgba(255, 255, 255, 0.2)';
-           filterBtn.style.borderColor = 'rgba(255, 255, 255, 0.4)';
-         });
-         
-         eventManager.add(filterBtn, 'mouseleave', () => {
-           filterBtn.style.background = 'rgba(255, 255, 255, 0.1)';
-           filterBtn.style.borderColor = 'rgba(255, 255, 255, 0.2)';
-         });
-         
-         searchContainer.appendChild(searchInput);
-         searchContainer.appendChild(filterBtn);
+         const searchContainer = document.createElement('div');
+         searchContainer.className = 'ba-form-row';
+         searchContainer.style.cssText = 'grid-template-columns: minmax(0, 1fr) auto; flex-shrink: 0; padding: 2px 2px 6px;';
+         searchContainer.append(bar, filterBtn);
          
          return { searchContainer, searchInput, filterBtn };
        } catch (error) {
@@ -4751,7 +4415,7 @@
        
        if (!equipmentItems.length) {
          scrollArea.innerHTML = '';
-         scrollArea.innerHTML = '<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('mods.betterForge.noEquipmentFound') + '</div>';
+         scrollArea.innerHTML = '<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('mods.betterForge.noEquipmentFound') + '</div>';
          return;
        }
        
@@ -4832,22 +4496,13 @@
    function getForgeContent() {
      try {
        const div = document.createElement('div');
-       div.style.cssText = 'padding: 10px; display: flex; flex-direction: column; gap: 12px; height: 100%; width: 100%; box-sizing: border-box;';
+       div.style.cssText = 'padding: 6px; display: flex; flex-direction: column; gap: 6px; height: 100%; width: 100%; box-sizing: border-box;';
        
-       const tabContainer = document.createElement('div');
-       tabContainer.style.cssText = 'display: flex; gap: 0; margin: 0; padding: 0; height: auto; width: 100%; box-sizing: border-box;';
-       
-       const disenchantBtn = document.createElement('button');
-       disenchantBtn.id = 'better-forge-tab-disenchant';
-       disenchantBtn.className = 'frame-pressed-1 surface-regular px-4 py-1 flex-1 tab-active';
-       disenchantBtn.textContent = t('mods.betterForge.disenchant');
-       disenchantBtn.style.cssText = 'margin: 0; padding: 2px 8px; text-align: center; color: rgb(255, 255, 255); cursor: pointer; height: auto; font-size: 14px; font-weight: bold;';
-
-       const upgradeBtn = document.createElement('button');
-       upgradeBtn.id = 'better-forge-tab-upgrade';
-       upgradeBtn.className = 'frame-pressed-1 surface-dark px-4 py-1 flex-1';
-       upgradeBtn.textContent = t('mods.betterForge.autoUpgradeTab');
-       upgradeBtn.style.cssText = 'margin: 0; padding: 2px 8px; text-align: center; color: rgb(255, 255, 255); cursor: pointer; height: auto; font-size: 14px; font-weight: bold;';
+       const tabs = window.BAPanelStyle.tabBar([
+         { id: 'disenchant', label: t('mods.betterForge.disenchant'), buttonId: 'better-forge-tab-disenchant' },
+         { id: 'upgrade', label: t('mods.betterForge.autoUpgradeTab'), buttonId: 'better-forge-tab-upgrade' }
+       ], { active: 'disenchant' });
+       const { disenchant: disenchantBtn, upgrade: upgradeBtn } = tabs.buttons;
        
        const contentArea = document.createElement('div');
        contentArea.style.cssText = 'flex: 1 1 0; min-height: 0; min-width: 0; width: 100%; max-width: 100%; display: flex; flex-direction: column; box-sizing: border-box;';
@@ -4864,17 +4519,12 @@
            return;
          }
 
-         disenchantBtn.className = 'frame-pressed-1 surface-regular px-4 py-1 flex-1 tab-active';
-         upgradeBtn.className = 'frame-pressed-1 surface-dark px-4 py-1 flex-1';
+         tabs.setActive('disenchant');
 
          if (forgeState.isConfirmationMode) {
            resetConfirmationMode();
          }
 
-         // Reset forge confirmation mode when switching tabs
-         if (forgeState.isForgeConfirmationMode) {
-           console.log('[Better Forge] 🔄 Forge confirmation mode reset due to switching to disenchant tab');
-         }
          resetForgeConfirmationModeIfActive();
 
                  // Clear equipment highlights when switching to disenchant tab (but preserve search)
@@ -4899,17 +4549,12 @@
            return;
          }
 
-         upgradeBtn.className = 'frame-pressed-1 surface-regular px-4 py-1 flex-1 tab-active';
-         disenchantBtn.className = 'frame-pressed-1 surface-dark px-4 py-1 flex-1';
+         tabs.setActive('upgrade');
 
          if (forgeState.isConfirmationMode) {
            resetConfirmationMode();
          }
 
-         // Reset forge confirmation mode when switching tabs
-         if (forgeState.isForgeConfirmationMode) {
-           console.log('[Better Forge] 🔄 Forge confirmation mode reset due to switching to upgrade tab');
-         }
          resetForgeConfirmationModeIfActive();
 
          restoreEquipmentToArsenal();
@@ -4925,9 +4570,7 @@
          }, 100);
        });
        
-                tabContainer.appendChild(disenchantBtn);
-         tabContainer.appendChild(upgradeBtn);
-         div.appendChild(tabContainer);
+       div.appendChild(tabs.bar);
        div.appendChild(contentArea);
        
        return div;
@@ -4940,68 +4583,46 @@
    function getDisenchantContent() {
      try {
        const div = document.createElement('div');
-       div.style.cssText = 'padding: 10px; display: flex; flex-direction: column; gap: 12px; height: 100%; width: 100%; box-sizing: border-box;';
-       
-       const title = document.createElement('h3');
-       title.style.cssText = 'margin: 0 0 10px 0; padding: 0; font-size: 16px; font-weight: bold; color: rgb(255, 255, 255); text-align: center;';
-       title.textContent = t('mods.betterForge.disenchantEquipmentTitle');
+       div.style.cssText = 'display: flex; flex-direction: column; gap: 6px; height: 100%; width: 100%; box-sizing: border-box;';
        
        const columnContainer = document.createElement('div');
        columnContainer.style.cssText = 'display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; min-width: 0; box-sizing: border-box;';
        
        const equipmentBox = document.createElement('div');
-       equipmentBox.style.cssText = 'display: flex; flex-direction: column; background: rgba(40,40,40,0.96); border: 2px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 4px; width: 100%; max-width: 100%; min-width: 0; height: 140px; max-height: 140px; min-height: 0; box-sizing: border-box;';
+       equipmentBox.className = window.BAPanelStyle.classes.inset;
+       equipmentBox.style.cssText = 'display: flex; flex-direction: column; flex: 1 1 0; padding: 4px; width: 100%; max-width: 100%; min-width: 0; min-height: 0; box-sizing: border-box;';
        
        const colTitle = document.createElement('h4');
-       colTitle.style.cssText = 'margin: 0 0 4px 0; padding: 0; font-size: 14px; font-weight: bold; color: rgb(255, 255, 255); text-align: center;';
+       colTitle.className = 'pixel-font-14 text-whiteBrightest';
+       colTitle.style.cssText = 'margin: 0 0 4px 0; text-align: center;';
        colTitle.textContent = t('mods.betterForge.selectedForDisenchant');
        
        const colContent = document.createElement('div');
-       colContent.style.cssText = 'height: 124px; max-height: 124px; overflow-y: auto; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 34px; gap: 0; padding: 2px; background: rgba(40,40,40,0.96); width: 100%; box-sizing: border-box;';
+       colContent.style.cssText = 'display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 34px; gap: 0; padding: 2px; width: 100%; box-sizing: border-box;';
        colContent.id = 'disenchant-col2';
        
        if (forgeState.isDisenchanting || forgeState.isDisenchantingInProgress) {
          colContent.innerHTML = `<div style="color:#ffcc88;text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.disenchantInProgressLocked')}</div>`;
        } else {
-         colContent.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
+         colContent.innerHTML = `<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
        }
        
        const disenchantControls = document.createElement('div');
-       disenchantControls.style.cssText = 'display: flex; align-items: center; gap: 8px; height: 40px; width: 100%; min-width: 0; box-sizing: border-box;';
+       disenchantControls.style.cssText = 'display: flex; align-items: center; gap: 8px; height: 40px; margin-top: 4px; width: 100%; min-width: 0; box-sizing: border-box;';
        
        const disenchantBtn = document.createElement('button');
       disenchantBtn.id = 'better-forge-disenchant-action-btn';
        
-       disenchantBtn.style.cssText = 'background: url("' + window.BAAssets.url('background-regular') + '") repeat; border: 6px solid transparent; border-image: url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch; font-weight: 700; border-radius: 0; padding: 4px 12px; cursor: pointer; font-family: "Trebuchet MS", "Arial Black", Arial, sans-serif; font-size: 14px; outline: none; flex: 1; text-align: center; white-space: pre-line; line-height: 1.2;';
+       disenchantBtn.type = 'button';
+       disenchantBtn.style.cssText = 'flex: 1; min-height: 27px;';
        
        if (forgeState.isConfirmationMode) {
-         const hasHighTier = hasHighTierItems();
-         updateDisenchantButtonState(disenchantBtn, 'confirmation', hasHighTier);
+         updateDisenchantButtonState(disenchantBtn, 'confirmation');
        } else if (forgeState.isDisenchanting) {
          updateDisenchantButtonState(disenchantBtn, 'disenchanting');
        } else {
          updateDisenchantButtonState(disenchantBtn, 'normal');
        }
-       
-       eventManager.add(disenchantBtn, 'mousedown', () => {
-         disenchantBtn.style.borderImage = 'url("' + window.BAAssets.url('1-frame-pressed') + '") 6 fill stretch';
-       });
-       eventManager.add(disenchantBtn, 'mouseup', () => {
-         disenchantBtn.style.borderImage = 'url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch';
-       });
-       eventManager.add(disenchantBtn, 'mouseleave', () => {
-         disenchantBtn.style.borderImage = 'url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch';
-       });
-       eventManager.add(disenchantBtn, 'keydown', e => {
-         if (e.key === ' ' || e.key === 'Enter') {
-           disenchantBtn.style.borderImage = 'url("' + window.BAAssets.url('1-frame-pressed') + '") 6 fill stretch';
-         }
-       });
-       eventManager.add(disenchantBtn, 'keyup', e => {
-         if (e.key === ' ' || e.key === 'Enter') {
-           disenchantBtn.style.borderImage = 'url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch';
-         }
-       });
        
        eventManager.add(disenchantBtn, 'click', () => {
          if (!forgeState.isDisenchanting) {
@@ -5022,10 +4643,10 @@
        statusSeparator.setAttribute('role', 'none');
        
        const statusRow = document.createElement('div');
-       statusRow.style.cssText = 'display: flex; align-items: center; justify-content: center; height: 20px; width: 100%; min-width: 0; box-sizing: border-box;';
+       statusRow.style.cssText = 'display: flex; align-items: center; justify-content: center; min-height: 40px; margin: 5px 0 10px; width: 100%; min-width: 0; box-sizing: border-box;';
        
        const statusText = document.createElement('div');
-       statusText.style.cssText = 'color: #e6d7b0; font-size: 12px; font-weight: bold; text-align: center;';
+       statusText.style.cssText = 'text-align: center;';
        
        if (forgeState.isConfirmationMode) {
          const confirmEquipmentItems = colContent.querySelectorAll('button[data-equipment-id]');
@@ -5036,12 +4657,12 @@
            confirmDust += getDisenchantDust({ tier });
          });
          if (confirmCount > 0) {
-           statusText.style.color = '#e6d7b0';
+           statusText.style.color = '';
           const targetLabel = getConfirmationDisenchantTargetLabel(confirmEquipmentItems);
           statusText.innerHTML = t('mods.betterForge.confirmDisenchantFor').replace('{target}', targetLabel).replace('{dust}', `<span style="color:#7dd3fc">${t('mods.betterForge.dustAmount').replace('{dust}', confirmDust)}</span>`);
          } else {
            statusText.textContent = t('mods.betterForge.noEquipmentSelected');
-           statusText.style.color = '#e6d7b0';
+           statusText.style.color = '';
          }
        } else if (forgeState.isDisenchanting) {
          statusText.textContent = t('mods.betterForge.disenchantInProgress');
@@ -5053,19 +4674,13 @@
        
        statusRow.appendChild(statusText);
        
-       const separator = document.createElement('div');
-       separator.className = 'separator my-2.5';
-       separator.setAttribute('role', 'none');
-       
        equipmentBox.appendChild(colTitle);
-       equipmentBox.appendChild(colContent);
+       equipmentBox.appendChild(createListScroll(colContent));
        columnContainer.appendChild(equipmentBox);
-       columnContainer.appendChild(separator);
        columnContainer.appendChild(disenchantControls);
        columnContainer.appendChild(statusSeparator);
        columnContainer.appendChild(statusRow);
        
-       div.appendChild(title);
        div.appendChild(columnContainer);
        
        return div;
@@ -5079,29 +4694,27 @@
     try {
       const div = document.createElement('div');
       div.id = 'auto-upgrade-content';
-      div.style.cssText = 'padding: 10px; display: flex; flex-direction: column; gap: 12px; height: 100%; width: 100%; box-sizing: border-box;';
-      
-      const title = document.createElement('h3');
-      title.style.cssText = 'margin: 0 0 10px 0; padding: 0; font-size: 16px; font-weight: bold; color: rgb(255, 255, 255); text-align: center;';
-      title.textContent = t('mods.betterForge.autoUpgradeTitle');
+      div.style.cssText = 'display: flex; flex-direction: column; gap: 6px; height: 100%; width: 100%; box-sizing: border-box;';
       
       const columnContainer = document.createElement('div');
       columnContainer.style.cssText = 'display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; min-width: 0; box-sizing: border-box;';
       
              // Three column boxes container
        const threeColumnContainer = document.createElement('div');
-       threeColumnContainer.style.cssText = 'display: flex; gap: 8px; height: 140px; width: 100%; min-width: 0; align-items: stretch; box-sizing: border-box;';
+       threeColumnContainer.style.cssText = 'display: flex; gap: 4px; flex: 1 1 0; min-height: 0; width: 100%; min-width: 0; align-items: stretch; box-sizing: border-box;';
       
       // First box - Equipment list
       const equipmentBox = document.createElement('div');
-      equipmentBox.style.cssText = 'display: flex; flex-direction: column; background: rgba(40,40,40,0.96); border: 2px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 4px; flex: 1 1 0; min-width: 0; height: 140px; max-height: 140px; min-height: 0; box-sizing: border-box;';
+      equipmentBox.className = window.BAPanelStyle.classes.inset;
+      equipmentBox.style.cssText = 'display: flex; flex-direction: column; padding: 4px; flex: 1 1 0; min-width: 0; min-height: 0; box-sizing: border-box;';
       
       const equipmentTitle = document.createElement('h4');
-      equipmentTitle.style.cssText = 'margin: 0 0 4px 0; padding: 0; font-size: 14px; font-weight: bold; color: rgb(255, 255, 255); text-align: center;';
+      equipmentTitle.className = 'pixel-font-14 text-whiteBrightest';
+       equipmentTitle.style.cssText = 'margin: 0 0 4px 0; text-align: center;';
       equipmentTitle.textContent = t('mods.betterForge.equipmentTitle');
       
              const equipmentContent = document.createElement('div');
-       equipmentContent.style.cssText = 'height: 124px; max-height: 124px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 2px; background: rgba(40,40,40,0.96); width: 100%; box-sizing: border-box;';
+       equipmentContent.style.cssText = 'display: flex; flex-direction: column; gap: 2px; padding: 2px; width: 100%; box-sizing: border-box;';
        equipmentContent.id = 'auto-upgrade-equipment-col';
       
              // Generate equipment list dynamically
@@ -5160,18 +4773,20 @@
 
              // Second box - Tiers and Stats (split into two rows)
        const tiersBox = document.createElement('div');
-       tiersBox.style.cssText = 'display: flex; flex-direction: column; background: rgba(40,40,40,0.96); border: 2px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 4px; flex: 1.2 1 0; min-width: 0; height: 140px; max-height: 140px; min-height: 0; box-sizing: border-box;';
+       tiersBox.className = window.BAPanelStyle.classes.inset;
+       tiersBox.style.cssText = 'display: flex; flex-direction: column; padding: 4px; flex: 1.2 1 0; min-width: 0; min-height: 0; box-sizing: border-box;';
        
        // Tiers row
        const tiersRow = document.createElement('div');
-       tiersRow.style.cssText = 'display: flex; flex-direction: column; height: 60%; min-height: 0;';
+       tiersRow.style.cssText = 'display: flex; flex-direction: column;';
        
        const tiersTitle = document.createElement('h4');
-       tiersTitle.style.cssText = 'margin: 0 0 4px 0; padding: 0; font-size: 14px; font-weight: bold; color: rgb(255, 255, 255); text-align: center;';
+       tiersTitle.className = 'pixel-font-14 text-whiteBrightest';
+       tiersTitle.style.cssText = 'margin: 0 0 4px 0; text-align: center;';
        tiersTitle.textContent = t('mods.betterForge.tiersTitle');
        
        const tiersContent = document.createElement('div');
-       tiersContent.style.cssText = 'height: calc(100% - 20px); max-height: calc(100% - 20px); overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; padding: 2px; background: rgba(40,40,40,0.96); width: 100%; box-sizing: border-box; align-items: center; justify-items: center;';
+       tiersContent.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 6px 2px; padding: 2px; width: 100%; box-sizing: border-box; align-items: center; justify-items: center;';
        tiersContent.id = 'auto-upgrade-tiers-col';
        
        // Tier color function
@@ -5194,7 +4809,7 @@
        ];
        tiers.forEach(tier => {
          const tierItem = document.createElement('div');
-         tierItem.className = 'auto-upgrade-tier';
+         tierItem.className = 'auto-upgrade-tier pixel-font-14';
          tierItem.style.borderColor = getRarityBorderColor(tier.level);
          tierItem.textContent = tier.name;
          tierItem.title = t('mods.betterForge.tierN').replace('{n}', tier.level);
@@ -5208,14 +4823,15 @@
        
        // Stats row
        const statsRow = document.createElement('div');
-       statsRow.style.cssText = 'display: flex; flex-direction: column; height: 40%; min-height: 0; margin-top: 4px;';
+       statsRow.style.cssText = 'display: flex; flex-direction: column; margin-top: 12px;';
        
        const statsTitle = document.createElement('h4');
-       statsTitle.style.cssText = 'margin: 0 0 4px 0; padding: 0; font-size: 14px; font-weight: bold; color: rgb(255, 255, 255); text-align: center;';
+       statsTitle.className = 'pixel-font-14 text-whiteBrightest';
+       statsTitle.style.cssText = 'margin: 0 0 4px 0; text-align: center;';
        statsTitle.textContent = t('mods.betterForge.statsTitle');
        
        const statsContent = document.createElement('div');
-       statsContent.style.cssText = 'height: calc(100% - 20px); max-height: calc(100% - 20px); overflow-y: auto; display: flex; flex-direction: row; gap: 4px; padding: 2px; background: rgba(40,40,40,0.96); width: 100%; box-sizing: border-box;';
+       statsContent.style.cssText = 'display: flex; flex-direction: row; gap: 4px; padding: 2px; width: 100%; box-sizing: border-box;';
        statsContent.id = 'auto-upgrade-stats-col';
        
        const stats = [
@@ -5244,20 +4860,22 @@
       
       // Third box - Details
       const detailsBox = document.createElement('div');
-      detailsBox.style.cssText = 'display: flex; flex-direction: column; background: rgba(40,40,40,0.96); border: 2px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 4px; flex: 1 1 0; min-width: 0; height: 140px; max-height: 140px; min-height: 0; box-sizing: border-box;';
+      detailsBox.className = window.BAPanelStyle.classes.inset;
+      detailsBox.style.cssText = 'display: flex; flex-direction: column; padding: 4px; flex: 1 1 0; min-width: 0; min-height: 0; box-sizing: border-box;';
       
       const detailsTitle = document.createElement('h4');
-      detailsTitle.style.cssText = 'margin: 0 0 4px 0; padding: 0; font-size: 14px; font-weight: bold; color: rgb(255, 255, 255); text-align: center;';
+      detailsTitle.className = 'pixel-font-14 text-whiteBrightest';
+       detailsTitle.style.cssText = 'margin: 0 0 4px 0; text-align: center;';
       detailsTitle.textContent = t('mods.betterForge.resultTitle');
       
       const detailsContent = document.createElement('div');
-      detailsContent.style.cssText = 'height: 124px; max-height: 124px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; color: #888888; font-size: 11px; text-align: center; padding: 8px; background: rgba(40,40,40,0.96); width: 100%; box-sizing: border-box; gap: 4px;';
+      detailsContent.style.cssText = 'display: flex; flex-direction: column; align-items: center; justify-content: flex-start; color: rgb(160, 160, 160); text-align: center; padding: 8px; width: 100%; box-sizing: border-box; gap: 4px;';
       detailsContent.textContent = t('mods.betterForge.selectForResult');
       detailsContent.id = 'auto-upgrade-details-col';
       
              // Assemble the three columns
        equipmentBox.appendChild(equipmentTitle);
-       equipmentBox.appendChild(equipmentContent);
+       equipmentBox.appendChild(createListScroll(equipmentContent));
        
        // Assemble tiers box with both rows
        tiersRow.appendChild(tiersTitle);
@@ -5268,35 +4886,22 @@
        tiersBox.appendChild(statsRow);
        
        detailsBox.appendChild(detailsTitle);
-       detailsBox.appendChild(detailsContent);
+       detailsBox.appendChild(createListScroll(detailsContent));
       
       threeColumnContainer.appendChild(equipmentBox);
       threeColumnContainer.appendChild(tiersBox);
       threeColumnContainer.appendChild(detailsBox);
       
-      // Separator after three columns
-      const separator1 = document.createElement('div');
-      separator1.className = 'separator my-2.5';
-      separator1.setAttribute('role', 'none');
-      
       // Forge button and progress bar
       const forgeControls = document.createElement('div');
-      forgeControls.style.cssText = 'display: flex; align-items: center; gap: 8px; height: 40px; width: 100%; min-width: 0; box-sizing: border-box;';
+      forgeControls.style.cssText = 'display: flex; align-items: center; gap: 8px; height: 40px; margin-top: 4px; width: 100%; min-width: 0; box-sizing: border-box;';
       
       const forgeBtn = document.createElement('button');
       forgeBtn.id = 'auto-upgrade-forge-btn';
-      forgeBtn.style.cssText = 'background: url("' + window.BAAssets.url('background-regular') + '") repeat; border: 6px solid transparent; border-image: url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch; font-weight: 700; border-radius: 0; padding: 4px 12px; cursor: pointer; font-family: "Trebuchet MS", "Arial Black", Arial, sans-serif; font-size: 14px; outline: none; flex: 0.6; color: #888888;';
+      forgeBtn.type = 'button';
+      forgeBtn.className = window.BAPanelStyle.classes.button;
+      forgeBtn.style.cssText = 'flex: 0.6; min-height: 27px;';
       forgeBtn.textContent = t('mods.betterForge.forge');
-      
-      eventManager.add(forgeBtn, 'mousedown', () => {
-        forgeBtn.style.borderImage = 'url("' + window.BAAssets.url('1-frame-pressed') + '") 6 fill stretch';
-      });
-      eventManager.add(forgeBtn, 'mouseup', () => {
-        forgeBtn.style.borderImage = 'url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch';
-      });
-      eventManager.add(forgeBtn, 'mouseleave', () => {
-        forgeBtn.style.borderImage = 'url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch';
-      });
       
       eventManager.add(forgeBtn, 'click', () => {
         if (forgeState.isForging) {
@@ -5314,15 +4919,17 @@
       });
       
       const progressBar = document.createElement('div');
-      progressBar.style.cssText = 'height: 20px; background: rgba(40,40,40,0.96); border: 2px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative; flex: 0.4;';
+      progressBar.className = window.BAPanelStyle.classes.inset;
+      progressBar.style.cssText = 'height: 25px; box-sizing: border-box; overflow: hidden; position: relative; flex: 0.4;';
       progressBar.id = 'auto-upgrade-progress';
       
       const progressFill = document.createElement('div');
-      progressFill.style.cssText = 'width: 0%; height: 100%; background: linear-gradient(90deg, #4CAF50, #45a049); transition: width 0.3s ease;';
+      progressFill.style.cssText = 'width: 0%; height: 100%; background: rgb(62, 112, 52); transition: width 0.3s ease;';
       progressFill.id = 'auto-upgrade-progress-fill';
       
       const progressText = document.createElement('div');
-      progressText.style.cssText = 'position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: bold; font-family: Arial, sans-serif; z-index: 1;';
+      progressText.className = 'pixel-font-14 text-whiteHighlight';
+      progressText.style.cssText = 'position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1;';
       progressText.textContent = '0%';
       progressText.id = 'auto-upgrade-progress-text';
       
@@ -5339,10 +4946,10 @@
       
       // Status message
       const statusRow = document.createElement('div');
-      statusRow.style.cssText = 'display: flex; align-items: center; justify-content: center; height: 20px; width: 100%; min-width: 0; box-sizing: border-box;';
+      statusRow.style.cssText = 'display: flex; align-items: center; justify-content: center; min-height: 40px; margin: 5px 0 10px; width: 100%; min-width: 0; box-sizing: border-box;';
       
       const statusText = document.createElement('div');
-      statusText.style.cssText = 'color: #e6d7b0; font-size: 12px; font-weight: bold; text-align: center;';
+      statusText.style.cssText = 'text-align: center;';
       statusText.textContent = t('mods.betterForge.selectToUpgrade');
       statusText.id = 'auto-upgrade-status';
       
@@ -5350,12 +4957,10 @@
       
       // Assemble everything
       columnContainer.appendChild(threeColumnContainer);
-      columnContainer.appendChild(separator1);
       columnContainer.appendChild(forgeControls);
       columnContainer.appendChild(separator2);
       columnContainer.appendChild(statusRow);
       
-      div.appendChild(title);
       div.appendChild(columnContainer);
       
       return div;
@@ -5378,7 +4983,7 @@
        if (forgeState.isDisenchanting || forgeState.isDisenchantingInProgress) {
          col2.innerHTML = `<div style="color:#ffcc88;text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.disenchantInProgressLocked')}</div>`;
        } else {
-         col2.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
+         col2.innerHTML = `<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
        }
        
        updateDisenchantStatus();
@@ -5509,7 +5114,7 @@
       
       if (totalItems === 0) {
         statusText.textContent = t('mods.betterForge.noEquipmentSelected');
-        statusText.style.color = '#e6d7b0'; // Reset to default color
+        statusText.style.color = '';
       } else {
         // Calculate total dust preview
         let totalDust = 0;
@@ -5520,7 +5125,7 @@
         });
         
         if (forgeState.isConfirmationMode) {
-          statusText.style.color = '#e6d7b0';
+          statusText.style.color = '';
           const targetLabel = getConfirmationDisenchantTargetLabel(equipmentItems);
           statusText.innerHTML = t('mods.betterForge.confirmDisenchantFor').replace('{target}', targetLabel).replace('{dust}', `<span style="color:#7dd3fc">${t('mods.betterForge.dustAmount').replace('{dust}', totalDust)}</span>`);
         } else {
@@ -5529,7 +5134,7 @@
           } else {
             statusText.textContent = t('mods.betterForge.itemsSelected').replace('{count}', totalItems).replace('{dust}', totalDust);
           }
-          statusText.style.color = '#e6d7b0';
+          statusText.style.color = '';
         }
       }
     } catch (error) {
@@ -5595,7 +5200,7 @@
          showEquipmentInArsenal(equipment);
          
          if (col2.children.length === 0) {
-           col2.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
+           col2.innerHTML = `<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 7;">${t('mods.betterForge.clickToSelectDisenchant')}</div>`;
          }
          
          if (forgeState.isConfirmationMode) {
@@ -5823,34 +5428,6 @@
       style.id = 'betterforge-btn-css';
       style.textContent = `
         button[data-bf-filtered] { display: none !important; }
-        .betterforge-btn {
-          background: url(window.BAAssets.url('background-regular')) repeat !important;
-          border: 6px solid transparent !important;
-          border-color: #ffe066 !important;
-          border-image: url(window.BAAssets.url('4-frame')) 6 fill stretch !important;
-          color: var(--theme-text, #e6d7b0) !important;
-          font-weight: 700 !important;
-          border-radius: 0 !important;
-          box-sizing: border-box !important;
-          transition: color 0.2s, border-image 0.1s !important;
-          font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif !important;
-          outline: none !important;
-          position: relative !important;
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          font-size: 16px !important;
-          padding: 7px 24px !important;
-          cursor: pointer !important;
-          flex: 1 1 0 !important;
-          min-width: 0 !important;
-          margin: 0 !important;
-        }
-        .betterforge-btn.pressed,
-        .betterforge-btn:active {
-          border-image: url(window.BAAssets.url('1-frame-pressed')) 6 fill stretch !important;
-        }
-        
         .auto-upgrade-item {
           display: flex;
           align-items: center;
@@ -5875,21 +5452,14 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          color: #e6d7b0;
-          font-size: 8px;
-          font-weight: bold;
           text-align: center;
           padding: 1px;
           cursor: pointer;
           border: 2px solid;
           background: rgba(255,255,255,0.05);
-          border-radius: 2px;
-          width: 35px;
-          height: 15px;
-          min-width: 35px;
-          min-height: 15px;
-          max-width: 35px;
-          max-height: 15px;
+          width: 42px;
+          height: 22px;
+          box-sizing: border-box;
         }
         
         .auto-upgrade-tier:hover {
@@ -5909,8 +5479,9 @@
           cursor: pointer;
           border: 1px solid transparent;
           background: rgba(255,255,255,0.05);
-          border-radius: 2px;
           flex: 1;
+          height: 24px;
+          box-sizing: border-box;
         }
         
         .auto-upgrade-stat:hover {
@@ -6127,7 +5698,6 @@
   
   function cleanup() {
     try {
-      console.log('[Better Forge] 🧹 Starting cleanup...');
 
       clearBetterForgeModalLayoutCleanup();
       activeBetterForgeModal = null;

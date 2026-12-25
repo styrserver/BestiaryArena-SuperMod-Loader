@@ -475,6 +475,24 @@ function getBoardMonstersForFloor(roomId, floorIndex = 0) {
   return globalThis.state?.utils?.getBoardMonstersFromRoomId?.(roomId) || [];
 }
 
+const BEER_BARREL_GAME_ID = 92;
+
+/**
+ * Max rank points of a room, or null when its team size is unknown: 2 * maxTeamSize - 1, plus 1 for each Beer Barrel
+ * on the board (the game's `calculateExtraRankPoints` pays every barrel that did not explode). Rank is scored on
+ * floor 0, so multi-floor rooms use that floor's rules and board.
+ * @param {string} roomId
+ * @returns {number|null}
+ */
+function getMaxRankPoints(roomId) {
+  const room = getMapById(roomId);
+  const maxTeamSize = Number(room?.type === 'multi' ? room.floorRules?.[0]?.maxTeamSize : room?.maxTeamSize);
+  if (!(maxTeamSize > 0)) return null;
+  const actors = (room.type === 'multi' ? room.floorFiles?.[0] : room.file)?.data?.actors;
+  const barrels = Array.isArray(actors) ? actors.filter((actor) => Number(actor?.id) === BEER_BARREL_GAME_ID).length : 0;
+  return (2 * maxTeamSize) - 1 + barrels;
+}
+
 /**
  * Unique gameIds of every creature that can appear on one floor of a room: board villains
  * first, then drop-only creatures (`extraMonsterDrops` of the room plus that floor's
@@ -508,16 +526,6 @@ function addRoomActorGameIds(room, ids) {
     for (const floorFile of room.floorFiles) addActors(floorFile?.data?.actors);
   }
   return ids;
-}
-
-/**
- * gameIds of every creature placed on one room's board across all floors (floor-aware, unlike
- * state.utils.getBoardMonstersFromRoomId). Not cached: room data can change.
- * @param {string} roomId
- * @returns {Set<number>}
- */
-function getRoomBoardGameIds(roomId) {
-  return addRoomActorGameIds(getMapById(roomId), new Set());
 }
 
 const boardMonsterGameIdCache = new Map();
@@ -1044,6 +1052,41 @@ function isDynamicEventMap(mapId) {
   return !Object.prototype.hasOwnProperty.call(EVENT_TO_ROOM_MAPPING, mapName);
 }
 
+/**
+ * The player's saved Auto-setup boards, without dynamic event maps. The game stores one board per map and floor
+ * (`abmaze-15`); a board under the plain map id is older and only a fallback, so it is skipped once floor 0 has its own.
+ * @param {Object} boardConfigs - `boardConfigs` from the player context
+ * @returns {{ mapId: string, floor: number|null, pieces: Object[] }[]} floor is null for a plain map id
+ */
+function getSavedBoards(boardConfigs) {
+  const roomNames = globalThis.state?.utils?.ROOM_NAME || {};
+  const boards = [];
+  for (const [key, pieces] of Object.entries(boardConfigs || {})) {
+    if (!Array.isArray(pieces)) continue;
+    const perFloor = key in roomNames ? null : /^(.+)-(\d+)$/.exec(key);
+    if (!perFloor && Array.isArray(boardConfigs[`${key}-0`])) continue;
+    const mapId = perFloor ? perFloor[1] : key;
+    if (isDynamicEventMap(mapId)) continue;
+    boards.push({ mapId, floor: perFloor ? Number(perFloor[2]) : null, pieces });
+  }
+  return boards;
+}
+
+/**
+ * The board the game's own Auto-setup loads on a floor: that floor's board, else the nearest lower floor's with the
+ * same `setupKey` (some maps change layout between floors), else the older board under the plain map id.
+ * @returns {Object[]|null} saved pieces, or null when nothing is saved
+ */
+function getSavedBoardForFloor(boardConfigs, mapId, floor) {
+  const floorRules = getMapById(mapId)?.floorRules;
+  const setupKey = (index) => floorRules?.[index]?.setupKey;
+  for (let index = floor; index >= 0; index--) {
+    const pieces = setupKey(index) === setupKey(floor) ? boardConfigs?.[`${mapId}-${index}`] : null;
+    if (pieces) return pieces;
+  }
+  return boardConfigs?.[mapId] ?? null;
+}
+
 const MAP_ORDER_UNKNOWN = Number.MAX_SAFE_INTEGER;
 
 /**
@@ -1223,14 +1266,16 @@ mapsDatabase.getMapsByMaxTeamSize = getMapsByMaxTeamSize;
 mapsDatabase.getMultiFloorRoomIds = getMultiFloorRoomIds;
 mapsDatabase.getBoardMonstersForFloor = getBoardMonstersForFloor;
 mapsDatabase.getFloorCreatureGameIds = getFloorCreatureGameIds;
+mapsDatabase.getMaxRankPoints = getMaxRankPoints;
 mapsDatabase.getBoardMonsterGameIds = getBoardMonsterGameIds;
-mapsDatabase.getRoomBoardGameIds = getRoomBoardGameIds;
 mapsDatabase.getMapsByStaminaCost = getMapsByStaminaCost;
 mapsDatabase.getRaidMaps = getRaidMaps;
 mapsDatabase.getNonRaidMaps = getNonRaidMaps;
 mapsDatabase.isRaid = isRaid;
 mapsDatabase.isMapRaidComprehensive = isMapRaidComprehensive;
 mapsDatabase.isDynamicEventMap = isDynamicEventMap;
+mapsDatabase.getSavedBoards = getSavedBoards;
+mapsDatabase.getSavedBoardForFloor = getSavedBoardForFloor;
 mapsDatabase.getEventFlag = getEventFlag;
 mapsDatabase.getEventRaidSetIds = getEventRaidSetIds;
 mapsDatabase.getMapStaminaCost = getMapStaminaCost;

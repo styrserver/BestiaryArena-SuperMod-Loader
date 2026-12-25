@@ -67,6 +67,12 @@ const loadConfig = () => {
         loadedConfig.autoCollectLevelUpRewards = savedConfig.autoCollectRewards;
       }
       
+      // The switch for the potion limits is gone: "off" is now a limit of 0 on every potion.
+      if (loadedConfig.thresholdsEnabled === false) {
+        loadedConfig.potionQuantityThresholds = { ...defaultConfig.potionQuantityThresholds };
+        loadedConfig.thresholdsEnabled = true;
+      }
+      
       return loadedConfig;
     }
   } catch (error) {
@@ -3769,8 +3775,6 @@ const clampNumberInput = (input, min, max) => {
   if (isNaN(numValue)) return null;
   const clamped = Math.max(min, Math.min(max, numValue));
   if (clamped !== numValue) input.value = clamped;
-  input.style.borderColor = '#444';
-  input.title = '';
   return clamped;
 };
 
@@ -3797,7 +3801,7 @@ const setupPotionCheckboxAutoSave = (checkbox, potionType) => {
     // Update associated threshold input disabled state
     const thresholdInput = document.getElementById(`${potionType}-threshold-input`);
     if (thresholdInput) {
-      thresholdInput.disabled = !config.thresholdsEnabled || !checkbox.checked;
+      thresholdInput.disabled = !checkbox.checked;
     }
     updatePotionWarning();
     autoSaveConfig(`potionEnabled.${potionType}`, checkbox.checked);
@@ -3806,7 +3810,7 @@ const setupPotionCheckboxAutoSave = (checkbox, potionType) => {
   // Set initial disabled state for threshold input
   const thresholdInput = document.getElementById(`${potionType}-threshold-input`);
   if (thresholdInput) {
-    thresholdInput.disabled = !config.thresholdsEnabled || !checkbox.checked;
+    thresholdInput.disabled = !checkbox.checked;
   }
 };
 
@@ -3825,183 +3829,76 @@ const setupPotionThresholdAutoSave = (input, potionType) => {
   input.addEventListener('blur', validateAndSave);
 };
 
+const POTION_LABEL_KEYS = {
+  mini: 'mods.automator.miniPotion',
+  strong: 'mods.automator.strongPotion',
+  great: 'mods.automator.greatPotion',
+  ultimate: 'mods.automator.ultimatePotion',
+  supreme: 'mods.automator.supremePotion'
+};
+
 // Create the configuration panel
 const createConfigPanel = () => {
-  const rowGap = '6px';
+  const field = (tag, props) => Object.assign(document.createElement(tag), props);
+  const checkbox = (id, checked) => field('input', { type: 'checkbox', id, checked: !!checked });
+  const number = (id, value, min, max) => field('input', { type: 'number', id, min, max, value });
   const content = document.createElement('div');
-  content.style.cssText = `display: flex; flex-direction: column; gap: 8px;`;
-
-  const createSection = (title, sectionId, defaultExpanded) => {
-    if (api?.ui?.createConfigSection) {
-      return api.ui.createConfigSection({
-        title,
-        modId: MOD_ID,
-        sectionId,
-        defaultExpanded,
-        parent: content
-      }).body;
-    }
-    const section = document.createElement('fieldset');
-    section.style.cssText = 'border: 1px solid #666; border-radius: 4px; padding: 4px 8px 6px; margin: 0;';
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    legend.style.cssText = 'font-weight: bold; color: #0c6;';
-    section.appendChild(legend);
-    const body = document.createElement('div');
-    body.style.cssText = `display: flex; flex-direction: column; gap: ${rowGap};`;
-    section.appendChild(body);
-    content.appendChild(section);
-    return body;
-  };
-  
-  // Auto refill stamina checkbox
-  const refillContainer = createCheckboxContainer('auto-refill-checkbox', t('mods.automator.autoRefillStamina'), config.autoRefillStamina);
-  
-  // Minimum stamina input
-  const staminaContainer = createNumberInputContainer('min-stamina-input', t('mods.automator.minimumStaminaLabel'), config.minimumStaminaWithoutRefill, 1, 360);
-  
-  // Auto collect seashell checkbox with info icon
-  const autoCollectSeashellContainer = createCheckboxContainerWithInfo(
-    'auto-collect-seashell-checkbox',
-    t('mods.automator.autoCollectSeashell'),
-    config.autoCollectSeashell,
-    t('mods.automator.autoCollectSeashellTooltip')
-  );
-  
-  // Auto collect level-up rewards checkbox with info icon
-  const autoCollectLevelUpRewardsContainer = createCheckboxContainerWithInfo(
-    'auto-collect-levelup-rewards-checkbox',
-    t('mods.automator.autoCollectLevelUpRewards'),
-    config.autoCollectLevelUpRewards,
-    t('mods.automator.autoCollectLevelUpRewardsTooltip')
-  );
-  
-  const autoOpenCubesContainer = createCheckboxContainerWithInfo('auto-open-cubes-checkbox', t('mods.automator.autoOpenCubes'), config.autoOpenCubes,
-    t('mods.automator.autoOpenCubesTooltip'));
-  
-  // Seamless autoplay checkbox with info icon
-  const autoPlayContainer = createCheckboxContainerWithInfo(
-    'auto-play-defeat-checkbox',
-    t('mods.automator.seamlessAutoplay'),
-    config.autoPlayAfterDefeat,
-    t('mods.automator.seamlessAutoplayTooltip')
-  );
-  
-  // Faster autoplay checkbox with warning
-  const fasterAutoplayWarningText = t('mods.automator.fasterAutoplayWarning');
-  
-  const fasterAutoplayContainer = createCheckboxContainerWithWarning('faster-autoplay-checkbox', t('mods.automator.fasterAutoplay'), config.fasterAutoplay, fasterAutoplayWarningText);
-  
-  // Potion quantity thresholds section
-  const miniThresholdContainer = createCheckboxWithNumberInput('mini-potion-checkbox', 'mini-threshold-input', t('mods.automator.miniPotion'), config.potionEnabled.mini, config.potionQuantityThresholds.mini, 0, 1000);
-  const strongThresholdContainer = createCheckboxWithNumberInput('strong-potion-checkbox', 'strong-threshold-input', t('mods.automator.strongPotion'), config.potionEnabled.strong, config.potionQuantityThresholds.strong, 0, 1000);
-  const greatThresholdContainer = createCheckboxWithNumberInput('great-potion-checkbox', 'great-threshold-input', t('mods.automator.greatPotion'), config.potionEnabled.great, config.potionQuantityThresholds.great, 0, 1000);
-  const ultimateThresholdContainer = createCheckboxWithNumberInput('ultimate-potion-checkbox', 'ultimate-threshold-input', t('mods.automator.ultimatePotion'), config.potionEnabled.ultimate, config.potionQuantityThresholds.ultimate, 0, 1000);
-  const supremeThresholdContainer = createCheckboxWithNumberInput('supreme-potion-checkbox', 'supreme-threshold-input', t('mods.automator.supremePotion'), config.potionEnabled.supreme, config.potionQuantityThresholds.supreme, 0, 1000);
-  
-  // Create header row for potion thresholds
-  const potionHeaderRow = document.createElement('div');
-  potionHeaderRow.style.cssText = 'display: flex; align-items: center; margin: 0; font-weight: bold;';
-  
-  // Add spacer to account for checkbox width (16px) + margin-right (10px) = 26px
-  const checkboxSpacer = document.createElement('span');
-  checkboxSpacer.style.cssText = 'width: 26px; margin-right: 0px;';
-  
-  const potionHeaderLabel = document.createElement('span');
-  potionHeaderLabel.textContent = t('mods.automator.potion');
-  potionHeaderLabel.style.cssText = 'margin-right: 10px; min-width: 120px; display: inline-block; text-align: center;';
-  
-  // Create threshold toggle button
-  const thresholdToggleButton = document.createElement('button');
-  thresholdToggleButton.textContent = t('mods.automator.threshold');
-  thresholdToggleButton.id = 'threshold-toggle-button';
-  thresholdToggleButton.type = 'button';
-  thresholdToggleButton.style.cssText = 'width: 80px; padding: 4px 8px; background-color: ' + (config.thresholdsEnabled ? 'rgb(76, 175, 80)' : 'rgb(231, 76, 60)') + '; color: white; border: 1px solid ' + (config.thresholdsEnabled ? 'rgb(69, 160, 73)' : 'rgb(211, 47, 47)') + '; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px; transition: background-color 0.2s, border-color 0.2s;';
-  thresholdToggleButton.title = config.thresholdsEnabled ? t('mods.automator.thresholdsEnabledTooltip') : t('mods.automator.thresholdsDisabledTooltip');
-  
-  // Toggle threshold functionality
-  thresholdToggleButton.addEventListener('click', () => {
-    config.thresholdsEnabled = !config.thresholdsEnabled;
-    saveConfigToStorage(config);
-    
-    // Update button appearance
-    thresholdToggleButton.style.backgroundColor = config.thresholdsEnabled ? 'rgb(76, 175, 80)' : 'rgb(231, 76, 60)';
-    thresholdToggleButton.style.borderColor = config.thresholdsEnabled ? 'rgb(69, 160, 73)' : 'rgb(211, 47, 47)';
-    thresholdToggleButton.title = config.thresholdsEnabled ? t('mods.automator.thresholdsEnabledTooltip') : t('mods.automator.thresholdsDisabledTooltip');
-    
-    // Enable/disable all threshold inputs
-    const thresholdInputs = ['mini', 'strong', 'great', 'ultimate', 'supreme'].map(type => 
-      document.getElementById(`${type}-threshold-input`)
-    );
-    thresholdInputs.forEach(input => {
-      if (input) {
-        const checkbox = document.getElementById(`${input.id.replace('-threshold-input', '')}-potion-checkbox`);
-        input.disabled = !config.thresholdsEnabled || !checkbox?.checked;
-      }
-    });
+  const section = (titleKey, sectionId) => api.ui.createConfigSection({ title: t(titleKey), sectionId, parent: content }).body;
+  const row = (parent, labelKey, controls, extra = {}) => api.ui.createConfigRow({
+    label: t(labelKey), controls, parent, ...extra
   });
-  
-  // Create info icon with tooltip for threshold
-  const thresholdInfoIcon = document.createElement('img');
-  thresholdInfoIcon.src = 'https://bestiaryarena.com/assets/icons/info.png';
-  thresholdInfoIcon.alt = 'info';
-  thresholdInfoIcon.style.cssText = 'width: 11px; height: 11px; margin-left: 4px; cursor: help; opacity: 0.7;';
-  thresholdInfoIcon.title = t('mods.automator.thresholdTooltip');
-  
-  potionHeaderRow.appendChild(checkboxSpacer);
-  potionHeaderRow.appendChild(potionHeaderLabel);
-  potionHeaderRow.appendChild(thresholdToggleButton);
-  potionHeaderRow.appendChild(thresholdInfoIcon);
-  
-  // Warning if autorefillstamina is enabled but no potions are selected
-  const warningMsg = document.createElement('div');
-  warningMsg.id = 'potion-warning-message';
+
+  // Stamina, with the potions it may use
+  const staminaBody = section('mods.automator.sectionStamina', 'stamina');
+  row(staminaBody, 'mods.automator.autoRefillStamina', [checkbox('auto-refill-checkbox', config.autoRefillStamina)]);
+  row(staminaBody, 'mods.automator.minimumStaminaLabel',
+    [number('min-stamina-input', config.minimumStaminaWithoutRefill, 1, 360)], { indent: true });
+
+  const saveLabel = field('span', {
+    className: 'ba-cfg-muted', textContent: t('mods.automator.threshold'), title: t('mods.automator.thresholdTooltip')
+  });
+  saveLabel.style.cssText = 'width: 108px; text-align: center; white-space: nowrap; cursor: help;'; // centred above the number fields
+  const { row: potionHeader } = row(staminaBody, 'mods.automator.potion', [saveLabel], { info: t('mods.automator.thresholdTooltip') });
+  potionHeader.classList.add('ba-cfg-muted');
+  for (const type of ['mini', 'strong', 'great', 'ultimate', 'supreme']) {
+    row(staminaBody, POTION_LABEL_KEYS[type], [
+      number(`${type}-threshold-input`, config.potionQuantityThresholds[type], 0, 1000),
+      checkbox(`${type}-potion-checkbox`, config.potionEnabled[type])
+    ]);
+  }
+
+  const warningMsg = field('div', { id: 'potion-warning-message', className: 'ba-cfg-warning' });
   window.BANativeIcon.setText(warningMsg, t('mods.automator.noPotionWarning'));
-  warningMsg.style.cssText = 'color: #e74c3c; margin: 0; padding: 4px 6px; background-color: rgba(231, 76, 60, 0.1); border-radius: 4px; font-size: 0.85em;';
+  warningMsg.style.cssText = 'margin: 0; padding: 4px 6px;';
   warningMsg.style.display = (config.autoRefillStamina && !hasAnyPotionSelected()) ? 'block' : 'none';
-  
-  const fasterAutoplayDelayContainer = createNumberInputContainer('faster-autoplay-input', t('mods.automator.autoplayDelay'), config.fasterAutoplayMs, FASTER_AUTOPLAY_DELAY_MIN_MS, FASTER_AUTOPLAY_DELAY_MAX_MS);
-  
-  // Separator and credit footer for advanced section
-  const creditSeparator = document.createElement('div');
-  creditSeparator.style.cssText = 'margin: 0; border-top: 1px solid #444; opacity: 0.6;';
-  const credit = document.createElement('div');
-  credit.style.cssText = 'margin: 0; font-size: 11px; font-style: italic; color: #aaa; text-align: right;';
-  const linkHtml = '<a href="https://bestiaryarena.com/profile/whoman2" target="_blank" rel="noopener noreferrer" style="color:#61AFEF; text-decoration: underline;">whoman2</a>';
-  credit.innerHTML = t('mods.automator.madeWithHelp').replace('{link}', linkHtml);
-  
-  // Auto-save indicator at the top
-  const autoSaveFooter = document.createElement('div');
-  autoSaveFooter.style.cssText = 'font-size: 11px; font-style: italic; color: rgb(74, 222, 128); text-align: left;';
-  autoSaveFooter.textContent = t('common.settingsAutoSave');
-  
-  const staminaBody = createSection(t('mods.automator.sectionStamina'), 'stamina', true);
-  staminaBody.appendChild(refillContainer);
-  staminaBody.appendChild(staminaContainer);
   staminaBody.appendChild(warningMsg);
 
-  const rewardsBody = createSection(t('mods.automator.sectionRewards'), 'rewards', false);
-  rewardsBody.appendChild(autoCollectSeashellContainer);
-  rewardsBody.appendChild(autoCollectLevelUpRewardsContainer);
-  rewardsBody.appendChild(autoOpenCubesContainer);
+  // Credit for the potion settings only, not the whole mod
+  const credit = document.createElement('div');
+  credit.className = 'ba-cfg-muted';
+  credit.style.cssText = 'padding: 3px 6px; text-align: right;';
+  const linkHtml = '<a href="https://bestiaryarena.com/profile/whoman2" target="_blank" rel="noopener noreferrer">whoman2</a>';
+  credit.innerHTML = t('mods.automator.madeWithHelp').replace('{link}', linkHtml);
+  staminaBody.appendChild(credit);
 
-  const autoplayBody = createSection(t('mods.automator.sectionAutoplay'), 'autoplay', false);
-  autoplayBody.appendChild(autoPlayContainer);
-  autoplayBody.appendChild(fasterAutoplayContainer);
-  autoplayBody.appendChild(fasterAutoplayDelayContainer);
+  const rewardsBody = section('mods.automator.sectionRewards', 'rewards');
+  row(rewardsBody, 'mods.automator.autoCollectSeashell', [checkbox('auto-collect-seashell-checkbox', config.autoCollectSeashell)],
+    { info: t('mods.automator.autoCollectSeashellTooltip') });
+  row(rewardsBody, 'mods.automator.autoCollectLevelUpRewards',
+    [checkbox('auto-collect-levelup-rewards-checkbox', config.autoCollectLevelUpRewards)],
+    { info: t('mods.automator.autoCollectLevelUpRewardsTooltip') });
+  row(rewardsBody, 'mods.automator.autoOpenCubes', [checkbox('auto-open-cubes-checkbox', config.autoOpenCubes)],
+    { info: t('mods.automator.autoOpenCubesTooltip') });
 
-  const advancedBody = createSection(t('common.advanced'), 'advanced', false);
-  advancedBody.appendChild(potionHeaderRow);
-  advancedBody.appendChild(miniThresholdContainer);
-  advancedBody.appendChild(strongThresholdContainer);
-  advancedBody.appendChild(greatThresholdContainer);
-  advancedBody.appendChild(ultimateThresholdContainer);
-  advancedBody.appendChild(supremeThresholdContainer);
-  advancedBody.appendChild(creditSeparator);
-  advancedBody.appendChild(credit);
+  const autoplayBody = section('mods.automator.sectionAutoplay', 'autoplay');
+  row(autoplayBody, 'mods.automator.seamlessAutoplay', [checkbox('auto-play-defeat-checkbox', config.autoPlayAfterDefeat)],
+    { info: t('mods.automator.seamlessAutoplayTooltip') });
+  row(autoplayBody, 'mods.automator.fasterAutoplay', [
+    number('faster-autoplay-input', config.fasterAutoplayMs, FASTER_AUTOPLAY_DELAY_MIN_MS, FASTER_AUTOPLAY_DELAY_MAX_MS),
+    'ms',
+    checkbox('faster-autoplay-checkbox', config.fasterAutoplay)
+  ], { warning: t('mods.automator.fasterAutoplayWarning') });
 
-  content.insertBefore(autoSaveFooter, content.firstChild);
-  
   // Update checkboxes with current config values after creation
   setTimeout(() => {
     // Setup checkboxes with auto-save
@@ -4030,6 +3927,7 @@ const createConfigPanel = () => {
     title: t('mods.automator.modalTitle'),
     modId: MOD_ID,
     content: content,
+    footerNote: t('common.settingsAutoSave'),
     onOpen: () => {
       // Update UI with current config values when modal opens
       console.log('[Bestiary Automator] Settings modal opened, updating UI with current config');
@@ -4042,175 +3940,6 @@ const createConfigPanel = () => {
       }
     ]
   });
-  
-  // Helper to create a checkbox container
-  function createCheckboxContainer(id, label, checked) {
-    const container = document.createElement('div');
-    container.style.cssText = 'display: flex; align-items: center; margin: 0;';
-    
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.id = id;
-    checkbox.checked = checked;
-    checkbox.style.cssText = 'width: 16px; height: 16px; margin-right: 10px;';
-    
-    const labelElement = document.createElement('label');
-    labelElement.htmlFor = id;
-    labelElement.textContent = label;
-    labelElement.style.cssText = 'flex: 1 1 0%;';
-    
-    container.appendChild(checkbox);
-    container.appendChild(labelElement);
-    
-    return container;
-  }
-  
-  // Helper to create a number input container
-  function createNumberInputContainer(id, label, value, min, max, step = null) {
-    const container = document.createElement('div');
-    container.style.cssText = 'margin: 0;';
-    
-    const labelElement = document.createElement('label');
-    labelElement.htmlFor = id;
-    labelElement.textContent = label;
-    labelElement.style.cssText = 'display: block; margin-bottom: 5px;';
-    
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.id = id;
-    input.min = min;
-    input.max = max;
-    if (step !== null) input.step = step;
-    input.value = Math.max(min, Math.min(max, value)); // Clamp value to valid range
-    input.style.cssText = 'width: 100%; padding: 5px; background-color: #222; color: #fff; border: 1px solid #444;';
-    
-    const clampOnInput = () => clampNumberInput(input, min, max);
-
-    input.addEventListener('input', clampOnInput);
-    input.addEventListener('change', clampOnInput);
-    input.addEventListener('blur', clampOnInput);
-    
-    container.appendChild(labelElement);
-    container.appendChild(input);
-    
-    return container;
-  }
-  
-  // Helper to create a checkbox with number input container
-  function createCheckboxWithNumberInput(checkboxId, inputId, label, checked, value, min, max) {
-    const container = document.createElement('div');
-    container.style.cssText = 'display: flex; align-items: center; margin: 0;';
-    
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.id = checkboxId;
-    checkbox.checked = checked;
-    checkbox.style.cssText = 'width: 16px; height: 16px; margin-right: 10px;';
-    
-    const labelElement = document.createElement('label');
-    labelElement.htmlFor = checkboxId;
-    labelElement.textContent = label;
-    labelElement.style.cssText = 'margin-right: 10px; min-width: 120px;';
-    
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.id = inputId;
-    input.min = min;
-    input.max = max;
-    input.value = Math.max(min, Math.min(max, value));
-    input.style.cssText = 'width: 80px; padding: 5px; background-color: #222; color: #fff; border: 1px solid #444;';
-    
-    // Disable input when checkbox is unchecked or thresholds are disabled
-    input.disabled = !config.thresholdsEnabled || !checked;
-    checkbox.addEventListener('change', () => {
-      input.disabled = !config.thresholdsEnabled || !checkbox.checked;
-      updatePotionWarning();
-      // Note: auto-save is handled by event listeners added in setTimeout block
-      // to avoid duplicate saves
-    });
-    
-    const clampAndSave = () => {
-      const finalValue = clampNumberInput(input, min, max);
-      if (finalValue === null) return;
-      if (inputId.includes('threshold-input')) {
-        const potionType = inputId.replace('-threshold-input', '');
-        autoSaveConfig(`potionQuantityThresholds.${potionType}`, finalValue);
-      } else if (inputId === 'faster-autoplay-input') {
-        autoSaveConfig('fasterAutoplayMs', finalValue);
-      } else if (inputId === 'min-stamina-input') {
-        autoSaveConfig('minimumStaminaWithoutRefill', finalValue);
-      }
-    };
-
-    input.addEventListener('input', () => clampNumberInput(input, min, max));
-    input.addEventListener('change', clampAndSave);
-    input.addEventListener('blur', clampAndSave);
-    
-    container.appendChild(checkbox);
-    container.appendChild(labelElement);
-    container.appendChild(input);
-    
-    return container;
-  }
-  
-  // Helper to create a checkbox container with info icon and tooltip
-  function createCheckboxContainerWithInfo(id, label, checked, infoText) {
-    const container = document.createElement('div');
-    container.style.cssText = 'display: flex; align-items: center; margin: 0;';
-    
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.id = id;
-    checkbox.checked = checked;
-    checkbox.style.cssText = 'width: 16px; height: 16px; margin-right: 10px;';
-    
-    // Create info icon with tooltip
-    const infoIcon = document.createElement('img');
-    infoIcon.src = 'https://bestiaryarena.com/assets/icons/info.png';
-    infoIcon.alt = 'info';
-    infoIcon.style.cssText = 'width: 11px; height: 11px; margin-right: 8px; cursor: help; opacity: 0.7;';
-    infoIcon.title = infoText;
-    
-    const labelElement = document.createElement('label');
-    labelElement.htmlFor = id;
-    labelElement.textContent = label;
-    labelElement.style.cssText = 'flex: 1 1 0%;';
-    
-    container.appendChild(checkbox);
-    container.appendChild(infoIcon);
-    container.appendChild(labelElement);
-    
-    return container;
-  }
-
-  // Helper to create a checkbox container with warning symbol and tooltip
-  function createCheckboxContainerWithWarning(id, label, checked, warningText) {
-    const container = document.createElement('div');
-    container.style.cssText = 'display: flex; align-items: center; margin: 0;';
-    
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.id = id;
-    checkbox.checked = checked;
-    checkbox.style.cssText = 'width: 16px; height: 16px; margin-right: 10px;';
-    
-    // Create warning symbol with tooltip
-    const warningSymbol = document.createElement('span');
-    warningSymbol.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
-    warningSymbol.style.cssText = 'margin-right: 8px; cursor: help; font-size: 16px; color: #ffaa00;';
-    warningSymbol.title = window.BANativeIcon.stripWarning(warningText);
-    
-    const labelElement = document.createElement('label');
-    labelElement.htmlFor = id;
-    labelElement.textContent = label;
-    labelElement.style.cssText = 'flex: 1 1 0%; color: #ff4444; font-weight: bold;';
-    
-    container.appendChild(checkbox);
-    container.appendChild(warningSymbol);
-    container.appendChild(labelElement);
-    
-    return container;
-  }
 };
 
 // Create buttons
@@ -4363,170 +4092,31 @@ function updateAutomatorButton() {
 
 // Update UI elements in the settings modal if it's open
 function updateSettingsModalUI() {
-  try {
-    
-    // Try multiple ways to find the modal
-    let modal = document.querySelector(`#${CONFIG_PANEL_ID}`);
-    if (!modal) {
-      // Try alternative selectors
-      modal = document.querySelector('[data-radix-dialog-content]');
-    }
-    
-    if (!modal) {
-      console.log('[Bestiary Automator] Settings modal not found, skipping UI update');
-      return;
-    }
-    
-    // Check if modal is visible
-    const isVisible = modal.offsetParent !== null;
-    
-    // Always update UI elements if they exist, regardless of modal visibility
-    // This ensures UI stays in sync when config is changed programmatically (e.g., by Raid Hunter)
-    if (!isVisible) {
-    }
-    
-    
-    // Update checkboxes - try multiple selectors for each
-    const refillCheckbox = document.getElementById('auto-refill-checkbox') || 
-                          document.querySelector('input[type="checkbox"][id*="refill"]') ||
-                          document.querySelector('input[type="checkbox"]:has(+ label:contains("Autorefill Stamina"))');
-    
-    const autoCollectSeashellCheckbox = document.getElementById('auto-collect-seashell-checkbox') || 
-                                        document.querySelector('input[type="checkbox"][id*="seashell"]');
-    const autoCollectLevelUpRewardsCheckbox = document.getElementById('auto-collect-levelup-rewards-checkbox') || 
-                                              document.querySelector('input[type="checkbox"][id*="levelup-rewards"]');
-    
-    const autoPlayCheckbox = document.getElementById('auto-play-defeat-checkbox') || 
-                            document.querySelector('input[type="checkbox"][id*="defeat"]');
-    
-    
-    const fasterAutoplayCheckbox = document.getElementById('faster-autoplay-checkbox') || 
-                                 document.querySelector('input[type="checkbox"][id*="super"]');
-    
-    const staminaInput = document.getElementById('min-stamina-input') || 
-                        document.querySelector('input[type="number"][id*="stamina"]');
-    
-    
-    if (refillCheckbox) {
-      const oldValue = refillCheckbox.checked;
-      const newValue = config.autoRefillStamina;
-      if (oldValue !== newValue) {
-        refillCheckbox.checked = newValue;
-      }
-      
-      // Add event listener to auto-save when checkbox changes (if not already added)
-      if (!refillCheckbox.hasAttribute('data-listener-added')) {
-        setupCheckboxAutoSave(refillCheckbox, 'autoRefillStamina', updatePotionWarning);
-        refillCheckbox.setAttribute('data-listener-added', 'true');
-      }
-    } else {
-      console.log('[Bestiary Automator] Autorefill stamina checkbox not found!');
-    }
-    
-    if (autoCollectSeashellCheckbox && !autoCollectSeashellCheckbox.hasAttribute('data-listener-added')) {
-      autoCollectSeashellCheckbox.checked = config.autoCollectSeashell;
-      setupCheckboxAutoSave(autoCollectSeashellCheckbox, 'autoCollectSeashell');
-      autoCollectSeashellCheckbox.setAttribute('data-listener-added', 'true');
-    }
-    
-    if (autoCollectLevelUpRewardsCheckbox && !autoCollectLevelUpRewardsCheckbox.hasAttribute('data-listener-added')) {
-      autoCollectLevelUpRewardsCheckbox.checked = config.autoCollectLevelUpRewards;
-      setupCheckboxAutoSave(autoCollectLevelUpRewardsCheckbox, 'autoCollectLevelUpRewards');
-      autoCollectLevelUpRewardsCheckbox.setAttribute('data-listener-added', 'true');
-    }
-    
-    const autoOpenCubesCheckbox = document.getElementById('auto-open-cubes-checkbox');
-    if (autoOpenCubesCheckbox) {
-      if (autoOpenCubesCheckbox.checked !== config.autoOpenCubes) {
-        autoOpenCubesCheckbox.checked = config.autoOpenCubes;
-      }
-      if (!autoOpenCubesCheckbox.hasAttribute('data-listener-added')) {
-        setupCheckboxAutoSave(autoOpenCubesCheckbox, 'autoOpenCubes', () => { cubesOpenedThisSession = false; });
-        autoOpenCubesCheckbox.setAttribute('data-listener-added', 'true');
-      }
-    }
-    
-    if (autoPlayCheckbox && !autoPlayCheckbox.hasAttribute('data-listener-added')) {
-      autoPlayCheckbox.checked = config.autoPlayAfterDefeat;
-      setupCheckboxAutoSave(autoPlayCheckbox, 'autoPlayAfterDefeat');
-      autoPlayCheckbox.setAttribute('data-listener-added', 'true');
-    }
-    if (fasterAutoplayCheckbox && !fasterAutoplayCheckbox.hasAttribute('data-listener-added')) {
-      fasterAutoplayCheckbox.checked = config.fasterAutoplay;
-      setupCheckboxAutoSave(fasterAutoplayCheckbox, 'fasterAutoplay');
-      fasterAutoplayCheckbox.setAttribute('data-listener-added', 'true');
-    }
-    if (staminaInput && !staminaInput.hasAttribute('data-listener-added')) {
-      staminaInput.value = config.minimumStaminaWithoutRefill;
-      setupNumberInputAutoSave(staminaInput, 'minimumStaminaWithoutRefill', 1, 360);
-      staminaInput.setAttribute('data-listener-added', 'true');
-    }
+  if (!document.getElementById(CONFIG_PANEL_ID)) return;
+  const setChecked = (id, value) => {
+    const checkbox = document.getElementById(id);
+    if (checkbox) checkbox.checked = !!value;
+  };
+  const setValue = (id, value) => {
+    const input = document.getElementById(id);
+    if (input && input !== document.activeElement) input.value = value;
+  };
 
-    // Update potion threshold inputs
-    const supremeThresholdInput = document.getElementById('supreme-threshold-input');
-    const ultimateThresholdInput = document.getElementById('ultimate-threshold-input');
-    const greatThresholdInput = document.getElementById('great-threshold-input');
-    const strongThresholdInput = document.getElementById('strong-threshold-input');
-    const miniThresholdInput = document.getElementById('mini-threshold-input');
-
-    if (supremeThresholdInput) supremeThresholdInput.value = config.potionQuantityThresholds.supreme;
-    if (ultimateThresholdInput) ultimateThresholdInput.value = config.potionQuantityThresholds.ultimate;
-    if (greatThresholdInput) greatThresholdInput.value = config.potionQuantityThresholds.great;
-    if (strongThresholdInput) strongThresholdInput.value = config.potionQuantityThresholds.strong;
-    if (miniThresholdInput) miniThresholdInput.value = config.potionQuantityThresholds.mini;
-
-    // Update potion enabled checkboxes
-    const supremePotionCheckbox = document.getElementById('supreme-potion-checkbox');
-    const ultimatePotionCheckbox = document.getElementById('ultimate-potion-checkbox');
-    const greatPotionCheckbox = document.getElementById('great-potion-checkbox');
-    const strongPotionCheckbox = document.getElementById('strong-potion-checkbox');
-    const miniPotionCheckbox = document.getElementById('mini-potion-checkbox');
-
-    // Update potion checkboxes and their associated threshold inputs
-    const potionTypes = ['supreme', 'ultimate', 'great', 'strong', 'mini'];
-    potionTypes.forEach(potionType => {
-      const checkbox = document.getElementById(`${potionType}-potion-checkbox`);
-      const thresholdInput = document.getElementById(`${potionType}-threshold-input`);
-      
-      if (checkbox) {
-        checkbox.checked = config.potionEnabled[potionType];
-        // Update input disabled state (disabled if thresholds are disabled OR checkbox is unchecked)
-        if (thresholdInput) thresholdInput.disabled = !config.thresholdsEnabled || !checkbox.checked;
-        if (!checkbox.hasAttribute('data-listener-added')) {
-          setupPotionCheckboxAutoSave(checkbox, potionType);
-          checkbox.setAttribute('data-listener-added', 'true');
-        }
-      }
-      
-      if (thresholdInput && !thresholdInput.hasAttribute('data-listener-added')) {
-        thresholdInput.value = config.potionQuantityThresholds[potionType];
-        setupPotionThresholdAutoSave(thresholdInput, potionType);
-        thresholdInput.setAttribute('data-listener-added', 'true');
-      }
-    });
-    
-    // Update faster autoplay delay input
-    const fasterAutoplayInput = document.getElementById('faster-autoplay-input');
-    if (fasterAutoplayInput && !fasterAutoplayInput.hasAttribute('data-listener-added')) {
-      fasterAutoplayInput.value = config.fasterAutoplayMs;
-      setupNumberInputAutoSave(fasterAutoplayInput, 'fasterAutoplayMs', FASTER_AUTOPLAY_DELAY_MIN_MS, FASTER_AUTOPLAY_DELAY_MAX_MS);
-      fasterAutoplayInput.setAttribute('data-listener-added', 'true');
-    }
-    
-    // Update threshold toggle button state
-    const thresholdToggleButton = document.getElementById('threshold-toggle-button');
-    if (thresholdToggleButton) {
-      thresholdToggleButton.style.backgroundColor = config.thresholdsEnabled ? 'rgb(76, 175, 80)' : 'rgb(231, 76, 60)';
-      thresholdToggleButton.style.borderColor = config.thresholdsEnabled ? 'rgb(69, 160, 73)' : 'rgb(211, 47, 47)';
-      thresholdToggleButton.title = config.thresholdsEnabled ? t('mods.automator.thresholdsEnabledTooltip') : t('mods.automator.thresholdsDisabledTooltip');
-    }
-    
-    // Update potion warning visibility after updating UI
-    updatePotionWarning();
-    
-  } catch (error) {
-    console.error('[Bestiary Automator] Error updating settings modal UI:', error);
+  setChecked('auto-refill-checkbox', config.autoRefillStamina);
+  setChecked('auto-collect-seashell-checkbox', config.autoCollectSeashell);
+  setChecked('auto-collect-levelup-rewards-checkbox', config.autoCollectLevelUpRewards);
+  setChecked('auto-open-cubes-checkbox', config.autoOpenCubes);
+  setChecked('auto-play-defeat-checkbox', config.autoPlayAfterDefeat);
+  setChecked('faster-autoplay-checkbox', config.fasterAutoplay);
+  setValue('min-stamina-input', config.minimumStaminaWithoutRefill);
+  setValue('faster-autoplay-input', config.fasterAutoplayMs);
+  for (const type of Object.keys(POTION_LABEL_KEYS)) {
+    setChecked(`${type}-potion-checkbox`, config.potionEnabled[type]);
+    setValue(`${type}-threshold-input`, config.potionQuantityThresholds[type]);
+    const thresholdInput = document.getElementById(`${type}-threshold-input`);
+    if (thresholdInput) thresholdInput.disabled = !config.potionEnabled[type];
   }
+  updatePotionWarning();
 }
 
 // Power saving pads every battle by a fixed 2000 ms in the game itself
@@ -4651,6 +4241,7 @@ context.exports = {
 
     // Clear seashell timer
     clearSeashellTimer();
+    api.ui.removeConfigPanel(CONFIG_PANEL_ID);
     
     // Restore original fetch — but only if ours is still the active wrapper.
     // If another mod wrapped fetch after us, leave its hook in place.

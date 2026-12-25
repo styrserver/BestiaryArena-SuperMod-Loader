@@ -154,6 +154,12 @@
     btn.style.color = on ? '#ffe066' : '';
   }
 
+  // Target tier button: the game's button when off, filled with the tier's colour when on
+  function setTierSelected(btn, tier, on) {
+    btn.style.background = on ? tier.color : '';
+    btn.style.color = on ? '#000' : '';
+  }
+
   function injectDiceRollerButtonStyles() {
     window.BAPanelStyle.ensureStyles();
     if (!document.getElementById('diceroller-btn-css')) {
@@ -169,8 +175,7 @@
           flex: 1 1 0;
           min-width: 0;
           margin: 0;
-          padding: 4px 12px;
-          font-size: 12px;
+          padding: 4px 8px;
         }
       `;
       document.head.appendChild(style);
@@ -201,7 +206,7 @@
         padding: 10px 20px;
         border-radius: 0;
         z-index: 1000;
-        font-size: 12px;
+        font-size: 14px;
         
       `;
       loadingDiv.textContent = message;
@@ -767,7 +772,6 @@
     levelDiv.style.fontSize = '16px';
     levelDiv.style.color = '#fff';
     levelDiv.style.textShadow = '0 1px 2px #000, 0 0 2px #000';
-    levelDiv.style.letterSpacing = '0.5px';
     levelDiv.textContent = getLevelFromExp(creature.exp);
     slot.appendChild(levelDiv);
     
@@ -963,15 +967,11 @@
 
         if (count === 0) {
           countElement.textContent = '0';
-          countElement.style.color = '#888';
-          countElement.style.fontStyle = 'italic';
-          countElement.style.fontWeight = 'normal';
+          countElement.style.color = '#A9B0BC';
         } else {
           const formattedCount = count >= 1000 ? `${(count / 1000).toFixed(1).replace('.', ',')}K` : count.toString();
           countElement.textContent = formattedCount;
           countElement.style.color = '#fff';
-          countElement.style.fontStyle = 'normal';
-          countElement.style.fontWeight = 'bold';
         }
       });
     } catch (error) {
@@ -1055,8 +1055,8 @@
     filterBtn.type = 'button';
     filterBtn.textContent = t('common.all');
     filterBtn.setAttribute('data-filter-value', 'all');
-    filterBtn.className = 'focus-style-visible text-whiteRegular frame-1 active:frame-pressed-1 surface-regular';
-    filterBtn.style.cssText = 'padding:0 8px;height:19px;font-size:12px;cursor:pointer;white-space:nowrap;min-width:50px;flex-shrink:0;';
+    filterBtn.className = window.BAPanelStyle.classes.button;
+    filterBtn.style.cssText = 'padding:0 8px;height:19px;cursor:pointer;white-space:nowrap;min-width:50px;flex-shrink:0;';
     
     searchContainer.appendChild(bar);
     searchContainer.appendChild(filterBtn);
@@ -1386,12 +1386,12 @@
           const noResultsMsg = document.createElement('div');
           noResultsMsg.className = 'no-results-message';
           noResultsMsg.style.cssText = `
-            color: #888;
+            color: #A9B0BC;
             text-align: center;
             padding: 20px;
             grid-column: 1 / -1;
-            font-style: italic;
-            font-size: 12px;
+            
+            font-size: 14px;
           `;
           noResultsMsg.textContent = t('mods.diceRoller.noCreaturesMatching').replace('{search}', searchValue);
           scrollArea.appendChild(noResultsMsg);
@@ -1471,8 +1471,7 @@
       div.style.justifyContent = 'center';
       div.style.height = '100%';
       div.style.width = '100%';
-      div.style.color = '#888888';
-      div.style.fontStyle = 'italic';
+      div.style.color = '#A9B0BC';
       div.style.textAlign = 'center';
       return div;
     }
@@ -1528,8 +1527,6 @@
       lockStatusDiv.style.marginBottom = '2px';
       lockStatusDiv.style.padding = '1px 6px';
       lockStatusDiv.style.borderRadius = '0';
-      lockStatusDiv.style.fontSize = '12px';
-      lockStatusDiv.style.fontWeight = 'normal';
       lockStatusDiv.style.cursor = 'pointer';
       lockStatusDiv.style.transition = 'all 0.2s ease';
       lockStatusDiv.style.userSelect = 'none';
@@ -1547,7 +1544,6 @@
       
       const lockIcon = document.createElement('span');
       lockIcon.textContent = creature.locked ? '🔒' : '🔓';
-      lockIcon.style.fontSize = '12px';
       lockIcon.style.marginRight = '2px';
       
       const lockText = document.createElement('span');
@@ -1700,7 +1696,6 @@
       const nameDiv = document.createElement('div');
       const creatureName = getCreatureDisplayName(creature);
       nameDiv.textContent = creatureName;
-      nameDiv.style.fontSize = '12px';
       nameDiv.style.color = '#ffffff';
       nameDiv.style.lineHeight = '1.2';
       nameDiv.style.overflow = 'hidden';
@@ -1712,7 +1707,6 @@
       // Level
       const levelDiv = document.createElement('div');
       levelDiv.textContent = t('mods.diceRoller.levelLabel').replace('{level}', getLevelFromExp(creature.exp));
-      levelDiv.style.fontSize = '12px';
       levelDiv.style.color = '#cccccc';
       levelDiv.style.lineHeight = '1.2';
       nameLevelContainer.appendChild(levelDiv);
@@ -1800,7 +1794,6 @@
         // Current stat value (dynamic)
         const statValue = document.createElement('span');
         statValue.textContent = creature[key] ?? 0;
-        statValue.style.fontSize = '12px';
         statValue.style.minWidth = '18px';
         statValue.style.textAlign = 'right';
         statValue.style.display = 'inline-block';
@@ -2043,7 +2036,6 @@
         // Stat value
         const statValue = document.createElement('span');
         statValue.textContent = creature[key] ?? 0;
-        statValue.style.fontSize = '12px';
         statValue.style.color = '#ffffff';
         statValue.style.textAlign = 'right';
         statValue.style.minWidth = '18px';
@@ -2076,22 +2068,12 @@
         const tier = TIER_CONFIG[tierKey];
         const tierBtn = document.createElement('button');
         tierBtn.textContent = getTierLabel(tier);
+        tierBtn.type = 'button';
+        tierBtn.className = window.BAPanelStyle.classes.button;
         tierBtn.style.width = '100%';
-        tierBtn.style.height = '18px';
-        tierBtn.style.border = '1px solid #444';
-        tierBtn.style.borderRadius = '0';
-        tierBtn.style.background = window.DiceRollerSelectedTier.includes(tierKey) ? tier.color : '#333';
-        tierBtn.style.color = window.DiceRollerSelectedTier.includes(tierKey) ? '#000' : '#fff';
-        tierBtn.style.fontSize = '12px';
-        tierBtn.style.cursor = 'pointer';
-        tierBtn.style.transition = 'all 0.2s ease';
-        tierBtn.style.textShadow = window.DiceRollerSelectedTier.includes(tierKey) ? 'none' : '1px 1px 2px rgba(0,0,0,0.8)';
-        tierBtn.style.display = 'flex';
-        tierBtn.style.alignItems = 'center';
-        tierBtn.style.justifyContent = 'center';
-        tierBtn.style.padding = '0';
-        tierBtn.style.margin = '0';
-        tierBtn.style.boxSizing = 'border-box';
+        tierBtn.style.padding = '1px 2px';
+        tierBtn.style.whiteSpace = 'nowrap';
+        setTierSelected(tierBtn, tier, window.DiceRollerSelectedTier.includes(tierKey));
         
         // Add function to update button disabled state
         const updateButtonDisabledState = () => {
@@ -2138,9 +2120,7 @@
             if (btnTierKey) {
               const btnTier = TIER_CONFIG[btnTierKey];
               const isSelected = window.DiceRollerSelectedTier.includes(btnTierKey);
-              btn.style.background = isSelected ? btnTier.color : '#333';
-              btn.style.color = isSelected ? '#000' : '#fff';
-              btn.style.textShadow = isSelected ? 'none' : '1px 1px 2px rgba(0,0,0,0.8)';
+              setTierSelected(btn, btnTier, isSelected);
             }
           });
           
@@ -2192,8 +2172,7 @@
     row.style.justifyContent = 'center';
     row.style.gap = '8px';
     row.style.marginTop = '4px';
-    row.style.height = '50%';
-    row.style.flex = '0 0 50%';
+    row.style.flex = '0 0 auto';
     for (let i = DICE_CONFIG.MIN_DICE; i <= DICE_CONFIG.MAX_DICE; i++) {
       const key = `diceManipulator${i}`;
       const count = inventory[key] || 0;
@@ -2291,20 +2270,15 @@
       const countBelow = document.createElement('span');
       countBelow.style.display = 'block';
       countBelow.style.textAlign = 'center';
-      countBelow.style.fontSize = '12px';
       countBelow.style.marginTop = '4px';
       countBelow.setAttribute('translate', 'no');
       countBelow.setAttribute('data-dice-roller-tier-count', String(i));
       if (count === 0) {
         countBelow.textContent = '0';
-        countBelow.style.color = '#888';
-        countBelow.style.fontStyle = 'italic';
-        countBelow.style.fontWeight = 'normal';
+        countBelow.style.color = '#A9B0BC';
       } else {
         countBelow.textContent = (count >= 1000 ? (count / 1000).toFixed(1).replace('.', ',') + 'K' : count);
         countBelow.style.color = '#fff';
-        countBelow.style.fontStyle = 'normal';
-        countBelow.style.fontWeight = 'bold';
       }
       wrapper.appendChild(countBelow);
       // If activated, add a button below that says 'Dice manipulator X activated'
@@ -2833,7 +2807,6 @@
     diceStatusDiv.style.textAlign = 'left';
     diceStatusDiv.style.padding = '2px 0';
     diceStatusDiv.style.minHeight = '16px';
-    diceStatusDiv.style.fontWeight = 'normal';
     diceStatusDiv.style.lineHeight = '1.2';
     diceStatusDiv.textContent = t('mods.diceRoller.diceManipulator') + ': 0';
     row2.appendChild(diceStatusDiv);
@@ -2845,7 +2818,6 @@
     rollCountDiv.style.textAlign = 'left';
     rollCountDiv.style.padding = '2px 0';
     rollCountDiv.style.minHeight = '16px';
-    rollCountDiv.style.fontWeight = 'normal';
     rollCountDiv.style.lineHeight = '1.2';
     rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', 0);
     row2.appendChild(rollCountDiv);
@@ -2858,7 +2830,6 @@
     statsStatusDiv.style.textAlign = 'left';
     statsStatusDiv.style.padding = '2px 0';
     statsStatusDiv.style.minHeight = '16px';
-    statsStatusDiv.style.fontWeight = 'normal';
     statsStatusDiv.style.lineHeight = '1.2';
     statsStatusDiv.textContent = t('mods.diceRoller.statsNone');
     row2.appendChild(statsStatusDiv);
@@ -2934,14 +2905,14 @@
           // Get dice manipulator name based on tier
           const diceNames = {1: `(${t('mods.diceRoller.diceCommon')})`, 2: `(${t('mods.diceRoller.diceUncommon')})`, 3: `(${t('mods.diceRoller.diceRare')})`, 4: `(${t('mods.diceRoller.diceMythic')})`, 5: `(${t('mods.diceRoller.diceLegendary')})`};
           const rarityColors = {
-            1: '#888888', // Grey for Common
-            2: '#4CAF50', // Green for Uncommon
-            3: '#2196F3', // Blue for Rare
-            4: '#9C27B0', // Purple for Mythic
-            5: '#FF9800'  // Orange/Gold for Legendary
+            1: '#ABB2BF', // Grey for Common
+            2: '#98C379', // Green for Uncommon
+            3: '#54B9FF', // Blue for Rare
+            4: '#C77DFF', // Purple for Mythic
+            5: '#E5C07B'  // Gold for Legendary
           };
           const rarityName = diceNames[selectedDiceTier] || `(${t('common.unknown')})`;
-          const rarityColor = rarityColors[selectedDiceTier] || '#888888';
+          const rarityColor = rarityColors[selectedDiceTier] || '#ABB2BF';
           diceStatusDiv.innerHTML = `${t('mods.diceRoller.diceManipulator')} <span style="color: ${rarityColor};">${rarityName}</span>`;
           
           // Update stats being rolled
@@ -3005,23 +2976,21 @@
     autoRollBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.buttonPrimary;
     autoRollBtn.setAttribute('data-button-type', 'autoroll');
     autoRollBtn.style.width = '120px';
-    autoRollBtn.style.padding = '6px 28px';
+    autoRollBtn.style.padding = '4px 8px';
     autoRollBtn.style.margin = '0 4px';
     autoRollBtn.style.boxSizing = 'border-box';
-    autoRollBtn.style.setProperty('font-size', '12px', 'important');
     buttonWrapper.appendChild(autoRollBtn);
     
     // Stop button
     const stopBtn = document.createElement('button');
     stopBtn.textContent = t('common.stop');
     stopBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.buttonDanger;
-    stopBtn.style.setProperty('width', '60px', 'important');
-    stopBtn.style.setProperty('min-width', '60px', 'important');
-    stopBtn.style.setProperty('max-width', '60px', 'important');
-    stopBtn.style.padding = '6px 12px';
+    stopBtn.style.setProperty('width', '72px', 'important');
+    stopBtn.style.setProperty('min-width', '72px', 'important');
+    stopBtn.style.setProperty('max-width', '72px', 'important');
+    stopBtn.style.padding = '4px 8px';
     stopBtn.style.margin = '0 4px';
     stopBtn.style.boxSizing = 'border-box';
-    stopBtn.style.setProperty('font-size', '12px', 'important');
     stopBtn.style.display = 'none'; // Hidden initially
     buttonWrapper.appendChild(stopBtn);
     
@@ -3675,7 +3644,7 @@
       let selectedDice = [1, 2, 3, 4, 5]; // Start with all activated
       let lastStatusMessage = '';
       const contentDiv = document.createElement('div');
-      contentDiv.className = 'dice-roller-modal-root';
+      contentDiv.className = 'dice-roller-modal-root pixel-font-14';
       contentDiv.style.width = '100%';
       contentDiv.style.height = '100%';
       contentDiv.style.boxSizing = 'border-box';
@@ -3786,19 +3755,16 @@
             row1.style.alignItems = 'center';
             row1.style.justifyContent = 'flex-start';
             row1.style.gap = '8px';
-            row1.style.height = '150px';
-            row1.style.flex = '0 0 150px';
+            row1.style.flex = '0 0 auto';
             
             // Descriptive text above dice
             const descriptionText = document.createElement('div');
             descriptionText.textContent = t('mods.diceRoller.selectDiceDescription');
-            descriptionText.style.color = '#888888';
-            descriptionText.style.fontSize = '12px';
+            descriptionText.style.color = '#A9B0BC';
             descriptionText.style.textAlign = 'center';
             descriptionText.style.lineHeight = '1.3';
-            descriptionText.style.padding = '4px 8px';
-            descriptionText.style.maxWidth = '200px';
-            descriptionText.style.marginTop = '10px';
+            descriptionText.style.padding = '0';
+            descriptionText.style.marginTop = '4px';
             row1.appendChild(descriptionText);
             
             // Dice manipulators
@@ -3878,8 +3844,8 @@
             row2.style.alignItems = 'center';
             row2.style.justifyContent = 'center';
             row2.style.gap = '4px';
-            row2.style.height = '60px';
-            row2.style.flex = '0 0 60px';
+            row2.style.padding = '8px 0';
+            row2.style.flex = '0 0 auto';
             
             // Button container
             const buttonContainer = document.createElement('div');
@@ -3900,15 +3866,14 @@
             // Genes button
             const genesBtn = document.createElement('button');
             genesBtn.textContent = t('mods.diceRoller.modeGenes');
-            genesBtn.className = 'diceroller-btn focus-style-visible text-whiteRegular frame-1 active:frame-pressed-1 surface-regular';
+            genesBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.button;
             genesBtn.setAttribute('data-state', selectedButton === 'genes' ? 'selected' : 'closed');
-            genesBtn.style.setProperty('width', '60px', 'important');
-            genesBtn.style.setProperty('min-width', '60px', 'important');
-            genesBtn.style.setProperty('max-width', '60px', 'important');
-            genesBtn.style.padding = '6px 12px';
+            genesBtn.style.setProperty('width', '72px', 'important');
+            genesBtn.style.setProperty('min-width', '72px', 'important');
+            genesBtn.style.setProperty('max-width', '72px', 'important');
+            genesBtn.style.padding = '4px 8px';
             genesBtn.style.margin = '0 4px';
             genesBtn.style.boxSizing = 'border-box';
-            genesBtn.style.setProperty('font-size', '12px', 'important');
             setModeSelected(genesBtn, selectedButton === 'genes');
             genesBtn.onclick = () => {
               // Update global mode state
@@ -3963,15 +3928,14 @@
             // Tier button
             const tierBtn = document.createElement('button');
             tierBtn.textContent = t('mods.diceRoller.modeTier');
-            tierBtn.className = 'diceroller-btn focus-style-visible text-whiteRegular frame-1 active:frame-pressed-1 surface-regular';
+            tierBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.button;
             tierBtn.setAttribute('data-state', selectedButton === 'tier' ? 'selected' : 'closed');
-            tierBtn.style.setProperty('width', '60px', 'important');
-            tierBtn.style.setProperty('min-width', '60px', 'important');
-            tierBtn.style.setProperty('max-width', '60px', 'important');
-            tierBtn.style.padding = '6px 12px';
+            tierBtn.style.setProperty('width', '72px', 'important');
+            tierBtn.style.setProperty('min-width', '72px', 'important');
+            tierBtn.style.setProperty('max-width', '72px', 'important');
+            tierBtn.style.padding = '4px 8px';
             tierBtn.style.margin = '0 4px';
             tierBtn.style.boxSizing = 'border-box';
-            tierBtn.style.setProperty('font-size', '12px', 'important');
             setModeSelected(tierBtn, selectedButton === 'tier');
             tierBtn.onclick = () => {
               // Update global mode state
@@ -4080,13 +4044,12 @@
             row3.style.alignItems = 'flex-start';
             row3.style.justifyContent = 'flex-start';
             row3.style.gap = '4px';
-            row3.style.marginTop = '12px';
+            row3.style.marginTop = '8px';
             // Checkbox 1: Stop when changing dice / Continuously use same dice (tier mode)
             const stopCheckboxWrapper = document.createElement('label');
             stopCheckboxWrapper.style.display = 'flex';
             stopCheckboxWrapper.style.alignItems = 'center';
             stopCheckboxWrapper.style.gap = '6px';
-            stopCheckboxWrapper.style.fontSize = '12px';
             const stopCheckbox = document.createElement('input');
             stopCheckbox.type = 'checkbox';
             stopCheckbox.classList.add('ba-check');
@@ -4165,7 +4128,6 @@
             contCheckboxWrapper.style.display = 'flex';
             contCheckboxWrapper.style.alignItems = 'center';
             contCheckboxWrapper.style.gap = '6px';
-            contCheckboxWrapper.style.fontSize = '12px';
             const contCheckbox = document.createElement('input');
             contCheckbox.type = 'checkbox';
             contCheckbox.classList.add('ba-check');
@@ -4211,7 +4173,6 @@
             speedWrapper.style.display = 'flex';
             speedWrapper.style.alignItems = 'center';
             speedWrapper.style.gap = '6px';
-            speedWrapper.style.fontSize = '12px';
             speedWrapper.style.marginTop = '8px';
             
             const speedLabel = document.createElement('span');
@@ -4233,17 +4194,11 @@
                 speedInput.value = render.autorollSpeed;
                 
                 // Update text color based on speed
-                if (render.autorollSpeed < 400) {
-                  speedInput.style.color = '#ff6b6b';
-                } else {
-                  speedInput.style.color = '';
-                }
+                speedInput.setAttribute('aria-invalid', String(render.autorollSpeed < 400));
               };
             
             // Set initial color based on default speed
-            if (render.autorollSpeed < 400) {
-              speedInput.style.color = '#ff6b6b';
-            }
+            speedInput.setAttribute('aria-invalid', String(render.autorollSpeed < 400));
             speedWrapper.appendChild(speedInput);
             
             const speedUnit = document.createElement('span');
@@ -4256,7 +4211,6 @@
             // Add rate-limit warning below speed input
             const rateLimitWarning = document.createElement('div');
             rateLimitWarning.textContent = t('common.rateLimitTooltip');
-            rateLimitWarning.style.fontSize = '12px';
             rateLimitWarning.style.color = '#ff9800';
             rateLimitWarning.style.marginTop = '2px';
             row3.appendChild(rateLimitWarning);

@@ -41,15 +41,7 @@ const UI_UPDATE_DELAY_MS = 600;
 const BOARD_RESTORE_DELAY_MS = 50;
 const NOTIFICATION_DISPLAY_MS = 3000;
 
-// Chart rendering constants
-const CHART_BAR_WIDTH = 8;
-const CHART_BAR_SPACING = 4;
-const CHART_BATCH_SIZE = 10;
-const CHART_MIN_HEIGHT = 20;
-const CHART_MAX_HEIGHT = 120;
-const CHART_MAX_BARS = 1000; // Limit chart to prevent performance issues with large analyses
-const CHART_BACKGROUND_STYLE = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-const SKIPPED_RUN_COLOR = '#9b59b6';
+const SKIPPED_RUN_COLOR = window.BARunsChart.colors.skipped;
 
 const BOARD_ANALYZER_UI = {
   CONTENT_PADDING: 2,
@@ -58,10 +50,6 @@ const BOARD_ANALYZER_UI = {
   PROGRESS_MARGIN_Y: 8,
   NOTE_MARGIN_BOTTOM: 10,
   CHART_MARGIN_TOP: 12,
-  CHART_PADDING: 8,
-  CHART_HEIGHT: 200,
-  CHART_SCROLL_HEIGHT: 150,
-  CHART_SORT_MARGIN_BOTTOM: 6,
   BUTTON_MARGIN_Y: 6,
   LIVE_STATS_FONT_SIZE: '0.85em'
 };
@@ -112,6 +100,19 @@ function snapBoardAnalyzerModalPx(value) {
   return rounded % 2 === 0 ? rounded : rounded + 1;
 }
 
+// Window content with the game's scrollbar, shown when the screen is too low for all of it
+function createBoardAnalyzerModalRoot(content) {
+  const scroll = window.BAPanelStyle.scrollArea(content);
+  scroll.style.flex = '1 1 auto';
+  scroll.style.minHeight = '0';
+  content.parentElement.style.paddingRight = '4px'; // gap between the text and the scrollbar
+  const root = document.createElement('div');
+  root.style.display = 'flex';
+  root.style.flexDirection = 'column';
+  root.appendChild(scroll);
+  return root;
+}
+
 function applyBoardAnalyzerModalNaturalLayout(contentRoot) {
   if (!contentRoot) return;
   Object.assign(contentRoot.style, {
@@ -155,7 +156,7 @@ function applyBoardAnalyzerModalScrollLayout(rootWrapper, contentContainer, cont
       flex: '1 1 0',
       minHeight: '0',
       overflowX: 'hidden',
-      overflowY: 'auto'
+      overflowY: 'hidden'
     });
   }
 }
@@ -440,39 +441,6 @@ class ModalManager {
 const modalManager = new ModalManager();
 
 
-// DOM optimization utility for batch operations
-class DOMOptimizer {
-  static createDocumentFragment() {
-    return document.createDocumentFragment();
-  }
-  
-  static batchAppend(parent, elements) {
-    const fragment = this.createDocumentFragment();
-    elements.forEach(element => {
-      if (element) {
-        fragment.appendChild(element);
-      }
-    });
-    parent.appendChild(fragment);
-  }
-  
-  static batchStyleUpdate(elements, styles) {
-    elements.forEach(element => {
-      if (element && element.style) {
-        Object.assign(element.style, styles);
-      }
-    });
-  }
-  
-  static batchTextUpdate(elements, text) {
-    elements.forEach(element => {
-      if (element) {
-        element.textContent = text;
-      }
-    });
-  }
-}
-
 // Event listener management utility
 class EventManager {
   constructor() {
@@ -572,381 +540,6 @@ class AnalysisState {
 
 // Create global analysis state instance
 const analysisState = new AnalysisState();
-
-// ChartRenderer class for efficient chart rendering
-class ChartRenderer {
-  constructor(container, results, onBarClick) {
-    this.container = container;
-    
-    // Pre-calculate highest rank points once to avoid repeated filtering
-    const sPlusResults = results.filter(r => r.grade === 'S+' && r.rankPoints);
-    this.highestRankPoints = sPlusResults.length > 0 ? 
-      Math.max(...sPlusResults.map(r => r.rankPoints)) : 0;
-    
-    // Store only minimal data needed for display (not full board data)
-    this.displayData = results.map((r, i) => ({
-      originalIndex: i,  // Track original run number
-      ticks: r.ticks,
-      grade: r.grade,
-      rankPoints: r.rankPoints,
-      completed: r.completed,
-      skipped: !!r.skipped,
-      seed: r.seed
-    }));
-    
-    this.fullResultsCount = results.length;
-    this.eventManager = new EventManager();
-    this.currentSort = 'runs';
-    this.onBarClick = onBarClick; // Callback to access full results when needed
-  }
-  
-  // Sample results if there are too many for performance
-  sampleResults(results, isSorted = false) {
-    if (results.length <= CHART_MAX_BARS) {
-      return results;
-    }
-    
-    // For sorted views (time/rank), just take the top results
-    if (isSorted) {
-      console.log(`[Board Analyzer] Chart: Showing top ${CHART_MAX_BARS} of ${results.length} results`);
-      return results.slice(0, CHART_MAX_BARS);
-    }
-    
-    // For run-order view, use smart sampling that includes best runs
-    const sampled = new Set();
-    
-    // Always include top performers by time (completed runs first)
-    const sortedByTime = [...results].sort((a, b) => {
-      if (a.completed !== b.completed) return b.completed - a.completed;
-      return a.ticks - b.ticks;
-    });
-    const topCount = Math.min(100, Math.floor(CHART_MAX_BARS * 0.1));
-    for (let i = 0; i < topCount; i++) {
-      sampled.add(sortedByTime[i]);
-    }
-    
-    // Fill remaining with even sampling to maintain overview
-    const remaining = CHART_MAX_BARS - sampled.size;
-    const step = results.length / remaining;
-    for (let i = 0; i < results.length && sampled.size < CHART_MAX_BARS; i += step) {
-      sampled.add(results[Math.floor(i)]);
-    }
-    
-    // Convert back to array and restore original order
-    const sampledArray = Array.from(sampled).sort((a, b) => a.originalIndex - b.originalIndex);
-    
-    console.log(`[Board Analyzer] Chart: Showing ${sampledArray.length} of ${results.length} results (top ${topCount} + sampling)`);
-    return sampledArray;
-  }
-  
-  render() {
-    try {
-      // Create chart container
-      const chartContainer = document.createElement('div');
-      chartContainer.style.cssText = `margin-top: ${BOARD_ANALYZER_UI.CHART_MARGIN_TOP}px; border: 1px solid #555; padding: ${BOARD_ANALYZER_UI.CHART_PADDING}px; height: ${BOARD_ANALYZER_UI.CHART_HEIGHT}px; position: relative; overflow: hidden; box-sizing: border-box; background: ${CHART_BACKGROUND_STYLE}; background-size: auto;`;
-      this.chartContainer = chartContainer;
-      
-      this.createSortButtons(chartContainer);
-      this.createScrollableChart(chartContainer);
-      
-      DOMOptimizer.batchAppend(this.container, [chartContainer]);
-      
-      // Initial render
-      this.renderChart();
-      
-    } catch (error) {
-      console.error('Error creating chart:', error);
-      this.showChartError();
-    }
-  }
-  
-  createSortButtons(container) {
-    const sortButtonsContainer = document.createElement('div');
-    sortButtonsContainer.style.cssText = `display: flex; gap: 4px; margin-bottom: ${BOARD_ANALYZER_UI.CHART_SORT_MARGIN_BOTTOM}px; justify-content: center;`;
-    
-    const buttons = [
-      { text: t('mods.boardAnalyzer.allRunsButton'), sortType: 'runs' },
-      { text: t('mods.boardAnalyzer.sortTimeButton'), sortType: 'time' },
-      { text: t('mods.boardAnalyzer.sortRanksButton'), sortType: 'splus' }
-    ];
-    
-    buttons.forEach(({ text, sortType }) => {
-      const button = document.createElement('button');
-      button.textContent = text;
-      button.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
-      button.style.cssText = 'flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;';
-      
-      if (sortType === this.currentSort) {
-        button.style.backgroundColor = '#4a5';
-      }
-      
-      this.addEventListener(button, 'click', () => {
-        this.updateSortButtons(sortButtonsContainer, button);
-        this.currentSort = sortType;
-        this.renderChart();
-      });
-      
-      sortButtonsContainer.appendChild(button);
-    });
-    
-    container.appendChild(sortButtonsContainer);
-  }
-  
-  createScrollableChart(container) {
-    const barsContainer = document.createElement('div');
-    barsContainer.style.cssText = `height: ${BOARD_ANALYZER_UI.CHART_SCROLL_HEIGHT}px; position: relative;`;
-    
-    const scrollWrapper = document.createElement('div');
-    scrollWrapper.style.cssText = `
-      width: 100%;
-      height: ${BOARD_ANALYZER_UI.CHART_SCROLL_HEIGHT}px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      border: 1px solid #555;
-      border-radius: 4px;
-      position: relative;
-      padding: 0 2px;
-      box-sizing: border-box;
-      background: ${CHART_BACKGROUND_STYLE};
-      background-size: auto;
-    `;
-    
-    scrollWrapper.appendChild(barsContainer);
-    container.appendChild(scrollWrapper);
-    
-    this.barsContainer = barsContainer;
-    this.scrollWrapper = scrollWrapper;
-  }
-  
-  updateSortButtons(container, activeButton) {
-    container.querySelectorAll('button').forEach(btn => {
-      btn.style.backgroundColor = '';
-    });
-    activeButton.style.backgroundColor = '#4a5';
-  }
-  
-  renderChart() {
-    if (!this.barsContainer) return;
-    
-    this.renderGeneration = (this.renderGeneration || 0) + 1;
-    const generation = this.renderGeneration;
-    
-    this.barsContainer.innerHTML = '';
-    
-    const sortedResults = this.getSortedResults();
-    const spacing = CHART_BAR_SPACING;
-    const barWidth = CHART_BAR_WIDTH;
-    const totalChartWidth = sortedResults.length * (barWidth + spacing) - spacing;
-    
-    this.barsContainer.style.width = `${totalChartWidth}px`;
-    
-    const maxTicks = sortedResults.length > 0 ? Math.max(...sortedResults.map(r => r.ticks)) : 1;
-    
-    this.renderBarsAsync(sortedResults, maxTicks, spacing, barWidth, generation);
-  }
-  
-  getSortedResults() {
-    let sorted;
-    const isSorted = this.currentSort !== 'runs';
-    const getOutcomeGroup = (result) => {
-      if (result.completed) return 0;
-      if (result.skipped) return 1;
-      return 2;
-    };
-    
-    switch (this.currentSort) {
-      case 'time':
-        sorted = [...this.displayData].sort((a, b) => {
-          // Wins first, then skipped runs, then regular defeats
-          const outcomeDiff = getOutcomeGroup(a) - getOutcomeGroup(b);
-          if (outcomeDiff !== 0) return outcomeDiff;
-          return a.ticks - b.ticks;
-        });
-        break;
-      case 'splus':
-        sorted = [...this.displayData].sort((a, b) => {
-          // Group by outcome first: wins, skipped, then regular defeats.
-          const outcomeDiff = getOutcomeGroup(a) - getOutcomeGroup(b);
-          if (outcomeDiff !== 0) return outcomeDiff;
-          if (!a.completed && !b.completed) return a.ticks - b.ticks;
-          
-          if (a.grade === 'S+' && b.grade !== 'S+') return -1;
-          if (a.grade !== 'S+' && b.grade === 'S+') return 1;
-          if (a.grade === 'S+' && b.grade === 'S+') {
-            // First sort by rank points (highest first)
-            const rankDiff = (b.rankPoints || 0) - (a.rankPoints || 0);
-            if (rankDiff !== 0) return rankDiff;
-            // Then sort by ticks (lowest first)
-            return a.ticks - b.ticks;
-          }
-          // For non-S+ grades, sort by grade first
-          const gradeOrder = { 'S': 1, 'A': 2, 'B': 3, 'C': 4, 'D': 5, 'E': 6, 'F': 7 };
-          const gradeDiff = (gradeOrder[a.grade] || 999) - (gradeOrder[b.grade] || 999);
-          if (gradeDiff !== 0) return gradeDiff;
-          // Then sort by ticks (lowest first)
-          return a.ticks - b.ticks;
-        });
-        break;
-      default:
-        sorted = [...this.displayData];
-    }
-    
-    // Apply smart sampling (takes top results for sorted views)
-    return this.sampleResults(sorted, isSorted);
-  }
-  
-  async renderBarsAsync(sortedResults, maxTicks, spacing, barWidth, generation) {
-    const batchSize = CHART_BATCH_SIZE;
-    
-    for (let i = 0; i < sortedResults.length; i += batchSize) {
-      if (generation !== this.renderGeneration) return;
-      
-      const batch = sortedResults.slice(i, i + batchSize);
-      
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      
-      if (generation !== this.renderGeneration) return;
-      
-      const fragment = DOMOptimizer.createDocumentFragment();
-      
-      batch.forEach((result, batchIndex) => {
-        const index = i + batchIndex;
-        const bar = this.createBar(result, index, maxTicks, spacing, barWidth);
-        if (bar) {
-          fragment.appendChild(bar);
-        }
-      });
-      
-      this.barsContainer.appendChild(fragment);
-    }
-  }
-  
-  createBar(result, index, maxTicks, spacing, barWidth) {
-    try {
-      const bar = document.createElement('div');
-      const height = Math.max(CHART_MIN_HEIGHT, Math.floor((result.ticks / maxTicks) * CHART_MAX_HEIGHT));
-      
-      const barColor = this.getBarColor(result);
-      
-      bar.style.cssText = `
-        position: absolute;
-        bottom: 0;
-        left: ${index * (barWidth + spacing)}px;
-        width: ${barWidth}px;
-        height: ${height}px;
-        background-color: ${barColor};
-        transition: height 0.3s ease;
-        cursor: pointer;
-        border: 1px solid transparent;
-        z-index: 1;
-        display: block;
-        box-sizing: border-box;
-      `;
-      
-      // Add hover effects
-      this.addEventListener(bar, 'mouseenter', () => {
-        bar.style.border = '1px solid white';
-        bar.style.transform = 'scale(1.1)';
-      });
-      
-      this.addEventListener(bar, 'mouseleave', () => {
-        bar.style.border = '1px solid transparent';
-        bar.style.transform = 'scale(1)';
-      });
-      
-      // Add tooltip
-      bar.title = this.createTooltipText(result);
-      
-      // Add click handler
-      this.addEventListener(bar, 'click', () => {
-        this.handleBarClick(result);
-      });
-      
-      return bar;
-      
-    } catch (error) {
-      console.error('Error creating chart bar:', error);
-      return null;
-    }
-  }
-  
-  getBarColor(result) {
-    if (result.skipped) {
-      return SKIPPED_RUN_COLOR;
-    }
-    if (result.completed) {
-      if (result.grade === 'S+' && result.rankPoints) {
-        // Use pre-calculated value instead of filtering every time
-        const rankDifference = this.highestRankPoints - result.rankPoints;
-        
-        switch (rankDifference) {
-          case 0: return '#FFD700';
-          case 1: return '#FFA500';
-          case 2: return '#FF8C00';
-          case 3: return '#FF6347';
-          case 4: return '#FF4500';
-          case 5: return '#FF0000';
-          case 6: return '#DC143C';
-          case 7: return '#8B0000';
-          default: return '#FFD700';
-        }
-      } else if (result.grade === 'S+') {
-        return '#FFD700';
-      } else {
-        return '#4CAF50';
-      }
-    } else {
-      return '#e74c3c';
-    }
-  }
-  
-  createTooltipText(result) {
-    let tooltipText = t('mods.boardAnalyzer.tooltipRunPrefix')
-      .replace('{index}', result.originalIndex + 1)
-      .replace('{ticks}', result.ticks);
-    
-    if (result.grade === 'S+' && result.rankPoints) {
-      tooltipText += `S+${result.rankPoints}`;
-    } else {
-      tooltipText += result.grade;
-    }
-    
-    const outcomeText = result.skipped
-      ? t('mods.boardAnalyzer.skippedOutcome')
-      : (result.completed ? t('mods.boardAnalyzer.tooltipCompleted') : t('mods.boardAnalyzer.tooltipFailed'));
-    tooltipText += `, ${outcomeText}`;
-    if (currentFloor !== null && currentFloor !== undefined) {
-      tooltipText += `, ${t('mods.boardAnalyzer.tooltipFloor').replace('{floor}', currentFloor)}`;
-    }
-    if (result.seed) {
-      tooltipText += `, ${t('mods.boardAnalyzer.tooltipSeed').replace('{seed}', result.seed)}`;
-    }
-    tooltipText += `\n${t('mods.boardAnalyzer.clickToCopyReplay')}`;
-    
-    return tooltipText;
-  }
-  
-  handleBarClick(result) {
-    if (this.onBarClick) {
-      this.onBarClick(result.originalIndex, result);
-    }
-  }
-  
-  showChartError() {
-    const errorMessage = document.createElement('div');
-    errorMessage.textContent = t('mods.boardAnalyzer.chartErrorMessage');
-    errorMessage.style.cssText = 'text-align: center; color: #e74c3c; margin-top: 15px; padding: 10px; border: 1px solid #e74c3c; border-radius: 4px;';
-    this.container.appendChild(errorMessage);
-  }
-  
-  addEventListener(element, event, handler) {
-    this.eventManager.addListener(element, event, handler);
-  }
-  
-  cleanup() {
-    this.eventManager.cleanup();
-  }
-}
 
 // Global variables to track game data
 let currentSeed = null;
@@ -1312,21 +905,6 @@ function injectCustomStyles() {
     #${BUTTON_ID} {
       background: url('${window.BAAssets.url('background-regular')}') repeat !important;
       background-size: auto !important;
-    }
-    
-    #${CONFIG_PANEL_ID} input[type="number"], 
-    #${CONFIG_PANEL_ID} input[type="text"] {
-      background-color: #333;
-      color: #fff;
-      border: 1px solid #555;
-      padding: 4px 8px;
-      border-radius: 4px;
-    }
-    
-    #${CONFIG_PANEL_ID} input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      accent-color: #4a5;
     }
   `;
   document.head.appendChild(styleElement);
@@ -2681,21 +2259,6 @@ function shouldContinueAnalysis(thisAnalysisId) {
   return true;
 }
 
-function getSPlusRankTextColor(highestRankPoints, rankPoints) {
-  const rankDifference = highestRankPoints - rankPoints;
-  switch (rankDifference) {
-    case 0: return '#FFD700';
-    case 1: return '#FFA500';
-    case 2: return '#FF8C00';
-    case 3: return '#FF6347';
-    case 4: return '#FF4500';
-    case 5: return '#FF0000';
-    case 6: return '#DC143C';
-    case 7: return '#8B0000';
-    default: return '#FFD700';
-  }
-}
-
 function getSkippedRunStatus(statsCalculator) {
   const totalRunsInStats = statsCalculator.totalRuns;
   const skippedRuns = statsCalculator.skippedRuns;
@@ -3382,232 +2945,65 @@ function copyToClipboard(text) {
 
 // Create the configuration panel UI
 function createConfigPanel(startAnalysisCallback) {
+  const field = (tag, props) => Object.assign(document.createElement(tag), props);
+  const checkbox = (id, checked) => field('input', { type: 'checkbox', id, checked: !!checked });
+  const number = (id, value, min) => field('input', { type: 'number', id, min, value });
   const content = document.createElement('div');
-  content.style.cssText = 'display: flex; flex-direction: column; gap: 8px;';
+  const section = (titleKey, sectionId) => api.ui.createConfigSection({
+    title: t(titleKey), sectionId, parent: content
+  }).body;
+  const row = (parent, labelKey, controls, extra = {}) => api.ui.createConfigRow({
+    label: t(labelKey), controls, parent, ...extra
+  });
 
-  const createSection = (title, sectionId, defaultExpanded) => {
-    if (api?.ui?.createConfigSection) {
-      return api.ui.createConfigSection({
-        title,
-        modId: MOD_ID,
-        sectionId,
-        defaultExpanded,
-        parent: content
-      }).body;
-    }
-    const section = document.createElement('fieldset');
-    section.style.cssText = 'border: 1px solid #666; border-radius: 4px; padding: 4px 8px 6px; margin: 0;';
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    legend.style.cssText = 'font-weight: bold; color: #0c6;';
-    section.appendChild(legend);
-    const body = document.createElement('div');
-    body.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
-    section.appendChild(body);
-    content.appendChild(section);
-    return body;
-  };
+  const analysisBody = section('mods.boardAnalyzer.sectionAnalysis', 'analysis');
+  const displayBody = section('mods.boardAnalyzer.sectionDisplay', 'display');
+  const stopBody = section('mods.boardAnalyzer.sectionStopConditions', 'stop-conditions');
 
-  const analysisBody = createSection(t('mods.boardAnalyzer.sectionAnalysis'), 'analysis', true);
-  const displayBody = createSection(t('mods.boardAnalyzer.sectionDisplay'), 'display', false);
-  const stopBody = createSection(t('mods.boardAnalyzer.sectionStopConditions'), 'stop-conditions', false);
-
-  // Fast simulation checkbox
-  const fastContainer = document.createElement('div');
-  fastContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-
-  const fastInput = document.createElement('input');
-  fastInput.type = 'checkbox';
-  fastInput.id = 'fast-simulation-input';
-  fastInput.checked = config.fastSimulation;
-
-  const fastLabel = document.createElement('label');
-  fastLabel.htmlFor = 'fast-simulation-input';
-  fastLabel.textContent = t('mods.boardAnalyzer.fastSimulationLabel');
-  fastLabel.title = t('mods.boardAnalyzer.fastSimulationTooltip');
-
-  const fastWarning = document.createElement('span');
-  fastWarning.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
+  // Fast simulation
+  const fastCredit = document.createElement('span');
+  fastCredit.className = 'ba-cfg-muted';
+  const fastCreditLink = field('a', {
+    href: FAST_SIMULATION_CREDIT_URL, textContent: 'Orw', target: '_blank', rel: 'noopener noreferrer'
+  });
+  fastCredit.append(`${t('mods.boardAnalyzer.fastSimulationCredit')} `, fastCreditLink);
+  const { row: fastRow, warningIcon: fastWarning } = row(analysisBody, 'mods.boardAnalyzer.fastSimulationLabel',
+    [fastCredit, checkbox('fast-simulation-input', config.fastSimulation)],
+    { warning: t('mods.boardAnalyzer.fastSimulationWarning') });
+  fastRow.title = t('mods.boardAnalyzer.fastSimulationTooltip');
+  // Native title tooltips cannot be width-limited, so use a small custom one.
+  fastWarning.removeAttribute('title');
   fastWarning.setAttribute('role', 'img');
   fastWarning.setAttribute('aria-label', t('mods.boardAnalyzer.fastSimulationWarning'));
   fastWarning.tabIndex = 0;
-  fastWarning.style.cssText = 'cursor: help;';
-  // Native title tooltips cannot be width-limited, so use a small custom one.
   fastWarning.addEventListener('mouseenter', () => showFastWarningTooltip(fastWarning));
   fastWarning.addEventListener('focus', () => showFastWarningTooltip(fastWarning));
   fastWarning.addEventListener('mouseleave', hideFastWarningTooltip);
   fastWarning.addEventListener('blur', hideFastWarningTooltip);
 
-  fastContainer.appendChild(fastInput);
-  fastContainer.appendChild(fastWarning);
-  fastContainer.appendChild(fastLabel);
-  analysisBody.appendChild(fastContainer);
+  row(analysisBody, 'mods.boardAnalyzer.runsLabel', [number('runs-input', config.runs, 1)]);
+  row(analysisBody, 'mods.boardAnalyzer.speedFactorLabel', [number('speed-input', config.speedupFactor, 1)]);
 
-  const fastCredit = document.createElement('div');
-  fastCredit.style.cssText = 'font-size: 11px; opacity: 0.75; margin-top: -4px; padding-left: 24px;';
-  fastCredit.append(`${t('mods.boardAnalyzer.fastSimulationCredit')} `);
-  const fastCreditLink = document.createElement('a');
-  fastCreditLink.href = FAST_SIMULATION_CREDIT_URL;
-  fastCreditLink.textContent = 'Orw';
-  fastCreditLink.target = '_blank';
-  fastCreditLink.rel = 'noopener noreferrer';
-  fastCreditLink.style.cssText = 'color: #6cf; text-decoration: underline;';
-  fastCredit.appendChild(fastCreditLink);
-  analysisBody.appendChild(fastCredit);
+  row(displayBody, 'mods.boardAnalyzer.hideGameBoardLabel', [checkbox('hide-input', config.hideGameBoard)]);
+  row(displayBody, 'mods.boardAnalyzer.autoTurboLabel', [checkbox('turbo-input', config.enableTurboAutomatically)]);
+  row(displayBody, 'mods.boardAnalyzer.estimateExperienceLabel', [checkbox('estimate-exp-input', config.estimateExperience)]);
+  row(displayBody, 'mods.boardAnalyzer.showAdvancedLiveStatsLabel',
+    [checkbox('advanced-live-stats-input', config.showAdvancedLiveStats)]);
 
-  // Runs input
-  const runsContainer = document.createElement('div');
-  runsContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-  
-  const runsLabel = document.createElement('label');
-  runsLabel.textContent = t('mods.boardAnalyzer.runsLabel');
-  
-  const runsInput = document.createElement('input');
-  runsInput.type = 'number';
-  runsInput.id = 'runs-input';
-  runsInput.min = '1';
-  runsInput.max = '1000';
-  runsInput.value = config.runs;
-  runsInput.style.cssText = 'width: 80px; text-align: center;';
-  
-  runsContainer.appendChild(runsLabel);
-  runsContainer.appendChild(runsInput);
-  analysisBody.appendChild(runsContainer); 
-
-  // Speed factor input
-  const speedContainer = document.createElement('div');
-  speedContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-  
-  const speedLabel = document.createElement('label');
-  speedLabel.textContent = t('mods.boardAnalyzer.speedFactorLabel');
-  
-  const speedInput = document.createElement('input');
-  speedInput.type = 'number';
-  speedInput.id = 'speed-input';
-  speedInput.min = '1';
-  speedInput.max = '10000';
-  speedInput.value = config.speedupFactor;
-  speedInput.style.cssText = 'width: 80px; text-align: center;';
-  
-  speedContainer.appendChild(speedLabel);
-  speedContainer.appendChild(speedInput);
-  analysisBody.appendChild(speedContainer);
-
-  // Hide game board checkbox
-  const hideContainer = document.createElement('div');
-  hideContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  
-  const hideInput = document.createElement('input');
-  hideInput.type = 'checkbox';
-  hideInput.id = 'hide-input';
-  hideInput.checked = config.hideGameBoard;
-  
-  const hideLabel = document.createElement('label');
-  hideLabel.htmlFor = 'hide-input';
-  hideLabel.textContent = t('mods.boardAnalyzer.hideGameBoardLabel');
-  
-  hideContainer.appendChild(hideInput);
-  hideContainer.appendChild(hideLabel);
-  displayBody.appendChild(hideContainer);
-
-  // Auto-turbo checkbox
-  const turboContainer = document.createElement('div');
-  turboContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  
-  const turboInput = document.createElement('input');
-  turboInput.type = 'checkbox';
-  turboInput.id = 'turbo-input';
-  turboInput.checked = config.enableTurboAutomatically;
-  
-  const turboLabel = document.createElement('label');
-  turboLabel.htmlFor = 'turbo-input';
-  turboLabel.textContent = t('mods.boardAnalyzer.autoTurboLabel');
-  
-  turboContainer.appendChild(turboInput);
-  turboContainer.appendChild(turboLabel);
-  displayBody.appendChild(turboContainer);
-
-  // Estimate experience checkbox
-  const estimateExpContainer = document.createElement('div');
-  estimateExpContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-
-  const estimateExpInput = document.createElement('input');
-  estimateExpInput.type = 'checkbox';
-  estimateExpInput.id = 'estimate-exp-input';
-  estimateExpInput.checked = config.estimateExperience;
-
-  const estimateExpLabel = document.createElement('label');
-  estimateExpLabel.htmlFor = 'estimate-exp-input';
-  estimateExpLabel.textContent = t('mods.boardAnalyzer.estimateExperienceLabel');
-
-  estimateExpContainer.appendChild(estimateExpInput);
-  estimateExpContainer.appendChild(estimateExpLabel);
-  displayBody.appendChild(estimateExpContainer);
-
-  // Advanced live stats checkbox
-  const advancedLiveStatsContainer = document.createElement('div');
-  advancedLiveStatsContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-
-  const advancedLiveStatsInput = document.createElement('input');
-  advancedLiveStatsInput.type = 'checkbox';
-  advancedLiveStatsInput.id = 'advanced-live-stats-input';
-  advancedLiveStatsInput.checked = config.showAdvancedLiveStats;
-
-  const advancedLiveStatsLabel = document.createElement('label');
-  advancedLiveStatsLabel.htmlFor = 'advanced-live-stats-input';
-  advancedLiveStatsLabel.textContent = t('mods.boardAnalyzer.showAdvancedLiveStatsLabel');
-
-  advancedLiveStatsContainer.appendChild(advancedLiveStatsInput);
-  advancedLiveStatsContainer.appendChild(advancedLiveStatsLabel);
-  displayBody.appendChild(advancedLiveStatsContainer);
-
-  // Stop on S+ checkbox
-  const stopSPlusContainer = document.createElement('div');
-  stopSPlusContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  
-  const stopSPlusInput = document.createElement('input');
-  stopSPlusInput.type = 'checkbox';
-  stopSPlusInput.id = 'stop-splus-input';
-  stopSPlusInput.checked = config.stopOnSPlus;
-  
-  const stopSPlusLabel = document.createElement('label');
-  stopSPlusLabel.htmlFor = 'stop-splus-input';
-  stopSPlusLabel.textContent = t('mods.boardAnalyzer.stopOnSPlusLabel');
-  
-  stopSPlusContainer.appendChild(stopSPlusInput);
-  stopSPlusContainer.appendChild(stopSPlusLabel);
-  stopBody.appendChild(stopSPlusContainer);
-
-  // Stop on any victory/defeat checkbox
-  const stopVictoryContainer = document.createElement('div');
-  stopVictoryContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-
-  const stopVictoryInput = document.createElement('input');
-  stopVictoryInput.type = 'checkbox';
-  stopVictoryInput.id = 'stop-victory-input';
-  stopVictoryInput.checked = !!config.stopOnOutcome;
-
-  const stopVictoryLabel = document.createElement('label');
-  stopVictoryLabel.htmlFor = 'stop-victory-input';
-  stopVictoryLabel.textContent = t('mods.boardAnalyzer.stopOnAnyOutcomeLabel');
-
-  const stopOutcomeToggle = document.createElement('button');
-  stopOutcomeToggle.type = 'button';
-  stopOutcomeToggle.id = 'stop-outcome-toggle';
+  // Stop conditions: S+ and "any victory/defeat" exclude each other
+  const stopSPlusInput = checkbox('stop-splus-input', config.stopOnSPlus);
+  row(stopBody, 'mods.boardAnalyzer.stopOnSPlusLabel', [stopSPlusInput]);
+  const stopVictoryInput = checkbox('stop-victory-input', config.stopOnOutcome);
+  const stopOutcomeToggle = field('button', { type: 'button', id: 'stop-outcome-toggle' });
+  stopOutcomeToggle.style.textTransform = 'capitalize';
+  row(stopBody, 'mods.boardAnalyzer.stopOnAnyOutcomeLabel', [stopOutcomeToggle, stopVictoryInput]);
 
   function applyStopOutcomeToggle(outcome, enabled) {
     const isVictory = outcome !== 'defeat';
     stopOutcomeToggle.dataset.outcome = isVictory ? 'victory' : 'defeat';
     stopOutcomeToggle.textContent = t(isVictory ? 'mods.boardAnalyzer.stopOutcomeVictory' : 'mods.boardAnalyzer.stopOutcomeDefeat');
     stopOutcomeToggle.disabled = !enabled;
-    const base = 'padding: 4px 14px; border-radius: 4px; border: 1px solid; font-weight: 600; min-width: 72px; text-transform: capitalize;';
-    if (!enabled) {
-      stopOutcomeToggle.style.cssText = `${base} background-color: #555; border-color: #666; color: #aaa; cursor: not-allowed; opacity: 0.6;`;
-    } else if (isVictory) {
-      stopOutcomeToggle.style.cssText = `${base} background-color: #2ecc71; border-color: #27ae60; color: #fff; cursor: pointer;`;
-    } else {
-      stopOutcomeToggle.style.cssText = `${base} background-color: #e74c3c; border-color: #c0392b; color: #fff; cursor: pointer;`;
-    }
+    stopOutcomeToggle.style.color = enabled ? (isVictory ? '#98c379' : '#ff7b6b') : '';
   }
 
   applyStopOutcomeToggle(
@@ -3619,12 +3015,8 @@ function createConfigPanel(startAnalysisCallback) {
     if (stopOutcomeToggle.disabled) return;
     const next = stopOutcomeToggle.dataset.outcome === 'victory' ? 'defeat' : 'victory';
     applyStopOutcomeToggle(next, true);
+    updateConfig();
   });
-
-  stopVictoryContainer.appendChild(stopVictoryInput);
-  stopVictoryContainer.appendChild(stopVictoryLabel);
-  stopVictoryContainer.appendChild(stopOutcomeToggle);
-  stopBody.appendChild(stopVictoryContainer);
 
   stopSPlusInput.addEventListener('change', () => {
     if (stopSPlusInput.checked) {
@@ -3639,50 +3031,16 @@ function createConfigPanel(startAnalysisCallback) {
     }
   });
 
-  // Stop after ticks input
-  const stopTicksContainer = document.createElement('div');
-  stopTicksContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-  
-  const stopTicksLabel = document.createElement('label');
-  stopTicksLabel.textContent = t('mods.boardAnalyzer.skipRunsOverTicksLabel');
-  
-  const stopTicksInput = document.createElement('input');
-  stopTicksInput.type = 'number';
-  stopTicksInput.id = 'stop-ticks-input';
-  stopTicksInput.min = '0';
-  stopTicksInput.max = '10000';
-  stopTicksInput.value = config.stopAfterTicks;
-  stopTicksInput.style.cssText = 'width: 80px; text-align: center;';
-  
-  stopTicksContainer.appendChild(stopTicksLabel);
-  stopTicksContainer.appendChild(stopTicksInput);
-  stopBody.appendChild(stopTicksContainer);
-
-  // Stop when ticks reached input
-  const stopWhenTicksContainer = document.createElement('div');
-  stopWhenTicksContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-
-  const stopWhenTicksLabel = document.createElement('label');
-  stopWhenTicksLabel.textContent = t('mods.boardAnalyzer.stopWhenTicksReachedLabel');
-
-  const stopWhenTicksInput = document.createElement('input');
-  stopWhenTicksInput.type = 'number';
-  stopWhenTicksInput.id = 'stop-when-ticks-input';
-  stopWhenTicksInput.min = '0';
-  stopWhenTicksInput.max = '10000';
-  stopWhenTicksInput.value = config.stopWhenTicksReached;
-  stopWhenTicksInput.style.cssText = 'width: 80px; text-align: center;';
-
-  stopWhenTicksContainer.appendChild(stopWhenTicksLabel);
-  stopWhenTicksContainer.appendChild(stopWhenTicksInput);
-  stopBody.appendChild(stopWhenTicksContainer);
+  row(stopBody, 'mods.boardAnalyzer.skipRunsOverTicksLabel', [number('stop-ticks-input', config.stopAfterTicks, 0)]);
+  row(stopBody, 'mods.boardAnalyzer.stopWhenTicksReachedLabel',
+    [number('stop-when-ticks-input', config.stopWhenTicksReached, 0)]);
 
   // Warning if no ally creatures on board (parity with Manual Runner)
   const hasAlly = hasAllyCreaturesOnBoard();
   if (!hasAlly) {
     const warningMsg = document.createElement('div');
     window.BANativeIcon.setText(warningMsg, t('mods.boardAnalyzer.noAllyWarning'));
-    warningMsg.style.cssText = 'color: #e74c3c; margin-top: 8px; padding: 8px; background-color: rgba(231, 76, 60, 0.1); border-radius: 4px; font-size: 0.9em;';
+    warningMsg.className = 'ba-cfg-warning';
     content.appendChild(warningMsg);
   }
 
@@ -3691,6 +3049,7 @@ function createConfigPanel(startAnalysisCallback) {
     {
       text: t('mods.boardAnalyzer.startAnalysisButton'),
       primary: true,
+      disabled: !hasAlly,
       onClick: () => {
         // Prevent starting if there are no ally creatures on board
         if (!hasAllyCreaturesOnBoard()) {
@@ -3726,15 +3085,7 @@ function createConfigPanel(startAnalysisCallback) {
       }
     },
     {
-      text: t('common.save'),
-      primary: false,
-      onClick: () => {
-        // Just update and save configuration
-        updateConfig();
-      }
-    },
-    {
-      text: t('common.cancel'),
+      text: t('common.close'),
       primary: false
     }
   ];
@@ -3774,31 +3125,15 @@ function createConfigPanel(startAnalysisCallback) {
     title: t('mods.boardAnalyzer.configTitle'),
     modId: MOD_ID,
     content: content,
-    buttons: buttons
+    buttons: buttons,
+    footerNote: t('common.settingsAutoSave'),
+    onChange: updateConfig
   });
   
   // Register config panel with modal manager
   panel.type = MODAL_TYPES.CONFIG;
   modalManager.register('config-panel', panel);
   
-  // If no ally creatures, disable the Start button in the panel UI as well
-  if (!hasAlly) {
-    setTimeout(() => {
-      try {
-        const startText = t('mods.boardAnalyzer.startAnalysisButton');
-        const btns = panel?.element ? panel.element.querySelectorAll('button') : document.querySelectorAll('button');
-        for (const btn of btns) {
-          if (btn.textContent === startText) {
-            btn.disabled = true;
-            btn.style.opacity = '0.5';
-            btn.style.cursor = 'not-allowed';
-            break;
-          }
-        }
-      } catch (_) {}
-    }, 50);
-  }
-
   activeConfigPanel = panel;
   return panel;
 }
@@ -3922,7 +3257,7 @@ function updateAdvancedLiveStatsDisplay(status) {
 
         const value = document.createElement('div');
         value.textContent = `${rate}% (${count}/${status.totalRunsInStats})`;
-        const textColor = getSPlusRankTextColor(highestRankPoints, rankPoints);
+        const textColor = window.BARunsChart.sPlusColor(rankPoints, highestRankPoints);
         value.style.cssText = `text-align: right; color: ${textColor}; font-style: italic;`;
 
         sPlusBreakdownEl.appendChild(label);
@@ -4072,7 +3407,7 @@ function appendBasicLiveStats(content) {
 function appendAdvancedLiveStats(content) {
   const statsContainer = document.createElement('div');
   statsContainer.id = 'analysis-live-stats';
-  statsContainer.style.cssText = `display: grid; grid-template-columns: 130px auto; gap: ${BOARD_ANALYZER_UI.STATS_GRID_GAP}px; margin-bottom: ${BOARD_ANALYZER_UI.STATS_MARGIN_BOTTOM}px; text-align: left; font-size: ${BOARD_ANALYZER_UI.LIVE_STATS_FONT_SIZE};`;
+  statsContainer.style.cssText = `display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: ${BOARD_ANALYZER_UI.STATS_GRID_GAP}px; margin-bottom: ${BOARD_ANALYZER_UI.STATS_MARGIN_BOTTOM}px; text-align: left; font-size: ${BOARD_ANALYZER_UI.LIVE_STATS_FONT_SIZE};`;
 
   appendLiveStatRow(statsContainer, t('mods.boardAnalyzer.sPlusRateLabel'), 'analysis-live-splus-rate', 'text-align: right; color: #FFD700;');
 
@@ -4081,7 +3416,7 @@ function appendAdvancedLiveStats(content) {
   sPlusBreakdown.style.cssText = 'display: contents;';
   statsContainer.appendChild(sPlusBreakdown);
 
-  appendLiveStatRow(statsContainer, t('mods.boardAnalyzer.completionRateLabel'), 'analysis-live-completion-rate', 'text-align: right; color: green;');
+  appendLiveStatRow(statsContainer, t('mods.boardAnalyzer.completionRateLabel'), 'analysis-live-completion-rate', `text-align: right; color: ${window.BARunsChart.colors.win};`);
 
   const skippedSection = document.createElement('div');
   skippedSection.id = 'analysis-live-skipped-section';
@@ -4136,6 +3471,7 @@ function showRunningAnalysisModal(currentRun, totalRuns, liveStatus = null) {
   
   const content = document.createElement('div');
   content.className = 'board-analyzer-modal-content';
+  const contentRoot = createBoardAnalyzerModalRoot(content);
   content.style.cssText = 'text-align: center;';
   
   const message = document.createElement('p');
@@ -4171,7 +3507,7 @@ function showRunningAnalysisModal(currentRun, totalRuns, liveStatus = null) {
   const modal = api.ui.components.createModal({
     title: modalTitle,
     width: modalDimensions.width,
-    content: content,
+    content: contentRoot,
     buttons: [
       {
         text: t('mods.boardAnalyzer.forceStopButton'),
@@ -4223,7 +3559,7 @@ function showRunningAnalysisModal(currentRun, totalRuns, liveStatus = null) {
   }
 
   requestAnimationFrame(() => {
-    setupBoardAnalyzerModalResponsiveLayout(modal, content);
+    setupBoardAnalyzerModalResponsiveLayout(modal, contentRoot);
   });
 
   activeRunningModal = modal;
@@ -4236,10 +3572,10 @@ function showResultsModal(results) {
   setTimeout(() => {
     const content = document.createElement('div');
     content.className = 'board-analyzer-modal-content';
+    const contentRoot = createBoardAnalyzerModalRoot(content);
     
     // Create EventManager for modal's event listeners
     const modalEventManager = new EventManager();
-    let chartRenderer = null;
     
     // Add a partial results note if the analysis was forcefully stopped
     if (results.summary.forceStopped) {
@@ -4251,7 +3587,7 @@ function showResultsModal(results) {
     
     // Create result statistics
     const statsContainer = document.createElement('div');
-    statsContainer.style.cssText = `display: grid; grid-template-columns: 130px auto; gap: ${BOARD_ANALYZER_UI.STATS_GRID_GAP}px; margin-bottom: ${BOARD_ANALYZER_UI.STATS_MARGIN_BOTTOM}px;`;
+    statsContainer.style.cssText = `display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: ${BOARD_ANALYZER_UI.STATS_GRID_GAP}px; margin-bottom: ${BOARD_ANALYZER_UI.STATS_MARGIN_BOTTOM}px;`;
     
     // S+ Rate
     const sPlusRateLabel = document.createElement('div');
@@ -4293,7 +3629,7 @@ function showResultsModal(results) {
         value.textContent = `${rate}% (${count}/${results.summary.totalRuns})`;
         
         const highestRankPoints = sortedRankPoints[0];
-        const textColor = getSPlusRankTextColor(highestRankPoints, rankPoints);
+        const textColor = window.BARunsChart.sPlusColor(rankPoints, highestRankPoints);
         value.style.cssText = `text-align: right; color: ${textColor}; font-style: italic;`;
         
         sPlusRateElements.push({ label, value });
@@ -4307,7 +3643,7 @@ function showResultsModal(results) {
     
     const completionRateValue = document.createElement('div');
     completionRateValue.textContent = `${results.summary.completionRate}% (${results.summary.completedRuns}/${results.summary.totalRuns})`;
-    completionRateValue.style.cssText = 'text-align: right; color: green;';
+    completionRateValue.style.cssText = `text-align: right; color: ${window.BARunsChart.colors.win};`;
 
     const skippedRateLabel = document.createElement('div');
     skippedRateLabel.textContent = t('mods.boardAnalyzer.skippedRunsLabel');
@@ -4514,26 +3850,31 @@ function showResultsModal(results) {
     // Only show chart if there are results
     if (results.results.length > 0) {
       try {
-        // Use ChartRenderer with callback for replay generation
-        chartRenderer = new ChartRenderer(content, results.results, (originalIndex, displayResult) => {
-          const fullResult = results.results[originalIndex];
-          const replayData = createReplayDataForRun(fullResult);
-          
-          if (replayData) {
-            const replayText = `$replay(${JSON.stringify(replayData)})`;
-            const success = copyToClipboard(replayText);
-            
-            if (success) {
-              showCopyNotification(t('mods.boardAnalyzer.copiedRunReplay').replace('{run}', originalIndex + 1));
+        const chart = window.BARunsChart.create({
+          runs: results.results.map((run, index) => ({
+            number: index + 1,
+            ticks: run.ticks,
+            grade: run.grade,
+            rankPoints: run.rankPoints,
+            completed: run.completed,
+            skipped: !!run.skipped,
+            seed: run.seed,
+            floor: currentFloor
+          })),
+          t,
+          onBarClick: ({ number }) => {
+            const replayData = createReplayDataForRun(results.results[number - 1]);
+            if (!replayData) {
+              showCopyNotification(t('mods.boardAnalyzer.replayCreateRunFailed'), true);
+            } else if (copyToClipboard(`$replay(${JSON.stringify(replayData)})`)) {
+              showCopyNotification(t('mods.boardAnalyzer.copiedRunReplay').replace('{run}', number));
             } else {
               showCopyNotification(t('mods.boardAnalyzer.replayCopyFailed'), true);
             }
-          } else {
-            showCopyNotification(t('mods.boardAnalyzer.replayCreateRunFailed'), true);
           }
         });
-        chartRenderer.render();
-      
+        chart.style.marginTop = `${BOARD_ANALYZER_UI.CHART_MARGIN_TOP}px`;
+        content.appendChild(chart);
       } catch (error) {
         console.error('Error creating chart:', error);
         
@@ -4563,11 +3904,6 @@ function showResultsModal(results) {
       isCleanedUp = true;
 
       clearBoardAnalyzerModalLayoutCleanup();
-      
-      // Clean up chart renderer event listeners
-      if (chartRenderer) {
-        chartRenderer.cleanup();
-      }
       
       // Clean up modal's own event listeners
       modalEventManager.cleanup();
@@ -4659,7 +3995,7 @@ function showResultsModal(results) {
     const resultsModal = api.ui.components.createModal({
       title: modalTitle,
       width: modalDimensions.width,
-      content: content,
+      content: contentRoot,
       buttons: [
         {
           text: t('common.close'),
@@ -4672,7 +4008,7 @@ function showResultsModal(results) {
     attachBoardAnalyzerModalCloseCleanup(resultsModal);
 
     requestAnimationFrame(() => {
-      setupBoardAnalyzerModalResponsiveLayout(resultsModal, content);
+      setupBoardAnalyzerModalResponsiveLayout(resultsModal, contentRoot);
     });
     
     // Register results modal with modal manager
@@ -5044,6 +4380,7 @@ context.exports = {
       console.warn('[Board Analyzer] Error tearing down analysis on cleanup:', error);
     }
     modalManager.closeAll();
+    api.ui.removeConfigPanel(CONFIG_PANEL_ID);
     // Unregister from coordination system
     if (window.ModCoordination) {
       window.ModCoordination.unregisterMod('Board Analyzer');

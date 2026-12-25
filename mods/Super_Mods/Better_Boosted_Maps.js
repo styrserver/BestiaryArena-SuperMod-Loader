@@ -8,6 +8,7 @@ const {
   getStaminaFromGameState,
   getRegionsWithRoomsInOrder,
   getRealRegionName,
+  attachSettingsListRowHover,
   shouldPreferGameStateStamina,
   createCustomStyledButton,
   hasSavedSetup,
@@ -71,8 +72,6 @@ const DEFAULT_STAMINA_COST = 30;
 
 // UI Class name constants
 const BASE_BUTTON_CLASSES = 'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50';
-const TAB_BUTTON_CLASSES = `${BASE_BUTTON_CLASSES} gap-1 px-1 py-0.5 pixel-font-16 flex-1 text-whiteHighlight`;
-const ACTION_BUTTON_CLASSES = `${BASE_BUTTON_CLASSES} gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 text-whiteHighlight`;
 
 const BUTTON_STYLES = {
     GREEN: 'frame-1-green active:frame-pressed-1-green surface-green',
@@ -748,39 +747,19 @@ let pageVisibilityHandler = null;
 let lastPageVisibilityChange = 0;
 let isPageVisibilityTransitioning = false;
 
-const BBM_CTX_COLOR_ACCENT = '#ffe066';
-const BBM_CTX_COLOR_WHITE = '#ffffff';
-const BBM_CTX_COLOR_DARK_GRAY = '#2a2a2a';
-/** Match Better Boosted Maps modal tab panel / list inset styling */
-const BBM_CTX_PANEL_BORDER = '#444444';
-const BBM_CTX_INSET_BORDER = '#555555';
-const BBM_CTX_PANEL_BG = 'rgba(0, 0, 0, 0.2)';
-const BBM_CTX_INSET_BG = 'rgba(0, 0, 0, 0.3)';
 /** Same repeating texture as the main Better Boosted Maps settings panel (not flat black). */
 const BBM_CTX_PANEL_TEXTURE =
     "url('" + window.BAAssets.url('background-dark') + "') repeat";
 /** Fixed shell height so the panel does not grow/shrink with content; inner areas scroll. */
 const BBM_CTX_MENU_HEIGHT = 'min(400px, 85vh)';
 /** Fixed shell width so adding rules / equipment does not widen the menu (viewport-capped). */
-const BBM_CTX_MENU_WIDTH = 'min(440px, 94vw)';
+const BBM_CTX_MENU_WIDTH = 'min(460px, 94vw)';
 /** In-game stat icons (same assets as equipment portrait / Cyclopedia). */
 const BBM_RULE_STAT_ICON_URL = {
     ad: 'https://bestiaryarena.com/assets/icons/attackdamage.png',
     ap: 'https://bestiaryarena.com/assets/icons/abilitypower.png',
     hp: 'https://bestiaryarena.com/assets/icons/heal.png'
 };
-
-const BBM_CTX_FOOTER_BTN_FRAME =
-    'width: 70px; height: 28px; border-radius: 3px; cursor: pointer; font-size: 12px; font-weight: bold;';
-
-function bbmCtxStyleMenuSelectFull() {
-    return `width: 100%; padding: 6px; background: ${BBM_CTX_COLOR_DARK_GRAY}; border: 1px solid ${BBM_CTX_COLOR_ACCENT}; color: ${BBM_CTX_COLOR_WHITE}; border-radius: 3px; font-size: 13px; cursor: pointer; box-sizing: border-box;`;
-}
-
-/** Inline selects in compact equipment rule rows (shared border / colors). */
-function bbmCtxStyleMenuSelectCompact(maxWidth, fontSize, padding, extraCss) {
-    return `width: auto; min-width: 0; max-width: ${maxWidth}; padding: ${padding}; background: ${BBM_CTX_COLOR_DARK_GRAY}; border: 1px solid ${BBM_CTX_COLOR_ACCENT}; color: ${BBM_CTX_COLOR_WHITE}; border-radius: 3px; font-size: ${fontSize}; cursor: pointer; box-sizing: border-box;${extraCss || ''}`;
-}
 
 function bbmCtxFillSelectSetupOptions(select, setupOptions, value) {
     setupOptions.forEach(option => {
@@ -790,38 +769,6 @@ function bbmCtxFillSelectSetupOptions(select, setupOptions, value) {
         select.appendChild(optionElement);
     });
     select.value = setupOptions.includes(value) ? value : setupOptions[0];
-}
-
-/**
- * @param {'clear' | 'cancel'} variant — cancel styling used for Close (dismiss only).
- */
-function bbmCtxCreateContextMenuFooterButton(text, variant) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pixel-font-14';
-    b.textContent = text;
-    if (variant === 'clear') {
-        b.style.cssText = `${BBM_CTX_FOOTER_BTN_FRAME} background: #1a1a1a; color: #888888; border: 1px solid #555;`;
-        b.addEventListener('mouseenter', () => {
-            b.style.backgroundColor = '#2a2a2a';
-            b.style.color = '#ff6b6b';
-        });
-        b.addEventListener('mouseleave', () => {
-            b.style.backgroundColor = '#1a1a1a';
-            b.style.color = '#888888';
-        });
-    } else {
-        b.style.cssText = `${BBM_CTX_FOOTER_BTN_FRAME} background: #1a1a1a; color: #888888; border: 1px solid #555;`;
-        b.addEventListener('mouseenter', () => {
-            b.style.backgroundColor = '#2a2a2a';
-            b.style.color = '#4CAF50';
-        });
-        b.addEventListener('mouseleave', () => {
-            b.style.backgroundColor = '#1a1a1a';
-            b.style.color = '#888888';
-        });
-    }
-    return b;
 }
 
 /** At most one equipment name; deterministic pick for legacy multi-entry rows. */
@@ -1092,8 +1039,8 @@ function createSelectAllNoneButtons(idPrefix, scrollContainer) {
     const selectAllBtn = createCustomStyledButton(
         `select-all-${idPrefix}`,
         t('common.selectAll'),
-        `${ACTION_BUTTON_CLASSES} ${BUTTON_STYLES.GREEN}`,
-        'flex: 1;',
+        window.BAPanelStyle.classes.buttonPrimary,
+        'flex: 1 1 0%; height: 25px;',
         () => {
             const checkboxes = scrollContainer.querySelectorAll('input[type="checkbox"]:not(:disabled)');
             checkboxes.forEach(cb => cb.checked = true);
@@ -1104,8 +1051,8 @@ function createSelectAllNoneButtons(idPrefix, scrollContainer) {
     const selectNoneBtn = createCustomStyledButton(
         `select-none-${idPrefix}`,
         t('common.selectNone'),
-        `${ACTION_BUTTON_CLASSES} ${BUTTON_STYLES.RED}`,
-        'flex: 1;',
+        window.BAPanelStyle.classes.buttonDanger,
+        'flex: 1 1 0%; height: 25px;',
         () => {
             const checkboxes = scrollContainer.querySelectorAll('input[type="checkbox"]:not(:disabled)');
             checkboxes.forEach(cb => cb.checked = false);
@@ -2257,11 +2204,10 @@ function updateMapCustomSettingsIndicator(mapDiv, mapId) {
     }
     if (!hasMapCustomSettings(mapId)) return;
     const indicator = document.createElement('span');
-    indicator.className = 'bbm-map-custom-settings-indicator pixel-font-16';
+    indicator.className = 'bbm-map-custom-settings-indicator pixel-font-14';
     indicator.textContent = '⚙';
     indicator.title = t('mods.betterBoostedMaps.customRuleTooltip');
     indicator.style.cssText = `
-        font-size: 14px;
         color: #ff4444;
         margin-right: 4px;
         cursor: help;
@@ -2295,122 +2241,48 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     const defaultSetup = settings.setupMethod || t('common.autoSetup');
     const currentSetupMethod = resolveSetupOption(mapSetting.setupMethod, defaultSetup);
     
-    const overlay = document.createElement('div');
-    overlay.style.position = 'fixed';
-    overlay.style.top = '0';
-    overlay.style.left = '0';
-    overlay.style.width = '100%';
-    overlay.style.height = '100%';
-    overlay.style.zIndex = '9998';
-    overlay.style.backgroundColor = 'transparent';
-    overlay.style.pointerEvents = 'auto';
-    overlay.style.cursor = 'default';
-    
-    const menu = document.createElement('div');
-    menu.setAttribute('data-bbm-context-menu', '1');
-    menu.style.position = 'fixed';
-    menu.style.left = `${x}px`;
-    menu.style.top = `${y}px`;
-    menu.style.zIndex = '9999';
-    menu.style.width = BBM_CTX_MENU_WIDTH;
-    menu.style.minWidth = BBM_CTX_MENU_WIDTH;
-    menu.style.maxWidth = BBM_CTX_MENU_WIDTH;
-    menu.style.height = BBM_CTX_MENU_HEIGHT;
-    menu.style.minHeight = BBM_CTX_MENU_HEIGHT;
-    menu.style.maxHeight = BBM_CTX_MENU_HEIGHT;
-    menu.style.boxSizing = 'border-box';
-    menu.style.display = 'flex';
-    menu.style.flexDirection = 'column';
-    menu.style.overflow = 'hidden';
-    menu.style.background = BBM_CTX_PANEL_TEXTURE;
-    menu.style.color = '#fff';
-    menu.style.border = `1px solid ${BBM_CTX_PANEL_BORDER}`;
-    menu.style.borderRadius = '5px';
-    menu.style.boxShadow = '0 4px 16px rgba(0, 0, 0, 0.45)';
-    
-    const menuShell = document.createElement('div');
-    menuShell.style.cssText = `
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        height: 100%;
-        flex: 1 1 0%;
-        min-height: 0;
-        overflow: hidden;
-        padding: 10px;
-        box-sizing: border-box;
-        gap: 20px;
-    `;
-    
-    const titleEl = document.createElement('h3');
-    titleEl.className = 'pixel-font-16';
-    titleEl.textContent = mapName;
-    titleEl.style.cssText = `
-        margin: 0 0 0 0;
-        color: ${BBM_CTX_COLOR_ACCENT};
-        font-weight: bold;
-        text-align: center;
-        flex-shrink: 0;
-    `;
-    
-    const contentPanel = document.createElement('div');
-    contentPanel.setAttribute('data-bbm-ctx-tab-content', '1');
-    contentPanel.style.cssText = `
-        flex: 1 1 0%;
-        min-height: 0;
-        overflow: hidden;
-        border: 1px solid ${BBM_CTX_PANEL_BORDER};
-        border-radius: 5px;
-        background: ${BBM_CTX_PANEL_BG};
-        padding: 10px;
-        box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-    `;
+    const menu = window.BAPanelStyle.contextMenu({
+        x,
+        y,
+        title: mapName,
+        width: BBM_CTX_MENU_WIDTH,
+        onClose: () => {
+            equipmentDropdownClosers.forEach(fn => {
+                try {
+                    fn();
+                } catch (_) {}
+            });
+            equipmentDropdownClosers.length = 0;
+            betterBoostedMapsOpenContextMenu = null;
+            if (onClose) onClose();
+        }
+    });
+    betterBoostedMapsOpenContextMenu = menu;
+    menu.menu.setAttribute('data-bbm-context-menu', '1');
+    menu.menu.style.height = BBM_CTX_MENU_HEIGHT;
     
     const setupOptions = getAvailableSetupOptions();
     const equipmentNamesList = bbmGenerateEquipmentNameListForRules(mapId, mapName);
     const equipSectionLabel = document.createElement('div');
-    equipSectionLabel.className = 'pixel-font-14';
+    equipSectionLabel.className = 'text-whiteHighlight';
     equipSectionLabel.textContent = t('mods.betterBoostedMaps.contextMenuIfEquipment');
-    equipSectionLabel.style.cssText = `
-        color: ${BBM_CTX_COLOR_ACCENT};
-        font-size: 12px;
-        font-weight: bold;
-        margin: 0 0 6px 0;
-        flex-shrink: 0;
-    `;
     
     const rulesWrapper = document.createElement('div');
-    rulesWrapper.setAttribute('data-bbm-ctx-rules-scroll', '1');
-    rulesWrapper.style.cssText = `
-        flex: 1 1 0%;
-        min-height: 0;
-        overflow-y: auto;
-        overflow-x: hidden;
-        margin: 0;
-        padding: 10px;
-        box-sizing: border-box;
-        border: 1px solid ${BBM_CTX_INSET_BORDER};
-        border-radius: 3px;
-        background: ${BBM_CTX_INSET_BG};
-    `;
+    rulesWrapper.style.padding = '3px';
+    const rulesFrame = window.BAPanelStyle.insetList(rulesWrapper);
     const equipmentDropdownClosers = [];
     let persistMapContextMenuSettings = () => {};
     
     function populateRuleSetupSelect(sel, value) {
-        sel.className = 'pixel-font-14';
+        sel.className = 'ba-select pixel-font-14';
         sel.setAttribute('data-bbm-rule-setup', '1');
-        sel.style.cssText = bbmCtxStyleMenuSelectCompact('100%', '9px', '3px 4px', '');
         bbmCtxFillSelectSetupOptions(sel, setupOptions, value);
     }
     
     function createRuleFloorSelect(initialValue) {
         const sel = document.createElement('select');
-        sel.className = 'pixel-font-14';
+        sel.className = 'ba-select pixel-font-14';
         sel.setAttribute('data-bbm-rule-floor', '1');
-        sel.style.cssText = bbmCtxStyleMenuSelectCompact('100%', '9px', '3px 3px', ' flex-shrink: 0;');
         for (let i = 0; i <= 15; i++) {
             const optionElement = document.createElement('option');
             optionElement.value = String(i);
@@ -2419,30 +2291,6 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         }
         sel.value = String(bbmClampRuleFloor(initialValue));
         return sel;
-    }
-    
-    function applyRuleStaminaToggleStyle(btn, on) {
-        btn.style.minWidth = '0';
-        btn.style.maxWidth = '92px';
-        btn.style.padding = '2px 6px';
-        btn.style.fontSize = '9px';
-        btn.style.fontWeight = 'bold';
-        btn.style.borderRadius = '3px';
-        btn.style.boxSizing = 'border-box';
-        btn.style.flexShrink = '0';
-        btn.style.lineHeight = '1.15';
-        btn.style.whiteSpace = 'nowrap';
-        btn.style.overflow = 'hidden';
-        btn.style.textOverflow = 'ellipsis';
-        if (on) {
-            btn.style.background = '#1b5e20';
-            btn.style.color = '#c8e6c9';
-            btn.style.border = '1px solid #66bb6a';
-        } else {
-            btn.style.background = '#7f1d1d';
-            btn.style.color = '#fecaca';
-            btn.style.border = '1px solid #f87171';
-        }
     }
     
     function fillRuleEquipmentTriggerSummary(host, namesSet, opts) {
@@ -2462,8 +2310,8 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                 : t('mods.betterBoostedMaps.ruleEquipmentDropdownPlaceholder');
             ph.title = t('mods.betterBoostedMaps.ruleEquipmentDropdownPlaceholder');
             ph.style.cssText = compact
-                ? 'color: #888; font-size: 9px; font-style: italic; flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'
-                : 'color: #888; font-size: 11px; font-style: italic; flex: 1; text-align: left;';
+                ? 'flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'
+                : 'flex: 1; text-align: left;';
             host.appendChild(ph);
         } else {
             const iconStrip = document.createElement('div');
@@ -2482,15 +2330,15 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                 const more = document.createElement('span');
                 more.className = 'pixel-font-14';
                 more.textContent = `+${names.length - maxIcons}`;
-                more.style.cssText = 'font-size: 9px; color: #aaa; flex-shrink: 0; padding: 0 1px;';
+                more.style.cssText = 'flex-shrink: 0; padding: 0 1px;';
                 iconStrip.appendChild(more);
             }
             host.appendChild(iconStrip);
         }
         if (showChevron) {
             const chev = document.createElement('span');
-            chev.textContent = '▾';
-            chev.style.cssText = 'flex-shrink: 0; font-size: 10px; line-height: 1; color: rgba(255,255,255,0.65); margin-left: 2px;';
+            window.BAPanelStyle.setIcon(chev, 'chevron-down');
+            chev.style.cssText = 'flex-shrink: 0; margin-left: 2px;';
             host.appendChild(chev);
         }
     }
@@ -2512,6 +2360,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         
         const trigger = document.createElement('button');
         trigger.type = 'button';
+        trigger.className = window.BAPanelStyle.classes.button;
         trigger.style.cssText = `
             width: 100%;
             max-width: 72px;
@@ -2523,12 +2372,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             min-height: 36px;
             height: 36px;
             box-sizing: border-box;
-            background: ${BBM_CTX_COLOR_DARK_GRAY};
-            border: 1px solid ${BBM_CTX_COLOR_ACCENT};
-            color: ${BBM_CTX_COLOR_WHITE};
-            border-radius: 3px;
             cursor: pointer;
-            font-family: inherit;
         `;
         
         function syncTrigger() {
@@ -2544,59 +2388,34 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         const equipmentRuleRowPx = 34;
         const equipmentRuleVisibleRows = 5;
         const equipmentListViewportPx = equipmentRuleRowPx * equipmentRuleVisibleRows;
-        const equipmentRulePanelSearchBandPx = 40;
         const equipmentPanelMinWidthPx = 92;
         
         const panel = document.createElement('div');
         panel.setAttribute('data-bbm-equip-dropdown-panel', '1');
+        panel.setAttribute('data-ba-menu-part', '');
+        panel.className = `${window.BAPanelStyle.classes.inset} pixel-font-14 text-whiteRegular`;
         panel.style.cssText = `
             display: none;
             position: absolute;
             left: 0;
             right: 0;
             top: calc(100% + 4px);
-            max-height: ${equipmentListViewportPx + equipmentRulePanelSearchBandPx}px;
             overflow: hidden;
             flex-direction: column;
             align-items: stretch;
-            background: rgba(22, 22, 28, 0.98);
-            border: 1px solid ${BBM_CTX_COLOR_ACCENT};
-            border-radius: 4px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.55);
             z-index: 1;
         `;
         
-        const searchInput = document.createElement('input');
-        searchInput.type = 'text';
-        searchInput.placeholder = t('mods.betterBoostedMaps.contextMenuSearchEquipment');
-        searchInput.className = 'pixel-font-14';
-        searchInput.style.cssText = `
-            width: 100%;
-            box-sizing: border-box;
-            padding: 3px 5px;
-            font-size: 9px;
-            background: rgba(0,0,0,0.45);
-            border: none;
-            border-bottom: 1px solid rgba(255,255,255,0.12);
-            color: ${BBM_CTX_COLOR_WHITE};
-            border-radius: 4px 4px 0 0;
-            flex-shrink: 0;
-        `;
-        panel.appendChild(searchInput);
+        const { bar: searchBar, input: searchInput } = window.BAPanelStyle.searchInput({
+            placeholder: t('mods.betterBoostedMaps.contextMenuSearchEquipment'),
+            clearTitle: t('common.clear')
+        });
+        searchBar.style.flexShrink = '0';
+        panel.appendChild(searchBar);
         
         const listScroll = document.createElement('div');
-        listScroll.style.cssText = `
-            height: ${equipmentListViewportPx}px;
-            min-height: ${equipmentListViewportPx}px;
-            max-height: ${equipmentListViewportPx}px;
-            overflow-y: auto;
-            overflow-x: hidden;
-            padding: 4px 0;
-            box-sizing: border-box;
-            flex: 0 0 auto;
-            min-width: 0;
-        `;
-        panel.appendChild(listScroll);
+        listScroll.style.padding = '2px 0';
+        panel.appendChild(window.BAPanelStyle.scrollArea(listScroll, { maxHeight: `${equipmentListViewportPx}px` }));
         
         let open = false;
         let docClose = null;
@@ -2607,7 +2426,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             const margin = 8;
             const vw = window.innerWidth;
             const vh = window.innerHeight;
-            const panelH = equipmentListViewportPx + equipmentRulePanelSearchBandPx;
+            const panelH = panel.offsetHeight;
             let left = r.left;
             let width = Math.max(r.width, equipmentPanelMinWidthPx);
             if (left + width > vw - margin) {
@@ -2634,7 +2453,6 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                     positionPanelFixedToTrigger();
                 }
             };
-            rulesWrapper.addEventListener('scroll', panelScrollSync, { passive: true });
             window.addEventListener('scroll', panelScrollSync, true);
             window.addEventListener('resize', panelScrollSync, { passive: true });
         }
@@ -2643,7 +2461,6 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             if (!panelScrollSync) {
                 return;
             }
-            rulesWrapper.removeEventListener('scroll', panelScrollSync);
             window.removeEventListener('scroll', panelScrollSync, true);
             window.removeEventListener('resize', panelScrollSync);
             panelScrollSync = null;
@@ -2704,7 +2521,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             if (!filtered.length) {
                 const empty = document.createElement('div');
                 empty.className = 'pixel-font-14';
-                empty.style.cssText = 'color: #888; font-size: 11px; text-align: center; padding: 12px 8px;';
+                empty.style.cssText = 'text-align: center; padding: 12px 8px;';
                 empty.textContent = t('mods.betterBoostedMaps.noEquipmentAvailable');
                 listScroll.appendChild(empty);
                 return;
@@ -2742,9 +2559,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                 cb.type = 'checkbox';
                 cb.checked = claimedHere;
                 cb.disabled = blocked;
-                cb.style.cssText = `width: 12px; height: 12px; accent-color: #8BC34A; cursor: ${
-                    blocked ? 'not-allowed' : 'pointer'
-                }; flex-shrink: 0;`;
+                cb.className = 'ba-check';
                 cb.addEventListener('click', e => e.stopPropagation());
                 cb.addEventListener('change', () => {
                     if (blocked) return;
@@ -2816,7 +2631,10 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             });
         }
         
-        searchInput.addEventListener('input', () => paintList());
+        searchInput.addEventListener('input', () => {
+            paintList();
+            if (open) positionPanelFixedToTrigger(); // the list height follows the matches
+        });
         searchInput.addEventListener('click', e => e.stopPropagation());
         panel.addEventListener('mousedown', e => e.stopPropagation());
         panel.addEventListener('click', e => e.stopPropagation());
@@ -2837,9 +2655,9 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                 open = true;
                 wrap.style.zIndex = String(BBM_EQUIP_RULE_DD_Z_OPEN);
                 document.body.appendChild(panel);
-                positionPanelFixedToTrigger();
                 panel.style.display = 'flex';
                 paintList();
+                positionPanelFixedToTrigger();
                 bindPanelScrollSync();
                 docClose = ev => {
                     if (!wrap.isConnected) {
@@ -3005,51 +2823,16 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         const ifEl = document.createElement('span');
         ifEl.className = 'pixel-font-14 bbm-rule-title';
         ifEl.textContent = tReplace('mods.betterBoostedMaps.contextMenuRuleLabel', { n: String(bbmGetRuleIndexForRow(row)) });
-        ifEl.style.cssText = `
-            color: ${BBM_CTX_COLOR_ACCENT};
-            font-weight: bold;
-            font-size: 11px;
-            flex-shrink: 0;
-        `;
+        ifEl.style.flexShrink = '0';
         
-        const removeBtn = document.createElement('button');
-        removeBtn.type = 'button';
-        removeBtn.className = 'pixel-font-14';
-        removeBtn.setAttribute('aria-label', t('mods.betterBoostedMaps.contextMenuRemoveRule'));
-        removeBtn.title = t('mods.betterBoostedMaps.contextMenuRemoveRule');
-        removeBtn.textContent = '\u00D7';
-        removeBtn.style.cssText = `
-            flex-shrink: 0;
-            width: 26px;
-            height: 26px;
-            min-width: 26px;
-            padding: 0;
-            box-sizing: border-box;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            line-height: 1;
-            cursor: pointer;
-            border-radius: 3px;
-            border: 1px solid rgba(200, 72, 72, 0.75);
-            background: rgba(55, 18, 18, 0.95);
-            color: #ff5c5c;
-            font-weight: bold;
-        `;
-        removeBtn.addEventListener('mouseenter', () => {
-            removeBtn.style.background = 'rgba(85, 28, 28, 0.98)';
-            removeBtn.style.borderColor = 'rgba(255, 120, 120, 0.85)';
-        });
-        removeBtn.addEventListener('mouseleave', () => {
-            removeBtn.style.background = 'rgba(55, 18, 18, 0.95)';
-            removeBtn.style.borderColor = 'rgba(200, 72, 72, 0.75)';
-        });
-        removeBtn.addEventListener('click', () => {
-            bbmCloseRuleRowEquipmentDropdown(row);
-            row.remove();
-            bbmRefreshRuleRowHeaderLabels();
-            persistMapContextMenuSettings();
+        const removeBtn = window.BAPanelStyle.closeButton({
+            title: t('mods.betterBoostedMaps.contextMenuRemoveRule'),
+            onClick: () => {
+                bbmCloseRuleRowEquipmentDropdown(row);
+                row.remove();
+                bbmRefreshRuleRowHeaderLabels();
+                persistMapContextMenuSettings();
+            }
         });
         
         headerRow.appendChild(ifEl);
@@ -3128,6 +2911,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         
         const statTrigger = document.createElement('button');
         statTrigger.type = 'button';
+        statTrigger.className = window.BAPanelStyle.classes.button;
         statTrigger.title = t('mods.betterBoostedMaps.ruleEquipmentStatTitle');
         statTrigger.style.cssText = `
             width: 100%;
@@ -3140,19 +2924,12 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             padding: 2px 4px;
             min-height: 36px;
             box-sizing: border-box;
-            background: ${BBM_CTX_COLOR_DARK_GRAY};
-            border: 1px solid ${BBM_CTX_COLOR_ACCENT};
-            color: ${BBM_CTX_COLOR_WHITE};
-            border-radius: 3px;
             cursor: pointer;
-            font-family: inherit;
-            font-size: 9px;
-            line-height: 1.15;
             overflow: hidden;
         `;
         const statChev = document.createElement('span');
-        statChev.textContent = '\u25be';
-        statChev.style.cssText = 'flex-shrink: 0; font-size: 9px; line-height: 1; color: rgba(255,255,255,0.65); margin-left: 1px;';
+        window.BAPanelStyle.setIcon(statChev, 'chevron-down');
+        statChev.style.cssText = 'flex-shrink: 0; margin-left: 1px;';
         const statTriggerLabel = document.createElement('span');
         statTriggerLabel.style.cssText = 'flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left;';
         statTrigger.appendChild(statTriggerLabel);
@@ -3160,6 +2937,8 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         
         const statPanel = document.createElement('div');
         statPanel.setAttribute('data-bbm-stat-dropdown-panel', '1');
+        statPanel.setAttribute('data-ba-menu-part', '');
+        statPanel.className = `${window.BAPanelStyle.classes.inset} pixel-font-14 text-whiteRegular`;
         statPanel.style.cssText = `
             display: none;
             position: absolute;
@@ -3174,10 +2953,6 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             max-width: 88px;
             width: auto;
             box-sizing: border-box;
-            background: rgba(22, 22, 28, 0.98);
-            border: 1px solid ${BBM_CTX_COLOR_ACCENT};
-            border-radius: 4px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.55);
             z-index: 1;
         `;
         
@@ -3189,15 +2964,12 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                 align-items: center;
                 gap: 4px;
                 cursor: pointer;
-                font-size: 8px;
-                line-height: 1.1;
-                color: rgba(255,255,255,0.92);
                 user-select: none;
                 min-width: 0;
             `;
             const cb = document.createElement('input');
             cb.type = 'checkbox';
-            cb.style.cssText = 'width: 11px; height: 11px; accent-color: #8BC34A; cursor: pointer; margin: 0; flex-shrink: 0;';
+            cb.className = 'ba-check';
             cb.setAttribute('data-bbm-stat', statId);
             lab.appendChild(cb);
             if (statId === 'all') {
@@ -3356,7 +3128,6 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             if (!statPanelScrollSync) {
                 return;
             }
-            rulesWrapper.removeEventListener('scroll', statPanelScrollSync);
             window.removeEventListener('scroll', statPanelScrollSync, true);
             window.removeEventListener('resize', statPanelScrollSync);
             statPanelScrollSync = null;
@@ -3369,7 +3140,6 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
                     positionStatPanelFixed();
                 }
             };
-            rulesWrapper.addEventListener('scroll', statPanelScrollSync, { passive: true });
             window.addEventListener('scroll', statPanelScrollSync, true);
             window.addEventListener('resize', statPanelScrollSync, { passive: true });
         }
@@ -3465,27 +3235,18 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             display: flex;
             flex-direction: column;
             align-items: stretch;
-            gap: 0;
+            gap: 3px;
             width: 100%;
             min-width: 0;
         `;
         
-        const staminaRow = document.createElement('div');
-        staminaRow.style.cssText = `
-            display: flex;
-            flex-direction: row;
-            align-items: center;
-            width: 100%;
-            min-width: 0;
-        `;
         const staminaBtn = document.createElement('button');
         staminaBtn.type = 'button';
         staminaBtn.title = t('mods.betterBoostedMaps.autoRefillStamina');
         function paintStaminaBtn() {
             staminaBtn.textContent = t('mods.betterBoostedMaps.ruleAutostaminaLabel');
-            applyRuleStaminaToggleStyle(staminaBtn, !!p.autoRefillStamina);
-            staminaBtn.style.width = '100%';
-            staminaBtn.style.maxWidth = '100%';
+            const { buttonPrimary, buttonDanger } = window.BAPanelStyle.classes;
+            staminaBtn.className = p.autoRefillStamina ? buttonPrimary : buttonDanger;
         }
         paintStaminaBtn();
         staminaBtn.addEventListener('click', () => {
@@ -3493,8 +3254,8 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             paintStaminaBtn();
             persistMapContextMenuSettings();
         });
-        staminaRow.appendChild(staminaBtn);
-        staminaFloorBlock.appendChild(staminaRow);
+        staminaBtn.style.cssText = 'flex: 1 1 auto; min-width: 0; padding-left: 4px; padding-right: 4px;';
+        headerRow.insertBefore(staminaBtn, removeBtn);
         
         const floorSetupRow = document.createElement('div');
         floorSetupRow.style.cssText = `
@@ -3529,7 +3290,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         const floorWrap = document.createElement('div');
         floorWrap.style.cssText = `
             position: relative;
-            flex: 2 1 0%;
+            flex: 0 0 78px;
             min-width: 0;
             width: auto;
             max-width: none;
@@ -3564,15 +3325,8 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     
     function addEquipmentRuleRow(rule) {
         const row = document.createElement('div');
-        row.className = 'bbm-equipment-rule';
-        row.style.cssText = `
-            margin-bottom: 5px;
-            padding: 4px 5px;
-            border: 1px solid ${BBM_CTX_INSET_BORDER};
-            border-radius: 3px;
-            background: rgba(0, 0, 0, 0.25);
-            min-width: 0;
-        `;
+        row.className = 'bbm-equipment-rule frame-1 surface-regular';
+        row.style.cssText = 'margin-bottom: 4px; padding: 4px 5px; min-width: 0;';
         
         const rawNames = rule && Array.isArray(rule.equipmentNames) ? rule.equipmentNames : [];
         const normalizedRuleNames = bbmNormalizeEquipmentRuleNames(rawNames);
@@ -3608,87 +3362,27 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     
     const addRuleBtn = document.createElement('button');
     addRuleBtn.type = 'button';
-    addRuleBtn.className = 'pixel-font-14';
+    addRuleBtn.className = window.BAPanelStyle.classes.buttonPrimary;
     addRuleBtn.textContent = t('mods.betterBoostedMaps.contextMenuAddEquipmentRule');
-    addRuleBtn.style.cssText = `
-        width: 100%;
-        margin-top: 2px;
-        margin-bottom: 0;
-        padding: 5px;
-        font-size: 11px;
-        cursor: pointer;
-        background: #1a2a1a;
-        color: #8BC34A;
-        border: 1px solid #555;
-        border-radius: 3px;
-    `;
+    addRuleBtn.style.cssText = 'width: 100%; min-height: 25px;';
     addRuleBtn.addEventListener('click', () => addEquipmentRuleRow(null));
     
     const otherwiseLabel = document.createElement('div');
-    otherwiseLabel.className = 'pixel-font-14';
+    otherwiseLabel.className = 'text-whiteHighlight';
     otherwiseLabel.textContent = t('mods.betterBoostedMaps.contextMenuOtherwiseMap');
-    otherwiseLabel.style.cssText = `
-        color: ${BBM_CTX_COLOR_ACCENT};
-        font-size: 12px;
-        font-weight: bold;
-        margin: 0 0 4px 0;
-    `;
     
-    const staminaContainer = document.createElement('div');
-    staminaContainer.style.cssText = `
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 0;
-    `;
+    const colOtherwise = document.createElement('div');
+    colOtherwise.style.cssText = 'flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; gap: 6px;';
+    colOtherwise.appendChild(otherwiseLabel);
     
-    const staminaCheckbox = document.createElement('input');
-    staminaCheckbox.type = 'checkbox';
-    staminaCheckbox.checked = currentAutoRefillStamina;
-    staminaCheckbox.id = `bbm-map-stamina-${mapId.replace(/[^a-zA-Z0-9]/g, '-')}`;
-    staminaCheckbox.style.cssText = `
-        width: 18px;
-        height: 18px;
-        accent-color: ${BBM_CTX_COLOR_ACCENT};
-        cursor: pointer;
-    `;
-    
-    const staminaLabel = document.createElement('label');
-    staminaLabel.textContent = t('mods.betterBoostedMaps.autoRefillStamina');
-    staminaLabel.className = 'pixel-font-14';
-    staminaLabel.setAttribute('for', staminaCheckbox.id);
-    staminaLabel.style.cssText = `
-        color: ${BBM_CTX_COLOR_WHITE};
-        font-size: 13px;
-        cursor: pointer;
-        flex: 1;
-    `;
-    staminaContainer.appendChild(staminaCheckbox);
-    staminaContainer.appendChild(staminaLabel);
-    
-    const setupContainer = document.createElement('div');
-    setupContainer.style.cssText = `
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        margin-bottom: 0;
-    `;
-    
-    const setupLabel = document.createElement('label');
-    setupLabel.textContent = t('common.setupMethod');
-    setupLabel.className = 'pixel-font-14';
-    setupLabel.style.cssText = `
-        color: ${BBM_CTX_COLOR_WHITE};
-        font-size: 13px;
-        font-weight: bold;
-    `;
-    setupContainer.appendChild(setupLabel);
+    const staminaCheckbox = menu.check(t('mods.betterBoostedMaps.autoRefillStamina'), currentAutoRefillStamina);
+    colOtherwise.appendChild(staminaCheckbox.parentElement);
     
     const setupSelect = document.createElement('select');
-    setupSelect.className = 'pixel-font-14';
-    setupSelect.style.cssText = bbmCtxStyleMenuSelectFull();
+    setupSelect.className = 'ba-select pixel-font-14';
     bbmCtxFillSelectSetupOptions(setupSelect, setupOptions, currentSetupMethod);
-    setupContainer.appendChild(setupSelect);
+    menu.field(t('common.setupMethod'), setupSelect);
+    colOtherwise.appendChild(setupSelect.parentElement);
     
     const columnsRow = document.createElement('div');
     columnsRow.style.cssText = `
@@ -3711,33 +3405,13 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         gap: 8px;
     `;
     
-    const colOtherwise = document.createElement('div');
-    colOtherwise.style.cssText = `
-        flex: 1 1 50%;
-        min-width: 0;
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 10px;
-        box-sizing: border-box;
-        border: 1px solid ${BBM_CTX_INSET_BORDER};
-        border-radius: 3px;
-        background: ${BBM_CTX_INSET_BG};
-        overflow-y: auto;
-    `;
-    
     colIf.appendChild(equipSectionLabel);
-    colIf.appendChild(rulesWrapper);
+    colIf.appendChild(rulesFrame);
     colIf.appendChild(addRuleBtn);
-    
-    colOtherwise.appendChild(otherwiseLabel);
-    colOtherwise.appendChild(staminaContainer);
-    colOtherwise.appendChild(setupContainer);
     
     columnsRow.appendChild(colIf);
     columnsRow.appendChild(colOtherwise);
-    contentPanel.appendChild(columnsRow);
+    menu.body.appendChild(columnsRow);
     
     let syncResetButtonState = () => {};
     
@@ -3794,20 +3468,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     initialRules.forEach(r => addEquipmentRuleRow(r));
     dedupeLoadedEquipmentRulesAcrossRows();
     
-    const buttonContainer = document.createElement('div');
-    buttonContainer.style.cssText = `
-        display: flex;
-        flex-shrink: 0;
-        gap: 10px;
-        justify-content: center;
-        margin-top: 0;
-    `;
-    
-    const resetButton = bbmCtxCreateContextMenuFooterButton(
-        t('common.reset'),
-        'clear'
-    );
-    resetButton.addEventListener('click', () => {
+    const resetButton = menu.button(t('common.reset'), () => {
         if (resetButton.disabled) {
             return;
         }
@@ -3820,92 +3481,17 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
             localStorage.setItem('betterBoostedMapsSettings', JSON.stringify(s));
             console.log(`[Better Boosted Maps] Reset per-map settings for ${mapId}`);
         }
-        closeMenu();
-    });
+        menu.closeMenu();
+    }, { parent: menu.footer });
     syncResetButtonState = function syncResetButtonStateImpl() {
-        const has = hasMapCustomSettings(mapId);
-        resetButton.disabled = !has;
-        resetButton.style.opacity = has ? '1' : '0.45';
-        resetButton.style.cursor = has ? 'pointer' : 'not-allowed';
+        resetButton.disabled = !hasMapCustomSettings(mapId);
     };
     syncResetButtonState();
     
-    const closeButton = bbmCtxCreateContextMenuFooterButton(
-        t('common.close'),
-        'cancel'
-    );
-    closeButton.addEventListener('click', closeMenu);
+    menu.button(t('common.close'), menu.closeMenu, { parent: menu.footer });
+    menu.place();
     
-    buttonContainer.appendChild(resetButton);
-    buttonContainer.appendChild(closeButton);
-    menuShell.appendChild(titleEl);
-    menuShell.appendChild(contentPanel);
-    menuShell.appendChild(buttonContainer);
-    menu.appendChild(menuShell);
-    
-    function closeMenu() {
-        equipmentDropdownClosers.forEach(fn => {
-            try {
-                fn();
-            } catch (_) {}
-        });
-        equipmentDropdownClosers.length = 0;
-        overlay.removeEventListener('mousedown', overlayClickHandler);
-        overlay.removeEventListener('click', overlayClickHandler);
-        document.removeEventListener('keydown', escHandler);
-        if (betterBoostedMapsOpenContextMenu && betterBoostedMapsOpenContextMenu.modalClickHandler && betterBoostedMapsOpenContextMenu.modalContent) {
-            betterBoostedMapsOpenContextMenu.modalContent.removeEventListener('mousedown', betterBoostedMapsOpenContextMenu.modalClickHandler);
-            betterBoostedMapsOpenContextMenu.modalContent.removeEventListener('click', betterBoostedMapsOpenContextMenu.modalClickHandler);
-        }
-        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        if (menu.parentNode) menu.parentNode.removeChild(menu);
-        if (betterBoostedMapsOpenContextMenu && (betterBoostedMapsOpenContextMenu.overlay === overlay || betterBoostedMapsOpenContextMenu.menu === menu)) {
-            betterBoostedMapsOpenContextMenu = null;
-        }
-        if (onClose) onClose();
-    }
-    
-    betterBoostedMapsOpenContextMenu = {
-        overlay,
-        menu,
-        closeMenu
-    };
-    
-    const overlayClickHandler = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        closeMenu();
-    };
-    
-    const escHandler = (e) => {
-        if (e.key === 'Escape') closeMenu();
-    };
-    
-    document.body.appendChild(overlay);
-    document.body.appendChild(menu);
-    overlay.addEventListener('mousedown', overlayClickHandler);
-    overlay.addEventListener('click', overlayClickHandler);
-    document.addEventListener('keydown', escHandler);
-    
-    const modalContent = document.querySelector('[role="dialog"][data-state="open"]');
-    if (modalContent) {
-        const modalClickHandler = (e) => {
-            if (!menu.contains(e.target)) {
-                closeMenu();
-                modalContent.removeEventListener('mousedown', modalClickHandler);
-                modalContent.removeEventListener('click', modalClickHandler);
-            }
-        };
-        modalContent.addEventListener('mousedown', modalClickHandler);
-        modalContent.addEventListener('click', modalClickHandler);
-        betterBoostedMapsOpenContextMenu.modalClickHandler = modalClickHandler;
-        betterBoostedMapsOpenContextMenu.modalContent = modalContent;
-    }
-    
-    menu.addEventListener('mousedown', (e) => e.stopPropagation());
-    menu.addEventListener('click', (e) => e.stopPropagation());
-    
-    return menu;
+    return menu.menu;
 }
 
 // Apply saved floor settings to floor dropdowns in the modal
@@ -3933,7 +3519,7 @@ function applyFloorSettings() {
 function createSettingsContent() {
     // Main container with 2-column layout
     const mainContainer = document.createElement('div');
-    mainContainer.className = 'better-boosted-maps-modal-root';
+    mainContainer.className = 'better-boosted-maps-modal-root text-whiteRegular';
     mainContainer.style.cssText = `
         display: flex;
         flex-direction: row;
@@ -3946,34 +3532,27 @@ function createSettingsContent() {
         flex: 1 1 auto;
         box-sizing: border-box;
         overflow: hidden;
-        background: ${BBM_CTX_PANEL_TEXTURE};
-        color: #fff;
-        font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-        border: 4px solid transparent;
-        border-image: url('${window.BAAssets.url('3-frame')}') 6 fill stretch;
-        border-radius: 6px;
+        gap: 2px;
     `;
     
     // Left column - Automation Settings
     const leftColumn = document.createElement('div');
-    leftColumn.className = 'better-boosted-maps-modal-left';
+    leftColumn.className = `better-boosted-maps-modal-left ${window.BAPanelStyle.classes.inset} ba-scroll-native`;
     leftColumn.style.cssText = `
         width: 200px;
         min-width: 200px;
         max-width: 200px;
         display: flex;
         flex-direction: column;
-        border-right: 1px solid #444;
         overflow-y: auto;
         min-height: 0;
         padding: 0;
         margin: 0;
-        background: rgba(0, 0, 0, 0.2);
     `;
     
     // Right column - Additional Settings
     const rightColumn = document.createElement('div');
-    rightColumn.className = 'better-boosted-maps-modal-right';
+    rightColumn.className = `better-boosted-maps-modal-right ${window.BAPanelStyle.classes.inset} ba-scroll-native`;
     rightColumn.style.cssText = `
         flex: 1 1 0%;
         padding: 0;
@@ -3982,7 +3561,6 @@ function createSettingsContent() {
         flex-direction: column;
         min-height: 0;
         overflow-y: auto;
-        background: rgba(0, 0, 0, 0.1);
         width: auto;
         height: 100%;
     `;
@@ -4012,18 +3590,14 @@ function createBoostedMapSettings(settings) {
         height: 100%;
         padding: 10px;
         box-sizing: border-box;
-        justify-content: space-between;
     `;
     
     const title = document.createElement('h3');
     title.textContent = t('mods.betterBoostedMaps.boostedMapSettings');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
-        color: #ffe066;
-        font-weight: bold;
         text-align: center;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     `;
     container.appendChild(title);
     
@@ -4032,8 +3606,6 @@ function createBoostedMapSettings(settings) {
         display: flex;
         flex-direction: column;
         gap: 20px;
-        flex: 1;
-        justify-content: center;
     `;
     
     // Setup method selection
@@ -4083,13 +3655,10 @@ function createSelectionSettings(settings) {
     container.style.cssText = `
         display: flex;
         flex-direction: column;
-        width: 100%;
-        height: 100%;
-        padding: 10px;
+        padding: 8px;
         box-sizing: border-box;
-        gap: 20px;
+        flex: 1 1 0%;
         min-height: 0;
-        justify-content: center;
     `;
     
     // Map & Equipment Selection Settings
@@ -4104,47 +3673,28 @@ function createMapEquipmentSelection(settings) {
     container.style.cssText = `
         display: flex;
         flex-direction: column;
-        width: 100%;
-        height: 100%;
-        padding: 10px;
-        box-sizing: border-box;
-        gap: 10px;
+        flex: 1 1 0%;
         min-height: 0;
+        gap: 6px;
     `;
     
     // Tab buttons
-    const tabButtons = document.createElement('div');
-    tabButtons.style.cssText = `
-        display: flex;
-        gap: 4px;
-        margin-bottom: 5px;
-    `;
-    
-    const mapsTabBtn = createStyledButton('maps-tab-btn', t('mods.betterBoostedMaps.tabMaps'), 'green', () => switchTab('maps'));
-    const equipmentTabBtn = createStyledButton('equipment-tab-btn', t('mods.betterBoostedMaps.tabEquipment'), 'regular', () => switchTab('equipment'));
-    const fallbackTabBtn = createStyledButton('fallback-tab-btn', t('mods.betterBoostedMaps.tabFallback'), 'regular', () => switchTab('fallback'));
-
-    tabButtons.appendChild(mapsTabBtn);
-    tabButtons.appendChild(equipmentTabBtn);
-    tabButtons.appendChild(fallbackTabBtn);
+    const { bar: tabButtons } = window.BAPanelStyle.tabBar([
+        { id: 'maps', label: t('mods.betterBoostedMaps.tabMaps'), buttonId: 'maps-tab-btn' },
+        { id: 'equipment', label: t('mods.betterBoostedMaps.tabEquipment'), buttonId: 'equipment-tab-btn' },
+        { id: 'fallback', label: t('mods.betterBoostedMaps.tabFallback'), buttonId: 'fallback-tab-btn' }
+    ], { onSelect: switchTab, active: 'maps' });
     container.appendChild(tabButtons);
     
     // Tab content container
     const tabContent = document.createElement('div');
     tabContent.id = 'tab-content';
-    tabContent.style.cssText = `
-        flex: 1;
-        overflow-y: auto;
-        border: 1px solid #444;
-        border-radius: 5px;
-        background: rgba(0, 0, 0, 0.2);
-        padding: 10px;
-    `;
+    tabContent.style.cssText = 'flex: 1 1 0%; min-height: 0; display: flex; flex-direction: column;';
     
     // Create maps tab content
     const mapsContent = createMapsTab(settings);
     mapsContent.id = 'maps-tab';
-    mapsContent.style.display = 'block';
+    mapsContent.style.display = 'flex';
     
     // Create equipment tab content
     const equipmentContent = createEquipmentTab(settings);
@@ -4168,8 +3718,6 @@ function createMapEquipmentSelection(settings) {
 }
 
 const SETTINGS_TAB_NAMES = ['maps', 'equipment', 'fallback'];
-// Fallback's panel must stay a flex column so its box stretches to the tab area's height
-const SETTINGS_TAB_DISPLAY = { maps: 'block', equipment: 'block', fallback: 'flex' };
 
 function switchTab(tabName) {
     window.boostedMapsActiveTab = tabName;
@@ -4179,10 +3727,10 @@ function switchTab(tabName) {
         const btn = document.getElementById(`${name}-tab-btn`);
         const panel = document.getElementById(`${name}-tab`);
         if (btn) {
-            btn.className = `${TAB_BUTTON_CLASSES} ${isActive ? BUTTON_STYLES.GREEN : BUTTON_STYLES.REGULAR}`;
+            window.BAPanelStyle.setTabActive(btn, isActive);
         }
         if (panel) {
-            panel.style.display = isActive ? SETTINGS_TAB_DISPLAY[name] : 'none';
+            panel.style.display = isActive ? 'flex' : 'none';
         }
     });
 }
@@ -4202,11 +3750,9 @@ function createFallbackTab(settings) {
 
     const title = document.createElement('h3');
     title.textContent = t('mods.betterBoostedMaps.fallbackTitle');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0;
-        color: #ffe066;
-        font-weight: bold;
     `;
     wrapper.appendChild(title);
 
@@ -4214,37 +3760,31 @@ function createFallbackTab(settings) {
     intro.textContent = t('mods.betterBoostedMaps.fallbackDescription');
     intro.className = 'pixel-font-14';
     intro.style.cssText = `
-        font-size: 12px;
         line-height: 1.25;
-        color: #aaa;
+        color: rgb(160, 160, 160);
     `;
     wrapper.appendChild(intro);
 
     const body = document.createElement('div');
+    body.className = window.BAPanelStyle.classes.inset;
     body.style.cssText = `
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 8px;
         flex: 1 1 auto;
         min-height: 0;
-        justify-content: space-evenly;
-        border: 1px solid #555;
-        border-radius: 3px;
         padding: 6px 8px;
-        background: rgba(0, 0, 0, 0.3);
     `;
 
     // Compact rows: no description blocks, 16px checkboxes, 24px selects
     const makeCheckboxRow = (id, label, checked) => {
         const row = document.createElement('label');
         row.setAttribute('for', id);
-        row.className = 'pixel-font-16';
+        row.className = 'pixel-font-14';
         row.style.cssText = `
             display: flex;
             align-items: center;
             gap: 6px;
-            font-weight: bold;
-            color: #fff;
             cursor: pointer;
             min-height: 20px;
         `;
@@ -4252,7 +3792,7 @@ function createFallbackTab(settings) {
         cb.type = 'checkbox';
         cb.id = id;
         cb.checked = !!checked;
-        cb.style.cssText = 'width: 16px; height: 16px; margin: 0; accent-color: #ffe066; cursor: pointer;';
+        cb.className = 'ba-check';
         cb.addEventListener('change', saveSettings);
         row.appendChild(cb);
         row.appendChild(document.createTextNode(label));
@@ -4262,7 +3802,6 @@ function createFallbackTab(settings) {
         const opt = document.createElement('option');
         opt.value = value;
         opt.textContent = text;
-        opt.style.cssText = 'background: #333; color: #fff;';
         return opt;
     };
     const makeSelectRow = (id, label) => {
@@ -4276,24 +3815,12 @@ function createFallbackTab(settings) {
         const lab = document.createElement('label');
         lab.setAttribute('for', id);
         lab.textContent = label;
-        lab.className = 'pixel-font-16';
-        lab.style.cssText = 'font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+        lab.className = 'pixel-font-14';
+        lab.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
         const select = document.createElement('select');
         select.id = id;
-        select.className = 'pixel-font-16';
-        select.style.cssText = `
-            width: 100%;
-            min-width: 0;
-            height: 24px;
-            padding: 0 4px;
-            background: #333;
-            border: 1px solid #ffe066;
-            color: #fff;
-            border-radius: 3px;
-            box-sizing: border-box;
-            font-size: 14px;
-            cursor: pointer;
-        `;
+        select.className = 'ba-select pixel-font-14';
+        select.style.width = '100%';
         select.addEventListener('change', saveSettings);
         row.appendChild(lab);
         row.appendChild(select);
@@ -4307,7 +3834,7 @@ function createFallbackTab(settings) {
     );
     body.appendChild(enabled.row);
 
-    // Rows sit directly in `body` (not a wrapper) so space-evenly spreads every row across the height
+    // Rows sit directly in `body` (not a wrapper) so its gap spaces them all
     const controls = document.createDocumentFragment();
     const controlRows = [];
     const addControlRow = (row) => {
@@ -4332,7 +3859,6 @@ function createFallbackTab(settings) {
     Object.entries(organizeMapsByRegion()).forEach(([regionName, maps]) => {
         const group = document.createElement('optgroup');
         group.label = regionName;
-        group.style.cssText = 'background: #333; color: #ffe066;';
         maps.forEach(({ id, name }) => group.appendChild(makeOption(id, name)));
         map.select.appendChild(group);
     });
@@ -4377,25 +3903,6 @@ function createFallbackTab(settings) {
     return wrapper;
 }
 
-function attachSettingsListRowHover(rowEl, isDimmed) {
-    if (!rowEl) return;
-    rowEl.style.marginBottom = '0';
-    rowEl.style.borderRadius = '3px';
-    rowEl.style.transition = 'background-color 0.05s ease, box-shadow 0.05s ease';
-    rowEl.addEventListener('mouseenter', () => {
-        rowEl.style.backgroundColor = isDimmed
-            ? 'rgba(255, 255, 255, 0.06)'
-            : 'rgba(255, 224, 102, 0.14)';
-        rowEl.style.boxShadow = isDimmed
-            ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.12)'
-            : 'inset 0 0 0 1px rgba(255, 224, 102, 0.4)';
-    });
-    rowEl.addEventListener('mouseleave', () => {
-        rowEl.style.backgroundColor = 'transparent';
-        rowEl.style.boxShadow = 'none';
-    });
-}
-
 function createMapsTab(settings) {
     bbmInvalidateBoostedMapIndex();
 
@@ -4403,16 +3910,15 @@ function createMapsTab(settings) {
     wrapper.style.cssText = `
         display: flex;
         flex-direction: column;
-        height: 100%;
+        flex: 1 1 0%;
+        min-height: 0;
     `;
     
     const title = document.createElement('h3');
     title.textContent = t('mods.betterBoostedMaps.selectMaps');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
-        color: #ffe066;
-        font-weight: bold;
     `;
     wrapper.appendChild(title);
     
@@ -4421,14 +3927,8 @@ function createMapsTab(settings) {
     scrollContainer.style.cssText = `
         display: flex;
         flex-direction: column;
-        gap: 2px;
-        flex: 1;
-        max-height: 250px;
-        overflow-y: auto;
-        border: 1px solid #555;
-        border-radius: 3px;
-        padding: 10px;
-        background: rgba(0, 0, 0, 0.3);
+        gap: 4px;
+        padding: 6px;
     `;
     
     // Get all maps organized by region
@@ -4438,7 +3938,7 @@ function createMapsTab(settings) {
         const noMaps = document.createElement('div');
         noMaps.textContent = t('mods.betterBoostedMaps.noMapsAvailable');
         noMaps.className = 'pixel-font-14';
-        noMaps.style.color = '#888';
+        noMaps.style.color = 'rgb(160, 160, 160)';
         scrollContainer.appendChild(noMaps);
     } else {
         // Display maps grouped by region
@@ -4446,14 +3946,12 @@ function createMapsTab(settings) {
             // Region header
             const regionHeader = document.createElement('div');
             regionHeader.textContent = regionName;
-            regionHeader.className = 'pixel-font-16';
+            regionHeader.className = 'pixel-font-14 text-whiteBrightest';
             regionHeader.style.cssText = `
-                color: #ffe066;
-                font-weight: bold;
                 margin-top: 8px;
                 margin-bottom: 4px;
                 padding-bottom: 4px;
-                border-bottom: 1px solid #555;
+                border-bottom: 1px solid #444;
             `;
             scrollContainer.appendChild(regionHeader);
             
@@ -4465,7 +3963,6 @@ function createMapsTab(settings) {
                     name,
                     '',
                     settings.maps?.[id] !== false,
-                    '14px',
                     isDisabled
                 );
                 
@@ -4476,27 +3973,9 @@ function createMapsTab(settings) {
                 if (!isDisabled) {
                     const floorSelect = document.createElement('select');
                     floorSelect.id = `floor-${id}`;
-                    floorSelect.className = 'pixel-font-16';
+                    floorSelect.className = 'ba-select pixel-font-14';
                     floorSelect.setAttribute('data-map-id', id);
-                    floorSelect.style.cssText = `
-                        font-size: 10px;
-                        padding: 2px 18px 2px 6px;
-                        border-radius: 3px;
-                        font-weight: bold;
-                        cursor: pointer;
-                        outline: none;
-                        appearance: none;
-                        -webkit-appearance: none;
-                        -moz-appearance: none;
-                        min-width: 60px;
-                        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23ffffff' d='M1 0l4 4 4-4 1 1-5 5-5-5z'/%3E%3C/svg%3E");
-                        background-repeat: no-repeat;
-                        background-position: right 6px center;
-                        background-color: rgba(255, 211, 61, 0.2);
-                        color: rgb(255, 217, 61);
-                        border: 1px solid rgb(255, 217, 61);
-                        margin-left: auto;
-                    `;
+                    floorSelect.style.cssText = 'min-width: 60px; margin-left: auto;';
                     // Create options for floors 0-15
                     for (let i = 0; i <= 15; i++) {
                         const opt = document.createElement('option');
@@ -4534,7 +4013,7 @@ function createMapsTab(settings) {
         });
     }
     
-    wrapper.appendChild(scrollContainer);
+    wrapper.appendChild(window.BAPanelStyle.insetList(scrollContainer));
     
     // Add select all/none buttons
     const buttonContainer = createSelectAllNoneButtons('maps', scrollContainer);
@@ -4633,16 +4112,15 @@ function createEquipmentTab(settings) {
     wrapper.style.cssText = `
         display: flex;
         flex-direction: column;
-        height: 100%;
+        flex: 1 1 0%;
+        min-height: 0;
     `;
     
     const title = document.createElement('h3');
     title.textContent = t('mods.betterBoostedMaps.selectEquipment');
-    title.className = 'pixel-font-16';
+    title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
-        color: #ffe066;
-        font-weight: bold;
     `;
     wrapper.appendChild(title);
     
@@ -4651,14 +4129,8 @@ function createEquipmentTab(settings) {
     scrollContainer.style.cssText = `
         display: flex;
         flex-direction: column;
-        gap: 2px;
-        flex: 1;
-        max-height: 250px;
-        overflow-y: auto;
-        border: 1px solid #555;
-        border-radius: 3px;
-        padding: 10px;
-        background: rgba(0, 0, 0, 0.3);
+        gap: 4px;
+        padding: 6px;
     `;
     
     const allEquipment = [...(window.equipmentDatabase?.ALL_EQUIPMENT || [])].sort((a, b) =>
@@ -4669,7 +4141,7 @@ function createEquipmentTab(settings) {
         const noEquipment = document.createElement('div');
         noEquipment.textContent = t('mods.betterBoostedMaps.noEquipmentAvailable');
         noEquipment.className = 'pixel-font-14';
-        noEquipment.style.color = '#888';
+        noEquipment.style.color = 'rgb(160, 160, 160)';
         scrollContainer.appendChild(noEquipment);
     } else {
         allEquipment.forEach(equipName => {
@@ -4681,7 +4153,6 @@ function createEquipmentTab(settings) {
                 equipName,
                 '',
                 settings.equipment?.[equipId] !== false,
-                '14px',
                 isDisabled
             );
             attachSettingsListRowHover(equipDiv.firstElementChild, isDisabled);
@@ -4689,7 +4160,7 @@ function createEquipmentTab(settings) {
         });
     }
     
-    wrapper.appendChild(scrollContainer);
+    wrapper.appendChild(window.BAPanelStyle.insetList(scrollContainer));
     
     // Add select all/none buttons
     const buttonContainer = createSelectAllNoneButtons('equipment', scrollContainer);
@@ -4698,7 +4169,7 @@ function createEquipmentTab(settings) {
     return wrapper;
 }
 
-function createCheckboxSetting(id, label, description, checked = false, fontSize = null, disabled = false) {
+function createCheckboxSetting(id, label, description, checked = false, disabled = false) {
     const settingDiv = document.createElement('div');
     settingDiv.style.cssText = `
         margin-bottom: 0px;
@@ -4721,41 +4192,30 @@ function createCheckboxSetting(id, label, description, checked = false, fontSize
     checkbox.id = id;
     checkbox.checked = disabled ? false : checked;
     checkbox.disabled = disabled;
-    checkbox.style.cssText = `
-        width: 16px;
-        height: 16px;
-        accent-color: #ffe066;
-        cursor: ${disabled ? 'not-allowed' : 'pointer'};
-    `;
+    checkbox.className = 'ba-check';
     if (!disabled) {
         checkbox.addEventListener('change', saveSettings);
     }
     
     const labelElement = document.createElement('label');
     labelElement.textContent = label;
-    labelElement.className = 'pixel-font-16';
+    labelElement.className = 'pixel-font-14';
     labelElement.setAttribute('for', id);
     labelElement.style.cssText = `
-        font-weight: bold;
-        color: ${disabled ? '#666' : '#fff'};
         cursor: ${disabled ? 'not-allowed' : 'pointer'};
-        ${fontSize ? `font-size: ${fontSize};` : ''}
     `;
     
     checkboxContainer.appendChild(checkbox);
     checkboxContainer.appendChild(labelElement);
     settingDiv.appendChild(checkboxContainer);
     
-    const descElement = document.createElement('div');
-    descElement.textContent = description;
-    descElement.className = 'pixel-font-16';
-    descElement.style.cssText = `
-        font-size: 11px;
-        color: #888;
-        font-style: italic;
-        margin-top: 2px;
-    `;
-    settingDiv.appendChild(descElement);
+    if (description) {
+        const descElement = document.createElement('div');
+        descElement.className = 'pixel-font-14';
+        descElement.style.color = 'rgb(160, 160, 160)';
+        descElement.textContent = description;
+        settingDiv.appendChild(descElement);
+    }
     
     return settingDiv;
 }
@@ -4771,39 +4231,23 @@ function createDropdownSetting(id, label, description, value = 'Auto-setup', opt
     
     const labelElement = document.createElement('label');
     labelElement.textContent = label;
-    labelElement.className = 'pixel-font-16';
+    labelElement.className = 'pixel-font-14';
     labelElement.setAttribute('for', id);
     labelElement.style.cssText = `
-        font-weight: bold;
-        color: #fff;
         margin-bottom: 4px;
     `;
     settingDiv.appendChild(labelElement);
     
     const selectElement = document.createElement('select');
     selectElement.id = id;
-    selectElement.className = 'pixel-font-16';
-    selectElement.style.cssText = `
-        width: 100%;
-        padding: 6px;
-        background: #333;
-        border: 1px solid #ffe066;
-        color: #fff;
-        border-radius: 3px;
-        box-sizing: border-box;
-        font-size: 14px;
-        cursor: pointer;
-    `;
+    selectElement.className = 'ba-select pixel-font-14';
+    selectElement.style.width = '100%';
     
     // Add options to dropdown
     options.forEach(option => {
         const optionElement = document.createElement('option');
         optionElement.value = option;
         optionElement.textContent = option;
-        optionElement.style.cssText = `
-            background: #333;
-            color: #fff;
-        `;
         selectElement.appendChild(optionElement);
     });
     
@@ -4812,16 +4256,13 @@ function createDropdownSetting(id, label, description, value = 'Auto-setup', opt
     selectElement.addEventListener('change', saveSettings);
     settingDiv.appendChild(selectElement);
     
-    const descElement = document.createElement('div');
-    descElement.textContent = description;
-    descElement.className = 'pixel-font-16';
-    descElement.style.cssText = `
-        font-size: 11px;
-        color: #888;
-        font-style: italic;
-        margin-top: 2px;
-    `;
-    settingDiv.appendChild(descElement);
+    if (description) {
+        const descElement = document.createElement('div');
+        descElement.className = 'pixel-font-14';
+        descElement.style.color = 'rgb(160, 160, 160)';
+        descElement.textContent = description;
+        settingDiv.appendChild(descElement);
+    }
     
     return settingDiv;
 }
@@ -4934,13 +4375,8 @@ function openSettingsModal() {
                                     if (footer) {
                                         const autoSaveIndicator = document.createElement('div');
                                         autoSaveIndicator.textContent = t('common.settingsAutoSave');
-                                        autoSaveIndicator.className = 'pixel-font-16';
-                                        autoSaveIndicator.style.cssText = `
-                                            font-size: 11px;
-                                            color: #4ade80;
-                                            font-style: italic;
-                                            margin-right: auto;
-                                        `;
+                                        autoSaveIndicator.className = 'pixel-font-14 text-valid';
+                                        autoSaveIndicator.style.marginRight = 'auto';
                                         
                                         footer.style.cssText = `
                                             display: flex;

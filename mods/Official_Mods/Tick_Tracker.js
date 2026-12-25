@@ -241,7 +241,7 @@ function createTickItem(tickData) {
   const iconImg = document.createElement("img");
   iconImg.src = tickData.completed ? 
     "https://bestiaryarena.com/assets/icons/attackdamage.png" : 
-    "https://bestiaryarena.com/assets/icons/attackpower.png";
+    "https://bestiaryarena.com/assets/icons/abilitypower.png";
   iconImg.className = "pixelated";
   iconImg.style.width = "32px";
   iconImg.style.height = "32px";
@@ -505,88 +505,19 @@ function removeWidget() {
 
 // Create the configuration panel
 function createConfigPanel() {
+  const field = (tag, props) => Object.assign(document.createElement(tag), props);
+  const checkbox = (id, checked) => field('input', { type: 'checkbox', id, checked: !!checked });
   const content = document.createElement('div');
-  content.style.cssText = 'display: flex; flex-direction: column; gap: 8px;';
+  const section = (titleKey, sectionId) => api.ui.createConfigSection({ title: t(titleKey), sectionId, parent: content }).body;
+  const row = (parent, labelKey, control) => api.ui.createConfigRow({ label: t(labelKey), controls: [control], parent });
 
-  const createSection = (title, sectionId, defaultExpanded) => {
-    if (api?.ui?.createConfigSection) {
-      return api.ui.createConfigSection({
-        title,
-        modId: MOD_ID,
-        sectionId,
-        defaultExpanded,
-        parent: content
-      }).body;
-    }
-    const section = document.createElement('fieldset');
-    section.style.cssText = 'border: 1px solid #666; border-radius: 4px; padding: 4px 8px 6px; margin: 0;';
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    legend.style.cssText = 'font-weight: bold; color: #0c6;';
-    section.appendChild(legend);
-    const body = document.createElement('div');
-    body.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
-    section.appendChild(body);
-    content.appendChild(section);
-    return body;
-  };
+  const generalBody = section('mods.tickTracker.sectionGeneral', 'general');
+  row(generalBody, 'mods.tickTracker.enabledLabel', checkbox('enabled-input', config.enabled));
+  row(generalBody, 'mods.tickTracker.showMillisecondsLabel', checkbox('ms-input', config.showMilliseconds));
 
-  const generalBody = createSection(t('mods.tickTracker.sectionGeneral'), 'general', true);
-
-  // Enabled checkbox
-  const enabledContainer = document.createElement('div');
-  enabledContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  
-  const enabledInput = document.createElement('input');
-  enabledInput.type = 'checkbox';
-  enabledInput.id = 'enabled-input';
-  enabledInput.checked = config.enabled;
-  
-  const enabledLabel = document.createElement('label');
-  enabledLabel.htmlFor = 'enabled-input';
-  enabledLabel.textContent = t('mods.tickTracker.enabledLabel');
-  
-  enabledContainer.appendChild(enabledInput);
-  enabledContainer.appendChild(enabledLabel);
-  generalBody.appendChild(enabledContainer);
-
-  // Show milliseconds checkbox
-  const msContainer = document.createElement('div');
-  msContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  
-  const msInput = document.createElement('input');
-  msInput.type = 'checkbox';
-  msInput.id = 'ms-input';
-  msInput.checked = config.showMilliseconds;
-  
-  const msLabel = document.createElement('label');
-  msLabel.htmlFor = 'ms-input';
-  msLabel.textContent = t('mods.tickTracker.showMillisecondsLabel');
-  
-  msContainer.appendChild(msInput);
-  msContainer.appendChild(msLabel);
-  generalBody.appendChild(msContainer);
-
-  const historyBody = createSection(t('mods.tickTracker.sectionHistory'), 'history', false);
-
-  // Max entries input
-  const maxEntriesContainer = document.createElement('div');
-  maxEntriesContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-  
-  const maxEntriesLabel = document.createElement('label');
-  maxEntriesLabel.textContent = t('mods.tickTracker.maxEntriesLabel');
-  
-  const maxEntriesInput = document.createElement('input');
-  maxEntriesInput.type = 'number';
-  maxEntriesInput.id = 'max-entries-input';
-  maxEntriesInput.min = '1';
-  maxEntriesInput.max = '100';
-  maxEntriesInput.value = config.maxEntries;
-  maxEntriesInput.style.cssText = 'width: 80px; text-align: center;';
-  
-  maxEntriesContainer.appendChild(maxEntriesLabel);
-  maxEntriesContainer.appendChild(maxEntriesInput);
-  historyBody.appendChild(maxEntriesContainer);
+  const historyBody = section('mods.tickTracker.sectionHistory', 'history');
+  row(historyBody, 'mods.tickTracker.maxEntriesLabel',
+    field('input', { type: 'number', id: 'max-entries-input', min: 1, max: 100, value: config.maxEntries }));
 
   // Create the config panel
   return api.ui.createConfigPanel({
@@ -594,44 +525,25 @@ function createConfigPanel() {
     title: t('mods.tickTracker.configTitle'),
     modId: MOD_ID,
     content: content,
-    buttons: [
-      {
-        text: t('common.save'),
-        primary: true,
-        onClick: () => {
-          // Update configuration with form values
-          config.enabled = document.getElementById('enabled-input').checked;
-          config.maxEntries = parseInt(document.getElementById('max-entries-input').value, 10);
-          config.showMilliseconds = document.getElementById('ms-input').checked;
-          
-          // Save configuration to localStorage and mod loader
-          saveConfigToStorage(config);
-          api.service.updateScriptConfig(context.hash, config);
-          
-          // Apply changes
-          if (config.enabled) {
-            startTracking();
-          } else {
-            stopTracking();
-          }
-          
-          // Update button appearance
-          api.ui.updateButton(BUTTON_ID, {
-            primary: config.enabled,
-            text: t('mods.tickTracker.buttonText')
-          });
-          
-          // Update widget if needed
-          if (activeWidget) {
-            updateTickWidget();
-          }
-        }
-      },
-      {
-        text: t('common.cancel'),
-        primary: false
+    buttons: [{ text: t('common.close') }],
+    footerNote: t('common.settingsAutoSave'),
+    onOpen: () => {
+      // The mod bar button also switches tracking on and off
+      document.getElementById('enabled-input').checked = config.enabled;
+      document.getElementById('max-entries-input').value = config.maxEntries;
+      document.getElementById('ms-input').checked = config.showMilliseconds;
+    },
+    onChange: (field) => {
+      if (field.id === 'enabled-input') {
+        toggleTracking(); // also saves
+        return;
       }
-    ]
+      config.maxEntries = parseInt(document.getElementById('max-entries-input').value, 10);
+      config.showMilliseconds = document.getElementById('ms-input').checked;
+      saveConfigToStorage(config);
+      api.service.updateScriptConfig(context.hash, config);
+      if (activeWidget) updateTickWidget();
+    }
   });
 }
 
@@ -765,6 +677,8 @@ context.exports.cleanup = function() {
     activeWidget.remove();
     activeWidget = null;
   }
+
+  api.ui.removeConfigPanel(CONFIG_PANEL_ID);
   
   // Clear any cached data
   if (typeof window.tickTrackerState !== 'undefined') {

@@ -138,29 +138,17 @@ function getMonsterGameIdFromDatabaseId(databaseId) {
   }
 }
 
-function createHeroEditorScrollContainer() {
-  const scrollContainer = api.ui.components.createScrollContainer({
-    height: '100%',
-    padding: true,
-    content: ''
-  });
-  Object.assign(scrollContainer.element.style, {
-    flex: '1 1 0',
-    minHeight: '0',
-    height: 'auto'
-  });
-  return scrollContainer;
-}
-
 const HERO_EDITOR_MODAL_CONFIG = {
   width: 420,
   height: 420,
-  leftColumnWidth: 100,
+  leftColumnWidth: 112,
   contentInset: 35,
   viewportPadding: 16,
   minWidth: 280,
   minHeight: 280
 };
+
+const HERO_EDITOR_LOCKED_COLOR = 'rgb(248, 200, 16)';
 
 let activeHeroEditorModal = null;
 let heroEditorModalLayoutCleanup = null;
@@ -190,7 +178,7 @@ function getHeroEditorColumnWidths(modalWidth) {
   }
   const leftWidth = Math.min(
     HERO_EDITOR_MODAL_CONFIG.leftColumnWidth,
-    Math.max(70, Math.floor(contentWidth * 0.24))
+    Math.max(100, Math.floor(contentWidth * 0.24))
   );
   return { contentWidth, leftWidth };
 }
@@ -219,13 +207,9 @@ function injectHeroEditorModalAutosaveFooter(dialog, locked = false) {
   if (!footer || footer.querySelector('.hero-editor-auto-save-indicator')) return;
 
   const autoSaveIndicator = document.createElement('div');
-  autoSaveIndicator.className = 'hero-editor-auto-save-indicator pixel-font-16';
-  autoSaveIndicator.style.cssText = `
-    font-size: 11px;
-    color: ${locked ? '#e5c07b' : 'rgb(74, 222, 128)'};
-    font-style: ${locked ? 'normal' : 'italic'};
-    margin-right: auto;
-  `;
+  autoSaveIndicator.className = `hero-editor-auto-save-indicator pixel-font-14${locked ? '' : ' text-valid'}`;
+  autoSaveIndicator.style.marginRight = 'auto';
+  if (locked) autoSaveIndicator.style.color = HERO_EDITOR_LOCKED_COLOR;
   autoSaveIndicator.textContent = locked
     ? t('mods.heroEditor.contextMenuSandboxRequiredToEdit')
     : t('common.settingsAutoSave');
@@ -240,7 +224,7 @@ function injectHeroEditorModalAutosaveFooter(dialog, locked = false) {
 
   const closeButton = footer.querySelector('button');
   if (closeButton) {
-    closeButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
+    closeButton.className = window.BAPanelStyle.classes.button;
     closeButton.style.cssText = '';
   }
 }
@@ -334,25 +318,6 @@ function applyHeroEditorModalLayout(modalRef, contentRoot, dimensions) {
         flexDirection: 'column'
       });
     }
-
-    const detailHost = contentRoot.querySelector('.hero-editor-detail-host');
-    if (detailHost) {
-      Object.assign(detailHost.style, {
-        flex: '1 1 0',
-        minHeight: '0',
-        overflowX: 'hidden',
-        overflowY: 'auto'
-      });
-    }
-
-    const listScroll = contentRoot.querySelector('.hero-editor-list-scroll');
-    if (listScroll) {
-      Object.assign(listScroll.style, {
-        flex: '1 1 0',
-        minHeight: '0',
-        width: '100%'
-      });
-    }
   }
 }
 
@@ -382,16 +347,6 @@ const iconMap = {
   level: "/assets/icons/achievement.png"
 };
 
-const HERO_EDITOR_DROPDOWN_CLASS = 'hero-editor-select';
-
-const HERO_EDITOR_FLOATING_UI = {
-  fontSize: '10px',
-  titleFontSize: '11px',
-  statIconSize: 12,
-  portraitSize: '24px',
-  topButtonSize: '18px'
-};
-
 const HERO_EDITOR_EQUIPMENT_PORTRAIT_SIZE = 34;
 
 function applyEquipmentPortraitSize(element, sizePx = HERO_EDITOR_EQUIPMENT_PORTRAIT_SIZE) {
@@ -419,68 +374,11 @@ function createHeroEditorItemPortrait(options) {
   return applyEquipmentPortraitSize(api.ui.components.createItemPortrait(options));
 }
 
-function applyHeroEditorFloatingFont(element, fontSize = HERO_EDITOR_FLOATING_UI.fontSize) {
-  element.style.fontSize = fontSize;
-}
-
 function clampEquipTier(value) {
   const parsed = parseInt(value, 10);
   if (!Number.isFinite(parsed)) return 1;
   return Math.min(5, Math.max(1, parsed));
 }
-
-function injectHeroEditorDropdownStyles() {
-  if (document.getElementById('hero-editor-dropdown-styles')) return;
-
-  const style = document.createElement('style');
-  style.id = 'hero-editor-dropdown-styles';
-  style.textContent = `
-    select.${HERO_EDITOR_DROPDOWN_CLASS},
-    select.${HERO_EDITOR_DROPDOWN_CLASS} option {
-      background-color: #000000 !important;
-      color: #ffffff !important;
-    }
-    .hero-editor-floating-panel select.${HERO_EDITOR_DROPDOWN_CLASS},
-    .hero-editor-floating-panel select.${HERO_EDITOR_DROPDOWN_CLASS} option {
-      font-size: ${HERO_EDITOR_FLOATING_UI.fontSize} !important;
-    }
-    .hero-editor-floating-panel input:disabled,
-    .hero-editor-floating-panel select:disabled,
-    .hero-editor-floating-panel button:disabled,
-    .hero-editor-detail-host input:disabled,
-    .hero-editor-detail-host select:disabled,
-    .hero-editor-detail-host button:disabled {
-      opacity: 0.5 !important;
-      filter: grayscale(50%);
-      cursor: not-allowed !important;
-      pointer-events: none;
-    }
-    .hero-editor-locked-hint {
-      position: fixed;
-      z-index: 10000002;
-      pointer-events: none;
-      background: #1a1a1a;
-      color: #e5c07b;
-      border: 1px solid #555;
-      border-radius: 3px;
-      padding: 4px 6px;
-      font-size: 11px;
-      max-width: 240px;
-      line-height: 1.3;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-      white-space: nowrap;
-    }
-  `;
-  document.head.appendChild(style);
-}
-
-function styleHeroEditorSelect(select) {
-  select.classList.add(HERO_EDITOR_DROPDOWN_CLASS);
-  select.style.backgroundColor = '#000000';
-  select.style.color = '#ffffff';
-}
-
-injectHeroEditorDropdownStyles();
 
 // Get serialized board data
 function getSerializedBoard() {
@@ -656,11 +554,6 @@ function unsubscribeHeroEditorBoardUpdates() {
   }
 }
 
-const HERO_EDITOR_CONTEXT_MENU_COLORS = {
-  accent: '#e5c07b',
-  white: '#ffffff'
-};
-
 let heroEditorOpenContextMenu = null;
 
 function isSandboxGameMode() {
@@ -678,9 +571,6 @@ function lockHeroEditorControl(element) {
   element.disabled = true;
   element.setAttribute('aria-disabled', 'true');
   element.tabIndex = -1;
-  element.style.opacity = '0.5';
-  element.style.filter = 'grayscale(50%)';
-  element.style.cursor = 'not-allowed';
   element.style.pointerEvents = 'none';
   element.removeAttribute('title');
 
@@ -725,23 +615,16 @@ function attachHeroEditorLockedHints(root) {
 
     if (!tooltipEl) {
       tooltipEl = document.createElement('div');
-      tooltipEl.className = 'hero-editor-locked-hint pixel-font-16';
+      tooltipEl.className = 'hero-editor-locked-hint frame-1 surface-dark pixel-font-14';
       tooltipEl.textContent = locked.dataset.heroEditorLockedHint ||
         t('mods.heroEditor.contextMenuSandboxRequiredToEdit');
       tooltipEl.style.cssText = `
         position: fixed;
         z-index: 10000002;
         pointer-events: none;
-        background: #1a1a1a;
-        color: #e5c07b;
-        border: 1px solid #555;
-        border-radius: 3px;
-        padding: 4px 6px;
-        font-size: 11px;
-        max-width: 240px;
-        line-height: 1.3;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-        white-space: nowrap;
+        color: ${HERO_EDITOR_LOCKED_COLOR};
+        padding: 2px 6px;
+        max-width: calc(100vw - 16px);
       `;
       document.body.appendChild(tooltipEl);
     }
@@ -924,17 +807,6 @@ function closeHeroEditorBoardContextMenu() {
   }
 }
 
-function positionHeroEditorContextMenu(menu, clientX, clientY) {
-  const padding = 8;
-  const rect = menu.getBoundingClientRect();
-  let left = clientX;
-  let top = clientY;
-  left = Math.max(padding, Math.min(left, window.innerWidth - rect.width - padding));
-  top = Math.max(padding, Math.min(top, window.innerHeight - rect.height - padding));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-}
-
 function createHeroEditorBoardContextMenu(anchorEl, tileIndex, clientX, clientY) {
   showHeroEditorModal({
     selectTileIndex: tileIndex,
@@ -1084,8 +956,9 @@ function applyHeroChangesFromControls(originalBoardData, controls, equipMap, opt
 function buildVisiblePortraitLevelIndicator(level) {
   const levelBadge = document.createElement('span');
   levelBadge.setAttribute('translate', 'no');
+  levelBadge.className = 'pixel-font-16';
   levelBadge.textContent = String(level);
-  levelBadge.style.cssText = 'position: absolute; bottom: 0; left: 2px; color: white; font-size: 12px; background: rgba(0, 0, 0, 0.7); padding: 0 2px; z-index: 2;';
+  levelBadge.style.cssText = 'position: absolute; bottom: 2px; left: 2px; z-index: 3; color: #fff; line-height: 1; text-shadow: 1px 0 0 #000, -1px 0 0 #000, 0 1px 0 #000, 0 -1px 0 #000;';
   return levelBadge;
 }
 
@@ -1198,7 +1071,7 @@ function applyHeroMonsterPortraitBorder(slot, monster, level) {
   }
 }
 
-function createHeroMonsterPortraitSlot({ monsterId, level, monster, size = 32, hideLevel = false }) {
+function createHeroMonsterPortraitSlot({ monsterId, level, monster, size = 32 }) {
   const parsedLevel = Number(level) || 1;
 
   const slot = document.createElement('div');
@@ -1216,9 +1089,7 @@ function createHeroMonsterPortraitSlot({ monsterId, level, monster, size = 32, h
   slot.appendChild(monsterImg);
   applyHeroMonsterPortraitBorder(slot, monster, parsedLevel);
 
-  if (!hideLevel) {
-    slot.appendChild(buildVisiblePortraitLevelIndicator(parsedLevel));
-  }
+  slot.appendChild(buildVisiblePortraitLevelIndicator(parsedLevel));
 
   return slot;
 }
@@ -1228,9 +1099,7 @@ function refreshHeroMonsterPortraitSlot(slot, options) {
 
   const nextSlot = createHeroMonsterPortraitSlot(options);
   slot.replaceWith(nextSlot);
-  if (!options.hideLevel) {
-    ensurePortraitLevelOutline(nextSlot);
-  }
+  ensurePortraitLevelOutline(nextSlot);
   return nextSlot;
 }
 
@@ -1406,107 +1275,27 @@ function updateListEquipPortrait(wrap, equipMap, equipName, equipStat, equipTier
   }
 }
 
-function mountHeroEditorFloatingPanel(detailContent, clientX, clientY, clearLiveApplyTimer, options = {}) {
+function mountHeroEditorFloatingPanel(detailContent, clientX, clientY, flushLiveApply, options = {}) {
   closeHeroEditorBoardContextMenu();
-  const locked = options.locked === true;
 
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position: fixed; inset: 0; z-index: 10000000; background: transparent; pointer-events: auto;';
-
-  const menu = document.createElement('div');
-  menu.className = 'hero-editor-floating-panel';
-  menu.style.cssText = `
-    position: fixed;
-    left: 0;
-    top: 0;
-    z-index: 10000001;
-    width: min(250px, calc(100vw - 16px));
-    height: auto;
-    max-height: calc(100vh - 16px);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: url('${window.BAAssets.url('background-dark')}') repeat;
-    border: 4px solid transparent;
-    border-image: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-    border-radius: 6px;
-    padding: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    box-sizing: border-box;
-  `;
-
-  const scrollWrap = document.createElement('div');
-  scrollWrap.className = 'frame-pressed-1 surface-dark box-border overflow-x-hidden';
-  scrollWrap.style.cssText = 'padding: 4px; flex: 0 1 auto; overflow-y: auto; max-height: calc(100vh - 56px);';
-  scrollWrap.appendChild(detailContent);
-  menu.appendChild(scrollWrap);
-
-  const closeButton = document.createElement('button');
-  closeButton.type = 'button';
-  closeButton.className = 'pixel-font-12 shrink-0';
-  closeButton.textContent = t('common.close');
-  closeButton.style.cssText = `
-    width: 100%;
-    height: 22px;
-    margin-top: 6px;
-    padding: 0 6px;
-    background: #1a1a1a;
-    color: #888888;
-    border: 1px solid #555;
-    border-radius: 3px;
-    cursor: pointer;
-    font-size: ${HERO_EDITOR_FLOATING_UI.fontSize};
-    font-weight: bold;
-    flex: 0 0 auto;
-  `;
-  menu.appendChild(closeButton);
-
-  const detachLockedHints = locked ? attachHeroEditorLockedHints(scrollWrap) : () => {};
-
-  function closeMenu() {
-    detachLockedHints();
-    clearLiveApplyTimer?.();
-    overlay.removeEventListener('mousedown', overlayClickHandler);
-    overlay.removeEventListener('click', overlayClickHandler);
-    document.removeEventListener('keydown', escHandler);
-    overlay.remove();
-    menu.remove();
-    if (heroEditorOpenContextMenu?.overlay === overlay) {
-      heroEditorOpenContextMenu = null;
+  let detachLockedHints = () => {};
+  const menu = window.BAPanelStyle.contextMenu({
+    x: clientX,
+    y: clientY,
+    zIndex: 10000000,
+    width: 'min(290px, calc(100vw - 16px))',
+    onClose: () => {
+      detachLockedHints();
+      flushLiveApply?.();
+      if (heroEditorOpenContextMenu === menu) heroEditorOpenContextMenu = null;
     }
-  }
-
-  const overlayClickHandler = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    closeMenu();
-  };
-  const escHandler = (event) => {
-    if (event.key === 'Escape') closeMenu();
-  };
-
-  closeButton.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    closeMenu();
   });
+  if (options.locked === true) detachLockedHints = attachHeroEditorLockedHints(menu.body);
 
-  menu.addEventListener('mousedown', (event) => event.stopPropagation());
-  menu.addEventListener('click', (event) => event.stopPropagation());
-  menu.addEventListener('contextmenu', (event) => event.preventDefault());
-
-  document.body.appendChild(overlay);
-  document.body.appendChild(menu);
-  overlay.addEventListener('mousedown', overlayClickHandler);
-  overlay.addEventListener('click', overlayClickHandler);
-  document.addEventListener('keydown', escHandler);
-
-  positionHeroEditorContextMenu(menu, clientX, clientY);
-  requestAnimationFrame(() => {
-    positionHeroEditorContextMenu(menu, clientX, clientY);
-  });
-
-  heroEditorOpenContextMenu = { overlay, menu, closeMenu };
+  menu.body.appendChild(detailContent);
+  menu.button(t('common.close'), () => menu.closeMenu(), { parent: menu.footer });
+  menu.place();
+  heroEditorOpenContextMenu = menu;
 }
 
 updateHeroEditorButtonState();
@@ -1544,6 +1333,7 @@ function showHeroEditorModal(options) {
     const editableBoardData = JSON.parse(JSON.stringify(originalBoardData));
     
     // Build equipment map
+    window.BAPanelStyle.ensureStyles();
     const equipMap = buildEquipmentMap();
     
     // Build monster map
@@ -1557,10 +1347,8 @@ function showHeroEditorModal(options) {
     const scheduleLiveApply = (immediate = false) => {
       if (!canEditFields) return;
 
-      if (liveApplyTimer) {
-        clearTimeout(liveApplyTimer);
-        liveApplyTimer = null;
-      }
+      clearTimeout(liveApplyTimer);
+      liveApplyTimer = null;
 
       const runApply = () => {
         applyHeroChangesFromControls(originalBoardData, controls, equipMap, { silent: true });
@@ -1574,7 +1362,7 @@ function showHeroEditorModal(options) {
     };
     
     const contentContainer = document.createElement('div');
-    contentContainer.className = 'flex min-h-0 flex-1 flex-col';
+    contentContainer.className = 'pixel-font-14 text-whiteRegular flex min-h-0 flex-1 flex-col';
     contentContainer.style.height = '100%';
 
     const columnsContainer = document.createElement('div');
@@ -1583,39 +1371,22 @@ function showHeroEditorModal(options) {
 
     const col1 = document.createElement('div');
     col1.className = 'hero-editor-modal-left flex min-h-0 shrink-0 flex-col';
-    col1.style.width = '100px';
-    col1.style.flex = '0 0 100px';
 
-    const col1Header = document.createElement('div');
-    col1Header.className = 'pixel-font-12 text-whiteRegular mb-1 shrink-0';
-    col1Header.textContent = t('mods.heroEditor.alliesHeader');
+    const createColumnHeader = (text) => {
+      const { header, title } = window.BAPanelStyle.titledSeparator('shrink-0 text-whiteHighlight');
+      title.textContent = text;
+      header.classList.add('mb-1', 'shrink-0');
+      return header;
+    };
 
-    const listScrollContainer = createHeroEditorScrollContainer();
-    listScrollContainer.element.classList.add('hero-editor-list-scroll');
-    listScrollContainer.element.style.width = '100%';
-    Object.assign(listScrollContainer.contentContainer.style, {
-      width: '100%',
-      gridTemplateColumns: 'minmax(0, 1fr)'
-    });
-    listScrollContainer.contentContainer.classList.remove('items-start');
-    listScrollContainer.contentContainer.classList.add('items-stretch');
-    const listScrollWrapper = listScrollContainer.contentContainer.parentElement;
-    if (listScrollWrapper) {
-      listScrollWrapper.style.width = '100%';
-    }
-
+    const heroList = document.createElement('div');
+    heroList.className = 'flex flex-col gap-1';
     const col2 = document.createElement('div');
     col2.className = 'hero-editor-modal-right flex min-h-0 min-w-0 flex-1 flex-col';
     col2.style.flex = '1 1 0';
 
-    const col2Header = document.createElement('div');
-    col2Header.className = 'pixel-font-12 text-whiteRegular mb-1 shrink-0';
-    col2Header.textContent = t('common.details');
-
     const detailHost = document.createElement('div');
-    detailHost.className = 'hero-editor-detail-host frame-pressed-1 surface-dark relative box-border min-h-0 flex-1 overflow-hidden';
-    detailHost.style.padding = '5px';
-    detailHost.style.flex = '1 1 0';
+    detailHost.className = 'hero-editor-detail-host p-1';
 
     const listItems = [];
     const detailPanels = [];
@@ -1624,8 +1395,8 @@ function showHeroEditorModal(options) {
 
     const getListItemClass = (isActive) => (
       isActive
-        ? 'frame-pressed-1 surface-regular box-border flex w-full min-w-0 cursor-pointer items-center justify-center gap-1 p-1 tab-active'
-        : 'frame-1 surface-dark box-border flex w-full min-w-0 cursor-pointer items-center justify-center gap-1 p-1'
+        ? 'focus-style-visible frame-pressed-1 surface-dark box-border flex w-full min-w-0 cursor-pointer items-center justify-center gap-1 p-1'
+        : 'focus-style-visible frame-1 surface-regular box-border flex w-full min-w-0 cursor-pointer items-center justify-center gap-1 p-1'
     );
 
     const refreshListEquipPortrait = (boardIndex, equipName, equipStat, equipTier) => {
@@ -1654,8 +1425,7 @@ function showHeroEditorModal(options) {
           monsterId: monsterGameId,
           level,
           monster,
-          size: 32,
-          hideLevel: isFloating
+          size: 32
         });
       }
 
@@ -1665,8 +1435,7 @@ function showHeroEditorModal(options) {
           monsterId: monsterGameId,
           level,
           monster,
-          size: isFloating ? parseInt(HERO_EDITOR_FLOATING_UI.portraitSize, 10) || 24 : 36,
-          hideLevel: isFloating
+          size: 36
         });
       }
     };
@@ -1700,7 +1469,7 @@ function showHeroEditorModal(options) {
       };
       
       const detailPanel = document.createElement('div');
-      detailPanel.className = isFloating ? 'flex w-full flex-col gap-1' : 'flex w-full flex-col gap-2';
+      detailPanel.className = 'flex w-full flex-col gap-2';
       detailPanel.style.display = isFloating ? 'flex' : 'none';
       if (isFloating) {
         floatingDetailPanel = detailPanel;
@@ -1740,7 +1509,7 @@ function showHeroEditorModal(options) {
       if (selectedHeroIndex === null) {
         selectedHeroIndex = index;
       }
-      listScrollContainer.addContent(listItem);
+      heroList.appendChild(listItem);
       }
 
       detailPanels.push({ index, element: detailPanel, headerPortrait: null });
@@ -1749,9 +1518,7 @@ function showHeroEditorModal(options) {
       }
 
       const headerContainer = document.createElement('div');
-      headerContainer.className = isFloating
-        ? 'flex w-full items-center justify-between gap-1'
-        : 'flex w-full items-center justify-between gap-2';
+      headerContainer.className = 'flex w-full items-center justify-between gap-2';
 
       const headerLeftContainer = document.createElement('div');
       headerLeftContainer.className = 'flex min-w-0 flex-1 items-center gap-2';
@@ -1764,8 +1531,7 @@ function showHeroEditorModal(options) {
             monsterId: monsterGameId,
             level: monsterLevel,
             monster: initialPortraitMonster,
-            size: isFloating ? parseInt(HERO_EDITOR_FLOATING_UI.portraitSize, 10) || 24 : 36,
-            hideLevel: isFloating
+            size: 36
           });
           headerLeftContainer.appendChild(headerPortrait);
         } catch (e) {
@@ -1780,12 +1546,8 @@ function showHeroEditorModal(options) {
       
       const nameElement = document.createElement('h3');
       nameElement.textContent = toTitleCase(monsterName);
-      nameElement.className = isFloating
-        ? 'text-whiteExp min-w-0 truncate'
-        : 'text-whiteExp pixel-font-16 min-w-0 truncate';
-      if (isFloating) {
-        applyHeroEditorFloatingFont(nameElement, HERO_EDITOR_FLOATING_UI.titleFontSize);
-      }
+      nameElement.className = 'text-whiteBrightest pixel-font-16 min-w-0 truncate';
+      nameElement.title = nameElement.textContent;
       
       headerLeftContainer.appendChild(nameElement);
       
@@ -1818,45 +1580,32 @@ function showHeroEditorModal(options) {
         );
       };
       
-      const awakenButton = document.createElement('button');
-      const TOP_BUTTON_SIZE = isFloating ? HERO_EDITOR_FLOATING_UI.topButtonSize : '23px';
-      awakenButton.className = 'widget-top widget-top-text pixel-font-16';
-      awakenButton.type = 'button';
-      awakenButton.style.margin = '0';
-      awakenButton.style.padding = '2px 8px';
-      awakenButton.style.textAlign = 'center';
-      awakenButton.style.color = '#fff';
-      awakenButton.style.cursor = 'pointer';
-      awakenButton.style.width = TOP_BUTTON_SIZE;
-      awakenButton.style.flex = `0 0 ${TOP_BUTTON_SIZE}`;
-      awakenButton.style.display = 'flex';
-      awakenButton.style.alignItems = 'center';
-      awakenButton.style.justifyContent = 'center';
-      awakenButton.style.height = TOP_BUTTON_SIZE;
-      awakenButton.style.outline = 'none';
-      awakenButton.style.flexShrink = '0';
-      const GREEN_BUTTON_BG = "url('" + window.BAAssets.url('background-green') + "') repeat";
-      const REGULAR_BUTTON_BG = "url('" + window.BAAssets.url('background-regular') + "') repeat";
+      const TOP_BUTTON_SIZE = '25px';
+      const createTopButton = (icon) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.style.cssText = `width: ${TOP_BUTTON_SIZE}; height: ${TOP_BUTTON_SIZE}; padding: 0; flex-shrink: 0;`;
+        button.appendChild(icon);
+        return button;
+      };
+      // Green while its mode is on, plain with a grey icon while it is off
+      const setTopButtonActive = (button, active) => {
+        const { button: plain, buttonPrimary } = window.BAPanelStyle.classes;
+        button.className = active ? buttonPrimary : plain;
+        button.setAttribute('aria-pressed', String(active));
+        button.firstElementChild.style.filter = active ? '' : 'grayscale(100%)';
+      };
 
       const awakenIcon = document.createElement('img');
       awakenIcon.src = '/assets/icons/star-tier-awaken.png';
       awakenIcon.alt = 'Awakened Ability';
-      awakenIcon.style.width = '10px';
-      awakenIcon.style.height = '10px';
-      awakenButton.appendChild(awakenIcon);
+      awakenIcon.className = 'pixelated';
+      const awakenButton = createTopButton(awakenIcon);
       
       const refreshTopButtons = () => {
-        const awakenActive = activeTopMode === 'awaken';
-        const maxGenesActive = activeTopMode === 'maxGenes';
         awakenButton.title = awakenEnabled ? t('mods.heroEditor.awakenedMode') : t('mods.heroEditor.normalMode');
-        awakenButton.style.background = awakenActive ? GREEN_BUTTON_BG : REGULAR_BUTTON_BG;
-        awakenButton.style.backgroundSize = 'auto';
-        awakenButton.style.border = awakenActive ? '1px solid #4CAF50' : '1px solid #666';
-        awakenButton.style.filter = awakenActive ? 'none' : 'grayscale(100%) brightness(0.9)';
-        maxGenesButton.style.background = maxGenesActive ? GREEN_BUTTON_BG : REGULAR_BUTTON_BG;
-        maxGenesButton.style.backgroundSize = 'auto';
-        maxGenesButton.style.border = maxGenesActive ? '1px solid #4CAF50' : '1px solid #666';
-        maxGenesButton.style.filter = maxGenesActive ? 'none' : 'grayscale(100%) brightness(0.9)';
+        setTopButtonActive(awakenButton, activeTopMode === 'awaken');
+        setTopButtonActive(maxGenesButton, activeTopMode === 'maxGenes');
       };
 
       const isMaxGenesPreset = () => {
@@ -1901,30 +1650,12 @@ function showHeroEditorModal(options) {
         scheduleLiveApply(true);
       });
 
-      const maxGenesButton = document.createElement('button');
-      maxGenesButton.className = 'widget-top widget-top-text pixel-font-16';
-      maxGenesButton.type = 'button';
-      maxGenesButton.style.margin = '0';
-      maxGenesButton.style.padding = '2px 8px';
-      maxGenesButton.style.textAlign = 'center';
-      maxGenesButton.style.color = '#fff';
-      maxGenesButton.style.cursor = 'pointer';
-      maxGenesButton.style.width = TOP_BUTTON_SIZE;
-      maxGenesButton.style.flex = `0 0 ${TOP_BUTTON_SIZE}`;
-      maxGenesButton.style.display = 'flex';
-      maxGenesButton.style.alignItems = 'center';
-      maxGenesButton.style.justifyContent = 'center';
-      maxGenesButton.style.height = TOP_BUTTON_SIZE;
-      maxGenesButton.style.outline = 'none';
-      maxGenesButton.style.flexShrink = '0';
-      maxGenesButton.title = t('mods.heroEditor.maxAwakenedMode');
-
       const maxGenesIcon = document.createElement('img');
       maxGenesIcon.src = '/assets/icons/star-tier-shiny.png';
       maxGenesIcon.alt = 'Max Genes Preset';
-      maxGenesIcon.style.width = '10px';
-      maxGenesIcon.style.height = '10px';
-      maxGenesButton.appendChild(maxGenesIcon);
+      maxGenesIcon.className = 'pixelated';
+      const maxGenesButton = createTopButton(maxGenesIcon);
+      maxGenesButton.title = t('mods.heroEditor.maxAwakenedMode');
 
       maxGenesButton.addEventListener('click', () => {
         const willActivate = activeTopMode !== 'maxGenes';
@@ -1965,14 +1696,10 @@ function showHeroEditorModal(options) {
       });
       
       const statsPanel = document.createElement('div');
-      statsPanel.className = isFloating
-        ? 'frame-pressed-1 surface-darker w-full p-1'
-        : 'frame-pressed-1 surface-darker w-full p-2';
+      statsPanel.className = 'frame-pressed-1 surface-darker w-full p-2';
 
       const statsContainer = document.createElement('div');
-      statsContainer.className = isFloating
-        ? 'grid w-full grid-cols-3 gap-1'
-        : 'grid w-full grid-cols-3 gap-2';
+      statsContainer.className = 'grid w-full grid-cols-3 gap-2';
       
       // Stats to display
       const stats = [
@@ -1997,20 +1724,13 @@ function showHeroEditorModal(options) {
           const iconElement = document.createElement('img');
           iconElement.src = iconMap[stat.key];
           iconElement.alt = stat.label;
-          const iconSize = isFloating ? HERO_EDITOR_FLOATING_UI.statIconSize : 16;
-          iconElement.width = iconElement.height = iconSize;
+          iconElement.width = iconElement.height = 16;
           iconElement.className = 'pixelated';
           labelContainer.appendChild(iconElement);
         }
         
         const labelElement = document.createElement('span');
         labelElement.textContent = stat.label;
-        labelElement.className = isFloating
-          ? 'text-whiteRegular'
-          : 'pixel-font-12 text-whiteRegular';
-        if (isFloating) {
-          applyHeroEditorFloatingFont(labelElement);
-        }
         
         labelContainer.appendChild(labelElement);
         statContainer.appendChild(labelContainer);
@@ -2029,14 +1749,8 @@ function showHeroEditorModal(options) {
           inputElement.value = hero.monster[stat.key] || 1;
         }
         
-        inputElement.className = isFloating
-          ? 'frame-pressed-1 surface-dark box-border w-full px-1 py-0 text-center text-whiteRegular'
-          : 'frame-pressed-1 surface-dark box-border w-full px-2 py-1 text-center pixel-font-14 text-whiteRegular';
-        inputElement.style.backgroundColor = 'var(--surface-dark)';
-        inputElement.style.color = 'var(--text-whiteRegular)';
-        if (isFloating) {
-          applyHeroEditorFloatingFont(inputElement);
-        }
+        inputElement.className = 'ba-num w-full';
+        inputElement.style.height = '25px';
         
         statContainer.appendChild(inputElement);
         
@@ -2067,30 +1781,14 @@ function showHeroEditorModal(options) {
       detailPanel.appendChild(statsPanel);
       
       const equipContainer = document.createElement('div');
-      equipContainer.className = isFloating
-        ? 'frame-pressed-1 surface-darker box-border w-full p-1'
-        : 'frame-pressed-1 surface-darker box-border w-full p-2';
+      equipContainer.className = 'frame-pressed-1 surface-darker box-border w-full p-2';
       
-      if (!hasEquipment) {
-        // If no equipment, add a message at the top
-        const noEquipMsg = document.createElement('div');
-        noEquipMsg.textContent = t('mods.heroEditor.noEquipmentSelectBelow');
-        noEquipMsg.className = isFloating ? 'text-whiteRegular mb-1' : 'pixel-font-12 text-whiteRegular mb-2';
-        if (isFloating) {
-          applyHeroEditorFloatingFont(noEquipMsg);
-        }
-        equipContainer.appendChild(noEquipMsg);
-        
-        // Initialize hero.equipment object if it doesn't exist
-        if (!hero.equipment) {
-          hero.equipment = { name: '', stat: 'ad', tier: 1 };
-        }
+      if (!hero.equipment) {
+        hero.equipment = { name: '', stat: 'ad', tier: 1 };
       }
       
       const equipContent = document.createElement('div');
-      equipContent.className = isFloating
-        ? 'flex w-full flex-row gap-1.5'
-        : 'flex w-full flex-row gap-2.5';
+      equipContent.className = 'flex w-full flex-row items-center gap-2';
 
       const portraitContainer = document.createElement('div');
       portraitContainer.className = 'shrink-0';
@@ -2122,13 +1820,7 @@ function showHeroEditorModal(options) {
       
       // Equipment name dropdown
       const nameSelect = document.createElement('select');
-      nameSelect.className = isFloating
-        ? 'frame-pressed-1 surface-dark box-border w-full px-1 py-0 text-whiteRegular'
-        : 'frame-pressed-1 surface-dark box-border w-full px-2 py-1 pixel-font-14 text-whiteRegular';
-      styleHeroEditorSelect(nameSelect);
-      if (isFloating) {
-        applyHeroEditorFloatingFont(nameSelect);
-      }
+      nameSelect.className = 'ba-select w-full';
       
       // Get all equipment data with proper casing
       const equipmentOptions = [];
@@ -2176,13 +1868,7 @@ function showHeroEditorModal(options) {
       statTierContainer.className = 'flex w-full gap-1.5';
       
       const statSelect = document.createElement('select');
-      statSelect.className = isFloating
-        ? 'frame-pressed-1 surface-dark box-border min-w-0 flex-1 px-1 py-0 text-whiteRegular'
-        : 'frame-pressed-1 surface-dark box-border min-w-0 flex-1 px-2 py-1 pixel-font-14 text-whiteRegular';
-      styleHeroEditorSelect(statSelect);
-      if (isFloating) {
-        applyHeroEditorFloatingFont(statSelect);
-      }
+      statSelect.className = 'ba-select';
       statSelect.style.flex = '1 1 0%';
       
       ['ad', 'ap', 'hp'].forEach(stat => {
@@ -2209,25 +1895,13 @@ function showHeroEditorModal(options) {
       tierInput.min = 1;
       tierInput.max = 5;
       tierInput.value = clampEquipTier(equipTier);
-      tierInput.className = isFloating
-        ? 'frame-pressed-1 surface-dark box-border px-1 py-0 text-center text-whiteRegular'
-        : 'frame-pressed-1 surface-dark box-border px-2 py-1 text-center pixel-font-14 text-whiteRegular';
-      tierInput.style.width = isFloating ? '32px' : '40px';
-      tierInput.style.backgroundColor = 'var(--surface-dark)';
-      tierInput.style.color = 'var(--text-whiteRegular)';
-      if (isFloating) {
-        applyHeroEditorFloatingFont(tierInput);
-      }
+      tierInput.className = 'ba-num';
+      tierInput.style.width = '40px';
+      tierInput.style.height = '25px';
       
       // Label for tier
       const tierLabel = document.createElement('span');
       tierLabel.textContent = t('mods.heroEditor.tierLabel');
-      tierLabel.className = isFloating
-        ? 'text-whiteRegular flex items-center'
-        : 'pixel-font-12 text-whiteRegular flex items-center';
-      if (isFloating) {
-        applyHeroEditorFloatingFont(tierLabel);
-      }
 
       const tierWrapper = document.createElement('div');
       tierWrapper.className = 'flex items-center gap-1';
@@ -2482,18 +2156,16 @@ function showHeroEditorModal(options) {
         return;
       }
 
-      const clearTimer = () => {
-        if (liveApplyTimer) {
-          clearTimeout(liveApplyTimer);
-          liveApplyTimer = null;
-        }
+      // An edit typed just before closing is still applied
+      const flushLiveApply = () => {
+        if (liveApplyTimer) scheduleLiveApply(true);
       };
 
       mountHeroEditorFloatingPanel(
         floatingDetailPanel,
         floatingPosition.x,
         floatingPosition.y,
-        clearTimer,
+        flushLiveApply,
         { locked: !canEditFields }
       );
       return;
@@ -2512,10 +2184,8 @@ function showHeroEditorModal(options) {
       selectHero(selectedHeroIndex);
     }
 
-    col1.appendChild(col1Header);
-    col1.appendChild(listScrollContainer.element);
-    col2.appendChild(col2Header);
-    col2.appendChild(detailHost);
+    col1.append(createColumnHeader(t('mods.heroEditor.alliesHeader')), window.BAPanelStyle.insetList(heroList));
+    col2.append(createColumnHeader(t('common.details')), window.BAPanelStyle.insetList(detailHost));
     columnsContainer.appendChild(col1);
     columnsContainer.appendChild(col2);
     contentContainer.appendChild(columnsContainer);
@@ -2619,6 +2289,7 @@ if (typeof window !== 'undefined') {
 context.exports.cleanup = function() {
   console.log('[Hero Editor] Running cleanup...');
   
+  activeHeroEditorModal?.close?.();
   clearHeroEditorModalLayoutCleanup();
   closeHeroEditorBoardContextMenu();
   document.removeEventListener('contextmenu', handleHeroEditorBoardContextMenu, true);
@@ -2627,12 +2298,6 @@ context.exports.cleanup = function() {
   // Clear equipment map
   if (typeof equipmentMap !== 'undefined') {
     equipmentMap = null;
-  }
-  
-  // Remove any existing modals
-  const existingModal = document.querySelector('#hero-editor-modal');
-  if (existingModal) {
-    existingModal.remove();
   }
   
   // Clear any cached data

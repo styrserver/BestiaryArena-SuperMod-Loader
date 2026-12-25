@@ -47,10 +47,10 @@ function loadConfig(options = {}) {
 }
 
 // Save config to localStorage. options.silent — caller logs a single summary line
-function saveConfig(options = {}) {
+function saveConfig(options = {}, values = config) {
   const silent = !!options.silent;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
     if (!silent) {
       console.log('[Manual Runner] Saved config to localStorage:', config);
     }
@@ -97,6 +97,8 @@ const STAMINA_REFILL_BACKGROUND_WAIT_MS = 300000;
 const STAMINA_REFILL_TRIGGER_INTERVAL_MS = 2500;
 const NOTIFICATION_DISPLAY_MS = 3000;
 const STAMINA_SKIP_COST = 2;
+/** How long a skipped battle may take to open its reward screen after Stop. */
+const STOP_SKIP_WAIT_MS = 5000;
 
 // Analysis state constants
 const ANALYSIS_STATES = {
@@ -113,251 +115,14 @@ const MODAL_TYPES = {
   RESULTS: 'results'
 };
 
-const MANUAL_RUNNER_RESULTS_MODAL_CONFIG = {
-  width: 400,
-  maxHeight: 500,
-  viewportPadding: 16,
-  minWidth: 280,
-  minHeight: 200
-};
+const MANUAL_RUNNER_RESULTS_MODAL_WIDTH = 340;
 
 const MANUAL_RUNNER_RUNNING_MODAL_CONFIG = {
-  minWidth: 220,
-  maxWidth: 260,
+  minWidth: 230,
+  maxWidth: 300,
   maxHeight: 320,
   viewportPadding: 12
 };
-
-let manualRunnerModalLayoutCleanup = null;
-let manualRunnerActiveModalLayout = null;
-let manualRunnerModalLayoutRefreshTimer = null;
-
-const MANUAL_RUNNER_RESULTS_UI = {
-  CONTENT_PADDING: 2
-};
-
-function snapManualRunnerModalPx(value) {
-  const rounded = Math.round(value);
-  return rounded % 2 === 0 ? rounded : rounded + 1;
-}
-
-function getManualRunnerResultsModalDimensions() {
-  const pad = MANUAL_RUNNER_RESULTS_MODAL_CONFIG.viewportPadding * 2;
-  return {
-    width: snapManualRunnerModalPx(Math.max(
-      MANUAL_RUNNER_RESULTS_MODAL_CONFIG.minWidth,
-      Math.min(MANUAL_RUNNER_RESULTS_MODAL_CONFIG.width, window.innerWidth - pad)
-    )),
-    maxHeight: snapManualRunnerModalPx(Math.max(
-      MANUAL_RUNNER_RESULTS_MODAL_CONFIG.minHeight,
-      Math.min(MANUAL_RUNNER_RESULTS_MODAL_CONFIG.maxHeight, window.innerHeight - pad)
-    ))
-  };
-}
-
-function getManualRunnerDialog(modalRef) {
-  if (modalRef?.element) return modalRef.element;
-  if (modalRef instanceof HTMLElement) return modalRef;
-  return document.querySelector('div[role="dialog"][data-state="open"]');
-}
-
-function clearManualRunnerModalLayoutCleanup() {
-  if (manualRunnerModalLayoutRefreshTimer) {
-    clearTimeout(manualRunnerModalLayoutRefreshTimer);
-    manualRunnerModalLayoutRefreshTimer = null;
-  }
-  if (manualRunnerModalLayoutCleanup) {
-    manualRunnerModalLayoutCleanup();
-    manualRunnerModalLayoutCleanup = null;
-  }
-  manualRunnerActiveModalLayout = null;
-}
-
-function applyManualRunnerResultsModalNaturalLayout(contentRoot) {
-  if (!contentRoot) return;
-  Object.assign(contentRoot.style, {
-    flex: '0 0 auto',
-    minHeight: '0',
-    height: 'auto',
-    maxHeight: 'none',
-    width: '100%',
-    minWidth: '0',
-    maxWidth: '100%',
-    boxSizing: 'border-box',
-    padding: `${MANUAL_RUNNER_RESULTS_UI.CONTENT_PADDING}px`,
-    overflowX: 'hidden',
-    overflowY: 'visible'
-  });
-}
-
-function applyManualRunnerResultsModalScrollLayout(rootWrapper, contentContainer, contentRoot) {
-  if (rootWrapper) {
-    Object.assign(rootWrapper.style, {
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      flex: '1 1 0',
-      minHeight: '0',
-      gap: '0'
-    });
-  }
-  if (contentContainer) {
-    Object.assign(contentContainer.style, {
-      flex: '1 1 auto',
-      minHeight: '0',
-      marginTop: '-1px',
-      overflow: 'hidden',
-      display: 'flex',
-      flexDirection: 'column'
-    });
-  }
-  if (contentRoot) {
-    Object.assign(contentRoot.style, {
-      flex: '1 1 0',
-      minHeight: '0',
-      overflowX: 'hidden',
-      overflowY: 'auto'
-    });
-  }
-}
-
-function applyManualRunnerResultsModalCompactLayout(rootWrapper, contentContainer, contentRoot) {
-  if (rootWrapper) {
-    Object.assign(rootWrapper.style, {
-      height: 'auto',
-      display: 'flex',
-      flexDirection: 'column',
-      flex: '0 0 auto',
-      minHeight: '0',
-      gap: '0'
-    });
-  }
-  if (contentContainer) {
-    Object.assign(contentContainer.style, {
-      flex: '0 0 auto',
-      minHeight: '0',
-      marginTop: '-1px',
-      overflow: 'visible',
-      display: 'flex',
-      flexDirection: 'column'
-    });
-  }
-  applyManualRunnerResultsModalNaturalLayout(contentRoot);
-}
-
-function measureManualRunnerResultsModalNaturalHeight(dialog, contentRoot) {
-  const rootWrapper = dialog.querySelector(':scope > div');
-  if (rootWrapper?.offsetHeight > 0) {
-    return rootWrapper.offsetHeight;
-  }
-
-  if (!contentRoot) return dialog.scrollHeight;
-
-  const title = dialog.querySelector('.widget-top');
-  const widgetBottom = dialog.querySelector('.widget-bottom');
-  const separator = widgetBottom?.querySelector('.separator');
-  const footer = widgetBottom?.querySelector('.flex.justify-end.gap-2');
-
-  let chrome = 0;
-  if (title) chrome += title.offsetHeight;
-  if (separator) chrome += separator.offsetHeight;
-  if (footer) chrome += footer.offsetHeight;
-  if (widgetBottom) {
-    const style = window.getComputedStyle(widgetBottom);
-    chrome += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-    chrome += parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
-  }
-
-  return chrome + contentRoot.scrollHeight;
-}
-
-function applyManualRunnerResultsModalLayout(modalRef, contentRoot, dimensions) {
-  const dialog = getManualRunnerDialog(modalRef);
-  if (!dialog) return;
-
-  const { width, maxHeight } = dimensions;
-  const { minHeight } = MANUAL_RUNNER_RESULTS_MODAL_CONFIG;
-  const snappedWidth = snapManualRunnerModalPx(width);
-
-  dialog.style.width = `${snappedWidth}px`;
-  dialog.style.minWidth = '0';
-  dialog.style.maxWidth = `${snappedWidth}px`;
-  dialog.style.boxSizing = 'border-box';
-  dialog.classList.remove('max-w-[300px]', 'w-full');
-
-  const rootWrapper = dialog.querySelector(':scope > div');
-  const contentContainer = dialog.querySelector('.widget-bottom');
-
-  dialog.style.height = 'auto';
-  dialog.style.minHeight = '0';
-  dialog.style.maxHeight = 'none';
-
-  const widgetTop = dialog.querySelector('.widget-top');
-  if (widgetTop) {
-    widgetTop.style.margin = '0';
-    const titleText = widgetTop.querySelector('p');
-    if (titleText) titleText.style.margin = '0';
-  }
-
-  applyManualRunnerResultsModalCompactLayout(rootWrapper, contentContainer, contentRoot);
-
-  const naturalHeight = measureManualRunnerResultsModalNaturalHeight(dialog, contentRoot);
-  const needsScroll = naturalHeight > maxHeight;
-  const finalHeight = snapManualRunnerModalPx(
-    needsScroll ? maxHeight : Math.max(minHeight, naturalHeight)
-  );
-
-  dialog.style.height = `${finalHeight}px`;
-  dialog.style.maxHeight = `${maxHeight}px`;
-
-  if (needsScroll) {
-    applyManualRunnerResultsModalScrollLayout(rootWrapper, contentContainer, contentRoot);
-  } else {
-    applyManualRunnerResultsModalCompactLayout(rootWrapper, contentContainer, contentRoot);
-  }
-}
-
-function scheduleManualRunnerResultsModalLayoutRefresh() {
-  if (!manualRunnerActiveModalLayout) return;
-  if (manualRunnerModalLayoutRefreshTimer) {
-    clearTimeout(manualRunnerModalLayoutRefreshTimer);
-  }
-  manualRunnerModalLayoutRefreshTimer = setTimeout(() => {
-    manualRunnerModalLayoutRefreshTimer = null;
-    if (!manualRunnerActiveModalLayout) return;
-    const { modalRef, contentRoot } = manualRunnerActiveModalLayout;
-    applyManualRunnerResultsModalLayout(modalRef, contentRoot, getManualRunnerResultsModalDimensions());
-  }, 120);
-}
-
-function attachManualRunnerResultsModalCloseCleanup(modalRef) {
-  if (!modalRef) return;
-
-  if (typeof modalRef.onClose === 'function') {
-    modalRef.onClose(() => clearManualRunnerModalLayoutCleanup());
-  }
-
-  const originalClose = modalRef.close?.bind(modalRef);
-  if (originalClose) {
-    modalRef.close = () => {
-      clearManualRunnerModalLayoutCleanup();
-      originalClose();
-    };
-  }
-}
-
-function setupManualRunnerResultsModalResponsiveLayout(modalRef, contentRoot) {
-  clearManualRunnerModalLayoutCleanup();
-  manualRunnerActiveModalLayout = { modalRef, contentRoot };
-  const apply = () => applyManualRunnerResultsModalLayout(modalRef, contentRoot, getManualRunnerResultsModalDimensions());
-  requestAnimationFrame(() => apply());
-  const onResize = () => apply();
-  window.addEventListener('resize', onResize);
-  manualRunnerModalLayoutCleanup = () => {
-    window.removeEventListener('resize', onResize);
-    manualRunnerActiveModalLayout = null;
-  };
-}
 
 // Key/event and timing constants
 const ESC_KEY_EVENT_INIT = {
@@ -371,14 +136,6 @@ const ESC_KEY_EVENT_INIT = {
 const ENSURE_RESULTS_SAFE_TIMEOUT_MS = 3500;
 const ENSURE_RESULTS_POLL_DELAY_MS = 120;
 const DEFER_RESULTS_OPEN_MS = 250;
-const GRADE_BAR_COLORS = { 'S+': '#FFD700', S: '#4CAF50', A: '#2196F3', B: '#9C27B0', default: '#4CAF50' };
-const S_PLUS_COLORS = ['#FFD700', '#FFA500', '#FF8C00', '#FF6347', '#FF4500', '#FF0000', '#DC143C', '#8B0000'];
-
-// Chart rendering constants
-const CHART_BAR_WIDTH = 8;
-const CHART_BAR_SPACING = 4;
-const CHART_MIN_HEIGHT = 20;
-const CHART_MAX_HEIGHT = 120;
 
 function dispatchEsc() {
   try {
@@ -395,153 +152,60 @@ let activeRunningModal = null;
 let activeConfigPanel = null;
 let mainButtonWarningInterval = null;
 
-// Inject Manual Runner styles (reuse Hunt Analyzer theme)
+// Layout of the running and results windows; their look comes from the game's own classes (BAPanelStyle)
 function injectManualRunnerStyles() {
   const styleId = 'manual-runner-styles';
   if (document.getElementById(styleId)) return;
   const style = document.createElement('style');
   style.id = styleId;
   style.textContent = `
-    :root {
-      --mr-frame-3: url("${window.BAAssets.url('3-frame')}") 6 fill;
-      --mr-frame-1: url("${window.BAAssets.url('1-frame')}") 4 fill;
-      --mr-frame-1-pressed: url("${window.BAAssets.url('1-frame-pressed')}") 4 fill;
-      --mr-frame-4: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-    }
-    /* Themed container matching Hunt Analyzer */
     .manual-runner-modal {
-      background-image: url("${window.BAAssets.url('background-darker')}");
-      background-repeat: repeat;
-      background-color: #282C34;
-      border: 6px solid transparent;
-      border-image: var(--mr-frame-3);
-      color: #ABB2BF;
-      border-radius: 6px;
-      box-shadow: 0 0 15px rgba(0,0,0,0.7);
-      padding: 0;
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      box-sizing: border-box;
+      padding: 2px;
       min-width: ${MANUAL_RUNNER_RUNNING_MODAL_CONFIG.minWidth}px;
       max-width: ${MANUAL_RUNNER_RUNNING_MODAL_CONFIG.maxWidth}px;
       max-height: min(${MANUAL_RUNNER_RUNNING_MODAL_CONFIG.maxHeight}px, calc(100vh - ${MANUAL_RUNNER_RUNNING_MODAL_CONFIG.viewportPadding * 2}px));
-      display: flex;
-      flex-direction: column;
-      z-index: 2147483647;
-      font-family: Inter, sans-serif;
-      overflow: hidden;
-      box-sizing: border-box;
     }
     .manual-runner-modal-header {
-      background-image: url("${window.BAAssets.url('background-regular')}");
-      background-repeat: repeat;
-      background-color: rgba(40,44,52,0.5);
-      border: 6px solid transparent;
-      border-image: var(--mr-frame-4);
-      margin: 2px;
-      padding: 4px;
-      flex: 0 0 auto;
+      padding: 2px 6px;
       text-align: center;
-      color: #E06C75;
-      font-weight: bold;
-      font-size: 14px;
-      text-shadow: 0 0 5px rgba(224, 108, 117, 0.7);
-      box-sizing: border-box;
+      white-space: nowrap;
     }
-    .manual-runner-modal-body {
-      background-image: url("${window.BAAssets.url('background-regular')}");
-      background-repeat: repeat;
-      background-color: rgba(40,44,52,0.5);
-      border: 6px solid transparent;
-      border-image: var(--mr-frame-4);
-      margin: 0 2px;
-      padding: 4px;
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      box-sizing: border-box;
-    }
-    .manual-runner-modal-footer {
-      display: flex;
-      justify-content: center;
-      flex: 0 0 auto;
-      border: 6px solid transparent;
-      border-image: var(--mr-frame-4);
-      background-image: url("${window.BAAssets.url('background-regular')}");
-      background-repeat: repeat;
-      background-color: rgba(40,44,52,0.5);
-      margin: 0 2px 2px 2px;
-      padding: 4px;
-      box-sizing: border-box;
-    }
-    .manual-runner-button {
-      padding: 2px 10px;
-      border: 4px solid transparent;
-      border-image: var(--mr-frame-1);
-      background-image: url("${window.BAAssets.url('background-dark')}");
-      background-repeat: repeat;
-      background-color: #4B5563;
-      color: #ABB2BF;
-      font-size: 11px;
-      font-weight: 700;
-      font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif;
-      cursor: pointer;
-      transition: color 0.2s, border-image 0.1s, filter 0.15s;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.5);
-      min-height: 24px;
-      line-height: 1.1;
-    }
-    .manual-runner-button:hover {
-      color: #9EA7B3;
-      filter: brightness(1.12);
-    }
-    .manual-runner-button:active {
-      border-image: var(--mr-frame-1-pressed);
-      filter: brightness(0.95);
-    }
-    .manual-runner-stat {
-      margin-top: 6px;
-      font-size: 12px;
-      color: #ABB2BF;
-      text-align: center;
-    }
-    .manual-runner-stat.warn { color: #E06C75; }
-    .manual-runner-stat.info { color: #61AFEF; }
     .manual-runner-live-section {
       display: flex;
       flex-direction: column;
       gap: 2px;
-      margin: 0;
-      color: #61AFEF;
-      font-size: 11px;
-      line-height: 15px;
-      font-family: Inter, sans-serif;
+      padding: 4px 6px;
     }
     .manual-runner-live-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      min-height: 15px;
+      min-height: 18px;
+      white-space: nowrap;
     }
     .manual-runner-live-label {
-      color: #ABB2BF;
-      text-align: left;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
       flex: 1 1 auto;
       min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .manual-runner-live-value {
-      color: #61AFEF;
-      text-align: right;
-      white-space: nowrap;
-      flex: 0 0 auto;
-      font-weight: 600;
-      font-size: 12px;
+    .manual-runner-live-value { flex: 0 0 auto; }
+    .manual-runner-live-row.sub { padding-left: 10px; }
+    .manual-runner-results {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
-    .manual-runner-live-value-endless {
-      color: #E06C75;
-      font-weight: 600;
-    }
+    .manual-runner-results-message { text-align: center; }
   `;
   document.head.appendChild(style);
 }
@@ -640,7 +304,6 @@ const modalManager = new ModalManager();
 
 // Add a global function to forcefully close all analysis modals
 function forceCloseAllModals() {
-  clearManualRunnerModalLayoutCleanup();
   modalManager.closeAll();
 }
 
@@ -653,15 +316,6 @@ class AnalysisState {
     this.forceStopFlag = false;
   }
 
-  /** @deprecated use forceStopFlag — kept as accessor for older call sites */
-  get forceStop() {
-    return this.forceStopFlag;
-  }
-
-  set forceStop(value) {
-    this.forceStopFlag = !!value;
-  }
-  
   canStart() {
     return this.state === ANALYSIS_STATES.IDLE;
   }
@@ -1738,6 +1392,7 @@ async function waitForGameCompletion(analysisId) {
   // Reset reward screen state at start (should already be false, but ensure it)
   rewardScreenOpen = false;
   let skippedThisRun = false;
+  let stopSkipDeadline = null;
   
   // Promise-based approach: wait for callback to fire or timeout
   const maxWaitMs = 240000; // 4 minutes max
@@ -1766,29 +1421,24 @@ async function waitForGameCompletion(analysisId) {
         return;
       }
       
-      // Check for force-stop - abort immediately
-      if (analysisState.forceStop && analysisState.isStopping()) {
-        console.log('[Manual Runner] Force stop detected during wait - aborting immediately');
-        clearInterval(intervalId);
-        rewardScreenOpenedCallback = null;
-        reject('force_stopped');
-        return;
-      }
-      
-      if (!analysisState.isRunning()) {
-        // Don't abort - let the current run finish (reward screen will still be captured)
-        // The main loop will check this after the run completes
-        // UNLESS force-stop was requested
-        if (analysisState.forceStop) {
-          console.log('[Manual Runner] Force stop requested - aborting wait immediately');
+      // Stop clicked: skip the battle when the game allows it, so it still counts and its loot is handled.
+      // Otherwise stop waiting; the battle plays out on the board behind the results.
+      if (analysisState.isStopping()) {
+        if (stopSkipDeadline === null && (skipInProgress || await handleSkipDetection('[Manual Runner] Stop requested - skipping the current battle'))) {
+          skippedThisRun = true;
+          stopSkipDeadline = performance.now() + STOP_SKIP_WAIT_MS;
+        }
+        if (getOpenRewardsStateWithFallback()) {
+          clearInterval(intervalId);
+          rewardScreenOpenedCallback = null;
+          resolve('stop_skip');
+        } else if (stopSkipDeadline === null || performance.now() > stopSkipDeadline) {
+          console.log('[Manual Runner] Stop requested - not waiting for the current battle');
           clearInterval(intervalId);
           rewardScreenOpenedCallback = null;
           reject('force_stopped');
-          return;
         }
-        if (checkCount === 1) {
-          console.log('[Manual Runner] Stop requested - letting current run finish naturally');
-        }
+        return;
       }
       
       // Check for skip — keep waiting for reward screen; loot handling runs after battle ends
@@ -3542,24 +3192,13 @@ function createTextElement(tag, { id, text, style, className } = {}) {
   return el;
 }
 
-const GOLD_VALUE_STYLE = 'text-align: right; color: #FFD700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
-
-function appendStatRow(container, labelText, valueText, { labelStyle, valueStyle } = {}) {
-  const defaultLabelStyle = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
-  const defaultValueStyle = 'text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
-
-  const label = createTextElement('div', {
-    text: labelText,
-    style: labelStyle || defaultLabelStyle
-  });
-
-  const value = createTextElement('div', {
-    text: valueText,
-    style: valueStyle || defaultValueStyle
-  });
-
-  container.appendChild(label);
-  container.appendChild(value);
+function appendStatRow(container, labelText, valueText, { valueClass = 'text-whiteHighlight', valueColor = '', sub = false } = {}) {
+  const row = createTextElement('div', { className: `manual-runner-live-row${sub ? ' sub' : ''}` });
+  const label = createTextElement('div', { text: labelText, className: 'manual-runner-live-label' });
+  const value = createTextElement('div', { text: valueText, className: `manual-runner-live-value ${valueClass}` });
+  if (valueColor) value.style.color = valueColor;
+  row.append(label, value);
+  container.appendChild(row);
   return { label, value };
 }
 
@@ -3842,8 +3481,11 @@ async function runUntilVictory(targetRankPoints = null, statusCallback = null) {
         skipCount += 1;
       }
 
-      await ensureRewardScreenHandled();
-      await waitForModCoordinationTasks({ context: `post-attempt cleanup ${attemptCount}` });
+      // A battle left running after Stop has no loot screen to wait for
+      if (!result.forceStopped || getOpenRewardsStateWithFallback()) {
+        await ensureRewardScreenHandled();
+        await waitForModCoordinationTasks({ context: `post-attempt cleanup ${attemptCount}` });
+      }
 
       if (result.forceStopped) {
         userForceStopped = true;
@@ -4340,186 +3982,64 @@ function createConfigPanel() {
     Object.assign(config, panelConfig);
   }
   
+  const field = (tag, props) => Object.assign(document.createElement(tag), props);
+  const checkbox = (id, checked) => field('input', { type: 'checkbox', id, checked: !!checked });
+  const number = (id, value, min, max) => field('input', { type: 'number', id, min, max, value });
   const content = document.createElement('div');
-  content.style.cssText = 'display: flex; flex-direction: column; gap: 8px;';
-
-  const createSection = (title, sectionId, defaultExpanded) => {
-    if (api?.ui?.createConfigSection) {
-      return api.ui.createConfigSection({
-        title,
-        modId: MOD_ID,
-        sectionId,
-        defaultExpanded,
-        parent: content
-      }).body;
-    }
-    const section = document.createElement('fieldset');
-    section.style.cssText = 'border: 1px solid #666; border-radius: 4px; padding: 4px 8px 6px; margin: 0;';
-    const legend = document.createElement('legend');
-    legend.textContent = title;
-    legend.style.cssText = 'font-weight: bold; color: #0c6;';
-    section.appendChild(legend);
-    const body = document.createElement('div');
-    body.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
-    section.appendChild(body);
-    content.appendChild(section);
-    return body;
-  };
-
-  const runBody = createSection(t('mods.manualRunner.sectionRunConditions'), 'run-conditions', true);
-  const optionsBody = createSection(t('mods.manualRunner.sectionOptions'), 'options', false);
-
-  // Stop condition dropdown
-  const stopContainer = document.createElement('div');
-  stopContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px;';
-  const stopLabel = document.createElement('label');
-  stopLabel.textContent = t('mods.manualRunner.stopWhenLabel');
-  const stopSelect = document.createElement('select');
-  stopSelect.id = `${CONFIG_PANEL_ID}-stop-select`;
-  stopSelect.style.cssText = 'min-width: 160px; background-color: #222; color: #fff; border: 1px solid #444; padding: 4px; border-radius: 4px;';
-  const optAny = document.createElement('option');
-  optAny.value = 'any';
-  optAny.textContent = t('mods.manualRunner.stopWhenAny');
-  const optMax = document.createElement('option');
-  optMax.value = 'max';
-  optMax.textContent = t('mods.manualRunner.stopWhenMax');
-  const optMaxFloor = document.createElement('option');
-  optMaxFloor.value = 'maxFloor';
-  optMaxFloor.textContent = t('mods.manualRunner.stopWhenMaxFloor') || 'Maximum Floor';
-  const optRounds = document.createElement('option');
-  optRounds.value = 'rounds';
-  optRounds.textContent = t('mods.manualRunner.stopWhenRounds') || 'After X rounds';
-  stopSelect.appendChild(optAny);
-  stopSelect.appendChild(optMax);
-  stopSelect.appendChild(optMaxFloor);
-  stopSelect.appendChild(optRounds);
-  stopSelect.value = panelConfig.stopCondition || 'max';
-  stopContainer.appendChild(stopLabel);
-  stopContainer.appendChild(stopSelect);
-  runBody.appendChild(stopContainer);
-
-  // Stop when ticks reached input (hidden and disabled when maxFloor is selected)
-  const stopWhenTicksContainer = document.createElement('div');
-  stopWhenTicksContainer.id = `${CONFIG_PANEL_ID}-stop-when-ticks-container`;
-  stopWhenTicksContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-  stopWhenTicksContainer.style.display =
-    (panelConfig.stopCondition === 'maxFloor' || panelConfig.stopCondition === 'rounds') ? 'none' : 'flex';
-  
-  const stopWhenTicksLabel = document.createElement('label');
-  stopWhenTicksLabel.textContent = t('mods.manualRunner.stopWhenTicksReachedLabel');
-  
-  const stopWhenTicksInput = document.createElement('input');
-  stopWhenTicksInput.type = 'number';
-  stopWhenTicksInput.id = `${CONFIG_PANEL_ID}-stop-when-ticks-input`;
-  stopWhenTicksInput.min = '0';
-  stopWhenTicksInput.max = '3840'; // 4 minutes (240,000ms / 62.5ms per tick = 3,840 ticks)
-  stopWhenTicksInput.value = panelConfig.stopWhenTicksReached || 0;
-  stopWhenTicksInput.style.cssText = 'width: 80px; text-align: center; background-color: #333; color: #fff; border: 1px solid #555; padding: 4px 8px; border-radius: 4px;';
-  stopWhenTicksInput.disabled =
-    (panelConfig.stopCondition === 'maxFloor' || panelConfig.stopCondition === 'rounds');
-  
-  stopWhenTicksContainer.appendChild(stopWhenTicksLabel);
-  stopWhenTicksContainer.appendChild(stopWhenTicksInput);
-  runBody.appendChild(stopWhenTicksContainer);
-
-  // Maximum floor input (only shown when maxFloor mode is selected)
-  const maxFloorContainer = document.createElement('div');
-  maxFloorContainer.id = `${CONFIG_PANEL_ID}-max-floor-container`;
-  maxFloorContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-  maxFloorContainer.style.display = panelConfig.stopCondition === 'maxFloor' ? 'flex' : 'none';
-  
-  const maxFloorLabel = document.createElement('label');
-  maxFloorLabel.textContent = t('mods.manualRunner.maxFloorLabel') || 'Maximum Floor:';
-  
-  const maxFloorInput = document.createElement('input');
-  maxFloorInput.type = 'number';
-  maxFloorInput.id = `${CONFIG_PANEL_ID}-max-floor-input`;
-  maxFloorInput.min = '0';
-  maxFloorInput.max = '15';
-  maxFloorInput.value = panelConfig.maxFloor !== undefined ? panelConfig.maxFloor : 10;
-  maxFloorInput.style.cssText = 'width: 80px; text-align: center; background-color: #333; color: #fff; border: 1px solid #555; padding: 4px 8px; border-radius: 4px;';
-  
-  maxFloorContainer.appendChild(maxFloorLabel);
-  maxFloorContainer.appendChild(maxFloorInput);
-  runBody.appendChild(maxFloorContainer);
-
-  // Stop after rounds input (0 = endless)
-  const roundsContainer = document.createElement('div');
-  roundsContainer.id = `${CONFIG_PANEL_ID}-rounds-container`;
-  roundsContainer.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-  roundsContainer.style.display = panelConfig.stopCondition === 'rounds' ? 'flex' : 'none';
-
-  const roundsLabel = document.createElement('label');
-  roundsLabel.textContent = t('mods.manualRunner.stopAfterRoundsLabel') || 'Stop after rounds (0 = endless):';
-
-  const roundsInput = document.createElement('input');
-  roundsInput.type = 'number';
-  roundsInput.id = `${CONFIG_PANEL_ID}-rounds-input`;
-  roundsInput.min = '0';
-  roundsInput.max = '9999';
-  roundsInput.value = panelConfig.stopAfterRounds || 0;
-  roundsInput.style.cssText = 'width: 80px; text-align: center; background-color: #333; color: #fff; border: 1px solid #555; padding: 4px 8px; border-radius: 4px;';
-
-  roundsContainer.appendChild(roundsLabel);
-  roundsContainer.appendChild(roundsInput);
-  runBody.appendChild(roundsContainer);
-
-  // Show/hide max floor input and stop when ticks input based on stop condition selection
-  stopSelect.addEventListener('change', () => {
-    const isMaxFloor = stopSelect.value === 'maxFloor';
-    const isRounds = stopSelect.value === 'rounds';
-    maxFloorContainer.style.display = isMaxFloor ? 'flex' : 'none';
-    roundsContainer.style.display = isRounds ? 'flex' : 'none';
-    stopWhenTicksContainer.style.display = (isMaxFloor || isRounds) ? 'none' : 'flex';
-    stopWhenTicksInput.disabled = (isMaxFloor || isRounds);
+  const section = (titleKey, sectionId) => api.ui.createConfigSection({ title: t(titleKey), sectionId, parent: content }).body;
+  const row = (parent, labelKey, control, warning = '') => api.ui.createConfigRow({
+    label: t(labelKey), controls: [control], warning, parent
   });
 
-  // Hide game board checkbox
-  const hideContainer = document.createElement('div');
-  hideContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  
-  const hideInput = document.createElement('input');
-  hideInput.type = 'checkbox';
-  hideInput.id = `${CONFIG_PANEL_ID}-hide-input`; // Make ID unique to this panel
-  hideInput.checked = Boolean(panelConfig.hideGameBoard); // Explicit boolean conversion
-  
-  const hideLabel = document.createElement('label');
-  hideLabel.htmlFor = hideInput.id;
-  hideLabel.textContent = t('mods.manualRunner.hideGameBoardDuringRuns');
-  
-  hideContainer.appendChild(hideInput);
-  hideContainer.appendChild(hideLabel);
-  optionsBody.appendChild(hideContainer);
+  const runBody = section('mods.manualRunner.sectionRunConditions', 'run-conditions');
+  const optionsBody = section('mods.manualRunner.sectionOptions', 'options');
 
-  // Enable auto-refill stamina (Bestiary Automator integration)
-  const refillContainer = document.createElement('div');
-  refillContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  const refillInput = document.createElement('input');
-  refillInput.type = 'checkbox';
-  refillInput.id = `${CONFIG_PANEL_ID}-refill-input`;
-  refillInput.checked = Boolean(panelConfig.enableAutoRefillStamina);
-  const refillLabel = document.createElement('label');
-  refillLabel.htmlFor = refillInput.id;
-  refillLabel.textContent = t('mods.manualRunner.enableAutoRefill');
-  refillContainer.appendChild(refillInput);
-  refillContainer.appendChild(refillLabel);
-  optionsBody.appendChild(refillContainer);
+  const stopSelect = field('select', { id: `${CONFIG_PANEL_ID}-stop-select` });
+  stopSelect.append(
+    new Option(t('mods.manualRunner.stopWhenAny'), 'any'),
+    new Option(t('mods.manualRunner.stopWhenMax'), 'max'),
+    new Option(t('mods.manualRunner.stopWhenMaxFloor'), 'maxFloor'),
+    new Option(t('mods.manualRunner.stopWhenRounds'), 'rounds')
+  );
+  stopSelect.value = panelConfig.stopCondition || 'max';
+  row(runBody, 'mods.manualRunner.stopWhenLabel', stopSelect);
 
-  // Enable auto-sell creatures
-  const sellContainer = document.createElement('div');
-  sellContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  const sellInput = document.createElement('input');
-  sellInput.type = 'checkbox';
-  sellInput.id = `${CONFIG_PANEL_ID}-sell-input`;
-  sellInput.checked = Boolean(panelConfig.enableAutoSellCreatures);
-  const sellLabel = document.createElement('label');
-  sellLabel.htmlFor = sellInput.id;
-  sellLabel.textContent = t('mods.manualRunner.enableAutoSell');
-  const sellWarningIcon = document.createElement('span');
-  sellWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
-  sellWarningIcon.title = t('mods.manualRunner.autosellSealedTooltip');
+  // 3840 ticks = 4 minutes (240,000ms / 62.5ms per tick)
+  const stopWhenTicksInput = number(`${CONFIG_PANEL_ID}-stop-when-ticks-input`, panelConfig.stopWhenTicksReached || 0, 0, 3840);
+  const { row: stopWhenTicksRow } = row(runBody, 'mods.manualRunner.stopWhenTicksReachedLabel', stopWhenTicksInput);
+  const maxFloorInput = number(`${CONFIG_PANEL_ID}-max-floor-input`, panelConfig.maxFloor ?? 10, 0, 15);
+  const { row: maxFloorRow } = row(runBody, 'mods.manualRunner.maxFloorLabel', maxFloorInput);
+  const roundsInput = number(`${CONFIG_PANEL_ID}-rounds-input`, panelConfig.stopAfterRounds || 0, 0, 9999);
+  const { row: roundsRow } = row(runBody, 'mods.manualRunner.stopAfterRoundsLabel', roundsInput);
+
+  // Each run condition shows only its own number field
+  const updateConditionRows = () => {
+    const isMaxFloor = stopSelect.value === 'maxFloor';
+    const isRounds = stopSelect.value === 'rounds';
+    maxFloorRow.hidden = !isMaxFloor;
+    roundsRow.hidden = !isRounds;
+    stopWhenTicksRow.hidden = isMaxFloor || isRounds;
+    stopWhenTicksInput.disabled = isMaxFloor || isRounds;
+  };
+  stopSelect.addEventListener('change', updateConditionRows);
+  updateConditionRows();
+
+  const hideInput = checkbox(`${CONFIG_PANEL_ID}-hide-input`, panelConfig.hideGameBoard);
+  row(optionsBody, 'mods.manualRunner.hideGameBoardDuringRuns', hideInput);
+  const refillInput = checkbox(`${CONFIG_PANEL_ID}-refill-input`, panelConfig.enableAutoRefillStamina);
+  row(optionsBody, 'mods.manualRunner.enableAutoRefill', refillInput);
+  const sellInput = checkbox(`${CONFIG_PANEL_ID}-sell-input`, panelConfig.enableAutoSellCreatures);
+  const { warningIcon: sellWarningIcon } = row(optionsBody, 'mods.manualRunner.enableAutoSell', sellInput,
+    t('mods.manualRunner.autosellSealedTooltip'));
   sellWarningIcon.setAttribute('aria-label', t('mods.manualRunner.autosellSealedAria'));
-  sellWarningIcon.style.cssText = 'display: none; color: #f1c40f; font-weight: bold; cursor: help; margin-left: 2px;';
+  // Sealed drops from manual runs (serverResults)
+  const injectInput = checkbox(`${CONFIG_PANEL_ID}-inject-input`, panelConfig.enableAutoInjectSealedCreatures);
+  const { warningIcon: injectWarningIcon } = row(optionsBody, 'mods.manualRunner.enableAutoInjectSealed', injectInput,
+    t('mods.manualRunner.autoInjectWarningTooltip'));
+  injectWarningIcon.setAttribute('aria-label', t('mods.manualRunner.autoInjectSealedAria'));
+  // Only for skips that cost stamina; free skips are always clicked
+  const staminaSkipInput = checkbox(`${CONFIG_PANEL_ID}-stamina-skip-input`, panelConfig.enableStaminaSkip);
+  row(optionsBody, 'mods.manualRunner.enableStaminaSkip', staminaSkipInput);
 
   const updateAutoSellWarning = () => {
     const currentFloor = getCurrentFloor();
@@ -4527,32 +4047,9 @@ function createConfigPanel() {
     const currentOrTargetFloor = Math.max(currentFloor, maxFloorValue);
     const canReachFloorElevenPlus = (stopSelect.value === 'maxFloor' && maxFloorValue >= 11) || currentOrTargetFloor >= 11;
     const showWarning = sellInput.checked && canReachFloorElevenPlus;
-    sellWarningIcon.style.display = showWarning ? 'inline-block' : 'none';
+    sellWarningIcon.hidden = !showWarning;
     updateAutoInjectWarning();
   };
-
-  sellContainer.appendChild(sellInput);
-  sellContainer.appendChild(sellWarningIcon);
-  sellContainer.appendChild(sellLabel);
-  optionsBody.appendChild(sellContainer);
-
-  // Auto-inject sealed creatures (manual-mode drops via serverResults)
-  const injectContainer = document.createElement('div');
-  injectContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  const injectInput = document.createElement('input');
-  injectInput.type = 'checkbox';
-  injectInput.id = `${CONFIG_PANEL_ID}-inject-input`;
-  injectInput.checked = Boolean(panelConfig.enableAutoInjectSealedCreatures);
-  const injectLabel = document.createElement('label');
-  injectLabel.htmlFor = injectInput.id;
-  injectLabel.textContent = t('mods.manualRunner.enableAutoInjectSealed') || 'Auto-inject sealed creatures';
-  const injectWarningIcon = document.createElement('span');
-  injectWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
-  injectWarningIcon.title =
-    t('mods.manualRunner.autoInjectWarningTooltip') ||
-    'Injects sealed drops into matching awakened creatures (costs gold). Runs before autosell when both are enabled.';
-  injectWarningIcon.setAttribute('aria-label', t('mods.manualRunner.autoInjectSealedAria'));
-  injectWarningIcon.style.cssText = 'display: none; color: #f1c40f; font-weight: bold; cursor: help; margin-left: 2px;';
 
   const updateAutoInjectWarning = () => {
     const currentFloor = getCurrentFloor();
@@ -4560,27 +4057,8 @@ function createConfigPanel() {
     const currentOrTargetFloor = Math.max(currentFloor, maxFloorValue);
     const canReachFloorElevenPlus =
       (stopSelect.value === 'maxFloor' && maxFloorValue >= 11) || currentOrTargetFloor >= 11;
-    injectWarningIcon.style.display = injectInput.checked && canReachFloorElevenPlus ? 'inline-block' : 'none';
+    injectWarningIcon.hidden = !(injectInput.checked && canReachFloorElevenPlus);
   };
-
-  injectContainer.appendChild(injectInput);
-  injectContainer.appendChild(injectWarningIcon);
-  injectContainer.appendChild(injectLabel);
-  optionsBody.appendChild(injectContainer);
-
-  // Auto-skip when skip costs stamina (toggleable; normal free skips are always auto-clicked)
-  const staminaSkipContainer = document.createElement('div');
-  staminaSkipContainer.style.cssText = 'display: flex; align-items: center; gap: 8px;';
-  const staminaSkipInput = document.createElement('input');
-  staminaSkipInput.type = 'checkbox';
-  staminaSkipInput.id = `${CONFIG_PANEL_ID}-stamina-skip-input`;
-  staminaSkipInput.checked = Boolean(panelConfig.enableStaminaSkip);
-  const staminaSkipLabel = document.createElement('label');
-  staminaSkipLabel.htmlFor = staminaSkipInput.id;
-  staminaSkipLabel.textContent = t('mods.manualRunner.enableStaminaSkip');
-  staminaSkipContainer.appendChild(staminaSkipInput);
-  staminaSkipContainer.appendChild(staminaSkipLabel);
-  optionsBody.appendChild(staminaSkipContainer);
 
   sellInput.addEventListener('change', updateAutoSellWarning);
   injectInput.addEventListener('change', updateAutoInjectWarning);
@@ -4594,19 +4072,35 @@ function createConfigPanel() {
   
   // Add warning message if no ally creatures
   if (!hasAlly) {
-    const noAllyWarning = createTextElement('div', {
-      style: 'color: #e74c3c; margin-top: 8px; padding: 8px; background-color: rgba(231, 76, 60, 0.1); border-radius: 4px; font-size: 0.9em;'
-    });
+    const noAllyWarning = createTextElement('div', { className: 'ba-cfg-warning' });
     window.BANativeIcon.setText(noAllyWarning, t('mods.boardAnalyzer.noAllyWarning'));
     content.appendChild(noAllyWarning);
   }
   
-  // Create buttons array - use closure to access hideInput directly
+  // While runs are going the live config stays as it is: the new settings apply from the next start.
+  const saveSettings = () => {
+    const values = {
+      hideGameBoard: hideInput.checked,
+      stopCondition: stopSelect.value,
+      enableAutoRefillStamina: refillInput.checked,
+      enableAutoSellCreatures: sellInput.checked,
+      enableAutoInjectSealedCreatures: injectInput.checked,
+      enableStaminaSkip: staminaSkipInput.checked,
+      stopWhenTicksReached: parseInt(stopWhenTicksInput.value, 10) || 0,
+      stopAfterRounds: parseInt(roundsInput.value, 10) || 0,
+      maxFloor: parseInt(maxFloorInput.value, 10) || 0
+    };
+    if (analysisState.isIdle()) Object.assign(config, values);
+    saveConfig({ silent: true }, { ...config, ...values });
+    api.service.updateScriptConfig(context.hash, values);
+  };
+
+  // Create buttons array
   const buttons = [
     {
       text: t('common.start'),
       primary: true,
-      disabled: !hasAlly || !analysisState.canStart(), // Disable if no ally creatures or already running
+      disabled: !hasAlly, // stays clickable while a run is stopping: the click resets a stuck state
       onClick: () => {
         // Double-check ally creatures (in case board changed since panel opened)
         if (!hasAllyCreaturesOnBoard()) {
@@ -4629,33 +4123,7 @@ function createConfigPanel() {
           return;
         }
         
-        // Update configuration using the direct reference
-        config.hideGameBoard = hideInput.checked;
-        config.stopCondition = stopSelect.value;
-        config.enableAutoRefillStamina = refillInput.checked;
-        config.enableAutoSellCreatures = sellInput.checked;
-        config.enableAutoInjectSealedCreatures = injectInput.checked;
-        config.enableStaminaSkip = staminaSkipInput.checked;
-        config.stopWhenTicksReached = parseInt(document.getElementById(`${CONFIG_PANEL_ID}-stop-when-ticks-input`).value, 10) || 0;
-        config.stopAfterRounds = parseInt(roundsInput.value, 10) || 0;
-        config.maxFloor = parseInt(maxFloorInput.value, 10) || 10;
-        // Clamp maxFloor to valid range
-        if (config.maxFloor < 0) config.maxFloor = 0;
-        if (config.maxFloor > 15) config.maxFloor = 15;
-        if (config.stopAfterRounds < 0) config.stopAfterRounds = 0;
-        if (config.stopAfterRounds > 9999) config.stopAfterRounds = 9999;
-        saveConfig({ silent: true });
-        api.service.updateScriptConfig(context.hash, {
-          hideGameBoard: config.hideGameBoard,
-          stopCondition: config.stopCondition,
-          enableAutoRefillStamina: config.enableAutoRefillStamina,
-          enableAutoSellCreatures: config.enableAutoSellCreatures,
-          enableAutoInjectSealedCreatures: config.enableAutoInjectSealedCreatures,
-          enableStaminaSkip: config.enableStaminaSkip,
-          stopWhenTicksReached: config.stopWhenTicksReached,
-          stopAfterRounds: config.stopAfterRounds,
-          maxFloor: config.maxFloor
-        });
+        saveSettings();
         logConfigSummary('Start');
         
         // Close config panel
@@ -4672,54 +4140,16 @@ function createConfigPanel() {
       }
     },
     {
-      text: t('common.save'),
-      primary: false,
-      disabled: !analysisState.canStart(),
-      onClick: () => {
-        // Use direct reference to the checkbox element
-        config.hideGameBoard = hideInput.checked;
-        config.stopCondition = stopSelect.value;
-        config.enableAutoRefillStamina = refillInput.checked;
-        config.enableAutoSellCreatures = sellInput.checked;
-        config.enableAutoInjectSealedCreatures = injectInput.checked;
-        config.enableStaminaSkip = staminaSkipInput.checked;
-        config.stopWhenTicksReached = parseInt(document.getElementById(`${CONFIG_PANEL_ID}-stop-when-ticks-input`).value, 10) || 0;
-        config.stopAfterRounds = parseInt(roundsInput.value, 10) || 0;
-        config.maxFloor = parseInt(maxFloorInput.value, 10) || 10;
-        // Clamp maxFloor to valid range
-        if (config.maxFloor < 0) config.maxFloor = 0;
-        if (config.maxFloor > 15) config.maxFloor = 15;
-        if (config.stopAfterRounds < 0) config.stopAfterRounds = 0;
-        if (config.stopAfterRounds > 9999) config.stopAfterRounds = 9999;
-        saveConfig({ silent: true });
-        api.service.updateScriptConfig(context.hash, {
-          hideGameBoard: config.hideGameBoard,
-          stopCondition: config.stopCondition,
-          enableAutoRefillStamina: config.enableAutoRefillStamina,
-          enableAutoSellCreatures: config.enableAutoSellCreatures,
-          enableAutoInjectSealedCreatures: config.enableAutoInjectSealedCreatures,
-          enableStaminaSkip: config.enableStaminaSkip,
-          stopWhenTicksReached: config.stopWhenTicksReached,
-          stopAfterRounds: config.stopAfterRounds,
-          maxFloor: config.maxFloor
-        });
-        logConfigSummary('Config saved');
-      }
-    },
-    {
-      text: t('common.cancel'),
+      text: t('common.close'),
       primary: false
     }
   ];
 
-  // Separator and credit footer
-  const separator = document.createElement('div');
-  separator.style.cssText = 'margin-top: 8px; border-top: 1px solid #444; opacity: 0.6;';
   const credit = document.createElement('div');
-  credit.style.cssText = 'margin-top: 2px; font-size: 11px; font-style: italic; color: #aaa; text-align: right;';
-  const linkHtml = '<a href="https://bestiaryarena.com/profile/btlucas" target="_blank" rel="noopener noreferrer" style="color:#61AFEF; text-decoration: underline;">btlucas</a>';
+  credit.className = 'ba-cfg-muted';
+  credit.style.cssText = 'margin-top: 6px; text-align: right;';
+  const linkHtml = '<a href="https://bestiaryarena.com/profile/btlucas" target="_blank" rel="noopener noreferrer">btlucas</a>';
   credit.innerHTML = t('mods.manualRunner.madeWithHelp').replace('{link}', linkHtml);
-  content.appendChild(separator);
   content.appendChild(credit);
 
   // Create and return the config panel
@@ -4728,21 +4158,10 @@ function createConfigPanel() {
     title: t('mods.manualRunner.configTitle'),
     modId: MOD_ID,
     content: content,
-    buttons: buttons
+    buttons: buttons,
+    footerNote: t('common.settingsAutoSave'),
+    onChange: saveSettings
   });
-  
-  // Manually disable Start button if no ally creatures (in case disabled property isn't supported)
-  if (!hasAlly && panel && panel.element) {
-    setTimeout(() => {
-      // Find the Start button in the panel and disable it
-      const startButton = panel.element.querySelector('button');
-        if (startButton && startButton.textContent.trim() === t('common.start')) {
-        startButton.disabled = true;
-        startButton.style.opacity = '0.5';
-        startButton.style.cursor = 'not-allowed';
-      }
-    }, 50);
-  }
   
   activeConfigPanel = panel;
   return panel;
@@ -4788,7 +4207,7 @@ function showRunningAnalysisModal(
   forceCloseAllModals();
   
   const content = document.createElement('div');
-  content.className = 'manual-runner-live-section';
+  content.className = `manual-runner-live-section ${window.BAPanelStyle.classes.inset}`;
 
   const createLiveRow = (labelText, valueText, valueId, iconSrc = null) => {
     const row = document.createElement('div');
@@ -4815,7 +4234,7 @@ function showRunningAnalysisModal(
     const value = createTextElement('span', {
       id: valueId,
       text: valueText,
-      className: 'manual-runner-live-value'
+      className: 'manual-runner-live-value text-whiteHighlight'
     });
 
     row.appendChild(label);
@@ -4851,12 +4270,12 @@ function showRunningAnalysisModal(
     'manual-runner-win-loss'
   );
   if (winLossValue) {
-    winLossValue.style.color = '#98C379';
+    winLossValue.classList.replace('text-whiteHighlight', 'text-ally');
   }
   
   // Add stamina usage
   const staminaValue = createLiveRow(
-    t('mods.manualRunner.staminaSpent').replace(': {n}', ':'),
+    t('mods.manualRunner.staminaSpent').replace(': {n}', ''),
     '',
     'manual-runner-stamina'
   );
@@ -4874,25 +4293,16 @@ function showRunningAnalysisModal(
   wrapper.dataset.pointerModal = 'running';
   wrapper.setAttribute('role', 'dialog');
   wrapper.setAttribute('aria-label', t('mods.manualRunner.runningHeader'));
-  // Position only; visual theme comes from CSS to match Hunt Analyzer
-  wrapper.className = 'manual-runner-modal';
-  wrapper.style.cssText = ['position: absolute','left: 12px','bottom: 12px'].join(';');
+  wrapper.className = 'manual-runner-modal frame-1 surface-regular pixel-font-14 text-whiteRegular';
 
   const header = document.createElement('div');
   header.textContent = t('mods.manualRunner.runningHeader');
-  header.className = 'manual-runner-modal-header';
-
-  const body = document.createElement('div');
-  body.className = 'manual-runner-modal-body';
-  body.appendChild(content);
-
-  const footer = document.createElement('div');
-  footer.className = 'manual-runner-modal-footer';
+  header.className = `manual-runner-modal-header ${window.BAPanelStyle.classes.inset} pixel-font-16 text-whiteBrightest`;
 
   const stopBtn = document.createElement('button');
   stopBtn.type = 'button';
   stopBtn.textContent = t('mods.manualRunner.stop');
-  stopBtn.className = 'manual-runner-button';
+  stopBtn.className = window.BAPanelStyle.classes.buttonDanger;
   stopBtn.addEventListener('click', (e) => {
       // If already stopping, force-stop everything immediately
       if (analysisState.isStopping()) {
@@ -4928,10 +4338,7 @@ function showRunningAnalysisModal(
     stopBtn.textContent = t('common.stopping');
   });
 
-  footer.appendChild(stopBtn);
-  wrapper.appendChild(header);
-  wrapper.appendChild(body);
-  wrapper.appendChild(footer);
+  wrapper.append(header, content, stopBtn);
 
   // Intentionally do not bind ESC to close the running modal.
   // The running/progress modal must remain open until Stop is clicked
@@ -5029,7 +4436,7 @@ function calculateStatistics(attempts) {
     }
     if (a.floor !== null && a.floor !== undefined) {
       floorArray.push(a.floor);
-      if (a.floor > maxFloor) maxFloor = a.floor;
+      if (a.completed && a.floor > maxFloor) maxFloor = a.floor;
       if (a.floor < minFloor) minFloor = a.floor;
     }
     staminaSpentTotal += a.staminaSpent || 0;
@@ -5102,17 +4509,17 @@ async function showResultsModal(results) {
   }
 
   setTimeout(() => {
-    clearManualRunnerModalLayoutCleanup();
-    const modalDimensions = getManualRunnerResultsModalDimensions();
+    injectManualRunnerStyles();
+    const { inset, button: buttonClass } = window.BAPanelStyle.classes;
     const content = document.createElement('div');
-    content.className = 'manual-runner-results-modal-root';
+    content.className = 'manual-runner-results pixel-font-14 text-whiteRegular';
     
     // Explain why the batch ended when it did not meet the run condition
     const abortMessage = getManualRunnerAbortMessage(results);
     if (abortMessage) {
       content.appendChild(createTextElement('div', {
         text: abortMessage,
-        style: 'text-align: center; color: #e74c3c; margin-bottom: 15px;'
+        className: 'manual-runner-results-message text-warning'
       }));
     }
     
@@ -5122,13 +4529,13 @@ async function showResultsModal(results) {
     
     // Create result statistics
     const statsContainer = document.createElement('div');
-    statsContainer.style.cssText = 'display: grid; grid-template-columns: 55% 40%; gap: 10px; margin-bottom: 20px;';
+    statsContainer.className = `manual-runner-live-section ${inset}`;
     
     appendStatRow(statsContainer, t('mods.manualRunner.totalAttempts'), stats.totalAttempts.toString());
 
     const lossAttempts = Math.max(0, stats.totalAttempts - stats.completedAttempts);
     appendStatRow(statsContainer, t('mods.manualRunner.winLoss'), formatWinratePercentWL(stats.completedAttempts, lossAttempts), {
-      valueStyle: 'text-align: right; color: #2ecc71; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'
+      valueClass: 'text-ally'
     });
 
     // Show different stats based on stop condition
@@ -5136,16 +4543,16 @@ async function showResultsModal(results) {
       // Floor mode: Show floor-related stats
       // Show max floor completed (use maxFloor which represents the highest floor reached)
       if (stats.maxFloor > 0) {
-        appendStatRow(statsContainer, t('mods.manualRunner.maxFloorCompleted') || 'Max Floor Completed:', stats.maxFloor.toString(), { valueStyle: GOLD_VALUE_STYLE });
+        appendStatRow(statsContainer, t('mods.manualRunner.maxFloorCompleted') || 'Max Floor Completed:', stats.maxFloor.toString(), { valueClass: 'text-gold' });
       }
       
       if (config.maxFloor !== undefined) {
-        appendStatRow(statsContainer, t('mods.manualRunner.targetFloor') || 'Target Floor:', config.maxFloor.toString(), { valueStyle: GOLD_VALUE_STYLE });
+        appendStatRow(statsContainer, t('mods.manualRunner.targetFloor') || 'Target Floor:', config.maxFloor.toString(), { valueClass: 'text-gold' });
       }
     } else if (config.stopCondition === 'max') {
       // Rank mode: Show rank-related stats
       if (stats.sPlusCount > 0) {
-        appendStatRow(statsContainer, t('mods.manualRunner.sPlusRate'), `${stats.sPlusRate}% (${stats.sPlusCount}/${stats.totalAttempts})`, { valueStyle: GOLD_VALUE_STYLE });
+        appendStatRow(statsContainer, t('mods.manualRunner.sPlusRate'), `${stats.sPlusRate}% (${stats.sPlusCount}/${stats.totalAttempts})`, { valueClass: 'text-gold' });
 
         try {
           const sPlusResults = attempts.filter(a => a.grade === 'S+' && a.rankPoints);
@@ -5158,17 +4565,13 @@ async function showResultsModal(results) {
             const sortedRankPoints = Object.keys(rankPointsCounts)
               .map(n => parseInt(n, 10))
               .sort((a, b) => b - a);
-            const highestRankPoints = sortedRankPoints[0];
+            const highestRankPoints = window.BARunsChart.bestSPlus(attempts);
             sortedRankPoints.forEach(rp => {
               const count = rankPointsCounts[rp];
               const rate = stats.totalAttempts > 0 ? (count / stats.totalAttempts * 100).toFixed(2) : '0.00';
-              const rankDifference = highestRankPoints - rp;
-              const idx = Math.max(0, Math.min(rankDifference, S_PLUS_COLORS.length - 1));
-              const textColor = S_PLUS_COLORS[idx];
-
               appendStatRow(statsContainer, t('mods.manualRunner.sPlusPointsRate').replace('{points}', rp), `${rate}% (${count}/${stats.totalAttempts})`, {
-                labelStyle: 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 10px; font-style: italic;',
-                valueStyle: `text-align: right; color: ${textColor}; font-style: italic;`
+                sub: true,
+                valueColor: window.BARunsChart.sPlusColor(rp, highestRankPoints)
               });
             });
           }
@@ -5183,16 +4586,16 @@ async function showResultsModal(results) {
           const playerTeamSizeForTarget = getPlayerTeamSize();
           const targetRankPoints = Math.max(0, (2 * maxTeamSizeForTarget) - playerTeamSizeForTarget);
 
-          appendStatRow(statsContainer, t('mods.manualRunner.highestRankPoints'), (stats.maxRankPoints || 0).toString(), { valueStyle: GOLD_VALUE_STYLE });
+          appendStatRow(statsContainer, t('mods.manualRunner.highestRankPoints'), (stats.maxRankPoints || 0).toString(), { valueClass: 'text-gold' });
 
-          appendStatRow(statsContainer, t('mods.manualRunner.targetRank'), `${targetRankPoints}`, { valueStyle: GOLD_VALUE_STYLE });
+          appendStatRow(statsContainer, t('mods.manualRunner.targetRank'), `${targetRankPoints}`, { valueClass: 'text-gold' });
         } catch (e) {
           console.warn('[Manual Runner] Could not compute target rank points for display:', e);
         }
       }
 
       if (stats.maxRankPoints > 0) {
-        appendStatRow(statsContainer, t('mods.manualRunner.maxRankPoints'), stats.maxRankPoints.toString(), { valueStyle: GOLD_VALUE_STYLE });
+        appendStatRow(statsContainer, t('mods.manualRunner.maxRankPoints'), stats.maxRankPoints.toString(), { valueClass: 'text-gold' });
       }
     }
 
@@ -5210,7 +4613,7 @@ async function showResultsModal(results) {
     if (finalVictory && results.finalResult) {
       content.appendChild(createTextElement('div', {
         text: t('mods.manualRunner.victoryAchieved'),
-        style: 'text-align: center; color: #2ecc71; margin-bottom: 15px; font-size: 1.2em; font-weight: bold;'
+        className: 'manual-runner-results-message pixel-font-16 text-ally'
       }));
 
       const finalResultText =
@@ -5221,236 +4624,53 @@ async function showResultsModal(results) {
     
     content.appendChild(statsContainer);
 
-    // Show floor-based chart for maxFloor mode if there are victories
-    if (config.stopCondition === 'maxFloor') {
-      const victoryAttempts = attempts.filter(a => a && (a.completed || a.victory) && a.floor !== null && a.floor !== undefined);
-      if (victoryAttempts.length > 0) {
-        // Sort victories by floor, then by order in attempts array
-        // Array.prototype.sort is stable, so ties keep attempt order
-        const sortedVictories = [...victoryAttempts].sort((a, b) => a.floor - b.floor);
-        
-        // Find max ticks for scaling
-        const maxTicks = Math.max(...sortedVictories.map(v => v.ticks), 1);
-        
-        // Create floor chart
-        const chartContainer = document.createElement('div');
-        chartContainer.style.cssText = 'margin-top: 20px; border: 1px solid #333; padding: 10px;';
-        
-        const chartTitle = document.createElement('div');
-        chartTitle.textContent = t('mods.manualRunner.floorVictoriesChart') || 'Floor Victories';
-        chartTitle.style.cssText = 'text-align: center; color: #3498db; margin-bottom: 15px; font-size: 0.9em; font-weight: 500;';
-        chartContainer.appendChild(chartTitle);
-        
-        // Create scrollable chart area (matching Board Analyzer style)
-        const scrollWrapper = document.createElement('div');
-        scrollWrapper.style.cssText = `
-          width: 246px;
-          height: 150px;
-          overflow-x: auto;
-          overflow-y: hidden;
-          border: 1px solid #555;
-          border-radius: 4px;
-          position: relative;
-          padding-left: 2px;
-          padding-right: 2px;
-        `;
-        
-        const barsContainer = document.createElement('div');
-        barsContainer.style.cssText = 'height: 150px; position: relative;';
-        
-        // Calculate dimensions - fit up to 15 floors, estimate max 10 victories per floor = 150 bars max
-        // But we'll calculate actual width based on actual victories
-        const spacing = CHART_BAR_SPACING;
-        const barWidth = CHART_BAR_WIDTH;
-        const totalChartWidth = sortedVictories.length * (barWidth + spacing) - spacing;
-        
-        // Update container width
-        barsContainer.style.width = `${totalChartWidth}px`;
-        
-        // Create bars for each victory (matching Board Analyzer style)
-        sortedVictories.forEach((victory, index) => {
-          const barHeight = Math.max(CHART_MIN_HEIGHT, Math.floor((victory.ticks / maxTicks) * CHART_MAX_HEIGHT));
-          const bar = document.createElement('div');
-          
-          const barColor = GRADE_BAR_COLORS[victory.grade] || GRADE_BAR_COLORS.default;
-          
-          bar.style.cssText = `
-            position: absolute;
-            bottom: 0;
-            left: ${index * (barWidth + spacing)}px;
-            width: ${barWidth}px;
-            height: ${barHeight}px;
-            background-color: ${barColor};
-            transition: height 0.3s ease;
-            cursor: pointer;
-            border: 1px solid transparent;
-            z-index: 1;
-            display: block;
-            box-sizing: border-box;
-          `;
-          
-          // Tooltip
-          let tooltipText = `Floor ${victory.floor}: ${victory.ticks} ticks, Grade: ${victory.grade || 'N/A'}`;
-          if (victory.seed) {
-            tooltipText += `, Seed: ${victory.seed}`;
-          }
-          tooltipText += `\n${t('mods.manualRunner.clickToCopyReplay') || 'Click to copy replay'}`;
-          bar.title = tooltipText;
-          
-          // Hover effects
-          bar.addEventListener('mouseenter', () => {
-            bar.style.border = '1px solid white';
-            bar.style.transform = 'scale(1.1)';
-          });
-          bar.addEventListener('mouseleave', () => {
-            bar.style.border = '1px solid transparent';
-            bar.style.transform = 'scale(1)';
-          });
-          
-          // Click handler to copy replay
-          bar.addEventListener('click', () => copyAttemptReplay(victory));
-          
-          barsContainer.appendChild(bar);
-        });
-        
-        // Add floor labels below the chart
-        const labelsContainer = document.createElement('div');
-        labelsContainer.style.cssText = `
-          width: 246px;
-          height: 20px;
-          margin-top: 5px;
-          position: relative;
-          overflow-x: auto;
-          overflow-y: hidden;
-        `;
-        
-        const labelsInner = document.createElement('div');
-        labelsInner.style.cssText = `
-          height: 20px;
-          position: relative;
-          width: ${totalChartWidth}px;
-        `;
-        
-        // Group victories by floor to show labels
-        const victoriesByFloor = {};
-        sortedVictories.forEach((victory, index) => {
-          const floor = victory.floor;
-          if (!victoriesByFloor[floor]) {
-            victoriesByFloor[floor] = { startIndex: index, count: 0 };
-          }
-          victoriesByFloor[floor].count++;
-        });
-        
-        // Create floor labels positioned under their bars (matching bar positions)
-        Object.keys(victoriesByFloor).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).forEach(floor => {
-          const { startIndex, count } = victoriesByFloor[floor];
-          const label = document.createElement('div');
-          label.textContent = `F${floor}`;
-          const labelLeft = startIndex * (barWidth + spacing);
-          const labelWidth = (count * (barWidth + spacing)) - spacing;
-          label.style.cssText = `
-            position: absolute;
-            left: ${labelLeft}px;
-            width: ${labelWidth}px;
-            font-size: 10px;
-            color: #aaa;
-            text-align: center;
-          `;
-          labelsInner.appendChild(label);
-        });
-        
-        labelsContainer.appendChild(labelsInner);
-        
-        scrollWrapper.appendChild(barsContainer);
-        chartContainer.appendChild(scrollWrapper);
-        chartContainer.appendChild(labelsContainer);
-        content.appendChild(chartContainer);
-      }
-    }
-
-    // Copy Replay button for last victory (hide for maxFloor mode since chart has clickable bars)
-    // Get the last (most recent) victory attempt
     const victoryAttempts = attempts.filter(a => a && (a.completed || a.victory));
+    const isFloorRun = config.stopCondition === 'maxFloor';
+    if (attempts.length > 0) {
+      content.appendChild(window.BARunsChart.create({
+        // "skipped" here only means the battle animation was skipped; the run has a real result
+        runs: attempts.map(attempt => ({ ...attempt, number: attempt.attemptNumber, skipped: false })),
+        t,
+        byFloor: isFloorRun,
+        onBarClick: run => copyAttemptReplay(run, true)
+      }));
+    }
+    // Copy Replay button for last victory (hidden for Maximum Floor runs)
+    // Get the last (most recent) victory attempt
     const victoryAttempt = victoryAttempts.length > 0 ? victoryAttempts[victoryAttempts.length - 1] : null;
-    if (victoryAttempt && config.stopCondition !== 'maxFloor') {
-      const replayContainer = document.createElement('div');
-      replayContainer.style.cssText = 'margin-top: 12px; display: flex; justify-content: flex-end;';
-
-      const copyReplayBtn = document.createElement('button');
-      copyReplayBtn.textContent = t('mods.boardAnalyzer.copyReplayButton');
-      copyReplayBtn.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
-      copyReplayBtn.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;';
-
+    if (victoryAttempt && !isFloorRun) {
+      const copyReplayBtn = createTextElement('button', { text: t('mods.boardAnalyzer.copyReplayButton'), className: buttonClass });
+      copyReplayBtn.type = 'button';
+      copyReplayBtn.style.alignSelf = 'flex-end';
       copyReplayBtn.addEventListener('click', () => copyAttemptReplay(victoryAttempt, true));
-
-      replayContainer.appendChild(copyReplayBtn);
-      content.appendChild(replayContainer);
-    } else if (!victoryAttempt && config.stopCondition !== 'maxFloor') {
-      content.appendChild(createTextElement('p', {
+      content.appendChild(copyReplayBtn);
+    } else if (attempts.length === 0) {
+      content.appendChild(createTextElement('div', {
         text: t('mods.manualRunner.noAttemptsYet'),
-        style: 'text-align: center; color: #777; margin-top: 15px;'
+        className: 'manual-runner-results-message'
       }));
     }
     
     const modal = api.ui.components.createModal({
       title: t('mods.manualRunner.resultsTitle'),
-      width: modalDimensions.width,
-      content: content,
+      width: Math.min(MANUAL_RUNNER_RESULTS_MODAL_WIDTH, window.innerWidth - 32),
+      // The window is as tall as its content; on a low screen the content scrolls
+      content: window.BAPanelStyle.scrollArea(content, { maxHeight: 'calc(100vh - 120px)' }),
       buttons: [
         {
           text: t('common.close'),
           primary: true,
           onClick: () => {
-            clearManualRunnerModalLayoutCleanup();
             // One more check for lingering modals when user closes results (like Board Analyzer)
             forceCloseAllModals();
           }
         }
-      ],
-      onClose: () => {
-        clearManualRunnerModalLayoutCleanup();
-      }
+      ]
     });
-
-    attachManualRunnerResultsModalCloseCleanup(modal);
-
-    requestAnimationFrame(() => {
-      setupManualRunnerResultsModalResponsiveLayout(modal, content);
-      scheduleManualRunnerResultsModalLayoutRefresh();
-    });
-    
-    // Handle modal - it might be a function (closeModal) or an object
-    let modalObject = modal;
-    if (typeof modal === 'function') {
-      // If it's a function, wrap it in an object with close method
-      modalObject = {
-        close: modal,
-        element: null, // Will find in DOM if needed
-        type: MODAL_TYPES.RESULTS
-      };
-    } else if (modal && typeof modal === 'object') {
-      // If it's already an object, just add type
-      modalObject.type = MODAL_TYPES.RESULTS;
-    } else {
-      console.error('[Manual Runner] ERROR: Modal was not created or has unexpected type!');
-      return null;
-    }
-    
-    // Find the actual modal element in DOM by title
-    setTimeout(() => {
-      const modalElements = document.querySelectorAll('[role="dialog"]');
-      modalElements.forEach((el) => {
-        const header = el.querySelector('.widget-top-text');
-        if (header && header.textContent.includes(t('mods.manualRunner.resultsTitle'))) {
-          modalObject.element = el;
-        }
-      });
-    }, 50);
+    modal.type = MODAL_TYPES.RESULTS;
     
     // Register results modal with modal manager (like Board Analyzer)
-    modalManager.register('results-modal', modalObject);
-    
-    return modalObject;
+    modalManager.register('results-modal', modal);
   }, 100);
 }
 
@@ -5649,16 +4869,17 @@ function teardownManualRunnerSubscriptions() {
 
 function cleanupManualRunner() {
   window.BAToast?.clearMod(t('mods.manualRunner.modName'));
+  document.getElementById('manual-runner-styles')?.remove();
   console.log('[Manual Runner] Starting cleanup...');
   
   try {
-    clearManualRunnerModalLayoutCleanup();
     if (analysisState.isRunning()) {
       console.log('[Manual Runner] Stopping running analysis during cleanup');
       analysisState.stop();
     }
     
     forceCloseAllModals();
+    api.ui.removeConfigPanel(CONFIG_PANEL_ID);
     teardownManualRunnerSubscriptions();
     resetManualRunnerTransientState();
     analysisState.reset();

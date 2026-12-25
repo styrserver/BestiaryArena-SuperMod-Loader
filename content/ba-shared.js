@@ -552,8 +552,9 @@
  *
  *   const input = window.BAQuantityInput.create({ max: 12, min: 1, value: 1, className: 'my-mod-qty' });
  *
- * - Text box styled like the game's dark input; `className` is only an extra hook for the mod's own selectors.
- * - Typing is clamped to [min, max]; a non-number resets to min; leaving it empty resets to min on blur.
+ * - Text box with the shared number field look (.ba-num); `className` is only an extra hook for the mod's own selectors.
+ * - Only digits can be typed or pasted (`digitsOnly(input)` adds that to any text box). Typing is clamped to
+ *   [min, max]; leaving it empty resets to min on blur.
  *   The live limit is the input's `max` attribute, so a mod can raise/lower it later (`input.max = n`).
  * - `value: ''` starts empty (placeholder shows `min`).
  * Mods should not restyle the box from scratch; set layout (width, margin) from their own class.
@@ -569,26 +570,23 @@
     if (document.getElementById(STYLE_ID)) return;
     var style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = [
-      '.' + BASE_CLASS + ' {',
-      '  width: 100%; max-width: 50px; height: 20px;',
-      "  background-image: url('" + window.BAAssets.url('background-darker') + "');",
-      '  background-size: auto; background-repeat: repeat; background-position: center;',
-      "  border: none; color: white; font-family: 'Courier New', monospace; font-size: 12px;",
-      '  text-align: center; padding: 2px; margin-bottom: 1px; border-radius: 2px;',
-      '  display: block; position: relative;',
-      '}',
-      '.' + BASE_CLASS + '::before {',
-      "  content: ''; position: absolute; top: -2px; left: -2px; right: -2px; bottom: -2px;",
-      "  background-image: url('" + window.BAAssets.url('1-frame') + "');",
-      '  background-size: 100% 100%; background-repeat: no-repeat; background-position: center;',
-      '  z-index: -1; border-radius: 4px;',
-      '}',
-      '.' + BASE_CLASS + ':focus { outline: none; box-shadow: 0 0 0 2px rgba(106, 106, 106, 0.5); }',
-      '.' + BASE_CLASS + '::-webkit-inner-spin-button,',
-      '.' + BASE_CLASS + '::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }'
-    ].join('\n');
+    // Layout only: the look is the shared game-style number field (.ba-num, BAPanelStyle in client.js)
+    style.textContent = '.' + BASE_CLASS + ' { display: block; width: 100%; max-width: 50px; height: 22px; }';
     (document.head || document.documentElement).appendChild(style);
+  }
+
+  // Drop everything but digits as it is typed or pasted, keeping the caret in place.
+  // Call it before adding other input listeners, so they only ever see digits.
+  function digitsOnly(input) {
+    input.inputMode = 'numeric';
+    input.addEventListener('input', function () {
+      var clean = this.value.replace(/\D/g, '');
+      if (clean === this.value) return;
+      var caret = this.value.slice(0, this.selectionStart).replace(/\D/g, '').length;
+      this.value = clean;
+      this.setSelectionRange(caret, caret);
+    });
+    return input;
   }
 
   function create(options) {
@@ -600,10 +598,11 @@
     ensureStyles();
     var input = document.createElement('input');
     input.type = 'text';
-    input.className = BASE_CLASS + (opts.className ? ' ' + opts.className : '');
+    input.className = 'ba-num pixel-font-14 ' + BASE_CLASS + (opts.className ? ' ' + opts.className : '');
     input.placeholder = String(min);
     input.value = String(value);
     input.max = String(max);
+    digitsOnly(input);
 
     input.addEventListener('input', function () {
       var text = this.value.trim();
@@ -623,7 +622,7 @@
     return input;
   }
 
-  window.BAQuantityInput = { create: create };
+  window.BAQuantityInput = { create: create, digitsOnly: digitsOnly };
 })();
 
 /**
@@ -710,21 +709,9 @@
   }
 
   function attachSettingsListRowHover(rowEl, isDimmed) {
-      if (!rowEl) return;
-      rowEl.style.borderRadius = '3px';
-      rowEl.style.transition = 'background-color 0.05s ease, box-shadow 0.05s ease';
-      rowEl.addEventListener('mouseenter', () => {
-          rowEl.style.backgroundColor = isDimmed
-              ? 'rgba(255, 255, 255, 0.06)'
-              : 'rgba(255, 224, 102, 0.14)';
-          rowEl.style.boxShadow = isDimmed
-              ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.12)'
-              : 'inset 0 0 0 1px rgba(255, 224, 102, 0.4)';
-      });
-      rowEl.addEventListener('mouseleave', () => {
-          rowEl.style.backgroundColor = 'transparent';
-          rowEl.style.boxShadow = 'none';
-      });
+      if (!rowEl || isDimmed) return;
+      rowEl.addEventListener('mouseenter', () => { rowEl.style.backgroundColor = 'rgba(255, 255, 255, 0.07)'; });
+      rowEl.addEventListener('mouseleave', () => { rowEl.style.backgroundColor = ''; });
   }
 
   /**

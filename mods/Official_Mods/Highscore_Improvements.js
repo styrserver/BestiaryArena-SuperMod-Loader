@@ -309,24 +309,8 @@ function getImprovementRoomCodes(rooms, extraCodes = []) {
   return [...codes];
 }
 
-function getRoomDataByCode(code) {
-  const fromDb = globalThis.mapsDatabase?.getMapById?.(code);
-  if (fromDb) return fromDb;
-  const rooms = globalThis.state?.utils?.ROOMS;
-  if (Array.isArray(rooms)) return rooms.find((room) => room?.id === code) || null;
-  if (rooms && typeof rooms === 'object') return rooms[code] || null;
-  return null;
-}
-
 function getMapMaxRankPoints(code) {
-  const room = getRoomDataByCode(code);
-  // type: 'multi' rooms (e.g. The Behemoth Quest, The Annihilator Quest) have no top-level
-  // maxTeamSize — it varies per floor via floorRules. Rank is always scored on floor 0.
-  const maxTeamSize = Number(
-    room?.type === 'multi' ? room?.floorRules?.[0]?.maxTeamSize : room?.maxTeamSize
-  );
-  if (!Number.isFinite(maxTeamSize) || maxTeamSize < 1) return null;
-  return (2 * maxTeamSize) - 1;
+  return globalThis.mapsDatabase?.getMaxRankPoints?.(code) ?? null;
 }
 
 // =======================
@@ -850,88 +834,20 @@ function closeHighscoresMapContextMenu() {
 
 function createHighscoresMapContextMenu(x, y, code, name) {
   closeHighscoresMapContextMenu();
-
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:10000000;background:transparent;pointer-events:auto;cursor:default;';
-
-  const menu = document.createElement('div');
-  menu.style.cssText = `
-    position: fixed;
-    left: 0;
-    top: 0;
-    z-index: 10000001;
-    min-width: 180px;
-    background: url('${window.BAAssets.url('background-dark')}') repeat;
-    border: 4px solid transparent;
-    border-image: url("${window.BAAssets.url('4-frame')}") 6 fill stretch;
-    border-radius: 6px;
-    padding: 10px 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  `;
-
-  const viewBtn = document.createElement('button');
-  viewBtn.className = 'pixel-font-14';
-  viewBtn.textContent = getViewInCyclopediaLabel();
-  viewBtn.style.cssText = 'display:block;width:100%;padding:8px 12px;text-align:center;background:#1a1a1a;color:#e5c07b;border:1px solid #555;border-radius:3px;cursor:pointer;font-size:13px;font-weight:bold;box-sizing:border-box;';
-  viewBtn.addEventListener('mouseenter', () => {
-    viewBtn.style.backgroundColor = '#2a2a2a';
-    viewBtn.style.borderColor = '#e5c07b';
+  const menu = window.BAPanelStyle.contextMenu({
+    x,
+    y,
+    title: name,
+    zIndex: 10000000,
+    onClose: () => { highscoresOpenContextMenu = null; }
   });
-  viewBtn.addEventListener('mouseleave', () => {
-    viewBtn.style.backgroundColor = '#1a1a1a';
-    viewBtn.style.borderColor = '#555';
-  });
-
-  const documentClickHandler = (e) => {
-    if (!menu.contains(e.target)) closeMenu();
-  };
-
-  function closeMenu() {
-    overlay.removeEventListener('mousedown', overlayClickHandler);
-    overlay.removeEventListener('click', overlayClickHandler);
-    document.removeEventListener('keydown', escHandler);
-    document.removeEventListener('mousedown', documentClickHandler, true);
-    menu.remove();
-    overlay.remove();
-    if (highscoresOpenContextMenu?.overlay === overlay || highscoresOpenContextMenu?.menu === menu) {
-      highscoresOpenContextMenu = null;
-    }
-  }
-
-  viewBtn.addEventListener('click', () => {
-    closeMenu();
+  menu.button(getViewInCyclopediaLabel(), () => {
+    menu.closeMenu();
     closeHighscoresModal();
     navigateToMapInCyclopedia(code, name);
   });
-
-  const overlayClickHandler = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    closeMenu();
-  };
-  const escHandler = (e) => {
-    if (e.key === 'Escape') closeMenu();
-  };
-
-  menu.appendChild(viewBtn);
-  document.body.appendChild(overlay);
-  document.body.appendChild(menu);
-
-  const padding = 8;
-  const menuRect = menu.getBoundingClientRect();
-  const left = Math.max(padding, Math.min(x, window.innerWidth - menuRect.width - padding));
-  const top = Math.max(padding, Math.min(y, window.innerHeight - menuRect.height - padding));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-
-  overlay.addEventListener('mousedown', overlayClickHandler);
-  overlay.addEventListener('click', overlayClickHandler);
-  document.addEventListener('keydown', escHandler);
-  document.addEventListener('mousedown', documentClickHandler, true);
-  menu.addEventListener('mousedown', (e) => e.stopPropagation());
-  menu.addEventListener('click', (e) => e.stopPropagation());
-
-  highscoresOpenContextMenu = { overlay, menu, closeMenu };
+  menu.place();
+  highscoresOpenContextMenu = menu;
 }
 
 function attachMapCardContextMenu(itemEl, code, name) {
@@ -991,26 +907,12 @@ function tagImprovementEmptyState(emptyEl) {
 }
 
 function createHighscoreSearchBar(placeholder) {
-  const searchContainer = document.createElement('div');
-  searchContainer.title = t('mods.highscore.searchTooltip');
-  searchContainer.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 3px; margin: 0; width: 100%; margin-left: 0; margin-right: 0; box-sizing: border-box; min-width: 0;';
-
-  const searchInput = document.createElement('input');
-  searchInput.type = 'text';
-  searchInput.placeholder = placeholder;
-  searchInput.title = t('mods.highscore.searchTooltip');
-  searchInput.autocomplete = 'off';
-  searchInput.style.cssText = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 6px; border-radius: 2px; font-size: 12px; flex: 1 1 0%; min-width: 0; font-family: inherit; outline: none; box-sizing: border-box; width: 100%;';
-
-  searchInput.addEventListener('focus', () => {
-    searchInput.style.borderColor = 'rgba(255, 255, 255, 0.4)';
+  const { bar, input } = window.BAPanelStyle.searchInput({
+    placeholder,
+    title: t('mods.highscore.searchTooltip'),
+    clearTitle: t('common.clear')
   });
-  searchInput.addEventListener('blur', () => {
-    searchInput.style.borderColor = 'rgba(255, 255, 255, 0.2)';
-  });
-
-  searchContainer.appendChild(searchInput);
-  return { searchContainer, searchInput };
+  return { searchContainer: bar, searchInput: input };
 }
 
 function getImprovementListGrid(panel) {

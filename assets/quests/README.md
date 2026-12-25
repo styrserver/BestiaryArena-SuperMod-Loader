@@ -196,9 +196,9 @@ down from `onClose` at all:
   **Do NOT** use a raw `globalThis.state.board.send({ type: 'setState', fn: (prev) => ({ ...prev, boardConfig: [] }) })`
   wipe — villain *and* ally pieces both live in the same `boardConfig` array, so a blunt wipe
   also deletes the player's own team (breaks the "Creatures allowed: N/M" status toast, which
-  counts `boardConfig`), **and it doesn't even stick**: the engine's own villain-resync watchers
-  (`syncCustomVillainsIfNeeded` / `autoSetupVillainSyncHandler`, `content/custom-battles.js`)
-  rebuild villains from `config.villains` the instant `gameStarted` flips back to `false`.
+  counts `boardConfig`), **and it doesn't even stick**: the engine's own villain resync
+  (`syncCustomVillainsIfNeeded`, `content/custom-battles.js`)
+  rebuilds villains from `config.villains` the instant `gameStarted` flips back to `false`.
   Mutating `config.villains` to `[]` *first* means that same rebuild path produces nothing —
   `resetSandboxBattleState()` (clears `gameStarted`, required since `removeOriginalVillains()`
   early-returns while a battle is active) then `forceImmediateBoardRewrite()` (wraps

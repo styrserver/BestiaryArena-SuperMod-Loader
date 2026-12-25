@@ -462,6 +462,10 @@ Rooms and filters:
 - `getMapsByDifficulty(d)`, `getMapsByMaxTeamSize(n)`, `getMapsByStaminaCost(n)`
 - `getRaidMaps()`, `getNonRaidMaps()`, `isRaid(mapId)`, `isMapRaidComprehensive(mapId)`,
   `isDynamicEventMap(mapId)`
+- `getMaxRankPoints(roomId)` → max rank points, scored on floor 0 (`2 * maxTeamSize - 1`, plus 1 per Beer Barrel on the
+  board), or `null` when the team size is unknown.
+- `getSavedBoards(boardConfigs)` → the player's saved Auto-setup boards as `[{ mapId, floor, pieces }]`, without event maps;
+  `getSavedBoardForFloor(boardConfigs, mapId, floor)` → the board the game's Auto-setup loads on that floor, or `null`.
 - `getEventFlag(mapId)` → the seasonal quest-log flag an event raid unlocks on (`'halloween'`, `'xmas'`, `'wc'`, …),
   `null` for a permanent raid, `undefined` while the game data is not ready. Read live from the room's own
   `isUnlocked` source and cached. `isDynamicEventMap` uses it (the static `EVENT_TO_ROOM_MAPPING` is only the

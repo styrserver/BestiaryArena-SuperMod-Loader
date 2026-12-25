@@ -261,6 +261,12 @@
         return `<span class="at-help-tip" title="${escapeAttr(tooltipText)}">${uiIconHtml(UI_ICONS.info)}</span>`;
     }
 
+    // Green while the raid is active, red otherwise
+    function raidBadgeHtml(map) {
+        if (!map.isRaid) return '';
+        return ` <span style="color:${map.isActiveRaid ? '#7fde7f' : '#ff7b6b'};" title="${t('mods.awakenTracker.raidBadgeTooltip')}">${t('mods.awakenTracker.raidBadge')}</span>`;
+    }
+
     function staminaIconHtml() {
         return uiIconHtml(UI_ICONS.stamina, 'vertical-align:-2px;');
     }
@@ -623,19 +629,21 @@
         scheduleSave();
     }
 
+    // The player's own order for this map, with fully capped creatures always last.
     function getOrderedEnemies() {
         const enemies = state.currentMapEnemies || [];
-        const roomId = state.currentRoomId;
-        if (!roomId) return enemies;
-        const order = state.orderByMap.get(roomId);
-        if (!Array.isArray(order) || order.length === 0) return enemies;
-        const indexMap = new Map();
-        order.forEach((gid, i) => indexMap.set(Number(gid), i));
-        return [...enemies].sort((a, b) => {
-            const ai = indexMap.has(Number(a.gameId)) ? indexMap.get(Number(a.gameId)) : Infinity;
-            const bi = indexMap.has(Number(b.gameId)) ? indexMap.get(Number(b.gameId)) : Infinity;
-            return ai - bi;
+        const order = state.orderByMap.get(state.currentRoomId);
+        const indexMap = new Map(Array.isArray(order) ? order.map((gid, i) => [Number(gid), i]) : []);
+        const entries = enemies.map((enemy, i) => {
+            const creatureState = getCreatureState(findAwakenedTargetForGameId(enemy.gameId));
+            return {
+                enemy,
+                finished: creatureState === 'capped' || creatureState === 'pre-capped' ? 1 : 0,
+                position: indexMap.get(Number(enemy.gameId)) ?? indexMap.size + i
+            };
         });
+        entries.sort((a, b) => a.finished - b.finished || a.position - b.position);
+        return entries.map(entry => entry.enemy);
     }
 
     // =======================
@@ -1137,20 +1145,18 @@
         return `<img src="${src}" alt="${alt}" title="${alt}" style="display:inline !important;image-rendering:pixelated;vertical-align:-2px;opacity:${opacity};" />`;
     }
 
+    const TEXT_MUTED = '#A9B0BC';
+
     // Minimal badge: just an X/5 counter
     function buildStateBadge(gameId, stats) {
         const badge = document.createElement('span');
         if (!stats) {
-            badge.style.cssText = 'font-size:10px;font-weight:bold;color:#888;background:rgba(80,80,80,0.15);border:1px solid rgba(120,120,120,0.3);border-radius:3px;padding:1px 5px;white-space:nowrap;';
+            badge.style.cssText = `color:${TEXT_MUTED};white-space:nowrap;`;
             badge.textContent = '—/5';
             return badge;
         }
         const cappedCount = STATS.filter(k => Number(stats[k]) >= CAP_VALUE).length;
-        const isFullyCapped = cappedCount === 5;
-        const color  = isFullyCapped ? '#7fde7f' : '#ddd';
-        const bg     = isFullyCapped ? 'rgba(127,222,127,0.10)' : 'rgba(255,255,255,0.04)';
-        const border = isFullyCapped ? 'rgba(127,222,127,0.30)' : 'rgba(255,255,255,0.15)';
-        badge.style.cssText = `font-size:10px;font-weight:bold;color:${color};background:${bg};border:1px solid ${border};border-radius:3px;padding:1px 5px;white-space:nowrap;font-family:monospace;`;
+        badge.style.cssText = `color:${cappedCount === STATS.length ? '#7fde7f' : '#ddd'};white-space:nowrap;`;
         badge.textContent = `${cappedCount}/5`;
         return badge;
     }
@@ -1171,9 +1177,9 @@
 
     function buildToggleArrow(gameId, isCollapsed) {
         const arrow = document.createElement('span');
-        arrow.textContent = isCollapsed ? '▶' : '▼';
+        window.BAPanelStyle.setIcon(arrow, 'chevron-down', 14);
         arrow.title = isCollapsed ? t('common.expand') : t('common.collapse');
-        arrow.style.cssText = 'cursor:pointer;color:#aaa;font-size:9px;padding:0 2px;user-select:none;flex:0 0 auto;';
+        arrow.style.cssText = `cursor:pointer;color:${TEXT_MUTED};display:inline-flex;user-select:none;flex:0 0 auto;${isCollapsed ? 'transform:rotate(-90deg);' : ''}`;
         arrow.addEventListener('click', (e) => {
             e.stopPropagation();
             state.collapsedOverrides.set(Number(gameId), !isCollapsed);
@@ -1186,16 +1192,16 @@
     function buildCapToggleLabel(gameId, awakened, alreadyCapped) {
         const isMarked = isPausedOnCap(gameId, awakened);
         const capToggleLabel = document.createElement('label');
-        capToggleLabel.style.cssText = 'display:inline-flex;align-items:center;gap:3px;font-size:11px;flex:0 0 auto;';
+        capToggleLabel.style.cssText = 'display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;';
         const capToggleInput = document.createElement('input');
         capToggleInput.type = 'checkbox';
         capToggleInput.checked = isMarked;
-        capToggleInput.style.cssText = 'margin:0;';
+        capToggleInput.className = 'ba-check';
         if (!awakened) {
             capToggleInput.checked = false;
             capToggleInput.disabled = true;
             capToggleLabel.title = t('mods.awakenTracker.awakenFirst');
-            capToggleLabel.style.opacity = '0.4';
+            capToggleLabel.style.opacity = '0.8';
             capToggleLabel.style.cursor = 'not-allowed';
             capToggleInput.style.cursor = 'not-allowed';
         } else if (alreadyCapped) {
@@ -1210,17 +1216,17 @@
             capToggleLabel.title = stillMarked
                 ? t('mods.awakenTracker.pauseOnCap')
                 : t('mods.awakenTracker.alreadyFullyCapped');
-            capToggleLabel.style.opacity = stillMarked ? '1' : '0.4';
+            capToggleLabel.style.opacity = stillMarked ? '1' : '0.8';
             capToggleLabel.style.cursor = 'not-allowed';
             capToggleInput.style.cursor = 'not-allowed';
         } else {
             capToggleLabel.title = t('mods.awakenTracker.pauseOnCap');
-            capToggleLabel.style.opacity = isMarked ? '1' : '0.6';
+            capToggleLabel.style.opacity = isMarked ? '1' : '0.8';
             capToggleLabel.style.cursor = 'pointer';
             capToggleInput.style.cursor = 'pointer';
             capToggleInput.addEventListener('change', (e) => {
                 setPauseOnCap(gameId, e.target.checked);
-                capToggleLabel.style.opacity = e.target.checked ? '1' : '0.6';
+                capToggleLabel.style.opacity = e.target.checked ? '1' : '0.8';
                 scheduleSave();
             });
         }
@@ -1299,7 +1305,7 @@
         header.appendChild(buildDragHandle(slot));
         header.appendChild(buildToggleArrow(gameId, collapsed));
 
-        const portraitSize = collapsed ? 22 : 32;
+        const portraitSize = 32;
         const portrait = document.createElement('img');
         portrait.src = `/assets/portraits/${gameId}.png`;
         portrait.alt = name;
@@ -1326,7 +1332,7 @@
         if (!awakened) {
             const noAwaken = document.createElement('div');
             noAwaken.textContent = t('mods.awakenTracker.noAwaken');
-            noAwaken.style.cssText = 'opacity:0.6;font-size:12px;padding-left:4px;';
+            noAwaken.style.cssText = `color:${TEXT_MUTED};padding-left:4px;`;
             slot.appendChild(noAwaken);
             return slot;
         }
@@ -1336,17 +1342,21 @@
         const renderStatPair = (key) => {
             const cur = stats[key];
             const delta = baseline ? (cur - baseline[key]) : 0;
-            const deltaStr = delta > 0 ? ` <span style="color:#7fde7f;font-weight:bold;">+${delta}</span>` : '';
+            const deltaStr = delta > 0 ? ` <span style="color:#7fde7f;">+${delta}</span>` : '';
             return `<span style="display:inline-flex;align-items:center;gap:3px;">${renderStatIconHtml(key)} <span style="color:#ffe066;">${cur}</span>${deltaStr}</span>`;
         };
 
+        const entry = (state.currentRoomId && state.byMap.get(state.currentRoomId)?.get(Number(gameId))) || null;
+        const injects = entry?.injects || 0;
+        const skips = entry?.skips || 0;
         const statsLine = document.createElement('div');
-        statsLine.style.cssText = 'font-family:monospace;font-size:12px;display:flex;flex-wrap:wrap;column-gap:10px;row-gap:2px;padding:2px 0;';
-        statsLine.innerHTML = STATS.map(renderStatPair).join('');
+        statsLine.style.cssText = 'display:flex;flex-wrap:wrap;column-gap:8px;row-gap:2px;padding:2px 0;';
+        statsLine.innerHTML = STATS.map(renderStatPair).join('') +
+            `<span title="${t('mods.awakenTracker.sessionTooltip', { injects, skips })}" style="margin-left:auto;white-space:nowrap;"><span style="color:#7fde7f;">${injects} ✓</span> / <span style="color:#ff9966;">${skips} ✗</span></span>`;
         slot.appendChild(statsLine);
 
-        const entry = (state.currentRoomId && state.byMap.get(state.currentRoomId)?.get(Number(gameId))) || null;
         const ev = entry?.lastEvent;
+        let resultHtml = '';
         if (ev) {
             const cs = ev.candidateStats || {};
             const hasStats = Number.isFinite(Number(cs.hp));
@@ -1356,60 +1366,45 @@
                 const awakenVal = stats[key];
                 const isHigher = Number(v) > Number(awakenVal);
                 const valueColor = isHigher ? '#7fde7f' : '#ffe066';
-                const weight = isHigher ? 'font-weight:bold;' : '';
-                return `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(key)}<span style="color:${valueColor};${weight}">${v}</span></span>`;
+                return `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(key)}<span style="color:${valueColor};">${v}</span></span>`;
             };
             const candidateTotal = hasStats
                 ? STATS.reduce((sum, k) => sum + (Number(cs[k]) || 0), 0)
                 : 0;
             const candidateLine = hasStats
                 ? STATS.map(renderCandidateStat).filter(Boolean).join(' ') +
-                  ` <span style="color:${getStatTotalColor(candidateTotal)};font-weight:600;">(${candidateTotal}%)</span>`
-                : `<span style="opacity:0.6;">${t('mods.awakenTracker.statsUnavailable')}</span>`;
-
-            const lastLine = document.createElement('div');
-            lastLine.style.cssText = 'font-size:11px;line-height:1.6;';
+                  ` <span style="color:${getStatTotalColor(candidateTotal)};">(${candidateTotal}%)</span>`
+                : `<span style="color:${TEXT_MUTED};">${t('mods.awakenTracker.statsUnavailable')}</span>`;
 
             if (ev.type === 'applied') {
                 const gainPairs = Object.entries(ev.gains || {}).filter(([, v]) => v > 0)
-                    .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(k)}<span style="color:#7fde7f;font-weight:bold;">+${v}</span></span>`);
-                lastLine.innerHTML =
-                    `<span style="color:#7fde7f;">${t('mods.awakenTracker.injected')}</span> ${gainPairs.join(' ') || t('mods.awakenTracker.noGain')}` +
-                    `<div style="margin-top:2px;"><span style="opacity:0.6;">${t('mods.awakenTracker.sealed')}</span> ${candidateLine}</div>`;
+                    .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(k)}<span style="color:#7fde7f;">+${v}</span></span>`);
+                resultHtml = `<span style="color:#7fde7f;">✓</span> ${gainPairs.join(' ') || t('mods.awakenTracker.noGain')}`;
             } else {
-                const reasonLabel = getSkipReasonLabel(ev.reason);
-                lastLine.innerHTML =
-                    `<span style="color:#ff9966;">${t('mods.awakenTracker.skipped')}</span> ${reasonLabel}` +
-                    `<div style="margin-top:2px;"><span style="opacity:0.6;">${t('mods.awakenTracker.sealed')}</span> ${candidateLine}</div>`;
+                resultHtml = `<span style="color:#ff9966;">✗</span> ${getSkipReasonLabel(ev.reason)}`;
             }
-            slot.appendChild(window.BAPanelStyle.separator());
-            slot.appendChild(lastLine);
-        }
 
-        const counter = document.createElement('div');
-        counter.style.cssText = 'font-size:11px;color:#9ad;';
-        const injects = entry?.injects || 0;
-        const skips = entry?.skips || 0;
-        counter.innerHTML = t('mods.awakenTracker.sessionInjectsHtml', { injects, skips });
-        slot.appendChild(window.BAPanelStyle.separator());
-        slot.appendChild(counter);
+            const sealedLine = document.createElement('div');
+            sealedLine.innerHTML = `<span style="color:${TEXT_MUTED};">${t('mods.awakenTracker.sealed')}</span> ${candidateLine}`;
+            slot.appendChild(window.BAPanelStyle.separator());
+            slot.appendChild(sealedLine);
+        }
 
         const eventLog = Array.isArray(entry?.eventLog) ? entry.eventLog : [];
         if (eventLog.length > 0) {
             const logDetails = document.createElement('details');
-            slot.appendChild(window.BAPanelStyle.separator());
             if (options.logOpen) logDetails.open = true;
-            logDetails.style.cssText = '';
             const logSummary = document.createElement('summary');
-            logSummary.style.cssText = 'cursor:pointer;font-size:11px;color:#9ad;opacity:0.85;';
-            logSummary.textContent = t('mods.awakenTracker.viewLog', { count: eventLog.length });
+            logSummary.style.cssText = 'cursor:pointer;';
+            logSummary.innerHTML = resultHtml;
             logDetails.appendChild(logSummary);
 
             const renderLogStat = (key, v) =>
                 `<span style="display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(key)}<span style="color:#ffe066;">${v}</span></span>`;
 
             const logList = document.createElement('div');
-            logList.style.cssText = 'margin-top:4px;font-size:10px;line-height:1.5;max-height:200px;overflow-y:auto;';
+            logList.className = 'ba-scroll-native';
+            logList.style.cssText = 'margin-top:4px;max-height:240px;overflow-y:auto;';
             for (const logEv of eventLog) {
                 const row = document.createElement('div');
                 row.style.cssText = 'padding:3px 0;';
@@ -1424,26 +1419,30 @@
                     : 0;
                 const sealedHtml = hasStats
                     ? STATS.map(k => renderLogStat(k, cs[k])).join(' ') +
-                      ` <span style="color:${getStatTotalColor(sealedTotal)};font-weight:600;">(${sealedTotal}%)</span>`
-                    : `<span style="opacity:0.6;">${t('mods.awakenTracker.noStats')}</span>`;
+                      ` <span style="color:${getStatTotalColor(sealedTotal)};">(${sealedTotal}%)</span>`
+                    : `<span style="color:${TEXT_MUTED};">${t('mods.awakenTracker.noStats')}</span>`;
 
                 if (logEv.type === 'applied') {
                     const gainPairs = Object.entries(logEv.gains || {}).filter(([, v]) => v > 0)
-                        .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(k)}<span style="color:#7fde7f;font-weight:bold;">+${v}</span></span>`)
+                        .map(([k, v]) => `<span style="display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(k)}<span style="color:#7fde7f;">+${v}</span></span>`)
                         .join(' ');
                     row.innerHTML =
-                        `<div><span style="opacity:0.5;">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.success)} ${gainPairs || `<span style="opacity:0.6;">${t('mods.awakenTracker.noGain')}</span>`}</div>` +
-                        `<div style="opacity:0.7;padding-left:6px;">${t('mods.awakenTracker.sealed')} ${sealedHtml}</div>`;
+                        `<div><span style="color:${TEXT_MUTED};">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.success)} ${gainPairs || `<span style="color:${TEXT_MUTED};">${t('mods.awakenTracker.noGain')}</span>`}</div>` +
+                        `<div style="padding-left:6px;">${t('mods.awakenTracker.sealed')} ${sealedHtml}</div>`;
                 } else {
                     const reasonLabel = getSkipReasonLabel(logEv.reason);
                     row.innerHTML =
-                        `<div><span style="opacity:0.5;">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.fail)} ${reasonLabel}</div>` +
-                        `<div style="opacity:0.7;padding-left:6px;">${t('mods.awakenTracker.sealed')} ${sealedHtml}</div>`;
+                        `<div><span style="color:${TEXT_MUTED};">${hh}:${mm}:${ss}</span> ${uiIconHtml(UI_ICONS.fail)} ${reasonLabel}</div>` +
+                        `<div style="padding-left:6px;">${t('mods.awakenTracker.sealed')} ${sealedHtml}</div>`;
                 }
                 logList.appendChild(row);
             }
             logDetails.appendChild(logList);
             slot.appendChild(logDetails);
+        } else if (resultHtml) {
+            const resultLine = document.createElement('div');
+            resultLine.innerHTML = resultHtml;
+            slot.appendChild(resultLine);
         }
 
         return slot;
@@ -3084,11 +3083,6 @@
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
-            #${PANEL_ID} .at-styled-btn.at-confirm {
-                background-color: #8b0000;
-                background-image: none;
-                color: #fff;
-            }
             #${PANEL_ID} .at-icon-btn {
                 height: 19px;
                 margin: 0;
@@ -3138,8 +3132,7 @@
                 gap: 4px 8px;
                 padding: 3px;
                 margin: 2px;
-                font-size: 10px;
-                color: #888;
+                color: #A9B0BC;
                 min-width: 0;
                 box-sizing: border-box;
                 overflow: hidden;
@@ -3188,6 +3181,7 @@
             }
             /* The pixel font has no bold: faked bold widens glyphs past clipped (ellipsis) boxes and cuts letters. */
             #${PANEL_ID} .at-row *,
+            #${PANEL_ID} .at-section b,
             #${PANEL_ID} .at-section strong {
                 font-weight: normal !important;
             }
@@ -3199,7 +3193,7 @@
             #${PANEL_ID} .awaken-overview-row,
             #${PANEL_ID} .awaken-farm-row {
                 content-visibility: auto;
-                contain-intrinsic-size: auto 48px;
+                contain-intrinsic-size: auto 56px;
             }
             #${PANEL_ID} .at-row:hover {
                 filter: brightness(1.12);
@@ -3209,9 +3203,6 @@
                 flex-direction: column;
                 gap: 4px;
                 padding: 6px;
-            }
-            #${PANEL_ID} .awaken-tracker-slot.collapsed {
-                padding: 4px 6px;
             }
             #${PANEL_ID} .awaken-overview-row {
                 display: flex;
@@ -3258,7 +3249,6 @@
                 display: flex;
                 align-items: center;
                 gap: 6px;
-                font-size: 11px;
                 cursor: pointer;
                 user-select: none;
             }
@@ -3268,12 +3258,6 @@
                 padding: 6px 10px;
                 cursor: pointer;
                 text-align: center;
-            }
-            #${PANEL_ID} .at-farmer-toggle.is-on {
-                background-image: url('${window.BAAssets.url('background-green')}');
-                background-repeat: repeat;
-                background-size: auto;
-                color: #fff;
             }
             #${PANEL_ID} .at-help-tip {
                 display: inline-flex;
@@ -3346,7 +3330,7 @@
                 activeConfirmButtonResets.delete(reset);
                 armed = false;
                 b.textContent = baseLabel;
-                b.classList.remove('at-confirm');
+                b.className = `at-styled-btn ${PS.button}`;
                 if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
                 if (outsideHandler) {
                     document.removeEventListener('mousedown', outsideHandler, true);
@@ -3358,7 +3342,7 @@
                 if (!armed) {
                     armed = true;
                     b.textContent = confirmLabel;
-                    b.classList.add('at-confirm');
+                    b.className = `at-styled-btn ${PS.buttonDanger}`;
                     activeConfirmButtonResets.add(reset);
                     timeoutId = setTimeout(reset, 4000);
                     outsideHandler = (event) => {
@@ -3421,7 +3405,7 @@
 
         const farmerToggleBtn = document.createElement('button');
         farmerToggleBtn.type = 'button';
-        farmerToggleBtn.className = `at-farmer-toggle is-off ${PS.button}`;
+        farmerToggleBtn.className = `at-farmer-toggle ${PS.button}`;
         farmerToggleBtn.title = t('mods.awakenTracker.farmerEnableAutomation');
 
         const farmerHelpTip = createHelpTip(t('mods.awakenTracker.farmerHint'));
@@ -3522,7 +3506,7 @@
         // =======================
         const overviewSummary = document.createElement('div');
         overviewSummary.className = `at-section ${PS.inset}`;
-        overviewSummary.style.cssText = 'font-size:11px;color:#b8b8b8;min-width:0;overflow-wrap:anywhere;';
+        overviewSummary.style.cssText = `color:${TEXT_MUTED};min-width:0;overflow-wrap:anywhere;`;
 
         const overviewFilterBar = document.createElement('div');
         overviewFilterBar.className = `at-section ba-form-row ${PS.inset}`;
@@ -3584,7 +3568,7 @@
         const hideRaidsInput = document.createElement('input');
         hideRaidsInput.type = 'checkbox';
         hideRaidsInput.checked = s.hideRaids === true;
-        hideRaidsInput.style.cssText = 'margin:0;cursor:pointer;';
+        hideRaidsInput.className = 'ba-check';
         const hideRaidsText = document.createElement('span');
         hideRaidsText.textContent = t('mods.awakenTracker.hideRaids');
         hideRaidsLabel.appendChild(hideRaidsInput);
@@ -3604,7 +3588,7 @@
 
         const farmSummaryEl = document.createElement('div');
         farmSummaryEl.className = `at-section ${PS.inset}`;
-        farmSummaryEl.style.cssText = 'font-size:10px;color:#b8b8b8;';
+        farmSummaryEl.style.cssText = `color:${TEXT_MUTED};`;
 
         const farmListEl = document.createElement('div');
         farmListEl.style.cssText = 'padding:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:6px;align-content:start;min-height:0;overflow-x:hidden;';
@@ -3646,6 +3630,7 @@
         farmerRefillLabel.className = 'at-check';
         const farmerRefillInput = document.createElement('input');
         farmerRefillInput.type = 'checkbox';
+        farmerRefillInput.className = 'ba-check';
         farmerRefillLabel.appendChild(farmerRefillInput);
         farmerRefillLabel.appendChild(document.createTextNode(t('mods.awakenTracker.farmerAutoRefill')));
 
@@ -3654,7 +3639,7 @@
         farmerSetupRow.style.cssText = 'grid-template-columns:auto minmax(0,1fr);';
         const farmerSetupLabelEl = document.createElement('span');
         farmerSetupLabelEl.textContent = t('mods.awakenTracker.farmerSetupLabel');
-        farmerSetupLabelEl.style.cssText = 'font-size:11px;color:#b8b8b8;';
+        farmerSetupLabelEl.style.cssText = `color:${TEXT_MUTED};`;
         let farmerSetup = '';
         const farmerSetupLabel = (val) => val || t('common.autoSetup');
         const farmerSetupDropdown = PanelStyle.dropdown({
@@ -3682,7 +3667,7 @@
 
         const farmerSummaryEl = document.createElement('div');
         farmerSummaryEl.className = `at-section ${PS.inset}`;
-        farmerSummaryEl.style.cssText = 'font-size:10px;color:#b8b8b8;';
+        farmerSummaryEl.style.cssText = `color:${TEXT_MUTED};`;
 
         const farmerListEl = document.createElement('div');
         farmerListEl.className = 'at-farmer-list';
@@ -3700,8 +3685,7 @@
 
         function updateFarmerToggleButton(enabled) {
             const on = enabled === true;
-            farmerToggleBtn.classList.toggle('is-on', on);
-            farmerToggleBtn.classList.toggle('is-off', !on);
+            farmerToggleBtn.className = `at-farmer-toggle ${on ? PS.buttonPrimary : PS.button}`;
             const full = on ? t('mods.awakenTracker.farmerAutomationOn') : t('mods.awakenTracker.farmerAutomationOff');
             const short = on ? t('mods.awakenTracker.farmerAutomationOnShort') : t('mods.awakenTracker.farmerAutomationOffShort');
             farmerToggleBtn.replaceChildren();
@@ -3740,11 +3724,11 @@
                 return;
             }
             if (targets.length === 0) {
-                farmerListEl.innerHTML = `<div style="padding:12px;color:#888;text-align:center;">${t('mods.awakenTracker.farmerNoTargets')}</div>`;
+                farmerListEl.innerHTML = `<div style="padding:12px;color:${TEXT_MUTED};text-align:center;">${t('mods.awakenTracker.farmerNoTargets')}</div>`;
                 return;
             }
             if (queue.length === 0) {
-                farmerListEl.innerHTML = `<div style="padding:12px;color:#888;text-align:center;">${t('mods.awakenTracker.noMapsWithCreatures')}</div>`;
+                farmerListEl.innerHTML = `<div style="padding:12px;color:${TEXT_MUTED};text-align:center;">${t('mods.awakenTracker.noMapsWithCreatures')}</div>`;
                 return;
             }
 
@@ -3760,15 +3744,14 @@
                             const v = Number(stats[s]) || 0;
                             const color = v >= CAP_VALUE ? '#7dd87d' : '#d87d7d';
                             return `<span style="color:${color};display:inline-flex;align-items:center;gap:1px;">${renderStatIconHtml(s, '-2px')}${v}</span>`;
-                        }).join('<span style="color:#444;margin:0 2px;">·</span>')
+                        }).join('')
                         : '';
-                    return `<span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;padding:1px 0;">` +
-                        `<span style="color:#88c8ff;font-weight:bold;">${d.name}</span>` +
-                        `<span style="color:#888;">×${d.count}</span>` +
-                        `<span style="color:#aaa;font-family:monospace;font-size:10px;">${cappedCount}/5</span>` +
-                        (genesHtml ? `<span style="display:inline-flex;align-items:center;gap:0;font-size:10px;">${genesHtml}</span>` : '') +
-                    `</span>`;
-                }).join('<span style="color:#555;margin:0 6px;">|</span>');
+                    return `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;">` +
+                        `<span style="color:#88c8ff;">${d.name} <span style="color:${TEXT_MUTED};">×${d.count}</span></span>` +
+                        `<span>${cappedCount}/5</span>` +
+                        genesHtml +
+                    `</div>`;
+                }).join('');
                 const densityPct = Math.round(r.density * 100);
                 const densityColor = densityPct >= 70 ? '#7dd87d' : densityPct >= 40 ? '#e0c060' : '#d87d7d';
                 const effStr = r.wantedPerStamina.toFixed(2);
@@ -3777,16 +3760,14 @@
                 const customIcon = hasCustom
                     ? `<span class="awaken-farm-custom-indicator" title="${t('common.customSettingsTooltip')}">${uiIconHtml(UI_ICONS.customSettings)}</span>`
                     : '';
-                const raidBadge = r.isRaid
-                    ? ` <span style="display:inline-block;background:#7a1f1f;color:#ffd6d6;font-size:9px;font-weight:bold;padding:1px 5px;border-radius:3px;">${t('mods.awakenTracker.raidBadge')}</span>`
-                    : '';
+                const raidBadge = raidBadgeHtml(r);
                 return `<div class="at-row frame-pressed-1 surface-dark awaken-farm-row${r.isRaid ? ' is-raid' : ''}${isCurrent ? ' is-current' : ''}" data-room-id="${r.roomId}" data-map-name="${String(r.mapName).replace(/"/g, '&quot;')}" title="${t('mods.awakenTracker.farmerRowTooltip')}">` +
-                    `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:10px;line-height:1.45;">` +
+                    `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;">` +
                         `<span style="white-space:nowrap;">` +
-                            `<span style="color:#777;">#${idx + 1}</span> ` +
+                            `<span style="color:${TEXT_MUTED};">#${idx + 1}</span> ` +
                             `<b style="color:#f0c060;">${r.mapName}</b>${customIcon}${raidBadge}` +
                         `</span>` +
-                        `<span style="color:#999;display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">` +
+                        `<span style="color:${TEXT_MUTED};display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">` +
                             `<span style="color:${densityColor};">${r.uniqueWanted} ${t('mods.awakenTracker.creaturesAbbrev')}</span>` +
                             `<span>·</span>` +
                             `<span style="color:${densityColor};">${densityPct}%</span>` +
@@ -3796,8 +3777,8 @@
                             `<span style="display:inline-flex;align-items:center;gap:1px;">${staminaIconHtml()}${r.stamina}</span>` +
                             (r.farmFloor != null ? `<span>·</span><span>F${r.farmFloor}</span>` : '') +
                         `</span>` +
-                        `<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 0;min-width:0;">${creatureChips}</span>` +
                     `</div>` +
+                    creatureChips +
                 `</div>`;
             }).join('');
 
@@ -3929,12 +3910,12 @@
                 ? t('mods.awakenTracker.skippedPrefix', { parts: skippedParts })
                 : '';
 
-            const smIcon = (src, size = 12) => `<img src="${src}" style="display:inline !important;width:${size}px;height:${size}px;image-rendering:pixelated;vertical-align:-2px;" />`;
+            const smIcon = (src, size = 11) => `<img src="${src}" style="display:inline !important;width:${size}px;height:${size}px;image-rendering:pixelated;vertical-align:-2px;" />`;
             overviewSummary.innerHTML =
                 `<div>${smIcon(BADGE_ICONS.awakened)} ${t('mods.awakenTracker.overviewAwakenedLine', { awakened: counts.awakened, missingAwaken: counts.missingAwaken })}</div>` +
                 `<div>${smIcon(BADGE_ICONS.capped)} ${t('mods.awakenTracker.overviewCappedLine', { capped: counts.capped, missingCap: counts.missingCap })}</div>` +
                 `<div style="color:#c084fc;margin-top:2px;">${smIcon(BADGE_ICONS.perfect)} ${t('mods.awakenTracker.overviewPerfectLine', { perfect: counts.perfect, awakenedNotCapped: counts.awakenedNotCapped })}</div>` +
-                `<div style="color:#888;margin-top:2px;">${t('mods.awakenTracker.overviewFooter', { total: counts.total, monsters: counts.monsters, skipped: skippedSuffix })}</div>`;
+                `<div style="color:${TEXT_MUTED};margin-top:2px;">${t('mods.awakenTracker.overviewFooter', { total: counts.total, monsters: counts.monsters, skipped: skippedSuffix })}</div>`;
 
             overviewGrid.innerHTML = groups.map(renderOverviewCard).join('');
             attachOverviewCapToggles(groups);
@@ -3960,12 +3941,12 @@
             const awakeBest = g.monsters.find(m => m.awakened);
             const statsHtml = STATS.map(s => {
                 if (!awakeBest) {
-                    return `<span title="${STAT_LABELS[s]}" style="color:#666;display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(s, '-2px')}?</span>`;
+                    return `<span title="${STAT_LABELS[s]}" style="color:${TEXT_MUTED};display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(s, '-2px')}?</span>`;
                 }
                 const v = awakeBest.stats[s];
                 const color = v === CAP_VALUE ? '#7dd87d' : '#d87d7d';
                 return `<span title="${STAT_LABELS[s]}" style="color:${color};display:inline-flex;align-items:center;gap:2px;">${renderStatIconHtml(s, '-2px')}${v}</span>`;
-            }).join('<span style="color:#444;margin:0 4px;">·</span>');
+            }).join('');
 
             const awakenBadge = badgeImg(BADGE_ICONS.awakened, g.anyAwakened ? t('mods.awakenTracker.badgeAwakened') : t('mods.awakenTracker.badgeNotAwakened'), g.anyAwakened);
             const capBadge = badgeImg(BADGE_ICONS.capped, g.anyCapped ? t('mods.awakenTracker.badgeAllStatsAt20') : t('mods.awakenTracker.badgeNotCapped'), g.anyCapped);
@@ -4001,7 +3982,7 @@
                     `<div style="color:${nameColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">` +
                         `${awakenBadge} ${capBadge} ${perfectBadge} ${shinyMark} ${g.name}` +
                     `</div>` +
-                    `<div style="font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:0.5px;">` +
+                    `<div style="display:flex;flex-wrap:wrap;gap:0 8px;">` +
                         `${statsHtml}` +
                     `</div>` +
                 `</div>` +
@@ -4079,7 +4060,7 @@
             });
 
             if (wantedIds.size === 0) {
-                farmSummaryEl.innerHTML = `<span style="color:#888;">${t('mods.awakenTracker.noCreaturesInFilter')}</span>`;
+                farmSummaryEl.innerHTML = `<span style="color:${TEXT_MUTED};">${t('mods.awakenTracker.noCreaturesInFilter')}</span>`;
                 farmListEl.innerHTML = '';
                 return;
             }
@@ -4118,34 +4099,32 @@
                 `</div>`;
 
             if (visibleResults.length === 0) {
-                farmListEl.innerHTML = `<div style="grid-column:1/-1;padding:16px;color:#888;text-align:center;">${t('mods.awakenTracker.noMapsWithCreatures')}</div>`;
+                farmListEl.innerHTML = `<div style="grid-column:1/-1;padding:16px;color:${TEXT_MUTED};text-align:center;">${t('mods.awakenTracker.noMapsWithCreatures')}</div>`;
                 return;
             }
 
             farmListEl.innerHTML = visibleResults.slice(0, 60).map((r, idx) => {
                 const details = r.wantedDetails.map(d =>
-                    `<span style="color:#88c8ff;font-weight:bold;">${d.name}</span><span style="color:#888;">×${d.count} (${d.dropOnly ? t('mods.awakenTracker.dropOnlyAbbrev') : t('mods.awakenTracker.levelAbbrev', { level: Math.round(d.avgLevel) })})</span>`
+                    `<span style="color:#88c8ff;">${d.name}</span><span style="color:${TEXT_MUTED};">×${d.count} (${d.dropOnly ? t('mods.awakenTracker.dropOnlyAbbrev') : t('mods.awakenTracker.levelAbbrev', { level: Math.round(d.avgLevel) })})</span>`
                 ).join(' · ');
                 const otherDetails = (r.otherDetails || []).map(d =>
-                    `<span style="color:#888;">${d.name}×${d.count}</span>`
+                    `${d.name} ×${d.count}`
                 ).join(' · ');
                 const densityPct = Math.round(r.density * 100);
                 const densityColor = densityPct >= 70 ? '#7dd87d' : densityPct >= 40 ? '#e0c060' : '#d87d7d';
                 const effStr = r.wantedPerStamina.toFixed(2);
-                const raidBadge = r.isRaid
-                    ? ` <span style="display:inline-block;background:${r.isActiveRaid ? '#1f7a3a' : '#7a1f1f'};color:#ffd6d6;font-size:9px;font-weight:bold;padding:1px 5px;border-radius:3px;letter-spacing:0.5px;vertical-align:1px;" title="${t('mods.awakenTracker.raidBadgeTooltip')}">${t('mods.awakenTracker.raidBadge')}</span>`
-                    : '';
+                const raidBadge = raidBadgeHtml(r);
                 const titleAttr = r.isRaid
                     ? t('mods.awakenTracker.raidTitleAttr', { mapName: r.mapName })
                     : t('mods.awakenTracker.clickToNavigate', { mapName: r.mapName });
                 return `<div class="at-row frame-pressed-1 surface-dark awaken-farm-row${r.isRaid ? ' is-raid' : ''}" data-room-id="${r.roomId}" title="${titleAttr}">` +
-                    `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">` +
-                        `<div style="flex:1;min-width:0;">` +
-                            `<span style="color:#777;font-size:10px;">#${idx + 1}</span> ` +
-                            `<b style="color:#f0c060;text-decoration:underline;text-decoration-color:#5a4a2a;">${r.mapName}</b>${raidBadge} ` +
-                            `<span style="color:#666;font-size:10px;">· ${r.regionName}</span>` +
+                    `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;">` +
+                        `<div style="min-width:0;">` +
+                            `<span style="color:${TEXT_MUTED};">#${idx + 1}</span> ` +
+                            `<b style="color:#f0c060;">${r.mapName}</b>${raidBadge} ` +
+                            `<span style="color:${TEXT_MUTED};">· ${r.regionName}</span>` +
                         `</div>` +
-                        `<div style="font-size:10px;color:#999;display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">` +
+                        `<div style="color:${TEXT_MUTED};display:flex;align-items:center;gap:4px;white-space:nowrap;">` +
                             `<span style="color:${densityColor};">${r.uniqueWanted} ${t('mods.awakenTracker.creaturesAbbrev')} · ${r.wantedTotal}/${r.totalVillains} (${densityPct}%)</span>` +
                             `<span>·</span>` +
                             `<span style="color:#88c8ff;display:inline-flex;align-items:center;gap:1px;">${effStr}/${staminaIconHtml()}</span>` +
@@ -4153,8 +4132,8 @@
                             `<span style="display:inline-flex;align-items:center;gap:1px;">${staminaIconHtml()}${r.stamina}</span>` +
                         `</div>` +
                     `</div>` +
-                    `<div style="font-size:10px;margin-top:2px;line-height:1.5;">${details}</div>` +
-                    (otherDetails ? `<div style="font-size:9px;margin-top:1px;line-height:1.4;color:#666;">${t('mods.awakenTracker.alsoPrefix')} ${otherDetails}</div>` : '') +
+                    `<div>${details}</div>` +
+                    (otherDetails ? `<div style="color:${TEXT_MUTED};">${t('mods.awakenTracker.alsoPrefix')} ${otherDetails}</div>` : '') +
                 `</div>`;
             }).join('');
 
@@ -4289,7 +4268,7 @@
         grid.innerHTML = '';
         if (enemies.length === 0) {
             const empty = document.createElement('div');
-            empty.style.cssText = 'opacity:0.6;font-size:12px;padding:8px;text-align:center;';
+            empty.style.cssText = `color:${TEXT_MUTED};padding:8px;text-align:center;`;
             empty.textContent = roomId
                 ? 'No creature drops on this map.'
                 : t('mods.awakenTracker.enterMap');

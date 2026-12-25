@@ -998,16 +998,6 @@ function getCyclopediaRoomByMapId(mapId) {
 }
 
 /**
- * Max rank points for a room: (2 * maxTeamSize) - 1. Multi-floor quest rooms (type 'multi') have no top-level
- * maxTeamSize - it lives per floor in room.floorRules - so use the first floor's limit (rank is always scored on
- * the first floor). Falls back to 1 when no limit is known.
- */
-function getCyclopediaRoomMaxRankPoints(roomData) {
-  const maxTeamSize = roomData?.maxTeamSize || roomData?.floorRules?.[0]?.maxTeamSize;
-  return maxTeamSize > 0 ? (2 * maxTeamSize) - 1 : 1;
-}
-
-/**
  * Stamina cost to show for a room: the flat staminaCost of a single-floor room, or - for multi-floor quest rooms
  * (type 'multi'), which have no top-level staminaCost - the cost per floor from room.floorRules, as one number when
  * every floor costs the same and as "min-max" when they differ. `floors` (a Set/array of floor indices, as in a
@@ -4414,68 +4404,40 @@ function debounce(func, wait) {
   };
 }
 
-/** Dark strip that holds a search field (and its button / dropdown); shared by every Cyclopedia search. */
-const CYCLOPEDIA_SEARCH_ROW_STYLE = 'display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 3px; margin: 0; width: 100%; box-sizing: border-box; min-width: 0;';
-/** Button / dropdown that sits next to a search field. */
+/** Flat buttons in the search field's sort and filter panel. */
 const CYCLOPEDIA_SEARCH_CONTROL_STYLE = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 8px; border-radius: 2px; font-size: 12px; cursor: pointer; font-family: inherit; outline: none; white-space: nowrap; min-width: 56px; flex-shrink: 0;';
 
 /**
- * The one Cyclopedia search field (creature / equipment lists, start-page search, player compare):
- * styled input, a red "x" that clears it (shown only while it has text), and Escape to clear.
- * Clearing dispatches a normal `input` event, so every consumer's own input handler reacts the same
- * way as to typing; `onClear` is for extra work only (e.g. resetting a result state).
+ * The one Cyclopedia search field (creature / equipment lists, start-page search, player compare): the shared
+ * game-look field. Clearing (button or Escape) dispatches a normal `input` event, so every consumer's own input
+ * handler reacts the same way as to typing; `onClear` is for extra work only (e.g. resetting a result state).
  *
  * @param {object} [opts]
  * @param {string} [opts.placeholder]
  * @param {string} [opts.value]
  * @param {object} [opts.attrs] extra input properties (id, title, autocomplete, spellcheck, ...)
- * @param {number} [opts.trailingInset] extra right padding (px) for a caller-owned icon next to the "x"
  * @param {() => void} [opts.onClear]
- * @returns {{ wrap: HTMLDivElement, input: HTMLInputElement, clearBtn: HTMLButtonElement }}
+ * @returns {{ wrap: HTMLDivElement, input: HTMLInputElement }}
  */
-function createCyclopediaSearchInput({ placeholder = '', value = '', attrs = null, trailingInset = 0, onClear = null } = {}) {
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.placeholder = placeholder;
-  input.value = value;
+function createCyclopediaSearchInput({ placeholder = '', value = '', attrs = null, onClear = null } = {}) {
+  const { bar, input } = window.BAPanelStyle.searchInput({ placeholder, value, clearTitle: 'Clear search' });
   if (attrs) Object.assign(input, attrs);
-  input.style.cssText = `background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px ${22 + trailingInset}px 3px 6px; border-radius: 2px; font-size: 12px; width: 100%; min-width: 0; font-family: inherit; outline: none; box-sizing: border-box;`;
-  input.addEventListener('focus', () => { input.style.borderColor = 'rgba(255, 255, 255, 0.4)'; });
-  input.addEventListener('blur', () => { input.style.borderColor = 'rgba(255, 255, 255, 0.2)'; });
+  if (onClear) {
+    // Only the clear button and Escape send a scripted event; typing is trusted
+    input.addEventListener('input', (event) => {
+      if (!event.isTrusted && !input.value) onClear();
+    });
+  }
+  return { wrap: bar, input };
+}
 
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'position: relative; flex: 1 1 0%; min-width: 0; display: flex; align-items: center;';
-
-  const clearBtn = document.createElement('button');
-  clearBtn.type = 'button';
-  clearBtn.textContent = '×';
-  clearBtn.title = 'Clear search';
-  clearBtn.setAttribute('aria-label', 'Clear search');
-  clearBtn.style.cssText = 'position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: none; width: 18px; height: 18px; padding: 0; line-height: 16px; background: none; border: none; color: #ff6666; font-size: 16px; cursor: pointer; font-family: inherit; outline: none;';
-  clearBtn.addEventListener('mouseenter', () => { clearBtn.style.color = '#ff9a9a'; });
-  clearBtn.addEventListener('mouseleave', () => { clearBtn.style.color = '#ff6666'; });
-
-  const syncClearBtn = () => { clearBtn.style.display = input.value ? 'block' : 'none'; };
-  const clear = () => {
-    input.value = '';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    onClear?.();
-  };
-  input.addEventListener('input', syncClearBtn);
-  input.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !input.value) return;
-    e.stopPropagation(); // clearing must not also close the dialog
-    clear();
-  });
-  clearBtn.addEventListener('click', () => {
-    clear();
-    input.focus();
-  });
-  syncClearBtn();
-
-  wrap.appendChild(input);
-  wrap.appendChild(clearBtn);
-  return { wrap, input, clearBtn };
+/** Row with a search field and one control beside it. */
+function createCyclopediaSearchRow(...controls) {
+  const row = document.createElement('div');
+  row.className = 'ba-form-row';
+  row.style.cssText = 'grid-template-columns: minmax(0, 1fr) auto; width: 100%; flex-shrink: 0; padding: 2px;';
+  row.append(...controls);
+  return row;
 }
 
 /**
@@ -4532,7 +4494,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
   let sortMode = sortModes[0].mode;
   const toggle = document.createElement('button');
   toggle.type = 'button';
-  toggle.style.cssText = CYCLOPEDIA_SEARCH_CONTROL_STYLE;
+  toggle.className = window.BAPanelStyle.classes.button;
   toggle.title = 'Sort and filter';
   toggle.setAttribute('aria-expanded', 'false');
 
@@ -4626,7 +4588,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
       button.setAttribute('aria-pressed', String(mode === sortMode));
       button.style.background = mode === sortMode ? '#8a8a8a' : '#575757';
     });
-    toggle.style.color = active ? '#ffe066' : '#fff';
+    toggle.style.color = active ? 'rgb(248, 200, 16)' : '';
     reset.style.visibility = active ? 'visible' : 'hidden';
   };
   searchInput.addEventListener('input', sync);
@@ -4669,14 +4631,10 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
 function createCyclopediaSearchBar(placeholder, chips, words, sortModes) {
   const searchContainer = document.createElement('div');
   searchContainer.style.cssText = 'position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; flex-shrink: 0;';
-  const searchRow = document.createElement('div');
-  searchRow.style.cssText = CYCLOPEDIA_SEARCH_ROW_STYLE;
-
   const { wrap: inputWrap, input: searchInput } = createCyclopediaSearchInput({ placeholder });
   const { toggle, panel, getSortMode } = createCyclopediaViewMenu(searchInput, chips, words, sortModes);
 
-  searchRow.append(inputWrap, toggle);
-  searchContainer.append(searchRow, panel);
+  searchContainer.append(createCyclopediaSearchRow(inputWrap, toggle), panel);
   return { searchContainer, searchInput, getSortMode };
 }
 
@@ -4832,12 +4790,14 @@ function filterCyclopediaListRows(box, rowMeta, searchTerm, { comparator = null,
   return visibleCount;
 }
 
-/** Player context plus its saved board configs as [roomCode, configs[]] rows, minus dynamic event maps. */
+/** Player context plus its saved boards as [mapId, pieces[]] rows, all floors of a map together, minus dynamic event maps. */
 function getCyclopediaBoardConfigRooms() {
   const context = globalThis.state?.player?.getSnapshot?.()?.context;
-  const boardConfigs = context?.boardConfigs && typeof context.boardConfigs === 'object' ? context.boardConfigs : {};
-  const rooms = Object.entries(boardConfigs).filter(([roomCode, cfgs]) => Array.isArray(cfgs) && !isDynamicEventMap(roomCode));
-  return { context, rooms };
+  const rooms = new Map();
+  for (const { mapId, pieces } of globalThis.mapsDatabase.getSavedBoards(context?.boardConfigs)) {
+    rooms.set(mapId, [...(rooms.get(mapId) || []), ...pieces]);
+  }
+  return { context, rooms: [...rooms] };
 }
 
 /** Centered one-line placeholder for a Cyclopedia detail column with nothing to show. */
@@ -14508,9 +14468,6 @@ function renderCyclopediaSearchColumn() {
     boxSizing: 'border-box'
   });
 
-  const filterBar = document.createElement('div');
-  filterBar.style.cssText = CYCLOPEDIA_SEARCH_ROW_STYLE;
-
   const { wrap: searchInputWrap, input: searchInput } = createCyclopediaSearchInput({
     placeholder: CYCLOPEDIA_UI.searchPlaceholder,
     attrs: {
@@ -14522,21 +14479,16 @@ function renderCyclopediaSearchColumn() {
       name: `cyclopedia-home-search-${Date.now()}`
     }
   });
-  filterBar.appendChild(searchInputWrap);
 
   const kindSelect = document.createElement('select');
-  kindSelect.style.cssText = CYCLOPEDIA_SEARCH_CONTROL_STYLE;
+  kindSelect.className = 'ba-select pixel-font-14';
   CYCLOPEDIA_HOME_SEARCH_TYPE_OPTIONS.forEach(([value, label]) => {
     const opt = document.createElement('option');
     opt.value = value;
     opt.textContent = label;
-    opt.style.cssText = 'background:#000;color:#fff;'; // the open list: black with white text (it was white on white)
     kindSelect.appendChild(opt);
   });
-  kindSelect.style.colorScheme = 'dark';
-  filterBar.appendChild(kindSelect);
-
-  panel.appendChild(filterBar);
+  panel.appendChild(createCyclopediaSearchRow(searchInputWrap, kindSelect));
 
   const tableWrap = document.createElement('div');
   tableWrap.style.cssText = `
@@ -18508,7 +18460,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   // Calculate max possible values for non-raid maps
   nonRaidMaps.forEach(map => {
     // Find room data from ROOMS array (ROOMS is an array, not an object)
-    maxRankPoints += getCyclopediaRoomMaxRankPoints(getCyclopediaRoomByMapId(map.id));
+    maxRankPoints += (globalThis.mapsDatabase?.getMaxRankPoints?.(map.id) ?? 1);
 
     // Max floor is always 15 per map
     maxFloors += 15;
@@ -18517,7 +18469,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   // Calculate max possible values for static raid maps (exclude dynamic events)
   staticRaidMaps.forEach(map => {
     // Find room data from ROOMS array (ROOMS is an array, not an object)
-    maxRaidRankPoints += getCyclopediaRoomMaxRankPoints(getCyclopediaRoomByMapId(map.id));
+    maxRaidRankPoints += (globalThis.mapsDatabase?.getMaxRankPoints?.(map.id) ?? 1);
 
     // Max floor is always 15 per map (for raids too)
     maxRaidFloors += 15;
@@ -21700,8 +21652,7 @@ function centerPlayerSearchBoxContent(playerSearchBox) {
 
   const viewport = scrollRoot.querySelector('[data-radix-scroll-area-viewport]');
   const contentGrid = scrollRoot.querySelector('[data-nopadding="true"]');
-  const input = scrollRoot.querySelector('input[type="text"]');
-  const button = scrollRoot.querySelector('button');
+  const button = scrollRoot.querySelector('[data-player-search-submit]');
 
   // Keep content centered and compact in the Player search box.
   Object.assign(scrollRoot.style, {
@@ -21723,15 +21674,6 @@ function centerPlayerSearchBoxContent(playerSearchBox) {
       marginLeft: 'auto',
       marginRight: 'auto',
       alignItems: 'center'
-    });
-  }
-  if (input) {
-    Object.assign(input.style, {
-      width: 'auto',
-      minWidth: '220px',
-      maxWidth: '100%',
-      marginLeft: 'auto',
-      marginRight: 'auto'
     });
   }
   if (button) {
@@ -23555,31 +23497,25 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
 
         // Create a container for the search input and status indicator
         const searchInputContainer = DOMUtils.createElement('div');
-        searchInputContainer.style.cssText = `${CYCLOPEDIA_SEARCH_ROW_STYLE} margin-bottom: 4px;`;
+        searchInputContainer.style.cssText = 'display: flex; align-items: center; gap: 6px; width: 100%; min-width: 220px; margin-bottom: 4px;';
 
         // Same field as every other Cyclopedia search; clearing it resets the comparison
-        // (performSearch handles an empty term) and the status icon sits left of the "x".
+        // (performSearch handles an empty term). The status icon sits beside it.
         const { wrap: playerSearchWrap, input: playerSearchInput } = createCyclopediaSearchInput({
           placeholder: 'Compare with...',
           value: cyclopediaState.searchedUsername || '', // Persist searched username
-          trailingInset: 18,
           onClear: () => { performSearch(); }
         });
 
         // Create status indicator element
         const statusIndicator = DOMUtils.createElement('div');
         Object.assign(statusIndicator.style, {
-          position: 'absolute',
-          right: '24px',
-          top: '50%',
-          transform: 'translateY(-50%)',
-          fontSize: '13px',
-          pointerEvents: 'none',
+          flexShrink: '0',
           display: 'none'
         });
 
-        playerSearchWrap.appendChild(statusIndicator);
-        searchInputContainer.appendChild(playerSearchWrap);
+        playerSearchWrap.style.flex = '1 1 0%';
+        searchInputContainer.append(playerSearchWrap, statusIndicator);
         
         // Show status indicator if there's already a searched username
         if (cyclopediaState.searchedUsername) {
@@ -23598,27 +23534,9 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
           }
         }
 
-        const searchButton = DOMUtils.createElement('button', '', 'Search');
-        Object.assign(searchButton.style, {
-          width: '100%',
-          padding: '4px 8px',
-          border: '1px solid #484848',
-          borderRadius: '2px',
-          backgroundColor: '#232323',
-          color: COLOR_CONSTANTS.TEXT,
-          fontFamily: FONT_CONSTANTS.PRIMARY,
-          fontSize: '11px',
-          cursor: 'pointer',
-          boxSizing: 'border-box'
-        });
-
-        // Add hover effect using EventHandlerManager
-        EventHandlerManager.addHandler(searchButton, 'mouseenter', () => {
-          searchButton.style.backgroundColor = '#484848';
-        });
-        EventHandlerManager.addHandler(searchButton, 'mouseleave', () => {
-          searchButton.style.backgroundColor = '#232323';
-        });
+        const searchButton = DOMUtils.createElement('button', window.BAPanelStyle.classes.button, 'Search');
+        searchButton.dataset.playerSearchSubmit = '';
+        Object.assign(searchButton.style, { width: '100%', height: '25px' });
 
         // Add search functionality with caching and debouncing
         const hasAnyLeaderboardResult = (profileData) => {

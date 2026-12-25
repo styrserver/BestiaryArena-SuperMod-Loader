@@ -5903,16 +5903,10 @@ function createNPCCooldownManager() {
     const menuObj = createContextMenu({
       x,
       y,
-      layout: 'center',
       anchorElement: miningState.clickedTile || null,
       buttons: [
         {
           text: 'Use Shovel',
-          backgroundColor: '#4a3c28',
-          color: '#D4AF37',
-          border: '1px solid #D4AF37',
-          hoverBackgroundColor: '#2a1c08',
-          hoverBorderColor: '#F4C430',
           onClick: async () => {
       // Note: We allow the shovel to be used normally, but check when accessing the hole
 
@@ -11325,247 +11319,38 @@ function createNPCCooldownManager() {
   // =======================
   
   /**
-   * Create a generic game-styled context menu
+   * Quest right-click menu: the shared game-look menu with one button per entry
    * @param {Object} options - Context menu options
    * @param {number} options.x - X position (client)
    * @param {number} options.y - Y position (client)
-   * @param {Array<Object>} options.buttons - Array of button configs: {text, onClick, style?, hoverStyle?}
+   * @param {Array<Object>} options.buttons - Array of button configs: {text, onClick, tone?: 'primary'|'danger'|'info', companion?}
    * @param {Function} [options.onClose] - Callback when menu closes
-   * @param {string} [options.logPrefix='[Quests Mod]'] - Log prefix
    * @param {Element|null} [options.anchorElement] - Optional element to keep the menu pinned to on resize
    * @returns {Object} Menu object with {overlay, menu, closeMenu}
    */
-  function createContextMenu({
-    x,
-    y,
-    buttons,
-    onClose = null,
-    logPrefix = '[Quests Mod]',
-    minWidth = '120px',
-    layout = 'column', // 'column' | 'center'
-    gap = '4px',
-    anchorElement = null
-  }) {
-    const MENU_Z_OVERLAY = '200000';
-    const MENU_Z_PANEL = '200001';
-    let closed = false;
-
-    // Full-screen overlay above game modals so any click closes the menu
-    const overlay = document.createElement('div');
-    overlay.style.position = 'fixed';
-    overlay.style.top = '0';
-    overlay.style.left = '0';
-    overlay.style.width = '100%';
-    overlay.style.height = '100%';
-    overlay.style.zIndex = MENU_Z_OVERLAY;
-    overlay.style.backgroundColor = 'transparent';
-    overlay.style.pointerEvents = 'auto';
-    overlay.style.cursor = 'default';
-
-    // Create menu container (game pixel font)
-    const menu = document.createElement('div');
-    menu.className = 'pixel-font-14';
-    menu.style.position = 'fixed';
-    menu.style.left = `${x}px`;
-    menu.style.top = `${y}px`;
-    menu.style.zIndex = MENU_Z_PANEL;
-    menu.style.minWidth = minWidth;
-    menu.style.background = "url('" + window.BAAssets.url('background-dark') + "') repeat";
-    menu.style.border = '4px solid transparent';
-    menu.style.borderImage = `url("${window.BAAssets.url('4-frame')}") 6 fill stretch`;
-    menu.style.borderRadius = '6px';
-    menu.style.padding = '8px';
-    menu.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.5)';
-
-    // Button container
-    const buttonContainer = document.createElement('div');
-    buttonContainer.style.display = 'flex';
-    if (layout === 'center') {
-      buttonContainer.style.justifyContent = 'center';
-    } else {
-      buttonContainer.style.flexDirection = 'column';
-      buttonContainer.style.gap = gap;
-    }
+  function createContextMenu({ x, y, buttons, onClose = null, anchorElement = null }) {
+    // Above the game's own windows
+    const menu = window.BAPanelStyle.contextMenu({ x, y, zIndex: 200000, anchor: anchorElement, onClose });
 
     // A button config may carry a `companion` config (e.g. a "Copy" button for its console
     // command): the pair is laid out side by side as one row of a 2-column grid, so every
     // action lines up with its companion. Buttons without a companion span both columns.
-    const hasCompanions = layout !== 'center' && buttons.some((b) => b && b.companion);
+    const hasCompanions = buttons.some((b) => b && b.companion);
+    menu.body.style.gap = '4px';
     if (hasCompanions) {
-      buttonContainer.style.display = 'grid';
-      buttonContainer.style.gridTemplateColumns = 'minmax(0, 1fr) auto';
+      menu.body.style.display = 'grid';
+      menu.body.style.gridTemplateColumns = 'minmax(0, 1fr) auto';
     }
-
-    const createMenuButton = (buttonConfig) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'pixel-font-14';
-      button.textContent = buttonConfig.text;
-      button.style.minWidth = buttonConfig.width || '140px';
-      button.style.height = buttonConfig.height || '30px';
-      button.style.fontSize = buttonConfig.fontSize || '14px';
-      button.style.lineHeight = '1.2';
-      button.style.backgroundColor = buttonConfig.backgroundColor || '#2a4a7a';
-      button.style.color = buttonConfig.color || '#E8F4FC';
-      button.style.border = buttonConfig.border || '1px solid #4FC3F7';
-      button.style.borderRadius = '4px';
-      button.style.cursor = 'pointer';
-      button.style.textShadow = '1px 1px 0px rgba(0,0,0,0.8)';
-      button.style.fontWeight = 'normal';
-      button.style.padding = '0 8px';
-      button.style.whiteSpace = 'nowrap';
-
-      // Add hover effects
-      const hoverBg = buttonConfig.hoverBackgroundColor || '#1a2a4a';
-      const hoverBorder = buttonConfig.hoverBorderColor || '#81D4FA';
-      const defaultBg = button.style.backgroundColor;
-      const defaultBorder = button.style.borderColor;
-
-      button.addEventListener('mouseenter', () => {
-        button.style.backgroundColor = hoverBg;
-        button.style.borderColor = hoverBorder;
-      });
-      button.addEventListener('mouseleave', () => {
-        button.style.backgroundColor = defaultBg;
-        button.style.borderColor = defaultBorder;
-      });
-
-      // Add click handler
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        if (buttonConfig.onClick) {
-          buttonConfig.onClick();
-        }
-      });
-      return button;
-    };
-
-    buttons.forEach((buttonConfig) => {
-      const button = createMenuButton(buttonConfig);
-      buttonContainer.appendChild(button);
-      if (!hasCompanions) return;
-      if (buttonConfig.companion) {
-        buttonContainer.appendChild(createMenuButton(buttonConfig.companion));
-      } else {
-        button.style.gridColumn = '1 / -1';
-      }
-    });
-
-    menu.appendChild(buttonContainer);
-
-    // Pin to clicked tile/element on resize when possible; otherwise keep viewport-relative spot
-    let useAnchor = false;
-    let anchorOffsetX = 0;
-    let anchorOffsetY = 0;
-    if (anchorElement && typeof anchorElement.getBoundingClientRect === 'function') {
-      const ar = anchorElement.getBoundingClientRect();
-      if (ar.width > 0 || ar.height > 0) {
-        anchorOffsetX = x - ar.left;
-        anchorOffsetY = y - ar.top;
-        useAnchor = true;
+    for (const config of buttons) {
+      const element = menu.button(config.text, () => config.onClick?.(), { tone: config.tone });
+      if (config.companion) {
+        menu.button(config.companion.text, () => config.companion.onClick?.(), { tone: config.companion.tone });
+      } else if (hasCompanions) {
+        element.style.gridColumn = '1 / -1';
       }
     }
-    const viewportRatioX = window.innerWidth > 0 ? x / window.innerWidth : 0;
-    const viewportRatioY = window.innerHeight > 0 ? y / window.innerHeight : 0;
-
-    const clampMenuToViewport = () => {
-      const rect = menu.getBoundingClientRect();
-      let left = parseFloat(menu.style.left) || 0;
-      let top = parseFloat(menu.style.top) || 0;
-      if (rect.right > window.innerWidth - 8) {
-        left = Math.max(8, window.innerWidth - rect.width - 8);
-      }
-      if (rect.bottom > window.innerHeight - 8) {
-        top = Math.max(8, window.innerHeight - rect.height - 8);
-      }
-      if (left < 8) left = 8;
-      if (top < 8) top = 8;
-      menu.style.left = `${left}px`;
-      menu.style.top = `${top}px`;
-    };
-
-    const repositionMenu = () => {
-      if (closed) return;
-      let nextX;
-      let nextY;
-      if (useAnchor && anchorElement?.isConnected) {
-        const ar = anchorElement.getBoundingClientRect();
-        nextX = ar.left + anchorOffsetX;
-        nextY = ar.top + anchorOffsetY;
-      } else {
-        nextX = viewportRatioX * window.innerWidth;
-        nextY = viewportRatioY * window.innerHeight;
-      }
-      menu.style.left = `${nextX}px`;
-      menu.style.top = `${nextY}px`;
-      clampMenuToViewport();
-    };
-
-    const cleanupListeners = () => {
-      document.removeEventListener('keydown', escHandler, true);
-      document.removeEventListener('pointerdown', outsidePointerHandler, true);
-      document.removeEventListener('mousedown', outsidePointerHandler, true);
-      document.removeEventListener('contextmenu', outsidePointerHandler, true);
-      window.removeEventListener('resize', repositionMenu);
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', repositionMenu);
-        window.visualViewport.removeEventListener('scroll', repositionMenu);
-      }
-    };
-
-    // Close menu function
-    const closeMenu = () => {
-      if (closed) return;
-      closed = true;
-      cleanupListeners();
-      if (overlay.parentNode) {
-        overlay.parentNode.removeChild(overlay);
-      }
-      if (menu.parentNode) {
-        menu.parentNode.removeChild(menu);
-      }
-      if (onClose) {
-        onClose();
-      }
-    };
-
-    const outsidePointerHandler = (event) => {
-      if (menu.contains(event.target)) return;
-      closeMenu();
-    };
-
-    const escHandler = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeMenu();
-      }
-    };
-
-    overlay.addEventListener('pointerdown', closeMenu);
-    overlay.addEventListener('mousedown', closeMenu);
-    overlay.addEventListener('click', closeMenu);
-    // Capture on document so clicks on high z-index modals still dismiss the menu
-    document.addEventListener('pointerdown', outsidePointerHandler, true);
-    document.addEventListener('mousedown', outsidePointerHandler, true);
-    document.addEventListener('contextmenu', outsidePointerHandler, true);
-    document.addEventListener('keydown', escHandler, true);
-    window.addEventListener('resize', repositionMenu);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', repositionMenu);
-      window.visualViewport.addEventListener('scroll', repositionMenu);
-    }
-
-    // Keep menu inside viewport
-    document.body.appendChild(overlay);
-    document.body.appendChild(menu);
-    clampMenuToViewport();
-
-    // Return menu object with cleanup
-    return {
-      overlay,
-      menu,
-      closeMenu
-    };
+    menu.place();
+    return menu;
   }
 
   // =======================
@@ -20086,12 +19871,10 @@ function createNPCCooldownManager() {
       // Item `copyCommand` → a "Copy <label>" button beside it (action | copy action).
       const wrapped = buttons.map((btn) => ({
         ...btn,
-        width: btn.width || '160px',
         onClick: closeThen(btn.onClick),
         ...(btn.copyCommand ? {
           companion: {
             text: `Copy ${String(btn.text || '').toLowerCase()}`,
-            width: 'auto',
             onClick: closeThen(() => copyCommand(btn.copyCommand))
           }
         } : {})
@@ -20099,9 +19882,6 @@ function createNPCCooldownManager() {
       menuObj = createContextMenu({
         x: event.clientX,
         y: event.clientY,
-        layout: 'column',
-        minWidth: '160px',
-        gap: '4px',
         anchorElement: event.target instanceof Element ? event.target : null,
         buttons: wrapped,
         onClose: () => { openDevContextMenu = null; }
@@ -20215,19 +19995,13 @@ function createNPCCooldownManager() {
         openDevMenu(event, [
           {
             text: `Grant +${grantAmount}`,
-            backgroundColor: '#2a4a7a',
-            color: '#4FC3F7',
-            border: '1px solid #4FC3F7',
+            tone: 'info',
             onClick: () => runGuarded(`Grant ${resolveQuestDevItemName(key)} +${grantAmount}`, () => QuestsDev.grant({ [key]: grantAmount })),
             copyCommand: grantCmd
           },
           {
             text: 'Remove -1',
-            backgroundColor: '#4a2a2a',
-            color: '#ff8a80',
-            border: '1px solid #ff8a80',
-            hoverBackgroundColor: '#2a1a1a',
-            hoverBorderColor: '#ffcdd2',
+            tone: 'danger',
             onClick: () => runGuarded(`Remove ${resolveQuestDevItemName(key)} -1`, () => QuestsDev.grant({ [key]: -1 })),
             copyCommand: removeCmd
           },
@@ -20611,27 +20385,19 @@ function createNPCCooldownManager() {
         openDevMenu(event, [
           {
             text: 'Accept',
-            backgroundColor: '#2a4a7a',
-            color: '#4FC3F7',
-            border: '1px solid #4FC3F7',
+            tone: 'info',
             onClick: () => runGuarded(`Accept ${mission.id}`, () => QuestsDev.setAccepted(mission.id)),
             copyCommand: acceptCmd
           },
           {
             text: 'Complete',
-            backgroundColor: '#2a4a7a',
-            color: '#4FC3F7',
-            border: '1px solid #4FC3F7',
+            tone: 'info',
             onClick: () => runGuarded(`Complete ${mission.id}`, () => QuestsDev.complete(mission.id)),
             copyCommand: completeCmd
           },
           {
             text: 'Reset',
-            backgroundColor: '#4a2a2a',
-            color: '#ff8a80',
-            border: '1px solid #ff8a80',
-            hoverBackgroundColor: '#2a1a1a',
-            hoverBorderColor: '#ffcdd2',
+            tone: 'danger',
             onClick: () => runGuarded(`Reset ${mission.id}`, () => QuestsDev.reset(mission.id)),
             copyCommand: resetCmd
           },
@@ -24291,17 +24057,10 @@ function createNPCCooldownManager() {
     const menuObj = createContextMenu({
       x,
       y,
-      layout: 'center',
       anchorElement: serpentineFieldState.clickedTile || null,
       buttons: [
         {
           text: 'Use Destroy Field Rune',
-          width: '190px',
-          backgroundColor: '#6b6b6b',
-          color: '#d0d0d0',
-          border: '1px solid #9a9a9a',
-          hoverBackgroundColor: '#5a5a5a',
-          hoverBorderColor: '#b0b0b0',
           onClick: async () => {
             if (serpentineFieldState.pendingUse) return;
             serpentineFieldState.pendingUse = true;
@@ -24752,17 +24511,11 @@ function createNPCCooldownManager() {
     tile79ContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
       anchorElement: anchorElement || getTileElement(79),
       buttons: [
         {
           text: 'Visit Al Dee',
-          width: '120px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             showAlDeeModal();
             if (tile79ContextMenu && tile79ContextMenu.closeMenu) tile79ContextMenu.closeMenu();
@@ -24850,18 +24603,11 @@ function createNPCCooldownManager() {
     honeyflowerContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: '[Quests Mod][Honeyflower]',
       anchorElement: getTileElement(HONEYFLOWER_TILE_INDEX),
       buttons: [
         {
           text: t('mods.quests.takeHoneyflower'),
-          width: '140px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: async () => {
             if (honeyflowerContextMenu && honeyflowerContextMenu.closeMenu) {
               honeyflowerContextMenu.closeMenu();
@@ -25278,15 +25024,10 @@ function createNPCCooldownManager() {
   // tile-mechanics implementation.
   // =======================
 
-  function buildSingleActionMenuButton({ buttonText, buttonWidth = '160px', onClick }) {
+  function buildSingleActionMenuButton({ buttonText, onClick }) {
     return {
       text: buttonText,
-      width: buttonWidth,
-      backgroundColor: '#2a4a2a',
-      color: '#4CAF50',
-      border: '1px solid #4CAF50',
-      hoverBackgroundColor: '#1a2a1a',
-      hoverBorderColor: '#66BB6A',
+      tone: 'primary',
       onClick
     };
   }
@@ -25294,7 +25035,7 @@ function createNPCCooldownManager() {
   // A room-tile whose right-click opens a context menu with one button, instead of firing
   // its action immediately (createRoomTileAction's own onActivate does that already, but
   // several quest tiles — take an item, follow a path — want a confirm step first).
-  function createRoomTileMenuAction({ id, roomName, tileIndex, shouldEnable, buttonText, buttonWidth, onClick }) {
+  function createRoomTileMenuAction({ id, roomName, tileIndex, shouldEnable, buttonText, onClick }) {
     let contextMenu = null;
 
     function closeContextMenu() {
@@ -25313,12 +25054,9 @@ function createNPCCooldownManager() {
         contextMenu = createContextMenu({
           x: event.clientX,
           y: event.clientY,
-          layout: 'center',
-          logPrefix: `[Quests Mod][${id}]`,
           anchorElement: tile,
           buttons: [buildSingleActionMenuButton({
             buttonText,
-            buttonWidth,
             onClick: async () => {
               closeContextMenu();
               await onClick();
@@ -25418,14 +25156,11 @@ function createNPCCooldownManager() {
         contextMenu = createContextMenu({
           x: event.clientX,
           y: event.clientY,
-          layout: 'center',
-          logPrefix: `[Quests Mod][${id}]`,
           anchorElement: tile,
           buttons: [buildSingleActionMenuButton({
             // May be a function so the label can follow progress (e.g. a door that says
             // "Use the golden key" once, then "Go through the door").
             buttonText: typeof buttonText === 'function' ? buttonText() : buttonText,
-            buttonWidth: '150px',
             onClick: () => {
               closeContextMenu();
               onClick();
@@ -29160,18 +28895,11 @@ function createNPCCooldownManager() {
     tile76JakundafContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: '[Quests Mod][Jakundaf Desert]',
       anchorElement: anchorElement || getTileElement(JAKUNDAF_DESERT_TILE_INDEX),
       buttons: [
         {
           text: JAKUNDAF_DESERT_CONTEXT_MENU_LABEL,
-          width: '180px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeTile76JakundafContextMenu();
             enterJakundafDesertBattle();
@@ -29742,18 +29470,11 @@ function createNPCCooldownManager() {
     eclipseCauldronContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: getTaintedSoulsLogPrefix(),
       anchorElement,
       buttons: [
         {
           text: ECLIPSE_CAULDRON_CONTEXT_MENU_LABEL,
-          width: '180px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeEclipseCauldronContextMenu();
             useStuffedToadInEclipseCauldron();
@@ -29772,18 +29493,11 @@ function createNPCCooldownManager() {
     eclipsePortalContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: getTaintedSoulsLogPrefix(),
       anchorElement,
       buttons: [
         {
           text: ECLIPSE_PORTAL_CONTEXT_MENU_LABEL,
-          width: '180px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeEclipsePortalContextMenu();
             enterEkatrixPortal();
@@ -29961,18 +29675,11 @@ function createNPCCooldownManager() {
     tile47LonesomeDragonContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: '[Quests Mod][Lonesome Dragon]',
       anchorElement: anchorElement || getTileElement(DRAGON_LAIR_STAIRS_TILE_47),
       buttons: [
         {
           text: 'Descend',
-          width: '120px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeTile47LonesomeDragonContextMenu();
             enterLonesomeDragonFromStairs();
@@ -30425,18 +30132,11 @@ function createNPCCooldownManager() {
     sewersPortalContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: getRookieGuardLogPrefix(),
       anchorElement: anchorElement || getTileElement(KATANA_QUEST_PORTAL_TILE),
       buttons: [
         {
           text: KATANA_QUEST_PORTAL_CONTEXT_MENU_LABEL || 'Teleport',
-          width: '120px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeSewersPortalContextMenu();
             enterSewersPortal();
@@ -31979,18 +31679,11 @@ function createNPCCooldownManager() {
     isleTeleporterContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: getIsleLogPrefix(),
       anchorElement: anchorElement || getTileElement(37),
       buttons: [
         {
           text: 'Use the teleporter',
-          width: '180px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeIsleTeleporterContextMenu();
             leaveIsleOfSolitude();
@@ -32367,18 +32060,11 @@ function createNPCCooldownManager() {
     mintwallinTeleporterContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
-      logPrefix: getMintwallinLogPrefix(),
       anchorElement: anchorElement || getTileElement(MINTWALLIN_TELEPORTER_TILE_INDEX),
       buttons: [
         {
           text: label,
-          width: '180px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeMintwallinTeleporterContextMenu();
             leaveMintwallinPrison();
@@ -33845,18 +33531,11 @@ function createNPCCooldownManager() {
     basiliskLeverContextMenu = createContextMenu({
       x: event.clientX,
       y: event.clientY,
-      layout: 'center',
       anchorElement: tileEl,
-      logPrefix: '[Quests Mod][Basilisk Lever]',
       buttons: [
         {
           text: alreadyPulled ? 'Enter the Challenge' : 'Pull the Lever',
-          width: '150px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             closeBasiliskLeverContextMenu();
             pullBasiliskLever(tileEl, leverSprite, alreadyPulled);
@@ -37392,17 +37071,11 @@ function createNPCCooldownManager() {
     tile53ContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
       anchorElement: getTileElement(53),
       buttons: [
         {
           text: 'Visit Costello',
-          width: '120px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             showCostelloModal();
             if (tile53ContextMenu && tile53ContextMenu.closeMenu) tile53ContextMenu.closeMenu();
@@ -37459,17 +37132,11 @@ function createNPCCooldownManager() {
     tile83WydaContextMenu = createContextMenu({
       x,
       y,
-      layout: 'center',
       anchorElement: getTileElement(83),
       buttons: [
         {
           text: 'Visit Wyda',
-          width: '120px',
-          backgroundColor: '#2a4a2a',
-          color: '#4CAF50',
-          border: '1px solid #4CAF50',
-          hoverBackgroundColor: '#1a2a1a',
-          hoverBorderColor: '#66BB6A',
+          tone: 'primary',
           onClick: () => {
             showWydaModal();
             if (tile83WydaContextMenu && tile83WydaContextMenu.closeMenu) tile83WydaContextMenu.closeMenu();
@@ -44849,8 +44516,6 @@ function createNPCCooldownManager() {
     const menuObj = createContextMenu({
       x: clientX,
       y: clientY,
-      layout: 'center',
-      logPrefix: npcConfig.logPrefix,
       anchorElement: anchorElement
         || getBoardNpcOverlayElement(npcConfig)
         || getBoardNpcNameTagElement(npcConfig)
@@ -44858,11 +44523,6 @@ function createNPCCooldownManager() {
       buttons: [
         {
           text: 'Talk',
-          backgroundColor: '#3b3b3b',
-          color: '#d2d2d2',
-          border: '1px solid #888',
-          hoverBackgroundColor: '#4a4a4a',
-          hoverBorderColor: '#b0b0b0',
           onClick: () => {
             closeBoardNpcContextMenu(npcConfig.id);
             showBoardNpcModal(npcConfig);
@@ -45281,16 +44941,10 @@ function createNPCCooldownManager() {
     const menuObj = createContextMenu({
       x,
       y,
-      layout: 'center',
       anchorElement: fishingState.clickedTile || null,
       buttons: [
         {
           text: 'Use Fishing Rod',
-          backgroundColor: '#2a4a7a',
-          color: '#4FC3F7',
-          border: '1px solid #4FC3F7',
-          hoverBackgroundColor: '#1a2a4a',
-          hoverBorderColor: '#81D4FA',
           onClick: async () => {
       // Get the water tile position for the animation (instead of menu position)
       let animationX, animationY;
