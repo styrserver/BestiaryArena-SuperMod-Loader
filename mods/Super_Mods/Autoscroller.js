@@ -307,21 +307,37 @@
     foundShinies: []
   };
   
-  // Helper function to format shiny list
-  function formatShinyList(shinies) {
-    if (!shinies || shinies.length === 0) return '';
-    return ' (' + shinies.map(shiny => `${shiny.name} (${shiny.totalGenes}%)`).join(', ') + ')';
-  }
-  
   // Helper function to get proper pluralization for shiny creatures
   function getShinyCreatureText(count) {
     return count === 1 ? t('mods.autoscroller.shinyCreatureOne') : t('mods.autoscroller.shinyCreatureMany').replace('{count}', count);
   }
   
+  // Why the last run ended (renderStatus options), so a late update keeps the reason on screen
+  let stopStatus = {};
+  
   // UI state
   let selectedScrollTier = 1;
   let selectedCreatures = [];
   let autoscrolling = false;
+  let activeRun = null; // promise of the running startAutoscroll(); a new run waits for it, so two never overlap
+  const runWaiters = new Set();
+  
+  /** Wait inside a run; ends at once when autoscrolling stops. */
+  function waitWhileRunning(ms) {
+    return new Promise((resolve) => {
+      if (!autoscrolling) {
+        resolve();
+        return;
+      }
+      const done = () => {
+        clearTimeout(timer);
+        runWaiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      runWaiters.add(done);
+    });
+  }
   
   // Player state cache (updated reactively via subscription)
   let cachedPlayerState = null;
@@ -346,10 +362,8 @@
   let scrollLimit = 0; // 0 = unlimited, 1-999 = limit
   
   // Rate limiting state
-  let rateLimitedSales = new Set();
-  let rateLimitedSalesRetryCount = new Map();
-  let lastRateLimitTime = 0;
-  let consecutiveRateLimits = 0;
+  // Rate-limited sells/squeezes waiting for a retry: monsterId -> { action: 'sell' | 'squeeze', attempts, retryAt }
+  const pendingOps = new Map();
   let lastApiCall = 0;
   let userDefinedSpeed = 400;
   let rateLimitedInterval = null;
@@ -864,7 +878,7 @@
               if (retryCount > ERROR_HANDLING.NETWORK_ERROR_MAX_RETRIES) {
                 throw new Error('Network error after max retries');
               }
-              await new Promise(resolve => setTimeout(resolve, ERROR_HANDLING.NETWORK_ERROR_RETRY_DELAY));
+              await waitWhileRunning(ERROR_HANDLING.NETWORK_ERROR_RETRY_DELAY);
               continue;
             }
       
@@ -878,16 +892,11 @@
               }
               autoscrollBtn.textContent = t('mods.autoscroller.autoscrolling');
             }
-            // Reset rate limit tracking on success
-            consecutiveRateLimits = 0;
-            lastRateLimitTime = 0;
           }
           break;
         }
         
         // Handle rate limiting
-        consecutiveRateLimits++;
-        lastRateLimitTime = Date.now();
         retryCount++;
         
         if (retryCount > PERFORMANCE.RATE_LIMIT_MAX_RETRIES) {
@@ -927,8 +936,10 @@
         }
         
         wasRateLimited = true;
-        await new Promise(res => setTimeout(res, waitTime));
+        setActivity('rateLimitedWaiting');
+        await waitWhileRunning(waitTime);
         lastApiCall = Date.now();
+        setActivity('rolling');
       }
       
       let data;
@@ -1205,6 +1216,7 @@
    * @returns {string|null} Name of creature that reached target, or null
    */
   function findReachedCreature() {
+    if (!stopConditions.useTotalCreatures) return null;
     const gameState = cachedPlayerState?.context;
     const monsters = gameState?.monsters || [];
     
@@ -1217,81 +1229,214 @@
     return null;
   }
   
-  /**
-   * Build a comprehensive status message for autoscroll completion/progress
-   * @param {Object} options Configuration for message building
-   * @param {boolean} options.includeStats - Include autosell/squeeze stats (default: false)
-   * @param {boolean} options.includeRateLimitInfo - Include rate limit info (default: false)
-   * @param {boolean} options.scrollLimitReached - Scroll limit was reached (default: false)
-   * @returns {string} The formatted status message
-   */
-  function buildStatusMessage(options = {}) {
-    const { includeStats = false, includeRateLimitInfo = false, scrollLimitReached = false } = options;
-    
+  function areTierTargetsReached() {
+    return !stopConditions.useTotalCreatures && stopConditions.useTierSystem && shouldStopAutoscroll();
+  }
+  
+  /** Text with {count} filled in, singular for 1. Keys are written out in full so check-mod-lists.mjs finds them. */
+  function tCount(count, oneKey, manyKey) {
+    return t(count === 1 ? oneKey : manyKey).replace('{count}', count);
+  }
+  
+  /** Session totals as sentences: the status text for tiers 1-4, the hover text of the tier 5 icons. */
+  function getStatusTexts() {
     const tierKey = STRING_CACHE.tierNames[selectedScrollTier - 1];
     const tierName = tierKey ? t('mods.autoscroller.tierName' + tierKey[0].toUpperCase() + tierKey.slice(1)) : '?';
     const totalFound = Array.from(autoscrollStats.foundCreatures.values()).reduce((sum, count) => sum + count, 0);
+    return {
+      tierName,
+      totalFound,
+      rolled: tCount(autoscrollStats.totalScrolls, 'mods.autoscroller.msgRolledOne', 'mods.autoscroller.msgRolled').replace('{tier}', tierName),
+      selected: tCount(totalFound, 'mods.autoscroller.msgFoundSelectedOne', 'mods.autoscroller.msgFoundSelected'),
+      shinies: t('mods.autoscroller.msgFoundShinies').replace('{shinies}', getShinyCreatureText(autoscrollStats.shinyCount)),
+      sold: tCount(autoscrollStats.soldMonsters, 'mods.autoscroller.msgSoldOne', 'mods.autoscroller.msgSold').replace('{gold}', autoscrollStats.soldGold),
+      squeezed: tCount(autoscrollStats.squeezedMonsters, 'mods.autoscroller.msgSqueezedOne', 'mods.autoscroller.msgSqueezed').replace('{dust}', autoscrollStats.squeezedDust)
+    };
+  }
+  
+  // What the run is doing right now: a mods.autoscroller.* key
+  let activity = '';
+  
+  function setActivity(key) {
+    if (activity === key) return;
+    activity = key;
+    // Only the text changes, so the hover text of the totals survives
+    const line = document.querySelector('#autoscroll-status [data-activity]');
+    if (line && autoscrolling) line.textContent = t(`mods.autoscroller.${key}`);
+    else updateStatusDisplay();
+  }
+  
+  function getActivityText() {
+    return autoscrolling && activity ? t(`mods.autoscroller.${activity}`) : '';
+  }
+  
+  function buildStatusMessage({ notice = '', scrollLimitReached = false } = {}) {
+    const texts = getStatusTexts();
     const reachedCreature = findReachedCreature();
-    
     const messageParts = [];
     
-    // Check if scroll limit was reached
+    const activityText = getActivityText();
+    const targetReached = reachedCreature || areTierTargetsReached();
+    if (notice) messageParts.push(notice);
+    else if (activityText) messageParts.push(activityText);
+    else if (!scrollLimitReached && !targetReached) messageParts.push(t('mods.autoscroller.stopped'));
     if (scrollLimitReached) {
-      messageParts.push(t('mods.autoscroller.msgScrollLimitReached').replace('{limit}', scrollLimit).replace('{count}', autoscrollStats.totalScrolls).replace('{tier}', tierName));
-      if (isShinyHuntMode()) {
-        messageParts.push(t('mods.autoscroller.msgFoundShinies').replace('{shinies}', getShinyCreatureText(autoscrollStats.shinyCount) + formatShinyList(autoscrollStats.foundShinies)));
-      } else {
-        messageParts.push(t('mods.autoscroller.msgFoundSelected').replace('{count}', totalFound));
-        if (selectedScrollTier === 5) {
-          messageParts.push(t('mods.autoscroller.msgFoundShinies').replace('{shinies}', getShinyCreatureText(autoscrollStats.shinyCount) + formatShinyList(autoscrollStats.foundShinies)));
-        }
-      }
-    } else if (reachedCreature && autoscrollStats.totalScrolls === 0) {
-      // Target was already reached before any scrolls were rolled
-      messageParts.push(t('mods.autoscroller.msgTargetAlreadyReached').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature));
-    } else if (reachedCreature) {
-      // Target was reached after rolling some scrolls
-      messageParts.push(t('mods.autoscroller.msgTargetReached').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature).replace('{rolled}', autoscrollStats.totalScrolls).replace('{tier}', tierName));
+      messageParts.push(tCount(autoscrollStats.totalScrolls, 'mods.autoscroller.msgScrollLimitReachedOne', 'mods.autoscroller.msgScrollLimitReached').replace('{limit}', scrollLimit).replace('{tier}', texts.tierName));
+      if (texts.totalFound > 0) messageParts.push(texts.selected);
+    } else if (reachedCreature && !activityText) {
+      messageParts.push(t(autoscrollStats.totalScrolls === 1 ? 'mods.autoscroller.msgTargetReachedOne' : 'mods.autoscroller.msgTargetReached').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature).replace('{rolled}', autoscrollStats.totalScrolls).replace('{tier}', texts.tierName));
     } else {
-      // No target reached
-      if (isShinyHuntMode()) {
-        messageParts.push(t('mods.autoscroller.msgRolled').replace('{count}', autoscrollStats.totalScrolls).replace('{tier}', tierName));
-        messageParts.push(t('mods.autoscroller.msgFoundShinies').replace('{shinies}', getShinyCreatureText(autoscrollStats.shinyCount) + formatShinyList(autoscrollStats.foundShinies)));
-      } else {
-        messageParts.push(t('mods.autoscroller.msgRolled').replace('{count}', autoscrollStats.totalScrolls).replace('{tier}', tierName));
-        messageParts.push(t('mods.autoscroller.msgFoundSelected').replace('{count}', totalFound));
-        // Add shiny count for T5 scrolls (but not in shiny hunt mode)
-        if (selectedScrollTier === 5) {
-          messageParts.push(t('mods.autoscroller.msgFoundShinies').replace('{shinies}', getShinyCreatureText(autoscrollStats.shinyCount) + formatShinyList(autoscrollStats.foundShinies)));
-        }
-      }
+      if (targetReached && !activityText) messageParts.push(t('mods.autoscroller.msgTierTargetsReached'));
+      messageParts.push(texts.rolled);
+      if (texts.totalFound > 0) messageParts.push(texts.selected);
     }
-    
-    // Optional: Add autosell statistics
-    if (includeStats && autosellNonSelected && autoscrollStats.soldMonsters > 0) {
-      messageParts.push(t('mods.autoscroller.msgSold').replace('{count}', autoscrollStats.soldMonsters).replace('{gold}', autoscrollStats.soldGold));
-    }
-    
-    // Optional: Add autosqueeze statistics
-    if (includeStats && autosellNonSelected && autoscrollStats.squeezedMonsters > 0) {
-      messageParts.push(t('mods.autoscroller.msgSqueezed').replace('{count}', autoscrollStats.squeezedMonsters).replace('{dust}', autoscrollStats.squeezedDust));
-    }
-    
-    // Optional: Add rate limit information
-    if (includeRateLimitInfo) {
-      if (autosellNonSelected && rateLimitedSales.size > 0) {
-        messageParts.push(t('mods.autoscroller.msgPendingOps').replace('{count}', rateLimitedSales.size));
-      }
-      
-      if (consecutiveRateLimits > 0) {
-        const timeSinceLastRateLimit = Date.now() - lastRateLimitTime;
-        if (timeSinceLastRateLimit < 30000) { // Show for 30 seconds after rate limit
-          messageParts.push(t('mods.autoscroller.msgRateLimitedTimes').replace('{count}', consecutiveRateLimits));
-        }
-      }
-    }
+    if (autosellNonSelected && autoscrollStats.soldMonsters > 0) messageParts.push(texts.sold);
+    if (autosellNonSelected && autoscrollStats.squeezedMonsters > 0) messageParts.push(texts.squeezed);
     
     return messageParts.join('\n');
+  }
+  
+  /**
+   * Short amounts so the totals fit on one line (hover has the exact number).
+   * Normal: 9,999 then 11.3K / 123K. Tight (five totals): 999 then 1.2K / 11K / 120K.
+   */
+  function formatStatusAmount(value, tight) {
+    if (value < (tight ? 1000 : 10000)) return value.toLocaleString();
+    return value.toLocaleString('en-US', { notation: 'compact', maximumSignificantDigits: tight ? 2 : 3 });
+  }
+  
+  /** Icon + amount without a sign: green for gained, red for spent (pass it negative). */
+  function createStatusTotal(iconName, iconSize, value, tooltip, tight) {
+    const total = document.createElement('span');
+    total.title = tooltip;
+    total.style.cssText = 'display:inline-flex;align-items:center;gap:3px;white-space:nowrap;';
+    const icon = window.BANativeIcon.el(iconName, iconSize);
+    icon.style.objectFit = 'contain'; // not every icon is square
+    const amount = document.createElement('span');
+    amount.textContent = formatStatusAmount(Math.abs(value), tight);
+    amount.className = value > 0 ? 'text-ally' : 'text-invalid';
+    total.append(icon, amount);
+    return total;
+  }
+  
+  /** Portraits of this run's shinies, newest first. Kept on the stats object so updates only add new ones. */
+  function getShinyGrid() {
+    if (!autoscrollStats.shinyGrid) {
+      autoscrollStats.shinyGrid = document.createElement('div');
+      autoscrollStats.shinyGrid.style.cssText = 'display:flex;flex-wrap:wrap;gap:2px;justify-content:center;';
+    }
+    const grid = autoscrollStats.shinyGrid;
+    autoscrollStats.foundShinies.slice(grid.childElementCount).forEach((shiny) => {
+      const slot = createPortraitSlot(shiny.gameId, shiny.name, { shiny: true, foil: true });
+      const createGenes = (text) => {
+        const genes = document.createElement('span');
+        genes.className = 'has-rarity-text';
+        genes.setAttribute('data-rarity', String(shiny.tier));
+        genes.textContent = text;
+        return genes;
+      };
+      // Star, white name and coloured genes, as the game writes a creature's name
+      window.BAGeneHover.attach(slot, shiny.genes, () => {
+        const header = document.createElement('div');
+        header.className = 'pixel-font-16 flex items-center gap-[3px] whitespace-nowrap text-whiteHighlight';
+        const total = document.createElement('span');
+        total.className = 'text-whiteDark';
+        total.append('(', createGenes(`${shiny.totalGenes}%`), ')');
+        header.append(window.BANativeIcon.el('shiny-star', 10), shiny.name, total);
+        return header;
+      });
+      const star = window.BANativeIcon.el('shiny-star', 10);
+      star.className = 'pointer-events-none absolute right-0 top-0 z-2';
+      star.style.filter = 'drop-shadow(0 0 1px black)';
+      // Same corner and shading as the level on the game's own portraits
+      const counter = document.createElement('div');
+      counter.className = 'pixel-font-16 pointer-events-none absolute bottom-0 left-0 z-2 flex size-full items-end pl-0.5';
+      counter.style.cssText = 'line-height:0.8;background:radial-gradient(circle at bottom left, rgba(0,0,0,0.6) 8px, transparent 24px);';
+      counter.appendChild(createGenes(shiny.totalGenes));
+      slot.append(star, counter);
+      grid.prepend(slot);
+    });
+    return grid;
+  }
+  
+  /** Tier 5 status: a short reason line (if any), icon totals, then the shiny portraits. */
+  function buildCompactStatus({ notice = '', scrollLimitReached = false } = {}) {
+    const texts = getStatusTexts();
+    const reachedCreature = findReachedCreature();
+    // The root and shiny grid stay in place between updates, so a hovered portrait keeps its gene panel
+    if (!autoscrollStats.statusRoot) {
+      autoscrollStats.statusRoot = document.createElement('div');
+      autoscrollStats.statusRoot.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;line-height:1;';
+      autoscrollStats.statusRoot.appendChild(getShinyGrid());
+    }
+    const root = autoscrollStats.statusRoot;
+    const grid = getShinyGrid();
+    grid.style.display = autoscrollStats.foundShinies.length > 0 ? 'flex' : 'none';
+    Array.from(root.children).forEach((child) => { if (child !== grid) child.remove(); });
+    const addLine = (text) => {
+      const line = document.createElement('div');
+      line.textContent = text;
+      root.insertBefore(line, grid);
+    };
+    
+    const activityText = getActivityText();
+    if (notice) {
+      addLine(notice);
+    } else if (activityText) {
+      addLine(activityText);
+      root.firstElementChild.setAttribute('data-activity', '');
+    } else if (scrollLimitReached) {
+      addLine(t('mods.autoscroller.msgScrollLimitShort'));
+    } else if (reachedCreature) {
+      addLine(t('mods.autoscroller.msgTargetReachedShort').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature));
+    } else if (areTierTargetsReached()) {
+      addLine(t('mods.autoscroller.msgTierTargetsReached'));
+    } else {
+      addLine(t('mods.autoscroller.stopped'));
+    }
+    
+    const tight = selectedCreatures.length > 0 && autosellNonSelected; // all five totals
+    const totals = document.createElement('div');
+    totals.style.cssText = `display:flex;flex-wrap:wrap;justify-content:center;gap:4px ${tight ? 4 : 8}px;${tight ? 'letter-spacing:0;' : ''}`;
+    const addTotal = (iconName, iconSize, value, tooltip) => {
+      if (value) totals.appendChild(createStatusTotal(iconName, iconSize, value, tooltip, tight)); // 0 is hidden
+    };
+    addTotal('summonscroll5', 16, -autoscrollStats.totalScrolls, texts.rolled);
+    addTotal('creature', 10, texts.totalFound, texts.selected);
+    addTotal('shiny-star', 10, autoscrollStats.shinyCount, texts.shinies);
+    addTotal('goldpile', 12, autoscrollStats.soldGold, texts.sold);
+    addTotal('dust', 12, autoscrollStats.squeezedDust, texts.squeezed);
+    root.insertBefore(totals, grid);
+    
+    return root;
+  }
+  
+  /**
+   * Show the session status.
+   * @param {Object} options
+   * @param {string} options.notice - Why the run stopped (no scrolls, errors)
+   * @param {boolean} options.scrollLimitReached - The scroll limit ended the run
+   */
+  function renderStatus(options = {}) {
+    const statusElement = document.getElementById('autoscroll-status');
+    if (!statusElement) return;
+    
+    if (autoscrollStats.totalScrolls === 0) {
+      // Nothing rolled: only the activity or the reason matters
+      const reachedCreature = findReachedCreature();
+      const reason = options.notice
+        || getActivityText()
+        || (reachedCreature && t('mods.autoscroller.msgTargetAlreadyReached').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature))
+        || (areTierTargetsReached() && t('mods.autoscroller.msgTierTargetsReached'));
+      statusElement.textContent = reason || t('mods.autoscroller.ready');
+      return;
+    }
+    if (selectedScrollTier === 5) {
+      const root = buildCompactStatus(options);
+      if (root.parentNode !== statusElement || statusElement.childNodes.length !== 1) statusElement.replaceChildren(root);
+    } else {
+      statusElement.textContent = buildStatusMessage(options);
+    }
   }
   
   function saveStateToStorage() {
@@ -1377,10 +1522,7 @@
     scrollLimit = 0;
     
     // Reset rate limiting state
-    rateLimitedSales.clear();
-    rateLimitedSalesRetryCount.clear();
-    lastRateLimitTime = 0;
-    consecutiveRateLimits = 0;
+    pendingOps.clear();
     lastApiCall = 0;
     userDefinedSpeed = 400;
     
@@ -1536,7 +1678,7 @@
    * @param {Array<number>} monsterIds - Array of monster IDs to squeeze
    * @returns {Promise<Object>} API response
    */
-  async function squeezeMonsters(monsterIds, retryCount = 0) {
+  async function squeezeMonsters(monsterIds) {
     return queueApiRequest(async () => {
       try {
             const url = 'https://bestiaryarena.com/api/trpc/inventory.monsterSqueezer?batch=1';
@@ -1584,7 +1726,7 @@
    * @param {number} monsterId - The monster ID to sell
    * @returns {Promise<Object>} API response
    */
-  async function sellMonster(monsterId, retryCount = 0) {
+  async function sellMonster(monsterId) {
     return queueApiRequest(async () => {
       try {
             const url = 'https://bestiaryarena.com/api/trpc/game.sellMonster?batch=1';
@@ -1606,43 +1748,6 @@
               }
               if (response.status === 429) {
                 console.log(`[Autoscroller] Rate limited while selling monster ${monsterId} - will retry later`);
-                
-                // Add to retry queue if we haven't exceeded max retries
-                if (retryCount < PERFORMANCE.SELL_MAX_RETRIES) {
-                  rateLimitedSales.add(monsterId);
-                  rateLimitedSalesRetryCount.set(monsterId, retryCount + 1);
-                  
-                  // Schedule retry
-                  setTimeout(() => {
-                    if (rateLimitedSales.has(monsterId)) {
-                      console.log(`[Autoscroller] Retrying sale of monster ${monsterId} (attempt ${retryCount + 2})`);
-                      sellMonster(monsterId, retryCount + 1).then(result => {
-                        if (result.success) {
-                          rateLimitedSales.delete(monsterId);
-                          rateLimitedSalesRetryCount.delete(monsterId);
-                          console.log(`[Autoscroller] Successfully sold monster ${monsterId} on retry`);
-                        } else if (result.status === 429 && retryCount + 1 < PERFORMANCE.SELL_MAX_RETRIES) {
-                          // Keep in retry queue for another attempt
-                          console.log(`[Autoscroller] Still rate limited for monster ${monsterId}, will retry again`);
-                        } else {
-                          // Remove from retry queue if max retries reached or other error
-                          rateLimitedSales.delete(monsterId);
-                          rateLimitedSalesRetryCount.delete(monsterId);
-                          console.warn(`[Autoscroller] Failed to sell monster ${monsterId} after ${retryCount + 2} attempts`);
-                        }
-                      }).catch(error => {
-                        if (error.message === 'Queue cleared') {
-                          console.log(`[Autoscroller] Retry of monster ${monsterId} cancelled by queue reset`);
-                        } else {
-                          console.error(`[Autoscroller] Error retrying sale of monster ${monsterId}:`, error);
-                        }
-                        rateLimitedSales.delete(monsterId);
-                        rateLimitedSalesRetryCount.delete(monsterId);
-                      });
-                    }
-                  }, PERFORMANCE.SELL_RETRY_DELAY);
-                }
-                
                 return { success: false, status: 429, message: 'Rate limited' };
               }
               throw new Error(`Sell API failed: HTTP ${response.status}`);
@@ -1744,6 +1849,72 @@
     return { action: 'keep', genes };
   }
   
+  /**
+   * Sell or squeeze one creature and count the result. Rate-limited ones wait in pendingOps
+   * with their action, so a retry never sells a creature that was meant to be squeezed.
+   */
+  async function processMonster(monsterId, action, attempts = 0) {
+    try {
+      const result = action === 'squeeze' ? await squeezeMonsters([monsterId]) : await sellMonster(monsterId);
+      
+      if (result.success) {
+        if (action === 'squeeze') {
+          autoscrollStats.squeezedMonsters++;
+          autoscrollStats.squeezedDust += result.dustDiff;
+          updateLocalInventoryGoldDust(0, result.dustDiff);
+        } else {
+          autoscrollStats.soldMonsters++;
+          autoscrollStats.soldGold += result.goldValue;
+          updateLocalInventoryGoldDust(result.goldValue, 0);
+        }
+      }
+      if (result.success || result.status === 404) {
+        // Sold/squeezed, or already gone on the server
+        removeMonsterFromLocalInventory(monsterId);
+      } else if (result.status === 429 && autoscrolling && attempts < PERFORMANCE.SELL_MAX_RETRIES) {
+        pendingOps.set(monsterId, { action, attempts: attempts + 1, retryAt: Date.now() + PERFORMANCE.SELL_RETRY_DELAY });
+        return;
+      } else {
+        // The creature stays in the inventory
+        console.warn(`[Autoscroller] Failed to ${action} monster ${monsterId}:`, result.message || result.error);
+      }
+    } catch (error) {
+      if (error.message === 'Queue cleared') {
+        // Expected when the API queue is reset mid-request (modal reopened, autoscroll
+        // stopped, mod reloaded) - not a real failure, so don't spam the Error Log.
+        console.log('[Autoscroller] Autosell/autosqueeze request cancelled by queue reset');
+      } else {
+        console.error('[Autoscroller] Error during autosell/autosqueeze:', error);
+      }
+    }
+    pendingOps.delete(monsterId);
+  }
+  
+  /** Retry the pending sells/squeezes that are due. Stops as soon as autoscrolling stops. */
+  async function retryPendingOps() {
+    for (const [monsterId, op] of Array.from(pendingOps)) {
+      if (!autoscrolling || isQueueClearing) return;
+      if (Date.now() < op.retryAt) continue;
+      await processMonster(monsterId, op.action, op.attempts);
+      updateStatusDisplay();
+      await waitWhileRunning(500);
+    }
+  }
+  
+  /** The run ended by itself: finish the pending sells/squeezes first, then show why it ended. */
+  async function finishAutoscroll(status) {
+    while (autoscrolling && pendingOps.size > 0) {
+      if (!DOM_ELEMENTS.isModalOpen()) {
+        autoscrolling = false;
+        return;
+      }
+      setActivity('rateLimitedWaiting');
+      await retryPendingOps();
+      await waitWhileRunning(500);
+    }
+    if (autoscrolling) stopAutoscroll(status); // else the user stopped it meanwhile
+  }
+  
   async function autoscrollLoop() {
     try {
       // Check if queue is being cleared - if so, stop operations
@@ -1765,20 +1936,12 @@
       
       // Check scroll limit
       if (scrollLimit > 0 && autoscrollStats.totalScrolls >= scrollLimit) {
-        const statusElement = document.getElementById('autoscroll-status');
-        if (statusElement) {
-          statusElement.textContent = buildStatusMessage({ scrollLimitReached: true });
-        }
-        stopAutoscroll();
+        await finishAutoscroll({ scrollLimitReached: true });
         return;
       }
       
       if (shouldStopAutoscroll()) {
-        const statusElement = document.getElementById('autoscroll-status');
-        if (statusElement) {
-          statusElement.textContent = buildStatusMessage();
-        }
-        stopAutoscroll();
+        await finishAutoscroll();
         return;
       }
       
@@ -1788,20 +1951,18 @@
       const availableScrolls = inventory[scrollKey] || 0;
       
       if (availableScrolls <= 0) {
-        const statusElement = getAutoscrollStatusElement();
-        if (statusElement) {
-          statusElement.textContent = t('mods.autoscroller.noScrolls');
-        }
-        stopAutoscroll();
+        await finishAutoscroll({ notice: t('mods.autoscroller.noScrolls') });
         return;
       }
       
+      setActivity('rolling');
       const result = await summonScroll(selectedScrollTier);
       
       // Handle rate limiting response
       if (result && result.rateLimited) {
         // Wait a bit longer before continuing
-        await new Promise(resolve => setTimeout(resolve, PERFORMANCE.RATE_LIMIT_BASE_DELAY * 2));
+        setActivity('rateLimitedWaiting');
+        await waitWhileRunning(PERFORMANCE.RATE_LIMIT_BASE_DELAY * 2);
         return; // Return to allow the loop in startAutoscroll to continue
       }
       
@@ -1821,12 +1982,16 @@
         // Track shiny monsters
         if (result.summonedMonster.shiny === true) {
           autoscrollStats.shinyCount++;
-          const monsterName = getOwnedMonsterDisplayName(result.summonedMonster);
+          const monsterName = getOwnedMonsterDisplayName(result.summonedMonster)
+            || getMonsterNameFromGameId(result.summonedMonster.gameId);
           const totalGenes = getMonsterGenes(result.summonedMonster);
           console.log(`[Autoscroller] ✨ SHINY FOUND! ${monsterName || 'Unknown'} (${totalGenes}% genes)`);
           autoscrollStats.foundShinies.push({
+            gameId: result.summonedMonster.gameId,
             name: monsterName || 'Unknown',
-            totalGenes: totalGenes
+            totalGenes: totalGenes,
+            genes: result.summonedMonster,
+            tier: calculateTierFromStats(result.summonedMonster)
           });
         }
 
@@ -1851,65 +2016,8 @@
           const monsterId = result.summonedMonster.id;
           if (monsterId) {
             // Add a small delay to avoid rate limiting
-            await new Promise(resolve => setTimeout(resolve, 200));
-            
-            try {
-              if (processResult.action === 'sell') {
-                const sellResult = await sellMonster(monsterId);
-                
-                if (sellResult.success) {
-                  // Update statistics
-                  autoscrollStats.soldMonsters++;
-                  autoscrollStats.soldGold += sellResult.goldValue;
-                  // Update local inventory with gold received
-                  updateLocalInventoryGoldDust(sellResult.goldValue, 0);
-                  // Remove from local inventory since it was sold
-                  removeMonsterFromLocalInventory(monsterId);
-                } else if (sellResult.status === 404) {
-                  // Remove from local inventory since it doesn't exist on server
-                  removeMonsterFromLocalInventory(monsterId);
-                } else if (sellResult.status === 429) {
-                  // Track this monster for potential retry later
-                  rateLimitedSales.add(monsterId);
-                  // Don't remove from local inventory, let it stay and try again later
-                  // This prevents the monster from disappearing if we can't sell it due to rate limits
-                } else {
-                  console.warn(`[Autoscroller] Failed to sell monster:`, sellResult.message || sellResult.error);
-                  // For other errors, don't remove from inventory to be safe
-                }
-              } else if (processResult.action === 'squeeze') {
-                const squeezeResult = await squeezeMonsters([monsterId]);
-                
-                if (squeezeResult.success) {
-                  // Update statistics
-                  autoscrollStats.squeezedMonsters = (autoscrollStats.squeezedMonsters || 0) + 1;
-                  autoscrollStats.squeezedDust = (autoscrollStats.squeezedDust || 0) + squeezeResult.dustDiff;
-                  // Update local inventory with dust received
-                  updateLocalInventoryGoldDust(0, squeezeResult.dustDiff);
-                  // Remove from local inventory since it was squeezed
-                  removeMonsterFromLocalInventory(monsterId);
-                } else if (squeezeResult.status === 404) {
-                  // Remove from local inventory since it doesn't exist on server
-                  removeMonsterFromLocalInventory(monsterId);
-                } else if (squeezeResult.status === 429) {
-                  // Track this monster for potential retry later
-                  rateLimitedSales.add(monsterId);
-                  // Don't remove from local inventory, let it stay and try again later
-                } else {
-                  console.warn(`[Autoscroller] Failed to squeeze monster:`, squeezeResult.message || squeezeResult.error);
-                  // For other errors, don't remove from inventory to be safe
-                }
-              }
-            } catch (error) {
-              if (error.message === 'Queue cleared') {
-                // Expected when the API queue is reset mid-request (modal reopened, autoscroll
-                // stopped, mod reloaded) - not a real failure, so don't spam the Error Log.
-                console.log('[Autoscroller] Autosell/autosqueeze request cancelled by queue reset');
-              } else {
-                console.error(`[Autoscroller] Error during autosell/autosqueeze:`, error);
-              }
-              // Don't let autosell errors stop the autoscroll
-            }
+            await waitWhileRunning(200);
+            if (autoscrolling) await processMonster(monsterId, processResult.action);
           }
         }
       }
@@ -1917,7 +2025,7 @@
       // Update summon scroll counts to reflect current inventory
       updateSummonScrollCounts();
       
-          updateStatusDisplay();
+      updateStatusDisplay();
       
     } catch (error) {
       // Handle "Autoscroll stopped by user" separately - not an error
@@ -1931,31 +2039,26 @@
       // Handle specific error types
       if (error.message.includes('Circuit breaker is open')) {
         console.warn('[Autoscroller] Circuit breaker is open, pausing autoscroll');
-        const statusElement = getAutoscrollStatusElement();
-        if (statusElement) {
-          statusElement.textContent = t('mods.autoscroller.pausedTooManyErrors');
-        }
-        await new Promise(resolve => setTimeout(resolve, ERROR_HANDLING.ERROR_RECOVERY_DELAY));
+        setActivity('pausedTooManyErrors');
+        await waitWhileRunning(ERROR_HANDLING.ERROR_RECOVERY_DELAY);
         return;
       }
       
       if (errorResult.shouldStop) {
         console.warn(`[Autoscroller] Stopping autoscroll due to errors: ${errorResult.reason}`);
-        const statusElement = getAutoscrollStatusElement();
-        if (statusElement) {
-          statusElement.textContent = t(errorResult.reason === 'circuit_breaker' ? 'mods.autoscroller.stoppedTooManyErrors' : 'mods.autoscroller.stoppedErrorLimit');
-        }
-        stopAutoscroll();
+        stopAutoscroll({ notice: t(errorResult.reason === 'circuit_breaker' ? 'mods.autoscroller.stoppedTooManyErrors' : 'mods.autoscroller.stoppedErrorLimit') });
         return;
       }
       
       // For recoverable errors, log and continue
       console.warn('[Autoscroller] Recoverable error occurred, continuing autoscroll:', error.message);
-      await new Promise(resolve => setTimeout(resolve, ERROR_HANDLING.ERROR_RECOVERY_DELAY));
+      setActivity('retryingAfterError');
+      await waitWhileRunning(ERROR_HANDLING.ERROR_RECOVERY_DELAY);
     }
   }
   
   async function startAutoscroll() {
+    stopStatus = {};
     setUILocked(true);
     
     // Update coordination system state
@@ -1966,11 +2069,6 @@
     // Update summon scroll counts to reflect current inventory before starting
     updateSummonScrollCounts();
     
-    const statusElement = getAutoscrollStatusElement();
-    if (statusElement) {
-      statusElement.textContent = t('mods.autoscroller.starting');
-    }
-    
     autoscrollStats = {
       totalScrolls: 0,
       successfulSummons: 0,
@@ -1978,6 +2076,8 @@
       foundCreatures: new Map(),
       soldMonsters: 0,
       soldGold: 0,
+      squeezedMonsters: 0,
+      squeezedDust: 0,
       shinyCount: 0,
       foundShinies: []
     };
@@ -1985,12 +2085,10 @@
     selectedCreatures.forEach(creature => {
       autoscrollStats.foundCreatures.set(creature, 0);
     });
+    setActivity('starting');
     
     // Clear rate-limited sales tracking
-    rateLimitedSales.clear();
-    rateLimitedSalesRetryCount.clear();
-    lastRateLimitTime = 0;
-    consecutiveRateLimits = 0;
+    pendingOps.clear();
     
     while (autoscrolling) {
       try {
@@ -2002,14 +2100,11 @@
         
         await autoscrollLoop();
         
-        // Periodically retry failed sales
-        if (rateLimitedSales.size > 0 && autoscrolling) {
-          await retryFailedSales();
-        }
+        await retryPendingOps();
         
         if (autoscrolling) {
           const delay = Math.max(userDefinedSpeed, PERFORMANCE.API_THROTTLE_MIN);
-          await new Promise(resolve => setTimeout(resolve, delay));
+          await waitWhileRunning(delay);
         }
       } catch (error) {
         console.error('[Autoscroller] Error in autoscroll loop:', error);
@@ -2023,19 +2118,24 @@
         if (error.message.includes('Rate limit reached too many times')) {
           console.warn('[Autoscroller] Rate limit reached too many times, pausing temporarily');
           // Wait longer before continuing
-          await new Promise(resolve => setTimeout(resolve, PERFORMANCE.RATE_LIMIT_MAX_DELAY));
+          await waitWhileRunning(PERFORMANCE.RATE_LIMIT_MAX_DELAY);
           continue;
         }
         
         // For other errors, log and continue
         console.warn('[Autoscroller] Non-critical error, continuing:', error.message);
-        await new Promise(resolve => setTimeout(resolve, 1000)); // Brief pause
+        await waitWhileRunning(1000); // Brief pause
       }
     }
   }
   
-  function stopAutoscroll() {
+  /** @param {Object} status - renderStatus options saying why the run ended */
+  function stopAutoscroll(status = {}) {
     autoscrolling = false;
+    stopStatus = status;
+    activity = '';
+    pendingOps.clear(); // creatures still waiting stay in the inventory
+    Array.from(runWaiters).forEach((done) => done());
     
     // Update coordination system state
     if (window.ModCoordination) {
@@ -2069,10 +2169,7 @@
     // Maintain scroll tier border
     updateSelectedScrollTierBorder();
     
-    const statusElement = document.getElementById('autoscroll-status');
-    if (statusElement) {
-      statusElement.textContent = buildStatusMessage();
-    }
+    renderStatus(stopStatus);
   }
   
   function injectAutoscrollerButtonStyles() {
@@ -2105,7 +2202,6 @@
 // =======================
   // Cached DOM elements for better performance
   const DOM_ELEMENTS = {
-    autoscrollStatus: null,
     autoscrollBtn: null,
     stopBtn: null,
     inventoryContainer: null,
@@ -2116,7 +2212,6 @@
     
     // Clear all cached elements
     clear() {
-      this.autoscrollStatus = null;
       this.autoscrollBtn = null;
       this.stopBtn = null;
       this.inventoryContainer = null;
@@ -2145,14 +2240,6 @@
       return modal && modal.querySelector('.autoscroller-btn');
     }
   };
-
-  function getAutoscrollStatusElement() {
-    if (!DOM_ELEMENTS.autoscrollStatus || !DOM_ELEMENTS.isCacheValid()) {
-      DOM_ELEMENTS.autoscrollStatus = DOMCache.get('#autoscroll-status');
-      DOM_ELEMENTS.lastCacheTime = Date.now();
-    }
-    return DOM_ELEMENTS.autoscrollStatus;
-  }
 
   function getAutoscrollButtons() {
     if (!DOM_ELEMENTS.isCacheValid()) {
@@ -2212,6 +2299,52 @@
     }
   }
 
+  /** 34px creature portrait in the game's slot; foil = the game's shiny frame. The art is 32px, so it is never stretched. */
+  function createPortraitSlot(gameId, name, { shiny = false, foil = false } = {}) {
+    const slot = document.createElement('div');
+    slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden';
+    slot.setAttribute('data-highlighted', 'false');
+    slot.setAttribute('data-recent', 'false');
+    slot.setAttribute('data-multiselected', 'false');
+    slot.style.width = '34px';
+    slot.style.height = '34px';
+    slot.style.minWidth = '34px';
+    slot.style.minHeight = '34px';
+    slot.style.maxWidth = '34px';
+    slot.style.maxHeight = '34px';
+
+    const rarityDiv = document.createElement('div');
+    rarityDiv.setAttribute('role', 'none');
+    rarityDiv.className = `${foil ? 'rarity-foil' : 'has-rarity'} absolute inset-0 z-1 opacity-80`;
+    if (!foil) rarityDiv.setAttribute('data-rarity', '1');
+    slot.appendChild(rarityDiv);
+
+    const db = window.creatureDatabase;
+    if (gameId != null) {
+      const img = document.createElement('img');
+      img.className = 'pixelated ml-auto';
+      img.alt = name;
+      img.width = 32;
+      img.height = 32;
+      img.style.width = '32px';
+      img.style.height = '32px';
+      img.style.minWidth = '32px';
+      img.style.minHeight = '32px';
+      img.style.maxWidth = '32px';
+      img.style.maxHeight = '32px';
+      img.style.objectFit = 'contain';
+      if (db?.getMonsterPortraitUrl) {
+        img.src = db.getMonsterPortraitUrl(gameId, shiny);
+      } else {
+        img.src = `/assets/portraits/${gameId}${shiny ? '-shiny' : ''}.png`;
+      }
+      img.draggable = false;
+      slot.appendChild(img);
+    }
+
+    return slot;
+  }
+
   /** One icon per species (display name → single gameId portrait), styled like Dice_Roller.createCreatureButton. */
   function createSpeciesPickerButton(creatureName, isSelected, onToggle) {
     const gameId = getMonsterIdFromName(creatureName);
@@ -2241,47 +2374,7 @@
     btn.style.background = 'none';
     btn.style.cursor = 'pointer';
 
-    const slot = document.createElement('div');
-    slot.className = 'container-slot surface-darker relative flex items-center justify-center overflow-hidden';
-    slot.setAttribute('data-highlighted', 'false');
-    slot.setAttribute('data-recent', 'false');
-    slot.setAttribute('data-multiselected', 'false');
-    slot.style.width = '34px';
-    slot.style.height = '34px';
-    slot.style.minWidth = '34px';
-    slot.style.minHeight = '34px';
-    slot.style.maxWidth = '34px';
-    slot.style.maxHeight = '34px';
-
-    const rarityDiv = document.createElement('div');
-    rarityDiv.setAttribute('role', 'none');
-    rarityDiv.className = 'has-rarity absolute inset-0 z-1 opacity-80';
-    rarityDiv.setAttribute('data-rarity', '1');
-    slot.appendChild(rarityDiv);
-
-    if (gameId != null) {
-      const img = document.createElement('img');
-      img.className = 'pixelated ml-auto';
-      img.alt = creatureName;
-      img.width = 34;
-      img.height = 34;
-      img.style.width = '34px';
-      img.style.height = '34px';
-      img.style.minWidth = '34px';
-      img.style.minHeight = '34px';
-      img.style.maxWidth = '34px';
-      img.style.maxHeight = '34px';
-      img.style.objectFit = 'contain';
-      if (db?.getMonsterPortraitUrl) {
-        img.src = db.getMonsterPortraitUrl(gameId, useShinyPortrait);
-      } else {
-        img.src = `/assets/portraits/${gameId}${useShinyPortrait ? '-shiny' : ''}.png`;
-      }
-      img.draggable = false;
-      slot.appendChild(img);
-    }
-
-    btn.appendChild(slot);
+    btn.appendChild(createPortraitSlot(gameId, creatureName, { shiny: useShinyPortrait }));
     applyCreatureIconSelectedStyle(btn, isSelected);
 
     const handleClick = () => {
@@ -2674,10 +2767,7 @@
       };
       
       // Reset rate limiting state
-      rateLimitedSales.clear();
-      rateLimitedSalesRetryCount.clear();
-      lastRateLimitTime = 0;
-      consecutiveRateLimits = 0;
+      pendingOps.clear();
       lastApiCall = 0;
       
       if (rateLimitedInterval) {
@@ -3287,8 +3377,18 @@
         stopBtn.style.boxSizing = 'border-box';
         buttonWrapper.appendChild(stopBtn);
         
+        let startQueued = false;
         const handleAutoscrollClick = async () => {
           if (!autoscrolling) {
+            // Just stopped: let the old run finish its last request before starting a new one
+            if (activeRun) {
+              if (startQueued) return;
+              startQueued = true;
+              await activeRun;
+              startQueued = false;
+              if (autoscrolling || !autoscrollBtn.isConnected) return;
+            }
+            
             // Start autoscroll
             // Check if creatures need to be selected (skip for shiny hunt mode)
             if (selectedCreatures.length === 0 && !isShinyHuntMode()) {
@@ -3332,7 +3432,9 @@
             // Maintain scroll tier border
             updateSelectedScrollTierBorder();
             
-            startAutoscroll();
+            activeRun = startAutoscroll()
+              .catch((error) => console.error('[Autoscroller] Autoscroll run failed:', error))
+              .finally(() => { activeRun = null; });
           }
         };
         
@@ -3980,71 +4082,12 @@
   /**
    * Retry selling monsters that failed due to rate limiting
    */
-  async function retryFailedSales() {
-    // Check if queue is being cleared - if so, stop operations
-    if (isQueueClearing) {
-      console.log('[Autoscroller] Queue is being cleared, stopping retry operations');
-      return;
-    }
-    
-    if (rateLimitedSales.size === 0) return;
-    
-            const monstersToRetry = Array.from(rateLimitedSales);
-    
-    for (const monsterId of monstersToRetry) {
-      const retryCount = rateLimitedSalesRetryCount.get(monsterId) || 0;
-      if (retryCount >= PERFORMANCE.SELL_MAX_RETRIES) {
-        console.warn(`[Autoscroller] Removing monster ${monsterId} from retry queue - max retries exceeded`);
-        rateLimitedSales.delete(monsterId);
-        rateLimitedSalesRetryCount.delete(monsterId);
-        continue;
-      }
-      
-      try {
-        const result = await sellMonster(monsterId, retryCount);
-        if (result.success) {
-          rateLimitedSales.delete(monsterId);
-          rateLimitedSalesRetryCount.delete(monsterId);
-          // Update statistics
-          autoscrollStats.soldMonsters++;
-          autoscrollStats.soldGold += result.goldValue;
-          // Update local inventory with gold received
-          updateLocalInventoryGoldDust(result.goldValue, 0);
-          removeMonsterFromLocalInventory(monsterId);
-      } else if (result.status === 429) {
-        // Keep in retry queue
-      } else {
-        console.warn(`[Autoscroller] Failed to sell monster ${monsterId} on retry:`, result.message);
-        rateLimitedSales.delete(monsterId);
-        rateLimitedSalesRetryCount.delete(monsterId);
-      }
-      } catch (error) {
-        if (error.message === 'Queue cleared') {
-          console.log(`[Autoscroller] Retry of monster ${monsterId} cancelled by queue reset`);
-        } else {
-          console.error(`[Autoscroller] Error retrying sale of monster ${monsterId}:`, error);
-        }
-        rateLimitedSales.delete(monsterId);
-        rateLimitedSalesRetryCount.delete(monsterId);
-      }
-      
-      // Small delay between retries
-      await new Promise(resolve => setTimeout(resolve, 500));
-    }
-  }
-  
   /**
    * Update the status display with comprehensive information
    */
   function updateStatusDisplay() {
     eventHandlers.scheduleUIUpdate(() => {
-      const statusElement = getAutoscrollStatusElement();
-      if (!statusElement) return;
-      
-      statusElement.textContent = buildStatusMessage({ 
-        includeStats: true, 
-        includeRateLimitInfo: true 
-      });
+      renderStatus(stopStatus);
     });
   }
 })();

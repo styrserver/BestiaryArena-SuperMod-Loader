@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "6.0.1",
+      "changes": [
+        {
+          "mod": "Autoscroller",
+          "type": "changed",
+          "text": "The status shows what it is doing (rolling, waiting, stopped). Tier 5 shows icon totals (green gained, red spent) and portraits of the shinies found; hover one for its genes."
+        },
+        {
+          "mod": "Autoscroller",
+          "type": "fixed",
+          "text": "Rate-limited squeezes no longer turn into sales, nothing is sold after you press Stop, and a quick restart no longer runs twice. The status keeps its totals and shows the right stop reason."
+        }
+      ]
+    },
+    {
       "version": "6.0.0",
       "changes": [
         {

@@ -14835,68 +14835,6 @@ function getGameI18nBridge() {
   }
 }
 
-function createAdvancedHoverStatRow(label, value, maxValue, barColor = 'rgb(96, 192, 96)') {
-  const statRow = document.createElement('div');
-  statRow.setAttribute('data-transparent', 'false');
-  statRow.className = 'pixel-font-16 whitespace-nowrap text-whiteRegular';
-
-  const topRow = document.createElement('div');
-  topRow.className = 'flex justify-between';
-
-  const labelSpan = document.createElement('span');
-  labelSpan.textContent = label;
-  topRow.appendChild(labelSpan);
-
-  const valueSpan = document.createElement('span');
-  valueSpan.className = 'text-right text-whiteExp';
-  valueSpan.style.width = '3ch';
-  valueSpan.textContent = value.toString();
-  topRow.appendChild(valueSpan);
-
-  statRow.appendChild(topRow);
-
-  const barRow = document.createElement('div');
-  barRow.className = 'relative';
-
-  const barOuter = document.createElement('div');
-  barOuter.className = 'frame-pressed-1 relative h-1 w-full overflow-hidden border border-solid border-black bg-black gene-stats-bar-filled';
-  barOuter.style.animationDelay = '700ms';
-
-  const barFillWrap = document.createElement('div');
-  barFillWrap.className = 'absolute left-0 top-0 flex h-full w-full';
-
-  const barFill = document.createElement('div');
-  barFill.className = 'h-full shrink-0';
-  const percentage = Math.min(100, Math.max(0, (value / maxValue) * 100));
-  barFill.style.width = `${percentage}%`;
-  barFill.style.background = barColor;
-
-  barFillWrap.appendChild(barFill);
-  barOuter.appendChild(barFillWrap);
-
-  const barRight = document.createElement('div');
-  barRight.className = 'absolute left-full top-1/2 z-[201] -translate-y-1/2';
-  barRight.style.display = 'block';
-
-  const skillBar = document.createElement('div');
-  skillBar.className = 'relative text-skillBar';
-
-  const spill1 = document.createElement('div');
-  spill1.className = 'spill-particles absolute left-full h-px w-0.5 bg-current';
-  const spill2 = document.createElement('div');
-  spill2.className = 'spill-particles-2 absolute left-full h-px w-0.5 bg-current';
-
-  skillBar.appendChild(spill1);
-  skillBar.appendChild(spill2);
-  barRight.appendChild(skillBar);
-
-  barRow.appendChild(barOuter);
-  barRow.appendChild(barRight);
-  statRow.appendChild(barRow);
-
-  return statRow;
-}
-
 function createEquipmentIconForTooltip(equipment) {
   if (!equipment?.spriteId) return null;
   const options = {
@@ -14929,16 +14867,10 @@ function buildAdvancedStatsTooltip(info) {
   tooltipContent.className = 'frame-pressed-1 surface-dark flex shrink-0 flex-col gap-1.5 px-2 py-1 pb-2';
 
   if (config.showAdvancedStatsOnHover) {
-    // These labels mirror the game's own genes tooltip, which hard-codes them in
-    // English on every locale (verified in the game bundle) — so we leave them in
-    // English too rather than inventing a translation the game doesn't have. Only
-    // content that comes straight from the game (the ability name and description
-    // below) is localised, by the game itself.
-    tooltipContent.appendChild(createAdvancedHoverStatRow('Hitpoints', info.hp, 20));
-    tooltipContent.appendChild(createAdvancedHoverStatRow('Attack', info.ad, 20));
-    tooltipContent.appendChild(createAdvancedHoverStatRow('Ability Power', info.ap, 20));
-    tooltipContent.appendChild(createAdvancedHoverStatRow('Armor', info.armor, 20));
-    tooltipContent.appendChild(createAdvancedHoverStatRow('Magic Resist', info.magicResist, 20));
+    // Gene labels stay English (see BAGeneHover in client.js). Only content that comes
+    // straight from the game (the ability name and description below) is localised, by
+    // the game itself.
+    tooltipContent.append(...window.BAGeneHover.rows(info));
 
     const equipmentRow = document.createElement('div');
     equipmentRow.className = 'flex items-center gap-2 pt-1';
@@ -15192,7 +15124,7 @@ function attachEquipmentAbilityHoverTooltip(button) {
   };
   const move = () => {
     if (advancedHoverState.activeButton === button && advancedHoverState.activeTooltip && advancedHoverState.activeTooltip.style.display === 'block') {
-      positionAdvancedStatsTooltip(advancedHoverState.activeTooltip, button);
+      window.BAGeneHover.position(advancedHoverState.activeTooltip, button);
     }
   };
 
@@ -15236,25 +15168,6 @@ function teardownEquipmentHoverDelegation() {
   equipmentHoverDelegationState.delegatedBound = false;
 }
 
-function positionAdvancedStatsTooltip(tooltip, button) {
-  const rect = button.getBoundingClientRect();
-  const tooltipRect = tooltip.getBoundingClientRect();
-
-  let left = rect.right + 8;
-  let top = rect.top;
-
-  if (left + tooltipRect.width > window.innerWidth - 8) {
-    left = rect.left - tooltipRect.width - 8;
-  }
-  if (top + tooltipRect.height > window.innerHeight - 8) {
-    top = window.innerHeight - tooltipRect.height - 8;
-  }
-  if (top < 8) top = 8;
-
-  tooltip.style.left = `${left}px`;
-  tooltip.style.top = `${top}px`;
-}
-
 // Show + place the hover tooltip, then keep it placed as its content settles.
 // The ability block mounts a game React component asynchronously, so its height
 // at first paint is smaller than final — without this the tooltip renders clipped
@@ -15264,12 +15177,12 @@ function presentAdvancedStatsTooltip(tooltip, button) {
   document.body.appendChild(tooltip);
   tooltip.style.visibility = 'hidden';
   tooltip.style.display = 'block';
-  positionAdvancedStatsTooltip(tooltip, button);
+  window.BAGeneHover.position(tooltip, button);
   tooltip.style.visibility = '';
 
   const reposition = () => {
     if (advancedHoverState.activeTooltip === tooltip && document.body.contains(tooltip)) {
-      positionAdvancedStatsTooltip(tooltip, button);
+      window.BAGeneHover.position(tooltip, button);
     }
   };
   requestAnimationFrame(() => { reposition(); requestAnimationFrame(reposition); });
@@ -15324,7 +15237,7 @@ function attachAdvancedStatsTooltip(button) {
   };
   const move = () => {
     if (advancedHoverState.activeButton === button && advancedHoverState.activeTooltip && advancedHoverState.activeTooltip.style.display === 'block') {
-      positionAdvancedStatsTooltip(advancedHoverState.activeTooltip, button);
+      window.BAGeneHover.position(advancedHoverState.activeTooltip, button);
     }
   };
 

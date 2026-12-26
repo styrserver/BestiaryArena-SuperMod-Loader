@@ -97,6 +97,141 @@ window.BANativeIcon = window.BANativeIcon || {
 // The game's serverSide.profilePageData API only matches a player name in its exact case, while the profile
 // page route matches any case. Run every name a user typed through BAPlayerName.resolve() before looking it
 // up. An unknown name or a failed request returns the typed name, so the caller's "not found" still applies.
+// Gene panel shown when hovering a creature: used by Mod Settings (inventory) and Autoscroller (shinies found).
+window.BAGeneHover = window.BAGeneHover || (() => {
+  function statRow(label, value, maxValue, barColor = 'rgb(96, 192, 96)') {
+    const statRow = document.createElement('div');
+    statRow.setAttribute('data-transparent', 'false');
+    statRow.className = 'pixel-font-16 whitespace-nowrap text-whiteRegular';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'flex justify-between';
+
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = label;
+    topRow.appendChild(labelSpan);
+
+    const valueSpan = document.createElement('span');
+    valueSpan.className = 'text-right text-whiteExp';
+    valueSpan.style.width = '3ch';
+    valueSpan.textContent = value.toString();
+    topRow.appendChild(valueSpan);
+
+    statRow.appendChild(topRow);
+
+    const barRow = document.createElement('div');
+    barRow.className = 'relative';
+
+    const barOuter = document.createElement('div');
+    barOuter.className = 'frame-pressed-1 relative h-1 w-full overflow-hidden border border-solid border-black bg-black gene-stats-bar-filled';
+    barOuter.style.animationDelay = '700ms';
+
+    const barFillWrap = document.createElement('div');
+    barFillWrap.className = 'absolute left-0 top-0 flex h-full w-full';
+
+    const barFill = document.createElement('div');
+    barFill.className = 'h-full shrink-0';
+    const percentage = Math.min(100, Math.max(0, (value / maxValue) * 100));
+    barFill.style.width = `${percentage}%`;
+    barFill.style.background = barColor;
+
+    barFillWrap.appendChild(barFill);
+    barOuter.appendChild(barFillWrap);
+
+    const barRight = document.createElement('div');
+    barRight.className = 'absolute left-full top-1/2 z-[201] -translate-y-1/2';
+    barRight.style.display = 'block';
+
+    const skillBar = document.createElement('div');
+    skillBar.className = 'relative text-skillBar';
+
+    const spill1 = document.createElement('div');
+    spill1.className = 'spill-particles absolute left-full h-px w-0.5 bg-current';
+    const spill2 = document.createElement('div');
+    spill2.className = 'spill-particles-2 absolute left-full h-px w-0.5 bg-current';
+
+    skillBar.appendChild(spill1);
+    skillBar.appendChild(spill2);
+    barRight.appendChild(skillBar);
+
+    barRow.appendChild(barOuter);
+    barRow.appendChild(barRight);
+    statRow.appendChild(barRow);
+
+    return statRow;
+  }
+
+  // The game's own genes tooltip hard-codes these labels in English on every locale, so they stay English.
+  function rows(monster) {
+    return [
+      ['Hitpoints', 'hp'],
+      ['Attack', 'ad'],
+      ['Ability Power', 'ap'],
+      ['Armor', 'armor'],
+      ['Magic Resist', 'magicResist']
+    ].map(([label, key]) => statRow(label, monster[key] || 0, 20));
+  }
+
+  function position(tooltip, anchor) {
+    const rect = anchor.getBoundingClientRect();
+    const tooltipRect = tooltip.getBoundingClientRect();
+
+    let left = rect.right + 8;
+    let top = rect.top;
+
+    if (left + tooltipRect.width > window.innerWidth - 8) {
+      left = rect.left - tooltipRect.width - 8;
+    }
+    if (top + tooltipRect.height > window.innerHeight - 8) {
+      top = window.innerHeight - tooltipRect.height - 8;
+    }
+    if (top < 8) top = 8;
+
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+  }
+
+  let active = null; // { anchor, box, showTimer, watchTimer }
+
+  function hide() {
+    if (!active) return;
+    clearTimeout(active.showTimer);
+    clearInterval(active.watchTimer);
+    active.box?.remove();
+    active = null;
+  }
+
+  function show(anchor, monster, header) {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;';
+    const content = document.createElement('div');
+    content.className = 'frame-pressed-1 surface-dark flex shrink-0 flex-col gap-1.5 px-2 py-1 pb-2';
+    if (header) content.appendChild(header());
+    content.append(...rows(monster));
+    box.appendChild(content);
+    document.body.appendChild(box);
+    position(box, anchor);
+    active.box = box;
+    // No mouseleave arrives when the anchor is removed or moves away under a still pointer.
+    active.watchTimer = setInterval(() => {
+      if (!anchor.isConnected || !anchor.matches(':hover')) hide();
+    }, 250);
+  }
+
+  /** Show the genes of `monster` (flat hp/ad/ap/armor/magicResist) while hovering `anchor`. header() returns an optional top node. */
+  function attach(anchor, monster, header) {
+    anchor.addEventListener('mouseenter', () => {
+      hide();
+      active = { anchor, showTimer: setTimeout(() => show(anchor, monster, header), 150) };
+    });
+    anchor.addEventListener('mouseleave', () => {
+      if (active?.anchor === anchor) hide();
+    });
+  }
+
+  return { rows, position, attach };
+})();
+
 window.BAPlayerName = window.BAPlayerName || {
   async resolve(typed) {
     const name = String(typed || '').trim();
