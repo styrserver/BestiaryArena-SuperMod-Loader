@@ -10716,7 +10716,13 @@
         return { key: 'listsJson', type: 'split', tab, catalog, keep: prefix + 'IgnoreList', move: prefix + 'SellList', moveLabel: action, detail,
             confirm: { text: 'You are changing what Autoseller keeps, sells, squeezes or disenchants. What it takes is gone for good.' } };
     }
+    // Session totals of the Autoseller widget. `live` rows are redrawn on the page without counting as a changed setting.
+    function asRemoteSessionStat(tab, live, count, value, unit) {
+        const total = Math.round(Number(value) || 0).toLocaleString('en-US');
+        return { type: 'stat', live, tab, label: `${live} this session: ${count} (${total} ${unit})` };
+    }
     function asRemoteGetSchema() {
+        const session = stateManager.getSessionStats();
         const creatures = getAllAutoplantCreatures();
         const equipmentDb = window.equipmentDatabase;
         const equipment = [...(equipmentDb?.getListedEquipmentNames?.() || equipmentDb?.ALL_EQUIPMENT || [])].sort((a, b) => String(a).localeCompare(String(b)));
@@ -10727,6 +10733,8 @@
             { key: 'autoMode', type: 'select', as: 'buttons', tab: 'Autoseller', label: 'Autoseller', options: AS_REMOTE_MODES, optionLabels: ['Autosell', 'Off', 'Autoplant'],
                 confirm: { text: 'This switches Autoseller to Autosell, which sells creatures for good.', values: ['autosell'] } },
             ...bools('Autoseller'),
+            asRemoteSessionStat('Autoseller', 'Sold', session.soldCount, session.soldGold, 'gold'),
+            asRemoteSessionStat('Autoseller', 'Devoured', session.devouredCount, session.devouredGold, 'gold'),
             asRemoteSplit('Autoseller', 'autoplant', 'Sell', creatures, [
                 range(0),
                 { type: 'list', list: 'sealedTier5SellDenyList', label: "Don't sell or devour sealed creature" },
@@ -10736,11 +10744,14 @@
             ...bools('Autosqueeze'),
             ...AS_REMOTE_NUMBERS.map(([key, label, min, max]) => ({ key, type: 'number', tab: 'Autosqueeze', row: 'Squeeze genes between (%)', label, min, max,
                 ...(key.endsWith('Min') ? { notAbove: 'autosqueezeGenesMax' } : {}) })),
+            asRemoteSessionStat('Autosqueeze', 'Squeezed', session.squeezedCount, session.squeezedDust, 'dust'),
             asRemoteSplit('Autosqueeze', 'autosqueeze', 'Squeeze', creatures, [
                 range(80),
                 { type: 'list', list: 'sealedTier5SellAllowList', label: 'Auto-squeeze sealed creatures' }
             ]),
             ...bools('Autoduster'),
+            // disenchantedDust counts pieces; each gives 25 dust (as in the widget)
+            asRemoteSessionStat('Autoduster', 'Disenchanted', session.disenchantedCount, session.disenchantedDust * 25, 'dust'),
             asRemoteSplit('Autoduster', 'autoduster', 'Disenchant', equipment, [
                 { type: 'stats', key: 'autodusterKeepStatsJson', label: 'Disenchant', stats: [['ad', 'AD'], ['ap', 'AP'], ['hp', 'HP']] }
             ])
@@ -10852,7 +10863,7 @@
 
     window.SuperModRemote?.registerMod('autoseller', {
         title: 'Autoseller',
-        signature: () => localStorage.getItem('autoseller-settings') || '',
+        signature: () => (localStorage.getItem('autoseller-settings') || '') + JSON.stringify(stateManager.getSessionStats()),
         getConfig: asRemoteGetConfig,
         getSchema: asRemoteGetSchema,
         apply: asRemoteApply

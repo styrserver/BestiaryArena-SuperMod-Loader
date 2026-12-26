@@ -4208,6 +4208,7 @@ context.exports = {
   },
   cleanup: () => {
     automatorDisposed = true;
+    if (window.SuperModRemote) window.SuperModRemote.unregisterMod('automator');
     window.BAToast?.clearMod(t('mods.automator.modName'));
     resetCubeToastState();
     // Cleanup function for when mod is disabled
@@ -4385,4 +4386,76 @@ context.exports = {
 };
 
 // Also expose globally for other mods to access
-window.bestiaryAutomator = context.exports; 
+window.bestiaryAutomator = context.exports;
+
+// ---- Remote config interface: this window's settings on the phone page (SuperMods Remote, client.js) ----
+// [remote key, config path, label] and, for numbers, [min, max]. Every change goes through autoSaveConfig().
+const REMOTE_POTIONS = [['mini', 'Mini'], ['strong', 'Strong'], ['great', 'Great'], ['ultimate', 'Ultimate'], ['supreme', 'Supreme']];
+const REMOTE_FIELDS = [
+  { heading: 'Stamina' },
+  { key: 'autoRefillStamina', path: 'autoRefillStamina', label: 'Auto-refill Stamina', main: true },
+  { key: 'minimumStamina', path: 'minimumStaminaWithoutRefill', label: 'Refill below', min: 1, max: 360 },
+  { heading: 'Potions to use' },
+  ...REMOTE_POTIONS.map(([type, name]) => ({ key: `use_${type}`, path: `potionEnabled.${type}`, label: name })),
+  { heading: 'Save at least' },
+  ...REMOTE_POTIONS.map(([type, name]) => ({ key: `save_${type}`, path: `potionQuantityThresholds.${type}`, label: name, min: 0, max: 1000 })),
+  { heading: 'Rewards' },
+  { key: 'autoCollectSeashell', path: 'autoCollectSeashell', label: 'Autocollect Daily Seashell', main: true },
+  { key: 'autoCollectLevelUpRewards', path: 'autoCollectLevelUpRewards', label: 'Autocollect Level-Up Rewards', main: true },
+  { key: 'autoOpenCubes', path: 'autoOpenCubes', label: 'Auto-open Cubes', main: true },
+  { heading: 'Autoplay' },
+  { key: 'autoPlayAfterDefeat', path: 'autoPlayAfterDefeat', label: 'Seamless autoplay', main: true },
+  { key: 'fasterAutoplay', path: 'fasterAutoplay', label: 'Faster Autoplay', main: true },
+  { key: 'fasterAutoplayMs', path: 'fasterAutoplayMs', label: 'Autoplay delay (ms)', min: FASTER_AUTOPLAY_DELAY_MIN_MS, max: FASTER_AUTOPLAY_DELAY_MAX_MS }
+];
+const isRemoteNumber = (field) => field.min !== undefined;
+
+function remoteGetConfig() {
+  const out = {};
+  REMOTE_FIELDS.forEach((field) => {
+    if (field.heading) return;
+    const value = getNestedProperty(config, field.path);
+    out[field.key] = isRemoteNumber(field) ? Math.max(field.min, Math.min(field.max, Math.floor(Number(value)) || 0)) : !!value;
+  });
+  return out;
+}
+
+function remoteGetSchema() {
+  const on = REMOTE_FIELDS.filter((field) => field.main && getNestedProperty(config, field.path)).length;
+  return [
+    { type: 'headline', label: on ? `${on} on` : 'Off', on: on > 0 }, // the Home tab's summary
+    ...REMOTE_FIELDS.map((field) => (field.heading ? { type: 'heading', label: field.heading }
+      : isRemoteNumber(field) ? { key: field.key, type: 'number', label: field.label, min: field.min, max: field.max }
+        : { key: field.key, type: 'bool', label: field.label })),
+    ...(config.autoRefillStamina && !hasAnyPotionSelected() ? [{ type: 'note', label: 'Auto-refill Stamina has no potion to use.' }] : [])
+  ];
+}
+
+function remoteApply(next) {
+  if (!next || typeof next !== 'object' || Array.isArray(next)) return { ok: false, msg: 'config missing' };
+  const current = remoteGetConfig();
+  const changes = [];
+  for (const field of REMOTE_FIELDS) {
+    if (field.heading || next[field.key] === undefined) continue;
+    const value = next[field.key];
+    const valid = isRemoteNumber(field)
+      ? Number.isInteger(value) && value >= field.min && value <= field.max
+      : typeof value === 'boolean';
+    if (!valid) return { ok: false, msg: `${field.label}: bad value` };
+    if (value !== current[field.key]) changes.push([field.path, value]);
+  }
+  changes.forEach(([path, value]) => {
+    if (path === 'autoOpenCubes') cubesOpenedThisSession = false;
+    autoSaveConfig(path, value);
+  });
+  if (changes.length) updateSettingsModalUI();
+  return { ok: true, msg: 'Bestiary Automator settings applied' };
+}
+
+window.SuperModRemote?.registerMod('automator', {
+  title: 'Automator',
+  signature: () => JSON.stringify(remoteGetConfig()),
+  getConfig: remoteGetConfig,
+  getSchema: remoteGetSchema,
+  apply: remoteApply
+}); 

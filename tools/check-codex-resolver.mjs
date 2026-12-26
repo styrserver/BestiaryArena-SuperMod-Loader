@@ -93,7 +93,7 @@ try {
   if (at < 0) throw new Error('"Unknown codex card source" not found in the game chunks');
 
   // function eM(e){let{codex:t,ownedMonsters:r,...}=e, ... switch(e.source) ... "Unknown codex card source"
-  const head = [...code.slice(Math.max(0, at - 6000), at).matchAll(/let\{((?:[\w$]+:[\w$]+,?)+)\}=e/g)].pop();
+  const head = [...code.slice(Math.max(0, at - 6000), at).matchAll(/let\{((?:[\w$]+:[\w$]+,?)+)\}=[\w$]+/g)].pop();
   if (!head) throw new Error('the resolver\'s parameter list was not found before "Unknown codex card source"');
   const wanted = head[1].split(',').map((pair) => pair.split(':')[0]);
 
@@ -112,15 +112,16 @@ try {
     for (const key of wanted) if (!call.keys.includes(key)) drift.push(`WANTS    the game's resolver reads "${key}"; ${call.file} line ${call.line} does not pass it (passes: ${call.keys.join(', ')})`);
   }
 
+  // The minifier renames parameters from build to build, so match them by position.
   // The game's comparator for "best copy of a creature" vs the local fallback
-  const game = /\w+=\(e,t\)=>(\+\(t\.tier!==[\w$.]+\)-\+\(e\.tier!==[\w$.]+\)\|\|t\.tier-e\.tier\|\|t\.totalGenes-e\.totalGenes\|\|\+t\.shiny-\+e\.shiny\|\|t\.exp-e\.exp)/.exec(code);
+  const game = /[\w$]+=\(([\w$]+),([\w$]+)\)=>(\+\(\2\.tier!==[\w$.]+\)-\+\(\1\.tier!==[\w$.]+\)\|\|\2\.tier-\1\.tier\|\|\2\.totalGenes-\1\.totalGenes\|\|\+\2\.shiny-\+\1\.shiny\|\|\2\.exp-\1\.exp)/.exec(code);
   const local = /const rank = \(a, b\) => \(([^;]+?)\);\n/.exec(block)?.[1].replace(/\s+/g, ' ');
   if (!game) drift.push('RULE     the game\'s "best copy" comparator was not found in its usual shape; compare it with rank() in aggregateCyclopediaOwnedMonsters (content/client.js)');
   else {
-    const normGame = game[1].replace(/[\w$.]+?SEALED_5/g, 'S').replace(/\bt\./g, 'b.').replace(/\be\./g, 'a.');
+    const normGame = game[3].replace(/[\w$.]+?SEALED_5/g, 'S').replace(/([\w$]+)\./g, (_, name) => (name === game[2] ? 'b.' : 'a.'));
     const normLocal = (local ?? '').replace(/SEALED_TIER/g, 'S').replace(/ /g, '').replace(/\(\+/g, '+').replace(/\)\|\|/g, '||');
     const strip = (v) => v.replace(/[() ]/g, '');
-    if (strip(normGame) !== strip(normLocal)) drift.push(`RULE     the game ranks copies as ${game[1]}; the local rank() is ${local}`);
+    if (strip(normGame) !== strip(normLocal)) drift.push(`RULE     the game ranks copies as ${game[3]}; the local rank() is ${local}`);
   }
 
   console.log(`live: the game's resolver reads ${wanted.join(', ')}; ${calls.length} call(s) pass ${calls.map((c) => c.keys.length).join('/')} keys`);

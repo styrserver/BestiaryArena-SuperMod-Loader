@@ -303,6 +303,12 @@ function getItemCategory(item) {
     return category;
 }
 
+// Codex cards: foil first, then the best rarity. 0 for anything else.
+function compareCardValue(a, b) {
+    if (!a.isCard || !b.isCard) return 0;
+    return isFoilCard(b) - isFoilCard(a) || (b.rarity || 0) - (a.rarity || 0);
+}
+
 function compareLootEntries(a, b) {
     const categoryA = getItemCategory(a);
     const categoryB = getItemCategory(b);
@@ -340,10 +346,10 @@ function compareCreatureEntries(a, b) {
     return 0;
 }
 
-// Panel grid order, chosen in Mod Settings ("Sort loot & creatures by"). Entries always stay in their
+// Panel and phone tile order, chosen in Mod Settings ("Sort loot & creatures by"). Entries always stay in their
 // section (shiny / sealed / normal, equipment / items / runes); the mode orders each section:
-// 'quantity' (default) and 'rarity' fall back to the name order above for ties, 'default' is that
-// name order. The copied summary always uses the name order.
+// 'quantity' (default) and 'rarity' put cards in compareCardValue order first; rarity ties go by
+// quantity, then both use the name order above. 'default' is that name order, as in the copied summary.
 const HUNT_ANALYZER_GRID_SORT_MODES = ['default', 'quantity', 'rarity'];
 
 function getGridSortMode() {
@@ -355,9 +361,9 @@ function getGridSortMode() {
 function sortGridEntries(entries, fallbackCompare, { getRarity, compareGroup }) {
     const primary = {
         quantity: (a, b) => (b.count || 0) - (a.count || 0),
-        rarity: (a, b) => getRarity(b) - getRarity(a)
+        rarity: (a, b) => getRarity(b) - getRarity(a) || (b.count || 0) - (a.count || 0)
     }[getGridSortMode()];
-    return entries.sort(primary ? (a, b) => compareGroup(a, b) || primary(a, b) || fallbackCompare(a, b) : fallbackCompare);
+    return entries.sort(primary ? (a, b) => compareGroup(a, b) || compareCardValue(a, b) || primary(a, b) || fallbackCompare(a, b) : fallbackCompare);
 }
 
 // Reset functions of confirm buttons currently armed, so closing the panel can disarm them
@@ -2256,8 +2262,13 @@ function drawCardArt(canvas, url, isOutfit) {
     art.src = url;
 }
 
-// Hover text, count badge and drop-rate badge shared by every loot tile.
+// Foil frame, hover text, count badge and drop-rate badge shared by every loot tile.
 function finishLootSlot(slot, itemData) {
+    if (isFoilCard(itemData)) {
+        const border = slot.querySelector('.has-rarity');
+        border?.classList.replace('has-rarity', 'rarity-foil');
+        border?.removeAttribute('data-rarity');
+    }
     slot.title = `${itemData.originalName}: ${formatExactInt(itemData.count || 1)}`;
     slot.appendChild(createCountOverlay(itemData.count));
     const dropRate = createDropRateOverlay(itemData);
@@ -3322,19 +3333,21 @@ const REWARD_DROP_KEY = /(Drops?|Rewards?)$/;
 const reportedRewardKeys = new Set();
 
 // Card names (mount, outfit and backpack cards carry none) come from the game's own name tables, found by a known
-// entry like Better Codex does. A miss falls back to "<category> card #<id>" and is retried a few times.
+// entry like Better Codex does. A miss falls back to "<category> card #<id>" and is read again after a pause.
 const REWARD_CARD_TABLES = {
     outfit: ['Rift Warrior":{id:', 'id'],
     mount: ['Widow Queen":{id:', 'id'],
     backpack: ['Raccoon Backpack":{spriteId:', 'spriteId']
 };
+const REWARD_CARD_RETRY_MS = 10000;
 let rewardCardNames = null;
-let rewardCardLookupTries = 0;
+let rewardCardRetryAt = 0; // 0 once every table was read
 
 function getRewardCardNames() {
-    if (rewardCardNames) return rewardCardNames;
-    if (rewardCardLookupTries >= 5) return null;
-    rewardCardLookupTries++;
+    // Also runs once per card tile drawn, so an incomplete result is only read again after a pause.
+    if (rewardCardNames && !rewardCardRetryAt) return rewardCardNames;
+    if (Date.now() < rewardCardRetryAt) return rewardCardNames;
+    rewardCardRetryAt = Date.now() + REWARD_CARD_RETRY_MS;
     try {
         const registry = window.webpackChunk_N_E;
         let webpackRequire = null;
@@ -3348,15 +3361,15 @@ function getRewardCardNames() {
                     if (!value || typeof value !== 'object') return;
                     (value instanceof Map ? Array.from(value.values()) : Object.values(value)).forEach((entry) => {
                         if (entry?.name && entry[idField] !== undefined) {
-                            table.set(Number(entry[idField]), { name: entry.name, rarity: Number(entry.rarity) || null });
+                            table.set(Number(entry[idField]), { name: entry.name, rarity: Number(entry.rarity) || null, foil: !!entry.foil });
                         }
                     });
                 });
             }
             names[category] = table;
         }
-        // Cached only when every table was read; otherwise the next card tries again.
-        if (Object.values(names).every((table) => table.size > 0)) rewardCardNames = names;
+        rewardCardNames = names;
+        if (Object.values(names).every((table) => table.size > 0)) rewardCardRetryAt = 0;
         return names;
     } catch (error) {
         console.warn('[Hunt Analyzer] Card names unavailable:', error);
@@ -3367,6 +3380,13 @@ function getRewardCardNames() {
 // Backpack cards are item sprites; others get their category icon, which needs a non-numeric id.
 function getCardSpriteId(category, id) {
     return category === 'backpack' && Number.isFinite(Number(id)) ? Number(id) : `${category}-card-${id}`;
+}
+
+// Read from the game's tables instead of the saved entry, so cards from older sessions count too.
+function isFoilCard(item) {
+    if (!item?.isCard) return false;
+    const [, category, id] = /^(\w+)-card-(\d+)$/.exec(String(item.spriteId)) || [null, 'backpack', item.spriteId];
+    return !!getRewardCardNames()?.[category]?.get(Number(id))?.foil;
 }
 
 function cardLootEntry(category, id) {
@@ -4838,7 +4858,7 @@ function createGridGroupHeader(container, kind, groupId) {
     return header;
 }
 
-// Loot groups, same split as the default sort (getItemCategory). Only shown while that sort is active.
+// Loot groups, split by getItemCategory.
 const LOOT_GROUP_LABEL_KEYS = { 1: 'lootGroupRunes', 2: 'lootGroupEquipment', 3: 'lootGroupItems', 4: 'lootGroupCards' };
 // Panel order of the loot sections: Equipment, Cards, Items, Runes (equipment and cards first as on the
 // game's own reward screen, fixed so it does not change with the language), then the usual item order
@@ -4848,6 +4868,19 @@ function compareLootGroups(a, b) {
 }
 function compareLootEntriesByGroupName(a, b) {
     return compareLootGroups(a, b) || compareLootEntries(a, b);
+}
+
+function sortLootTiles(entries) {
+    return sortGridEntries(entries, compareLootEntriesByGroupName, {
+        getRarity: (entry) => entry.rarity || 0,
+        compareGroup: compareLootGroups
+    });
+}
+function sortCreatureTiles(entries) {
+    return sortGridEntries(entries, compareCreatureEntries, {
+        getRarity: (entry) => entry.tierLevel || 0,
+        compareGroup: compareCreatureGroups
+    });
 }
 
 // Group objects are shared per language, so sorting and rendering never call t() per entry
@@ -4967,6 +5000,7 @@ function getLootSearchFacts(item, dropBattles, battles) {
     types.push(t('mods.huntAnalyzer.' + LOOT_GROUP_LABEL_KEYS[category]).toLowerCase());
     // Every rarity the item dropped in, not just its best one
     const words = (item.parts || [item]).map((part) => String(getLootRarityText(part)).toLowerCase()).filter(Boolean);
+    if (isFoilCard(item)) words.push('foil');
     return {
         name: (item.originalName || '').toLowerCase(),
         words,
@@ -5046,16 +5080,13 @@ function renderAllSessions() {
 
     const lootSync = syncGrid(
         lootDiv,
-        expandGroupedEntries(sortGridEntries(filterGridEntriesBySearch(consolidatedLoot, 'loot'), compareLootEntriesByGroupName, {
-            getRarity: (entry) => entry.rarity || 0,
-            compareGroup: compareLootGroups
-        }), 'loot'),
+        expandGroupedEntries(sortLootTiles(filterGridEntriesBySearch(consolidatedLoot, 'loot')), 'loot'),
         {
             emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
             groupOf: getLootGroup,
             collapseKind: 'loot',
             keyOf: (data) => (data.isPart || !data.parts ? buildLootAggregateKey(data) : data.groupKey),
-            signatureOf: (data) => `${prefix}|${data.count}|${data.rarity}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getLootEntryDropBattles(data, rates), battles)}`,
+            signatureOf: (data) => `${prefix}|${data.count}|${data.rarity}|${isFoilCard(data) ? 'foil' : ''}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getLootEntryDropBattles(data, rates), battles)}`,
             refreshCell: (cell, data) => refreshCellRateTooltip(cell, getLootEntryDropBattles(data, rates), battles),
             buildCell: (data) => {
                 const cell = createGridEntryCell();
@@ -5072,10 +5103,7 @@ function renderAllSessions() {
 
     const creatureSync = syncGrid(
         creatureDiv,
-        expandGroupedEntries(sortGridEntries(filterGridEntriesBySearch(consolidatedCreatures, 'creature'), compareCreatureEntries, {
-            getRarity: (entry) => entry.tierLevel || 0,
-            compareGroup: compareCreatureGroups
-        }), 'creature'),
+        expandGroupedEntries(sortCreatureTiles(filterGridEntriesBySearch(consolidatedCreatures, 'creature')), 'creature'),
         {
             emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
             groupOf: getCreatureGroup,
@@ -5835,7 +5863,7 @@ function formatMapFloorBreakdownLines(mapName, floors) {
 // Loot and creature lists of one map's Map Analysis block.
 function formatMapDropLines(mapData) {
     let text = '';
-    const sortedLoot = Array.from(mapData.loot.values()).sort(compareLootEntries);
+    const sortedLoot = Array.from(mapData.loot.values()).sort(compareLootEntriesByGroupName);
     if (sortedLoot.length > 0) {
         text += `  ${t('mods.huntAnalyzer.loot')}:\n`;
         formatLootSummaryLines(sortedLoot, mapData).forEach((line) => {
@@ -8169,30 +8197,71 @@ function huntRemoteSchema() {
     const isUnfiltered = filter.map === 'ALL' && filter.floor === 'ALL';
     const hours = (getBattleTimeTallyMs(group.battleTime) || 0) / MS_PER_HOUR;
     // The Dragon Plant belongs to no map, so it counts only without a filter
-    const gold = group.totalGold + (isUnfiltered ? getFilteredGoldBreakdown().dragonPlantBonusGold : 0);
+    const dragonPlantGold = isUnfiltered ? getFilteredGoldBreakdown().dragonPlantBonusGold : 0;
+    const gold = group.totalGold + dragonPlantGold;
+    const { includeCreatureSellValue, includeDisenchantedEquipments } = HuntAnalyzerState.settings;
+    const countsDisenchants = includeDisenchantedEquipments !== false;
+    const dust = countsDisenchants ? group.totalDust : group.totalLootDust;
+    const idleMs = group.battleTime.idleMs;
+    const totalHours = hours + idleMs / MS_PER_HOUR;
+    // Same sums as the panel and the copied summary: 1 stamina regenerates per minute of battle time
+    const staminaBack = report.staminaRecovered + Math.floor(hours * 60);
+    const staminaNet = staminaBack - group.totalStamina;
     const n = huntRemoteCount;
     const perHour = (value) => (hours > 0 ? n(value / hours) + '/h' : '-');
     const { wins, losses } = group;
     const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
     const line = (label, value) => ({ type: 'stat', label: label + ': ' + value });
+    const sourceLine = (label, value) => (value > 0 ? [line(label, n(value))] : []);
     return [
         ...huntRemoteFilterFields(),
         { type: 'heading', label: 'Totals' },
         // The first stat row (battles) is the Home tab's summary.
-        line('Battles', n(group.sessions)),
+        line('Battles', n(group.sessions) + ' (' + perHour(group.sessions) + ')'),
         line('Wins / losses', n(wins) + ' / ' + n(losses) + ' (' + winRate + ')'),
-        line('Play time', hours > 0 ? Math.round(hours * 10) / 10 + ' h' : '-'),
+        line('Battle time', hours > 0 ? formatTime(hours * MS_PER_HOUR) : '-'),
+        line('Idle time', hours > 0 ? formatTime(idleMs) : '-'),
         line('Gold', n(gold) + ' (' + perHour(gold) + ')'),
+        ...sourceLine('Gold from loot', group.totalLootGold),
+        ...(includeCreatureSellValue !== false ? sourceLine('Gold from creatures', group.totalCreatureSellGold) : []),
+        ...sourceLine('Gold from Dragon Plant', dragonPlantGold),
+        ...(hours > 0 && idleMs > 0 ? [line('Gold with idle time', n(gold / totalHours) + '/h')] : []),
         line('Experience', n(group.totalExperience) + ' (' + perHour(group.totalExperience) + ')'),
+        ...(hours > 0 && idleMs > 0 ? [line('Experience with idle time', n(group.totalExperience / totalHours) + '/h')] : []),
         line('Creatures', n(group.totalCreatures) + ' (' + perHour(group.totalCreatures) + ')'),
         line('Equipment', n(group.totalEquipment) + ' (' + perHour(group.totalEquipment) + ')'),
         line('Runes', n(report.runes)),
-        line('Dust', n(group.totalLootDust)),
+        line('Dust', n(dust) + ' (' + perHour(dust) + ')'),
+        ...sourceLine('Dust from loot', group.totalLootDust),
+        ...(countsDisenchants ? [
+            ...sourceLine('Dust from disenchants', group.totalDisenchantDust),
+            ...sourceLine('Dust from squeezes', group.totalCreatureSqueezeDust)
+        ] : []),
         line('Shiny / sealed', n(group.totalShiny) + ' / ' + n(group.totalSealed)),
         line('Stamina spent / recovered', n(group.totalStamina) + ' / ' + n(report.staminaRecovered)),
+        ...(hours > 0 ? [line('Stamina per hour', perHour(group.totalStamina) + ' (net ' + perHour(staminaNet) + ')')] : []),
+        ...(group.totalStamina > 0 ? [
+            line('Stamina recovery', Math.round(staminaBack / group.totalStamina * 100) + '%'),
+            line('Gold per stamina', (gold / group.totalStamina).toFixed(2)),
+            line('Battles per stamina', (group.sessions / group.totalStamina).toFixed(3))
+        ] : []),
         ...(isUnfiltered ? [line('Dragon Plant collects', n(HuntAnalyzerState.totals.dragonPlantCollects))] : []),
+        ...huntRemoteBreakdown('By map', 'Map', report.byMap, (name) => name),
+        ...huntRemoteBreakdown('By floor', 'Floor', report.byFloor, (floor) => (floor === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(floor))),
         ...huntRemoteLootSchema(filter, report)
     ];
+}
+
+// Side-by-side numbers of the maps or floors in the report; nothing when there is only one.
+// Rates need a minute of battle time: a single skipped battle would show millions per hour.
+function huntRemoteBreakdown(label, nameTitle, parts, nameOf) {
+    if (parts.length < 2) return [];
+    const rows = parts.map(([key, part]) => {
+        const ms = getBattleTimeTallyMs(part.battleTime) || 0;
+        const perHour = (value) => (ms >= 60000 ? huntRemoteCount(value / (ms / MS_PER_HOUR)) : '-');
+        return [nameOf(key), huntRemoteCount(part.battles), perHour(part.gold), perHour(part.experience), huntRemoteCount(part.dust)];
+    });
+    return [{ type: 'table', label, columns: [nameTitle, 'Battles', 'Gold/h', 'Exp/h', 'Dust'], rows }];
 }
 
 // One consolidated loot report over every battle that matches the phone's own map/floor filter (it does not move
@@ -8295,16 +8364,15 @@ function huntRemoteLootSlots(group, rates) {
     const lootTierName = (item) => (item.rarity > 0
         ? `${getLootRarityText(item) || `Rarity ${item.rarity}`}${item.isEquipment && item.stat ? ` (${String(item.stat).toUpperCase()})` : ''}`
         : '');
-    const loot = consolidateLootEntries(Array.from(group.loot.values()))
-        .sort((a, b) => compareLootGroups(a, b) || (b.count || 0) - (a.count || 0) || compareLootEntries(a, b));
-    const creatures = consolidateCreatureEntries(Array.from(group.creatures.values()))
-        .sort((a, b) => compareCreatureGroups(a, b) || (b.count || 0) - (a.count || 0) || compareCreatureEntries(a, b));
+    const loot = sortLootTiles(consolidateLootEntries(Array.from(group.loot.values())));
+    const creatures = sortCreatureTiles(consolidateCreatureEntries(Array.from(group.creatures.values())));
     const lootFields = huntRemoteSlotFields(loot, REMOTE_MAX_LOOT_SLOTS, getLootGroup, (item) => ({
         name: item.originalName,
         count: item.count || 1,
         rarity: item.rarity || 0,
         rate: isGoldOrDustLootItem(item) ? '' : rateOf(rates.lootGroupBattlesByKey.get(buildLootGroupKey(item))),
         art: huntRemoteLootArt(item),
+        ...(isFoilCard(item) ? { foil: true } : {}),
         ...(item.isEquipment && item.stat ? { stat: STAT_ICON_SRC_BY_TYPE[String(item.stat).toLowerCase()] || STAT_ICON_SRC_BY_TYPE.ad } : {}),
         ...tiersOf(item, lootTierName, (part) => part.rarity || 0, (part) => rates.lootBattlesByKey.get(buildLootAggregateKey(part)))
     }));
@@ -8323,20 +8391,39 @@ function huntRemoteLootSlots(group, rates) {
 
 // Numbers and tiles of the battles in the phone's filter
 function huntRemoteReport(filter) {
-    return memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}`, (sessions) => {
+    return memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}\u0000${getGridSortMode()}\u0000${HuntAnalyzerState.settings.includeCreatureSellValue}\u0000${HuntAnalyzerState.settings.includeDisenchantedEquipments}`, (sessions) => {
         const merged = createEmptyMapGroupStats(HuntAnalyzerState.session.startTime);
+        const byMap = new Map();
+        const byFloor = new Map();
+        const dustKey = HuntAnalyzerState.settings.includeDisenchantedEquipments !== false ? 'totalDust' : 'totalLootDust';
         let staminaRecovered = 0;
         sessions.forEach((session) => {
             if (!huntRemoteSessionMatches(session, filter)) return;
+            const before = [merged.totalGold, merged.totalExperience, merged[dustKey]];
             ingestSessionIntoMapGroup(merged, session, HuntAnalyzerState.session.startTime);
             staminaRecovered += session.staminaRecovered || 0;
+            [[byMap, session.roomName || 'Unknown map'], [byFloor, Number.isInteger(session.floor) ? session.floor : 'UNKNOWN']].forEach(([parts, key]) => {
+                if (!parts.has(key)) parts.set(key, { battles: 0, gold: 0, experience: 0, dust: 0, battleTime: createBattleTimeTally() });
+                const part = parts.get(key);
+                part.battles += 1;
+                part.gold += merged.totalGold - before[0];
+                part.experience += merged.totalExperience - before[1];
+                part.dust += merged[dustKey] - before[2];
+                addSessionToBattleTimeTally(part.battleTime, session);
+            });
         });
         let runes = 0;
         for (const item of merged.loot.values()) {
             if (!item.isEquipment && RUNE_NAME_RE.test(item.originalName)) runes += item.count;
         }
         const rates = tallyDropBattles(sessions, (session) => huntRemoteSessionMatches(session, filter));
-        return { group: merged, runes, staminaRecovered, ...huntRemoteLootSlots(merged, rates) };
+        const floorOrder = (floor) => (floor === 'UNKNOWN' ? Infinity : floor);
+        return {
+            group: merged, runes, staminaRecovered,
+            byMap: Array.from(byMap).sort((x, y) => y[1].battles - x[1].battles),
+            byFloor: Array.from(byFloor).sort((x, y) => floorOrder(x[0]) - floorOrder(y[0])),
+            ...huntRemoteLootSlots(merged, rates)
+        };
     });
 }
 
@@ -8382,7 +8469,10 @@ function huntRemoteApply(config) {
 
 window.SuperModRemote?.registerMod('huntAnalyzer', {
     title: 'Hunt Analyzer',
-    signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, localStorage.getItem(REMOTE_FILTER_KEY)]),
+    // The revision covers gold and dust that sells, squeezes and disenchants add to a battle after its result
+    signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, huntAnalyzerSessionDataRevision,
+        HuntAnalyzerState.settings.includeCreatureSellValue, HuntAnalyzerState.settings.includeDisenchantedEquipments,
+        HuntAnalyzerState.settings.includeDragonPlantCollect, localStorage.getItem(REMOTE_FILTER_KEY), getGridSortMode()]),
     getConfig: huntRemoteGetFilter,
     getSchema: huntRemoteSchema,
     apply: huntRemoteApply

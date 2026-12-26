@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "6.0.2",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Sorting by rarity puts the most dropped first on ties, and the copied summary lists loot in the panel's order."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Foil cards show the foil frame, are found by searching \"foil\", and cards are sorted by foil, then rarity."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "The Hunt tab sorts like Hunt Analyzer on the PC and adds map and floor comparison, idle time, gold and dust sources, and stamina rates. New Automator tab. Boosted Maps equipment rules can be edited, and Autoseller shows its session totals."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "fixed",
+          "text": "Apply no longer undoes changes made on the PC, and edits made while saving are kept. The Hunt tab counts dust from disenchants and squeezes. Foil cards show the foil frame and are sorted by foil, then rarity."
+        }
+      ]
+    },
+    {
       "version": "6.0.1",
       "changes": [
         {

@@ -5273,6 +5273,7 @@ function bbmRemoteGetConfig() {
     return config;
 }
 
+const BBM_REMOTE_MAX_RULES = 30;
 function bbmRemoteSchema() {
     const { maps, equipment } = bbmRemoteCatalog();
     const setupOptions = getAvailableSetupOptions();
@@ -5288,7 +5289,9 @@ function bbmRemoteSchema() {
                 key: 'mapSettingsJson', full: false, title: 'Setup and stamina for this map',
                 fields: [
                     { k: 'setupMethod', type: 'select', label: 'Setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
-                    { k: 'autoRefillStamina', type: 'tri', label: 'Auto-refill Stamina' }
+                    { k: 'autoRefillStamina', type: 'tri', label: 'Auto-refill Stamina' },
+                    { k: 'equipmentRules', type: 'equiprules', label: 'Only for this equipment', equipment: equipment.map(e => e.name),
+                        setups: setupOptions, max: BBM_REMOTE_MAX_RULES }
                 ]
             }
         },
@@ -5319,7 +5322,7 @@ function bbmRemoteSanitizeMapSettings(raw, knownRoomIds) {
         }
         if (ov.autoRefillStamina !== undefined) clean.autoRefillStamina = !!ov.autoRefillStamina;
         if (ov.equipmentRules !== undefined) {
-            if (!Array.isArray(ov.equipmentRules) || ov.equipmentRules.length > 30) throw new Error('bad equipmentRules: ' + roomId);
+            if (!Array.isArray(ov.equipmentRules) || ov.equipmentRules.length > BBM_REMOTE_MAX_RULES) throw new Error('bad equipmentRules: ' + roomId);
             clean.equipmentRules = ov.equipmentRules.map(rule => {
                 if (!bbmIsPlainObject(rule) || !Array.isArray(rule.equipmentNames) || rule.equipmentNames.length === 0
                     || rule.equipmentNames.length > 40 || !rule.equipmentNames.every(n => typeof n === 'string' && n.length <= 80)) {
@@ -5330,10 +5333,11 @@ function bbmRemoteSanitizeMapSettings(raw, knownRoomIds) {
                 }
                 const cleanRule = {
                     equipmentNames: bbmNormalizeEquipmentRuleNames(rule.equipmentNames),
-                    equipmentStats: bbmNormalizeEquipmentRuleStatsArray(rule.equipmentStats),
-                    autoRefillStamina: !!rule.autoRefillStamina,
-                    floor: bbmClampRuleFloor(rule.floor)
+                    equipmentStats: bbmNormalizeEquipmentRuleStatsFromRule(rule)
                 };
+                // Left out = the map's or the mod's default (getMatchingEquipmentRuleAutomationSettings)
+                if (rule.autoRefillStamina !== undefined) cleanRule.autoRefillStamina = !!rule.autoRefillStamina;
+                if (rule.floor !== undefined) cleanRule.floor = bbmClampRuleFloor(rule.floor);
                 if (rule.setupMethod !== undefined) cleanRule.setupMethod = rule.setupMethod;
                 return cleanRule;
             });
