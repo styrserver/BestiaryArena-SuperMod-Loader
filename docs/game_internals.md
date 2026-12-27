@@ -612,6 +612,9 @@ Store item `staminaRefiller` (150,000 gold, needs Autoplay; `player.flagsB` bit 
   its own potion loop only runs outside a session, and in autoplay mode only up to the map's cost. Setting `useNativeStaminaRefill` (default on, shown only with the unlock) turns this off. `autoplay.state` is `initial`, `running`, `refilling` or `stopped`; use
   `window.BAAutomation.isAutoplaySessionRunning()`. The board has no `isRunning` / `autoplayRunning` field.
 
+- Multi-floor maps (e.g. most raids) have no `room.staminaCost`, only `room.floorRules[floor].staminaCost`. Read the cost with
+  `window.BAAutomation.getSelectedFloorStaminaCost()`: a mod that waits for another number than Auto-refill refills to never starts.
+
 #### Routers and procedure counts
 
 | Router | Procedures | Notes |

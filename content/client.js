@@ -1868,9 +1868,10 @@ window.SuperModLink = window.SuperModLink || (() => {
   const LK_MAX_PEERS = 8;
   const LK_CHUNK = 16000;
   const LK_MAX_IN = 100000;
-  const LK_ALERT_MS = 20 * 1000; // how often raids and stamina are looked at
+  const LK_ALERT_MS = 20 * 1000; // how often raids, stamina and potions are looked at
   const LK_ALERT_SETTLE_MS = 60 * 1000; // the game loads its raid list in this time: those raids are not news
   const LK_BAG_MS = 30 * 60 * 1000; // a bag that keeps filling up is reported this often at most
+  const LK_POTIONS_MS = 30 * 60 * 1000; // the same for potions that are found and used up again
   const LK_TEST_MS = 5 * 1000;
   const LK_MAX_ALERT_RAIDS = 500;
   const EC = { name: 'ECDSA', namedCurve: 'P-256' };
@@ -2278,6 +2279,7 @@ window.SuperModLink = window.SuperModLink || (() => {
       raid: RAID_MODES.includes(from.raid) ? from.raid : 'off',
       raids: Array.isArray(from.raids) ? from.raids.filter(n => typeof n === 'string' && n.length <= 100).slice(0, LK_MAX_ALERT_RAIDS) : [],
       stamina: from.stamina === true,
+      potions: from.potions === true,
       bag: from.bag === true,
       lang: from.lang === 'pt' ? 'pt' : 'en'
     };
@@ -2386,11 +2388,26 @@ window.SuperModLink = window.SuperModLink || (() => {
     });
   }
 
-  // Raids and stamina: looked at by the one tab that holds the link.
+  // Raids, stamina and potions: looked at by the one tab that holds the link.
   let alertTimer = null;
   let raidEnds = new Map(); // live raid name -> when it ends
   let raidsSince = 0;
   let staminaFullAt = 0;
+  let lastPotions = null; // { owned, usable } at the last look
+  let potionsToldAt = 0;
+  // Told once when the last usable potion is spent. Usable: what the Automator's potion settings allow, or all without it.
+  function checkPotions(now) {
+    const inventory = globalThis.state?.player?.getSnapshot?.()?.context?.inventory;
+    if (!inventory || window.battleHelper?.isViewingForeignProfile?.()) { lastPotions = null; return; }
+    const count = (potions) => [1, 2, 3, 4, 5].reduce((sum, tier) => sum + (Number(potions['stamina' + tier]) || 0), 0);
+    const before = lastPotions;
+    lastPotions = { owned: count(inventory), usable: count(window.bestiaryAutomator?.getAllowedPotions?.(inventory) || inventory) };
+    // Fewer owned: changed potion settings alone are not news
+    if (!before || !before.usable || lastPotions.usable || lastPotions.owned >= before.owned) return;
+    if (now - potionsToldAt < LK_POTIONS_MS) return;
+    potionsToldAt = now;
+    alertPhones(alerts => (alerts.potions ? { e: 'potions' } : null));
+  }
   function checkAlerts() {
     const now = Date.now();
     let raids = null;
@@ -2411,6 +2428,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     const fullAt = Number(globalThis.state?.player?.getSnapshot?.()?.context?.staminaWillBeFullAt) || 0;
     if (staminaFullAt && fullAt === staminaFullAt && fullAt <= now) alertPhones(alerts => (alerts.stamina ? { e: 'stamina' } : null));
     staminaFullAt = fullAt > now ? fullAt : 0;
+    checkPotions(now);
   }
 
   // Drops: every tab reports its own battles, whether or not it holds the link.
@@ -2459,6 +2477,7 @@ window.SuperModLink = window.SuperModLink || (() => {
       raidEnds = new Map();
       raidsSince = 0;
       staminaFullAt = 0;
+      lastPotions = null;
       alertTimer = setInterval(checkAlerts, LK_ALERT_MS);
     };
     if (!navigator.locks) { releaseLock = () => {}; go(); return; }

@@ -1897,14 +1897,7 @@
     }
 
     function farmerGetCurrentMapStaminaCost() {
-        try {
-            const boardContext = globalThis.state?.board?.getSnapshot()?.context;
-            const selectedRoom = boardContext?.selectedMap?.selectedRoom;
-            if (selectedRoom?.staminaCost) return selectedRoom.staminaCost;
-            return DEFAULT_STAMINA_COST;
-        } catch (_) {
-            return DEFAULT_STAMINA_COST;
-        }
+        return window.BAAutomation.getSelectedFloorStaminaCost() || DEFAULT_STAMINA_COST;
     }
 
     function farmerHasInsufficientStamina() {

@@ -4,6 +4,36 @@
   },
   "notes": [
     {
+      "version": "6.0.4",
+      "changes": [
+        {
+          "mod": "Awaken Tracker",
+          "type": "fixed",
+          "text": "Farming no longer waits for 30 stamina on maps that cost less, such as raids."
+        },
+        {
+          "mod": "Better Boosted Maps",
+          "type": "fixed",
+          "text": "Farming no longer waits for 30 stamina on maps that cost less."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "fixed",
+          "text": "Tasking no longer waits for 30 stamina on maps that cost less."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "No longer waits for 30 stamina on raids that cost less, and no longer restarts your raid when a different raid ends."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "added",
+          "text": "Phone notification when you run out of stamina potions. It follows Bestiary Automator's potion choices and amounts to keep."
+        }
+      ]
+    },
+    {
       "version": "6.0.3",
       "changes": [
         {

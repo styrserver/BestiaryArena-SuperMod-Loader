@@ -480,9 +480,7 @@ const isGameReadyForStaminaRefill = () => {
 // never sits below its price waiting for natural regen. While the game's own Stamina Refill is in use, only the map's cost:
 // this loop then just gets the first battle going.
 const getRequiredStamina = () => {
-  const board = globalThis.state?.board?.getSnapshot?.()?.context;
-  const room = board?.selectedMap?.selectedRoom;
-  const cost = Number(room?.floorRules?.[board?.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0;
+  const cost = window.BAAutomation.getSelectedFloorStaminaCost();
   if (nativeRefillerBottle !== null && cost > 0) return cost;
   return Math.max(config.minimumStaminaWithoutRefill, cost);
 };
@@ -4295,6 +4293,7 @@ context.exports = {
   toggleAutomation,
   // Read-only snapshot for other mods (they must change settings through updateConfig)
   getConfig: () => ({ ...config }),
+  getAllowedPotions, // SuperMods Remote: "out of stamina potions" notification
   updateConfig: (newConfig) => {
     if (globalThis.BestiaryLogger?.isEnabled('log')) {
     }

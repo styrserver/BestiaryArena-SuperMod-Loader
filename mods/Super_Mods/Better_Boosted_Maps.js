@@ -347,19 +347,7 @@ async function findButtonWithRetries(findFn, label = 'button', minAttempts = 0) 
  * @returns {number} Stamina cost (defaults to DEFAULT_STAMINA_COST if unknown)
  */
 function getCurrentMapStaminaCost() {
-    try {
-        const boardContext = globalThis.state?.board?.getSnapshot()?.context;
-        const selectedRoom = boardContext?.selectedMap?.selectedRoom;
-        
-        if (selectedRoom && selectedRoom.staminaCost) {
-            return selectedRoom.staminaCost;
-        }
-        
-        return DEFAULT_STAMINA_COST; // Default if unknown
-    } catch (error) {
-        console.error('[Better Boosted Maps] Error getting stamina cost:', error);
-        return DEFAULT_STAMINA_COST;
-    }
+    return window.BAAutomation.getSelectedFloorStaminaCost() || DEFAULT_STAMINA_COST;
 }
 
 /**
@@ -405,32 +393,6 @@ function hasInsufficientStamina() {
     
     // No tooltip = sufficient stamina (trust the game)
     return { insufficient: false, cost };
-}
-
-/**
- * Get stamina cost for current map (cached or from API)
- * @returns {number} Stamina cost or default
- */
-function getStaminaCost() {
-    const currentMapId = getCurrentRoomId();
-    
-    // If we have cached cost for this map, use it
-    if (currentMapId && modState.staminaCache.currentMapId === currentMapId && modState.staminaCache.cost) {
-        console.log(`[Better Boosted Maps] Using cached stamina cost: ${modState.staminaCache.cost}`);
-        return modState.staminaCache.cost;
-    }
-    
-    // Get fresh cost from game API
-    const cost = getCurrentMapStaminaCost();
-    
-    // Cache it for this map
-    if (currentMapId) {
-        modState.staminaCache.currentMapId = currentMapId;
-        modState.staminaCache.cost = cost;
-        console.log(`[Better Boosted Maps] Cached stamina cost from API: ${cost} for map ${currentMapId}`);
-    }
-    
-    return cost;
 }
 
 function clearStaminaDepletionWatchers() {
@@ -736,10 +698,6 @@ const modState = {
     lastBoostedMap: null,
     fallbackSettingsChanged: false,
     fallbackRecheckTimer: null,
-    staminaCache: {
-        currentMapId: null,
-        cost: null
-    }
 };
 
 let betterBoostedMapsOpenContextMenu = null;
@@ -1573,11 +1531,6 @@ function setupDailyStateMonitoring() {
 
 function handleBoostedMapChange() {
     console.log('[Better Boosted Maps] Handling boosted map change...');
-    
-    // Clear stamina cache (new map will have different cost)
-    modState.staminaCache.currentMapId = null;
-    modState.staminaCache.cost = null;
-    console.log('[Better Boosted Maps] Stamina cache cleared');
     
     // Stop current farming if active
     if (modState.farming.isActive) {
@@ -4680,7 +4633,7 @@ async function startBoostedMapFarming(force = false) {
                 'Autoplay restarted after stamina recovery'
             );
             
-            const requiredStamina = getStaminaCost();
+            const requiredStamina = getCurrentMapStaminaCost();
             startStaminaTooltipMonitoring(continuousStaminaMonitoring, requiredStamina);
         };
         
@@ -4755,7 +4708,7 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
         if (window.BAAutomation.isAutoplaySessionRunning(boardContext)) {
             // Autoplay session is actually running - just continue monitoring
             console.log('[Better Boosted Maps] Autoplay session running - continuing stamina monitoring');
-            const requiredStamina = getStaminaCost();
+            const requiredStamina = getCurrentMapStaminaCost();
             const callback = createStaminaMonitoringCallback(logPrefix, successMessage);
             watchStaminaDepletion(() => startStaminaTooltipMonitoring(callback, requiredStamina));
         } else {
@@ -4779,7 +4732,7 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
                     'Autoplay restarted after stamina recovery'
                 );
                 
-                const requiredStamina = getStaminaCost();
+                const requiredStamina = getCurrentMapStaminaCost();
                 startStaminaTooltipMonitoring(continuousStaminaMonitoring, requiredStamina);
             };
             
@@ -5489,10 +5442,6 @@ context.exports = {
         // Reset farming state
         modState.farming.isActive = false;
         modState.farming.currentMapInfo = null;
-        
-        // Clear stamina cache
-        modState.staminaCache.currentMapId = null;
-        modState.staminaCache.cost = null;
         
         // Unregister from coordination system
         if (window.ModCoordination) {

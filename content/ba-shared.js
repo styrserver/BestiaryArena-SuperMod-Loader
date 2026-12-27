@@ -826,6 +826,17 @@
       return board?.mode === 'autoplay' && ['running', 'refilling'].includes(board.autoplay?.state);
   }
 
+  /**
+   * Stamina cost of one battle on the selected floor. Multi-floor maps (e.g. most raids) have no room.staminaCost, only
+   * one per floor. Every mod that waits for or refills stamina must use this number, or they wait for each other.
+   * @returns {number} 0 when unknown
+   */
+  function getSelectedFloorStaminaCost() {
+      const board = globalThis.state?.board?.getSnapshot?.()?.context;
+      const room = board?.selectedMap?.selectedRoom;
+      return Number(room?.floorRules?.[board?.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0;
+  }
+
   window.BAAutomation = {
     getStaminaFromGameState,
     getRegionsWithRoomsInOrder,
@@ -839,7 +850,8 @@
     readAutomatorConfig,
     isDocumentHidden,
     isElementVisible,
-    isAutoplaySessionRunning
+    isAutoplaySessionRunning,
+    getSelectedFloorStaminaCost
   };
 })();
 

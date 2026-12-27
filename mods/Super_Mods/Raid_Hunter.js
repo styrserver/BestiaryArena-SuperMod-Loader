@@ -674,19 +674,7 @@ function getCurrentStamina() {
  * @returns {number} Stamina cost (defaults to DEFAULT_STAMINA_COST if unknown)
  */
 function getCurrentMapStaminaCost() {
-    try {
-        const boardContext = globalThis.state?.board?.getSnapshot()?.context;
-        const selectedRoom = boardContext?.selectedMap?.selectedRoom;
-        
-        if (selectedRoom && selectedRoom.staminaCost) {
-            return selectedRoom.staminaCost;
-        }
-        
-        return DEFAULT_STAMINA_COST;
-    } catch (error) {
-        console.error('[Raid Hunter] Error getting stamina cost:', error);
-        return DEFAULT_STAMINA_COST;
-    }
+    return window.BAAutomation.getSelectedFloorStaminaCost() || DEFAULT_STAMINA_COST;
 }
 
 /**
@@ -3573,7 +3561,6 @@ function setupRaidListMonitoring() {
                     
                     // IMPORTANT: Check conditions BEFORE updating state
                     const raidsAdded = currentList.length > lastRaidList.length;
-                    const raidsRemoved = currentList.length < lastRaidList.length;
                     
                     // Check if current raid we're playing is still in the list
                     const currentRaidStillExists = isCurrentlyRaiding && currentRaidInfo && 
@@ -3582,9 +3569,8 @@ function setupRaidListMonitoring() {
                     // Update state consistently (this updates lastRaidList)
                     updateRaidState();
                     
-                    // If raids were removed and we were currently raiding, stop autoplay
-                    // OR if our specific raid is no longer in the list (even if new raids appeared)
-                    if ((raidsRemoved && isCurrentlyRaiding) || (isCurrentlyRaiding && !currentRaidStillExists)) {
+                    // Only when our own raid is gone: another raid ending does not concern the one being played
+                    if (isCurrentlyRaiding && !currentRaidStillExists) {
                         console.log('[Raid Hunter] Raid ended (current raid no longer in list)');
                         stopAutoplayOnRaidEnd();
                     }

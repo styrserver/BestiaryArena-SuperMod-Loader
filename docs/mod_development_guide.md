@@ -1249,9 +1249,10 @@ New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` o
 ### Phone notifications
 
 `SuperModLink` detects the events and sends Web Push messages: `onBoard()` for drops and full bags (every game tab),
-`checkAlerts()` for raids and stamina (only the tab that holds the link). Raids need Raid Hunter, whose core supplies `raids()`.
+`checkAlerts()` for raids, stamina and used-up stamina potions (only the tab that holds the link). Raids need Raid Hunter, whose core supplies `raids()`.
 The PC encrypts each message (RFC 8291); the relay's `POST /v1/push` only forwards it to Google, Apple or Mozilla.
 A new event needs: a key in `cleanAlerts()`, an `alertPhones()` call, a checkbox on the phone page and its texts in `sw.js`.
+The page is live before the extension update is: hide the checkbox while the PC's `alerts` lack the key (see `alertPotionsRow`).
 
 ### Phone page icons
 
