@@ -4751,15 +4751,13 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
         
         // Check if autoplay session is actually running (not just mode enabled)
         const boardContext = globalThis.state.board.getSnapshot().context;
-        const isAutoplayMode = boardContext.mode === 'autoplay';
-        const isAutoplaySessionRunning = boardContext.isRunning || boardContext.autoplayRunning;
         
-        if (isAutoplayMode && isAutoplaySessionRunning) {
+        if (window.BAAutomation.isAutoplaySessionRunning(boardContext)) {
             // Autoplay session is actually running - just continue monitoring
             console.log('[Better Boosted Maps] Autoplay session running - continuing stamina monitoring');
             const requiredStamina = getStaminaCost();
             const callback = createStaminaMonitoringCallback(logPrefix, successMessage);
-            startStaminaTooltipMonitoring(callback, requiredStamina);
+            watchStaminaDepletion(() => startStaminaTooltipMonitoring(callback, requiredStamina));
         } else {
             // Autoplay session is not running - need to click Start button
             console.log('[Better Boosted Maps] Autoplay session not running - clicking Start button');
@@ -5244,7 +5242,8 @@ function bbmRemoteCatalog() {
     });
     const equipment = [...(window.equipmentDatabase?.ALL_EQUIPMENT || [])]
         .sort((a, b) => a.localeCompare(b))
-        .map(name => ({ id: bbmRemoteEquipmentKey(name), name }));
+        // Greyed out in the Equipment tab: never a boosted map's equipment
+        .map(name => ({ id: bbmRemoteEquipmentKey(name), name, ...(bbmIsHardcodedBoostedMapDisabled(name) || isExcludedEquipment(name) ? { disabled: true } : {}) }));
     return { maps, equipment };
 }
 
@@ -5253,7 +5252,7 @@ function bbmRemoteTriToText(value) {
 }
 
 function bbmRemoteGetConfig() {
-    const s = loadSettings();
+    const s = window.SuperModRemote.renameSetup(loadSettings(), t('common.autoSetup'), 'Auto-setup');
     const { maps, equipment } = bbmRemoteCatalog();
     const config = { enabled: !!modState.enabled };
     BBM_REMOTE_BOOLS.forEach(([key]) => { config[key] = !!s[key]; });
@@ -5266,7 +5265,7 @@ function bbmRemoteGetConfig() {
     config.maps = {};
     maps.forEach(({ id }) => { config.maps[id] = s.maps?.[id] !== false; });
     config.equipment = {};
-    equipment.forEach(({ id }) => { config.equipment[id] = s.equipment?.[id] !== false; });
+    equipment.forEach(({ id, disabled }) => { config.equipment[id] = !disabled && s.equipment?.[id] !== false; });
     config.mapFloors = {};
     maps.forEach(({ id }) => { config.mapFloors[id] = bbmClampRuleFloor(s.mapFloors?.[id]); });
     config.mapSettingsJson = JSON.stringify(s.mapSettings || {}, null, 1);
@@ -5276,7 +5275,7 @@ function bbmRemoteGetConfig() {
 const BBM_REMOTE_MAX_RULES = 30;
 function bbmRemoteSchema() {
     const { maps, equipment } = bbmRemoteCatalog();
-    const setupOptions = getAvailableSetupOptions();
+    const setupOptions = ['Auto-setup', ...getAvailableSetupOptions().slice(1)];
     const floors = Array.from({ length: 16 }, (_, i) => String(i));
     return [
         { key: 'enabled', type: 'bool', as: 'switch', label: 'Better Boosted Maps' },
@@ -5290,7 +5289,7 @@ function bbmRemoteSchema() {
                 fields: [
                     { k: 'setupMethod', type: 'select', label: 'Setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
                     { k: 'autoRefillStamina', type: 'tri', label: 'Auto-refill Stamina' },
-                    { k: 'equipmentRules', type: 'equiprules', label: 'Only for this equipment', equipment: equipment.map(e => e.name),
+                    { k: 'equipmentRules', type: 'equiprules', label: 'Only for this equipment', equipment: equipment.filter(e => !e.disabled).map(e => e.name),
                         setups: setupOptions, max: BBM_REMOTE_MAX_RULES }
                 ]
             }
@@ -5309,7 +5308,7 @@ const bbmIsPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v
 
 // Per-map overrides: { roomId: { setupMethod?, autoRefillStamina?, equipmentRules?: [...] } }. Anything else is dropped.
 function bbmRemoteSanitizeMapSettings(raw, knownRoomIds) {
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const parsed = window.SuperModRemote.renameSetup(typeof raw === 'string' ? JSON.parse(raw) : raw, 'Auto-setup', t('common.autoSetup'));
     if (!bbmIsPlainObject(parsed)) throw new Error('mapSettings must be an object');
     const out = {};
     Object.entries(parsed).forEach(([roomId, ov]) => {
@@ -5350,6 +5349,7 @@ function bbmRemoteSanitizeMapSettings(raw, knownRoomIds) {
 function bbmRemoteApply(config) {
     if (!bbmIsPlainObject(config)) return { ok: false, msg: 'config missing' };
     if (modState.activeModal) return { ok: false, msg: 'Close the Better Boosted Maps window on the PC first' };
+    config = window.SuperModRemote.renameSetup(config, 'Auto-setup', t('common.autoSetup'));
     const { maps, equipment } = bbmRemoteCatalog();
     const knownMaps = new Set(maps.map(m => m.id));
     const knownEquipment = new Set(equipment.map(e => e.id));
@@ -5426,7 +5426,11 @@ function bbmRemoteApply(config) {
         return { ok: false, msg: error.message };
     }
     localStorage.setItem('betterBoostedMapsSettings', JSON.stringify(next));
-    if (config.enabled !== undefined && config.enabled !== modState.enabled) toggleBoostedMaps();
+    if (config.enabled !== undefined && config.enabled !== modState.enabled) toggleBoostedMaps(); // checks what to farm itself
+    else if (Object.keys(config).some(key => key.startsWith('fallback'))) {
+        modState.fallbackSettingsChanged = true;
+        scheduleFallbackRecheckAfterSettingsChange();
+    }
     return { ok: true, msg: 'Better Boosted Maps settings applied' };
 }
 

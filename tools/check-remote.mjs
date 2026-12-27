@@ -60,6 +60,8 @@ check('a throwing command is reported, not fatal', /broken/.test(run('boom', {})
 check('malformed command survives', (api.link.run(null), api.link.state().result.ok === false));
 api.registerMod('bad', { title: 'Bad', signature: () => { throw new Error('x'); }, getConfig: () => { throw new Error('x'); }, apply: () => ({ ok: true }) });
 check('a broken mod does not hide the others', /demo:/.test(api.link.signature()) && !!JSON.parse(api.link.state().configsJson).demo);
+const renamed = api.renameSetup({ setupMethod: 'Auto', maps: { a: { setupMethod: 'Auto', rules: [{ setupMethod: 'Mine' }, { setupMethod: 'Auto' }] } }, name: 'Auto', n: null }, 'Auto', 'X');
+check('setup names are renamed at every depth, nothing else', JSON.stringify(renamed) === '{"setupMethod":"X","maps":{"a":{"setupMethod":"X","rules":[{"setupMethod":"Mine"},{"setupMethod":"X"}]}},"name":"Auto","n":null}');
 api.unregisterMod('bad');
 api.unregisterMod('demo');
 check('unregistered mod is gone', !win.BARemoteMods && !api.link.state().configsJson);

@@ -596,6 +596,22 @@ spend gold, dust, coins or stamina, and the server is the authority. The mod-sid
   a vanilla client (`ea.ID.` / `ea.iX.<router>.<proc>.mutate()`).
 - The only non-tRPC route is `GET /api/player-count`.
 
+#### Native Stamina Refill
+
+Store item `staminaRefiller` (150,000 gold, needs Autoplay; `player.flagsB` bit 16). Read from the chunks, 2026-12-27.
+
+- The bottle is `board.context.autoplay.staminaRefiller` = `{ stamina1..stamina5 }` (counts). Client state only: the potions
+  stay in the inventory, and it is empty after a reload, `setPlayMode`, `selectRoomById` and `mapPickerSubmit`.
+- When an autoplay battle ends and stamina is below the map's cost, the game takes potions from tier 1 up until the next
+  battle is affordable, sets `autoplay.state = "refilling"` and emits `shouldRefillStamina { refill }`. The Session widget
+  calls `inventory.staminaRefill`, applies the answer, subtracts the used potions from the bottle and goes back to `"running"`.
+  On an error it stops autoplay (`"initial"`).
+- The battle-end code does not check the unlock, but the widget part exists only with it: a filled bottle without the
+  unlock leaves autoplay stuck in `"refilling"`. Never emit `shouldRefillStamina` from a mod: it spends potions.
+- `Bestiary_Automator.js` (`syncNativeRefiller`) keeps the bottle at `inventory - amount to keep` for the ticked potions, and
+  its own potion loop only runs outside a session, and in autoplay mode only up to the map's cost. Setting `useNativeStaminaRefill` (default on, shown only with the unlock) turns this off. `autoplay.state` is `initial`, `running`, `refilling` or `stopped`; use
+  `window.BAAutomation.isAutoplaySessionRunning()`. The board has no `isRunning` / `autoplayRunning` field.
+
 #### Routers and procedure counts
 
 | Router | Procedures | Notes |
@@ -669,7 +685,7 @@ The client simulates the battle, but the server decides the result:
 | --- | --- |
 | Chests/bags | `equipChest`, `surpriseCube`, `summonScroll` (rarity). `outfitBag` / `hunterOutfitBag` were removed in the Codex update (old bags became Standard packs) |
 | Fusion | `fuseSummonScrolls { rarity }`, `fuseDiceManipulators { rarity }`, `forgeEquips { equipA, equipB }` |
-| Stamina | `staminaPotion { rarity, amount }`, `staminaRefill` |
+| Stamina | `staminaPotion { rarity, amount }`, `staminaRefill { stamina1..stamina5 }` (counts; see Native Stamina Refill) |
 | Monster upgrade | `monsterStatRune { rune, monsterId }`, `insightStone { rarity, monsterId }`, `upgradeMonsterTier`, `monsterSoup`, `equipSoup`, `monsterSqueezer`, `diceManipulator` |
 | Runes | `useBlankRune`, `useConversionRune { rune, equipId }`, `useDowngradeEquipRune { equipId }`, `useRecycleRune (list)`, `useRecycleMonsterRune (monster ids)`, `useShinyTransferRune { shinyId, recipientId }`, `useAvariceRune`, `useGenie`, `useDoctor` |
 | Daycare | `addToDaycare { slotId, monsterId }`, `removeFromDaycare { slotId }`, `levelUpAtDaycare { slotId }` |
@@ -707,7 +723,8 @@ comes from the price icon next to each button (`goldpile.png` vs `beastcoin.png`
 - **Event:** `buyHalloween`, `buyHalloweenPass`.
 - **Yasir (daily NPC):** `yasirDailyStock { amount, location }` (`"libertyBay"` | `"carlin"`),
   `yasirDustExchange { amount, location }`, `buyRecycleRuneYasir { amount }`.
-- Pure UI redirects: `buyPlant`, `buyStaminaRefiller` just open the store to the `autoplay` item.
+- **Need Autoplay:** `buyPlant`, `buyStaminaRefiller` are real purchases that spend gold. Only the game's own button opens the store at
+  the `autoplay` item instead when the player has no Autoplay.
 
 Flag names in the product gating (`s.floors`, `s.forge`, `s.raids`, `s.yasir`, `s.boostedMap`,
 `s.monsterSqueezer`, `s.doctor`, `s.sandbox`…) are the same bit-flag set as `flagsB`

@@ -388,6 +388,25 @@ globalThis.state.board.send({ type: "setPlayMode", mode: "autoplay" });
 globalThis.state.board.send({ type: "setPlayMode", mode: "manual" });
 ```
 
+#### Autoplay Session
+
+`context.autoplay` holds the session. `setPlayMode`, `selectRoomById` and `mapPickerSubmit` reset all of it.
+
+```javascript
+{
+  state: "initial",        // "initial" | "running" | "refilling" (using a potion) | "stopped" (ends after this battle)
+  willAutoplayAt: null,    // when the next battle starts, or null
+  session: { startedAt: 0, stoppedAt: null, completedRuns: 0 /* gold, loot, creatureDropIds, equipDrops, cardDrops */ },
+  staminaRefiller: { stamina1: 0, stamina2: 0, stamina3: 0, stamina4: 0, stamina5: 0 } // potions the game may use
+}
+
+// Is a session going on, pauses between battles included?
+window.BAAutomation.isAutoplaySessionRunning();
+```
+
+There is no `context.isRunning` or `context.autoplayRunning`. The potions are explained in
+[game_internals.md](game_internals.md#native-stamina-refill).
+
 #### Selecting Maps
 
 ```javascript
@@ -837,6 +856,10 @@ console.log(flags.isSet("autoplay")); // true or false
 // Access flag values
 const autoplayFlagValue = globalThis.state.utils.Flags.getFlagValue("autoplay");
 console.log(autoplayFlagValue); // 65536
+
+// Newer flags are in a second number, flagsB, which Flags does not read. Bits: raids 1, floors 5, staminaRefiller 16
+const flagsB = globalThis.state.player.getSnapshot().context.flagsB;
+console.log((flagsB & (1 << 16)) !== 0); // Stamina Refill unlocked
 
 // Example flag values:
 const flagDictionary = {
@@ -1384,7 +1407,7 @@ The game uses XState under the hood, providing a powerful event system for monit
 #### Basic Event Subscription
 
 ```javascript
-// Emitted types only: "newGame", "endGame", "shouldRefillStamina"
+// Emitted types only: "newGame", "endGame", "shouldRefillStamina" (listen only: emitting it spends potions)
 globalThis.state.board.on("newGame", (event) => {
   console.log("Battle started:", event.world);
 });

@@ -3945,13 +3945,13 @@ const LOOT_LUCK_LEVELS = [
 // Texts of a tally for the meter, the copied log and the phone page. `parts`: { text: "Runes: 45 / 50 (90%)", color } per
 // drop type, then genes. Red below 95%, green above 105%, normal text colour ('') between. Only types that dropped are
 // listed; the others still count in the needle. `formatCount` writes the drop counts (the copied log passes an exact one).
-function describeLootLuck(luck, formatCount = formatCompactInt) {
+function describeLootLuck(luck, formatCount = formatCompactInt, translate = t) {
     const hasData = luck?.expected > 0 || luck?.genes.count > 0;
     const level = luck?.percentile === undefined ? null : LOOT_LUCK_LEVELS.find(({ below }) => luck.percentile < below);
     const levelText = hasData && !level
-        ? t('mods.huntAnalyzer.lootLuckNeedMore').replace('{battles}', formatExactInt(LOOT_LUCK_MIN_BATTLES - luck.battles))
-        : t(level?.labelKey || 'mods.huntAnalyzer.lootLuckNoData');
-    const levelInfo = hasData && level?.infoKey ? t(level.infoKey) : '';
+        ? translate('mods.huntAnalyzer.lootLuckNeedMore').replace('{battles}', formatExactInt(LOOT_LUCK_MIN_BATTLES - luck.battles))
+        : translate(level?.labelKey || 'mods.huntAnalyzer.lootLuckNoData');
+    const levelInfo = hasData && level?.infoKey ? translate(level.infoKey) : '';
     const createPart = (text, actual, expected, digits = 0) => {
         const percent = Number((actual / expected * 100).toFixed(digits));
         const color = percent < 95 ? '#ff6b6b' : percent > 105 ? '#5fdc70' : '';
@@ -3959,10 +3959,10 @@ function describeLootLuck(luck, formatCount = formatCompactInt) {
     };
     const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].actual > 0).map(([type, labelKey]) => {
         const { actual, expected } = luck.types[type];
-        return createPart(`${t(labelKey)}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected);
+        return createPart(`${translate(labelKey)}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected);
     });
     if (hasData && luck.genes.count) {
-        const genes = t('mods.huntAnalyzer.lootLuckGenes')
+        const genes = translate('mods.huntAnalyzer.lootLuckGenes')
             .replace('{actual}', formatExactInt(Math.round(luck.genes.total / luck.genes.count)))
             .replace('{expected}', formatExactInt(Math.round(luck.genes.expected / luck.genes.count)));
         // Averages over many creatures: small differences count, so the percentage keeps a decimal
@@ -3970,7 +3970,7 @@ function describeLootLuck(luck, formatCount = formatCompactInt) {
     }
     if (hasData && luck.tokens.actual > 0) {
         const { actual, expected } = luck.tokens;
-        parts.push(createPart(`${t('mods.huntAnalyzer.lootLuckTokens')}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected));
+        parts.push(createPart(`${translate('mods.huntAnalyzer.lootLuckTokens')}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected));
     }
     return { hasData, level, levelText, levelInfo, parts };
 }
@@ -5452,7 +5452,9 @@ function getSessionDisenchantDustValue(session) {
 
 function getFilteredGoldBreakdown() {
     const includeCreatureSellValue = HuntAnalyzerState.settings.includeCreatureSellValue !== false;
-    const includeDragonPlantCollect = HuntAnalyzerState.settings.includeDragonPlantCollect !== false;
+    // The Dragon Plant belongs to no map, so it counts only without a filter
+    const includeDragonPlantCollect = HuntAnalyzerState.settings.includeDragonPlantCollect !== false
+        && HuntAnalyzerState.ui.selectedMapFilter === 'ALL' && HuntAnalyzerState.ui.selectedFloorFilter === 'ALL';
     const { lootGold: baseGold, creatureSellGold } = getFilteredSessionStats();
 
     const dragonPlantBonusGold = includeDragonPlantCollect
@@ -5955,7 +5957,7 @@ function generateSummaryLogText() {
     const overallRates = calculateRawHourlyRates(filteredTimeHours, overallStats);
     const overallEfficiency = calculateEfficiencyMetrics(overallStats);
     const dustBreakdown = getFilteredDustBreakdown();
-    const dragonPlantStatus = getDragonPlantAutocollectSummaryStatus();
+    const dragonPlantStatus = goldBreakdown.includeDragonPlantCollect ? getDragonPlantAutocollectSummaryStatus() : null;
     const winRate = getWinRatePercent(HuntAnalyzerState.totals.wins, HuntAnalyzerState.totals.losses);
 
     let summary = `--- ${t('mods.huntAnalyzer.logSummaryTitle')} ---\n`;
@@ -8188,6 +8190,23 @@ Object.assign(window, HUNT_ANALYZER_WINDOW_EXPORTS);
 // Short counts (1.2k, 505k, 1.3kk) in the same style as shortNum() on the phone page
 const huntRemoteCount = (value) => formatScaledInt(Number(value) || 0, true, 'en-US');
 
+// The page gets English and translates it to the phone's own language, whatever language the game is in here.
+const REMOTE_LOOT_GROUPS = { 1: 'Runes', 2: 'Equipment', 3: 'Items', 4: 'Cards' };
+const REMOTE_CREATURE_GROUPS = { 1: 'Shiny', 2: 'Sealed', 3: 'Normal' };
+const REMOTE_LUCK_TEXTS = {
+    runes: 'Runes', equipment: 'Equipment', sealed: 'Sealed', shiny: 'Shiny', cards: 'Cards',
+    lootLuckNeedMore: 'Battles left: {battles}', lootLuckNoData: 'No data yet',
+    lootLuckCursed: 'Cursed', lootLuckCursedInfo: 'Unluckiest 1 in 50',
+    lootLuckVeryUnlucky: 'Very unlucky', lootLuckVeryUnluckyInfo: 'Unluckiest 1 in 10',
+    lootLuckUnlucky: 'Unlucky', lootLuckUnluckyInfo: 'Unluckiest 1 in 4',
+    lootLuckBitUnlucky: 'A bit unlucky', lootLuckAverage: 'Average', lootLuckBitLucky: 'A bit lucky',
+    lootLuckLucky: 'Lucky', lootLuckLuckyInfo: 'Luckiest 1 in 4',
+    lootLuckVeryLucky: 'Very lucky', lootLuckVeryLuckyInfo: 'Luckiest 1 in 10',
+    lootLuckBlessed: 'Blessed', lootLuckBlessedInfo: 'Luckiest 1 in 50',
+    lootLuckGenes: 'Genes: {actual} / {expected}', lootLuckTokens: 'Event tokens'
+};
+const huntRemoteLuckText = (key) => REMOTE_LUCK_TEXTS[key.split('.').pop()] || t(key);
+
 // Tab for the phone page (window.SuperModRemote in client.js): the map/floor filter, then the totals, loot luck
 // and loot tiles of the battles it matches, on one page. Only the filter can be edited.
 function huntRemoteSchema() {
@@ -8197,7 +8216,8 @@ function huntRemoteSchema() {
     const isUnfiltered = filter.map === 'ALL' && filter.floor === 'ALL';
     const hours = (getBattleTimeTallyMs(group.battleTime) || 0) / MS_PER_HOUR;
     // The Dragon Plant belongs to no map, so it counts only without a filter
-    const dragonPlantGold = isUnfiltered ? getFilteredGoldBreakdown().dragonPlantBonusGold : 0;
+    const dragonPlant = isUnfiltered ? getDragonPlantTooltipDetails() : null; // null too when its setting is off
+    const dragonPlantGold = dragonPlant ? dragonPlant.totalBonusGold : 0;
     const gold = group.totalGold + dragonPlantGold;
     const { includeCreatureSellValue, includeDisenchantedEquipments } = HuntAnalyzerState.settings;
     const countsDisenchants = includeDisenchantedEquipments !== false;
@@ -8210,7 +8230,7 @@ function huntRemoteSchema() {
     const n = huntRemoteCount;
     const perHour = (value) => (hours > 0 ? n(value / hours) + '/h' : '-');
     const { wins, losses } = group;
-    const winRate = wins + losses > 0 ? Math.round(wins / (wins + losses) * 1000) / 10 + '%' : '-';
+    const winRate = wins + losses > 0 ? getWinRatePercent(wins, losses) + '%' : '-';
     const line = (label, value) => ({ type: 'stat', label: label + ': ' + value });
     const sourceLine = (label, value) => (value > 0 ? [line(label, n(value))] : []);
     return [
@@ -8230,7 +8250,7 @@ function huntRemoteSchema() {
         ...(hours > 0 && idleMs > 0 ? [line('Experience with idle time', n(group.totalExperience / totalHours) + '/h')] : []),
         line('Creatures', n(group.totalCreatures) + ' (' + perHour(group.totalCreatures) + ')'),
         line('Equipment', n(group.totalEquipment) + ' (' + perHour(group.totalEquipment) + ')'),
-        line('Runes', n(report.runes)),
+        line('Runes', n(report.runes) + ' (' + perHour(report.runes) + ')'),
         line('Dust', n(dust) + ' (' + perHour(dust) + ')'),
         ...sourceLine('Dust from loot', group.totalLootDust),
         ...(countsDisenchants ? [
@@ -8245,7 +8265,7 @@ function huntRemoteSchema() {
             line('Gold per stamina', (gold / group.totalStamina).toFixed(2)),
             line('Battles per stamina', (group.sessions / group.totalStamina).toFixed(3))
         ] : []),
-        ...(isUnfiltered ? [line('Dragon Plant collects', n(HuntAnalyzerState.totals.dragonPlantCollects))] : []),
+        ...(dragonPlant ? [line('Dragon Plant collects', n(dragonPlant.collectCount))] : []),
         ...huntRemoteBreakdown('By map', 'Map', report.byMap, (name) => name),
         ...huntRemoteBreakdown('By floor', 'Floor', report.byFloor, (floor) => (floor === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(floor))),
         ...huntRemoteLootSchema(filter, report)
@@ -8343,11 +8363,11 @@ function huntRemoteLootArt(item) {
 }
 
 // Tiles -> 'slots' fields, one per group (Equipment, Cards, ... / Shiny, Sealed, Normal), in the given order.
-function huntRemoteSlotFields(entries, max, groupOf, toSlot) {
+function huntRemoteSlotFields(entries, max, groupOf, labels, toSlot) {
     const fields = new Map();
     entries.slice(0, max).forEach((entry) => {
-        const { id, label } = groupOf(entry);
-        if (!fields.has(id)) fields.set(id, { type: 'slots', label, items: [] });
+        const { id } = groupOf(entry);
+        if (!fields.has(id)) fields.set(id, { type: 'slots', label: labels[id], items: [] });
         fields.get(id).items.push(toSlot(entry));
     });
     const out = Array.from(fields.values());
@@ -8356,7 +8376,10 @@ function huntRemoteSlotFields(entries, max, groupOf, toSlot) {
 }
 
 function huntRemoteLootSlots(group, rates) {
-    const rateOf = (battles) => (battles && rates.battles ? formatDropRatePercent(battles / rates.battles) : '');
+    const showRates = HuntAnalyzerState.settings.showDropRates !== false;
+    const rateOf = (battles) => (showRates && battles && rates.battles ? formatDropRatePercent(battles / rates.battles) : '');
+    // A tile's rate in the panel's colours, red (rare) to green
+    const tileRate = (battles) => (rateOf(battles) ? { rate: rateOf(battles), rateColor: getDropRateColor(battles / rates.battles) } : {});
     // A tile with one tier only names it: its count and rate are the tile's own.
     const tiersOf = (entry, nameOf, rarityOf, battlesOf) => (entry.parts
         ? { parts: entry.parts.map((part) => ({ name: nameOf(part), count: part.count || 1, rarity: rarityOf(part), rate: rateOf(battlesOf(part)) })) }
@@ -8364,23 +8387,24 @@ function huntRemoteLootSlots(group, rates) {
     const lootTierName = (item) => (item.rarity > 0
         ? `${getLootRarityText(item) || `Rarity ${item.rarity}`}${item.isEquipment && item.stat ? ` (${String(item.stat).toUpperCase()})` : ''}`
         : '');
-    const loot = sortLootTiles(consolidateLootEntries(Array.from(group.loot.values())));
+    // Gold and dust are totals, not drops: no tiles, as in the panel
+    const loot = sortLootTiles(consolidateLootEntries(Array.from(group.loot.values()).filter((item) => !isGoldOrDustLootItem(item))));
     const creatures = sortCreatureTiles(consolidateCreatureEntries(Array.from(group.creatures.values())));
-    const lootFields = huntRemoteSlotFields(loot, REMOTE_MAX_LOOT_SLOTS, getLootGroup, (item) => ({
+    const lootFields = huntRemoteSlotFields(loot, REMOTE_MAX_LOOT_SLOTS, getLootGroup, REMOTE_LOOT_GROUPS, (item) => ({
         name: item.originalName,
         count: item.count || 1,
         rarity: item.rarity || 0,
-        rate: isGoldOrDustLootItem(item) ? '' : rateOf(rates.lootGroupBattlesByKey.get(buildLootGroupKey(item))),
+        ...tileRate(rates.lootGroupBattlesByKey.get(buildLootGroupKey(item))),
         art: huntRemoteLootArt(item),
         ...(isFoilCard(item) ? { foil: true } : {}),
         ...(item.isEquipment && item.stat ? { stat: STAT_ICON_SRC_BY_TYPE[String(item.stat).toLowerCase()] || STAT_ICON_SRC_BY_TYPE.ad } : {}),
         ...tiersOf(item, lootTierName, (part) => part.rarity || 0, (part) => rates.lootBattlesByKey.get(buildLootAggregateKey(part)))
     }));
-    const creatureFields = huntRemoteSlotFields(creatures, REMOTE_MAX_CREATURE_SLOTS, getCreatureGroup, (creature) => ({
+    const creatureFields = huntRemoteSlotFields(creatures, REMOTE_MAX_CREATURE_SLOTS, getCreatureGroup, REMOTE_CREATURE_GROUPS, (creature) => ({
         name: creature.originalName,
         count: creature.count || 1,
         rarity: creature.tierLevel || 1,
-        rate: rateOf(rates.creatureGroupBattlesByKey.get(buildCreatureGroupKey(creature))),
+        ...tileRate(rates.creatureGroupBattlesByKey.get(buildCreatureGroupKey(creature))),
         art: { src: huntRemoteImagePath(getCreaturePortraitSrc(creature)) },
         ...(creature.isShiny ? { shiny: true } : {}),
         ...(creature.isSealed ? { sealed: true } : {}),
@@ -8391,7 +8415,7 @@ function huntRemoteLootSlots(group, rates) {
 
 // Numbers and tiles of the battles in the phone's filter
 function huntRemoteReport(filter) {
-    return memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}\u0000${getGridSortMode()}\u0000${HuntAnalyzerState.settings.includeCreatureSellValue}\u0000${HuntAnalyzerState.settings.includeDisenchantedEquipments}`, (sessions) => {
+    return memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}\u0000${getGridSortMode()}\u0000${HuntAnalyzerState.settings.includeCreatureSellValue}\u0000${HuntAnalyzerState.settings.includeDisenchantedEquipments}\u0000${HuntAnalyzerState.settings.showDropRates}`, (sessions) => {
         const merged = createEmptyMapGroupStats(HuntAnalyzerState.session.startTime);
         const byMap = new Map();
         const byFloor = new Map();
@@ -8440,7 +8464,7 @@ function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
     const luckKey = `remoteLuck\u0000${filter.map}\u0000${filter.floor}`;
     const luck = memoizeForSessions(luckKey, (sessions) => computeLootLuck(sessions, (session) => huntRemoteSessionMatches(session, filter)));
     if (!luck) sessionMemo.delete(luckKey); // the game's drop chances were not readable yet: try again next time
-    const luckTexts = describeLootLuck(luck, huntRemoteCount);
+    const luckTexts = describeLootLuck(luck, huntRemoteCount, huntRemoteLuckText);
     const heading = (label) => ({ type: 'heading', label });
     const out = [];
     if (luckTexts.hasData) {
@@ -8472,7 +8496,7 @@ window.SuperModRemote?.registerMod('huntAnalyzer', {
     // The revision covers gold and dust that sells, squeezes and disenchants add to a battle after its result
     signature: () => JSON.stringify([HuntAnalyzerState.totals, HuntAnalyzerState.session.count, huntAnalyzerSessionDataRevision,
         HuntAnalyzerState.settings.includeCreatureSellValue, HuntAnalyzerState.settings.includeDisenchantedEquipments,
-        HuntAnalyzerState.settings.includeDragonPlantCollect, localStorage.getItem(REMOTE_FILTER_KEY), getGridSortMode()]),
+        HuntAnalyzerState.settings.includeDragonPlantCollect, HuntAnalyzerState.settings.showDropRates, localStorage.getItem(REMOTE_FILTER_KEY), getGridSortMode()]),
     getConfig: huntRemoteGetFilter,
     getSchema: huntRemoteSchema,
     apply: huntRemoteApply

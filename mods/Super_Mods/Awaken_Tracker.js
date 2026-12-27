@@ -1084,6 +1084,8 @@
             // Only autoplay can be paused. The marks stay, so the check runs again once autoplay is on.
             const playMode = globalThis.state?.board?.getSnapshot?.()?.context?.mode;
             if (playMode && playMode !== 'autoplay') return;
+            // Raids are time-limited and Raid Hunter does not restart a paused one. The marks stay here too.
+            if (window.raidHunterIsCurrentlyRaiding?.()) return;
             const triggeredStats = resolveTriggeredCapStats(triggeredId, statsFromEvent);
             if (!isAwakenedCappedStats(triggeredStats)) return;
 
@@ -2191,7 +2193,7 @@
             }
 
             const ctx = globalThis.state?.board?.getSnapshot?.()?.context;
-            const isAutoplayRunning = ctx?.mode === 'autoplay' && (ctx?.isRunning || ctx?.autoplayRunning);
+            const isAutoplayRunning = window.BAAutomation.isAutoplaySessionRunning(ctx);
 
             if (isAutoplayRunning) {
                 farmerRuntime.status = 'farming';

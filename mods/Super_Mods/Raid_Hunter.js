@@ -1000,15 +1000,13 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
 
         // Check if autoplay session is actually running (not just mode enabled)
         const boardContext = globalThis.state.board.getSnapshot().context;
-        const isAutoplayMode = boardContext.mode === 'autoplay';
-        const isAutoplaySessionRunning = boardContext.isRunning || boardContext.autoplayRunning;
 
-        if (isAutoplayMode && isAutoplaySessionRunning) {
+        if (window.BAAutomation.isAutoplaySessionRunning(boardContext)) {
             // Autoplay session is actually running - just continue monitoring
             console.log('[Raid Hunter] Autoplay session running - continuing stamina monitoring');
             const requiredStamina = getCurrentMapStaminaCost();
             const callback = createStaminaMonitoringCallback(logPrefix, successMessage);
-            startStaminaTooltipMonitoring(callback, requiredStamina);
+            watchStaminaDepletion(() => startStaminaTooltipMonitoring(callback, requiredStamina));
         } else {
             // Autoplay session is not running - need to click Start button
             console.log('[Raid Hunter] Autoplay session not running - clicking Start button');
@@ -4042,11 +4040,10 @@ async function handleEventOrRaid(roomId) {
         
         // Check if autoplay session is actually running (not just mode enabled)
         const boardContext = globalThis.state.board.getSnapshot().context;
-        const isAutoplayMode = boardContext.mode === 'autoplay';
-        const isAutoplaySessionRunning = boardContext.isRunning || boardContext.autoplayRunning;
+        const isAutoplaySessionRunning = window.BAAutomation.isAutoplaySessionRunning(boardContext);
         const isGameInProgress = boardContext.gameStarted; // Check if battle is ongoing
         
-        if ((isAutoplayMode && isAutoplaySessionRunning) || isGameInProgress) {
+        if (isAutoplaySessionRunning || isGameInProgress) {
             // Autoplay session is running OR battle is in progress - check if we need to monitor stamina
             const staminaCheck = hasInsufficientStamina();
             if (staminaCheck.insufficient) {
@@ -6001,7 +5998,7 @@ function rcBuildRaidDetail() {
     let setup = null;
     try { floor = getCurrentFloor(); } catch (error) { console.warn('[SuperMods Remote] Raid Hunter floor unavailable:', error.message); }
     try { setup = getRaidSetupMethod(name); } catch (error) { console.warn('[SuperMods Remote] Raid Hunter setup unavailable:', error.message); }
-    return { floor, setup };
+    return { floor, setup: setup === t('common.autoSetup') ? 'Auto-setup' : setup };
 }
 
 const RC_CORE = {
@@ -6035,7 +6032,7 @@ const RC_CORE = {
             raidFloor: detail.floor,
             raidSetup: detail.setup,
             // JSON strings: raid names used as keys can contain characters Firebase rejects in keys.
-            settingsJson: JSON.stringify(loadSettings()),
+            settingsJson: JSON.stringify(window.SuperModRemote.renameSetup(loadSettings(), t('common.autoSetup'), 'Auto-setup')),
             catalogJson: JSON.stringify(rcBuildCatalog()),
             liveJson: JSON.stringify(rcBuildLiveRaids()),
             setupOptionsJson: JSON.stringify(['Auto-setup', ...getAvailableSetupOptions(true).slice(1)])
@@ -6060,7 +6057,7 @@ const RC_CORE = {
             if (picked.enabledRaidMaps !== undefined && !validateRaidMaps(picked.enabledRaidMaps)) {
                 return { ok: false, msg: 'unknown raid in enabledRaidMaps' };
             }
-            const sanitized = sanitizeSettings({ ...loadSettings(), ...picked });
+            const sanitized = sanitizeSettings({ ...loadSettings(), ...window.SuperModRemote.renameSetup(picked, 'Auto-setup', t('common.autoSetup')) });
             localStorage.setItem('raidHunterSettings', JSON.stringify(sanitized));
             return { ok: true, msg: 'settings applied' };
         }

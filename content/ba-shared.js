@@ -36,6 +36,7 @@
     'background-green': 'background-green.be515334.png',
     'background-red': 'background-red.21d3f4bd.png',
     'background-regular': 'background-regular.b0337118.png',
+    'scrollbar-handle-horizontal': 'scrollbar-handle-horizontal.32a67957.png',
     'scrollbar-handle-vertical': 'scrollbar-handle-vertical.962972d4.png'
   };
 
@@ -814,6 +815,17 @@
       return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
   }
 
+  /**
+   * Whether an autoplay session is going on, the pauses between two battles included ("refilling" = the game's own
+   * Stamina Refill is using a potion). The board has no isRunning / autoplayRunning field.
+   * @param {Object} [context] - Board context; read from the game when omitted
+   * @returns {boolean}
+   */
+  function isAutoplaySessionRunning(context) {
+      const board = context || globalThis.state?.board?.getSnapshot?.()?.context;
+      return board?.mode === 'autoplay' && ['running', 'refilling'].includes(board.autoplay?.state);
+  }
+
   window.BAAutomation = {
     getStaminaFromGameState,
     getRegionsWithRoomsInOrder,
@@ -826,7 +838,8 @@
     hasSavedSetup,
     readAutomatorConfig,
     isDocumentHidden,
-    isElementVisible
+    isElementVisible,
+    isAutoplaySessionRunning
   };
 })();
 

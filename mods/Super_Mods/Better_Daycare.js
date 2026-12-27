@@ -1279,7 +1279,8 @@
     const level = getMonsterLevel(monster);
     const star = getStarTierIconSrc(monster, getMonsterTier(monster), level);
     return {
-      id: String(monster.id), name: remoteLabel(monster), level, rarity: computeStatRarity(monster),
+      id: String(monster.id), name: remoteLabel(monster), level,
+      rarity: monster.shiny === true ? 'shiny' : getMonsterTier(monster) === AWAKENED_TIER ? 'awaken' : computeStatRarity(monster),
       src: `/assets/portraits/${monster.gameId}${monster.shiny === true ? '-shiny' : ''}.png`,
       ...(star ? { star } : {}), ...(monster.shiny === true ? { shiny: true } : {})
     };
@@ -1333,7 +1334,8 @@
 
   window.SuperModRemote?.registerMod('daycare', {
     title: 'Daycare',
-    signature: () => JSON.stringify([config.autoHandleDaycare, config.queue, getMonsterIdsCurrentlyInDaycare().size, getOwnedMonsters().length]),
+    signature: () => JSON.stringify([config.autoHandleDaycare, config.queue, [...getMonsterIdsCurrentlyInDaycare()],
+      getOwnedMonsters().map((m) => [m.id, getMonsterLevel(m), getMonsterTier(m), computeStatRarity(m)].join(':')).join()]),
     getConfig: remoteGetConfig,
     getSchema: remoteSchema,
     apply: remoteApply

@@ -104,7 +104,9 @@ extension unpacked and spend ~15 minutes on the shared and risky parts:
 - **Hunt Analyzer**: win a few battles (grids and rate badges update, order stays right), map and floor dropdowns (Esc closes), Clear, Copy Log,
   tooltips on live rows do not flicker, empty "No drops yet" state.
 - **Bestiary Automator**: switch Auto-refill off mid-refill and disable the mod mid-refill (no more potions used); end a Raid Hunter raid and toggle
-  Better Boosted Maps off (your own Auto-refill / Faster autoplay come back).
+  Better Boosted Maps off (your own Auto-refill / Faster autoplay come back). With the game's Stamina Refill unlocked, let autoplay run out of
+  stamina: one refill between battles, unticked potions and the amounts to keep stay untouched, and a Better Boosted Maps farm in a background
+  tab goes on. Without the unlock, Auto-refill works as before.
 - **On-demand scripts** (`content/local-mods.js` / `injector.js`): on a fresh page load with only default mods, confirm the console shows no
   `custom-battles.js` or `event-competition.js` injection. Then enable Quests, Challenges and Map Editor (separately, from the popup and by
   reload) and Better Highscores: each must work (Quests NPC and battle toasts, Challenges modal, Map Editor panel, Better Highscores leaderboards).

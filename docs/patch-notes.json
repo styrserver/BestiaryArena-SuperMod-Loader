@@ -4,6 +4,76 @@
   },
   "notes": [
     {
+      "version": "6.0.3",
+      "changes": [
+        {
+          "mod": "Autoseller",
+          "type": "changed",
+          "text": "The \"auto\" badges use less CPU during autoplay."
+        },
+        {
+          "mod": "Autoseller",
+          "type": "fixed",
+          "text": "Autoplant follows changes to the Keep and Sell lists and squeeze genes right away."
+        },
+        {
+          "mod": "Awaken Tracker",
+          "type": "changed",
+          "text": "Pause-on-cap no longer stops a raid that Raid Hunter is running."
+        },
+        {
+          "mod": "Awaken Tracker",
+          "type": "fixed",
+          "text": "Farming no longer stops or restarts when stamina is refilled between autoplay battles."
+        },
+        {
+          "mod": "Bestiary Automator",
+          "type": "changed",
+          "text": "If you have unlocked the game's Stamina Refill, Auto-refill uses it during autoplay, with your potion choices and amounts to keep. You can turn this off in the settings."
+        },
+        {
+          "mod": "Better Boosted Maps",
+          "type": "fixed",
+          "text": "Farming no longer stops or restarts when stamina is refilled between autoplay battles."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "fixed",
+          "text": "Tasking no longer looks for the Start button after a refill between autoplay battles."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "Player usage lists the maps where you use a creature or item. In Arsenal it now sits under the owned items. It and Usage sorting count maps for both (e.g. \"Used on 12 of 80 maps\"), and rarely used ones show <1% instead of 0%. Lists use the game's scrollbar."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Map lists show floor percentages only when a creature or item is not on every floor, and list separate floors one by one. Creature counts show a range (e.g. ×2-3) when floors differ."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Dragon Plant gold counts only when no map or floor filter is set."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "Raiding no longer looks for the Start button after a refill between autoplay battles."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "The Hunt tab shows runes per hour and colours drop rates like Hunt Analyzer. Shiny and awakened creatures have their own frame in the Daycare tab. Sharper app icon, with 16 to choose from in the page's settings. Live raids are listed ending soonest first."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "fixed",
+          "text": "Gold is no longer listed as a loot item, and Hunt follows the \"Show rates\" and Dragon Plant settings. Autoplant and Boosted Maps react to phone changes right away, and options you cannot use are hidden or greyed out. The Daycare list stays current. Raid setups are kept, and texts use the phone's language, when the game is in Portuguese."
+        }
+      ]
+    },
+    {
       "version": "6.0.2",
       "changes": [
         {

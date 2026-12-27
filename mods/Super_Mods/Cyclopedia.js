@@ -93,9 +93,9 @@ function getCyclopediaListItemBaseName(el) {
   return stripCyclopediaPercentPrefix(raw);
 }
 
-/** Drops the "12% " prefix that Tier / Usage sort modes add to a list row label. */
+/** Drops the "12% " or "<1% " prefix that Tier / Usage sort modes add to a list row label. */
 function stripCyclopediaPercentPrefix(label) {
-  return String(label ?? '').trim().replace(/^\d+%\s+/, '');
+  return String(label ?? '').trim().replace(/^<?\d+%\s+/, '');
 }
 
 function injectCyclopediaStyle(styleId, cssText) {
@@ -4790,14 +4790,97 @@ function filterCyclopediaListRows(box, rowMeta, searchTerm, { comparator = null,
   return visibleCount;
 }
 
-/** Player context plus its saved boards as [mapId, pieces[]] rows, all floors of a map together, minus dynamic event maps. */
-function getCyclopediaBoardConfigRooms() {
-  const context = globalThis.state?.player?.getSnapshot?.()?.context;
-  const rooms = new Map();
-  for (const { mapId, pieces } of globalThis.mapsDatabase.getSavedBoards(context?.boardConfigs)) {
-    rooms.set(mapId, [...(rooms.get(mapId) || []), ...pieces]);
+/**
+ * Usage in the player's saved boards, without dynamic event maps. `readGameId(piece)` names what a piece uses, or null.
+ * `mapsByGameId` is gameId -> Map(mapId -> { floors, counts }): the floors with a saved board (null when
+ * an older save does not say), and how many copies each board has. Its size is the number of maps, however many floors or copies there are.
+ */
+function collectCyclopediaUsage(context, readGameId) {
+  const mapsByGameId = new Map();
+  const mapIds = new Set();
+  globalThis.mapsDatabase.getSavedBoards(context?.boardConfigs).forEach(({ mapId, floor, pieces }) => {
+    mapIds.add(mapId);
+    const copies = new Map();
+    pieces.forEach((piece) => {
+      const gameId = readGameId(piece);
+      if (gameId != null) copies.set(gameId, (copies.get(gameId) || 0) + 1);
+    });
+    copies.forEach((count, gameId) => {
+      if (!mapsByGameId.has(gameId)) mapsByGameId.set(gameId, new Map());
+      const maps = mapsByGameId.get(gameId);
+      if (!maps.has(mapId)) maps.set(mapId, { floors: new Set(), counts: [] });
+      const usage = maps.get(mapId);
+      // An older save has no floor (null), so the map's floors are not fully known: show none.
+      if (floor == null) usage.floors = null;
+      else usage.floors?.add(floor);
+      usage.counts.push(count);
+    });
+  });
+  return { mapsByGameId, totalMaps: mapIds.size };
+}
+
+/** Usage share as "12%", or "<1%" for something used on so few maps that it would round down to 0%. */
+function formatCyclopediaUsagePercent(mapCount, totalMaps) {
+  if (!mapCount || !totalMaps) return '0%';
+  return `${Math.floor((mapCount / totalMaps) * 100) || '<1'}%`;
+}
+
+/** "Used on 12 of 80 maps (15%)", the Player usage line of a creature or item. */
+function formatCyclopediaUsageLine(mapCount, totalMaps) {
+  if (!totalMaps) return 'No saved configurations found.';
+  return `Used on ${mapCount} of ${totalMaps} maps (${formatCyclopediaUsagePercent(mapCount, totalMaps)})`;
+}
+
+/** Creature usage in the player's saved boards (see collectCyclopediaUsage). */
+function getCyclopediaCreatureUsage() {
+  try {
+    const context = globalThis.state?.player?.getSnapshot?.()?.context;
+    const gameIdById = new Map((context?.monsters ?? []).map((m) => [m.id, m.gameId]));
+    return collectCyclopediaUsage(context, (piece) => gameIdById.get(piece?.monsterId));
+  } catch (error) {
+    console.warn('[Cyclopedia] Error reading creature usage:', error);
+    return { mapsByGameId: new Map(), totalMaps: 0 };
   }
-  return { context, rooms: [...rooms] };
+}
+
+/** "×3", or "×2-3" when the boards or floors differ. */
+function formatCyclopediaCountRange(counts) {
+  const min = Math.min(...counts);
+  const max = Math.max(...counts);
+  return min === max ? `×${max}` : `×${min}-${max}`;
+}
+
+/** The maps of a Player usage panel in game order: map name, floors with a saved board, and copies when more than one. */
+function createCyclopediaUsageMapList(maps) {
+  const list = document.createElement('div');
+  const order = globalThis.mapsDatabase.buildMapOrderIndex();
+  [...(maps ?? [])]
+    .sort(([a], [b]) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity))
+    .forEach(([mapId, { floors, counts }]) => {
+      let right = null;
+      if (Math.max(...counts) > 1) {
+        right = document.createElement('span');
+        right.textContent = formatCyclopediaCountRange(counts);
+        right.style.cssText = `margin-left: 8px; white-space: nowrap; color: ${COLOR_CONSTANTS.PRIMARY};`;
+      }
+      list.appendChild(createCyclopediaMapRow({
+        mapName: getCyclopediaRoomDisplayName(mapId), floors, right, roomId: mapId, padding: '3px 0'
+      }));
+    });
+  return list;
+}
+
+/** "Player usage" section under the owned creatures or items: the title stays put while the content scrolls. */
+function createCyclopediaUsageSection(...content) {
+  const section = document.createElement('div');
+  section.style.cssText = 'display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden;';
+  const body = document.createElement('div');
+  body.className = FONT_CONSTANTS.SIZES.SMALL;
+  // Not flex-basis 0: in the stacked phone layout the section has no fixed height, and the body would collapse.
+  body.style.cssText = 'flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 6px 8px 8px 8px; color: #e6d7b0; line-height: 1.15;';
+  body.append(...content);
+  section.append(createCyclopediaWidgetTitle('Player usage', { width: '100%' }), body);
+  return section;
 }
 
 /** Centered one-line placeholder for a Cyclopedia detail column with nothing to show. */
@@ -7130,34 +7213,43 @@ function floorPercentColor(percent) {
 }
 
 /**
- * Appends the "(400%)" / "(220-400%)" suffix to `span` as colored child nodes instead of
- * baking it into plain text, so the base room name stays the default text color. A range
- * colors its min and max independently (e.g. "220" yellow, "400" red) so each number
- * reflects its own difficulty tier instead of the whole badge taking the max's color.
- * No-op when `floors` is null/empty.
+ * Appends the "(400%)" / "(220-400%)" / "(180%, 340%)" suffix to `span` as colored child nodes
+ * instead of baking it into plain text, so the base room name stays the default text color.
+ * Consecutive floors form one range, and a gap starts a new part. A range colors its min and max
+ * independently (e.g. "220" yellow, "400" red) so each number reflects its own difficulty tier.
+ * No-op when `floors` is null/empty or covers all `floorCount` floors: no badge means every floor,
+ * the same as on single-floor maps.
  */
-function appendFloorPercentBadge(span, floors) {
-  if (!floors || floors.size === 0) return;
-  const sorted = [...floors].sort((a, b) => a - b);
-  const min = floorPercent(sorted[0]);
-  const max = floorPercent(sorted[sorted.length - 1]);
-
-  const addPart = (text, color) => {
-    const part = document.createElement('span');
-    part.textContent = text;
-    if (color) part.style.color = color;
-    span.appendChild(part);
-  };
-
-  if (min === max) {
-    addPart(` (${min}%)`, floorPercentColor(min));
-    return;
+function appendFloorPercentBadge(span, floors, floorCount = null) {
+  if (!floors || floors.size === 0 || floors.size === floorCount) return;
+  const ranges = [];
+  for (const floor of [...floors].sort((a, b) => a - b)) {
+    const last = ranges[ranges.length - 1];
+    if (last && floor === last.max + 1) last.max = floor;
+    else ranges.push({ min: floor, max: floor });
   }
-  addPart(' (', null);
-  addPart(`${min}`, floorPercentColor(min));
-  addPart('-', null);
-  addPart(`${max}`, floorPercentColor(max));
-  addPart('%)', null);
+
+  ranges.forEach((range, index) => {
+    // Each range is one unit: a long list wraps between ranges, never at the dash.
+    const unit = document.createElement('span');
+    unit.style.whiteSpace = 'nowrap';
+    const addPart = (text, color) => {
+      const part = document.createElement('span');
+      part.textContent = text;
+      if (color) part.style.color = color;
+      unit.appendChild(part);
+    };
+    const min = floorPercent(range.min);
+    const max = floorPercent(range.max);
+    if (index === 0) addPart('(', null);
+    if (min !== max) {
+      addPart(`${min}`, floorPercentColor(min));
+      addPart('-', null);
+    }
+    addPart(`${max}%`, floorPercentColor(max));
+    addPart(index === ranges.length - 1 ? ')' : ',', null);
+    span.append(' ', unit);
+  });
 }
 
 /** Region banner shared by the Bestiary "Location" and Arsenal "Found in" columns. */
@@ -7196,7 +7288,7 @@ function createCyclopediaRegionHeader(regionName, { iconSrc = null, iconAlt = ''
 
 /**
  * Clickable map row shared by the Bestiary "Location" and Arsenal "Found in" columns.
- * Two grid tracks: the name (which wraps, with its floor-percent badge kept whole) and an auto-sized `right`
+ * Two grid tracks: the name (which wraps, with its floor-percent badge) and an auto-sized `right`
  * node at the row's right edge (e.g. the stamina cost), so `right` is always visible however long the name is.
  * `roomId` navigates by id instead of by display name.
  */
@@ -7217,11 +7309,7 @@ function createCyclopediaMapRow({ mapName, floors = null, right = null, roomId =
   nameSpan.style.minWidth = '0';
   nameSpan.style.overflowWrap = 'anywhere';
   nameSpan.appendChild(document.createTextNode(mapName));
-  // The "(220-400%)" badge is one unit: it moves to the next line whole instead of splitting at the dash.
-  const badgeHost = document.createElement('span');
-  badgeHost.style.whiteSpace = 'nowrap';
-  appendFloorPercentBadge(badgeHost, floors);
-  nameSpan.appendChild(badgeHost);
+  appendFloorPercentBadge(nameSpan, floors, getCyclopediaRoomByMapId(roomId)?.floorFiles?.length);
   row.appendChild(nameSpan);
   if (right) row.appendChild(right);
   NavigationHandler.attachMapNavigation(row, mapName, { padding, roomId });
@@ -7287,7 +7375,7 @@ function findMonsterLocations(monsterName) {
         // top-level file.data.actors — scan each floor separately so a creature that only
         // appears on e.g. floor 15 is still found, and fold the floors it appears on into
         // one row (floors exposed separately for the caller to render as a colored
-        // "(min-max%)" badge) instead of one row per floor.
+        // floor-percent badge) instead of one row per floor.
         if (room?.type === 'multi' && Array.isArray(room.floorFiles)) {
           const floors = new Set();
           const roomLocations = [];
@@ -10041,9 +10129,41 @@ const CyclopediaHomeSearch = (() => {
 // 7. DOM/CSS Injection & Entry Points
 // =======================
 const CYCLOPEDIA_BUTTON_CSS = `.cyclopedia-subnav { display: flex; gap: 0; margin-bottom: 0; width: 100%; } nav.cyclopedia-subnav > button.cyclopedia-btn, nav.cyclopedia-subnav > button.cyclopedia-btn:hover, nav.cyclopedia-subnav > button.cyclopedia-btn:focus { background: url('${window.BAAssets.url('background-regular')}') repeat !important; border: 6px solid transparent !important; border-color: #ffe066 !important; border-image: url('${CYCLOPEDIA_ASSETS.frame4}') 6 fill stretch !important; color: var(--theme-text, #e6d7b0) !important; font-weight: 700 !important; border-radius: 0 !important; box-sizing: border-box !important; transition: color 0.2s, border-image 0.1s !important; font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif !important; outline: none !important; position: relative !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; font-size: 16px !important; padding: 7px 24px !important; cursor: pointer; flex: 1 1 0; min-width: 0; } nav.cyclopedia-subnav > button.cyclopedia-btn.pressed, nav.cyclopedia-subnav > button.cyclopedia-btn:active { border-image: url("${window.BAAssets.url('1-frame-pressed')}") 6 fill stretch !important; } nav.cyclopedia-subnav > button.cyclopedia-btn.active { border-image: url("${window.BAAssets.url('1-frame-pressed')}") 6 fill stretch !important; } nav.cyclopedia-subnav > button.cyclopedia-btn[data-tab="home"], nav.cyclopedia-subnav > button.cyclopedia-btn[data-tab="wiki"] { width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important; max-width: 42px !important; max-height: 42px !important; flex: 0 0 42px !important; padding: 0 !important; font-size: 12px !important; }`;
+/**
+ * Gives every scroller in the Cyclopedia the game's scrollbar (dark framed track, pixel handle, no arrows), so a list only
+ * needs `overflow: auto`. Never set `scrollbar-width` / `scrollbar-color` on one: that turns this styling off.
+ * Skipped: scrollers that hide their own bar and draw one (createScrollContainer, BAPanelStyle.scrollArea).
+ * Firefox cannot style scrollbars with images and gets a thin dark one.
+ */
+function injectCyclopediaScrollbarStyles() {
+  const scroller = '.cyclopedia-modal-root :not([data-bestiary-scroll-root], [data-radix-scroll-area-viewport], .ba-scroll-viewport, .hide-scrollbar)';
+  const url = (name) => `url("${window.BAAssets.url(name)}")`;
+  injectCyclopediaStyle('cyclopedia-scrollbar-css', `
+    @supports selector(::-webkit-scrollbar) {
+      ${scroller} { scrollbar-width: auto; scrollbar-color: auto; }
+      ${scroller}::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+      ${scroller}::-webkit-scrollbar-button { display: none; }
+      ${scroller}::-webkit-scrollbar-corner { background: transparent; }
+      ${scroller}::-webkit-scrollbar-track {
+        background: ${url('background-dark')}; border: 1px solid transparent; border-image: ${url('1-frame')} 1 / 1px / 0 repeat;
+        image-rendering: pixelated;
+      }
+      ${scroller}::-webkit-scrollbar-thumb { border: 0 solid transparent; image-rendering: pixelated; }
+      ${scroller}::-webkit-scrollbar-thumb:vertical {
+        min-height: 30px; border-image: ${url('scrollbar-handle-vertical')} 5 6 6 6 / 5px 6px 6px 6px / 0;
+      }
+      ${scroller}::-webkit-scrollbar-thumb:horizontal {
+        min-width: 30px; border-image: ${url('scrollbar-handle-horizontal')} 6 5 6 6 / 6px 5px 6px 6px / 0;
+      }
+    }
+    @supports not selector(::-webkit-scrollbar) {
+      ${scroller} { scrollbar-width: thin; scrollbar-color: #585858 #1a1a1a; }
+    }`);
+}
+
 function injectCyclopediaButtonStyles() { injectCyclopediaStyle('cyclopedia-btn-css', CYCLOPEDIA_BUTTON_CSS); }
 
-const CYCLOPEDIA_BOX_CSS = `.cyclopedia-box { display: flex; flex-direction: column; border: none; background: none; margin-bottom: 16px; min-height: 120px; box-sizing: border-box; } .cyclopedia-box-title { border: 6px solid transparent; border-image: url('${window.BAAssets.url('4-frame-top')}') 6 6 0 6 stretch; border-bottom: none; background: #232323; color: #ffe066; font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif; font-size: 15px; font-weight: bold; padding: 4px 12px; text-align: left; letter-spacing: 1px; } .cyclopedia-box-content { flex: 1 1 0; overflow-y: auto; background: url("${window.BAAssets.url('background-dark')}") repeat; padding: 8px 12px; color: #e6d7b0; font-size: 14px; font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif; min-height: 0; max-height: none; scrollbar-width: thin !important; scrollbar-color: #484848 #222 !important; } .cyclopedia-box-content::-webkit-scrollbar { width: 12px !important; background: transparent !important; } .cyclopedia-box-content::-webkit-scrollbar-thumb { background: url("${window.BAAssets.url('scrollbar-handle-vertical')}") repeat-y !important; border-radius: 4px !important; } .cyclopedia-box-content::-webkit-scrollbar-corner { background: transparent !important; }`;
+const CYCLOPEDIA_BOX_CSS = `.cyclopedia-box { display: flex; flex-direction: column; border: none; background: none; margin-bottom: 16px; min-height: 120px; box-sizing: border-box; } .cyclopedia-box-title { border: 6px solid transparent; border-image: url('${window.BAAssets.url('4-frame-top')}') 6 6 0 6 stretch; border-bottom: none; background: #232323; color: #ffe066; font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif; font-size: 15px; font-weight: bold; padding: 4px 12px; text-align: left; letter-spacing: 1px; } .cyclopedia-box-content { flex: 1 1 0; overflow-y: auto; background: url("${window.BAAssets.url('background-dark')}") repeat; padding: 8px 12px; color: #e6d7b0; font-size: 14px; font-family: 'Trebuchet MS', 'Arial Black', Arial, sans-serif; min-height: 0; max-height: none; }`;
 function injectCyclopediaBoxStyles() { injectCyclopediaStyle('cyclopedia-box-css', CYCLOPEDIA_BOX_CSS); }
 
 const CYCLOPEDIA_SELECTED_CSS = `.cyclopedia-selected { background: rgba(255,255,255,0.18) !important; color: inherit !important; } .cyclopedia-box .equipment-portrait .absolute { background: none !important; } .cyclopedia-box .equipment-portrait[data-highlighted="true"] .absolute { background: none !important; } .cyclopedia-box .equipment-portrait .absolute[style*="radial-gradient"] { background: none !important; } .cyclopedia-box .equipment-portrait .absolute[style*="background: radial-gradient"] { background: none !important; } .cyclopedia-box .equipment-portrait .absolute[style*="rgba(0, 0, 0, 0.5)"] { background: none !important; } .cyclopedia-box .equipment-portrait .absolute.bottom-0.left-0 { background: none !important; }`;
@@ -13313,7 +13433,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
             mapName: roomName, floors, right: createCyclopediaStaminaCostSpan(foundRoom?.id, floors), roomId: foundRoom?.id
           }));
           // "×N" is how many appear together on one board. Multi-floor rooms list the creature once
-          // per floor, so count within each floor and keep the largest, not the total across floors.
+          // per floor, so count within each floor, not across floors: "×2-3" when the floors it is on differ.
           const perFloorCounts = new Map(); // level -> Map(floor -> count)
           positions.forEach((pos) => {
             const level = pos?.level ?? 1;
@@ -13323,11 +13443,11 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
             floorCounts.set(floor, (floorCounts.get(floor) || 0) + 1);
           });
           const levelCounts = new Map(
-            [...perFloorCounts].map(([level, floorCounts]) => [level, Math.max(...floorCounts.values())])
+            [...perFloorCounts].map(([level, floorCounts]) => [level, [...floorCounts.values()]])
           );
           [...levelCounts.entries()]
             .sort((a, b) => a[0] - b[0])
-            .forEach(([level, count]) => {
+            .forEach(([level, counts]) => {
             const detail = document.createElement('div');
             detail.style.color = COLOR_CONSTANTS.TEXT;
             detail.className = FONT_CONSTANTS.SIZES.TINY;
@@ -13340,9 +13460,9 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
             const levelSpan = document.createElement('span');
             levelSpan.textContent = `Lv: ${level}`;
             detail.appendChild(levelSpan);
-            if (count > 1) {
+            if (Math.max(...counts) > 1) {
               const multSpan = document.createElement('span');
-              multSpan.textContent = `×${count}`;
+              multSpan.textContent = formatCyclopediaCountRange(counts);
               multSpan.style.color = COLOR_CONSTANTS.PRIMARY;
               multSpan.style.textShadow = '1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.6)';
               detail.appendChild(multSpan);
@@ -13385,40 +13505,6 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
   col3.style.maxHeight = '100%';
   col3.style.overflowY = 'hidden';
 
-  function getBoardConfigUsageStatsForCreature(targetMonsterGameId) {
-    const emptyStats = { count: 0, total: 0, percentage: 0 };
-    try {
-      const { context: playerContext, rooms } = getCyclopediaBoardConfigRooms();
-      const monsters = Array.isArray(playerContext?.monsters) ? playerContext.monsters : [];
-      if (!monsters.length) return emptyStats;
-
-      const monsterLookup = new Map(monsters.map((m) => [m.id, m.gameId]));
-      let total = 0; // total maps with config arrays
-      let count = 0;
-      rooms.forEach(([, cfgs]) => {
-        total++;
-        let foundOnMap = false;
-        cfgs.forEach((cfg) => {
-          const monsterId = cfg?.monsterId;
-          if (monsterId == null) return;
-          const gid = monsterLookup.get(monsterId);
-          if (gid == null) return;
-          if (gid === targetMonsterGameId) foundOnMap = true;
-        });
-        if (foundOnMap) count++;
-      });
-
-      return {
-        count,
-        total,
-        percentage: total > 0 ? Math.floor((count / total) * 100) : 0
-      };
-    } catch (e) {
-      console.warn('[Cyclopedia] Error calculating creature config usage:', e);
-      return emptyStats;
-    }
-  }
-
   let ownedMonsters = [];
   try {
     const playerContext = globalThis.state?.player?.getSnapshot?.().context;
@@ -13457,8 +13543,6 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
   col3Content.style.maxHeight = '100%';
   col3Content.style.overflowY = 'auto';
   col3Content.style.overflowX = 'hidden';
-  col3Content.style.scrollbarWidth = 'thin';
-  col3Content.style.scrollbarColor = '#484848 #222';
   col3Content.style.marginTop = '0';
   if (ownedMonsters.length > 0) {
     // With no copy marked the portrait shows the best one owned: highest tier, shiny first.
@@ -13509,28 +13593,14 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
 
   // Player usage sits under the owned creatures.
   if (!isGazerCreatureDetail && !isUnobtainable) {
-    const usageSeparator = createCyclopediaSeparator('2px 0');
-
-    const usageSection = document.createElement('div');
-    usageSection.style.display = 'flex';
-    usageSection.style.flexDirection = 'column';
-    usageSection.style.flex = '1 1 0'; // same height as the owned creatures above
-    usageSection.style.minHeight = '0';
-    usageSection.style.overflowY = 'auto';
-
-    const usageTitle = createCyclopediaWidgetTitle('Player usage', { width: '100%' });
-    const usageContent = document.createElement('div');
-    usageContent.className = FONT_CONSTANTS.SIZES.SMALL;
-    usageContent.style.cssText = 'padding: 6px 8px 8px 8px; color:#e6d7b0; display:flex; flex-direction:column; gap:2px; line-height:1.15;';
-    const usageStats = getBoardConfigUsageStatsForCreature(monsterId);
-    const usedRow = document.createElement('div');
-    usedRow.textContent = `Used ${usageStats.count} times`;
-    const pctRow = document.createElement('div');
-    pctRow.textContent = `Usage percentage: ${usageStats.percentage}%`;
-    usageContent.append(usedRow, pctRow);
-    usageSection.append(usageTitle, usageContent);
-
-    col3.append(usageSeparator, usageSection);
+    const { mapsByGameId, totalMaps } = getCyclopediaCreatureUsage();
+    const usedOnMaps = mapsByGameId.get(monsterId);
+    const usageLine = document.createElement('div');
+    usageLine.textContent = formatCyclopediaUsageLine(usedOnMaps?.size ?? 0, totalMaps);
+    col3.append(
+      createCyclopediaSeparator('2px 0'),
+      createCyclopediaUsageSection(usageLine, createCyclopediaUsageMapList(usedOnMaps))
+    );
   }
   container.appendChild(col1);
   container.appendChild(col2);
@@ -13550,27 +13620,6 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
     ],
     relaxScroll: [dropsSection, dropsList, col3Content]
   });
-
-  col3Content.id = 'cyclopedia-owned-scroll';
-
-  if (!DOMCache.get('#cyclopedia-owned-scrollbar-style')) {
-    const style = document.createElement('style');
-    style.id = 'cyclopedia-owned-scrollbar-style';
-    style.textContent = `
-      #cyclopedia-owned-scroll::-webkit-scrollbar {
-        width: 12px !important;
-        background: transparent !important;
-      }
-      #cyclopedia-owned-scroll::-webkit-scrollbar-thumb {
-        background: url('${window.BAAssets.url('scrollbar-handle-vertical')}') repeat-y !important;
-        border-radius: 4px !important;
-      }
-      #cyclopedia-owned-scroll::-webkit-scrollbar-corner {
-        background: transparent !important;
-      }
-    `;
-    document.head.appendChild(style);
-  }
 
   return container;
 }
@@ -14495,8 +14544,6 @@ function renderCyclopediaSearchColumn() {
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: #585858 #1a1a1a;
   `;
 
   const table = document.createElement('table');
@@ -15610,7 +15657,7 @@ function createKingOfTheHillSection(room, creaturesHost, mapsTabNav) {
   scores.note.textContent = 'Reigns instead';
 
   const rules = document.createElement('div');
-  rules.style.cssText = `flex: 1 1 0; min-height: 0; overflow: hidden auto; padding: 10px; font-size: 14px; line-height: 1.5; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.SOFT}; scrollbar-width: thin; scrollbar-color: #484848 #222;`;
+  rules.style.cssText = `flex: 1 1 0; min-height: 0; overflow: hidden auto; padding: 10px; font-size: 14px; line-height: 1.5; font-family: ${CYCLOPEDIA_STATS_FONT}; color: ${COLOR_CONSTANTS.SOFT};`;
   appendSpecialAbilitySection(rules, getMapMechanicGroups(room.id), false);
   // Rules fold away on phones so the stats stay in view.
   const rulesWrap = document.createElement('details');
@@ -17391,8 +17438,6 @@ function createStatisticsSection(selectedMap, leaderboardData) {
   bulletPoints.style.minHeight = '0';
   bulletPoints.style.overflowY = 'auto';
   bulletPoints.style.overflowX = 'hidden';
-  bulletPoints.style.scrollbarWidth = 'thin';
-  bulletPoints.style.scrollbarColor = '#484848 #222';
   const mapGroups = getMapMechanicGroups(selectedMap);
   if (mapGroups.length) {
     appendSpecialAbilitySection(bulletPoints, mapGroups, false);
@@ -19506,46 +19551,19 @@ function createBestiaryTabPage(selectedCreature, selectedEquipment, selectedInve
   const creaturesBox = createCreatureBox('Creatures', getCyclopediaBestiaryCreatures());
   const unobtainableBox = createCreatureBox('Unobtainable', GAME_DATA.UNOBTAINABLE_CREATURES);
 
-  // Walks every saved board config, so it runs only when Usage mode first needs it.
-  const getCreatureUsageByMapStats = memoizeLazy(() => {
-    const usageMap = new Map();
-    let totalMaps = 0;
-    try {
-      const { context: playerContext, rooms } = getCyclopediaBoardConfigRooms();
-      const monsters = Array.isArray(playerContext?.monsters) ? playerContext.monsters : [];
-      const monsterLookup = new Map(monsters.map((m) => [m.id, m.gameId]));
+  // Read again each time Usage sorting is selected (see filterBoxItems), so it matches the detail panel.
+  let creatureUsage = { mapsByGameId: new Map(), totalMaps: 0 };
 
-      rooms.forEach(([, cfgs]) => {
-        totalMaps++;
-        const seenOnMap = new Set();
-        cfgs.forEach((cfg) => {
-          const monsterId = cfg?.monsterId;
-          if (monsterId == null) return;
-          const gid = monsterLookup.get(monsterId);
-          if (gid == null) return;
-          seenOnMap.add(gid);
-        });
-        seenOnMap.forEach((gid) => {
-          usageMap.set(gid, (usageMap.get(gid) || 0) + 1);
-        });
-      });
-    } catch (e) {
-      console.warn('[Cyclopedia] Failed building creature usage map:', e);
-    }
-    return { usageMap, totalMaps };
-  });
-
-  const getCreatureUsageCountByName = (creatureName) => {
+  const getCreatureGameIdByName = (creatureName) => {
     const normalized = String(creatureName || '').trim().toLowerCase();
-    if (!normalized) return 0;
+    if (!normalized) return null;
     const maps = window.BestiaryModAPI?.utility?.maps;
     let gameId = maps?.monsterNamesToGameIds?.get(normalized);
     if (gameId == null) {
       const entry = cyclopediaState.monsterNameMap?.get?.(normalized);
       gameId = entry?.monster?.gameId ?? entry?.index;
     }
-    if (gameId == null) return 0;
-    return getCreatureUsageByMapStats().usageMap.get(gameId) || 0;
+    return gameId ?? null;
   };
 
   // Set custom flex values for height proportions: Creatures 60%, Unobtainable 40%
@@ -19584,7 +19602,7 @@ function createBestiaryTabPage(selectedCreature, selectedEquipment, selectedInve
     // Lazy getters: only Tier / Usage sorting and `role:` filtering read these, so plain name search never pays for them.
     return buildCyclopediaListRowMeta(box, (labelClean) => {
       const getRoles = memoizeLazy(() => (getCreatureRoles(labelClean) || []).map((role) => String(role).toLowerCase()));
-      const getUsageCount = memoizeLazy(() => getCreatureUsageCountByName(labelClean));
+      const getGameId = memoizeLazy(() => getCreatureGameIdByName(labelClean));
       const getAwakenKey = memoizeLazy(() => getAwakenTrackerBestiarySortKey(labelClean));
       const getFacts = memoizeLazy(() => getCreatureSearchFacts(labelClean));
       return {
@@ -19593,7 +19611,7 @@ function createBestiaryTabPage(selectedCreature, selectedEquipment, selectedInve
         get flags() { return getFacts().flags; },
         get collection() { return getCreatureCollectionFlags(labelClean); },
         get stats() { return getFacts().stats; },
-        get usageCount() { return getUsageCount(); },
+        get usageCount() { return creatureUsage.mapsByGameId.get(getGameId())?.size ?? 0; },
         get awakenKey() { return getAwakenKey(); },
         get genePct() { return getAwakenKey().topTierGenePct; }
       };
@@ -19641,16 +19659,13 @@ function createBestiaryTabPage(selectedCreature, selectedEquipment, selectedInve
   };
 
   function filterBoxItems(box, searchTerm, mode = 'name', cachedRowMeta = null) {
+    if (mode === 'usage' && box._cyclopediaOrderKey !== 'usage') creatureUsage = getCyclopediaCreatureUsage();
     return filterCyclopediaListRows(box, cachedRowMeta || buildBestiaryRowMeta(box), searchTerm, {
       orderKey: mode,
       bareFlags: CYCLOPEDIA_BARE_FLAGS,
       comparator: mode === 'usage' ? compareBestiaryUsage : mode === 'tier' ? compareBestiaryTier : null,
       formatLabel: (meta) => {
-        if (mode === 'usage') {
-          const { totalMaps } = getCreatureUsageByMapStats();
-          const pct = totalMaps > 0 ? Math.floor((meta.usageCount / totalMaps) * 100) : 0;
-          return `${pct}% ${meta.label}`;
-        }
+        if (mode === 'usage') return `${formatCyclopediaUsagePercent(meta.usageCount, creatureUsage.totalMaps)} ${meta.label}`;
         return mode === 'tier' ? `${meta.genePct}% ${meta.label}` : meta.label;
       }
     });
@@ -19909,6 +19924,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
   Object.assign(ownedEquipCol.style, EQUIPMENT_STYLES.column, {
     flex: '0 0 40%',
     minWidth: '0',
+    alignItems: 'stretch',
     borderRight: 'none',
     borderImage: 'none'
   });
@@ -20117,59 +20133,30 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     return null;
   }
 
-  function getBoardConfigUsageStatsForEquipment(equipGameId) {
-    const emptyStats = {
-      itemCount: 0,
-      totalUsage: 0,
-      percentage: 0,
-      statUsage: { ad: 0, ap: 0, hp: 0 },
-      mostUsedStat: 'ad'
-    };
-
+  /**
+   * Item usage in the player's saved boards (see collectCyclopediaUsage), plus `statCounts`:
+   * gameId -> { ad, ap, hp }, counting every equipped copy.
+   */
+  function getEquipmentUsage() {
+    const statCounts = new Map();
     try {
-      const { context: playerContext, rooms } = getCyclopediaBoardConfigRooms();
-      const equips = Array.isArray(playerContext?.equips) ? playerContext.equips : [];
-
-      if (!equips.length) return emptyStats;
-
+      const context = globalThis.state?.player?.getSnapshot?.()?.context;
+      const equips = context?.equips ?? [];
       const equipLookup = new Map(equips.map((e) => [e.id, e.gameId]));
-      const equipById = new Map(equips.map((e) => [e.id, e]));
       const equipByIdStr = new Map(equips.map((e) => [String(e.id), e]));
       const equipGameIdSet = new Set(equips.map((e) => e.gameId));
-
-      let totalUsage = 0;
-      let itemCount = 0;
-      const statUsage = { ad: 0, ap: 0, hp: 0 };
-
-      rooms.forEach(([, cfgs]) => {
-        cfgs.forEach((cfg) => {
-          const gameId = resolveConfigEquipmentGameId(cfg, equipLookup, equipGameIdSet);
-          if (gameId == null) return;
-
-          totalUsage++;
-          if (gameId !== equipGameId) return;
-
-          itemCount++;
-          const rawEquipId = getConfigEquipIdCandidates(cfg)[0];
-          const equip = equipById.get(rawEquipId) || equipByIdStr.get(String(rawEquipId));
-          const stat = equip?.stat;
-          if (stat === 'ad' || stat === 'ap' || stat === 'hp') {
-            statUsage[stat]++;
-          }
-        });
+      const usage = collectCyclopediaUsage(context, (cfg) => {
+        const gameId = resolveConfigEquipmentGameId(cfg, equipLookup, equipGameIdSet);
+        if (gameId == null) return null;
+        if (!statCounts.has(gameId)) statCounts.set(gameId, { ad: 0, ap: 0, hp: 0 });
+        const stat = equipByIdStr.get(String(getConfigEquipIdCandidates(cfg)[0]))?.stat;
+        if (stat === 'ad' || stat === 'ap' || stat === 'hp') statCounts.get(gameId)[stat]++;
+        return gameId;
       });
-
-      const percentage = totalUsage > 0 ? Math.floor((itemCount / totalUsage) * 100) : 0;
-      const mostUsedStat = [
-        { stat: 'ad', count: statUsage.ad },
-        { stat: 'ap', count: statUsage.ap },
-        { stat: 'hp', count: statUsage.hp }
-      ].sort((a, b) => b.count - a.count)[0].stat;
-
-      return { itemCount, totalUsage, percentage, statUsage, mostUsedStat };
+      return { ...usage, statCounts };
     } catch (error) {
-      console.warn('[Cyclopedia] Error reading board config usage stats:', error);
-      return emptyStats;
+      console.warn('[Cyclopedia] Error reading equipment usage:', error);
+      return { mapsByGameId: new Map(), totalMaps: 0, statCounts };
     }
   }
 
@@ -20266,8 +20253,6 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     ad: '/assets/icons/attackdamage.png',
     ap: '/assets/icons/abilitypower.png'
   };
-  const EQUIP_TOP_COL_LEFT = 'grid-column:1; min-width:0;';
-  const EQUIP_TOP_COL_RIGHT = 'grid-column:3; min-width:0; padding-left:4px; box-sizing:border-box;';
 
   const createEquipmentSeparator = (style) => {
     const sep = createCyclopediaSeparator();
@@ -20287,7 +20272,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     return note;
   };
 
-  // Item portrait + effect text (left half of the details row). Mounts the effect component
+  // Item portrait + effect text. Mounts the effect component
   // on equipDetailsTop so updateRightCol can unmount it on the next selection.
   function createEquipmentDetailsBody(equipData, previewTier) {
     const previewSpriteId = resolveEquipmentPreviewSpriteId(equipData?.metadata, previewTier);
@@ -20342,46 +20327,26 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
 
     const detailsBody = document.createElement('div');
     detailsBody.style.cssText =
-      `${EQUIP_TOP_COL_LEFT} display:grid; grid-template-columns:1fr; grid-template-rows:40px auto; gap:8px; min-height:0; width:100%;`;
+      'display:grid; grid-template-columns:1fr; grid-template-rows:40px auto; gap:8px; min-height:0; min-width:0; width:100%;';
     detailsBody.appendChild(portrait);
     detailsBody.appendChild(tooltipDiv);
     return detailsBody;
   }
 
-  // "Player usage" numbers (right half of the details row).
-  function createEquipmentUsageBody(equipId) {
-    const usageBody = document.createElement('div');
-    usageBody.className = FONT_CONSTANTS.SIZES.SMALL;
-    usageBody.style.cssText =
-      `${EQUIP_TOP_COL_RIGHT} text-align:left; color:${COLOR_CONSTANTS.SECONDARY}; display:flex; flex-direction:column; align-items:stretch; justify-content:center; overflow-y:auto; min-height:0; line-height:1.15; width:100%;`;
+  // "Player usage" under the owned copies.
+  function createEquipmentUsageSection(equipId) {
+    const { mapsByGameId, statCounts, totalMaps } = getEquipmentUsage();
+    const usedOnMaps = mapsByGameId.get(equipId);
+    const statUsage = statCounts.get(equipId) ?? { ad: 0, ap: 0, hp: 0 };
 
-    const usage = getBoardConfigUsageStatsForEquipment(equipId);
-
-    if (usage.totalUsage <= 0) {
-      const noData = document.createElement('div');
-      noData.className = FONT_CONSTANTS.SIZES.SMALL;
-      noData.textContent = 'No saved configurations found.';
-      noData.style.fontStyle = 'italic';
-      noData.style.color = COLOR_CONSTANTS.SUBTLE;
-      usageBody.appendChild(noData);
-      return usageBody;
-    }
-
-    const usageCount = document.createElement('div');
-    usageCount.textContent = `Used ${usage.itemCount} times`;
-    usageCount.style.marginBottom = '1px';
-    usageBody.appendChild(usageCount);
-
-    const usagePct = document.createElement('div');
-    usagePct.textContent = `Usage percentage: ${usage.percentage}%`;
-    usagePct.style.marginBottom = '3px';
-    usageBody.appendChild(usagePct);
+    const usageLine = document.createElement('div');
+    usageLine.textContent = formatCyclopediaUsageLine(usedOnMaps?.size ?? 0, totalMaps);
+    usageLine.style.marginBottom = '3px';
 
     const usageDist = document.createElement('div');
     usageDist.textContent = 'Stats distribution:';
     usageDist.style.marginTop = '1px';
     usageDist.style.marginBottom = '1px';
-    usageBody.appendChild(usageDist);
 
     const statRows = document.createElement('div');
     statRows.style.cssText = 'display:flex; flex-direction:row; gap:10px; margin-top:1px; align-items:center; flex-wrap:wrap;';
@@ -20400,44 +20365,31 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
       return row;
     };
 
-    statRows.appendChild(makeStatRow(EQUIPMENT_STAT_ICONS.ad, 'Attack Damage', usage.statUsage.ad));
-    statRows.appendChild(makeStatRow(EQUIPMENT_STAT_ICONS.ap, 'Ability Power', usage.statUsage.ap));
-    statRows.appendChild(makeStatRow(EQUIPMENT_STAT_ICONS.hp, 'Health Points', usage.statUsage.hp));
-    usageBody.appendChild(statRows);
-    return usageBody;
+    statRows.appendChild(makeStatRow(EQUIPMENT_STAT_ICONS.ad, 'Attack Damage', statUsage.ad));
+    statRows.appendChild(makeStatRow(EQUIPMENT_STAT_ICONS.ap, 'Ability Power', statUsage.ap));
+    statRows.appendChild(makeStatRow(EQUIPMENT_STAT_ICONS.hp, 'Health Points', statUsage.hp));
+
+    const mapList = createCyclopediaUsageMapList(usedOnMaps);
+    mapList.style.marginTop = '4px';
+    const section = createCyclopediaUsageSection(usageLine, usageDist, statRows, mapList);
+    // The owned copies take the height they need and usage the rest; on a short window the owned grid scrolls instead.
+    section.style.minHeight = '45%';
+    return section;
   }
 
-  // Top half of the details column: tier selector, details | usage grid.
-  function createEquipmentTopRow(equipId, equipData) {
-    // 3-col grid: left | centered divider | right
+  // Top half of the details column: tier selector, then portrait and effect text.
+  function createEquipmentTopRow(equipData) {
     const topRow = document.createElement('div');
     topRow.style.cssText =
-      'display:grid; grid-template-columns:3fr 8px 2fr; grid-template-rows:auto auto minmax(0,1fr); gap:6px 0; width:100%; max-width:100%; align-items:stretch; min-height:0; flex:1 1 auto; box-sizing:border-box; padding:0 10px 8px;';
-
-    const previewTier = clampEquipmentPreviewTier(equipmentPreviewTier);
+      'display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); gap:6px 0; width:100%; max-width:100%; align-items:stretch; min-height:0; flex:1 1 auto; box-sizing:border-box; padding:0 10px 8px;';
 
     const tierSelector = createEquipmentTierSelector(updateRightCol);
-    tierSelector.style.cssText += `${EQUIP_TOP_COL_LEFT} margin:0; height:100%;`;
-    topRow.appendChild(tierSelector);
-
-    const usageTitle = document.createElement('div');
-    usageTitle.className = FONT_CONSTANTS.SIZES.SMALL;
-    usageTitle.style.cssText =
-      `${EQUIP_TOP_COL_RIGHT} color:${COLOR_CONSTANTS.PRIMARY}; letter-spacing:0.02em; text-align:center; display:flex; align-items:center; justify-content:center; height:100%; width:100%;`;
-    usageTitle.textContent = 'Player usage';
-    topRow.appendChild(usageTitle);
-
-    topRow.appendChild(createEquipmentSeparator(`${EQUIP_TOP_COL_LEFT} margin:0 0 4px 0;`));
-    topRow.appendChild(createEquipmentSeparator(`${EQUIP_TOP_COL_RIGHT} margin:0 0 4px 0;`));
-
-    topRow.appendChild(createEquipmentDetailsBody(equipData, previewTier));
-    topRow.appendChild(createEquipmentUsageBody(equipId));
-
-    const colDivider = document.createElement('div');
-    colDivider.setAttribute('role', 'presentation');
-    colDivider.style.cssText =
-      `grid-column:2; grid-row:1/-1; width:1px; justify-self:center; align-self:stretch; background:${COLOR_CONSTANTS.DIVIDER}; min-height:0;`;
-    topRow.appendChild(colDivider);
+    tierSelector.style.margin = '0';
+    topRow.append(
+      tierSelector,
+      createEquipmentSeparator('margin:0 0 4px 0;'),
+      createEquipmentDetailsBody(equipData, clampEquipmentPreviewTier(equipmentPreviewTier))
+    );
     return topRow;
   }
 
@@ -20546,7 +20498,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     }
 
     const equipData = globalThis.state.utils.getEquipment(equipId);
-    equipDetailsTop.appendChild(createEquipmentTopRow(equipId, equipData));
+    equipDetailsTop.appendChild(createEquipmentTopRow(equipData));
     equipDetailsBottom.appendChild(createEquipmentFoundInRow(equipId, equipName));
   }
 
@@ -20576,8 +20528,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
       noEquipmentDiv.style.display = 'flex';
       noEquipmentDiv.style.alignItems = 'center';
       noEquipmentDiv.style.justifyContent = 'center';
-      noEquipmentDiv.style.height = '100%';
-      ownedEquipCol.appendChild(noEquipmentDiv);
+      ownedEquipCol.append(noEquipmentDiv, createCyclopediaSeparator('2px 0'), createEquipmentUsageSection(equipId));
       return;
     }
 
@@ -20651,7 +20602,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     const grid = document.createElement('div');
     Object.assign(grid.style, {
       display: 'flex', flexDirection: 'row', width: '100%', gap: '0',
-      overflowY: 'auto', flex: '1 1 0', minHeight: '0', height: 'auto'
+      overflowY: 'auto', flex: '0 1 auto', minHeight: '0', height: 'auto'
     });
 
     statTypes.forEach(stat => {
@@ -20692,7 +20643,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
       grid.appendChild(col);
     });
 
-    ownedEquipCol.appendChild(grid);
+    ownedEquipCol.append(grid, createCyclopediaSeparator('2px 0'), createEquipmentUsageSection(equipId));
   }
 
   function updateRightCol() {
@@ -20749,51 +20700,6 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
   ]);
   equipmentSearchInput.title = ['Filters (combine freely):', 'event  owned  complete  t5hp  t5ad  t5ap', 'not:owned  (without)'].join(String.fromCharCode(10));
 
-  const getEquipmentUsageSnapshot = () => {
-    const byGameId = new Map();
-    const byName = new Map();
-    let total = 0;
-    try {
-      const { context: playerContext, rooms } = getCyclopediaBoardConfigRooms();
-      const equips = Array.isArray(playerContext?.equips) ? playerContext.equips : [];
-      const equipLookup = new Map(equips.map((e) => [e.id, e.gameId]));
-      const equipGameIdSet = new Set(equips.map((e) => e.gameId));
-      rooms.forEach(([, cfgs]) => {
-        cfgs.forEach((cfg) => {
-          const gid = resolveConfigEquipmentGameId(cfg, equipLookup, equipGameIdSet);
-          if (gid == null) return;
-          byGameId.set(gid, (byGameId.get(gid) || 0) + 1);
-          total++;
-        });
-      });
-      byGameId.forEach((count, gameId) => {
-        try {
-          const equipData = globalThis.state?.utils?.getEquipment?.(gameId);
-          const name = String(equipData?.metadata?.name || '').trim().toLowerCase();
-          if (!name) return;
-          byName.set(name, (byName.get(name) || 0) + count);
-        } catch (e) {
-          // Ignore invalid ids from partial payloads
-        }
-      });
-    } catch (e) {
-      console.warn('[Cyclopedia] Failed building equipment usage map:', e);
-    }
-    return { byGameId, byName, total };
-  };
-
-  const getEquipmentUsageCountByName = (equipmentName, usageSnapshot) => {
-    const normalized = String(equipmentName || '').trim().toLowerCase();
-    if (!normalized) return 0;
-    if (usageSnapshot?.byName?.has(normalized)) {
-      return usageSnapshot.byName.get(normalized) || 0;
-    }
-    const maps = window.BestiaryModAPI?.utility?.maps;
-    const gid = maps?.equipmentNamesToGameIds?.get(normalized);
-    if (gid == null) return 0;
-    return usageSnapshot?.byGameId?.get(gid) || 0;
-  };
-
   const equipmentBox = createEquipmentBox({
     title: 'Equipment',
     items: allEquipment
@@ -20806,15 +20712,15 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     equipmentBox.prepend(equipmentSearchContainer);
   }
 
-  // Walks every saved board config, so it runs only when Usage mode first needs it.
-  const getEquipmentUsage = memoizeLazy(getEquipmentUsageSnapshot);
+  // Read again each time Usage sorting is selected (see filterEquipmentBoxItems), so it matches the detail panel.
+  let equipmentUsage = { mapsByGameId: new Map(), totalMaps: 0 };
 
   function buildEquipmentRowMeta(box) {
     return buildCyclopediaListRowMeta(box, (label) => {
-      const getUsageCount = memoizeLazy(() => getEquipmentUsageCountByName(label, getEquipmentUsage()));
+      const getGameId = memoizeLazy(() => resolveCyclopediaEquipmentGameId(label));
       const getFlags = memoizeLazy(() => getEquipmentSearchFlags(label));
       return {
-        get usageCount() { return getUsageCount(); },
+        get usageCount() { return equipmentUsage.mapsByGameId.get(getGameId())?.size ?? 0; },
         get flags() { return getFlags(); },
         get collection() { return getEquipmentCollectionFlags(label); }
       };
@@ -20824,6 +20730,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
   let equipmentRowMetaCache = null;
 
   function filterEquipmentBoxItems(searchTerm, mode = 'name') {
+    if (mode === 'usage' && equipmentBox._cyclopediaOrderKey !== 'usage') equipmentUsage = getEquipmentUsage();
     if (!equipmentRowMetaCache) {
       equipmentRowMetaCache = buildEquipmentRowMeta(equipmentBox);
     }
@@ -20835,9 +20742,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
         : null,
       formatLabel: (meta) => {
         if (mode !== 'usage') return meta.label;
-        const { total } = getEquipmentUsage();
-        const pct = total > 0 ? Math.floor((meta.usageCount / total) * 100) : 0;
-        return `${pct}% ${meta.label}`;
+        return `${formatCyclopediaUsagePercent(meta.usageCount, equipmentUsage.totalMaps)} ${meta.label}`;
       }
     });
   }
@@ -22050,8 +21955,6 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        scrollbar-width: thin;
-        scrollbar-color: #585858 #1a1a1a;
       `;
 
       const tableInner = document.createElement('div');
@@ -22106,8 +22009,6 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
         min-width: 0;
         display: block;
         box-sizing: border-box;
-        scrollbar-width: thin;
-        scrollbar-color: #585858 #1a1a1a;
       `;
 
       const dataRowsContainer = document.createElement('div');
@@ -24202,6 +24103,7 @@ function openCyclopediaModal(options) {
       
       if (!document.querySelector('.cyclopedia-styles-injected')) {
         injectCyclopediaButtonStyles();
+        injectCyclopediaScrollbarStyles();
         injectCyclopediaStyle('cyclopedia-phone-css', `
           nav.cyclopedia-subnav.cyclopedia-subnav-phone { flex-wrap: wrap !important; gap: 2px !important; }
           nav.cyclopedia-subnav.cyclopedia-subnav-phone > button.cyclopedia-btn {

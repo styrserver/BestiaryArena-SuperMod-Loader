@@ -507,6 +507,14 @@
         }
     }
     
+    // Settings the Dragon Plant filter copies when it is built: changing one must rebuild it.
+    const PLANT_FILTER_SETTING_KEYS = [
+        'autoplantGenesMin', 'autoplantIgnoreList', 'autoplantSellList', 'autoplantAlwaysDevourEnabled', 'autoplantAlwaysDevourBelow',
+        'protectSealedTier5', 'autoSellSealedCreaturesGlobal',
+        'autosqueezeChecked', 'autosqueezeGenesMin', 'autosqueezeGenesMax', 'autosqueezeIgnoreList', 'autosqueezeSellList',
+        'creatureKeepRanges', 'creatureKeepUpgradeLadder'
+    ];
+
     function setSettings(newSettings) {
         const oldSettings = getSettings();
         const updatedSettings = { ...oldSettings, ...newSettings };
@@ -532,14 +540,8 @@
             manageAutosellerWidget();
         }
 
-        if (newSettings.autosqueezeChecked !== undefined &&
-            newSettings.autosqueezeChecked !== oldSettings.autosqueezeChecked &&
-            updatedSettings.autoMode === 'autoplant') {
-            updatePlantMonsterFilter(updatedSettings.autoplantIgnoreList || []);
-        }
-
-        if (newSettings.creatureKeepUpgradeLadder !== undefined) {
-            updatePlantMonsterFilter(updatedSettings.autoplantIgnoreList || []);
+        if (updatedSettings.autoMode === 'autoplant' && PLANT_FILTER_SETTING_KEYS.some((key) => newSettings[key] !== undefined)) {
+            updatePlantMonsterFilter();
         }
         
         updateAutosellerSessionWidget();
@@ -8037,7 +8039,7 @@
         if (autoBadgePositionRafId !== null) return;
         autoBadgePositionRafId = requestAnimationFrame(() => {
             autoBadgePositionRafId = null;
-            // Widget mutations land every frame in autoplay, so the retarget/table scan stays throttled.
+            // Scroll and resize events can land every frame, so the retarget/table scan stays throttled.
             positionAutoBadges(true);
         });
     }
@@ -8077,23 +8079,23 @@
         }
     }
 
+    // Returns true when a badge was removed or got another target button.
     function refreshAutoBadgeTargets() {
-        if (isCleaningUp) return;
+        if (isCleaningUp) return false;
 
         const settings = getSettings();
-        const widgetBottom = findAutoplayContainer();
         let targetsChanged = false;
 
         const slotConfigs = [
             {
                 slotKey: 'plant',
                 enabled: settings.autoMode === 'autoplant',
-                findTarget: () => widgetBottom ? findDragonPlantButton(widgetBottom) : null
+                findTarget: () => findDragonPlantButton()
             },
             {
                 slotKey: 'squeezer',
                 enabled: settings.autosqueezeChecked === true,
-                findTarget: () => widgetBottom ? findMonsterSqueezerButton(widgetBottom) : null
+                findTarget: () => findMonsterSqueezerButton()
             }
         ];
 
@@ -8119,6 +8121,7 @@
         if (targetsChanged) {
             syncAutoBadgeResizeObservers();
         }
+        return targetsChanged;
     }
 
     function isLootDropTableOverlayOpen() {
@@ -8223,10 +8226,13 @@
         if (!widgetBottom) return;
 
         if (!autoBadgeMutationObserver) {
-            autoBadgeMutationObserver = new MutationObserver(() => {
+            autoBadgeMutationObserver = new MutationObserver((mutations) => {
                 if (isCleaningUp) return;
-                refreshAutoBadgeTargets();
-                schedulePositionAutoBadges();
+                // The widget changes on nearly every frame in autoplay and positioning forces layout, so only a new
+                // target or an opened/minimized part repositions at once. The track loop covers other moves.
+                const stateChanged = mutations.some(({ attributeName }) =>
+                    attributeName === 'data-state' || attributeName === 'data-minimized');
+                if (refreshAutoBadgeTargets() || stateChanged) schedulePositionAutoBadges();
             });
         }
 
@@ -10723,15 +10729,18 @@
     }
     function asRemoteGetSchema() {
         const session = stateManager.getSessionStats();
+        const ownsPlant = hasDragonPlant(); // without it the window greys out Autoplant and Autocollect
         const creatures = getAllAutoplantCreatures();
         const equipmentDb = window.equipmentDatabase;
         const equipment = [...(equipmentDb?.getListedEquipmentNames?.() || equipmentDb?.ALL_EQUIPMENT || [])].sort((a, b) => String(a).localeCompare(String(b)));
-        const bools = (tab) => AS_REMOTE_BOOLS.filter((b) => b[2] === tab).map(([key, label, , warning]) => ({ key, type: 'bool', tab, label,
+        const bools = (tab) => AS_REMOTE_BOOLS.filter((b) => b[2] === tab && (ownsPlant || b[0] !== 'autoplantAutocollectChecked')).map(([key, label, , warning]) => ({ key, type: 'bool', tab, label,
             ...(tab === 'Autoseller' ? {} : { as: 'switch' }), ...(warning ? { confirm: { text: warning, when: true } } : {}) }));
         const range = (min) => ({ type: 'range', key: 'creatureKeepRangesJson', label: 'Keep genes between', min, max: 100 });
         return [
-            { key: 'autoMode', type: 'select', as: 'buttons', tab: 'Autoseller', label: 'Autoseller', options: AS_REMOTE_MODES, optionLabels: ['Autosell', 'Off', 'Autoplant'],
+            { key: 'autoMode', type: 'select', as: 'buttons', tab: 'Autoseller', label: 'Autoseller',
+                options: ownsPlant ? AS_REMOTE_MODES : AS_REMOTE_MODES.slice(0, 2), optionLabels: ['Autosell', 'Off', 'Autoplant'],
                 confirm: { text: 'This switches Autoseller to Autosell, which sells creatures for good.', values: ['autosell'] } },
+            ...(ownsPlant ? [] : [{ type: 'note', tab: 'Autoseller', label: 'Autoplant and Autocollect need the Dragon Plant.' }]),
             ...bools('Autoseller'),
             asRemoteSessionStat('Autoseller', 'Sold', session.soldCount, session.soldGold, 'gold'),
             asRemoteSessionStat('Autoseller', 'Devoured', session.devouredCount, session.devouredGold, 'gold'),
@@ -10791,6 +10800,7 @@
                 if (typeof config[key] !== 'boolean') throw new Error(key + ' must be true/false');
                 patch[key] = config[key];
             });
+            if (patch.autoplantAutocollectChecked && !current.autoplantAutocollectChecked && !hasDragonPlant()) throw new Error('Dragon Plant not purchased');
             AS_REMOTE_NUMBERS.forEach(([key, , min, max]) => {
                 if (config[key] === undefined) return;
                 const n = Number(config[key]);
@@ -10863,7 +10873,7 @@
 
     window.SuperModRemote?.registerMod('autoseller', {
         title: 'Autoseller',
-        signature: () => (localStorage.getItem('autoseller-settings') || '') + JSON.stringify(stateManager.getSessionStats()),
+        signature: () => (localStorage.getItem('autoseller-settings') || '') + JSON.stringify(stateManager.getSessionStats()) + hasDragonPlant(),
         getConfig: asRemoteGetConfig,
         getSchema: asRemoteGetSchema,
         apply: asRemoteApply

@@ -1823,6 +1823,14 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       registerMod(id, definition) {
           (window.BARemoteMods = window.BARemoteMods || {})[id] = definition;
       },
+      // The page and the stored defaults say 'Auto-setup'; the mods' own lists use the game language's name for it.
+      // Copies `value` with every setup method called `from` renamed to `to`.
+      renameSetup: function renameSetup(value, from, to) {
+          if (Array.isArray(value)) return value.map(item => renameSetup(item, from, to));
+          if (!value || typeof value !== 'object') return value;
+          return Object.fromEntries(Object.entries(value).map(([key, item]) =>
+              [key, /setupMethod$/i.test(key) && item === from ? to : renameSetup(item, from, to)]));
+      },
       unregisterMod(id) {
           if (!window.BARemoteMods) return;
           delete window.BARemoteMods[id];

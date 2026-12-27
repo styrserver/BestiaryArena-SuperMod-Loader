@@ -1699,11 +1699,11 @@ async function resumeTaskAutoplayAfterStaminaRecovery(logPrefix, successMessage)
     }
 
     const boardContext = globalThis.state?.board?.getSnapshot?.()?.context;
-    if (isTaskAutoplaySessionActive(boardContext)) {
+    if (isTaskAutoplaySessionActive(boardContext) || window.BAAutomation.isAutoplaySessionRunning(boardContext)) {
         console.log('[Better Tasker] Autoplay/battle already active - continuing stamina monitoring');
         const requiredStamina = getCurrentMapStaminaCost();
         const callback = createStaminaMonitoringCallback(logPrefix, successMessage);
-        startStaminaTooltipMonitoring(callback, requiredStamina);
+        watchStaminaDepletion(() => startStaminaTooltipMonitoring(callback, requiredStamina));
         return;
     }
 
@@ -9093,7 +9093,7 @@ function btRemoteCreatures() {
 }
 
 function btRemoteGetConfig() {
-    const s = loadSettings();
+    const s = window.SuperModRemote.renameSetup(loadSettings(), t('common.autoSetup'), 'Auto-setup');
     const config = { state: taskerState };
     BT_REMOTE_BOOLS.forEach(([key]) => { config[key] = !!s[key]; });
     config.setupMethod = String(s.setupMethod || '');
@@ -9124,8 +9124,8 @@ function btRemoteMaps() {
 
 function btRemoteGetSchema() {
     const { maps, byCreature } = btRemoteMaps();
-    const setupOptions = getAvailableSetupOptions();
-    const s = loadSettings();
+    const setupOptions = ['Auto-setup', ...getAvailableSetupOptions().slice(1)];
+    const s = window.SuperModRemote.renameSetup(loadSettings(), t('common.autoSetup'), 'Auto-setup');
     return [
         { key: 'state', type: 'select', as: 'buttons', label: 'Better Tasker', options: BT_REMOTE_STATES, optionLabels: ['Off', 'New Task+ only', 'Enabled'] },
         { key: 'setupMethod', type: 'select', label: 'Setup method', options: setupOptions },
@@ -9139,7 +9139,7 @@ function btRemoteGetSchema() {
                 key: 'creatureOverridesJson', full: true, title: 'Map, floor, setup and stamina for this creature',
                 defaults: {
                     mapId: '', floor: String(getDefaultTaskerFloor(s)),
-                    setupMethod: resolveSetupOption(undefined, s.setupMethod), autoRefillStamina: !!s.autoRefillStamina
+                    setupMethod: setupOptions.includes(s.setupMethod) ? s.setupMethod : 'Auto-setup', autoRefillStamina: !!s.autoRefillStamina
                 },
                 fields: [
                     { k: 'mapId', type: 'select', label: 'Map', itemOptions: true, nullEmpty: true,
@@ -9156,7 +9156,7 @@ function btRemoteGetSchema() {
 const btIsPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function btRemoteSanitizeOverrides(raw, knownKeys) {
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const parsed = window.SuperModRemote.renameSetup(typeof raw === 'string' ? JSON.parse(raw) : raw, 'Auto-setup', t('common.autoSetup'));
     if (!btIsPlainObject(parsed)) throw new Error('overrides must be an object');
     const rooms = globalThis.state?.utils?.ROOM_NAME || {};
     const setupOptions = new Set(getAvailableSetupOptions());
@@ -9183,6 +9183,7 @@ function btRemoteApply(config) {
     if (!btIsPlainObject(config)) return { ok: false, msg: 'config missing' };
     if (activeTaskerModal) return { ok: false, msg: 'Close the Better Tasker window on the PC first' };
     if (toggleTaskerInFlight) return { ok: false, msg: 'Better Tasker is busy switching state, try again' };
+    config = window.SuperModRemote.renameSetup(config, 'Auto-setup', t('common.autoSetup'));
     const creatures = btRemoteCreatures();
     const knownKeys = new Set(creatures.map(c => c.id));
     const next = { ...loadSettings() };

@@ -25,6 +25,7 @@ const defaultConfig = {
   fasterAutoplayMs: 100,
   persistAutoRefillOnRefresh: false,
   useApiForStaminaRefill: false,
+  useNativeStaminaRefill: true, // the game's own Stamina Refill, if unlocked
   potionQuantityThresholds: {
     mini: 0,
     strong: 0,
@@ -476,11 +477,13 @@ const isGameReadyForStaminaRefill = () => {
 };
 
 // Refill target: the player's minimum, raised to the selected map's cost so a costlier map (e.g. a raid)
-// never sits below its price waiting for natural regen
+// never sits below its price waiting for natural regen. While the game's own Stamina Refill is in use, only the map's cost:
+// this loop then just gets the first battle going.
 const getRequiredStamina = () => {
   const board = globalThis.state?.board?.getSnapshot?.()?.context;
   const room = board?.selectedMap?.selectedRoom;
   const cost = Number(room?.floorRules?.[board?.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0;
+  if (nativeRefillerBottle !== null && cost > 0) return cost;
   return Math.max(config.minimumStaminaWithoutRefill, cost);
 };
 
@@ -1691,7 +1694,7 @@ const refillStaminaWithRetry = async (elStamina, staminaElement) => {
         break;
       }
       
-      if (!config.autoRefillStamina) break;
+      if (!shouldContinueStaminaRefill()) break;
       retryCount++;
       
       clickButtonWithText('mods.automator.usePotion');
@@ -1745,7 +1748,116 @@ const waitForPotionRateLimit = async () => {
 // each burning potions), and a running loop must stop as soon as Auto-refill is switched off or the mod is disabled.
 let staminaRefillInFlight = false;
 let automatorDisposed = false;
-const shouldContinueStaminaRefill = () => !automatorDisposed && config.autoRefillStamina === true;
+const shouldContinueStaminaRefill = () => !automatorDisposed && config.autoRefillStamina === true && !isNativeRefillerInCharge();
+
+// ---- The game's own Stamina Refill (store unlock) ----
+// During an autoplay session the game refills between battles from board.autoplay.staminaRefiller ("the bottle"), lowest
+// tier first. Auto-refill keeps that bottle filled with what the potion settings allow, and the potion loop below stays
+// out of the way. Details: docs/game_internals.md, "Native Stamina Refill".
+const STAMINA_REFILLER_FLAG = 1 << 16; // player.flagsB
+const POTION_KEYS = ['stamina1', 'stamina2', 'stamina3', 'stamina4', 'stamina5'];
+let nativeRefillerSubs = [];
+let nativeRefillerSyncQueued = false;
+let nativeRefillerBottle = null; // the bottle as this mod last left it; null = not managing it
+let playerOwnBottle = null;      // what the player had put in before, given back when Auto-refill goes off
+
+const isBottleEmpty = (bottle) => POTION_KEYS.every((key) => !bottle?.[key]);
+
+// Never fill the bottle without the unlock: the game would wait in "refilling" for a widget that is not there.
+const isNativeRefillerUnlocked = () =>
+  ((globalThis.state?.player?.getSnapshot?.()?.context?.flagsB ?? 0) & STAMINA_REFILLER_FLAG) !== 0;
+
+// Outside a running session (manual mode, autoplay not started or stopped) the game never refills, so the loop does
+// (a refill the game has already started is always left to finish, also when the setting was just switched off)
+const isNativeRefillerInCharge = () => globalThis.state?.board?.getSnapshot?.()?.context?.autoplay?.state === 'refilling'
+  || (nativeRefillerBottle !== null && window.BAAutomation.isAutoplaySessionRunning());
+
+// Potions the settings allow: ticked tiers, minus the amount to keep
+const getAllowedPotions = (inventory) => Object.fromEntries(POTION_KEYS.map((key, index) => {
+  const name = getPotionNameFromTier(index + 1);
+  if (!config.potionEnabled?.[name]) return [key, 0];
+  const keep = config.thresholdsEnabled ? Number(config.potionQuantityThresholds?.[name]) || 0 : 0;
+  return [key, Math.max(0, (inventory?.[key] || 0) - keep)];
+}));
+
+const syncNativeRefiller = () => {
+  nativeRefillerSyncQueued = false;
+  try {
+    const board = globalThis.state?.board;
+    const context = board?.getSnapshot?.()?.context;
+    const bottle = context?.autoplay?.staminaRefiller;
+    if (!bottle) return;
+    const inventory = globalThis.state.player?.getSnapshot?.()?.context?.inventory;
+    const manage = nativeRefillerSubs.length > 0 && !automatorDisposed && config.autoRefillStamina === true
+      && config.useNativeStaminaRefill && context.mode === 'autoplay' && isNativeRefillerUnlocked();
+
+    // The game empties the bottle on a map or mode change: the player's own potions are out of it then too
+    if (nativeRefillerBottle && bottle !== nativeRefillerBottle && isBottleEmpty(bottle)) playerOwnBottle = null;
+
+    let next;
+    if (manage) {
+      if (!nativeRefillerBottle) playerOwnBottle = bottle;
+      next = getAllowedPotions(inventory);
+    } else {
+      if (!nativeRefillerBottle) return;
+      next = Object.fromEntries(POTION_KEYS.map((key) => [key, Math.min(playerOwnBottle?.[key] || 0, inventory?.[key] || 0)]));
+      playerOwnBottle = null;
+    }
+
+    if (POTION_KEYS.some((key) => (bottle[key] || 0) !== next[key])) {
+      nativeRefillerBottle = manage ? next : null;
+      console.log('[Bestiary Automator] Stamina Refill potions set to', next);
+      board.trigger.setState({ fn: (prev) => ({ ...prev, autoplay: { ...prev.autoplay, staminaRefiller: next } }) });
+    } else {
+      nativeRefillerBottle = manage ? bottle : null;
+    }
+  } catch (error) {
+    console.error('[Bestiary Automator] Could not update the Stamina Refill potions:', error);
+  }
+};
+
+// Never write board state from inside a subscriber. A microtask, because background tabs throttle timers.
+const queueNativeRefillerSync = () => {
+  if (nativeRefillerSyncQueued) return;
+  nativeRefillerSyncQueued = true;
+  queueMicrotask(syncNativeRefiller);
+};
+
+const startNativeRefiller = () => {
+  const { board, player } = globalThis.state || {};
+  if (automatorDisposed || nativeRefillerSubs.length || !board?.subscribe || !player?.subscribe) return;
+  // Both: after a refill the game takes the used potions off the bottle again, on top of the inventory change
+  let lastInventory = null;
+  let lastFlags = null;
+  let refilling = false;
+  nativeRefillerSubs = [
+    board.on('shouldRefillStamina', ({ refill }) => console.log('[Bestiary Automator] The game refills stamina with', refill)),
+    player.subscribe(({ context: playerContext }) => {
+      if (playerContext.inventory === lastInventory && playerContext.flagsB === lastFlags) return;
+      lastInventory = playerContext.inventory;
+      lastFlags = playerContext.flagsB;
+      queueNativeRefillerSync();
+    }),
+    board.subscribe(({ context: boardContext }) => {
+      const state = boardContext.autoplay?.state;
+      if (refilling && state !== 'refilling') {
+        console.log(state === 'running' ? '[Bestiary Automator] Stamina refilled by the game, autoplay continues'
+          : `[Bestiary Automator] The game's stamina refill did not finish, autoplay is "${state}"`);
+      }
+      refilling = state === 'refilling';
+      const managed = nativeRefillerBottle !== null;
+      if (managed ? boardContext.autoplay?.staminaRefiller !== nativeRefillerBottle || boardContext.mode !== 'autoplay'
+        : config.autoRefillStamina && config.useNativeStaminaRefill && boardContext.mode === 'autoplay') queueNativeRefillerSync();
+    })
+  ];
+  syncNativeRefiller();
+};
+
+const stopNativeRefiller = () => {
+  nativeRefillerSubs.forEach((sub) => api.util.unsubscribe(sub));
+  nativeRefillerSubs = [];
+  syncNativeRefiller(); // gives the player's own bottle back
+};
 
 const refillStaminaViaAPI = async () => {
   if (staminaRefillInFlight) return false;
@@ -1804,7 +1916,7 @@ const refillStaminaViaAPIUnguarded = async () => {
     let potionCount = 0;
     while (currentStamina < getRequiredStamina()) {
       if (!shouldContinueStaminaRefill()) {
-        console.log('[Bestiary Automator] Auto-refill turned off - stopping potion loop');
+        console.log('[Bestiary Automator] Auto-refill turned off or handled by the game - stopping potion loop');
         break;
       }
       potionCount++;
@@ -1850,7 +1962,7 @@ const refillStaminaViaAPIUnguarded = async () => {
       await waitForPotionRateLimit();
       // The player may have switched Auto-refill off during the wait
       if (!shouldContinueStaminaRefill()) {
-        console.log('[Bestiary Automator] Auto-refill turned off - stopping potion loop');
+        console.log('[Bestiary Automator] Auto-refill turned off or handled by the game - stopping potion loop');
         break;
       }
       
@@ -1984,7 +2096,7 @@ const refillStaminaViaAPIUnguarded = async () => {
 
 // Refill stamina if needed - chooses method based on config
 const refillStaminaIfNeeded = async () => {
-  if (!config.autoRefillStamina) {
+  if (!shouldContinueStaminaRefill()) {
     return;
   }
   
@@ -2143,6 +2255,7 @@ const disableAutoRefillDueToNoPotions = () => {
   
   console.log('[Bestiary Automator] Disabling autoRefillStamina - no stamina potions available');
   config.autoRefillStamina = false;
+  syncNativeRefiller();
   
   // Save to localStorage
   try {
@@ -3521,6 +3634,7 @@ const startAutomation = () => {
 
 const stopAutomation = () => {
   if (!automationInterval) return;
+  stopNativeRefiller();
   
   console.log('[Bestiary Automator] Stopping automation loop');
   
@@ -3571,6 +3685,7 @@ const stopAutomation = () => {
 
 const runAutomationTasks = async () => {
   try {
+    startNativeRefiller(); // no-op once subscribed
     // Board Analyzer / Manual Runner: skip rewards/daycare/cubes/autoplay, but keep stamina
     // refill when Manual Runner enabled it — otherwise Start stays disabled mid-farm.
     if (isAnalysisCoordinationActive()) {
@@ -3673,6 +3788,7 @@ const autoSaveConfig = (propertyPath, value) => {
   try {
     // Update the config property
     setNestedProperty(config, propertyPath, value);
+    syncNativeRefiller();
     
     // Handle special cases that need additional logic
     if (propertyPath === 'fasterAutoplay' || propertyPath === 'fasterAutoplayMs') {
@@ -3853,6 +3969,10 @@ const createConfigPanel = () => {
   row(staminaBody, 'mods.automator.autoRefillStamina', [checkbox('auto-refill-checkbox', config.autoRefillStamina)]);
   row(staminaBody, 'mods.automator.minimumStaminaLabel',
     [number('min-stamina-input', config.minimumStaminaWithoutRefill, 1, 360)], { indent: true });
+  const { row: nativeRefillRow } = row(staminaBody, 'mods.automator.nativeRefill',
+    [checkbox('native-refill-checkbox', config.useNativeStaminaRefill)], { indent: true, info: t('mods.automator.nativeRefillTooltip') });
+  nativeRefillRow.id = 'native-refill-row';
+  nativeRefillRow.style.display = isNativeRefillerUnlocked() ? '' : 'none'; // checked again each time the panel opens
 
   const saveLabel = field('span', {
     className: 'ba-cfg-muted', textContent: t('mods.automator.threshold'), title: t('mods.automator.thresholdTooltip')
@@ -3903,6 +4023,7 @@ const createConfigPanel = () => {
   setTimeout(() => {
     // Setup checkboxes with auto-save
     setupCheckboxAutoSave(document.getElementById('auto-refill-checkbox'), 'autoRefillStamina', updatePotionWarning);
+    setupCheckboxAutoSave(document.getElementById('native-refill-checkbox'), 'useNativeStaminaRefill');
     setupCheckboxAutoSave(document.getElementById('auto-collect-seashell-checkbox'), 'autoCollectSeashell');
     setupCheckboxAutoSave(document.getElementById('auto-collect-levelup-rewards-checkbox'), 'autoCollectLevelUpRewards');
     setupCheckboxAutoSave(document.getElementById('auto-open-cubes-checkbox'), 'autoOpenCubes', () => { cubesOpenedThisSession = false; });
@@ -4103,6 +4224,9 @@ function updateSettingsModalUI() {
   };
 
   setChecked('auto-refill-checkbox', config.autoRefillStamina);
+  setChecked('native-refill-checkbox', config.useNativeStaminaRefill);
+  const nativeRefillRow = document.getElementById('native-refill-row');
+  if (nativeRefillRow) nativeRefillRow.style.display = isNativeRefillerUnlocked() ? '' : 'none';
   setChecked('auto-collect-seashell-checkbox', config.autoCollectSeashell);
   setChecked('auto-collect-levelup-rewards-checkbox', config.autoCollectLevelUpRewards);
   setChecked('auto-open-cubes-checkbox', config.autoOpenCubes);
@@ -4177,6 +4301,7 @@ context.exports = {
 
     const oldEnabled = config.enabled;
     Object.assign(config, newConfig);
+    syncNativeRefiller();
 
     if (globalThis.BestiaryLogger?.isEnabled('log')) {
     }
@@ -4213,6 +4338,7 @@ context.exports = {
     resetCubeToastState();
     // Cleanup function for when mod is disabled
     stopAutomation();
+    stopNativeRefiller();
     stopPowerSavingPacing();
 
     // stopAutomation() early-returns when the loop isn't running (`if (!automationInterval)`),
@@ -4395,6 +4521,7 @@ const REMOTE_FIELDS = [
   { heading: 'Stamina' },
   { key: 'autoRefillStamina', path: 'autoRefillStamina', label: 'Auto-refill Stamina', main: true },
   { key: 'minimumStamina', path: 'minimumStaminaWithoutRefill', label: 'Refill below', min: 1, max: 360 },
+  { key: 'nativeStaminaRefill', path: 'useNativeStaminaRefill', label: "Use the game's Stamina Refill", hidden: () => !isNativeRefillerUnlocked() },
   { heading: 'Potions to use' },
   ...REMOTE_POTIONS.map(([type, name]) => ({ key: `use_${type}`, path: `potionEnabled.${type}`, label: name })),
   { heading: 'Save at least' },
@@ -4424,7 +4551,7 @@ function remoteGetSchema() {
   const on = REMOTE_FIELDS.filter((field) => field.main && getNestedProperty(config, field.path)).length;
   return [
     { type: 'headline', label: on ? `${on} on` : 'Off', on: on > 0 }, // the Home tab's summary
-    ...REMOTE_FIELDS.map((field) => (field.heading ? { type: 'heading', label: field.heading }
+    ...REMOTE_FIELDS.filter((field) => !field.hidden?.()).map((field) => (field.heading ? { type: 'heading', label: field.heading }
       : isRemoteNumber(field) ? { key: field.key, type: 'number', label: field.label, min: field.min, max: field.max }
         : { key: field.key, type: 'bool', label: field.label })),
     ...(config.autoRefillStamina && !hasAnyPotionSelected() ? [{ type: 'note', label: 'Auto-refill Stamina has no potion to use.' }] : [])
@@ -4454,7 +4581,7 @@ function remoteApply(next) {
 
 window.SuperModRemote?.registerMod('automator', {
   title: 'Automator',
-  signature: () => JSON.stringify(remoteGetConfig()),
+  signature: () => JSON.stringify([remoteGetConfig(), isNativeRefillerUnlocked()]),
   getConfig: remoteGetConfig,
   getSchema: remoteGetSchema,
   apply: remoteApply

@@ -937,6 +937,8 @@
       "sectionAutoplay": "Autoplay",
       "autoRefillStamina": "Autorefill Stamina",
       "minimumStaminaLabel": "Refill below",
+      "nativeRefill": "Use the game's Stamina Refill",
+      "nativeRefillTooltip": "In autoplay mode, stamina is refilled only when the next battle costs more than you have. \"Refill below\" then only applies in manual mode. Your potion settings always apply.",
       "fasterAutoplay": "Autoplay delay",
       "fasterAutoplayWarning": "⚠️ Allows configuring the delay between autoplay actions. May cause unexpected behavior or conflicts with other mods.",
       "potion": "Use potions",

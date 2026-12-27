@@ -180,7 +180,7 @@ Tracks per-map awaken gene progress for every enemy creature (by [tinhozin](http
 - Live stat deltas comparing current awaken genes against session baseline
 - Inject/skip event log per creature with timestamped entries from Autoseller
 - Collapse/expand and drag-to-reorder slots with persistent order per map
-- Optional pause-on-cap: pauses autoplay when all marked creatures reach 20 in every stat
+- Optional pause-on-cap: pauses autoplay when all marked creatures reach 20 in every stat (not during Raid Hunter raids)
 
 #### Battle Helper
 Import another player's public arsenal for sandbox drag-and-drop testing:
@@ -450,7 +450,7 @@ These are the core mods that provide essential gameplay enhancements. All 10 Off
 
 #### Bestiary Automator
 Automates routine gameplay actions to streamline your Bestiary Arena experience:
-- Automatic stamina refilling when low
+- Automatic stamina refilling when low, using the game's own Stamina Refill during autoplay if you have unlocked it
 - Auto-collection of available rewards
 - Customizable automation settings for safe and efficient play
 - Streamlined gameplay experience with minimal manual intervention

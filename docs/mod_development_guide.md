@@ -668,6 +668,36 @@ rebuilds the image, so a hardcoded URL silently 404s after an update. `content/b
 `window.BAAssets.url('1-frame')` (and `.css('1-frame')` for a `url("…")` value). It reads the live URL from the game's
 stylesheets and falls back to the last known hash. Do not paste `_next/static/media/...` URLs into a mod; if the image
 is missing from `FALLBACK` in `ba-shared.js`, add it. `node tools/check-media-hashes.mjs` fails on any stale hash.
+The phone page (`rc-page/index.html`) has no `BAAssets` and hardcodes these URLs. The tool checks them
+too (`PAGE` lines) when the `rc-page` repository sits next to the extension folder.
+
+### Where images come from
+
+Use an original sprite from the game or the extension before drawing a new one.
+
+**Game images** (`https://bestiaryarena.com/assets/...`, no hash, so a plain URL is fine):
+
+| Folder | File name | Contents |
+| --- | --- | --- |
+| `portraits/` | `{gameId}.png`, `{gameId}-shiny.png` | Creatures, 32x32. Many are cut off at the right or bottom edge, so place them flush with the frame. |
+| `icons/` | `{name}.png` | Interface icons. Most are about 11x11 (`raid`, `goldpile`, `equips`); items are 32x32 (`codex`, `spellbook`, `exaltation-chest`, `summonscroll7`). |
+| `ITEM/`, `EFFECT/`, `MISSILE/` | `{id}.webp` | Sprite sheets. For markup, `src` and frame sizes see [game_updates.md](game_updates.md). |
+| `spells/` | `{skill.src}.png` | Creature abilities |
+| `room-thumbnails/` | `{roomId}.png` | Maps |
+| `OUTFIT/` | `{id}-idle.webp`, `{id}-moving.webp` | Creature sprite sheets |
+| `playerOutfit/`, `playerOutfitMounted/`, `playerMount/` | `{id}.webp` | Player looks; `playerOutfitOverride/` is `{id}.png` |
+| `UI/`, `misc/` | `{name}.png` | Single images, e.g. `UI/floor-15.png`, `misc/forge-mini.png` |
+
+**Extension images** (`assets/` in this repository):
+
+| Folder | Contents |
+| --- | --- |
+| `assets/icons/` | The SuperMods hat (`icon-16`, `-32`, `-48`, `-128`) and the popup's language flags. `icon-32.png` is the sharp original; `icon-128.png` is a blurred enlargement, so scale up from the 32px file. |
+| `assets/ot/` | Images of the OT mods: `equipment/` (empty slots), `skills/`, the Depot chest and the Guild Coin |
+| `assets/quests/` | Quest items, NPCs and effects, listed in [its README](../assets/quests/README.md). They can spoil quests: do not use them in other places players see. |
+
+Show pixel art at a whole multiple of its size with `image-rendering: pixelated`. The icons of the phone page have
+[their own section](#phone-page-icons).
 
 ### Search fields: use `window.BASearch`
 
@@ -1223,6 +1253,44 @@ New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` o
 The PC encrypts each message (RFC 8291); the relay's `POST /v1/push` only forwards it to Google, Apple or Mozilla.
 A new event needs: a key in `cleanAlerts()`, an `alertPhones()` call, a checkbox on the phone page and its texts in `sw.js`.
 
+### Phone page icons
+
+The player picks the icon in the page's settings; `APP_ICONS` in `index.html` lists them. Files in `rc-page/icons/`:
+
+| File | Use |
+| --- | --- |
+| `{id}-32.png` | The untouched sprite: header, Home tab, browser tab |
+| `{id}-192.png`, `{id}-512.png` | On a background tile: picker, notifications, home screen |
+| `{id}-maskable.png` | Same with more background, because Android crops it to a circle |
+| `{id}.webmanifest` | Web manifest with these icons (`hat`, the default, uses `manifest.webmanifest`) |
+
+| id | Sprite |
+| --- | --- |
+| `hat` | `assets/icons/icon-32.png` (extension) |
+| `codex` | `icons/codex.png` |
+| `spellbook` | `icons/spellbook.png` |
+| `chest` | `icons/exaltation-chest.png` |
+| `scroll` | `icons/summonscroll7.png` |
+| `gazer` | `portraits/95.png` |
+| `dragonlord` | `portraits/26.png` |
+| `warlock` | `portraits/51.png` |
+| `tome` | `icons/pack-premium.png` |
+| `skeleton` | `portraits/7.png` |
+| `ghost` | `portraits/22.png` |
+| `spider` | `portraits/11.png` |
+| `fire` | `portraits/30.png` |
+| `orc` | `portraits/4.png` |
+| `greendragon` | `portraits/65.png` |
+| `crystal` | `portraits/57.png` |
+
+A tile is 32x32 pixels of the game's `background-regular` texture (the same for every icon) with the sprite centred on it, enlarged 6 and 16 times without
+smoothing. Maskable tiles are 40x40, enlarged 13 times; portraits that are cut off (all but `gazer`) fill their
+32x32 tile and use it for maskable as well.
+
+To add one: make the four images and the manifest, add the id and name to `APP_ICONS` and the name to `PT`. The service
+worker reads the chosen id from IndexedDB (`keys` store, key `icon`), because it cannot read `localStorage`.
+A page already on a home screen can keep its old icon until it is removed and added again.
+
 ### Rules for `apply()`
 
 - Treat `config` as untrusted: check every type, range, length and id against what the PC knows, before saving anything.
@@ -1250,7 +1318,7 @@ The content script runs every mod through `executeLocalMod()` / `executeModsInOr
 
 0. **`content/ba-logger.js`** — first script in the page (MAIN) world; installs the `console` proxy (see [Logging & Error Log](#logging--error-log-popup-debug))
 1. **`content/extension-url.js`** — encodes extension URLs and maps logical mod paths (e.g. `Official Mods/`) to on-disk paths
-2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BASearch` (search syntax), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`; `window.BAAutomation` holds the helpers the stamina and automation mods share
+2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BASearch` (search syntax), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`; `window.BAAutomation` holds the helpers the stamina and automation mods share, such as `isAutoplaySessionRunning()` (true between two autoplay battles too)
 3. **`content/platform.js`** — sets `window.BestiaryPlatform` (desktop strict vs mobile relaxed loader)
 4. **`content/client.js`** — `BestiaryModAPI`, UI components
 5. **`content/mod-coordination.mjs`** — loaded as `text/javascript` (IIFE, not `type="module"`)

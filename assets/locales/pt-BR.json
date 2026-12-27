@@ -937,6 +937,8 @@
       "sectionAutoplay": "Autoplay",
       "autoRefillStamina": "Refil Automático de Stamina",
       "minimumStaminaLabel": "Refil abaixo de",
+      "nativeRefill": "Usar o Refil de Stamina do jogo",
+      "nativeRefillTooltip": "No modo autoplay, o refil só acontece quando a próxima batalha custa mais stamina do que você tem. \"Refil abaixo de\" só vale no modo manual. Suas configurações de poções sempre valem.",
       "fasterAutoplay": "Delay de autoplay",
       "fasterAutoplayWarning": "⚠️ Permite configurar o tempo de espera entre ações de autoplay. Pode causar comportamento inesperado ou conflitos com outros mods.",
       "potion": "Usar poções",
