@@ -3701,10 +3701,12 @@ function tallyDropBattles(sessions, matches, tally = createDropBattleTally(), fr
 // =======================
 // Loot luck: drops against the chances the game shows, for each battle, won or lost. Covers every drop type with a shown
 // chance (runes, equipment, sealed, shiny, event cards) plus the genes of normal creatures; gold, dust and potions have none.
-// Event tokens count from won battles. From lost ones they are only listed: what a lost battle gives is not confirmed by
-// real drops (docs/game_internals.md).
+// Event tokens count from won battles only: what a lost battle gives is not confirmed by real drops
+// (docs/game_internals.md). `tokens` in the tally covers lost ones too, for the debug log.
 // =======================
 const LOOT_LUCK_MIN_BATTLES = 20; // battles before the meter gives a verdict
+// The verdict is pulled toward average below this many battles, so a short hunt does not swing between the outer levels
+const LOOT_LUCK_FULL_BATTLES = 100;
 // Genes and event tokens count fully from this many creatures / battles, and less below it
 const LOOT_LUCK_MIN_SAMPLES = 10;
 const LOOT_LUCK_MIN_EXPECTED = 1; // expected drops that are enough for a verdict without those samples
@@ -3731,109 +3733,96 @@ const createLootLuckTypes = () => Object.fromEntries(LOOT_LUCK_TYPES.map(([type]
 
 function createLootLuckTally() {
     return { battles: 0, tokens: { battles: 0, hits: 0, actual: 0, expected: 0, dispersion: 0 },
-        lost: { battles: 0, actual: 0, expected: 0, tokens: 0, tokensExpected: 0 },
+        lost: { battles: 0, actual: 0, expected: 0 },
         ratedTokens: { count: 0, total: 0, expected: 0, variance: 0 },
         genes: { count: 0, total: 0, expected: 0, variance: 0 }, types: createLootLuckTypes(), live: createLootLuckTypes() };
 }
 
+// getMapDropChances() of one floor, ready to compare battles with: the total chance per drop type, and the runes and
+// cards that count there. Null when the game's chances cannot be read (yet).
+function createLootLuckOdds(chances) {
+    if (!chances) return null;
+    const sumChances = (list) => list.reduce((sum, { chance }) => sum + chance, 0);
+    return {
+        perType: { runes: sumChances(chances.runes), equipment: chances.equipment, sealed: chances.sealed,
+            shiny: chances.shiny, cards: sumChances(chances.cards) },
+        runeKeys: new Set(chances.runes.map(({ rune }) => rune)),
+        cardSpriteIds: new Set(chances.cards.map(({ category, id }) => String(getCardSpriteId(category, id)))),
+        tokens: chances.tokens,
+        genes: chances.genes
+    };
+}
+
 // Adds the battles from index `from` on. A drop type counts only in battles whose chance is known, on both
 // sides. Returns null when the game's chances cannot be read (yet).
-// A drop type is rated only each time another whole drop is expected: `live` counts every battle and is copied to `types`
-// then. Drops and expected number stop at the same battle, so waiting favours neither good nor bad luck.
+// `live` counts every battle and is copied to `types`, the rated numbers, each time another whole drop is expected. Drops
+// and expected number stop at the same battle, so waiting favours neither good nor bad luck. Below one expected drop
+// every battle is copied: a shiny would otherwise not count for its first 100,000 battles or so.
 function tallyLootLuck(sessions, matches, chancesFor, previous = createLootLuckTally(), from = 0) {
-    const tally = createLootLuckTally();
-    tally.battles = previous.battles;
-    Object.assign(tally.genes, previous.genes);
-    Object.assign(tally.tokens, previous.tokens);
-    Object.assign(tally.lost, previous.lost);
-    Object.assign(tally.ratedTokens, previous.ratedTokens);
-    for (const type in tally.types) {
-        Object.assign(tally.types[type], previous.types[type]);
-        Object.assign(tally.live[type], previous.live[type]);
-    }
-    const { runes, equipment, sealed, shiny, cards } = tally.live;
-    const sumDrops = (key) => Object.values(tally.live).reduce((sum, type) => sum + type[key], 0);
-    const chancesByFloor = new Map();
+    const tally = structuredClone(previous);
+    const oddsByFloor = new Map();
     for (let i = from; i < sessions.length; i++) {
         const session = sessions[i];
         if (!Number.isInteger(session.floor) || !matches(session)) continue;
         const isBoosted = typeof session.isBoosted === 'boolean' ? session.isBoosted : null;
         const kingPool = session.kingPool || null;
         const key = `${session.roomId}|${session.floor}|${isBoosted}|${kingPool ? JSON.stringify(kingPool) : ''}`;
-        if (!chancesByFloor.has(key)) chancesByFloor.set(key, chancesFor(session.roomId, session.floor, isBoosted, kingPool));
-        const chances = chancesByFloor.get(key);
-        if (!chances) return null;
+        if (!oddsByFloor.has(key)) oddsByFloor.set(key, createLootLuckOdds(chancesFor(session.roomId, session.floor, isBoosted, kingPool)));
+        const odds = oddsByFloor.get(key);
+        if (!odds) return null;
         tally.battles += 1;
         const isLost = session.victory === false;
-        if (isLost) {
-            tally.lost.battles += 1;
-            tally.lost.actual -= sumDrops('actual');
-            tally.lost.expected -= sumDrops('expected');
-        }
-        const addExpected = (type, chance) => {
-            if (!(chance > 0)) return;
-            type.expected += chance;
-            type.battles += 1; // only battles that can drop it, so expected / battles is its real rarity
-        };
-        const sumChances = (list) => list.reduce((sum, { chance }) => sum + chance, 0);
-        addExpected(runes, sumChances(chances.runes));
-        addExpected(equipment, chances.equipment);
-        addExpected(sealed, chances.sealed);
-        addExpected(shiny, chances.shiny);
-        addExpected(cards, sumChances(chances.cards));
+        if (isLost) tally.lost.battles += 1;
+
+        const dropped = { runes: 0, equipment: 0, sealed: 0, shiny: 0, cards: 0 };
         let tokenCount = 0;
         for (const item of session.loot || []) {
-            if (LOOT_LUCK_TOKEN_NAMES.has(item.originalName)) {
-                tokenCount += item.count || 1;
-                continue;
-            }
-            if (item.isEquipment) {
-                if (chances.equipment) equipment.actual += item.count || 1;
-                continue;
-            }
-            if (item.isCard) {
-                const isKnown = chances.cards.some(({ category, id }) => String(getCardSpriteId(category, id)) === String(item.spriteId));
-                if (isKnown) cards.actual += item.count || 1;
-                continue;
-            }
-            const rune = chances.runes.length ? getLootRuneKey(item) : null;
-            if (rune && chances.runes.some((entry) => entry.rune === rune)) runes.actual += item.count || 1;
+            const count = item.count || 1;
+            if (LOOT_LUCK_TOKEN_NAMES.has(item.originalName)) tokenCount += count;
+            else if (item.isEquipment) dropped.equipment += count;
+            else if (item.isCard) dropped.cards += odds.cardSpriteIds.has(String(item.spriteId)) ? count : 0;
+            else if (odds.runeKeys.size && odds.runeKeys.has(getLootRuneKey(item))) dropped.runes += count;
         }
-        if (chances.tokens > 0) {
+        for (const creature of session.creatures || []) {
+            if (creature.isSealed) dropped.sealed += creature.count || 1;
+            if (creature.isShiny) dropped.shiny += creature.count || 1;
+            // Sealed and shiny creatures roll their genes in another way
+            const geneOdds = creature.isSealed || creature.isShiny || creature.count !== 1 ? null : odds.genes.get(creature.gameId);
+            if (geneOdds && creature.totalStats >= 5) {
+                tally.genes.count += 1;
+                tally.genes.total += creature.totalStats;
+                tally.genes.expected += geneOdds.mean;
+                tally.genes.variance += geneOdds.variance;
+            }
+        }
+
+        for (const [type] of LOOT_LUCK_TYPES) {
+            const chance = odds.perType[type];
+            if (!(chance > 0)) continue;
+            const live = tally.live[type];
+            const rated = tally.types[type];
+            live.actual += dropped[type];
+            live.expected += chance;
+            live.battles += 1; // only battles that can drop it, so expected / battles is its real rarity
+            if (live.expected < 1 || Math.floor(live.expected) > Math.floor(rated.expected)) Object.assign(rated, live);
+            if (isLost) {
+                tally.lost.actual += dropped[type];
+                tally.lost.expected += chance;
+            }
+        }
+        if (odds.tokens > 0) {
             tally.tokens.battles += 1;
             if (tokenCount) tally.tokens.hits += 1;
             tally.tokens.actual += tokenCount;
-            tally.tokens.expected += chances.tokens;
-            tally.tokens.dispersion += (tokenCount - chances.tokens) ** 2 / chances.tokens;
-            if (isLost) {
-                tally.lost.tokens += tokenCount;
-                tally.lost.tokensExpected += chances.tokens;
-            } else {
+            tally.tokens.expected += odds.tokens;
+            tally.tokens.dispersion += (tokenCount - odds.tokens) ** 2 / odds.tokens;
+            if (!isLost) {
                 tally.ratedTokens.count += 1;
                 tally.ratedTokens.total += tokenCount;
-                tally.ratedTokens.expected += chances.tokens;
+                tally.ratedTokens.expected += odds.tokens;
                 // Every number from 0 to twice the average is equally likely
-                tally.ratedTokens.variance += chances.tokens * (chances.tokens + 1) / 3;
+                tally.ratedTokens.variance += odds.tokens * (odds.tokens + 1) / 3;
             }
-        }
-        for (const creature of session.creatures || []) {
-            if (creature.isSealed && chances.sealed) sealed.actual += creature.count || 1;
-            if (creature.isShiny && chances.shiny) shiny.actual += creature.count || 1;
-            // Sealed and shiny creatures roll their genes in another way
-            const odds = creature.isSealed || creature.isShiny || creature.count !== 1 ? null : chances.genes.get(creature.gameId);
-            if (odds && creature.totalStats >= 5) {
-                tally.genes.count += 1;
-                tally.genes.total += creature.totalStats;
-                tally.genes.expected += odds.mean;
-                tally.genes.variance += odds.variance;
-            }
-        }
-        for (const type in tally.types) {
-            if (Math.floor(tally.live[type].expected) > Math.floor(tally.types[type].expected)) Object.assign(tally.types[type], tally.live[type]);
-        }
-        if (isLost) {
-            tally.lost.actual += sumDrops('actual');
-            tally.lost.expected += sumDrops('expected');
         }
     }
     return tally;
@@ -3900,21 +3889,23 @@ function getAverageScoreChances(weight, { count, variance }) {
 
 // Share of players (0-1) with worse luck in the same battles, every drop type, genes and event tokens combined; half of the equally
 // lucky ones count as worse. Rare drops weigh more. The score is compared with every result the odds allow, so each level
-// holds the share of players it states, whatever the weights, the maps and the number of battles.
+// holds the share of players it states, whatever the weights and the maps. computeLootLuck softens it for short hunts.
 function getLootLuckPercentile({ types, genes, ratedTokens }) {
     let score = 0;
     let variance = 0; // of the parts that follow a normal distribution
-    let results = new Map([[0, 1]]); // score of the other parts, in steps -> its chance
+    let results = new Float64Array([1]); // chance of each score of the other parts, in steps from `lowest` up
+    let lowest = 0;
     const addPart = (steps, possible) => {
         score += steps * LOOT_LUCK_SCORE_STEP;
-        const next = new Map();
-        for (const [sum, chance] of results) {
-            for (const [added, addedChance] of possible) {
-                const both = chance * addedChance;
-                if (both > 1e-10) next.set(sum + added, (next.get(sum + added) || 0) + both);
-            }
-        }
+        const added = possible.map(([step]) => step);
+        const lowestAdded = Math.min(...added);
+        const next = new Float64Array(results.length + Math.max(...added) - lowestAdded);
+        results.forEach((chance, index) => {
+            if (chance < 1e-12) return;
+            for (const [step, stepChance] of possible) next[index + step - lowestAdded] += chance * stepChance;
+        });
         results = next;
+        lowest += lowestAdded;
     };
     for (const type of Object.values(types)) {
         const { actual, expected, battles } = type;
@@ -3936,7 +3927,9 @@ function getLootLuckPercentile({ types, genes, ratedTokens }) {
     }
     const deviation = Math.max(LOOT_LUCK_SCORE_STEP / 10, Math.sqrt(variance));
     let percentile = 0;
-    for (const [steps, chance] of results) percentile += chance * normalCdf((score - steps * LOOT_LUCK_SCORE_STEP) / deviation);
+    results.forEach((chance, index) => {
+        percentile += chance * normalCdf((score - (lowest + index) * LOOT_LUCK_SCORE_STEP) / deviation);
+    });
     return Math.min(1, percentile);
 }
 
@@ -3951,7 +3944,8 @@ function computeLootLuck(sessions, matches = () => true, previous = undefined, f
     const hasEvidence = tally.expected >= LOOT_LUCK_MIN_EXPECTED
         || Math.max(tally.genes.count, tally.ratedTokens.count) >= LOOT_LUCK_MIN_SAMPLES;
     if (tally.battles >= LOOT_LUCK_MIN_BATTLES && hasEvidence) {
-        tally.percentile = getLootLuckPercentile(tally);
+        const confidence = Math.min(1, tally.battles / LOOT_LUCK_FULL_BATTLES);
+        tally.percentile = 0.5 + (getLootLuckPercentile(tally) - 0.5) * confidence;
     }
     return tally;
 }
@@ -3964,7 +3958,9 @@ function getFilteredLootLuck() {
     if (tally) lootLuckScan = { stamp, tally };
     if (tally?.lost.battles) {
         // The meter assumes that lost battles drop like won ones: far below the expected number here means they do not
-        const { battles, actual, expected, tokens, tokensExpected } = tally.lost;
+        const { battles, actual, expected } = tally.lost;
+        const tokens = tally.tokens.actual - tally.ratedTokens.total;
+        const tokensExpected = tally.tokens.expected - tally.ratedTokens.expected;
         console.debug(`[Hunt Analyzer] Lost battles: ${battles}, drops ${actual} / ${expected.toFixed(1)} expected, tokens ${tokens} / ${tokensExpected.toFixed(1)} expected`);
     }
     if (tally?.tokens.battles) {
@@ -3997,7 +3993,7 @@ const LOOT_LUCK_LEVELS = [
 // Texts of a tally for the meter, the copied log and the phone page. `parts`: { text: "Runes: 45 / 50 (90%)", color } per
 // drop type, then genes and event tokens. Drops: red below 95%, green above 105%, normal text colour ('') between. Genes
 // and tokens: coloured only when the gap counts (isWholeUnitOff). Only types that dropped are
-// listed (every possible type when nothing dropped); the others still count in the needle. `formatCount` writes the drop
+// listed (every type with a whole expected drop when nothing dropped); the others still count in the needle. `formatCount` writes the drop
 // counts (the copied log passes an exact one).
 function describeLootLuck(luck, formatCount = formatCompactInt, translate = t, locale = undefined) {
     const hasData = luck?.expected > 0 || luck?.genes.count > 0;
@@ -4011,12 +4007,14 @@ function describeLootLuck(luck, formatCount = formatCompactInt, translate = t, l
         const isBelow = average ? isWholeUnitOff(average) && average.total < average.expected : percent < 95;
         const isAbove = average ? isWholeUnitOff(average) && average.total > average.expected : percent > 105;
         const color = isBelow ? '#ff6b6b' : isAbove ? '#5fdc70' : '';
-        return { text: `${text} (${formatLocaleNumber(percent, digits, locale)}%)`, color };
+        // Below one expected drop the percentage says nothing (one shiny would be 1,000,000%)
+        return { text: expected < 1 ? text : `${text} (${formatLocaleNumber(percent, digits, locale)}%)`, color };
     };
-    const createTypeParts = (key) => LOOT_LUCK_TYPES.filter(([type]) => luck.types[type][key] > 0).map(([type, labelKey]) => {
+    const createTypeParts = (key) => LOOT_LUCK_TYPES.filter(([type]) => luck.types[type][key] >= 1).map(([type, labelKey]) => {
         const { actual, expected } = luck.types[type];
-        // Rated at a whole expected number (tallyLootLuck), a fraction of a battle's chance above it
-        return createPart(`${translate(labelKey)}: ${formatCount(actual)} / ${formatCount(Math.floor(expected))}`, actual, expected);
+        // From one on, rated at a whole expected number (tallyLootLuck), a fraction of a battle's chance above it
+        const expectedText = expected < 1 ? formatExpectedDrops(expected, formatCount, locale) : formatCount(Math.floor(expected));
+        return createPart(`${translate(labelKey)}: ${formatCount(actual)} / ${expectedText}`, actual, expected);
     });
     const parts = hasData ? createTypeParts('actual') : [];
     if (hasData && luck.genes.count) {
@@ -4026,8 +4024,8 @@ function describeLootLuck(luck, formatCount = formatCompactInt, translate = t, l
         // Averages over many creatures: small differences count, so the percentage keeps a decimal
         parts.push(createPart(genes, luck.genes.total, luck.genes.expected, 1, luck.genes));
     }
-    if (hasData && luck.tokens.actual > 0) {
-        const { actual, expected } = luck.tokens;
+    if (hasData && luck.ratedTokens.total > 0) {
+        const { total: actual, expected } = luck.ratedTokens;
         parts.push(createPart(`${translate('mods.huntAnalyzer.lootLuckTokens')}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount, locale)}`, actual, expected, 0, luck.ratedTokens));
     }
     // Nothing dropped and no genes to rate (boost unknown in battles saved before 5.9.5): show what could have dropped

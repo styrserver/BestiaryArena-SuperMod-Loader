@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "6.0.7",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck stays closer to average during the first 100 battles, and rare drops such as shinies and event cards count right away. Event tokens are listed from won battles only."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "The debugger counts freezes over a second as slow frames, and its report shows average FPS and window or tab switches before each freeze."
+        }
+      ]
+    },
+    {
       "version": "6.0.6",
       "changes": [
         {

@@ -3679,7 +3679,7 @@ const PERF_FPS_GOOD = 60;
 const FRAME_GAP_MS = 5000;
 
 // One requestAnimationFrame loop for everything that needs the frame rate (the debugger and the lag refresh).
-// onFrame(ts, dt) runs every frame; onSample(fps, ts) once per sampleMs; onGap() after a FRAME_GAP_MS pause,
+// onFrame(ts, dt) runs every frame; onSample(fps, ts) once per sampleMs; onGap(ts, dt) after a FRAME_GAP_MS pause,
 // when the FPS window restarts instead of counting the pause as slow frames.
 function createFrameSampler({ sampleMs, onFrame, onSample, onGap }) {
   let rafId = 0;
@@ -3692,7 +3692,7 @@ function createFrameSampler({ sampleMs, onFrame, onSample, onGap }) {
     last = ts;
     if (dt > FRAME_GAP_MS) {
       windowStart = 0;
-      if (onGap) onGap();
+      if (onGap) onGap(ts, dt);
     } else if (dt > 0 && onFrame) {
       onFrame(ts, dt);
     }
@@ -3760,9 +3760,13 @@ const perfOverlay = {
   timerBaseAt: 0,
   lagSamples: [], // { t, lag } timer lateness inside the last PERF_LAG_WINDOW_MS (works in every browser, Firefox included)
   lagTimer: null,
+  lagExpected: 0, // performance.now() the pending lag tick is due
+  lagModMs: {}, // perfModMs() when that tick was armed
   stalls: [], // worst PERF_MAX_STALLS late ticks since start/Clear, with what the page was doing
   gameEvents: [], // recent battle start/end/result changes { at, name }, matched to stalls
   inputs: [], // recent clicks and key presses { at, name }, matched to stalls
+  pageEvents: [], // recent window focus/blur and tab shown/hidden changes { at, name }, matched to stalls
+  visibilityAt: -Infinity, // performance.now() of the last tab shown/hidden change
   gameSubs: null, // store subscriptions feeding gameEvents
   worker: null, // second ticker off the main thread, to tell a blocked page from a slow browser/machine
   workerReady: false,
@@ -3778,6 +3782,7 @@ const PERF_MAX_STALLS = 10;
 const PERF_EVENT_LOOKBACK_MS = 2000;
 const PERF_MAX_GAME_EVENTS = 50;
 const PERF_MAX_INPUTS = 50;
+const PERF_MAX_PAGE_EVENTS = 50;
 const PERF_MAX_STALL_INPUTS = 4; // newest inputs listed per stall
 const PERF_INPUT_EVENTS = ['pointerdown', 'click', 'contextmenu', 'keydown'];
 const PERF_MAX_WORKER_LATE = 500;
@@ -3896,6 +3901,7 @@ function perfResetData() {
   perfOverlay.stalls = [];
   perfOverlay.gameEvents = [];
   perfOverlay.inputs = [];
+  perfOverlay.pageEvents = [];
   perfOverlay.workerLate = [];
   perfResetDomChanges();
   perfOverlay.timerBase = perfSnapshotModTimers();
@@ -3941,7 +3947,7 @@ function perfRecordStall(lag, modMsBefore) {
   const stalls = perfOverlay.stalls;
   if (lag < PERF_STALL_MIN_MS || (stalls.length >= PERF_MAX_STALLS && lag <= stalls[stalls.length - 1].lag)) return;
   const at = Date.now();
-  stalls.push({ at, lag, state: `${perfPageState()} | ${perfGameEventsNear(at - lag, at)} | ${perfInputsNear(at - lag, at)} | ${perfModTimeSince(modMsBefore)} | ${perfSlowModCalls(at - lag, at)}` });
+  stalls.push({ at, lag, state: `${perfPageState()} | ${perfGameEventsNear(at - lag, at)} | ${perfInputsNear(at - lag, at)} | ${perfPageEventsNear(at - lag, at)} | ${perfModTimeSince(modMsBefore)} | ${perfSlowModCalls(at - lag, at)}` });
   stalls.sort((a, b) => b.lag - a.lag);
   if (stalls.length > PERF_MAX_STALLS) stalls.pop();
 }
@@ -3960,6 +3966,17 @@ function perfGameEventsNear(from, to) {
 function perfInputsNear(from, to) {
   const near = perfEntriesNear(perfOverlay.inputs, from, to).slice(-PERF_MAX_STALL_INPUTS);
   return near.length ? `input: ${near.join(', ')}` : 'no input nearby';
+}
+
+function perfPageEventsNear(from, to) {
+  return perfEntriesNear(perfOverlay.pageEvents, from, to).join(', ') || 'no focus or tab change nearby';
+}
+
+// Uses the time the event was made: a busy page delivers it late.
+function perfRecordPageEvent(event) {
+  const name = event.type === 'visibilitychange' ? `tab ${document.hidden ? 'hidden' : 'shown'}` : `window ${event.type}`;
+  perfOverlay.pageEvents.push({ at: Date.now() - (performance.now() - event.timeStamp), name });
+  if (perfOverlay.pageEvents.length > PERF_MAX_PAGE_EVENTS) perfOverlay.pageEvents.shift();
 }
 
 // Remembers what was clicked or pressed. The report gets pasted to others, so keys typed into a text field are never
@@ -4113,42 +4130,61 @@ function perfDescribeStalls() {
   ];
 }
 
+function perfMeasureLag() {
+  const now = performance.now();
+  const lag = now - perfOverlay.lagExpected;
+  perfOverlay.lagSamples.push({ t: now, lag: Math.max(0, lag) });
+  perfRecordStall(lag, perfOverlay.lagModMs);
+  const cutoff = now - PERF_LAG_WINDOW_MS;
+  let drop = 0;
+  while (drop < perfOverlay.lagSamples.length && perfOverlay.lagSamples[drop].t < cutoff) drop++;
+  if (drop) perfOverlay.lagSamples.splice(0, drop);
+}
+
 // Self-rescheduling setTimeout (not setInterval) so a long block cannot queue a burst of catch-up ticks.
-// Hidden tabs throttle timers to ~1s, which is not real lag, so those ticks are skipped.
+function perfArmLagTick() {
+  perfOverlay.lagModMs = perfModMs();
+  perfOverlay.lagExpected = performance.now() + PERF_LAG_TICK_MS;
+  perfOverlay.lagTimer = setTimeout(() => {
+    perfMeasureLag();
+    startPerfGameEvents();
+    perfArmLagTick();
+  }, PERF_LAG_TICK_MS);
+}
+
+function perfDisarmLagTick() {
+  clearTimeout(perfOverlay.lagTimer);
+  perfOverlay.lagTimer = null;
+}
+
+// Hidden tabs throttle timers, which is not real lag, so the tick stops while hidden and starts afresh when shown.
+// A block still running when the tab is hidden is measured first.
+function perfOnVisibilityChange(event) {
+  perfOverlay.visibilityAt = event.timeStamp;
+  perfRecordPageEvent(event);
+  if (document.hidden && perfOverlay.lagTimer) perfMeasureLag();
+  perfDisarmLagTick();
+  if (!document.hidden) perfArmLagTick();
+}
+
 function startPerfLagSampler() {
-  if (perfOverlay.lagTimer) return;
+  stopPerfLagSampler();
   startPerfLagWorker();
   startPerfInputLog();
-  let expected = performance.now() + PERF_LAG_TICK_MS;
-  let wasHidden = document.hidden;
-  let modMs = perfModMs();
-  const tick = () => {
-    const now = performance.now();
-    startPerfGameEvents();
-    if (!document.hidden && !wasHidden) {
-      perfOverlay.lagSamples.push({ t: now, lag: Math.max(0, now - expected) });
-      perfRecordStall(now - expected, modMs);
-      const cutoff = now - PERF_LAG_WINDOW_MS;
-      let drop = 0;
-      while (drop < perfOverlay.lagSamples.length && perfOverlay.lagSamples[drop].t < cutoff) drop++;
-      if (drop) perfOverlay.lagSamples.splice(0, drop);
-    }
-    wasHidden = document.hidden;
-    modMs = perfModMs();
-    expected = performance.now() + PERF_LAG_TICK_MS;
-    perfOverlay.lagTimer = setTimeout(tick, PERF_LAG_TICK_MS);
-  };
-  perfOverlay.lagTimer = setTimeout(tick, PERF_LAG_TICK_MS);
+  window.addEventListener('focus', perfRecordPageEvent);
+  window.addEventListener('blur', perfRecordPageEvent);
+  document.addEventListener('visibilitychange', perfOnVisibilityChange);
+  if (!document.hidden) perfArmLagTick();
 }
 
 function stopPerfLagSampler() {
   stopPerfLagWorker();
   stopPerfGameEvents();
   stopPerfInputLog();
-  if (perfOverlay.lagTimer) {
-    clearTimeout(perfOverlay.lagTimer);
-    perfOverlay.lagTimer = null;
-  }
+  window.removeEventListener('focus', perfRecordPageEvent);
+  window.removeEventListener('blur', perfRecordPageEvent);
+  document.removeEventListener('visibilitychange', perfOnVisibilityChange);
+  perfDisarmLagTick();
 }
 
 function perfLagStats() {
@@ -4491,9 +4527,10 @@ function startPerfSlowFrameObserver() {
 function perfFrameStats(now) {
   const dts = perfOverlay.frameDts;
   while (dts.length && dts[0].t < now - PERF_FRAME_WINDOW_MS) dts.shift();
-  if (!dts.length) return { p95: 0, worst: 0, jank: 0 };
+  if (!dts.length) return { avgFps: 0, p95: 0, worst: 0, jank: 0 };
   const sorted = dts.map((d) => d.dt).sort((a, b) => a - b);
   return {
+    avgFps: Math.round((dts.length * 1000) / dts.reduce((sum, d) => sum + d.dt, 0)),
     p95: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))],
     worst: sorted[sorted.length - 1],
     jank: sorted.reduce((n, v) => n + (v > PERF_JANK_MS ? 1 : 0), 0)
@@ -4776,7 +4813,7 @@ function perfFormatCpuReport() {
   const lag = perfLagStats();
   const lines = [
     `== Frames (last ${PERF_FRAME_WINDOW_MS / 1000}s) ==`,
-    `${perfOverlay.fps} FPS, p95 ${stats.p95.toFixed(1)}ms, worst ${stats.worst.toFixed(1)}ms, ${stats.jank} frame${stats.jank === 1 ? '' : 's'} over ${PERF_JANK_MS}ms`,
+    `${stats.avgFps} FPS average (${perfOverlay.fps} when copied), p95 ${stats.p95.toFixed(1)}ms, worst ${stats.worst.toFixed(1)}ms, ${stats.jank} frame${stats.jank === 1 ? '' : 's'} over ${PERF_JANK_MS}ms`,
     '',
     `== Main-thread lag (last ${PERF_LAG_WINDOW_MS / 1000}s; ${PERF_LAG_TICK_MS}ms timer lateness = time the page could not react, visible tab only) ==`,
     lag
@@ -5076,12 +5113,14 @@ function renderPerfOverlay() {
 }
 
 function createPerfSampler() {
+  // A gap in which the tab was hidden or shown is not a slow frame; any other gap is a freeze, however long.
+  const onFrame = (ts, dt) => {
+    if (perfOverlay.visibilityAt < ts - dt) perfOverlay.frameDts.push({ t: ts, dt });
+  };
   return createFrameSampler({
     sampleMs: PERF_OVERLAY_REFRESH_MS,
-    // A gap over 1s is a throttled or hidden tab, not a slow frame (the slow-frame list never shows it).
-    onFrame: (ts, dt) => {
-      if (dt < 1000) perfOverlay.frameDts.push({ t: ts, dt });
-    },
+    onFrame,
+    onGap: onFrame,
     onSample: (fps) => {
       perfOverlay.fps = Math.round(fps);
       renderPerfOverlay();
