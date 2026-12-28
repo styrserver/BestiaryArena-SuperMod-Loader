@@ -468,7 +468,7 @@
   }
 
   function profileSections(player, counts) {
-    const number = (value) => value.toLocaleString();
+    const number = (value) => window.BestiaryModAPI.i18n.formatNumber(value);
     const sections = [
       ['account', [
         ['level', '/assets/icons/achievement.png', typeof player.exp === 'number' ? Math.floor(player.exp / 400) + 1 : '-'],

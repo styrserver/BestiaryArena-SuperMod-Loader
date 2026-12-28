@@ -3256,7 +3256,7 @@ function openChallengesModal(initialTabIndex) {
     var diff = computeChallengeDifficulty(specs);
     var mult = getDifficultyMultiplier(diff.difficulty);
     var enemyCount = specs.length;
-    summaryDifficulty.textContent = mult.toFixed(2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
+    summaryDifficulty.textContent = window.BestiaryModAPI.i18n.formatNumber(mult, 2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
     summaryDifficulty.style.color = getDifficultyColor(mult) || '';
   }
 
@@ -3729,7 +3729,7 @@ function openChallengesModal(initialTabIndex) {
       tr.appendChild(mapCell);
       var diffCell = document.createElement('div');
       diffCell.style.cssText = 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + ';';
-      diffCell.textContent = row.difficulty != null ? getDifficultyMultiplier(row.difficulty).toFixed(2) + '×' : '—';
+      diffCell.textContent = row.difficulty != null ? window.BestiaryModAPI.i18n.formatNumber(getDifficultyMultiplier(row.difficulty), 2) + '×' : '—';
       tr.appendChild(diffCell);
       var scoreCell = document.createElement('div');
       scoreCell.style.cssText = 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + '; cursor:help;';
@@ -3963,11 +3963,11 @@ function openChallengesModal(initialTabIndex) {
         mpCreaturesListEl.appendChild(buildBlankCreatureCard());
       }
       mpSummaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' ' + (villainSpecs && villainSpecs.length ? villainSpecs.length : '—');
-      var multStr = (diff && typeof diff.difficulty === 'number') ? getDifficultyMultiplier(diff.difficulty).toFixed(2) : '—';
+      var multStr = (diff && typeof diff.difficulty === 'number') ? window.BestiaryModAPI.i18n.formatNumber(getDifficultyMultiplier(diff.difficulty), 2) : '—';
       var allies = (diff && diff.alliesAllowed != null) ? diff.alliesAllowed : '—';
       var nV = (villainSpecs && villainSpecs.length) ? villainSpecs.length : 0;
       mpSummaryDifficultyValueSpan.textContent = multStr + '× (' + allies + ' v ' + nV + ')';
-      mpSummaryDifficultyValueSpan.style.color = multStr !== '—' ? (getDifficultyColor(parseFloat(multStr)) || '') : '';
+      mpSummaryDifficultyValueSpan.style.color = multStr !== '—' ? (getDifficultyColor(getDifficultyMultiplier(diff.difficulty)) || '') : '';
       mpSummaryExpectedScoreValueSpan.textContent = expectedScore != null ? '~' + expectedScore : '—';
       renderPlayerArsenalPanel(mpPlayerArsenalContainer, allyGameIds, allyEquips, villainSpecs);
     };
@@ -3986,7 +3986,7 @@ function openChallengesModal(initialTabIndex) {
       var diff = computeChallengeDifficulty(rolledCreatureSpecs);
       var mult = getDifficultyMultiplier(diff.difficulty);
       var enemyCount = rolledCreatureSpecs.length;
-      summaryDifficultyValueSpan.textContent = mult.toFixed(2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
+      summaryDifficultyValueSpan.textContent = window.BestiaryModAPI.i18n.formatNumber(mult, 2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
       summaryDifficultyValueSpan.style.color = getDifficultyColor(mult) || '';
       summaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
       summaryExpectedScoreValueSpan.textContent = '~' + computeChallengeExpectedScore(diff.difficulty, 'A', 500, rolledAllyGameIds, rolledAllyEquips, rolledCreatureSpecs);
@@ -5222,7 +5222,7 @@ function computeMultiplayerScoreFromBoardState(alliesAllowed, difficulty) {
 /** Build score breakdown tooltip for a leaderboard row (with newlines for title attribute). Always shows actual numbers. */
 function getScoreBreakdownText(row) {
   var mult = row.difficulty != null ? getDifficultyMultiplier(row.difficulty) : 0;
-  var multStr = mult > 0 ? mult.toFixed(2) + '×' : '—';
+  var multStr = mult > 0 ? window.BestiaryModAPI.i18n.formatNumber(mult, 2) + '×' : '—';
   var arsenalBonus = row.playerArsenalBonus != null ? row.playerArsenalBonus : 0;
   var score = row.score != null ? row.score : 0;
   if (row.ticks != null && row.difficulty != null) {
@@ -5435,7 +5435,7 @@ function buildChallengeConfig(roomId, villainSpecs, allyLimit, opts) {
           return p;
         }
         wrap.appendChild(row(challengesText('mods.challenges.labels.map'), mapName || '—'));
-        wrap.appendChild(row(challengesText('mods.challenges.difficultyLabel').replace(/:\s*$/, ''), getDifficultyMultiplier(difficulty).toFixed(2) + '×'));
+        wrap.appendChild(row(challengesText('mods.challenges.difficultyLabel').replace(/:\s*$/, ''), window.BestiaryModAPI.i18n.formatNumber(getDifficultyMultiplier(difficulty), 2) + '×'));
         if (result.playerArsenalItems && result.playerArsenalItems.length) {
           result.playerArsenalItems.forEach(function(item) {
             var itemLabel = item.name || (item.type === 'equipment' ? challengesText('mods.challenges.breakdown.equipment') : challengesText('mods.challenges.breakdown.creature'));

@@ -614,6 +614,10 @@ Store item `staminaRefiller` (150,000 gold, needs Autoplay; `player.flagsB` bit 
 
 - Multi-floor maps (e.g. most raids) have no `room.staminaCost`, only `room.floorRules[floor].staminaCost`. Read the cost with
   `window.BAAutomation.getSelectedFloorStaminaCost()`: a mod that waits for another number than Auto-refill refills to never starts.
+- The player state has no current or max stamina, only `staminaWillBeFullAt`, `staminaExcessMs` and `extraStaminaPoints` (cap =
+  120 + extra + 120 with Premium, 1 per minute). The header and the Start button use a React value that is recalculated on a
+  state change and otherwise once a minute, so it can lag behind the exact number. Read the header, and react to changes with
+  `window.BAAutomation.onStaminaChange(cb)`: inside `player.subscribe` the header still shows the old value.
 
 #### Routers and procedure counts
 

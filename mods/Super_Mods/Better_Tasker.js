@@ -1258,7 +1258,7 @@ function startStaminaTooltipMonitoring(onRecovered, requiredStamina = null) {
     try {
         const player = globalThis.state?.player;
         if (player && typeof player.subscribe === 'function') {
-            staminaRecoveryPlayerUnsub = player.subscribe(() => onPlayerOrSafety('player state / potion'));
+            staminaRecoveryPlayerUnsub = window.BAAutomation.onStaminaChange(() => onPlayerOrSafety('player state / potion'));
         }
     } catch (_) { /* ignore */ }
 
@@ -1381,7 +1381,7 @@ function watchStaminaDepletion(onDepleted) {
     try {
         const player = globalThis.state?.player;
         if (player && typeof player.subscribe === 'function') {
-            staminaDepletionPlayerUnsub = player.subscribe(() => checkDepleted());
+            staminaDepletionPlayerUnsub = window.BAAutomation.onStaminaChange(checkDepleted);
         }
     } catch (_) { /* ignore */ }
 

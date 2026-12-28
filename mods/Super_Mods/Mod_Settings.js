@@ -5006,7 +5006,7 @@ function renderPerfOverlay() {
   const cell = (label, value, color, tip, right) =>
     `<div style="${PERF_LINE_CSS}${right ? 'text-align:right;' : ''}" title="${perfEscape(tip)}">` +
     `<span style="opacity:.6">${label}</span> <b style="color:${color}">${value}</b></div>`;
-  const nodes = perfOverlay.dom >= 1000 ? `${(perfOverlay.dom / 1000).toFixed(1)}k` : perfOverlay.dom;
+  const nodes = perfOverlay.dom >= 1000 ? `${window.BestiaryModAPI.i18n.formatNumber(perfOverlay.dom / 1000, 1)}k` : perfOverlay.dom;
   // The heap change only appears maximized, and says over what period: a drop is just garbage collection.
   const heapText = !heap.length ? '–'
     : `${heapNow.toFixed(0)}MB` + (full ? ` <span style="font-weight:normal;color:${heapDelta > 20 ? PERF_C.bad : PERF_C.text}">(${heapDelta >= 0 ? '+' : ''}${heapDelta.toFixed(0)}/min)</span>` : '');
@@ -9009,7 +9009,7 @@ function createToast({ message, type = 'info', duration = 5000, icon = null }) {
 // Format storage size (KB to MB conversion when >= 1000 KB)
 function formatStorageSize(kb) {
   if (kb >= 1000) {
-    const mb = (kb / 1024).toFixed(2);
+    const mb = window.BestiaryModAPI.i18n.formatNumber(kb / 1024, 2);
     return `${mb} MB`;
   }
   return `${kb} KB`;
@@ -21227,7 +21227,7 @@ async function runPlayerOnlineRecordCheck() {
 }
 
 function formatPlayerOnlineRecordPeak(peak) {
-  return Number(peak).toLocaleString('en-US');
+  return window.BestiaryModAPI.i18n.formatNumber(Number(peak));
 }
 
 function formatPlayerOnlineRecordTimestamp(timestampMs) {

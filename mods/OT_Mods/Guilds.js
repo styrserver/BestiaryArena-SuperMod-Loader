@@ -1155,10 +1155,10 @@ async function pruneMissingGuildMembers(guildId, members, noProfileNames, unavai
 // Guild points cache (5 minutes TTL)
 const guildPointsCache = createTTLCache(5 * 60 * 1000);
 
-// Format number with compact notation (k, M)
+// Whole number with thousands separators in the game language
 function formatNumber(num) {
   if (typeof num !== 'number' || !Number.isFinite(num)) return '0';
-  return num.toLocaleString('en-US');
+  return window.BestiaryModAPI.i18n.formatNumber(num);
 }
 
 // Fetch player profile data (rate-limited; retries once on 429)
@@ -4606,7 +4606,7 @@ function addPlayerEquipmentTooltip(slot, slotType, name) {
           addTooltipDetail(tooltipContent, tReplace('mods.guilds.equipment.skillBonus', { skill: skillName }), `${item.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
         } else {
           const globalBonusPercent = item.tier * 0.2;
-          const displayPercent = globalBonusPercent % 1 === 0 ? globalBonusPercent.toString() : globalBonusPercent.toFixed(1);
+          const displayPercent = window.BestiaryModAPI.i18n.formatNumber(globalBonusPercent, { maximumFractionDigits: 1 });
           addTooltipDetail(tooltipContent, t('mods.guilds.equipment.globalBonus'), `${displayPercent}%`, CSS_CONSTANTS.COLORS.SUCCESS);
         }
       }
@@ -8647,7 +8647,7 @@ function createEquipmentSlot(slotType, x, y, name) {
         addTooltipDetail(tooltipContent, tReplace('mods.guilds.equipment.skillBonus', { skill: skillName }), `${equippedItem.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
       } else {
         const globalBonusPercent = equippedItem.tier * 0.2;
-        const displayPercent = globalBonusPercent % 1 === 0 ? globalBonusPercent.toString() : globalBonusPercent.toFixed(1);
+        const displayPercent = window.BestiaryModAPI.i18n.formatNumber(globalBonusPercent, { maximumFractionDigits: 1 });
         addTooltipDetail(tooltipContent, t('mods.guilds.equipment.globalBonus'), `${displayPercent}%`, CSS_CONSTANTS.COLORS.SUCCESS);
       }
     } else {
@@ -10010,7 +10010,7 @@ function createEquipmentButton(equipment, onSelect) {
     addTooltipDetail(tooltipContent, tReplace('mods.guilds.equipment.skillBonus', { skill: skillName }), `${equipment.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
   } else {
     const globalBonusPercent = equipment.tier * 0.2;
-    const displayPercent = globalBonusPercent % 1 === 0 ? globalBonusPercent.toString() : globalBonusPercent.toFixed(1);
+    const displayPercent = window.BestiaryModAPI.i18n.formatNumber(globalBonusPercent, { maximumFractionDigits: 1 });
     addTooltipDetail(tooltipContent, t('mods.guilds.equipment.globalBonus'), `${displayPercent}%`, CSS_CONSTANTS.COLORS.SUCCESS);
   }
   
@@ -10500,7 +10500,7 @@ function renderTibiaSkillsStats(skillData, playerName = null) {
               }
 
               if (totalBonusPercent > 0) {
-                bonusText.textContent = `(${parseFloat(totalBonusPercent.toFixed(3))}% bonus)`;
+                bonusText.textContent = `(${window.BestiaryModAPI.i18n.formatNumber(totalBonusPercent)}% bonus)`;
                 bonusText.style.cssText = `
                   color: ${CSS_CONSTANTS.COLORS.SUCCESS};
                   font-size: 10px;

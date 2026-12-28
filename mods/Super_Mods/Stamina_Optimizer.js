@@ -1881,7 +1881,7 @@ function startStaminaMonitoring() {
     try {
         const player = globalThis.state?.player;
         if (player && typeof player.subscribe === 'function') {
-            staminaPlayerUnsub = player.subscribe(() => runCheck());
+            staminaPlayerUnsub = window.BAAutomation.onStaminaChange(runCheck);
         }
     } catch (_) { /* ignore */ }
 

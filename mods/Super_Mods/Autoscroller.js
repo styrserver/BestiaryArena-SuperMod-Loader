@@ -1301,8 +1301,11 @@
    * Normal: 9,999 then 11.3K / 123K. Tight (five totals): 999 then 1.2K / 11K / 120K.
    */
   function formatStatusAmount(value, tight) {
-    if (value < (tight ? 1000 : 10000)) return value.toLocaleString();
-    return value.toLocaleString('en-US', { notation: 'compact', maximumSignificantDigits: tight ? 2 : 3 });
+    const { formatNumber } = window.BestiaryModAPI.i18n;
+    if (value < (tight ? 1000 : 10000)) return formatNumber(value);
+    // Not Intl's compact notation: Portuguese writes "11 mil" there. The limit is where the K value rounds up to 1000.
+    const [divisor, suffix] = value >= (tight ? 995000 : 999500) ? [1e6, 'M'] : [1e3, 'K'];
+    return formatNumber(value / divisor, { maximumSignificantDigits: tight ? 2 : 3 }) + suffix;
   }
   
   /** Icon + amount without a sign: green for gained, red for spent (pass it negative). */

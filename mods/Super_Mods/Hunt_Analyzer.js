@@ -1076,7 +1076,7 @@ function getStoragePrunedWarning(kept, total) {
             }
         }
     } catch (_e) { /* fall through */ }
-    return `Battle history capped at ${MAX_SESSIONS_TO_KEEP.toLocaleString()}: kept ${kept} of ${total} battles. Totals and playtime are unchanged.${getHuntAnalyzerStorageResetDismissHint()}`;
+    return `Battle history capped at ${formatLocaleNumber(MAX_SESSIONS_TO_KEEP)}: kept ${kept} of ${total} battles. Totals and playtime are unchanged.${getHuntAnalyzerStorageResetDismissHint()}`;
 }
 
 /** Localized via mods.huntAnalyzer.storageQuotaWarning and storageResetDismissHint. */
@@ -1705,6 +1705,11 @@ function formatIdleLabel(idleText) {
   return `${t('mods.huntAnalyzer.idle')}: ${idleText}`;
 }
 
+// Number in the game language, or in `locale` for text in another one (the phone page gets English)
+function formatLocaleNumber(value, options, locale) {
+  return window.BestiaryModAPI.i18n.formatNumber(value, options, locale);
+}
+
 // Rounds to an integer; from 1000 up renders as k (and from 1,000,000 as kk when allowKK) with up to
 // one locale-aware fraction digit (only below 10) and no trailing zeros, e.g. 1k, 1,8k, 127k.
 function formatScaledInt(value, allowKK, locale) {
@@ -1718,7 +1723,7 @@ function formatScaledInt(value, allowKK, locale) {
   const raw = abs / divisor;
   // One decimal only below 10 (1,8k); from 10 up none (127k), so wide numbers stay short.
   const digits = Math.round(raw * 10) / 10 < 10 ? 1 : 0;
-  const scaled = raw.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: digits });
+  const scaled = formatLocaleNumber(raw, { maximumFractionDigits: digits }, locale);
   return `${sign}${scaled}${suffix}`;
 }
 
@@ -1754,7 +1759,7 @@ function sessionStoredExperience(session) {
 function formatExactInt(value) {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n)) return String(value);
-  return n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  return formatLocaleNumber(n);
 }
 
 // Whole percent, but never a rounded-up 100% while there are losses (or 0% with wins)
@@ -2276,7 +2281,7 @@ function finishLootSlot(slot, itemData) {
     return slot;
 }
 
-// Outfit and mount card tile, built like the Codex slot: a 34px slot with a clipped 32px art window.
+// Outfit and mount card tile, built like the Codex slot: a 34px slot with a clipped 32px art window under the frame (z-1).
 function createCardPortrait(itemData) {
     const [, category, id] = /^(\w+)-card-(\d+)$/.exec(String(itemData.spriteId)) || [];
     const containerSlot = createContainerSlot('34px');
@@ -2287,7 +2292,7 @@ function createCardPortrait(itemData) {
         canvas.className = 'pixelated';
         canvas.style.cssText = 'position:relative;image-rendering:pixelated;';
         const artWindow = document.createElement('div');
-        artWindow.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-columns:32px;grid-template-rows:32px;place-content:center;place-items:center;overflow:hidden;z-index:2;pointer-events:none;';
+        artWindow.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-columns:32px;grid-template-rows:32px;place-content:center;place-items:center;overflow:hidden;pointer-events:none;';
         artWindow.appendChild(canvas);
         containerSlot.appendChild(artWindow);
         drawCardArt(canvas, artUrl, category === 'outfit');
@@ -2303,7 +2308,13 @@ function createInventoryStyleItemPortrait(itemData) {
     // Backpack cards are the backpack's own item sprite; outfit and mount cards draw their Codex art
     if (itemData.isCard && !numericSprite) return createCardPortrait(itemData);
     if (numericSprite) {
-        return finishLootSlot(createItemSprite(itemData.spriteId, itemData.originalName, itemData.rarity || 1, itemData.stat), itemData);
+        const slot = createItemSprite(itemData.spriteId, itemData.originalName, itemData.rarity || 1, itemData.stat);
+        if (itemData.isCard) {
+            // The game draws a card's frame over its art, unlike an item's
+            slot.querySelector('.has-rarity').classList.remove('has-rarity');
+            slot.appendChild(createRarityBorder(itemData.rarity || 1));
+        }
+        return finishLootSlot(slot, itemData);
     }
     const containerSlot = createContainerSlot('34px');
     containerSlot.appendChild(createRarityBorder(itemData.rarity || 1));
@@ -3696,6 +3707,7 @@ function tallyDropBattles(sessions, matches, tally = createDropBattleTally(), fr
 const LOOT_LUCK_MIN_BATTLES = 20; // battles before the meter gives a verdict
 // Genes and event tokens count fully from this many creatures / battles, and less below it
 const LOOT_LUCK_MIN_SAMPLES = 10;
+const LOOT_LUCK_MIN_EXPECTED = 1; // expected drops that are enough for a verdict without those samples
 const LOOT_LUCK_TYPES = [
     ['runes', 'mods.huntAnalyzer.runes'],
     ['equipment', 'mods.huntAnalyzer.equipment'],
@@ -3898,7 +3910,10 @@ function computeLootLuck(sessions, matches = () => true, previous = undefined, f
     if (!tally) return null;
     const drops = Object.values(tally.types);
     tally.expected = drops.reduce((sum, { expected }) => sum + expected, 0);
-    if (tally.battles >= LOOT_LUCK_MIN_BATTLES && (tally.expected > 0 || tally.genes.count > 0)) {
+    // Without this, 0 of 0.3 expected runes would already read as bad luck
+    const hasEvidence = tally.expected >= LOOT_LUCK_MIN_EXPECTED
+        || Math.max(tally.genes.count, tally.ratedTokens.count) >= LOOT_LUCK_MIN_SAMPLES;
+    if (tally.battles >= LOOT_LUCK_MIN_BATTLES && hasEvidence) {
         tally.percentile = getLootLuckPercentile(tally);
     }
     return tally;
@@ -3923,9 +3938,9 @@ function getFilteredLootLuck() {
     return tally;
 }
 
-function formatExpectedDrops(expected, formatCount) {
-    if (expected > 0 && expected < 0.1) return '<0.1';
-    return expected < 10 ? expected.toFixed(1) : formatCount(Math.round(expected));
+function formatExpectedDrops(expected, formatCount, locale) {
+    if (expected > 0 && expected < 0.1) return `<${formatLocaleNumber(0.1, 1, locale)}`;
+    return expected < 10 ? formatLocaleNumber(expected, 1, locale) : formatCount(Math.round(expected));
 }
 
 // Word, description and colour for a luck percentile below `below`. An empty colour is the normal text colour. The limits mirror
@@ -3944,34 +3959,38 @@ const LOOT_LUCK_LEVELS = [
 
 // Texts of a tally for the meter, the copied log and the phone page. `parts`: { text: "Runes: 45 / 50 (90%)", color } per
 // drop type, then genes. Red below 95%, green above 105%, normal text colour ('') between. Only types that dropped are
-// listed; the others still count in the needle. `formatCount` writes the drop counts (the copied log passes an exact one).
-function describeLootLuck(luck, formatCount = formatCompactInt, translate = t) {
+// listed (every possible type when nothing dropped); the others still count in the needle. `formatCount` writes the drop
+// counts (the copied log passes an exact one).
+function describeLootLuck(luck, formatCount = formatCompactInt, translate = t, locale = undefined) {
     const hasData = luck?.expected > 0 || luck?.genes.count > 0;
     const level = luck?.percentile === undefined ? null : LOOT_LUCK_LEVELS.find(({ below }) => luck.percentile < below);
-    const levelText = hasData && !level
-        ? translate('mods.huntAnalyzer.lootLuckNeedMore').replace('{battles}', formatExactInt(LOOT_LUCK_MIN_BATTLES - luck.battles))
+    const levelText = hasData && luck.battles < LOOT_LUCK_MIN_BATTLES
+        ? translate('mods.huntAnalyzer.lootLuckNeedMore').replace('{battles}', formatLocaleNumber(LOOT_LUCK_MIN_BATTLES - luck.battles, 0, locale))
         : translate(level?.labelKey || 'mods.huntAnalyzer.lootLuckNoData');
     const levelInfo = hasData && level?.infoKey ? translate(level.infoKey) : '';
     const createPart = (text, actual, expected, digits = 0) => {
         const percent = Number((actual / expected * 100).toFixed(digits));
         const color = percent < 95 ? '#ff6b6b' : percent > 105 ? '#5fdc70' : '';
-        return { text: `${text} (${digits ? percent.toFixed(digits) : formatExactInt(percent)}%)`, color };
+        return { text: `${text} (${formatLocaleNumber(percent, digits, locale)}%)`, color };
     };
-    const parts = !hasData ? [] : LOOT_LUCK_TYPES.filter(([type]) => luck.types[type].actual > 0).map(([type, labelKey]) => {
+    const createTypeParts = (key) => LOOT_LUCK_TYPES.filter(([type]) => luck.types[type][key] > 0).map(([type, labelKey]) => {
         const { actual, expected } = luck.types[type];
-        return createPart(`${translate(labelKey)}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected);
+        return createPart(`${translate(labelKey)}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount, locale)}`, actual, expected);
     });
+    const parts = hasData ? createTypeParts('actual') : [];
     if (hasData && luck.genes.count) {
         const genes = translate('mods.huntAnalyzer.lootLuckGenes')
-            .replace('{actual}', formatExactInt(Math.round(luck.genes.total / luck.genes.count)))
-            .replace('{expected}', formatExactInt(Math.round(luck.genes.expected / luck.genes.count)));
+            .replace('{actual}', formatLocaleNumber(luck.genes.total / luck.genes.count, 0, locale))
+            .replace('{expected}', formatLocaleNumber(luck.genes.expected / luck.genes.count, 0, locale));
         // Averages over many creatures: small differences count, so the percentage keeps a decimal
         parts.push(createPart(genes, luck.genes.total, luck.genes.expected, 1));
     }
     if (hasData && luck.tokens.actual > 0) {
         const { actual, expected } = luck.tokens;
-        parts.push(createPart(`${translate('mods.huntAnalyzer.lootLuckTokens')}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount)}`, actual, expected));
+        parts.push(createPart(`${translate('mods.huntAnalyzer.lootLuckTokens')}: ${formatCount(actual)} / ${formatExpectedDrops(expected, formatCount, locale)}`, actual, expected));
     }
+    // Nothing dropped and no genes to rate (boost unknown in battles saved before 5.9.5): show what could have dropped
+    if (hasData && !parts.length) parts.push(...createTypeParts('expected'));
     return { hasData, level, levelText, levelInfo, parts };
 }
 
@@ -4024,12 +4043,12 @@ function updateLootLuckMeter(meter) {
     ].flatMap(({ text, color }) => text.split('\n').map((line) => ({ text: line, color })));
 }
 
-function formatDropRatePercent(rate) {
+function formatDropRatePercent(rate, locale) {
     const percent = rate * 100;
     if (percent >= 10) return `${Math.round(percent)}%`;
-    if (percent >= 0.1) return `${percent.toFixed(1)}%`;
+    if (percent >= 0.1) return `${formatLocaleNumber(percent, 1, locale)}%`;
     // "<0.1%" is wider than a 34px tile and spills onto its neighbours; "<.1%" fits.
-    return '<.1%';
+    return `<${formatLocaleNumber(0.1, 1, locale).slice(1)}%`;
 }
 
 // Red (rare) -> yellow -> green (common). Square-root scale so the many low rates still spread
@@ -5183,8 +5202,8 @@ function calculateRawHourlyRates(timeHours, stats) {
 function calculateEfficiencyMetrics(stats) {
     const notAvailable = t('mods.huntAnalyzer.notAvailable');
     return {
-        goldPerStamina: stats.staminaSpent > 0 ? (stats.gold / stats.staminaSpent).toFixed(2) : notAvailable,
-        sessionsPerStamina: stats.staminaSpent > 0 ? (stats.sessions / stats.staminaSpent).toFixed(3) : notAvailable
+        goldPerStamina: stats.staminaSpent > 0 ? formatLocaleNumber(stats.gold / stats.staminaSpent, 2) : notAvailable,
+        sessionsPerStamina: stats.staminaSpent > 0 ? formatLocaleNumber(stats.sessions / stats.staminaSpent, 3) : notAvailable
     };
 }
 
@@ -8377,7 +8396,7 @@ function huntRemoteSlotFields(entries, max, groupOf, labels, toSlot) {
 
 function huntRemoteLootSlots(group, rates) {
     const showRates = HuntAnalyzerState.settings.showDropRates !== false;
-    const rateOf = (battles) => (showRates && battles && rates.battles ? formatDropRatePercent(battles / rates.battles) : '');
+    const rateOf = (battles) => (showRates && battles && rates.battles ? formatDropRatePercent(battles / rates.battles, 'en-US') : '');
     // A tile's rate in the panel's colours, red (rare) to green
     const tileRate = (battles) => (rateOf(battles) ? { rate: rateOf(battles), rateColor: getDropRateColor(battles / rates.battles) } : {});
     // A tile with one tier only names it: its count and rate are the tile's own.
@@ -8464,7 +8483,7 @@ function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
     const luckKey = `remoteLuck\u0000${filter.map}\u0000${filter.floor}`;
     const luck = memoizeForSessions(luckKey, (sessions) => computeLootLuck(sessions, (session) => huntRemoteSessionMatches(session, filter)));
     if (!luck) sessionMemo.delete(luckKey); // the game's drop chances were not readable yet: try again next time
-    const luckTexts = describeLootLuck(luck, huntRemoteCount, huntRemoteLuckText);
+    const luckTexts = describeLootLuck(luck, huntRemoteCount, huntRemoteLuckText, 'en-US');
     const heading = (label) => ({ type: 'heading', label });
     const out = [];
     if (luckTexts.hasData) {

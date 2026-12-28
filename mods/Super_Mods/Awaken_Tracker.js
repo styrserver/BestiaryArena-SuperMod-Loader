@@ -2070,7 +2070,7 @@
         try {
             const player = globalThis.state?.player;
             if (player && typeof player.subscribe === 'function') {
-                farmerStaminaPlayerUnsub = player.subscribe(() => onPlayerOrSafety('player state / potion'));
+                farmerStaminaPlayerUnsub = window.BAAutomation.onStaminaChange(() => onPlayerOrSafety('player state / potion'));
             }
         } catch (_) { /* ignore */ }
 
@@ -2158,7 +2158,7 @@
         try {
             const player = globalThis.state?.player;
             if (player && typeof player.subscribe === 'function') {
-                farmerDepletionPlayerUnsub = player.subscribe(() => checkDepleted());
+                farmerDepletionPlayerUnsub = window.BAAutomation.onStaminaChange(checkDepleted);
             }
         } catch (_) { /* ignore */ }
 
@@ -3749,7 +3749,7 @@
                 }).join('');
                 const densityPct = Math.round(r.density * 100);
                 const densityColor = densityPct >= 70 ? '#7dd87d' : densityPct >= 40 ? '#e0c060' : '#d87d7d';
-                const effStr = r.wantedPerStamina.toFixed(2);
+                const effStr = window.BestiaryModAPI.i18n.formatNumber(r.wantedPerStamina, 2);
                 const isCurrent = currentId != null && String(r.roomId) === String(currentId);
                 const hasCustom = hasFarmerMapCustomSettings(r.roomId);
                 const customIcon = hasCustom
@@ -4107,7 +4107,7 @@
                 ).join(' · ');
                 const densityPct = Math.round(r.density * 100);
                 const densityColor = densityPct >= 70 ? '#7dd87d' : densityPct >= 40 ? '#e0c060' : '#d87d7d';
-                const effStr = r.wantedPerStamina.toFixed(2);
+                const effStr = window.BestiaryModAPI.i18n.formatNumber(r.wantedPerStamina, 2);
                 const raidBadge = raidBadgeHtml(r);
                 const titleAttr = r.isRaid
                     ? t('mods.awakenTracker.raidTitleAttr', { mapName: r.mapName })

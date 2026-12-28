@@ -4,6 +4,51 @@
   },
   "notes": [
     {
+      "version": "6.0.5",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "changed",
+          "text": "Numbers follow the game language: 29,677 and 1.7% in English, 29.677 and 1,7% in Portuguese."
+        },
+        {
+          "mod": "Awaken Tracker",
+          "type": "fixed",
+          "text": "Farming continues right after a stamina potion instead of up to a minute later."
+        },
+        {
+          "mod": "Better Boosted Maps",
+          "type": "fixed",
+          "text": "Farming continues right after a stamina potion instead of up to a minute later."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "fixed",
+          "text": "Tasking continues right after a stamina potion instead of up to a minute later."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "Player usage shows a shorter line, like \"Used on 5 maps (4%)\"."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Card frames are drawn over the art, as in the game. Loot luck waits for enough drops or creatures to judge, and its tooltip is no longer empty when nothing rated has dropped."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "A raid starts right after a stamina potion instead of up to a minute later."
+        },
+        {
+          "mod": "Stamina Optimizer",
+          "type": "fixed",
+          "text": "Reacts to stamina changes right away instead of up to a minute later."
+        }
+      ]
+    },
+    {
       "version": "6.0.4",
       "changes": [
         {

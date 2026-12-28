@@ -2292,7 +2292,7 @@
 // =======================
   function getStatPercent(monster) {
     const total = STAT_KEYS.reduce((sum, key) => sum + (monster[key] || 0), 0);
-    return ((total / (STAT_KEYS.length * DICE_CONFIG.STAT_LIMIT)) * 100).toFixed(1);
+    return window.BestiaryModAPI.i18n.formatNumber((total / (STAT_KEYS.length * DICE_CONFIG.STAT_LIMIT)) * 100, 1);
   }
 
   // "Blue (63.0%)": the tier's name with the creature's exact percentage instead of the tier's range

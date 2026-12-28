@@ -388,21 +388,19 @@
   }
 
   /**
-   * Formats a number with comma separators (e.g., 1000 -> "1,000")
+   * Short number in the game language (e.g. 1250 -> "1.3k", or "1,3k" in Portuguese)
    * @param {number} num - The number to format
    * @returns {string} Formatted number string
    */
   function formatNumber(num) {
     const n = Number(num);
     if (n >= 1e6) {
-      const value = n / 1e6;
-      return (value % 1 === 0 ? value : value.toFixed(1).replace(/\.0$/, '')) + 'M';
+      return window.BestiaryModAPI.i18n.formatNumber(n / 1e6, { maximumFractionDigits: 1 }) + 'M';
     }
     if (n >= 1e3) {
-      const value = n / 1e3;
-      return (value % 1 === 0 ? value : value.toFixed(1).replace(/\.0$/, '')) + 'k';
+      return window.BestiaryModAPI.i18n.formatNumber(n / 1e3, { maximumFractionDigits: 1 }) + 'k';
     }
-    return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return String(n);
   }
   
   /**
@@ -765,7 +763,7 @@
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="color: #fff;">${t('mods.betterExaltationChest.dustGained')}</span>
-          <span style="color: #87ceeb;">${equipmentStats.dustGained.toLocaleString()}</span>
+          <span style="color: #87ceeb;">${window.BestiaryModAPI.i18n.formatNumber(equipmentStats.dustGained)}</span>
         </div>
       </div>
     `;

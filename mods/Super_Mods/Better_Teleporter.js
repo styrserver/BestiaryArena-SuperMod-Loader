@@ -2985,9 +2985,9 @@
     td.style.cssText = 'text-align: left; padding-left: 20px; color: #ccc; white-space: nowrap; line-height: 1.3; vertical-align: middle;';
 
     if (room?.expAvg > 0) {
-      const xpFmt = room.expAvg.toLocaleString('pt-BR');
-      const effFmt = Math.round(room.expPerStamina).toLocaleString('pt-BR');
-      const totalFmt = Math.round(room.expPerStaminaTotal ?? 0).toLocaleString('pt-BR');
+      const xpFmt = window.BestiaryModAPI.i18n.formatNumber(room.expAvg);
+      const effFmt = window.BestiaryModAPI.i18n.formatNumber(Math.round(room.expPerStamina));
+      const totalFmt = window.BestiaryModAPI.i18n.formatNumber(Math.round(room.expPerStaminaTotal ?? 0));
       const xpLabel = t('mods.betterTeleporter.xpLabel');
       const stamSuffix = t('mods.betterTeleporter.stamSuffix');
       const teamStamSuffix = t('mods.betterTeleporter.teamStamSuffix');
@@ -3002,8 +3002,8 @@
 
       // Map-specific explanatory tooltips on each metric line.
       const mapName = room.name || room.id || '?';
-      const stamFmt = Number(room.staminaCost ?? 0).toLocaleString('pt-BR');
-      const slotsFmt = Number(room.teamSlots ?? 0).toLocaleString('pt-BR');
+      const stamFmt = window.BestiaryModAPI.i18n.formatNumber(Number(room.staminaCost ?? 0));
+      const slotsFmt = window.BestiaryModAPI.i18n.formatNumber(Number(room.teamSlots ?? 0));
       // Templates carry rich HTML; interpolated values are HTML-escaped so a map
       // name with `<`/`&`/quotes can't break the markup or the attribute.
       const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (

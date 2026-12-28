@@ -2751,10 +2751,10 @@ function formatMilliseconds(ms) {
   if (ms < 1000) {
     return `${Math.round(ms)}ms`;
   } else if (ms < 60000) {
-    return `${(ms / 1000).toFixed(2)}s`;
+    return `${window.BestiaryModAPI.i18n.formatNumber(ms / 1000, 2)}s`;
   } else {
     const minutes = Math.floor(ms / 60000);
-    const seconds = ((ms % 60000) / 1000).toFixed(1);
+    const seconds = window.BestiaryModAPI.i18n.formatNumber((ms % 60000) / 1000, 1);
     return `${minutes}m ${seconds}s`;
   }
 }
@@ -3211,7 +3211,7 @@ function updateSkippedRunsDisplay(status) {
     skippedRunsEl.style.display = showSkipped ? '' : 'none';
     if (showSkipped) {
       skippedRunsEl.style.color = SKIPPED_RUN_COLOR;
-      skippedRunsEl.textContent = t('mods.boardAnalyzer.skippedRunsSummary').replace('{rate}', skippedRate).replace('{skipped}', skippedRuns).replace('{total}', totalRunsInStats);
+      skippedRunsEl.textContent = t('mods.boardAnalyzer.skippedRunsSummary').replace('{rate}', window.BestiaryModAPI.i18n.formatNumber(skippedRate, 2)).replace('{skipped}', skippedRuns).replace('{total}', totalRunsInStats);
     }
   }
 
@@ -3222,7 +3222,7 @@ function updateSkippedRunsDisplay(status) {
 
   const skippedEl = document.getElementById('analysis-live-skipped-runs');
   if (skippedEl && showSkipped) {
-    skippedEl.textContent = `${skippedRate}% (${skippedRuns}/${totalRunsInStats})`;
+    skippedEl.textContent = `${window.BestiaryModAPI.i18n.formatNumber(skippedRate, 2)}% (${skippedRuns}/${totalRunsInStats})`;
     skippedEl.style.color = SKIPPED_RUN_COLOR;
   }
 }
@@ -3233,7 +3233,7 @@ function updateBasicLiveStatsDisplay(status) {
   if (completionRateEl) {
     const isComplete = parseFloat(status.completionRate) === 100;
     completionRateEl.style.color = isComplete ? '#2ecc71' : '#aaa';
-    completionRateEl.textContent = `${t('mods.boardAnalyzer.completionRateLabel')} ${status.completionRate}%`;
+    completionRateEl.textContent = `${t('mods.boardAnalyzer.completionRateLabel')} ${window.BestiaryModAPI.i18n.formatNumber(status.completionRate, 2)}%`;
   }
 }
 
@@ -3243,7 +3243,7 @@ function updateAdvancedLiveStatsDisplay(status) {
     if (el) el.textContent = text;
   };
 
-  setText('analysis-live-splus-rate', `${status.sPlusRate}% (${status.sPlusCount}/${status.totalRunsInStats})`);
+  setText('analysis-live-splus-rate', `${window.BestiaryModAPI.i18n.formatNumber(status.sPlusRate, 2)}% (${status.sPlusCount}/${status.totalRunsInStats})`);
 
   const sPlusBreakdownEl = document.getElementById('analysis-live-splus-breakdown');
   if (sPlusBreakdownEl) {
@@ -3256,7 +3256,7 @@ function updateAdvancedLiveStatsDisplay(status) {
         label.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 10px; font-style: italic;';
 
         const value = document.createElement('div');
-        value.textContent = `${rate}% (${count}/${status.totalRunsInStats})`;
+        value.textContent = `${window.BestiaryModAPI.i18n.formatNumber(rate, 2)}% (${count}/${status.totalRunsInStats})`;
         const textColor = window.BARunsChart.sPlusColor(rankPoints, highestRankPoints);
         value.style.cssText = `text-align: right; color: ${textColor}; font-style: italic;`;
 
@@ -3268,7 +3268,7 @@ function updateAdvancedLiveStatsDisplay(status) {
 
   const completionEl = document.getElementById('analysis-live-completion-rate');
   if (completionEl) {
-    completionEl.textContent = `${status.completionRate}% (${status.completedRuns}/${status.totalRunsInStats})`;
+    completionEl.textContent = `${window.BestiaryModAPI.i18n.formatNumber(status.completionRate, 2)}% (${status.completedRuns}/${status.totalRunsInStats})`;
     completionEl.style.color = parseFloat(status.completionRate) === 100 ? '#2ecc71' : 'green';
   }
   const minLabelEl = document.getElementById('analysis-live-min-time-label');
@@ -3294,8 +3294,8 @@ function updateAdvancedLiveStatsDisplay(status) {
   if (expSection) {
     expSection.style.display = status.estimateExperience ? 'contents' : 'none';
     if (status.estimateExperience) {
-      setText('analysis-live-avg-exp', `${status.averageEstimatedExp.toLocaleString()} XP`);
-      setText('analysis-live-total-exp', `${status.totalEstimatedExp.toLocaleString()} XP`);
+      setText('analysis-live-avg-exp', `${window.BestiaryModAPI.i18n.formatNumber(status.averageEstimatedExp)} XP`);
+      setText('analysis-live-total-exp', `${window.BestiaryModAPI.i18n.formatNumber(status.totalEstimatedExp)} XP`);
     }
   }
 
@@ -3595,7 +3595,7 @@ function showResultsModal(results) {
     sPlusRateLabel.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
     
     const sPlusRateValue = document.createElement('div');
-    sPlusRateValue.textContent = `${results.summary.sPlusRate}% (${results.summary.sPlusCount}/${results.summary.totalRuns})`;
+    sPlusRateValue.textContent = `${window.BestiaryModAPI.i18n.formatNumber(results.summary.sPlusRate, 2)}% (${results.summary.sPlusCount}/${results.summary.totalRuns})`;
     sPlusRateValue.style.cssText = 'text-align: right; color: #FFD700;';
     
     // Create S+ rate lines for each unique rank point
@@ -3626,7 +3626,7 @@ function showResultsModal(results) {
         label.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 10px; font-style: italic;';
         
         const value = document.createElement('div');
-        value.textContent = `${rate}% (${count}/${results.summary.totalRuns})`;
+        value.textContent = `${window.BestiaryModAPI.i18n.formatNumber(rate, 2)}% (${count}/${results.summary.totalRuns})`;
         
         const highestRankPoints = sortedRankPoints[0];
         const textColor = window.BARunsChart.sPlusColor(rankPoints, highestRankPoints);
@@ -3642,7 +3642,7 @@ function showResultsModal(results) {
     completionRateLabel.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
     
     const completionRateValue = document.createElement('div');
-    completionRateValue.textContent = `${results.summary.completionRate}% (${results.summary.completedRuns}/${results.summary.totalRuns})`;
+    completionRateValue.textContent = `${window.BestiaryModAPI.i18n.formatNumber(results.summary.completionRate, 2)}% (${results.summary.completedRuns}/${results.summary.totalRuns})`;
     completionRateValue.style.cssText = `text-align: right; color: ${window.BARunsChart.colors.win};`;
 
     const skippedRateLabel = document.createElement('div');
@@ -3650,7 +3650,7 @@ function showResultsModal(results) {
     skippedRateLabel.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
 
     const skippedRateValue = document.createElement('div');
-    skippedRateValue.textContent = `${results.summary.skippedRate}% (${results.summary.skippedRuns}/${results.summary.totalRuns})`;
+    skippedRateValue.textContent = `${window.BestiaryModAPI.i18n.formatNumber(results.summary.skippedRate, 2)}% (${results.summary.skippedRuns}/${results.summary.totalRuns})`;
     skippedRateValue.style.cssText = `text-align: right; color: ${SKIPPED_RUN_COLOR};`;
     
     // Best Time (Min Time) - Dynamic label based on completion status
@@ -3735,7 +3735,7 @@ function showResultsModal(results) {
       avgExpLabel.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
 
       const avgExpValue = document.createElement('div');
-      avgExpValue.textContent = results.summary.averageEstimatedExp.toLocaleString() + ' XP';
+      avgExpValue.textContent = window.BestiaryModAPI.i18n.formatNumber(results.summary.averageEstimatedExp) + ' XP';
       avgExpValue.style.cssText = 'text-align: right; color: #9b59b6;';
 
       const totalExpLabel = document.createElement('div');
@@ -3743,7 +3743,7 @@ function showResultsModal(results) {
       totalExpLabel.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
 
       const totalExpValue = document.createElement('div');
-      totalExpValue.textContent = results.summary.totalEstimatedExp.toLocaleString() + ' XP';
+      totalExpValue.textContent = window.BestiaryModAPI.i18n.formatNumber(results.summary.totalEstimatedExp) + ' XP';
       totalExpValue.style.cssText = 'text-align: right; color: #9b59b6; cursor: help; text-decoration: underline solid; text-underline-offset: 3px;';
 
       // Build level-up tooltip for ally creatures

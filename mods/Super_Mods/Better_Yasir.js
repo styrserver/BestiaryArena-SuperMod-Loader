@@ -479,23 +479,12 @@
         }
       }
       
-      // Format inventory quantity for display (e.g. 1234 -> "1,2k", 100000 -> "100k"); uses comma as decimal separator
+      // Format inventory quantity for display (e.g. 1234 -> "1.2k", or "1,2k" in Portuguese; 100000 -> "100k")
       function formatQuantityDisplay(num) {
         if (num == null || typeof num !== 'number' || num < 0) return '0';
-        const locale = 'sv-SE'; // comma as decimal separator (1,7k)
         if (num < 1000) return String(num);
-        if (num < 1e6) {
-          const k = num / 1000;
-          const formatted = k % 1 === 0
-            ? k.toLocaleString(locale, { maximumFractionDigits: 0 })
-            : k.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-          return formatted + 'k';
-        }
-        const m = num / 1e6;
-        const formattedM = m % 1 === 0
-          ? m.toLocaleString(locale, { maximumFractionDigits: 0 })
-          : m.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-        return formattedM + 'M';
+        const [scaled, suffix] = num < 1e6 ? [num / 1000, 'k'] : [num / 1e6, 'M'];
+        return window.BestiaryModAPI.i18n.formatNumber(scaled, scaled % 1 === 0 ? 0 : 1) + suffix;
       }
       
       // Set quantity span display (abbreviated) and raw value for parsing
@@ -781,9 +770,9 @@
         return text === '' || text.includes(outOfStockText) || button.disabled;
       },
         
-        // Format number with commas for thousands separators (cross-browser compatible)
-        formatNumberWithCommas(number) {
-          return number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        // Thousands separators in the game language
+        formatGroupedNumber(number) {
+          return window.BestiaryModAPI.i18n.formatNumber(number);
         }
       };
       
@@ -883,7 +872,7 @@
             currencyAlt = 'dust';
           }
           
-          button.innerHTML = `<img alt="${currencyAlt}" src="${currencyIcon}" class="pixelated" width="11" height="12">${priceUtils.formatNumberWithCommas(totalPrice)}`;
+          button.innerHTML = `<img alt="${currencyAlt}" src="${currencyIcon}" class="pixelated" width="11" height="12">${priceUtils.formatGroupedNumber(totalPrice)}`;
         } else if (actionType === 'sell') {
           // For sell buttons (exchange section), show dust icon and quantity
           let dustAmount;
@@ -897,11 +886,11 @@
             dustAmount = itemPrice * quantity;
           }
           
-          button.innerHTML = `<img alt="dust" src="/assets/icons/dust.png" class="pixelated" width="11" height="12">${priceUtils.formatNumberWithCommas(dustAmount)}`;
+          button.innerHTML = `<img alt="dust" src="/assets/icons/dust.png" class="pixelated" width="11" height="12">${priceUtils.formatGroupedNumber(dustAmount)}`;
         } else {
           // For other trade buttons, show dust icon and quantity
           const dustAmount = itemPrice * quantity;
-          button.innerHTML = `<img alt="dust" src="/assets/icons/dust.png" class="pixelated" width="11" height="12">${priceUtils.formatNumberWithCommas(dustAmount)}`;
+          button.innerHTML = `<img alt="dust" src="/assets/icons/dust.png" class="pixelated" width="11" height="12">${priceUtils.formatGroupedNumber(dustAmount)}`;
         }
       }
       
@@ -1115,14 +1104,14 @@
       function formatHistoryGoldAmountLabel(amount) {
         return t('mods.betterYasir.historyCostGold').replace(
           /\{amount\}/g,
-          priceUtils.formatNumberWithCommas(Math.round(amount))
+          priceUtils.formatGroupedNumber(Math.round(amount))
         );
       }
       
       function formatHistoryDustAmountLabel(amount) {
         return t('mods.betterYasir.historyCostDust').replace(
           /\{amount\}/g,
-          priceUtils.formatNumberWithCommas(Math.round(amount))
+          priceUtils.formatGroupedNumber(Math.round(amount))
         );
       }
       
@@ -1270,7 +1259,7 @@
           }
           
           const forText = t('mods.betterYasir.for');
-          const costText = totalCost > 0 ? ` ${forText} ${priceUtils.formatNumberWithCommas(totalCost)} ${currency}` : '';
+          const costText = totalCost > 0 ? ` ${forText} ${priceUtils.formatGroupedNumber(totalCost)} ${currency}` : '';
           const confirmKey = actionType === 'buy' ? 'mods.betterYasir.confirmBuy' : 'mods.betterYasir.confirmSell';
           const confirmText = t(confirmKey)
             .replace('{quantity}', quantity)
@@ -1487,7 +1476,7 @@
                   const goldText = goldTextElement.textContent;
                   if (goldText && goldText.match(/\d+/)) {
                     // Update the text content with new gold amount
-                    const newText = goldText.replace(/\d+(?:,\d+)*/, priceUtils.formatNumberWithCommas(playerGold));
+                    const newText = goldText.replace(/\d+(?:[.,]\d+)*/, priceUtils.formatGroupedNumber(playerGold));
                     goldTextElement.textContent = newText;
                   }
                 }
@@ -1505,7 +1494,7 @@
                   if (goldTextElement) {
                     const goldText = goldTextElement.textContent;
                                   if (goldText && goldText.match(/\d+/)) {
-                    const newText = goldText.replace(/\d+(?:,\d+)*/, priceUtils.formatNumberWithCommas(playerGold));
+                    const newText = goldText.replace(/\d+(?:[.,]\d+)*/, priceUtils.formatGroupedNumber(playerGold));
                     goldTextElement.textContent = newText;
                   }
                   }
@@ -1526,7 +1515,7 @@
                   const dustText = dustTextElement.textContent;
                   if (dustText && dustText.match(/\d+/)) {
                     // Update the text content with new dust amount
-                    const newText = dustText.replace(/\d+(?:,\d+)*/, priceUtils.formatNumberWithCommas(playerDust));
+                    const newText = dustText.replace(/\d+(?:[.,]\d+)*/, priceUtils.formatGroupedNumber(playerDust));
                     dustTextElement.textContent = newText;
                   }
                 }
@@ -3283,7 +3272,7 @@
       }
       
       function formatYasirPoAmount(n) {
-        return priceUtils.formatNumberWithCommas(Math.round(n));
+        return priceUtils.formatGroupedNumber(Math.round(n));
       }
       
       /** Dice manipulators: qty is Yasir listing count (1 listing = 30 rare or 10 mythic). */

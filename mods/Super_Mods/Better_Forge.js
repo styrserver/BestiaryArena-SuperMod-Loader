@@ -2428,7 +2428,7 @@
 
   function formatDustDisplay(amount) {
     const safe = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
-    return safe.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return window.BestiaryModAPI.i18n.formatNumber(safe);
   }
 
   function getUserCurrentDust() {

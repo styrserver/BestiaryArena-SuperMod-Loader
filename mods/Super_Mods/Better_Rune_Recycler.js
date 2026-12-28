@@ -1252,7 +1252,7 @@
       updateStatusMessage(t('mods.betterRuneRecycler.readyCycles')
         .replace('{cycles}', String(cycles))
         .replace('{runes}', String(cycles * 3))
-        .replace('{gold}', goldCost.toLocaleString()));
+        .replace('{gold}', window.BestiaryModAPI.i18n.formatNumber(goldCost)));
     }
   }
 
@@ -1331,13 +1331,13 @@
     // Update gold spent
     const goldSpentStat = document.getElementById('gold-spent-stat');
     if (goldSpentStat) {
-      goldSpentStat.textContent = recyclingStats.goldSpent.toLocaleString();
+      goldSpentStat.textContent = window.BestiaryModAPI.i18n.formatNumber(recyclingStats.goldSpent);
     }
 
     // Update cycles completed (show count only)
     const cyclesCompletedStat = document.getElementById('cycles-completed-stat');
     if (cyclesCompletedStat) {
-      cyclesCompletedStat.textContent = recyclingStats.cyclesCompleted.toLocaleString();
+      cyclesCompletedStat.textContent = window.BestiaryModAPI.i18n.formatNumber(recyclingStats.cyclesCompleted);
     }
   }
 

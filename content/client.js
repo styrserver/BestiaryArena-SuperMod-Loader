@@ -2972,6 +2972,15 @@ window.SuperModLink = window.SuperModLink || (() => {
     return translation;
   }
   
+  // Intl formatters are slow to build and some panels format on every tick, so each locale + options pair is kept.
+  const numberFormatters = new Map();
+  function formatNumber(value, options, locale = currentLocale) {
+    const intlOptions = typeof options === 'number' ? { minimumFractionDigits: options, maximumFractionDigits: options } : options;
+    const key = locale + JSON.stringify(intlOptions || null);
+    if (!numberFormatters.has(key)) numberFormatters.set(key, new Intl.NumberFormat(locale, intlOptions));
+    return numberFormatters.get(key).format(value);
+  }
+
   const MOD_TOGGLE_SIZE = 35;
   const MOD_TOGGLE_MARGIN = 10;
   const MOD_TOGGLE_GAP = 10;
@@ -3864,7 +3873,16 @@ window.SuperModLink = window.SuperModLink || (() => {
     i18n: {
       t: translateKey,
       getLocale: () => currentLocale,
-      getSupportedLocales: () => ['en-US', 'pt-BR']
+      getSupportedLocales: () => ['en-US', 'pt-BR'],
+      /**
+       * Format a number for display in the game language: "29,677" / "1.7" in English, "29.677" / "1,7" in Portuguese.
+       * Never parse the result back or store it.
+       * @param {number} value
+       * @param {number|Intl.NumberFormatOptions} [options] a number means exactly that many decimals
+       * @param {string} [locale] only for text that is not in the game language
+       * @returns {string}
+       */
+      formatNumber
     },
 
     util: {

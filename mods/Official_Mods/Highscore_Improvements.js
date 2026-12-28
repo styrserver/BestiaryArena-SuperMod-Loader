@@ -681,7 +681,7 @@ function buildSummaryEntries(mapCodes, rooms, best, roomsHighscores, you, yourNa
 function formatTickImprovementText(tickDelta, yourTicks) {
   if (tickDelta === null) return t('mods.highscore.ticksUnavailable');
   if (tickDelta > 0) {
-    const pct = yourTicks > 0 ? ((tickDelta / yourTicks) * 100).toFixed(1) : '0.0';
+    const pct = yourTicks > 0 ? window.BestiaryModAPI.i18n.formatNumber((tickDelta / yourTicks) * 100, 1) : window.BestiaryModAPI.i18n.formatNumber(0, 1);
     return `+${tickDelta} ticks (${pct}%)`;
   }
   if (tickDelta < 0) {
@@ -1081,7 +1081,7 @@ function getYourBestForRunsSite(code) {
 
 function formatRunsSiteChance(chance) {
   if (chance === null || chance === undefined) return '?';
-  return chance >= 0.01 ? `${Math.round(chance * 100)}%` : `1 in ${Math.round(1 / chance).toLocaleString()}`;
+  return chance >= 0.01 ? `${Math.round(chance * 100)}%` : `1 in ${window.BestiaryModAPI.i18n.formatNumber(Math.round(1 / chance))}`;
 }
 
 function copyTextToClipboard(text) {
@@ -1365,7 +1365,7 @@ function createTickContent(opportunities, minTheo, hasTickWrData) {
             ? t('mods.highscore.youHoldWr')
             : o.hasWr === false
               ? t('mods.highscore.noWrYet')
-              : `+${o.diff} ticks (${o.pct}%)`}</div>
+              : `+${o.diff} ticks (${window.BestiaryModAPI.i18n.formatNumber(o.pct, 1)}%)`}</div>
         </div>
       `;
       tagImprovementListItem(itemEl, { code: o.code, name: o.name, hasPersonalData: o.hasPersonalData });

@@ -11414,15 +11414,15 @@ async function createVIPListItem(vip, forPanel = false) {
   item.appendChild(createCell(vip.status, '0.9', false, statusTooltip));
   
   // Format rankPoints with locale string (e.g., 386)
-  const rankPointsCell = createCell((vip.rankPoints !== undefined ? vip.rankPoints.toLocaleString() : '0'), '0.9');
+  const rankPointsCell = createCell((vip.rankPoints !== undefined ? window.BestiaryModAPI.i18n.formatNumber(vip.rankPoints) : '0'), '0.9');
   item.appendChild(rankPointsCell);
   
   // Format timeSum with locale string (e.g., 14 181)
-  const timeSumCell = createCell((vip.timeSum !== undefined ? vip.timeSum.toLocaleString() : '0'), '0.9');
+  const timeSumCell = createCell((vip.timeSum !== undefined ? window.BestiaryModAPI.i18n.formatNumber(vip.timeSum) : '0'), '0.9');
   item.appendChild(timeSumCell);
   
   // Format floors with locale string
-  const floorsCell = createCell((vip.floors !== undefined ? vip.floors.toLocaleString() : '0'), '0.9');
+  const floorsCell = createCell((vip.floors !== undefined ? window.BestiaryModAPI.i18n.formatNumber(vip.floors) : '0'), '0.9');
   item.appendChild(floorsCell);
   
   return item;

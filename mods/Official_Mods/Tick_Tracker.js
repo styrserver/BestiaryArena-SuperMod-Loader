@@ -196,7 +196,7 @@ function createTickItem(tickData) {
   // Format tooltip based on grade, completion and seed
   let tooltipText = `${tickData.ticks} ticks`;
   if (config.showMilliseconds) {
-    tooltipText += ` = ${Math.floor(milliseconds).toLocaleString()} ${t('mods.tickTracker.millisecondsSuffix')}`;
+    tooltipText += ` = ${window.BestiaryModAPI.i18n.formatNumber(Math.floor(milliseconds))} ${t('mods.tickTracker.millisecondsSuffix')}`;
   }
   if (tickData.grade) {
     tooltipText += `\nGrade: ${tickData.grade}`;

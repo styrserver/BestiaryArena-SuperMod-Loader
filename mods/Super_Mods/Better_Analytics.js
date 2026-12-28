@@ -480,7 +480,7 @@
         }
 
         const dps = calculateDPSFromDamage(entry.damageValue, resolveFightDurationTicks(options.fightTicks));
-        setText(`(${dps}/s)`);
+        setText(`(${window.BestiaryModAPI.i18n.formatNumber(dps, { useGrouping: false })}/s)`);
         dpsDisplay.style.opacity = frozen ? '0.7' : '1';
         dpsDisplay.style.fontStyle = frozen ? 'italic' : 'normal';
         dpsDisplay.removeAttribute('title');
@@ -2021,7 +2021,7 @@
         if (valueEl) {
             if (slowMotionEnabled) {
                 const factor = getSandboxSpeedFactor();
-                valueEl.textContent = `${gameSpeedPercent}% (${factor.toFixed(2)}×)`;
+                valueEl.textContent = `${gameSpeedPercent}% (${window.BestiaryModAPI.i18n.formatNumber(factor, 2)}×)`;
                 valueEl.style.display = '';
             } else {
                 valueEl.textContent = '';
@@ -4628,7 +4628,7 @@
         if (ticks == null || !Number.isFinite(ticks)) return { value: '—', suffix: '' };
         const rounded = Math.round(ticks * 10) / 10;
         const label = Math.abs(rounded) === 1 ? 'tick' : 'ticks';
-        return { value: String(rounded), suffix: ` ${label}` };
+        return { value: window.BestiaryModAPI.i18n.formatNumber(rounded, { useGrouping: false }), suffix: ` ${label}` };
     }
 
     function formatTicks(ticks) {
@@ -4656,7 +4656,7 @@
 
     function formatUnitStatDisplay(statKey, value) {
         if (value == null || !Number.isFinite(value)) return '—';
-        return String(normalizeUnitStatValue(statKey, value));
+        return window.BestiaryModAPI.i18n.formatNumber(normalizeUnitStatValue(statKey, value), { useGrouping: false });
     }
 
     function formatStatChangeValue(statKey, value) {
@@ -4669,10 +4669,10 @@
         if (isTickStatTrackKey(statKey)) {
             const rounded = Math.round(delta * 10) / 10;
             const sign = rounded > 0 ? '+' : '';
-            return `${sign}${rounded}`;
+            return `${sign}${window.BestiaryModAPI.i18n.formatNumber(rounded, { useGrouping: false })}`;
         }
         const sign = delta > 0 ? '+' : '';
-        return `${sign}${delta}`;
+        return `${sign}${window.BestiaryModAPI.i18n.formatNumber(delta, { useGrouping: false })}`;
     }
 
     function isStatChangeBeneficial(statKey, delta) {
@@ -13022,7 +13022,7 @@
     function formatBattleLogStatWithRate(label, total, fightTicks, rateLabel) {
         if (!total) return null;
         const rate = computeStatRate(total, fightTicks);
-        const rateStr = rate > 0 ? ` (${rate} ${rateLabel})` : '';
+        const rateStr = rate > 0 ? ` (${window.BestiaryModAPI.i18n.formatNumber(rate, { useGrouping: false })} ${rateLabel})` : '';
         return `  ${label}: ${total}${rateStr}`;
     }
 
@@ -13041,12 +13041,12 @@
         const parts = [];
         if (teamStats.damageDealt) {
             const dps = fightTicks > 0 ? calculateDPSFromDamage(teamStats.damageDealt, fightTicks) : 0;
-            const dpsStr = dps > 0 ? ` · ${dps} DPS` : '';
+            const dpsStr = dps > 0 ? ` · ${window.BestiaryModAPI.i18n.formatNumber(dps, { useGrouping: false })} DPS` : '';
             parts.push(`${teamStats.damageDealt} ${t('mods.betterAnalytics.exportSummaryDamageShort')}${dpsStr}`);
         }
         if (teamStats.healingDone) {
             const hps = fightTicks > 0 ? calculateDPSFromDamage(teamStats.healingDone, fightTicks) : 0;
-            const hpsStr = hps > 0 ? ` · ${hps} HPS` : '';
+            const hpsStr = hps > 0 ? ` · ${window.BestiaryModAPI.i18n.formatNumber(hps, { useGrouping: false })} HPS` : '';
             parts.push(`${teamStats.healingDone} ${t('mods.betterAnalytics.exportSummaryHealingShort')}${hpsStr}`);
         }
         if (teamStats.kills || teamStats.deaths) {
@@ -13059,7 +13059,7 @@
     function formatBattleLogDamageShare(amount, teamTotal) {
         if (!amount || !teamTotal) return '';
         const pct = Math.round((amount / teamTotal) * 1000) / 10;
-        return tReplace('mods.betterAnalytics.exportSummaryDamageShare', { percent: pct });
+        return tReplace('mods.betterAnalytics.exportSummaryDamageShare', { percent: window.BestiaryModAPI.i18n.formatNumber(pct) });
     }
 
     function splitBattleLogCreatureStats(statsMap) {
@@ -13266,7 +13266,7 @@
         if (!total) return '';
         const rate = computeStatRate(total, fightTicks);
         const rateStr = rate > 0
-            ? ` <span class="bs-log-summary-rate">(${rate} ${rateLabel})</span>`
+            ? ` <span class="bs-log-summary-rate">(${window.BestiaryModAPI.i18n.formatNumber(rate, { useGrouping: false })} ${rateLabel})</span>`
             : '';
         return `<div class="bs-log-summary-stat"><span class="bs-label">${escapeHtml(label)}:</span> ${total}${rateStr}</div>`;
     }
@@ -13444,7 +13444,7 @@
     }
 
     function fmtCalcNum(n) {
-        return String(Number(Number(n).toFixed(2)));
+        return window.BestiaryModAPI.i18n.formatNumber(Number(n), { maximumFractionDigits: 2, useGrouping: false });
     }
 
     // Advanced metrics for one damage line: how raw damage became the applied number. Game rule:
@@ -14549,7 +14549,7 @@
     function formatTicksCompact(ticks, suffix) {
         if (ticks == null || !Number.isFinite(ticks)) return '—';
         const rounded = Math.round(ticks * 10) / 10;
-        return `${rounded}${suffix}`;
+        return `${window.BestiaryModAPI.i18n.formatNumber(rounded, { useGrouping: false })}${suffix}`;
     }
 
     function renderCompactSummary(unit) {

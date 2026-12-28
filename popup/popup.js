@@ -615,6 +615,9 @@ async function updateStorageUsage() {
     }
     
     // Format bytes to human-readable
+    const storedLang = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    const popupLocale = storedLang || (navigator.language.toLowerCase().startsWith('pt') ? 'pt-BR' : 'en-US');
+    const formatSize = (size) => size.toLocaleString(popupLocale, { maximumFractionDigits: 2 });
     const formatBytes = (bytes) => {
       if (bytes === 0) return '0 B';
       const k = 1024;
@@ -623,10 +626,10 @@ async function updateStorageUsage() {
       
       // If value in KB is >= 1000, show in MB instead
       if (i === 1 && bytes >= 1000 * k) {
-        return parseFloat((bytes / Math.pow(k, 2)).toFixed(2)) + ' ' + sizes[2];
+        return formatSize(bytes / Math.pow(k, 2)) + ' ' + sizes[2];
       }
       
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+      return formatSize(bytes / Math.pow(k, i)) + ' ' + sizes[i];
     };
     
     const storageText = await getTranslation('popup.storage', 'Storage:');

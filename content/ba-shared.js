@@ -634,6 +634,7 @@
   'use strict';
 
   const STAMINA_REGEN_MS = 60000;
+  const STAMINA_HEADER_REDRAW_MS = 250;
 
   function getStaminaFromGameState() {
       try {
@@ -667,6 +668,29 @@
           // fall through
       }
       return null;
+  }
+
+  /**
+   * Calls `callback` shortly after the player state changed (potion, battle cost). The mods read stamina from the
+   * header, which the game redraws after the state update: read inside player.subscribe, it is still the old number.
+   * The header is also the value that enables the Start button, so do not replace it with an exact calculation.
+   * @returns {Function} unsubscribe
+   */
+  function onStaminaChange(callback) {
+      let timer = null;
+      const sub = globalThis.state.player.subscribe(() => {
+          if (timer !== null) return;
+          timer = setTimeout(() => {
+              timer = null;
+              callback();
+          }, STAMINA_HEADER_REDRAW_MS);
+      });
+      return () => {
+          clearTimeout(timer);
+          timer = null;
+          if (typeof sub === 'function') sub();
+          else sub?.unsubscribe?.();
+      };
   }
 
   // Regions in game order with full room lists (getRegionsInOrder only returns id/name)
@@ -839,6 +863,7 @@
 
   window.BAAutomation = {
     getStaminaFromGameState,
+    onStaminaChange,
     getRegionsWithRoomsInOrder,
     getRealRegionName,
     attachSettingsListRowHover,

@@ -7309,19 +7309,8 @@
         const n = Number(num);
         if (!Number.isFinite(n) || n < 0) return '0';
         if (n < 1000) return String(Math.round(n));
-        const locale = 'sv-SE';
-        if (n < 1e6) {
-            const k = n / 1000;
-            const formatted = k % 1 === 0
-                ? k.toLocaleString(locale, { maximumFractionDigits: 0 })
-                : k.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-            return formatted + 'k';
-        }
-        const m = n / 1e6;
-        const formattedM = m % 1 === 0
-            ? m.toLocaleString(locale, { maximumFractionDigits: 0 })
-            : m.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-        return formattedM + 'M';
+        const [scaled, suffix] = n < 1e6 ? [n / 1000, 'k'] : [n / 1e6, 'M'];
+        return window.BestiaryModAPI.i18n.formatNumber(scaled, scaled % 1 === 0 ? 0 : 1) + suffix;
     }
 
     function setCompactResourceDisplay(span, num) {

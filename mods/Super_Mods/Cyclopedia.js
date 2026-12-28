@@ -1575,7 +1575,7 @@ function buildCyclopediaSceneApSlider(sl, D) {
     left.textContent = `${ap} AP`;
     left.style.color = colors.ap;
     const right = document.createElement('span');
-    right.textContent = `+${Number(bonus.toFixed(1))}% attack speed${atCap ? ' (max)' : ''}`;
+    right.textContent = `+${window.BestiaryModAPI.i18n.formatNumber(bonus, { maximumFractionDigits: 1 })}% attack speed${atCap ? ' (max)' : ''}`;
     right.style.color = atCap ? '#ffffff' : colors.bonus;
     row.append(left, right);
     readout.appendChild(row);
@@ -4825,10 +4825,10 @@ function formatCyclopediaUsagePercent(mapCount, totalMaps) {
   return `${Math.floor((mapCount / totalMaps) * 100) || '<1'}%`;
 }
 
-/** "Used on 12 of 80 maps (15%)", the Player usage line of a creature or item. */
+/** "Used on 12 maps (15%)", the Player usage line of a creature or item. */
 function formatCyclopediaUsageLine(mapCount, totalMaps) {
   if (!totalMaps) return 'No saved configurations found.';
-  return `Used on ${mapCount} of ${totalMaps} maps (${formatCyclopediaUsagePercent(mapCount, totalMaps)})`;
+  return `Used on ${mapCount} ${mapCount === 1 ? 'map' : 'maps'} (${formatCyclopediaUsagePercent(mapCount, totalMaps)})`;
 }
 
 /** Creature usage in the player's saved boards (see collectCyclopediaUsage). */
@@ -4936,19 +4936,17 @@ const FormatUtils = {
   },
 
   currency: function(n) {
-    if (n >= 1_000_000_000) return (n / 1_000_000_000).toFixed(2).replace(/\.00$/, '') + 'KKK';
-    if (n >= 1_000_000) return (n / 1_000_000).toFixed(2).replace(/\.00$/, '') + 'KK';
-    if (n >= 1_000) return (n / 1_000).toFixed(2).replace(/\.00$/, '') + 'K';
-    return n.toLocaleString();
+    const [divisor, suffix] = n >= 1_000_000_000 ? [1_000_000_000, 'KKK'] : n >= 1_000_000 ? [1_000_000, 'KK'] : n >= 1_000 ? [1_000, 'K'] : [1, ''];
+    return window.BestiaryModAPI.i18n.formatNumber(n / divisor, { maximumFractionDigits: 2 }) + suffix;
   },
 
-  number: function(n) { return n !== undefined ? n.toLocaleString() : '-'; },
+  number: function(n) { return n !== undefined ? window.BestiaryModAPI.i18n.formatNumber(n) : '-'; },
 
-  /** 7825 -> "7.8k", 1250000 -> "1.3M"; smaller numbers stay as they are. */
+  /** 7825 -> "7.8k" ("7,8k" in Portuguese), 1250000 -> "1.3M"; smaller numbers stay as they are. */
   compact: function(n) {
     n = Number(n) || 0;
-    if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-    if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
+    if (n >= 1_000_000) return window.BestiaryModAPI.i18n.formatNumber(n / 1_000_000, 1) + 'M';
+    if (n >= 1_000) return window.BestiaryModAPI.i18n.formatNumber(n / 1_000, 1) + 'k';
     return String(n);
   },
 
@@ -11661,7 +11659,7 @@ const COMBAT_DEFAULT_ATTACK_DELAY_TICKS = 32;
 const COMBAT_MS_PER_TICK = 62.5;
 
 function formatCombatNumber(value, maxDecimals = 2) {
-  return String(Number(value.toFixed(maxDecimals)));
+  return window.BestiaryModAPI.i18n.formatNumber(value, { maximumFractionDigits: maxDecimals, useGrouping: false });
 }
 
 /** A duration given in ticks, shown in seconds (default) or ticks per `cyclopediaState.combatTimeUnit`. */
@@ -17166,7 +17164,7 @@ function createStatisticsSection(selectedMap, leaderboardData) {
         rankCell.style.justifyContent = 'center';
         rankCell.style.position = 'relative';
         if (run.points) {
-          rankCell.textContent = run.points.toLocaleString();
+          rankCell.textContent = FormatUtils.number(run.points);
           
         } else {
           rankCell.textContent = 'N/A';
@@ -17628,24 +17626,24 @@ function createStatisticsSection(selectedMap, leaderboardData) {
       
       let rankPointsHtml = '';
       if (allowGlobalWorldRecords && bestRankPoints > 0) {
-        const bestRankDisplay = `${bestRankPoints.toLocaleString()}${bestRankTicks !== undefined && bestRankTicks !== null ? ` (${bestRankTicks} ticks)` : ' (null)'}`;
+        const bestRankDisplay = `${FormatUtils.number(bestRankPoints)}${bestRankTicks !== undefined && bestRankTicks !== null ? ` (${bestRankTicks} ticks)` : ' (null)'}`;
         rankPointsHtml = `
           <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="margin-bottom: 4px; color: ${COLOR_CONSTANTS.RECORD};">World Record</div>
-          <div style="margin-bottom: 2px; font-size: 12px; color: #fff; ${statsLineTruncate}" title="${bestRankDisplay}">${bestRankPoints.toLocaleString()}${bestRankTicks !== undefined && bestRankTicks !== null ? ` <i style="color: #aaa;">(${bestRankTicks} ticks)</i>` : ' (null)'}</div>
+          <div style="margin-bottom: 2px; font-size: 12px; color: #fff; ${statsLineTruncate}" title="${bestRankDisplay}">${FormatUtils.number(bestRankPoints)}${bestRankTicks !== undefined && bestRankTicks !== null ? ` <i style="color: #aaa;">(${bestRankTicks} ticks)</i>` : ' (null)'}</div>
           <div data-stats-player-slot></div>
         `;
         if (hasYourRankData) {
-          const yourRankDisplay = `${yourRankPoints.toLocaleString()}${yourRankTicks !== undefined && yourRankTicks !== null ? ` (${yourRankTicks} ticks)` : ' (null)'}`;
+          const yourRankDisplay = `${FormatUtils.number(yourRankPoints)}${yourRankTicks !== undefined && yourRankTicks !== null ? ` (${yourRankTicks} ticks)` : ' (null)'}`;
           rankPointsHtml += `
             <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="margin-bottom: 4px; color: ${COLOR_CONSTANTS.PERSONAL};">Your Best</div>
-            <div style="font-size: 12px; color: ${COLOR_CONSTANTS.SOFT}; ${statsLineTruncate}" title="${yourRankDisplay}">${yourRankPoints.toLocaleString()}${yourRankTicks !== undefined && yourRankTicks !== null ? ` <i style="color: #aaa;">(${yourRankTicks} ticks)</i>` : ' (null)'}</div>
+            <div style="font-size: 12px; color: ${COLOR_CONSTANTS.SOFT}; ${statsLineTruncate}" title="${yourRankDisplay}">${FormatUtils.number(yourRankPoints)}${yourRankTicks !== undefined && yourRankTicks !== null ? ` <i style="color: #aaa;">(${yourRankTicks} ticks)</i>` : ' (null)'}</div>
           `;
         }
       } else if (hasYourRankData) {
-        const yourRankDisplay = `${yourRankPoints.toLocaleString()}${yourRankTicks !== undefined && yourRankTicks !== null ? ` (${yourRankTicks} ticks)` : ''}`;
+        const yourRankDisplay = `${FormatUtils.number(yourRankPoints)}${yourRankTicks !== undefined && yourRankTicks !== null ? ` (${yourRankTicks} ticks)` : ''}`;
         rankPointsHtml = `
           <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="margin-bottom: 4px; color: ${COLOR_CONSTANTS.PERSONAL};">Your Best</div>
-          <div style="font-size: 12px; color: ${COLOR_CONSTANTS.SOFT}; ${statsLineTruncate}" title="${yourRankDisplay}">${yourRankPoints.toLocaleString()}${yourRankTicks !== undefined && yourRankTicks !== null ? ` <i style="color: #aaa;">(${yourRankTicks} ticks)</i>` : ''}</div>
+          <div style="font-size: 12px; color: ${COLOR_CONSTANTS.SOFT}; ${statsLineTruncate}" title="${yourRankDisplay}">${FormatUtils.number(yourRankPoints)}${yourRankTicks !== undefined && yourRankTicks !== null ? ` <i style="color: #aaa;">(${yourRankTicks} ticks)</i>` : ''}</div>
         `;
       } else {
         rankPointsHtml = `<div style="color: ${COLOR_CONSTANTS.UNOWNED}; font-size: 12px;">No records yet</div>`;
@@ -18542,14 +18540,14 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   function updateSpeedrunDisplay() {
     const speedrunValue = statsContainer.querySelector('.speedrun-total-ticks');
     if (speedrunValue) {
-      speedrunValue.textContent = `${totalTicks.toLocaleString()} / ${totalWRTicks > 0 ? totalWRTicks.toLocaleString() : '—'} ticks`;
+      speedrunValue.textContent = `${FormatUtils.number(totalTicks)} / ${totalWRTicks > 0 ? FormatUtils.number(totalWRTicks) : '—'} ticks`;
       speedrunValue.style.color = totalWRTicks > 0 && totalTicks <= totalWRTicks ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.RECORD;
     }
     
     // Update raid speedrun display if it exists
     const raidSpeedrunValue = statsContainer.querySelector('.speedrun-raid-ticks');
     if (raidSpeedrunValue) {
-      raidSpeedrunValue.textContent = `Raids: ${totalRaidTicks.toLocaleString()} / ${totalWRRaidTicks > 0 ? totalWRRaidTicks.toLocaleString() : '—'} ticks`;
+      raidSpeedrunValue.textContent = `Raids: ${FormatUtils.number(totalRaidTicks)} / ${totalWRRaidTicks > 0 ? FormatUtils.number(totalWRRaidTicks) : '—'} ticks`;
       raidSpeedrunValue.style.color = totalWRRaidTicks > 0 && totalRaidTicks <= totalWRRaidTicks ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.RECORD;
     }
   }
@@ -18620,7 +18618,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   
   const speedrunValue = document.createElement('div');
   speedrunValue.className = 'speedrun-total-ticks';
-  speedrunValue.textContent = `${totalTicks.toLocaleString()} / — ticks`;
+  speedrunValue.textContent = `${FormatUtils.number(totalTicks)} / — ticks`;
   speedrunValue.classList.add(FONT_CONSTANTS.SIZES.BODY);
   speedrunValue.style.color = COLOR_CONSTANTS.RECORD;
   speedrunDiv.appendChild(speedrunValue);
@@ -18629,7 +18627,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   if (totalRaidMaps > 0) {
     const raidSpeedrunValue = document.createElement('div');
     raidSpeedrunValue.className = 'speedrun-raid-ticks';
-    raidSpeedrunValue.textContent = `Raids: ${totalRaidTicks.toLocaleString()} / — ticks`;
+    raidSpeedrunValue.textContent = `Raids: ${FormatUtils.number(totalRaidTicks)} / — ticks`;
     raidSpeedrunValue.classList.add(FONT_CONSTANTS.SIZES.SMALL);
     raidSpeedrunValue.style.color = COLOR_CONSTANTS.RECORD;
     raidSpeedrunValue.style.marginTop = '6px';
@@ -18653,7 +18651,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   rankPointsDiv.appendChild(rankPointsLabel);
   
   const rankPointsValue = document.createElement('div');
-  rankPointsValue.textContent = `${totalRankPoints.toLocaleString()} / ${maxRankPoints.toLocaleString()} points`;
+  rankPointsValue.textContent = `${FormatUtils.number(totalRankPoints)} / ${FormatUtils.number(maxRankPoints)} points`;
   rankPointsValue.classList.add(FONT_CONSTANTS.SIZES.BODY);
   rankPointsValue.style.color = totalRankPoints === maxRankPoints ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.RECORD;
   rankPointsDiv.appendChild(rankPointsValue);
@@ -18661,7 +18659,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   // Show raid rank points if there are any raids in the region
   if (totalRaidMaps > 0) {
     const raidRankPointsValue = document.createElement('div');
-    raidRankPointsValue.textContent = `Raids: ${totalRaidRankPoints.toLocaleString()} / ${maxRaidRankPoints.toLocaleString()} points`;
+    raidRankPointsValue.textContent = `Raids: ${FormatUtils.number(totalRaidRankPoints)} / ${FormatUtils.number(maxRaidRankPoints)} points`;
     raidRankPointsValue.classList.add(FONT_CONSTANTS.SIZES.SMALL);
     raidRankPointsValue.style.color = totalRaidRankPoints === maxRaidRankPoints ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.RECORD;
     raidRankPointsValue.style.marginTop = '6px';
@@ -18685,7 +18683,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   floorsDiv.appendChild(floorsLabel);
   
   const floorsValue = document.createElement('div');
-  floorsValue.textContent = `${totalFloors.toLocaleString()} / ${maxFloors.toLocaleString()} floors`;
+  floorsValue.textContent = `${FormatUtils.number(totalFloors)} / ${FormatUtils.number(maxFloors)} floors`;
   floorsValue.classList.add(FONT_CONSTANTS.SIZES.BODY);
   floorsValue.style.color = totalFloors === maxFloors ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.RECORD;
   floorsDiv.appendChild(floorsValue);
@@ -18693,7 +18691,7 @@ function createRegionStatisticsSection(regionId, mapsInRegion, leaderboardData) 
   // Show raid floors if there are any raids in the region
   if (totalRaidMaps > 0) {
     const raidFloorsValue = document.createElement('div');
-    raidFloorsValue.textContent = `Raids: ${totalRaidFloors.toLocaleString()} / ${maxRaidFloors.toLocaleString()} floors`;
+    raidFloorsValue.textContent = `Raids: ${FormatUtils.number(totalRaidFloors)} / ${FormatUtils.number(maxRaidFloors)} floors`;
     raidFloorsValue.classList.add(FONT_CONSTANTS.SIZES.SMALL);
     raidFloorsValue.style.color = totalRaidFloors === maxRaidFloors ? COLOR_CONSTANTS.PERSONAL : COLOR_CONSTANTS.RECORD;
     raidFloorsValue.style.marginTop = '6px';
@@ -21218,7 +21216,7 @@ function createInventoryTabPage(selectedCreature, selectedEquipment, selectedInv
         const upgradeableItems = (inventoryDatabase && inventoryDatabase.upgradeableItems) || [];
         const isUpgradeable = upgradeableItems.includes(itemKey);
         const formattedCount = currencyKeys.includes(itemKey)
-          ? `<span style=\"color: ${COLOR_CONSTANTS.PRIMARY}; cursor: help;\" title=\"${count.toLocaleString()}\">${FormatUtils.currency(count)}</span>`
+          ? `<span style=\"color: ${COLOR_CONSTANTS.PRIMARY}; cursor: help;\" title=\"${FormatUtils.number(count)}\">${FormatUtils.currency(count)}</span>`
           : upgradeKeys.includes(itemKey)
           ? `<span style=\"color: ${COLOR_CONSTANTS.WARNING}; font-style: italic;\">${isUpgradeable ? 'Upgradeable' : 'One-time purchase'}</span>`
           : `<span style=\"color: ${COLOR_CONSTANTS.PRIMARY};\">${count}</span>`;
@@ -22161,7 +22159,7 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
         const end = Math.min(offset + currentRankings.length, total);
         paginationInfo.textContent = total === 0
           ? 'No results'
-          : `Showing ${start.toLocaleString()}–${end.toLocaleString()} of ${total.toLocaleString()}`;
+          : `Showing ${FormatUtils.number(start)}–${FormatUtils.number(end)} of ${FormatUtils.number(total)}`;
 
         const atFirstPage = offset <= 0;
         const atLastPage = offset + limit >= total || currentRankings.length === 0;
@@ -22228,17 +22226,17 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
           const cellData = [
             `${rankIcon} #${displayRank}`,
             ranking.name,
-            ranking.level.toLocaleString(),
-            ranking.successfulRuns.toLocaleString(),
-            ranking.rankPoints.toLocaleString(),
-            ranking.timeSum.toLocaleString(),
-            (ranking.floors !== undefined ? ranking.floors.toLocaleString() : '0'),
-            ranking.dailySeashell.toLocaleString(),
-            ranking.huntingTasks.toLocaleString(),
-            ranking.raids.toLocaleString(),
-            ranking.perfectCreatures.toLocaleString(),
-            ranking.bisEquipment.toLocaleString(),
-            (ranking.allCards ?? 0).toLocaleString()
+            FormatUtils.number(ranking.level),
+            FormatUtils.number(ranking.successfulRuns),
+            FormatUtils.number(ranking.rankPoints),
+            FormatUtils.number(ranking.timeSum),
+            (ranking.floors !== undefined ? FormatUtils.number(ranking.floors) : '0'),
+            FormatUtils.number(ranking.dailySeashell),
+            FormatUtils.number(ranking.huntingTasks),
+            FormatUtils.number(ranking.raids),
+            FormatUtils.number(ranking.perfectCreatures),
+            FormatUtils.number(ranking.bisEquipment),
+            FormatUtils.number(ranking.allCards ?? 0)
           ];
 
           return cellData.map((text, cellIndex) => {

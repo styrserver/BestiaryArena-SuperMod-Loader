@@ -113,7 +113,17 @@ const currentLocale = api.i18n.getLocale();
 
 // Get supported locales
 const supportedLocales = api.i18n.getSupportedLocales();
+
+// Format a number for display in the game language
+api.i18n.formatNumber(29677);  // '29,677' (English), '29.677' (Portuguese)
+api.i18n.formatNumber(1.7, 1); // '1.7' / '1,7': a number as second argument means exactly that many decimals
+api.i18n.formatNumber(1.234, { maximumFractionDigits: 2 }); // or any Intl.NumberFormat options
 ```
+
+Use `formatNumber` for every number a player sees. Bare `toLocaleString()` follows the browser's language and
+`toFixed()` always writes a dot. Never parse the result back, store it or put it in CSS; logs keep plain numbers.
+Text that is not in the game language (such as the English sent to the phone page) passes its locale as the third
+argument. Badges beside native item counts use `api.util.formatItemCount`, which copies the game's own format.
 
 ### Utility API
 

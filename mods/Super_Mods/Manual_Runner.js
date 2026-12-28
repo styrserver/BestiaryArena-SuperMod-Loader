@@ -3820,10 +3820,10 @@ function formatMilliseconds(ms) {
   if (ms < 1000) {
     return `${Math.round(ms)}ms`;
   } else if (ms < 60000) {
-    return `${(ms / 1000).toFixed(2)}s`;
+    return `${window.BestiaryModAPI.i18n.formatNumber(ms / 1000, 2)}s`;
   } else {
     const minutes = Math.floor(ms / 60000);
-    const seconds = ((ms % 60000) / 1000).toFixed(1);
+    const seconds = window.BestiaryModAPI.i18n.formatNumber((ms % 60000) / 1000, 1);
     return `${minutes}m ${seconds}s`;
   }
 }
@@ -4552,7 +4552,7 @@ async function showResultsModal(results) {
     } else if (config.stopCondition === 'max') {
       // Rank mode: Show rank-related stats
       if (stats.sPlusCount > 0) {
-        appendStatRow(statsContainer, t('mods.manualRunner.sPlusRate'), `${stats.sPlusRate}% (${stats.sPlusCount}/${stats.totalAttempts})`, { valueClass: 'text-gold' });
+        appendStatRow(statsContainer, t('mods.manualRunner.sPlusRate'), `${window.BestiaryModAPI.i18n.formatNumber(stats.sPlusRate, 2)}% (${stats.sPlusCount}/${stats.totalAttempts})`, { valueClass: 'text-gold' });
 
         try {
           const sPlusResults = attempts.filter(a => a.grade === 'S+' && a.rankPoints);
@@ -4569,7 +4569,7 @@ async function showResultsModal(results) {
             sortedRankPoints.forEach(rp => {
               const count = rankPointsCounts[rp];
               const rate = stats.totalAttempts > 0 ? (count / stats.totalAttempts * 100).toFixed(2) : '0.00';
-              appendStatRow(statsContainer, t('mods.manualRunner.sPlusPointsRate').replace('{points}', rp), `${rate}% (${count}/${stats.totalAttempts})`, {
+              appendStatRow(statsContainer, t('mods.manualRunner.sPlusPointsRate').replace('{points}', rp), `${window.BestiaryModAPI.i18n.formatNumber(rate, 2)}% (${count}/${stats.totalAttempts})`, {
                 sub: true,
                 valueColor: window.BARunsChart.sPlusColor(rp, highestRankPoints)
               });

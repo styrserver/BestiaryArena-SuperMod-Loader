@@ -7026,7 +7026,7 @@ function createNPCCooldownManager() {
     const countSpan = document.createElement('span');
     countSpan.setAttribute('translate', 'no');
     countSpan.style.cssText = 'line-height: 1; font-size: 11px; font-family: Arial, Helvetica, sans-serif; color: white; font-weight: bold; text-shadow: 0px 0px 2px black;';
-    countSpan.textContent = count.toLocaleString();
+    countSpan.textContent = window.BestiaryModAPI.i18n.formatNumber(count);
     countOverlay.appendChild(countSpan);
     return countOverlay;
   }
@@ -13103,7 +13103,7 @@ function createNPCCooldownManager() {
             return;
           }
           const amount = await coinsGetter();
-          guildCoinAmountSpan.textContent = Number.isFinite(amount) ? amount.toLocaleString('en-US') : '?';
+          guildCoinAmountSpan.textContent = Number.isFinite(amount) ? window.BestiaryModAPI.i18n.formatNumber(amount) : '?';
         } catch (error) {
           console.error('[Quests Mod][King Tibianus] Error updating guild coins display:', error);
           guildCoinAmountSpan.textContent = '?';
@@ -16229,7 +16229,7 @@ function createNPCCooldownManager() {
             return;
           }
           const amount = await coinsGetter();
-          guildCoinAmountSpan.textContent = Number.isFinite(amount) ? amount.toLocaleString('en-US') : '?';
+          guildCoinAmountSpan.textContent = Number.isFinite(amount) ? window.BestiaryModAPI.i18n.formatNumber(amount) : '?';
         } catch (error) {
           console.error('[Quests Mod][Al Dee] Error updating guild coins display:', error);
           guildCoinAmountSpan.textContent = '?';
