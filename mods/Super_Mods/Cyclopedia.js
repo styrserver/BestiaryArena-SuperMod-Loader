@@ -202,8 +202,6 @@ const LAYOUT_CONSTANTS = {
   CREATURE_DETAIL_OWNED_COL_MIN_WIDTH: 172, // fits four owned-creature tiles
   // Creature detail columns: info / location / owned creatures.
   CREATURE_DETAIL_COL_PERCENTS: [40, 35, 25],
-  EQUIPMENT_DETAIL_COL_MIN: 280,
-  EQUIPMENT_OWNED_COL_MIN: 220,
   MAPS_DETAIL_COL_MIN: 150,
   MAPS_DETAIL_COL_MAX: 230,
   MAPS_STAT_COL_MIN: 250, // stack below 400px; stat cards are unreadable at ~110px
@@ -10999,7 +10997,10 @@ function relaxStackedColumnChildren(parent, relaxed) {
   });
 }
 
-function setupCyclopediaStackableColumnsLayout({ container, columns, stackThreshold, relaxScroll = [], afterApply }) {
+/** Detail panes shorter than this (landscape phones) stack and scroll as one, whatever their width. */
+const SHORT_DETAIL_PANE_HEIGHT = 320;
+
+function setupCyclopediaStackableColumnsLayout({ container, columns, stackThreshold, stackMinHeight = 0, relaxScroll = [], afterApply }) {
   if (!container || !columns?.length) return;
 
   const frameBorderRight = '6px solid transparent';
@@ -11011,7 +11012,7 @@ function setupCyclopediaStackableColumnsLayout({ container, columns, stackThresh
     const width = container.clientWidth;
     if (!width) return;
 
-    const shouldStack = width < stackThreshold;
+    const shouldStack = width < stackThreshold || container.clientHeight < stackMinHeight;
     const modeChanged = shouldStack !== stacked;
 
     if (shouldStack) {
@@ -13611,6 +13612,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
       creatureCol1Width + LAYOUT_CONSTANTS.CREATURE_DETAIL_FLEX_COL_MIN + LAYOUT_CONSTANTS.CREATURE_DETAIL_OWNED_COL_MIN_WIDTH,
       creatureCol1Width / (LAYOUT_CONSTANTS.CREATURE_DETAIL_COL_PERCENTS[0] / 100)
     ),
+    stackMinHeight: SHORT_DETAIL_PANE_HEIGHT,
     columns: [
       { el: col1 },
       { el: col2 },
@@ -19896,7 +19898,8 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
   // Create top section for equipment details
   const equipDetailsTop = document.createElement('div');
   Object.assign(equipDetailsTop.style, {
-    flex: '0 0 40%', minHeight: '0', width: '100%', display: 'flex',
+    // At least 40%, more when needed: a fixed share squeezes the effect text to 0px on a short window.
+    flex: '0 0 auto', minHeight: '40%', width: '100%', display: 'flex',
     flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start'
   });
 
@@ -19906,7 +19909,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
   // Create bottom section for creature usage info
   const equipDetailsBottom = document.createElement('div');
   Object.assign(equipDetailsBottom.style, {
-    flex: '0 0 55%', minHeight: '0', width: '100%', display: 'flex',
+    flex: '1 1 0', minHeight: '0', width: '100%', display: 'flex',
     flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start',
     borderTop: '2px solid #484848', marginTop: '2px', paddingTop: '2px', boxSizing: 'border-box'
   });
@@ -20297,8 +20300,9 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     tooltipDiv.style.textAlign = 'left';
     tooltipDiv.style.color = COLOR_CONSTANTS.SECONDARY;
     tooltipDiv.style.margin = '0';
-    tooltipDiv.style.overflowY = 'auto';
-    tooltipDiv.style.maxHeight = '80px';
+    tooltipDiv.style.overflowY = 'var(--cyclopedia-effect-overflow, auto)';
+    // Both variables are set in the stacked phone layout, where the whole detail pane scrolls instead.
+    tooltipDiv.style.maxHeight = 'var(--cyclopedia-effect-max-height, 80px)';
     tooltipDiv.style.wordBreak = 'break-word';
     tooltipDiv.style.width = '100%';
     tooltipDiv.style.minWidth = '0';
@@ -20759,7 +20763,9 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
 
   rightCol._relayoutStackableColumns = setupCyclopediaStackableColumnsLayout({
     container: rightCol,
-    stackThreshold: LAYOUT_CONSTANTS.EQUIPMENT_DETAIL_COL_MIN + LAYOUT_CONSTANTS.EQUIPMENT_OWNED_COL_MIN,
+    // Same width as the phone shell: under the stacked list the pane is too short for two columns.
+    stackThreshold: PHONE_SHELL_MAX_WIDTH,
+    stackMinHeight: SHORT_DETAIL_PANE_HEIGHT,
     columns: [
       { el: equipDetailsCol },
       { el: ownedEquipCol, noRightBorder: true }
@@ -20768,7 +20774,12 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
       equipDetailsTop,
       equipDetailsBottom,
       ownedEquipCol.querySelector('div[style*="overflow-y"]')
-    ]
+    ],
+    afterApply: () => {
+      const isStacked = rightCol.style.flexDirection === 'column';
+      equipDetailsTop.style.setProperty('--cyclopedia-effect-max-height', isStacked ? 'none' : '80px');
+      equipDetailsTop.style.setProperty('--cyclopedia-effect-overflow', isStacked ? 'visible' : 'auto');
+    }
   });
   
   // Store the updateRightCol function on the returned element so it can be called externally

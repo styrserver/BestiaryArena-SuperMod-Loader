@@ -261,6 +261,7 @@ Enhances the native Monstrous Cauldron interface with powerful search and filter
 ==== Better Codex ====
 Adds player trading to the native Codex dialog, retitled "Better Codex" with your completion percentage:
 * Player search: when a search matches no cards but is a player's exact name, that player is shown with their outfit and mount, account details and Codex counts (the name links to their profile), the cards you can get from them (click one to ask for it) and give them, with their other missing cards folded away
+* Auto-find cards (in the Codex footer): lists the players who have most of the cards you are missing, with how many you need and how many of your spares they want; click a card to ask for it, Trade to fill in the cards you need from each other (up to 20 a side, you send the offer yourself), or a name to see their cards. Find more, above the list, goes on with the cards nobody had yet, and Back returns to your cards with the search and filter cleared. Your missing cards are shown beside the list, dimmed while nobody found has them; click one to switch Notify me on or off for it (marked with an exclamation mark), and Notify all switches Notify me on for all of them (30 cards at most). Cards they can give are marked gold in the Codex
 * "Only missing cards" in the trade window is remembered
 * Trade player: opens the game's own trade window over the Codex
 * Card holders: below "Search for this card", the players who have it are listed with a trade button

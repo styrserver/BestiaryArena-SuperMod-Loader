@@ -88,6 +88,8 @@
   let previewDialog = null;
   let drawObserver = null;
   let catalogRows = null;
+  // 'category:id' of every card the game allows in a trade.
+  let tradableCards = null;
   let gameLookups = null;
   // When an incomplete set of lookups is read again; 0 once it is complete.
   let lookupsRetryAt = 0;
@@ -131,6 +133,13 @@
   // The lastTradeId the trade dates were last fetched for.
   let datesAskedFor = null;
   let historyView = null;
+  // The last partner search: { running, failed, checked, version, entries: [{ player }], at, owner } and what
+  // it still has to go through: { queue, candidates, tried }. `all` when every missing card is looked up first.
+  let partners = null;
+  // What it shows in place of the game's cards: null, 'list', or the player whose cards are viewed.
+  let partnersView = null;
+  // The game's three-column grid while the partner list has narrowed its preview column.
+  let partnersGrid = null;
 
   // Matched by the search box id, not the title text, so it works in every game language.
   function applyTitle(dialog) {
@@ -209,6 +218,27 @@
   const unknownNames = new Map();
   const UNKNOWN_NAME_MS = 5 * 60 * 1000;
 
+  function httpError(what, response) {
+    const error = new Error(`${what} HTTP ${response.status}`);
+    error.status = response.status;
+    error.retryAfterMs = (Number(response.headers.get('retry-after')) || 0) * 1000;
+    return error;
+  }
+
+  // One call to the game's API, a read unless `write`. Resolves with the response, or throws an httpError.
+  async function trpc(procedure, input, write = false) {
+    const body = JSON.stringify({ 0: { json: input } });
+    const headers = { 'content-type': 'application/json', 'x-game-version': String(globalThis.state?.GAME_VERSION ?? '1') };
+    const url = `/api/trpc/${procedure}?batch=1`;
+    const response = await (write ? fetch(url, { method: 'POST', headers, body }) : fetch(`${url}&input=${encodeURIComponent(body)}`, { headers }));
+    if (!response.ok) throw httpError(procedure, response);
+    return response;
+  }
+
+  async function trpcData(response) {
+    return (await response.json())?.[0]?.result?.data?.json;
+  }
+
   async function fetchPlayer(query) {
     const key = query.toLowerCase();
     if (Date.now() - (unknownNames.get(key) || 0) < UNKNOWN_NAME_MS) return null;
@@ -218,7 +248,7 @@
       unknownNames.set(key, Date.now());
       return null;
     }
-    if (!response.ok) throw new Error(`profile data HTTP ${response.status}`);
+    if (!response.ok) throw httpError('profile data', response);
     const player = (await response.json())?.pageProps?.pageData;
     if (!player?.id || !player.name) {
       console.warn('[Better Codex] Profile data for', query, 'has no player');
@@ -245,9 +275,56 @@
     return null;
   }
 
+  // The game's trade window takes at most this many cards a side.
+  const TRADE_SIDE_MAX = 20;
+
+  // The open trade window with this player: its props, and the React state hook that holds both sides.
+  function findTradeDraft(playerName) {
+    const tab = document.querySelector('[role="dialog"] [id$="-trigger-give"]');
+    let fiber = tab?.[Object.keys(tab).find((key) => key.startsWith('__reactFiber$'))];
+    while (fiber && typeof fiber.memoizedProps?.getInitialDraft !== 'function') fiber = fiber.return;
+    if (!fiber || fiber.memoizedProps.partnerName !== playerName) return null;
+    let hook = fiber.memoizedState;
+    while (hook && !(Array.isArray(hook.memoizedState?.give) && Array.isArray(hook.memoizedState?.get))) hook = hook.next;
+    return { props: fiber.memoizedProps, setDraft: hook?.queue?.dispatch };
+  }
+
+  // Fills both sides of the trade window that is opening. The game's opener takes only one card, so the rest is put
+  // in the window's own draft. An offer already going on with them, or a side already changed, is left alone.
+  async function fillTrade(player, wanted, offered) {
+    const draft = await waitFor(() => findTradeDraft(player.name));
+    if (disposed) return;
+    if (typeof draft?.setDraft !== 'function') {
+      console.warn('[Better Codex] Trade not filled: draft of the trade window not found', { window: !!draft });
+      return;
+    }
+    const { data } = draft.props;
+    if (data?.offer) {
+      console.log('[Better Codex] Trade not filled: an offer with', player.name, 'is open');
+      return;
+    }
+    // The window has both Codexes as they are now, the ones compared before can be minutes old.
+    const copies = (codex, card) => codex?.[card.category]?.[card[CARD_ID_FIELDS[card.category]]] || 0;
+    const side = (cards) => cards.slice(0, TRADE_SIDE_MAX).map((card) => ({ type: 'card', card, amount: 1 }));
+    const get = side(wanted.filter((card) => copies(data?.partnerCodex, card) > 1));
+    const give = side(offered.filter((card) => copies(data?.codex, card) > 1 && !copies(data?.partnerCodex, card)));
+    console.log('[Better Codex] Filling trade with', player.name, '- get', get.length, 'of', wanted.length, '- give', give.length, 'of', offered.length);
+    draft.setDraft((prev) => (prev.give.length || prev.get.length > 1 ? prev : { give, get }));
+  }
+
+  // Opens a trade with every card you need that they have a spare of, rarest first, and every card they lack that
+  // you have a spare of, foils last and else most common first, so the side limit keeps your best spares.
+  function openFullTrade(player) {
+    const { gettable = [], missing = [] } = tradeCards(player) || {};
+    const bare = ({ category, id }) => ({ category, [CARD_ID_FIELDS[category]]: Number(id) });
+    const worth = ({ data }) => cardRarity(data) + (data.foil || data.metadata?.foil ? 10 : 0);
+    return openTradeWith(player, [...gettable].sort((a, b) => cardRarity(b.data) - cardRarity(a.data)).map(bare),
+      missing.filter((card) => card.canGive).sort((a, b) => worth(a) - worth(b)).map(bare));
+  }
+
   // Opens the game's Trades window over the Codex and asks it for a trade with this player, so the
-  // trade window and every rule about who may trade stay the game's. wantedCard pre-fills it.
-  async function openTradeWith(player, wantedCard = null) {
+  // trade window and every rule about who may trade stay the game's. The cards pre-fill it.
+  async function openTradeWith(player, wanted = [], offered = []) {
     if (opening) return;
     opening = true;
     try {
@@ -267,8 +344,10 @@
         console.warn('[Better Codex] No open-trade handler in the Trades window');
         return toast('failed', player.name);
       }
-      console.log('[Better Codex] Opening trade with', player.name, wantedCard || '');
-      openTrade({ id: player.id, name: player.name }, wantedCard);
+      console.log('[Better Codex] Opening trade with', player.name, { wanted, offered });
+      openTrade({ id: player.id, name: player.name }, wanted[0] || null);
+      // Not awaited: no window comes when they can't trade, and another trade must open meanwhile.
+      if (wanted.length > 1 || offered.length) fillTrade(player, wanted, offered).catch((error) => console.warn('[Better Codex] Trade not filled:', error));
     } catch (error) {
       console.error('[Better Codex] Could not open trade:', error);
       toast('failed', player.name);
@@ -567,6 +646,30 @@
     return catalogRows;
   }
 
+  // The game's own list of cards that can be traded, as 'category:id'. It is not the same as any codexAvailability:
+  // besides pack cards it holds some obtainable ones and the exclusive snowman mounts. Cards the game has banned from trades are left out. Null when it cannot be read.
+  function getTradableCards() {
+    if (tradableCards) return tradableCards;
+    try {
+      // The only exported array of bare cards ({ category, <id field> }).
+      const list = Object.values(gameModule('Unknown codex availability')).find((value) => Array.isArray(value) && value.length &&
+        value.every((card) => Number.isInteger(card?.[CARD_ID_FIELDS[card?.category]])));
+      if (list) {
+        // The game keeps its banned cards in a private list, so its own check of an offer's two sides is asked.
+        const checkSides = Object.values(gameModule('return"BANNED_CARD"')).find((value) => typeof value === 'function' && String(value).includes('UNEVEN_SIDES'));
+        if (!checkSides) console.warn('[Better Codex] The game\'s trade check was not found, so banned cards are not left out');
+        const banned = (card) => {
+          const side = [{ type: 'card', card, amount: 1 }];
+          return checkSides?.(side, side) === 'BANNED_CARD';
+        };
+        tradableCards = new Set(list.filter((card) => !banned(card)).map((card) => `${card.category}:${card[CARD_ID_FIELDS[card.category]]}`));
+      } else console.warn('[Better Codex] The game\'s list of tradable cards was not found');
+    } catch (error) {
+      console.warn('[Better Codex] Tradable cards unavailable:', error);
+    }
+    return tradableCards;
+  }
+
   // Card names (outfit, mount and backpack rows carry none) and the game's per-creature sprite
   // offset, which its Codex applies around the creature sprite.
   function getGameLookups() {
@@ -648,26 +751,45 @@
     return gameLookups;
   }
 
+  // The game's own progress resolver for one player's data: card => { count, rarity, foil }. Null when it is not found.
+  function buildResolver({ codex, monsters, equips, rooms, completedRegions = [], highscoreRoomIds = [] }) {
+    const exports = Object.values(gameModule('Unknown codex availability'));
+    const build = exports.find((value) => typeof value === 'function' && String(value).includes('Unknown codex card source'));
+    if (!build) return null;
+    // The game's own grouping of owned creatures, found by shape; the shared helper falls back to its local rule.
+    const groupOwned = exports.find((value) => typeof value === 'function' && value !== build &&
+      String(value).includes('rarityLevel') && String(value).includes('hundo'));
+    return build({
+      codex,
+      // Older games read raw monsters; newer ones read ownedMonsters, one { gameId, count, best } per creature.
+      monsters: monsters || [],
+      ownedMonsters: window.BACodexOwned.owned({ ownedMonsters: groupOwned }, monsters || []),
+      equips: equips || [],
+      rooms: rooms || {},
+      completedRegions: new Set(completedRegions),
+      highscoreRoomIds: new Set(highscoreRoomIds)
+    });
+  }
+
   // Their Codex numbers, counted by the game's own resolver. Per category both counts include the
   // exclusive cards they hold; the overall figure leaves exclusives out of both and counts them apart. Empty when they cannot be counted.
   function codexCounts(player) {
     try {
       const rows = getCatalogRows();
+      const tradable = getTradableCards();
       const data = player.codexData;
-      const resolver = Object.values(gameModule('Unknown codex availability'))
-        .find((value) => typeof value === 'function' && String(value).includes('Unknown codex card source'));
-      if (!rows || !data || !resolver) {
-        console.warn('[Better Codex] Cannot count their Codex:', { rows: !!rows, data: !!data, resolver: !!resolver });
-        return null;
-      }
-      const resolve = resolver({
+      const resolve = data && buildResolver({
         codex: data.codex,
         monsters: (player.monsters || []).filter((monster) => !monster.hidden),
-        equips: player.equips || [],
-        rooms: data.rooms || {},
-        completedRegions: new Set(data.completedRegionIds || []),
-        highscoreRoomIds: new Set(data.highscoreRoomIds || [])
+        equips: player.equips,
+        rooms: data.rooms,
+        completedRegions: data.completedRegionIds || [],
+        highscoreRoomIds: data.highscoreRoomIds || []
       });
+      if (!rows || !tradable || !resolve) {
+        console.warn('[Better Codex] Cannot count their Codex:', { rows: !!rows, tradable: !!tradable, data: !!data, resolver: !!resolve });
+        return null;
+      }
       const counts = { categories: {}, owned: 0, total: 0, exclusives: 0, spares: 0 };
       ['outfit', 'mount', 'monster', 'equip', 'room', 'backpack'].forEach((category) => {
         if (!rows[category]) return;
@@ -677,9 +799,10 @@
         rows[category].forEach((row) => {
           const exclusive = row.codexAvailability === 'exclusive';
           const has = resolve(row.card).count > 0;
-          // Duplicate pack cards, which can be sharded or traded.
-          if (row.codexAvailability === 'pack' && CARD_ID_FIELDS[category]) {
-            counts.spares += Math.max(0, (data.codex?.[category]?.[row.card[CARD_ID_FIELDS[category]]] || 0) - 1);
+          // Duplicate cards that can be traded.
+          const id = row.card[CARD_ID_FIELDS[category]];
+          if (tradable.has(`${category}:${id}`)) {
+            counts.spares += Math.max(0, (data.codex?.[category]?.[id] || 0) - 1);
           }
           if (!exclusive) total++;
           if (!has) return;
@@ -699,13 +822,14 @@
     }
   }
 
-  // Cards only come from packs, so only those can be given away. A spare is any copy above the first.
+  // Only cards the game allows in a trade. A spare is any copy above the first.
   function tradeCards(player) {
     const rows = getCatalogRows();
+    const tradable = getTradableCards();
     const mine = globalThis.state?.player?.getSnapshot?.()?.context?.codex;
     const theirs = player.codexData?.codex;
-    if (!rows || !mine || !theirs) {
-      console.warn('[Better Codex] Cannot compare cards:', { catalog: !!rows, mine: !!mine, theirs: !!theirs });
+    if (!rows || !tradable || !mine || !theirs) {
+      console.warn('[Better Codex] Cannot compare cards:', { catalog: !!rows, tradable: !!tradable, mine: !!mine, theirs: !!theirs });
       return null;
     }
     const missing = [];
@@ -713,7 +837,7 @@
     CATEGORIES.forEach((category) => {
       rows[category].forEach((row) => {
         const id = row.card?.[CARD_ID_FIELDS[category]];
-        if (row.codexAvailability !== 'pack' || id === undefined) return;
+        if (!tradable.has(`${category}:${id}`)) return;
         const own = myCopies(category, id);
         const their = theirs[category]?.[id] || 0;
         const card = { category, id, group: row.group, data: row.card };
@@ -805,8 +929,10 @@
   }
 
   // Looks like a slot of the game's own Codex.
+  const cardRarity = (data) => data.rarity ?? data.metadata?.rarity ?? 1;
+
   function buildSlot(card, player, watcher) {
-    const rarity = card.data.rarity ?? card.data.metadata?.rarity ?? 1;
+    const rarity = cardRarity(card.data);
     const slot = element('div', 'container-slot surface-darker relative size-[34px]');
     slot.title = cardName(card);
     const glow = element('div', 'absolute inset-0');
@@ -872,16 +998,16 @@
   }
 
   // Cards you can get open the trade with that card already asked for.
-  function buildWantedGrid(cards, player) {
-    return buildGrid(cards, player, (slot, { category, id }) => {
-      slot.title = `${slot.title} - ${t('clickToTrade')}`;
-      const button = element('button', 'focus-style-visible');
-      button.type = 'button';
-      button.addEventListener('click', () => openTradeWith(player, { category, [CARD_ID_FIELDS[category]]: Number(id) }));
-      button.appendChild(slot);
-      return button;
-    });
+  function buildWantedSlot(slot, { category, id }, player) {
+    slot.title = `${slot.title} - ${t('clickToTrade')}`;
+    const button = element('button', 'focus-style-visible');
+    button.type = 'button';
+    button.addEventListener('click', () => openTradeWith(player, [{ category, [CARD_ID_FIELDS[category]]: Number(id) }]));
+    button.appendChild(slot);
+    return button;
   }
+
+  const buildWantedGrid = (cards, player) => buildGrid(cards, player, (slot, card) => buildWantedSlot(slot, card, player));
 
   // The cards they lack that you cannot give: only for reference, so folded away.
   function buildFolded(title, cards, player) {
@@ -938,9 +1064,44 @@
     drawObserver = null;
     resultNodes.forEach((node) => node.remove());
     hiddenNodes.forEach((node) => node.style.removeProperty('display'));
+    partnersGrid?.style.removeProperty('grid-template-columns');
+    partnersGrid = null;
     resultNodes = [];
     hiddenNodes = [];
     shownKey = '';
+  }
+
+  // The content box of the game's scroll area, which its scrollbar measures.
+  const listContent = (panel) => panel.querySelector('[data-radix-scroll-area-viewport] > div');
+
+  // Puts a view of ours in the card list, scrolled to its top, so the game's own scrollbar moves it.
+  function openView(content, view) {
+    // The content box sizes itself to its children; without this the rows would never wrap.
+    view.style.contain = 'inline-size';
+    content.appendChild(view);
+    content.parentElement.scrollTop = 0;
+    resultNodes.push(view);
+  }
+
+  const hideOthers = (nodes) => nodes.filter((node) => !resultNodes.includes(node)).forEach(hide);
+
+  // A player's name as a link that is cut off, and only clickable, where the name is.
+  function shortProfileLink(name) {
+    const link = profileLink(name);
+    link.classList.add('truncate');
+    link.style.justifySelf = 'start';
+    link.style.maxWidth = '100%';
+    return link;
+  }
+
+  // A blue button shaped like the game's Trades button.
+  function blueButton(dialog, text, onClick) {
+    const button = element('button', dialog.querySelector(TRADES_BUTTON).className, text);
+    button.classList.remove('relative');
+    paintButton(button, 'blue');
+    button.type = 'button';
+    button.addEventListener('click', onClick);
+    return button;
   }
 
   // The game's own nodes are only hidden, never moved or removed, as React owns them.
@@ -955,26 +1116,17 @@
   // Narrow layouts have no preview column, so there the button and profile card sit above the cards.
   function showResult(dialog, panel, player) {
     const preview = panel.nextElementSibling?.firstElementChild;
-    // The content box of the game's scroll area, which its scrollbar measures.
-    const content = panel.querySelector('[data-radix-scroll-area-viewport] > div');
+    const content = listContent(panel);
     const current = resultNodes[0];
     if (current?.parentElement !== content || current.dataset.player !== player.name ||
         (preview && resultNodes[1]?.parentElement !== preview)) {
       removeResult();
       const counts = codexCounts(player);
       const cards = element('div', '');
-      // The content box sizes itself to its children; without this the card rows would never wrap.
-      cards.style.contain = 'inline-size';
       cards.dataset.player = player.name;
       cards.appendChild(buildCards(player));
-      const button = element('button', dialog.querySelector(TRADES_BUTTON).className, t('tradeButton'));
-      button.classList.remove('relative');
-      paintButton(button, 'blue');
-      button.type = 'button';
-      button.addEventListener('click', () => openTradeWith(player));
-      content.appendChild(cards);
-      content.parentElement.scrollTop = 0;
-      resultNodes.push(cards);
+      const button = blueButton(dialog, t('tradeButton'), () => openFullTrade(player));
+      openView(content, cards);
       const profile = element('div', 'grid justify-items-center gap-2');
       const playerCard = buildPlayerCard(player, counts);
       if (preview) {
@@ -999,8 +1151,7 @@
       });
     }
     // The panel's first child is the card list; what follows is the "No cards found" message.
-    Array.from(panel.children).slice(1).filter((node) => !resultNodes.includes(node)).forEach(hide);
-    Array.from(preview?.children || []).filter((node) => !resultNodes.includes(node)).forEach(hide);
+    hideOthers([...Array.from(panel.children).slice(1), ...(preview?.children || [])]);
   }
 
   // Waits for typing to pause: the game answers every unfinished name with a 404, which the browser
@@ -1122,25 +1273,9 @@
     const context = globalThis.state?.player?.getSnapshot?.()?.context;
     if (!context) return null;
     if (progressCache?.context !== context) {
-      const exports = Object.values(gameModule('Unknown codex availability'));
-      const build = exports.find((value) => typeof value === 'function' && String(value).includes('Unknown codex card source'));
-      if (!build) return null;
-      // The game's own grouping of owned creatures, found by shape; the shared helper falls back to its local rule.
-      const groupOwned = exports.find((value) => typeof value === 'function' && value !== build &&
-        String(value).includes('rarityLevel') && String(value).includes('hundo'));
-      progressCache = {
-        context,
-        resolve: build({
-          codex: context.codex,
-          // Older games read raw monsters; newer ones read ownedMonsters, one { gameId, count, best } per creature.
-          monsters: context.monsters || [],
-          ownedMonsters: window.BACodexOwned.owned({ ownedMonsters: groupOwned }, context.monsters || []),
-          equips: context.equips || [],
-          rooms: context.rooms || {},
-          completedRegions: new Set(),
-          highscoreRoomIds: new Set()
-        })
-      };
+      const resolve = buildResolver(context);
+      if (!resolve) return null;
+      progressCache = { context, resolve };
     }
     return progressCache.resolve;
   }
@@ -1605,14 +1740,13 @@
 
   // Takes the place of the game's list and preview, which are only hidden.
   function showExtras(panel) {
-    const content = panel.querySelector('[data-radix-scroll-area-viewport] > div');
+    const content = listContent(panel);
     if (!content) return;
     const column = panel.nextElementSibling;
     if (resultNodes[0]?.parentElement !== content || !resultNodes[0].dataset.extras ||
         (column && resultNodes[1]?.parentElement !== column)) {
       removeResult();
       const view = element('div', '');
-      view.style.contain = 'inline-size';
       view.dataset.extras = 'true';
       // The preview goes in the game's preview column; narrow layouts have none and open a dialog.
       const holder = column && element('div', 'grid min-h-0 content-start');
@@ -1623,16 +1757,13 @@
         if (holder) holder.replaceChildren(preview);
         else openPreviewDialog(preview, name);
       }));
-      content.appendChild(view);
-      content.parentElement.scrollTop = 0;
-      resultNodes.push(view);
+      openView(content, view);
       if (holder) {
         column.appendChild(holder);
         resultNodes.push(holder);
       }
     }
-    [...content.children, ...Array.from(panel.children).slice(1), ...(panel.nextElementSibling?.children || [])]
-      .filter((node) => !resultNodes.includes(node)).forEach(hide);
+    hideOthers([...content.children, ...Array.from(panel.children).slice(1), ...(column?.children || [])]);
   }
 
   // The open Extras button lists its categories below it, as the game's categories list their groups.
@@ -1697,6 +1828,7 @@
         button.setAttribute('aria-label', t('extras'));
       }
       button.addEventListener('click', () => {
+        partnersView = null;
         extrasOpen = true;
         sync();
       });
@@ -1729,6 +1861,11 @@
   // Any of the game's own category or group buttons goes back to the game's view.
   function closeExtras(event) {
     const button = event.target.closest?.('button[data-category], button[data-section]');
+    // So does its All / Owned / Missing filter for the partners, whose menu is outside the window.
+    if (partnersView && (button?.closest('[role="dialog"]')?.querySelector(`#${SEARCH_ID}`) || event.target.closest?.('[role="menuitemcheckbox"]'))) {
+      closePartners();
+      return sync();
+    }
     if (!extrasOpen || !button ||
         !button.closest('[role="dialog"]')?.querySelector(`#${SEARCH_ID}`)) return;
     extrasOpen = false;
@@ -1738,6 +1875,7 @@
   function syncResult(dialog, query) {
     const panel = dialog.querySelector('.frame-pressed-1.surface-dark.relative.min-h-0');
     if (extrasOpen && panel) return showExtras(panel);
+    if (partnersView && panel) return partnersView === 'list' ? showPartners(dialog, panel) : showPartner(dialog, panel, partnersView);
     const list = panel?.querySelector('[data-radix-scroll-area-viewport] > div > div');
     // Only when the game has no cards to show, and only where trading is offered.
     if (!query || !list || list.childElementCount || !dialog.querySelector(TRADES_BUTTON)) return removeResult();
@@ -1760,6 +1898,435 @@
   }
 
   // =======================
+  // Auto-find cards: the players with most of your missing cards
+  // =======================
+
+  // Players loaded and card lookups sent per press of the button, at most.
+  const PARTNERS_MAX = 15;
+  const PARTNER_LOOKUPS_MAX = 30;
+  const PARTNER_FAILURES_MAX = 3;
+  const PARTNER_PREVIEWS = 5;
+  const PARTNERS_RATE_WAIT = 10500;
+  // The game's own columns with the last one, 232px there, just wide enough for four cards and a scrollbar.
+  const PARTNERS_COLUMNS = '176px minmax(0, 1fr) 172px';
+
+  function ownCodex() {
+    return globalThis.state?.player?.getSnapshot?.()?.context?.codex;
+  }
+
+  // 'category:id' of the tradable cards you have no copy of.
+  function missingTradable() {
+    return [...(getTradableCards() || [])].filter((key) => !ownsCard(...key.split(':')));
+  }
+
+  // A partner's trade comparison, made again only once your own Codex changed.
+  function partnerCards(entry) {
+    const codex = ownCodex();
+    if (entry.codex !== codex) {
+      entry.codex = codex;
+      entry.cards = tradeCards(entry.player) || { missing: [], gettable: [] };
+      entry.wants = entry.cards.missing.filter((card) => card.canGive).length;
+      entry.node = null;
+    }
+    return entry.cards;
+  }
+
+  // The missing cards at least one found partner has a spare of.
+  // Kept until a player is added or your Codex changes, as the gold marks ask on every DOM change.
+  function coveredCards() {
+    if (!partners) return new Set();
+    const codex = ownCodex();
+    if (partners.covered?.count !== partners.entries.length || partners.covered.codex !== codex) {
+      partners.covered = {
+        count: partners.entries.length,
+        codex,
+        keys: new Set(partners.entries.flatMap((entry) => partnerCards(entry).gettable.map((card) => `${card.category}:${card.id}`)))
+      };
+    }
+    return partners.covered.keys;
+  }
+
+  // Whether the last search left missing cards nobody was looked up for, so pressing again goes on with those.
+  function partnersLeft() {
+    if (!partners || !partnersFresh()) return false;
+    const covered = coveredCards();
+    return !!nextLookup(partners, covered) || !!nextPartner(partners, covered);
+  }
+
+  // The next card to look up. With few cards missing also those a found partner has, so every holder is known.
+  function nextLookup(run, covered) {
+    return run.queue.find((key) => (run.all || !covered.has(key)) && !ownsCard(...key.split(':')));
+  }
+
+  // The next holder to load. With every card looked up: whoever has most cards nobody found so far has, then most
+  // of your cards. Otherwise the one with most cards you need, among those with a card nobody found so far has.
+  function nextPartner(run, covered) {
+    const holders = [...run.candidates.values()].filter((holder) => !run.tried.has(holder.id)).map((holder) => {
+      const keys = holder.keys.filter((key) => !ownsCard(...key.split(':')));
+      return { ...holder, total: keys.length, fresh: keys.filter((key) => !covered.has(key)).length };
+    });
+    if (run.all) return holders.filter((holder) => holder.total).sort((a, b) => b.fresh - a.fresh || b.total - a.total || b.need - a.need)[0];
+    return holders.filter((holder) => holder.fresh).sort((a, b) => b.need - a.need)[0];
+  }
+
+  // Whether the last search is this account's and recent enough to show again.
+  function partnersFresh() {
+    return !!partners && partners.owner === globalThis.state?.player?.getSnapshot?.()?.context?.name &&
+      (partners.running || Date.now() - partners.at < PLAYER_TTL);
+  }
+
+  function stopPartners() {
+    if (!partners?.running) return;
+    partners.running = false;
+    partners.at = Date.now();
+    partners.version++;
+  }
+
+  // One request through the budget all mods share, waiting out a rate limit twice. Null once the search was stopped.
+  async function partnerRequest(run, request) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await window.BAProfileApi.schedule(() => (run.running ? request() : null));
+      } catch (error) {
+        if (error.status !== 429 || attempt >= 2) throw error;
+        const wait = Math.max(PARTNERS_RATE_WAIT, error.retryAfterMs || 0);
+        console.warn('[Better Codex] Partner search rate limited, waiting', wait / 1000, 's');
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!run.running) return null;
+      }
+    }
+  }
+
+  // With few cards missing, looks up the holders of all of them and then loads the best ones.
+  // With many that would be too many requests, so it takes turns: the holders of one card, then the one of them who
+  // has most cards you need. That profile shows everything else they can give, so the next lookup is for a card
+  // nobody found so far has.
+  async function searchPartners(run) {
+    const { queue, candidates, tried } = run;
+    const settings = readAuto();
+    let lookups = 0;
+    let failures = 0;
+    const failed = (what, error) => {
+      console.warn('[Better Codex] Partner search:', what, 'failed:', error);
+      if (error.status === 429 || ++failures >= PARTNER_FAILURES_MAX) throw error;
+    };
+    while (run.running && run.checked < PARTNERS_MAX) {
+      const covered = coveredCards();
+      const key = lookups < PARTNER_LOOKUPS_MAX ? nextLookup(run, covered) : undefined;
+      if (key) {
+        lookups++;
+        const [category, id] = key.split(':');
+        try {
+          const holders = await partnerRequest(run, () => getSpares(`codex:${key}`, { category, [CARD_ID_FIELDS[category]]: Number(id) }));
+          if (!run.running) return;
+          queue.splice(queue.indexOf(key), 1);
+          console.log('[Better Codex] Partner search:', holders.length, 'players have a spare of', key);
+          // Players whose offers you always decline are no partners.
+          holders.filter((holder) => !isOwnName(holder.name) && playerMode(settings, holder.name, holder.id) !== 'decline').forEach((holder) => {
+            const known = candidates.get(holder.id) || { id: holder.id, name: holder.name, need: Number(holder.sparesPlayerMisses) || 0, keys: [] };
+            known.keys.push(key);
+            candidates.set(holder.id, known);
+          });
+        } catch (error) {
+          if (!run.running) return;
+          failed(key, error);
+        }
+        if (run.all) {
+          sync();
+          continue;
+        }
+      }
+      const best = nextPartner(run, covered);
+      if (!best) {
+        if (!key) break;
+        continue;
+      }
+      tried.add(best.id);
+      try {
+        const known = players.get(best.name.toLowerCase());
+        const fresh = known?.player && Date.now() - known.at < PLAYER_TTL;
+        const player = fresh ? known.player : await partnerRequest(run, () => fetchPlayer(best.name));
+        if (!run.running) {
+          tried.delete(best.id);
+          return;
+        }
+        // So searching their name does not load them again.
+        if (player && !fresh) players.set(best.name.toLowerCase(), { player, at: Date.now() });
+        // Another id means the name changed hands since the lookup.
+        if (player?.codexData?.codex && String(player.id) === String(best.id)) run.entries.push({ player });
+      } catch (error) {
+        if (!run.running || error.status === 429) tried.delete(best.id);
+        if (!run.running) return;
+        failed(best.name, error);
+      }
+      run.checked++;
+      run.version++;
+      sync();
+    }
+    console.log('[Better Codex] Partner search done:', run.entries.length, 'players,', lookups, 'card lookups,', failures, 'failures');
+  }
+
+  // Your missing cards, rarest first, as common ones are often covered along the way. Cards of the same rarity are in
+  // random order, so a new search does not ask the same players again.
+  function shuffledMissing() {
+    const keys = missingTradable();
+    for (let i = keys.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+    }
+    const rarities = new Map(Object.entries(getCatalogRows() || {}).filter(([category]) => CATEGORIES.includes(category)).flatMap(([category, rows]) =>
+      rows.map((row) => [`${category}:${row.card?.[CARD_ID_FIELDS[category]]}`, cardRarity(row.card || {})])));
+    return keys.sort((a, b) => (rarities.get(b) || 0) - (rarities.get(a) || 0));
+  }
+
+  // Goes on with the last search while it has cards left, else starts over.
+  async function startPartners() {
+    const last = partnersLeft() ? partners : null;
+    stopPartners();
+    // A new object, so what is left of a stopped search cannot go on in it.
+    // candidates: holder id -> { id, name, need, keys: the looked-up cards they have }.
+    const queue = last ? last.queue : shuffledMissing();
+    const run = {
+      entries: [], queue, all: queue.length <= PARTNER_LOOKUPS_MAX, cards: queue.length, candidates: new Map(), tried: new Set(), version: 0, ...last,
+      running: true, failed: false, checked: 0, at: 0, owner: globalThis.state?.player?.getSnapshot?.()?.context?.name
+    };
+    partners = run;
+    try {
+      if (!ownCodex() || !getTradableCards() || !getCatalogRows()) throw new Error('no card data');
+      await searchPartners(run);
+    } catch (error) {
+      console.warn('[Better Codex] Partner search stopped:', error);
+      run.failed = true;
+    }
+    if (disposed || partners !== run) return;
+    stopPartners();
+    sync();
+  }
+
+  function closePartners() {
+    if (!partnersView) return;
+    partnersView = null;
+    removeResult();
+  }
+
+  // Empties the game's search box and sets its status filter to All, so going back shows every card.
+  function resetFilters() {
+    const search = document.getElementById(SEARCH_ID);
+    if (search?.value) {
+      // React only notices a value set past its own setter.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, '');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    for (const button of search?.closest('[role="dialog"]')?.querySelectorAll('button[aria-haspopup="menu"]') || []) {
+      let fiber = button[Object.keys(button).find((key) => key.startsWith('__reactFiber$'))];
+      for (; fiber; fiber = fiber.return) {
+        const { status, onStatusChange } = fiber.memoizedProps || {};
+        if (typeof onStatusChange !== 'function') continue;
+        if (status !== 'all') onStatusChange('all');
+        return;
+      }
+    }
+    console.warn('[Better Codex] Status filter not reset: not found in the Codex dialog');
+  }
+
+  // From a partner's cards back to the list, and from the list to the game's cards. A running search goes on.
+  function leavePartners() {
+    if (partnersView === 'list') closePartners();
+    else partnersView = 'list';
+    sync();
+  }
+
+  // The footer button: opens the list.
+  function openPartners() {
+    extrasOpen = false;
+    // Before the list opens, as typing in the search box closes it.
+    resetFilters();
+    partnersView = 'list';
+    if (!partnersFresh()) startPartners();
+    sync();
+  }
+
+  // The button in the list: stops the running search, or goes on with it.
+  function pressSearch() {
+    if (partners?.running) stopPartners();
+    else startPartners();
+    sync();
+  }
+
+  // Back takes the place of the footer's own buttons while partners are shown.
+  function paintPartnersFooter(dialog) {
+    const [group, button] = packNodes;
+    const [packsButton, backButton] = group.children;
+    // Only your own Codex offers trades.
+    const canTrade = !!dialog.querySelector(TRADES_BUTTON);
+    [[packsButton, !partnersView], [backButton, !!partnersView], [button, !partnersView && canTrade]].forEach(([node, shown]) => {
+      if (node.style.display !== (shown ? '' : 'none')) node.style.display = shown ? '' : 'none';
+    });
+    if (!partnersView) paintSearchButton(button, 'blue');
+  }
+
+  // The footer button and the one in the list both show the progress of a running search.
+  function paintSearchButton(button, idleColor = null) {
+    const looking = partners?.all && nextLookup(partners);
+    const text = partners?.running ? looking
+      ? t('partnersLooking').replace('{count}', partners.cards - partners.queue.length).replace('{total}', partners.cards)
+      : t('partnersChecking').replace('{count}', partners.checked).replace('{total}', partners.all
+        ? Math.min(PARTNERS_MAX, partners.checked + [...partners.candidates.keys()].filter((id) => !partners.tried.has(id)).length) : PARTNERS_MAX)
+      : t(partnersView !== 'list' ? 'findPartners' : partnersLeft() ? 'partnersMore' : 'partnersAgain');
+    // Written only on change, as writing it is itself a DOM mutation.
+    if (button.textContent === text) return;
+    button.textContent = text;
+    paintButton(button, partners?.running ? 'green' : idleColor);
+  }
+
+  function buildPartnerRow(entry, dialog) {
+    const { player, wants } = entry;
+    const { gettable } = entry.cards;
+    const row = element('div', 'frame-1 surface-regular flex flex-wrap items-center gap-2 p-1');
+    const portrait = element('div', 'container-slot surface-darker grid size-[34px] shrink-0 place-items-center overflow-hidden');
+    const canvas = sizedCanvas();
+    drawOutfit(canvas, player);
+    portrait.appendChild(canvas);
+    const text = element('div', 'grid min-w-0');
+    text.style.width = '130px';
+    const need = element('span', 'pixel-font-14', t('youNeed').replace('{count}', gettable.length));
+    need.style.color = CAN_GET;
+    const want = element('span', 'pixel-font-14 text-whiteDark', wants ? t('partnersWant').replace('{count}', wants) : t('partnersWantNone'));
+    if (wants) want.style.color = CAN_GIVE;
+    // Their cards, not their profile: that is linked from the page with their cards.
+    const name = element('button', 'action-link truncate text-left', player.name);
+    name.type = 'button';
+    name.title = t('partnersView');
+    name.style.cssText = 'justify-self:start;max-width:100%;';
+    name.addEventListener('click', () => {
+      partnersView = player;
+      sync();
+    });
+    text.append(name, need, want);
+    const cards = element('div', 'flex items-center gap-1');
+    // The best cards, without a copy count, as that is on the next page.
+    const best = [...gettable].sort((a, b) => cardRarity(b.data) - cardRarity(a.data)).slice(0, PARTNER_PREVIEWS);
+    cards.append(...best.map((card) => buildWantedSlot(buildSlot({ ...card, copies: 0 }, player), card, player)));
+    if (gettable.length > best.length) cards.appendChild(element('span', 'pixel-font-14 text-whiteDark', `+${gettable.length - best.length}`));
+    const button = blueButton(dialog, t('trade'), () => openFullTrade(player));
+    button.classList.add('ml-auto');
+    row.append(portrait, text, cards, button);
+    return row;
+  }
+
+  // The missing cards as a grid. In a column of its own it scrolls, else it is as high as its cards.
+  function buildMissingBox(dialog, column) {
+    const grid = element('div', 'flex flex-wrap gap-1 p-1');
+    const trackAll = buildTrackAll(dialog, grid);
+    if (!column) {
+      const box = element('div', 'grid gap-1 pt-1');
+      const heading = element('div', 'flex items-center justify-between gap-2 px-1');
+      heading.append(element('span', 'text-whiteBrightest', t('partnersMissing')), trackAll);
+      box.append(heading, grid);
+      return { box, grid, trackAll };
+    }
+    const box = element('div', 'frame-pressed-1 surface-dark');
+    box.style.cssText = 'grid-row:1/-1;display:flex;flex-direction:column;min-height:0;';
+    const title = element('span', 'truncate p-1.5 text-whiteBrightest', t('partnersMissing'));
+    title.style.flexShrink = '0';
+    const scroll = window.BAPanelStyle.scrollArea(grid);
+    scroll.style.flex = '1';
+    scroll.style.minHeight = '0';
+    trackAll.style.cssText += 'flex-shrink:0;margin:0 4px 4px;';
+    box.append(title, trackAll, scroll);
+    return { box, grid, trackAll };
+  }
+
+  // Cards nobody found so far has are dimmed. The slots are made again only when you miss other cards.
+  function fillMissing(missingBox) {
+    const { grid, trackAll } = missingBox;
+    const missing = new Set(missingTradable());
+    const keys = [...missing].join();
+    if (grid.betterCodexKeys !== keys) {
+      grid.betterCodexKeys = keys;
+      const rows = getCatalogRows() || {};
+      const look = globalThis.state?.player?.getSnapshot?.()?.context || {};
+      grid.replaceChildren(...CATEGORIES.flatMap((category) => (rows[category] || []).flatMap((row) => {
+        const id = row.card?.[CARD_ID_FIELDS[category]];
+        if (!missing.has(`${category}:${id}`)) return [];
+        const slot = buildSlot({ category, id, group: row.group, data: row.card, copies: 0 }, look);
+        return [buildMissingSlot(slot, { category, id, data: row.card }, missingBox)];
+      })));
+    }
+    const covered = coveredCards();
+    // Only the card, so the exclamation mark on its button stays bright.
+    [...grid.children].forEach((button) => { button.firstElementChild.style.opacity = covered.has(button.dataset.missing) ? '' : '0.35'; });
+    // Each card is asked for every five minutes, so not with a long list. Switching off always works.
+    trackAll.betterCodexPaint();
+    const tooMany = missing.size > PARTNER_LOOKUPS_MAX && trackAll.getAttribute('aria-pressed') !== 'true';
+    trackAll.disabled = !missing.size || tooMany;
+    trackAll.style.opacity = trackAll.disabled ? '0.5' : '';
+    trackAll.title = tooMany ? t('trackAllLimit').replace('{count}', PARTNER_LOOKUPS_MAX) : t('trackHint');
+  }
+
+  // Takes the place of the game's list, with the missing cards in its preview column, or below the list where the
+  // window has no such column. The game's nodes are only hidden.
+  function showPartners(dialog, panel) {
+    const content = listContent(panel);
+    if (!content || !partners) return;
+    const column = panel.nextElementSibling;
+    let view = resultNodes[0];
+    if (view?.parentElement !== content || !view.dataset.partners || view.betterCodexMissing.box.parentElement !== (column || view)) {
+      removeResult();
+      drawObserver = createDrawObserver();
+      partners.entries.forEach((entry) => { entry.node = null; });
+      view = element('div', 'flex flex-col gap-1 p-1.5');
+      view.dataset.partners = 'true';
+      view.betterCodexMissing = buildMissingBox(dialog, column);
+      view.betterCodexSearch = blueButton(dialog, '', pressSearch);
+      view.betterCodexSearch.classList.add('ml-auto');
+      openView(content, view);
+      const { box } = view.betterCodexMissing;
+      (column || view).appendChild(box);
+      if (column) {
+        resultNodes.push(box);
+        partnersGrid = panel.parentElement;
+        partnersGrid.style.gridTemplateColumns = PARTNERS_COLUMNS;
+      }
+    }
+    hideOthers([...content.children, ...Array.from(panel.children).slice(1), ...(column?.children || [])]);
+
+    paintSearchButton(view.betterCodexSearch);
+    const codex = ownCodex();
+    if (view.betterCodexRun === partners && view.betterCodexVersion === partners.version && view.betterCodexOwn === codex) return;
+    Object.assign(view, { betterCodexRun: partners, betterCodexVersion: partners.version, betterCodexOwn: codex });
+    // Most cards you need first, but players who want none of your spares last.
+    const rows = partners.entries.filter((entry) => partnerCards(entry).gettable.length)
+      .sort((a, b) => !!b.wants - !!a.wants || b.cards.gettable.length - a.cards.gettable.length || b.wants - a.wants);
+    const heading = element('div', 'flex flex-wrap items-center gap-x-2 gap-y-1 px-1');
+    heading.append(
+      element('span', 'text-whiteBrightest', t('partnersTitle')),
+      element('span', 'pixel-font-14 text-whiteDark', t('partnersCover')
+        .replace('{count}', coveredCards().size).replace('{total}', missingTradable().length)),
+      view.betterCodexSearch
+    );
+    const nodes = [heading, ...rows.map((entry) => (entry.node ||= buildPartnerRow(entry, dialog)))];
+    const status = partners.failed ? 'searchFailed' : rows.length ? '' : partners.running ? 'searching' : 'noPlayers';
+    if (status) nodes.push(element('div', 'pixel-font-14 text-center text-whiteDark', t(status)));
+    if (!column) nodes.push(view.betterCodexMissing.box);
+    // Stays at the bottom of the panel, under a short list and over a long one.
+    const credit = element('div', 'surface-dark pixel-font-14 text-right text-whiteDark');
+    credit.style.cssText = 'position:sticky;bottom:0;z-index:1;margin:auto -6px -6px;padding:2px 10px 4px;';
+    const [before, after] = t('partnersCredit').split('{name}');
+    credit.append(before, profileLink('Orw'), after);
+    nodes.push(credit);
+    view.style.minHeight = `${content.closest('[data-radix-scroll-area-viewport]')?.clientHeight || 0}px`;
+    view.replaceChildren(...nodes);
+    fillMissing(view.betterCodexMissing);
+  }
+
+  // The view of a searched player, but over a game list that has cards in it.
+  function showPartner(dialog, panel, player) {
+    showResult(dialog, panel, player);
+    hideOthers([...listContent(panel).children, ...Array.from(panel.nextElementSibling?.children || []).slice(1)]);
+  }
+
+  // =======================
   // Who has the selected card
   // =======================
 
@@ -1771,17 +2338,7 @@
   }
 
   async function fetchSpares(card) {
-    const input = encodeURIComponent(JSON.stringify({ 0: { json: { card } } }));
-    const response = await fetch(`/api/trpc/trade.findSpares?batch=1&input=${input}`, {
-      headers: { 'content-type': 'application/json', 'x-game-version': String(globalThis.state?.GAME_VERSION ?? '1') }
-    });
-    if (!response.ok) {
-      const error = new Error(`findSpares HTTP ${response.status}`);
-      error.status = response.status;
-      error.retryAfterMs = (Number(response.headers.get('retry-after')) || 0) * 1000;
-      throw error;
-    }
-    return (await response.json())?.[0]?.result?.data?.json || [];
+    return (await trpcData(await trpc('trade.findSpares', { card }))) || [];
   }
 
   // Cached for 30s, like the game's own search.
@@ -1800,21 +2357,12 @@
     canvas.classList.add('shrink-0');
     drawOutfit(canvas, holder.look);
     const text = element('div', 'grid min-w-0');
-    const name = profileLink(holder.name);
-    name.classList.add('truncate');
-    // Or the grid stretches the link, and empty space beside the name opens the profile too.
-    name.style.justifySelf = 'start';
-    name.style.maxWidth = '100%';
     text.append(
-      name,
+      shortProfileLink(holder.name),
       element('span', 'pixel-font-14 text-whiteDark', t('youNeed').replace('{count}', holder.sparesPlayerMisses))
     );
-    const button = element('button', dialog.querySelector(TRADES_BUTTON).className, t('trade'));
-    button.classList.remove('relative');
+    const button = blueButton(dialog, t('trade'), () => openTradeWith(holder, [card]));
     button.classList.add('ml-auto');
-    paintButton(button, 'blue');
-    button.type = 'button';
-    button.addEventListener('click', () => openTradeWith(holder, card));
     row.append(canvas, text, button);
     return row;
   }
@@ -1900,7 +2448,7 @@
         lastTrackedRequest = Date.now();
         let holders;
         try {
-          holders = await fetchSpares(card);
+          holders = await window.BAProfileApi.schedule(() => fetchSpares(card));
         } catch (error) {
           if (error.status === 429) {
             // Rate limited: the other cards would be refused too. Stop and retry the whole round later.
@@ -1916,7 +2464,8 @@
         const tracked = readTracked();
         const entry = tracked[key];
         if (!entry) continue;
-        const fresh = holders.filter((holder) => !entry.seen.includes(holder.id));
+        const fresh = entry.quiet ? [] : holders.filter((holder) => !entry.seen.includes(holder.id));
+        delete entry.quiet;
         entry.seen = holders.map((holder) => holder.id);
         if (fresh.length) {
           window.BAToast?.show({
@@ -1986,7 +2535,8 @@
   }
 
   // The game's exclamation mark (4x9) on the tracked cards of its grid: grey while
-  // watching, gold and bouncing once the last check found a spare.
+  // watching, gold and bouncing once the last check found a spare. Cards a found partner can give are gold too.
+  // The missing cards of Auto-find get it only while tracked, as a click switches that.
   function removeMark(mark) {
     mark.parentElement.style.removeProperty('position');
     mark.remove();
@@ -1996,15 +2546,21 @@
   // DOM change.
   function markTracked(dialog) {
     const tracked = readTracked();
-    dialog.querySelectorAll('[data-entry-key^="codex:"]').forEach((entry) => {
+    const covered = partnersFresh() ? coveredCards() : new Set();
+    dialog.querySelectorAll('[data-entry-key^="codex:"], [data-missing]').forEach((entry) => {
       const mark = entry.querySelector(':scope > [data-better-codex-mark]');
-      const watched = tracked[entry.dataset.entryKey];
-      if (!watched) {
+      const { missing } = entry.dataset;
+      const card = missing || entry.dataset.entryKey.slice('codex:'.length);
+      const watched = tracked[`codex:${card}`];
+      const available = covered.has(card);
+      if (missing) entry.setAttribute('aria-pressed', String(!!watched));
+      if (!watched && (missing || !available)) {
         if (mark) removeMark(mark);
         return;
       }
-      const found = watched.seen.length > 0;
-      const filter = found ? '' : 'grayscale(1) brightness(1.1)';
+      // Only a card you asked to be told about bounces.
+      const found = watched?.seen.length > 0;
+      const filter = found || available ? '' : 'grayscale(1) brightness(1.1)';
       if (found) ensureStyle();
       if (mark) {
         if (mark.style.filter !== filter) mark.style.filter = filter;
@@ -2025,8 +2581,19 @@
     });
   }
 
-  function buildTrackToggle(key, card, name, rarity) {
-    const dialog = document.getElementById(SEARCH_ID).closest('[role="dialog"]');
+  // Switches cards between tracked and not. toggle(tracked, on) changes them.
+  function switchTracked(dialog, isOn, toggle) {
+    const tracked = readTracked();
+    const on = !isOn(tracked);
+    toggle(tracked, on);
+    writeTracked(tracked);
+    markTracked(dialog);
+    // Looked up at once, so the mark turns gold without waiting for the next round.
+    if (on) checkTracked();
+  }
+
+  // A button with the exclamation mark, green while isOn(). toggle(tracked, on) changes the tracked cards.
+  function buildTrackButton(dialog, label, isOn, toggle) {
     const button = element('button', dialog.querySelector(TRADES_BUTTON).className);
     button.classList.remove('relative');
     button.type = 'button';
@@ -2036,26 +2603,60 @@
     mark.height = 9;
     // The shared icon class lifts it 2px, which leaves this tall, thin mark above the button's centre.
     mark.classList.remove('-translate-y-0.5');
-    button.append(mark, t('track'));
+    button.append(mark, label);
     const paint = () => {
-      const on = !!readTracked()[key];
+      const on = isOn(readTracked());
       paintButton(button, on ? 'green' : null);
       button.setAttribute('aria-pressed', String(on));
       mark.style.filter = on ? '' : 'grayscale(1)';
     };
     button.addEventListener('click', () => {
-      const tracked = readTracked();
-      const on = !tracked[key];
-      if (on) tracked[key] = { card, name, rarity, seen: [] };
-      else delete tracked[key];
-      writeTracked(tracked);
+      switchTracked(dialog, isOn, toggle);
       paint();
-      markTracked(dialog);
-      // Looked up at once, so the mark turns gold without waiting for the next round.
-      if (on) checkTracked();
     });
+    button.betterCodexPaint = paint;
     paint();
     return button;
+  }
+
+  function buildTrackToggle(key, card, name, rarity) {
+    const dialog = document.getElementById(SEARCH_ID).closest('[role="dialog"]');
+    return buildTrackButton(dialog, t('track'), (tracked) => !!tracked[key], (tracked, on) => {
+      if (on) tracked[key] = { card, name, rarity, seen: [] };
+      else delete tracked[key];
+    });
+  }
+
+  // Notify me for a card of the missing grid.
+  function trackMissing(tracked, on, { category, id, data }) {
+    const key = `codex:${category}:${id}`;
+    if (!on) delete tracked[key];
+    else if (!tracked[key]) {
+      tracked[key] = { card: { category, [CARD_ID_FIELDS[category]]: Number(id) }, name: cardName({ category, id, data }), rarity: cardRarity(data), seen: [] };
+      // The list already shows who has it, so the first check gives no toast.
+      if (coveredCards().has(`${category}:${id}`)) tracked[key].quiet = true;
+    }
+  }
+
+  // A card of the missing grid: a click switches Notify me for it.
+  function buildMissingSlot(slot, card, missingBox) {
+    const key = `${card.category}:${card.id}`;
+    slot.title = `${slot.title} - ${t('track')}`;
+    const button = actionButton(() => {
+      switchTracked(button.closest('[role="dialog"]'), (tracked) => !!tracked[`codex:${key}`], (tracked, on) => trackMissing(tracked, on, card));
+      // Notify all depends on every card.
+      fillMissing(missingBox);
+    }, slot);
+    button.dataset.missing = key;
+    button.betterCodexCard = card;
+    return button;
+  }
+
+  // Notify me for every card of the missing grid at once.
+  function buildTrackAll(dialog, grid) {
+    return buildTrackButton(dialog, t('trackAll'),
+      (tracked) => !!grid.children.length && [...grid.children].every((button) => tracked[`codex:${button.dataset.missing}`]),
+      (tracked, on) => [...grid.children].forEach((button) => trackMissing(tracked, on, button.betterCodexCard)));
   }
 
   // Where the selected card's holders go: the preview column, or on narrow layouts, which have none,
@@ -2263,11 +2864,10 @@
         return { reason: 'unknownCard', detail: `${card.category}:${card[field]} not in catalog (${matches.length} rows, foil ${foil})` };
       }
       if (foil === 'foil') holdsFoil = true;
-      // Pack and obtainable cards are tradable (the game now offers obtainable outfits and mounts); exclusive ones never are.
-      if (row.codexAvailability !== 'pack' && row.codexAvailability !== 'obtainable') {
-        return { reason: 'unknownCard', detail: `${card.category}:${card[field]} is ${row.codexAvailability}, not pack or obtainable` };
-      }
       const key = `${card.category}:${card[field]}`;
+      if (!getTradableCards()?.has(key)) {
+        return { reason: 'unknownCard', detail: `${key} (${row.codexAvailability}) is not in the game's list of tradable cards` };
+      }
       const known = cards.get(key);
       if (known) known.amount += item.amount;
       else {
@@ -2313,36 +2913,19 @@
     return { reason: null, ...sides };
   }
 
-  function tradeHeaders() {
-    return { 'content-type': 'application/json', 'x-game-version': String(globalThis.state?.GAME_VERSION ?? '1') };
-  }
-
   async function fetchOffers(afterTradeId) {
-    const input = encodeURIComponent(JSON.stringify({ 0: { json: { afterTradeId } } }));
-    const response = await fetch(`/api/trpc/trade.sync?batch=1&input=${input}`, { headers: tradeHeaders() });
-    if (!response.ok) throw new Error(`trade.sync HTTP ${response.status}`);
-    const data = (await response.json())?.[0]?.result?.data?.json;
+    const data = await trpcData(await trpc('trade.sync', { afterTradeId }));
     if (!Array.isArray(data?.received) || !Array.isArray(data.trades)) throw new Error('trade.sync answered in an unknown shape');
     return data;
   }
 
   // The server refuses an offer that changed since, as it is accepted by revision.
   async function acceptOffer(offer) {
-    const response = await fetch('/api/trpc/trade.acceptOffer?batch=1', {
-      method: 'POST',
-      headers: tradeHeaders(),
-      body: JSON.stringify({ 0: { json: { offerId: offer.id, revision: offer.revision } } })
-    });
-    if (!response.ok) throw new Error(`trade.acceptOffer HTTP ${response.status}`);
+    await trpc('trade.acceptOffer', { offerId: offer.id, revision: offer.revision }, true);
   }
 
   async function declineOffer(offer) {
-    const response = await fetch('/api/trpc/trade.removeOffer?batch=1', {
-      method: 'POST',
-      headers: tradeHeaders(),
-      body: JSON.stringify({ 0: { json: { offerId: offer.id } } })
-    });
-    if (!response.ok) throw new Error(`trade.removeOffer HTTP ${response.status}`);
+    await trpc('trade.removeOffer', { offerId: offer.id }, true);
   }
 
   // The game's query cache, held by a provider above every element it renders.
@@ -2449,11 +3032,7 @@
 
   // The game's own History answer: the only place a finished trade has a date, for the newest 20. Returns those trades.
   async function saveTradeDates() {
-    const input = encodeURIComponent(JSON.stringify({ 0: { json: null } }));
-    const response = await window.BAProfileApi.schedule(() =>
-      fetch(`/api/trpc/trade.getTradeHistory?batch=1&input=${input}`, { headers: tradeHeaders() }));
-    if (!response.ok) throw new Error(`trade.getTradeHistory HTTP ${response.status}`);
-    const list = (await response.json())?.[0]?.result?.data?.json;
+    const list = await trpcData(await window.BAProfileApi.schedule(() => trpc('trade.getTradeHistory', null)));
     if (!Array.isArray(list)) throw new Error('trade.getTradeHistory answered in an unknown shape');
     const dates = readTradeDates();
     list.forEach((trade) => {
@@ -3276,6 +3855,7 @@
   // The pack total after a failed run: not retried every check until the total changes.
   let packsFailedAt = -1;
   let packNodes = [];
+  let closeButton = null;
   // 'found' or 'missing': whether the footer was last found, so the log says it once per change.
   let lastPackFooter = '';
 
@@ -3350,13 +3930,7 @@
   async function openOnePack(pack) {
     try {
       console.log('[Better Codex] Opening pack', { variant: pack.variant, stock: packInventory()[pack.inventoryKey] });
-      const response = await fetch('/api/trpc/inventory.openPacks?batch=1', {
-        method: 'POST',
-        headers: tradeHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({ 0: { json: { amount: 1, variant: pack.variant } } })
-      });
-      if (!response.ok) throw new Error(`inventory.openPacks HTTP ${response.status}`);
+      const response = await trpc('inventory.openPacks', { amount: 1, variant: pack.variant }, true);
       const body = await response.json();
       const data = body?.[0]?.result?.data?.json;
       if (!Array.isArray(data?.packs) || !data.inventoryDiff) {
@@ -3460,9 +4034,12 @@
   function removePacksUi() {
     packNodes.forEach((node) => node.remove());
     packNodes = [];
+    closeButton?.style.removeProperty('order');
+    closeButton = null;
   }
 
-  // A button at the left of the Codex footer: green while packs are opened automatically, red while not.
+  // In the Codex footer: auto-open packs at the left, green while on and red while off, and Auto-find cards at
+  // the right, after Close.
   function syncPacksButton(dialog) {
     const footer = [...dialog.querySelectorAll('.flex.justify-end')].filter((node) => node.querySelector(':scope > button')).pop();
     const close = footer?.querySelector(':scope > button:not([data-better-codex-packs])');
@@ -3471,7 +4048,7 @@
       lastPackFooter = 'missing';
       return;
     }
-    if (packNodes[0]?.parentElement === footer) return;
+    if (packNodes[0]?.parentElement === footer) return paintPartnersFooter(dialog);
     lastPackFooter = 'found';
     console.log('[Better Codex] Packs button added to the Codex footer', { on: packsOn(), footerButtons: footer.querySelectorAll(':scope > button').length });
     removePacksUi();
@@ -3479,7 +4056,6 @@
     button.type = 'button';
     button.title = t('autoOpenPacksTip');
     button.setAttribute('data-better-codex-packs', '');
-    button.style.cssText = 'order:-1;margin-right:auto;';
     paintButton(button, packsOn() ? 'green' : 'red');
     button.addEventListener('click', () => {
       const on = !packsOn();
@@ -3489,8 +4065,24 @@
       packsFailedAt = -1;
       if (on) checkPacks();
     });
-    packNodes = [button];
-    footer.appendChild(button);
+    const partnersButton = element('button', close.className);
+    partnersButton.type = 'button';
+    partnersButton.title = t('findPartnersTip');
+    partnersButton.setAttribute('data-better-codex-packs', '');
+    // Right after Close, the game's first button. Only the order is styled, as the game's nodes must not move.
+    closeButton = close;
+    closeButton.style.order = '-2';
+    partnersButton.style.order = '-1';
+    partnersButton.addEventListener('click', openPartners);
+    const backButton = element('button', close.className, api?.i18n?.t('common.back') || 'Back');
+    backButton.type = 'button';
+    backButton.addEventListener('click', leavePartners);
+    const group = element('div', 'flex flex-wrap');
+    group.style.cssText = 'order:-3;margin-right:auto;gap:inherit;';
+    group.append(button, backButton);
+    packNodes = [group, partnersButton];
+    paintPartnersFooter(dialog);
+    footer.append(...packNodes);
   }
 
   // The one checkbox of the game's "Trade with" window, which has "You" and partner tabs.
@@ -3555,7 +4147,7 @@
       if (!resolve) return null;
       const listed = new Map(catalog.normal);
       catalog.exclusive.forEach((card, key) => {
-        const [category, id] = key.split(':');
+        const [category] = key.split(':');
         if (!(resolve(card)?.count > 0)) return;
         [category, catalog.groups.get(key)].forEach((scope) => listed.set(scope, (listed.get(scope) || 0) + 1));
       });
@@ -3638,12 +4230,15 @@
   function handleInput(event) {
     if (event.target.id !== SEARCH_ID) return;
     extrasOpen = false;
+    closePartners();
     sync();
   }
 
   // Lets go of what was added to a window that is gone.
   function releaseCodex() {
     window.Outfiter?.setCodexHidden?.(false);
+    partnersView = null;
+    stopPartners();
     removeResult();
     removeSpares();
     titleNode = null;
@@ -3678,7 +4273,7 @@
     applyTitle(dialog);
     syncExtrasButton(dialog, search.value.trim());
     syncResult(dialog, search.value.trim());
-    syncSpares(dialog);
+    if (!partnersView) syncSpares(dialog);
     showFullTotals(dialog);
     colorComplete(dialog);
     markTracked(dialog);
@@ -3698,6 +4293,9 @@
   exports = {
     cleanup: () => {
       disposed = true;
+      stopPartners();
+      partners = null;
+      partnersView = null;
       window.Outfiter?.setCodexHidden?.(false);
       if (observer) {
         observer.disconnect();

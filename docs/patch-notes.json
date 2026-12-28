@@ -4,6 +4,40 @@
   },
   "notes": [
     {
+      "version": "6.0.6",
+      "changes": [
+        {
+          "mod": "Bestiary Automator",
+          "type": "fixed",
+          "text": "Auto-refill uses a potion right away when the game shows too little stamina to start, instead of waiting up to a minute."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "added",
+          "text": "Auto-find cards button in the Codex lists the players who have most of your missing cards and how many of your spares they want. Click a missing card to be notified about it, or Notify all for all of them. Trade fills in the cards you need from each other, up to 20 a side. Click a name to see their cards.",
+          "credit": {
+            "name": "Orw",
+            "url": "https://bestiaryarena.com/profile/orw"
+          }
+        },
+        {
+          "mod": "Better Codex",
+          "type": "fixed",
+          "text": "Player search and auto-accept now cover every tradable card, including Snowman mounts, Santa Backpack and the Elven outfit. A searched player's Codex counts show again."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Equipment and creature details scroll on phones, so the full effect text can be read."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck counts only full drops, so 2 / 3 stays until it is 2 / 4, and ignores gaps below one gene per creature or one event token per battle."
+        }
+      ]
+    },
+    {
       "version": "6.0.5",
       "changes": [
         {

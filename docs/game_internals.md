@@ -776,7 +776,11 @@ batched `POST`s, as in Transport above.
   `lastTradeId`. So a date is lost once a trade leaves the newest 20: Better Codex saves the dates of those 20 in
   `localStorage` (`better-codex-trade-dates`) and shows "No date (older trade)" for the rest.
 - **Side rules** the game's editor checks: `EMPTY_SIDE`, `UNEVEN_SIDES`, `TOO_MANY_COPIES`,
-  `NOT_A_PACK_CARD`, `BANNED_CARD`, `REPEATED_CARD`.
+  `CANT_HAVE_SPARES`, `BANNED_CARD`, `REPEATED_CARD`.
+- **Tradable cards** (chunks read 2026-12-28): the module holding `Unknown codex availability` exports the list, an array of
+  `{ category, <id field> }`. It is every `pack` card plus the three snowman mounts (`exclusive`), and as `obtainable` the Elven
+  outfit, the nine sleigh mounts and the Santa Backpack. Cards banned from trades (none on that date) stay in this list; only the
+  trade check (`BANNED_CARD`) knows them. Do not infer it from `codexAvailability`; `getTradableCards()` in `Better_Codex.js` reads it.
 - **Game's own sync:** react-query key `[['trade','sync']]`, refetched every 5 minutes and on window
   focus; it asks again until a page of `trades` is not full, then applies them to `state.player`. After
   calling a write yourself, invalidate that key (the `QueryClient` is a `client` prop up the React fiber

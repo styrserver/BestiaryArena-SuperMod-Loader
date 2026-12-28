@@ -1891,6 +1891,15 @@ const refillStaminaViaAPIUnguarded = async () => {
       return false;
     }
     
+    // The header recalculates only once a minute, and it is what enables Start: while it still shows too little,
+    // the farming mods wait, so the exact number being enough does not help.
+    const headerText = getStaminaValueElement()?.textContent?.trim();
+    const headerStamina = headerText ? Number(headerText) : NaN;
+    if (headerStamina < getRequiredStamina() && currentStamina >= getRequiredStamina()) {
+      console.log(`[Bestiary Automator] Stamina is ${currentStamina}, but the game still shows ${headerStamina} (needs ${getRequiredStamina()}) - refilling`);
+      currentStamina = headerStamina;
+    }
+    
     // Check if we already have enough stamina
     if (currentStamina >= getRequiredStamina()) {
       clearRefillingFlag();

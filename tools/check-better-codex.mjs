@@ -21,7 +21,7 @@ import { ROOT, loadChunks } from './lib.mjs';
 
 // Keep in step with the mod; the group markers there are built as `${first}:{name:{en:`.
 const MARKERS = [
-  'Unknown codex availability', 'Unknown codex card source',
+  'Unknown codex availability', 'Unknown codex card source', 'return"BANNED_CARD"',
   'Rift Warrior":{id:', 'Widow Queen":{id:', 'Raccoon Backpack":{spriteId:', 'Astronis:{x:',
   'warrior:{name:{en:', 'arachnid:{name:{en:', 'minotaur:{name:{en:', 'classic:{name:{en:',
   'Hand of the Inquisition":{x:', 'Festive Snowman":{x:', 'Monster [".concat(', 'ankrahmun:{name:{en:',
@@ -30,7 +30,8 @@ const MARKERS = [
 ];
 const STRINGS = [
   'findSpares', 'getTradeHistory', 'acceptOffer', 'removeOffer', 'afterTradeId', 'lastTradeId', 'sparesPlayerMisses',
-  'loadingPartnerId', 'codex-search', 'data-entry-key', 'codexData',
+  'loadingPartnerId', 'getInitialDraft', 'partnerCodex', 'onStatusChange', 'codex-search', 'data-entry-key', 'codexData',
+  'UNEVEN_SIDES',
   'frame-pressed-1 surface-dark relative min-h-0', 'widget-top-text',
   'category:{en:"Outfit",pt:"', 'category:{en:"Mount",pt:"', 'category:{en:"Creature",pt:"', 'category:{en:"Equipment",pt:"', 'category:{en:"Map",pt:"', 'category:{en:"Backpack",pt:"'
 ];
