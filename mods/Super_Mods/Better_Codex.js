@@ -1909,31 +1909,67 @@
     trackExtras();
   }
 
-  // While the list is at the Extras their button lists the categories below it, as the game's categories
-  // list their groups. The buttons carry no data-section, which handleClick reads.
-  function syncExtrasMenu(wrapper) {
-    let menu = wrapper.querySelector('[data-better-codex-extras-menu]');
+  // While the list is at the Extras their categories are listed as the game lists its groups: below the
+  // button in the sidebar, or in a row of their own on narrow layouts. The buttons carry no data-section,
+  // which handleClick reads.
+  function syncExtrasMenu(parent, sidebar) {
+    let menu = parent.querySelector('[data-better-codex-extras-menu]');
     if (!extrasOpen) return menu?.remove();
     if (menu?.dataset.key !== extrasTail.key) {
       menu?.remove();
-      menu = element('div', 'grid gap-px p-1.5 pb-[3px] pt-0.5 animate-in fade-in slide-in-from-top-1');
+      menu = element('div', sidebar ? 'grid gap-px p-1.5 pb-[3px] pt-0.5 animate-in fade-in slide-in-from-top-1'
+        : 'hide-scrollbar frame-pressed-1 surface-dark flex h-[22px] items-center gap-0.5 overflow-x-auto px-0.5');
       menu.setAttribute('data-better-codex-extras-menu', '');
       menu.dataset.key = extrasTail.key;
       const found = getHiddenCards();
       menu.append(...extrasHeaders().map(({ dataset: { betterCodexHeader: category } }) => {
-        const button = element('button', "focus-style-visible pixel-font-14 flex items-center gap-1 text-left text-whiteDark hover:text-whiteRegular data-[active='true']:text-whiteBrightest lg:py-px");
+        const button = element('button', sidebar
+          ? "focus-style-visible pixel-font-14 flex items-center gap-1 text-left text-whiteDark hover:text-whiteRegular data-[active='true']:text-whiteBrightest lg:py-px"
+          : "focus-style-visible pixel-font-14 shrink-0 whitespace-nowrap px-1.5 py-px text-whiteDark data-[active='true']:bg-whiteDarkest data-[active='true']:text-whiteBrightest");
         button.type = 'button';
         button.dataset.extra = category;
-        const owned = found[category].filter(ownsExtra).length;
-        const count = element('span', 'ml-auto shrink-0', `${owned}/${found[category].length}`);
-        if (owned >= found[category].length) count.style.color = MAXED_COLOR;
-        button.append(element('span', 'truncate', t(category)), count);
+        button.append(element('span', 'truncate', t(category)));
+        if (sidebar) {
+          const owned = found[category].filter(ownsExtra).length;
+          const count = element('span', 'ml-auto shrink-0', `${owned}/${found[category].length}`);
+          if (owned >= found[category].length) count.style.color = MAXED_COLOR;
+          button.append(count);
+        }
         button.addEventListener('click', () => scrollToExtras(category));
         return button;
       }));
-      wrapper.appendChild(menu);
+      parent.appendChild(menu);
     }
-    [...menu.children].forEach((button) => { button.dataset.active = String(button.dataset.extra === extrasCategory); });
+    [...menu.children].forEach((button) => {
+      const active = String(button.dataset.extra === extrasCategory);
+      if (button.dataset.active === active) return;
+      button.dataset.active = active;
+      if (!sidebar && active === 'true') button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }
+
+  // Narrow layouts name the shown category beside the icons.
+  function syncExtrasTitle(row, text) {
+    let title = row.querySelector('[data-better-codex-extras-title]');
+    if (!extrasOpen) return title?.remove();
+    if (!title) {
+      title = element('div', 'pixel-font-14 flex min-w-0 flex-1 items-baseline gap-1');
+      title.setAttribute('data-better-codex-extras-title', '');
+      title.append(element('span', 'ml-auto truncate pl-0.5 text-whiteBrightest', t('extras')), element('span', 'shrink-0 text-whiteDark'));
+      row.appendChild(title);
+    }
+    if (title.lastChild.textContent !== text) title.lastChild.textContent = text;
+  }
+
+  // The game keeps its last category selected at the Extras, as it does not know them. Its data-active only
+  // styles, and aria-current keeps the game's own value to restore. Its groups and title are hidden by the
+  // style, through the mark on the window.
+  function syncGameSelection(dialog, inExtras) {
+    dialog.toggleAttribute('data-better-codex-in-extras', inExtras);
+    dialog.querySelectorAll('button[data-category]').forEach((button) => {
+      const active = String(!inExtras && button.getAttribute('aria-current') === 'true');
+      if (button.dataset.active !== active) button.dataset.active = active;
+    });
   }
 
   // One wrapper at the end of the sidebar, shaped like the ones around the game's category buttons.
@@ -1977,12 +2013,19 @@
     if (button.disabled !== disabled) button.disabled = disabled;
     const active = String(extrasOpen);
     if (button.dataset.active !== active) button.dataset.active = active;
-    if (!sidebar) return;
+    syncGameSelection(dialog, extrasOpen);
 
-    syncExtrasMenu(button.parentElement);
-    const count = button.lastElementChild;
     const flags = ownedFlags();
     const text = `${flags.replaceAll('0', '').length}/${flags.length}`;
+    if (!sidebar) {
+      // Icons, inside the row they share with the title, inside the box that also holds the group row.
+      const row = sibling.parentElement.parentElement;
+      syncExtrasTitle(row, `(${text})`);
+      syncExtrasMenu(row.parentElement, false);
+      return;
+    }
+    syncExtrasMenu(button.parentElement, true);
+    const count = button.lastElementChild;
     // Written only on change, as writing it is itself a DOM mutation.
     if (count.textContent === text) return;
     count.textContent = text;
@@ -2652,6 +2695,10 @@
       /* The game's "No cards found" lies over the list, which still holds the Extras. */
       [data-better-codex-tail] > :nth-child(n + 2),
       [data-better-codex-picked] > :not([data-better-codex-extra-preview]) { display: none !important; }
+      /* At the Extras: the game's groups in the sidebar, and its title and group row on narrow layouts. */
+      [data-better-codex-in-extras] nav button[data-category] + div,
+      [data-better-codex-in-extras] :has(> [data-better-codex-extras-title]) > .pixel-font-14:not([data-better-codex-extras-title]),
+      [data-better-codex-in-extras] :has(> [data-better-codex-extras-menu]) > .frame-pressed-1:not([data-better-codex-extras-menu]):not(button) { display: none !important; }
       .better-codex-scroll { scrollbar-width: none; }
       .better-codex-scroll::-webkit-scrollbar { display: none; }
       @keyframes better-codex-found {
@@ -4433,7 +4480,8 @@
       document.removeEventListener('input', handleInput);
       document.removeEventListener('click', saveOnlyMissing, true);
       document.removeEventListener('click', handleClick, true);
-      document.querySelectorAll('[data-better-codex-extras-row]').forEach((row) => row.remove());
+      document.querySelectorAll('[data-better-codex-extras-row], [data-better-codex-extras-menu], [data-better-codex-extras-title]').forEach((node) => node.remove());
+      document.querySelectorAll('[data-better-codex-in-extras]').forEach((dialog) => syncGameSelection(dialog, false));
       removeExtras();
       hiddenCache = null;
       progressCache = null;

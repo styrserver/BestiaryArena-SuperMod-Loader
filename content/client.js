@@ -1877,6 +1877,7 @@ window.SuperModLink = window.SuperModLink || (() => {
   const LK_BAG_MS = 30 * 60 * 1000; // a bag that keeps filling up is reported this often at most
   const LK_POTIONS_MS = 30 * 60 * 1000; // the same for potions that are found and used up again
   const LK_TEST_MS = 5 * 1000;
+  const LK_RETRY_MS = 30 * 1000; // a notification that could not be sent is tried once more after this
   const LK_MAX_ALERT_RAIDS = 500;
   const EC = { name: 'ECDSA', namedCurve: 'P-256' };
   const EC_SIGN = { name: 'ECDSA', hash: 'SHA-256' };
@@ -2356,40 +2357,46 @@ window.SuperModLink = window.SuperModLink || (() => {
     const signature = await crypto.subtle.sign(EC_SIGN, keys.privateKey, enc.encode(head));
     return 'vapid t=' + head + '.' + b64url(signature) + ', k=' + b64url(await crypto.subtle.exportKey('raw', keys.publicKey));
   }
-  // Returns 'ok', 'off' (no address, or the phone's browser gave it up) or 'failed'.
+  // Returns 'ok', 'off' (no address, or the phone's browser gave it up), 'later' (worth another try) or 'failed'.
+  // event.x, if set, is when the news is over: the push service then drops it for a phone that is still offline.
   async function pushTo(phone, event) {
     if (!phone?.push) return 'off';
     const { push } = phone;
+    let later = false;
     try {
       const text = JSON.stringify({ ...event, lang: cleanAlerts(phone.alerts).lang });
+      const ttl = event.x ? Math.max(1, Math.ceil((event.x - Date.now()) / 1000)) : undefined;
+      const body = JSON.stringify({ endpoint: push.endpoint, auth: await pushAuth(push.endpoint), body: toB64(await encryptPush(push, text)), ttl });
+      later = true; // no answer at all
       const response = await fetch(LK_RELAY_URL.replace(/^ws/, 'http') + '/v1/push', {
         method: 'POST', // text/plain: no preflight request
-        body: JSON.stringify({ endpoint: push.endpoint, auth: await pushAuth(push.endpoint), body: toB64(await encryptPush(push, text)) }),
+        body,
         signal: AbortSignal.timeout(20000)
       });
-      if (!response.ok) throw new Error('relay answered ' + response.status);
-      const { status } = await response.json();
-      if (status === 404 || status === 410) {
+      const status = response.ok ? (await response.json()).status : response.status;
+      later = status === 429 || status >= 500;
+      if (response.ok && (status === 404 || status === 410)) {
         updatePhone(phone.id, p => { if (p.push?.endpoint === push.endpoint) p.push = null; });
         log('notifications off: the phone no longer accepts them');
         return 'off';
       }
-      if (!(status >= 200 && status < 300)) throw new Error('push service answered ' + status);
+      if (!(status >= 200 && status < 300)) throw new Error((response.ok ? 'push service' : 'relay') + ' answered ' + status);
       log('notification sent: ' + event.e);
       return 'ok';
     } catch (error) {
       warn('notification not sent', error);
-      return 'failed';
+      return later ? 'later' : 'failed';
     }
   }
   // pick(alerts) returns the event for that phone, or null.
   function alertPhones(pick) {
-    const data = load();
-    if (!data.on) return;
-    data.phones.forEach(phone => {
-      const event = phone.push ? pick(cleanAlerts(phone.alerts)) : null;
-      if (event) pushTo(phone, event);
-    });
+    const tell = async (id, retry) => {
+      const phone = load().on ? findPhone(id) : null;
+      const event = phone?.push ? pick(cleanAlerts(phone.alerts)) : null;
+      if (!event || event.x <= Date.now()) return;
+      if (await pushTo(phone, event) === 'later' && retry) setTimeout(() => tell(id, false), LK_RETRY_MS);
+    };
+    load().phones.forEach(phone => tell(phone.id, true));
   }
 
   // Raids, stamina and potions: looked at by the one tab that holds the link.
@@ -2424,7 +2431,10 @@ window.SuperModLink = window.SuperModLink || (() => {
         alertPhones(alerts => {
           const wanted = alerts.raid === 'selected' ? raids.selected : alerts.raid === 'list' ? alerts.raids : [];
           const names = started.filter(n => wanted.includes(n));
-          return names.length ? { e: 'raid', n: names.slice(0, 10).join(', ') } : null;
+          if (!names.length) return null;
+          const ends = new Set(raids.live.filter(({ n }) => names.includes(n)).map(({ x }) => x));
+          const [x] = ends;
+          return { e: 'raid', n: names.slice(0, 10).join(', '), ...(ends.size === 1 && Number.isFinite(x) && { x }) };
         });
       }
     }

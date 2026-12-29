@@ -33,6 +33,8 @@ const STRINGS = [
   'loadingPartnerId', 'getInitialDraft', 'partnerCodex', 'onStatusChange', 'codex-search', 'data-entry-key', 'codexData',
   'UNEVEN_SIDES', 'owned:{en:"Owned",pt:"Obtidas"},missing:{en:"Missing",pt:"Faltando"}',
   'frame-pressed-1 surface-dark relative min-h-0', 'widget-top-text',
+  'hide-scrollbar frame-pressed-1 surface-dark flex h-[22px]', 'pixel-font-14 flex min-w-0 flex-1 items-baseline gap-1',
+  '"data-category":', '"aria-current":',
   'category:{en:"Outfit",pt:"', 'category:{en:"Mount",pt:"', 'category:{en:"Creature",pt:"', 'category:{en:"Equipment",pt:"', 'category:{en:"Map",pt:"', 'category:{en:"Backpack",pt:"'
 ];
 

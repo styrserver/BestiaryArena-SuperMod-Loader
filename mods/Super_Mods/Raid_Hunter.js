@@ -6291,6 +6291,7 @@ function modifyQuestButtonForRaiding() {
         // Change text to "Raiding"
         if (span) {
             span.textContent = t('mods.raidHunter.raiding');
+            span.style.whiteSpace = 'nowrap'; // two words in pt-BR
             // Add shimmer effect to the text
             span.style.background = `linear-gradient(45deg, ${COLOR_GREEN}, ${COLOR_DARK_GREEN}, ${COLOR_GREEN}, ${COLOR_DARK_GREEN})`;
             span.style.backgroundSize = '400% 400%';
@@ -6376,6 +6377,7 @@ function applyQuestButtonRestoreDom() {
             span.style.webkitBackgroundClip = '';
             span.style.webkitTextFillColor = '';
             span.style.animation = '';
+            span.style.whiteSpace = '';
         }
         
         questButton.style.color = state.buttonColor || '';
@@ -6394,6 +6396,7 @@ function applyQuestButtonRestoreDom() {
             span.style.webkitBackgroundClip = '';
             span.style.webkitTextFillColor = '';
             span.style.animation = '';
+            span.style.whiteSpace = '';
         }
         questButton.style.color = '';
     }

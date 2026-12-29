@@ -3548,6 +3548,7 @@ function modifyQuestButtonForTasking() {
         // Change text to "Tasking"
         if (span) {
             span.textContent = t('mods.betterTasker.tasking');
+            span.style.whiteSpace = 'nowrap'; // two words in pt-BR
             // Add shimmer effect to the text
             span.style.background = 'linear-gradient(45deg, #22c55e, #16a34a, #22c55e, #16a34a)';
             span.style.backgroundSize = '400% 400%';
@@ -3622,6 +3623,7 @@ function applyQuestButtonRestoreDom() {
             span.style.webkitBackgroundClip = '';
             span.style.webkitTextFillColor = '';
             span.style.animation = '';
+            span.style.whiteSpace = '';
         }
 
         questButton.style.color = state.buttonColor || '';
@@ -3639,6 +3641,7 @@ function applyQuestButtonRestoreDom() {
             span.style.webkitBackgroundClip = '';
             span.style.webkitTextFillColor = '';
             span.style.animation = '';
+            span.style.whiteSpace = '';
         }
         questButton.style.color = '';
     }

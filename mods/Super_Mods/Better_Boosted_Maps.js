@@ -922,7 +922,8 @@ function resolveSetupOption(...candidates) {
  * @returns {HTMLElement|null} The button element or null if not found
  */
 function findSetupButton(option) {
-    if (option === 'Auto-setup') {
+    // The option list holds the translated name (pt-BR: Autoconfigurar), stored defaults the English one
+    if (option === 'Auto-setup' || option === t('common.autoSetup')) {
         return findButtonByText('Auto-setup');
     }
     

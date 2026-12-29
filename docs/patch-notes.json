@@ -4,6 +4,41 @@
   },
   "notes": [
     {
+      "version": "6.0.10",
+      "changes": [
+        {
+          "mod": "Better Boosted Maps",
+          "type": "fixed",
+          "text": "Farming with Auto-setup now works in Portuguese."
+        },
+        {
+          "mod": "Better Codex",
+          "type": "fixed",
+          "text": "Backpacks are no longer also marked as selected while you are in Extras, and on mobile the title and tabs follow the Extras."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "fixed",
+          "text": "The top menu status stays on one line in Portuguese."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "The top menu status stays on one line in Portuguese."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Clearer phone notifications: raids show when they end, and a repeated alert makes a sound again."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "fixed",
+          "text": "A phone notification that fails to send is tried once more."
+        }
+      ]
+    },
+    {
       "version": "6.0.9",
       "changes": [
         {
