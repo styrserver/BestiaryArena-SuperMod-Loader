@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "6.0.8",
+      "changes": [
+        {
+          "mod": "Better Teleporter",
+          "type": "changed",
+          "text": "Multi-floor maps show XP per stamina and team XP per stamina for the best floor of each, with the floor number."
+        },
+        {
+          "mod": "Board Analyzer",
+          "type": "fixed",
+          "text": "The XP estimate no longer counts Beer Barrels, which give no XP."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Loot luck uses the drop chance of each rune, equipment item and card, so a rarer one moves the meter more."
+        }
+      ]
+    },
+    {
       "version": "6.0.7",
       "changes": [
         {

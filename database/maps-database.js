@@ -885,6 +885,15 @@ function getCardDropChances(source, mapId) {
   ].filter(({ id, chance }) => id !== undefined && chance > 0);
 }
 
+/** Splits a map's equipment chance evenly over its pool; an item listed twice gets two shares. */
+function getEquipmentItemChances(total, ids) {
+  if (!(total > 0)) return [];
+  if (!ids.length) return [{ id: null, chance: total }];
+  const chances = new Map();
+  for (const id of ids) chances.set(id, (chances.get(id) || 0) + total / ids.length);
+  return [...chances].map(([id, chance]) => ({ id, chance }));
+}
+
 /**
  * Average event tokens (Christmas, Halloween) of one battle: 0 on a map without tokens, null when it cannot be told.
  * The client only shows the floor bonus; the rest follows the names in its settings. The roll is a whole number from 0
@@ -929,26 +938,29 @@ function getKingDropPool(mapId, floor) {
  * @param {number} floor 0-15
  * @param {boolean|null} isBoosted daily boosted map; null = unknown
  * @param {object|null} kingPool King of the Hill only: getKingDropPool() of that battle; null = unknown
- * @returns {{ runes: { rune: string, chance: number }[], equipment: number|null, sealed: number|null,
+ * @returns {{ runes: { rune: string, chance: number }[], equipment: number|null,
+ *   equipmentItems: { id: number|null, chance: number }[], sealed: number|null,
  *   shiny: number|null, cards: { category: string, id: number, chance: number }[], tokens: number|null,
  *   genes: Map<number, { mean: number, variance: number }> }|null} genes = gene total of a normal
  *   (not sealed or shiny) drop per gameId, without the creatures whose odds cannot be told. rune = inventory key ('runeAr'). A field is null when its chance cannot be told (it
  *   depends on an unknown boost, or on the reigning king's team). The whole result is null while the game's tables
- *   cannot be read (yet). tokens = average number of event tokens per battle, not a chance.
+ *   cannot be read (yet). tokens = average number of event tokens per battle, not a chance. equipmentItems splits
+ *   `equipment` per item; id null = one item or pool that is not known here (the boosted item, the king's team).
  */
 function getMapDropChances(mapId, floor, isBoosted = false, kingPool = null) {
   const source = getDropChanceSource();
   if (!source) return null;
   const room = getMapById(mapId);
   const staminaSpent = getMapStaminaCost(mapId, floor);
-  if (!room || staminaSpent === null) return { runes: [], equipment: null, sealed: null, shiny: null, cards: [], tokens: null, genes: new Map() };
+  if (!room || staminaSpent === null) return { runes: [], equipment: null, equipmentItems: [], sealed: null, shiny: null, cards: [], tokens: null, genes: new Map() };
   const runes = (source.runesByRoom.get(mapId) || []).map(({ rune, staminaPerJackpot }) => (
     { rune, chance: source.rune({ staminaSpent, staminaPerJackpot, floor }) }));
   const isKing = room.type === 'king';
-  if (isKing && !kingPool) return { runes, equipment: null, sealed: null, shiny: null, cards: [], tokens: 0, genes: new Map() };
+  if (isKing && !kingPool) return { runes, equipment: null, equipmentItems: [], sealed: null, shiny: null, cards: [], tokens: 0, genes: new Map() };
 
   const raid = room.raid === true;
-  const hasEquipment = isKing ? kingPool.hasEquipment : source.equipmentPool({ roomId: mapId, floor }).length > 0;
+  const equipmentIds = isKing ? [] : source.equipmentPool({ roomId: mapId, floor });
+  const hasEquipment = isKing ? kingPool.hasEquipment : equipmentIds.length > 0;
   const creatures = isKing ? kingPool.creatures : source.creaturePool({ roomId: mapId, floor });
   const hasCreatures = creatures.length > 0;
   const genes = new Map();
@@ -966,9 +978,11 @@ function getMapDropChances(mapId, floor, isBoosted = false, kingPool = null) {
     if (typeof isBoosted === 'boolean') return chance(isBoosted);
     return chance(true) === chance(false) ? chance(false) : null;
   };
+  const equipmentChance = resolve(equipment);
   return {
     runes,
-    equipment: resolve(equipment),
+    equipment: equipmentChance,
+    equipmentItems: getEquipmentItemChances(equipmentChance, isBoosted === true ? [] : equipmentIds),
     sealed: resolve(sealed),
     shiny: hasCreatures ? source.shiny(raid ? 'raidDrop' : 'normalDrop', floor, mapId) : 0,
     cards: getCardDropChances(source, mapId),

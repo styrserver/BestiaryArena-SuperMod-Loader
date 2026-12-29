@@ -2140,6 +2140,7 @@
       "xpLabel": "xp",
       "stamSuffix": "/ stam",
       "teamStamSuffix": "team xp / stam",
+      "floor": "Floor {floor}",
       "xpTipTotal": "<b style='color:#7fd6ff;'>Per-creature XP</b><br>Every creature you field earns <b style='color:#fff;'>~{xp}</b> XP for clearing <i style='color:#9ece6a;'>{map}</i>.<br><span style='color:#9a9a9a;'>Scales only with the enemy levels here (Σ levels, capped at Lv&nbsp;50 each, ×&nbsp;562.5) &mdash; not team size or your own levels.</span>",
       "xpTipPerStamina": "<b style='color:#9ece6a;'>XP per stamina</b><br><b style='color:#fff;'>{eff}</b> XP per stamina on <i style='color:#9ece6a;'>{map}</i> &mdash; {xp} XP &divide; {stam} stamina.<br><span style='color:#9a9a9a;'>Best for ranking maps when leveling a <b>single</b> creature.</span>",
       "xpTipTeamPerStamina": "<b style='color:#e0af68;'>Team XP per stamina</b><br><b style='color:#fff;'>{total}</b> XP per stamina for a full team on <i style='color:#9ece6a;'>{map}</i> &mdash; {xp} &times; {slots} team slots &divide; {stam} stamina.<br><span style='color:#9a9a9a;'>Combined across all creatures &mdash; best when grinding a <b>whole roster</b>.</span>",

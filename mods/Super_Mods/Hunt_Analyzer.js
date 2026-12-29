@@ -3729,7 +3729,9 @@ function getLootRuneKey(item) {
     return db?.findItemKeyByIcon?.(item.src) || db?.findItemKey?.(label, { partial: false }) || null;
 }
 
-const createLootLuckTypes = () => Object.fromEntries(LOOT_LUCK_TYPES.map(([type]) => [type, { actual: 0, expected: 0, battles: 0 }]));
+// `items`: { actual, expected, battles } per rune, equipment item or card; empty for sealed and shiny creatures
+const createLootLuckTypes = () => Object.fromEntries(LOOT_LUCK_TYPES.map(([type]) => [type, { actual: 0, expected: 0, battles: 0, items: {} }]));
+const LOOT_LUCK_ANY_ITEM = 'any'; // equipment whose pool is not known (boosted item, king's team)
 
 function createLootLuckTally() {
     return { battles: 0, tokens: { battles: 0, hits: 0, actual: 0, expected: 0, dispersion: 0 },
@@ -3738,16 +3740,20 @@ function createLootLuckTally() {
         genes: { count: 0, total: 0, expected: 0, variance: 0 }, types: createLootLuckTypes(), live: createLootLuckTypes() };
 }
 
-// getMapDropChances() of one floor, ready to compare battles with: the total chance per drop type, and the runes and
-// cards that count there. Null when the game's chances cannot be read (yet).
+// getMapDropChances() of one floor, ready to compare battles with: the total chance per drop type, and the chance of
+// each rune, equipment item and card there (item key -> chance). Null when the game's chances cannot be read (yet).
 function createLootLuckOdds(chances) {
     if (!chances) return null;
     const sumChances = (list) => list.reduce((sum, { chance }) => sum + chance, 0);
+    const toItems = (list, keyOf) => new Map(list.map((entry) => [String(keyOf(entry)), entry.chance]));
     return {
         perType: { runes: sumChances(chances.runes), equipment: chances.equipment, sealed: chances.sealed,
             shiny: chances.shiny, cards: sumChances(chances.cards) },
-        runeKeys: new Set(chances.runes.map(({ rune }) => rune)),
-        cardSpriteIds: new Set(chances.cards.map(({ category, id }) => String(getCardSpriteId(category, id)))),
+        items: {
+            runes: toItems(chances.runes, ({ rune }) => rune),
+            equipment: toItems(chances.equipmentItems, ({ id }) => id ?? LOOT_LUCK_ANY_ITEM),
+            cards: toItems(chances.cards, ({ category, id }) => getCardSpriteId(category, id))
+        },
         tokens: chances.tokens,
         genes: chances.genes
     };
@@ -3775,13 +3781,26 @@ function tallyLootLuck(sessions, matches, chancesFor, previous = createLootLuckT
         if (isLost) tally.lost.battles += 1;
 
         const dropped = { runes: 0, equipment: 0, sealed: 0, shiny: 0, cards: 0 };
+        const droppedItems = { runes: {}, equipment: {}, cards: {} };
+        const addItem = (type, key, count) => {
+            dropped[type] += count;
+            droppedItems[type][key] = (droppedItems[type][key] || 0) + count;
+        };
         let tokenCount = 0;
         for (const item of session.loot || []) {
             const count = item.count || 1;
             if (LOOT_LUCK_TOKEN_NAMES.has(item.originalName)) tokenCount += count;
-            else if (item.isEquipment) dropped.equipment += count;
-            else if (item.isCard) dropped.cards += odds.cardSpriteIds.has(String(item.spriteId)) ? count : 0;
-            else if (odds.runeKeys.size && odds.runeKeys.has(getLootRuneKey(item))) dropped.runes += count;
+            else if (item.isEquipment) {
+                // An item outside the pool (changed by a game update) still counts, as an average one
+                const key = String(item.gameId);
+                addItem('equipment', odds.items.equipment.has(key) ? key : LOOT_LUCK_ANY_ITEM, count);
+            } else if (item.isCard) {
+                const key = String(item.spriteId);
+                if (odds.items.cards.has(key)) addItem('cards', key, count);
+            } else if (odds.items.runes.size) {
+                const key = getLootRuneKey(item);
+                if (odds.items.runes.has(key)) addItem('runes', key, count);
+            }
         }
         for (const creature of session.creatures || []) {
             if (creature.isSealed) dropped.sealed += creature.count || 1;
@@ -3804,7 +3823,17 @@ function tallyLootLuck(sessions, matches, chancesFor, previous = createLootLuckT
             live.actual += dropped[type];
             live.expected += chance;
             live.battles += 1; // only battles that can drop it, so expected / battles is its real rarity
-            if (live.expected < 1 || Math.floor(live.expected) > Math.floor(rated.expected)) Object.assign(rated, live);
+            for (const [key, itemChance] of odds.items[type] || []) {
+                const entry = (live.items[key] ||= { actual: 0, expected: 0, battles: 0 });
+                entry.expected += itemChance;
+                entry.battles += 1;
+            }
+            for (const [key, count] of Object.entries(droppedItems[type] || {})) {
+                (live.items[key] ||= { actual: 0, expected: 0, battles: 0 }).actual += count;
+            }
+            if (live.expected < 1 || Math.floor(live.expected) > Math.floor(rated.expected)) {
+                Object.assign(rated, live, { items: structuredClone(live.items) });
+            }
             if (isLost) {
                 tally.lost.actual += dropped[type];
                 tally.lost.expected += chance;
@@ -3859,6 +3888,49 @@ function getDropRarityWeight({ expected, battles }) {
     return Math.sqrt(Math.max(1, -Math.log10(expected / battles)));
 }
 
+const LOOT_LUCK_VALUE_STEPS = 10; // an average drop of its type is worth this many steps
+
+// What the drops of one type are worth. Each item counts by its own rarity (-log10 of its chance per battle) against
+// the average drop of that type, so a 1 in 10,000 card is worth a third more than a 1 in 1,000 one. This only shifts
+// weight inside the type: getDropRarityWeight still sets how much the type counts. All values are in average drops.
+// groups: value in steps -> expected drops worth that; actual, mean: value dropped and expected; spread: its variance.
+function getDropValues({ actual, expected, items }) {
+    const known = Object.values(items).filter((item) => item.expected > 0);
+    const rarityOf = (item) => Math.max(1, -Math.log10(item.expected / item.battles));
+    const total = known.reduce((sum, item) => sum + item.expected, 0);
+    const average = known.reduce((sum, item) => sum + rarityOf(item) * item.expected, 0) / total;
+    const groups = new Map();
+    let steps = actual * LOOT_LUCK_VALUE_STEPS; // drops without a known chance stay worth an average drop
+    for (const item of known) {
+        const value = Math.max(1, Math.round(rarityOf(item) / average * LOOT_LUCK_VALUE_STEPS));
+        groups.set(value, (groups.get(value) || 0) + item.expected);
+        steps += item.actual * (value - LOOT_LUCK_VALUE_STEPS);
+    }
+    if (!known.length) groups.set(LOOT_LUCK_VALUE_STEPS, expected);
+    let mean = 0;
+    let spread = 0;
+    for (const [value, count] of groups) {
+        mean += count * value / LOOT_LUCK_VALUE_STEPS;
+        spread += count * (value / LOOT_LUCK_VALUE_STEPS) ** 2;
+    }
+    return { groups, actual: steps / LOOT_LUCK_VALUE_STEPS, mean, spread };
+}
+
+// Chance of each total value, indexed in steps
+function getDropValueChances(groups, battles) {
+    let results = new Float64Array([1]);
+    for (const [value, expected] of groups) {
+        const counts = getDropCountChances({ expected, battles });
+        const next = new Float64Array(results.length + (counts.length - 1) * value);
+        results.forEach((chance, index) => {
+            if (chance < 1e-12) return;
+            counts.forEach((countChance, count) => { next[index + count * value] += chance * countChance; });
+        });
+        results = next;
+    }
+    return results;
+}
+
 const LOOT_LUCK_EXACT_MAX = 50; // expected drops above which a normal distribution is close enough
 const LOOT_LUCK_SCORE_STEP = 0.05;
 
@@ -3888,7 +3960,7 @@ function getAverageScoreChances(weight, { count, variance }) {
 }
 
 // Share of players (0-1) with worse luck in the same battles, every drop type, genes and event tokens combined; half of the equally
-// lucky ones count as worse. Rare drops weigh more. The score is compared with every result the odds allow, so each level
+// lucky ones count as worse. Rare drop types weigh more, and so do rare items within their type. The score is compared with every result the odds allow, so each level
 // holds the share of players it states, whatever the weights and the maps. computeLootLuck softens it for short hunts.
 function getLootLuckPercentile({ types, genes, ratedTokens }) {
     let score = 0;
@@ -3908,16 +3980,23 @@ function getLootLuckPercentile({ types, genes, ratedTokens }) {
         lowest += lowestAdded;
     };
     for (const type of Object.values(types)) {
-        const { actual, expected, battles } = type;
+        const { expected, battles } = type;
         if (!(expected > 0)) continue;
         const weight = getDropRarityWeight(type);
+        const { groups, actual, mean, spread } = getDropValues(type);
         if (expected > LOOT_LUCK_EXACT_MAX) {
-            score += weight * getDropLuckScore(actual, expected);
-            variance += weight * weight * Math.max(0.001, 1 - expected / battles);
+            score += weight * getDropLuckScore(actual, mean);
+            variance += weight * weight * spread / mean * Math.max(0.001, 1 - expected / battles);
             continue;
         }
-        const toSteps = (count) => Math.round(weight * getDropLuckScore(count, expected) / LOOT_LUCK_SCORE_STEP);
-        addPart(toSteps(actual), getDropCountChances(type).map((chance, count) => [toSteps(count), chance]));
+        const toSteps = (value) => Math.round(weight * getDropLuckScore(value, mean) / LOOT_LUCK_SCORE_STEP);
+        const possible = new Map();
+        getDropValueChances(groups, battles).forEach((chance, index) => {
+            if (chance < 1e-12) return;
+            const steps = toSteps(index / LOOT_LUCK_VALUE_STEPS);
+            possible.set(steps, (possible.get(steps) || 0) + chance);
+        });
+        addPart(toSteps(actual), [...possible]);
     }
     for (const part of [genes, ratedTokens]) {
         if (!part.count) continue;

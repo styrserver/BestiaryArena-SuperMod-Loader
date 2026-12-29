@@ -498,7 +498,8 @@ Drop chances (formula: [Rune and equipment drop chance](#rune-and-equipment-drop
 - `getKingDropPool(mapId, floor)` → `{ creatures: [{ id, level }], hasEquipment }` of the king's team on the board, or `null`.
   Read it when the battle ends and keep it with the battle: it changes with every reign.
 - `getMapDropChances(mapId, floor, isBoosted = false, kingPool = null)` → chances per win `{ runes: [{ rune: 'runeAr', chance: 0.0125 }],
-  equipment, sealed, shiny, cards: [{ category: 'mount', id, chance }], tokens, genes }`. `tokens` is the average
+  equipment, equipmentItems: [{ id, chance }], sealed, shiny, cards: [{ category: 'mount', id, chance }], tokens, genes }`.
+  `equipmentItems` splits `equipment` over the map's pool (`id` null: boosted item or king's team, not known). `tokens` is the average
   number of event tokens per battle, not a chance (0 on maps without tokens). `cards` holds the sleigh and Santa
   Backpack cards of the Christmas side raids (`[]` elsewhere, or when the game no longer has them). `genes` maps a gameId to the `{ mean, variance }` of a normal drop's gene total. A field is `null` when it cannot be told (`isBoosted` null and it matters, or King of the
   Hill without `kingPool`); the whole result is `null` while the game's tables cannot be read. It calls the game's own functions, so it

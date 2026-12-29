@@ -1363,6 +1363,52 @@
       return name;
     };
 
+    const computeFloorXp = (board, rule, floor) => {
+      const villains = board.filter((p) => p?.villain === true);
+
+      let levelSumCapped = 0;
+      for (const v of villains) {
+        const gid = Number(v.gameId);
+        const lvl = Number(v.level || 0);
+        if (!Number.isFinite(gid)) continue;
+        const lowerName = String(resolveMonsterName(gid)).toLowerCase();
+        if (!UNOBTAINABLE_FOR_XP.has(lowerName)) {
+          levelSumCapped += Math.min(lvl, 50);
+        }
+      }
+
+      const staminaCost = Number(rule?.staminaCost ?? 0);
+      const expAvg = Math.round(levelSumCapped * 562.5);
+      const expPerStamina = staminaCost > 0 ? expAvg / staminaCost : 0;
+      // How many of your own creatures can be fielded on this map. Every fielded
+      // creature earns the full run XP (the after-battle formula depends only on
+      // enemy levels, not team size), so total roster XP per run ≈ expAvg * team
+      // slots. `expPerStaminaTotal` is that throughput per stamina, which ranks
+      // maps better when grinding a large roster to level 99. Prefer the room's
+      // declared maxTeamSize; fall back to the enemy count for odd/legacy rooms.
+      const declaredMaxTeamSize = Number(rule?.maxTeamSize);
+      const teamSlots = declaredMaxTeamSize > 0 ? declaredMaxTeamSize : villains.length;
+      const expPerStaminaTotal = staminaCost > 0 ? (expAvg * teamSlots) / staminaCost : 0;
+      return { floor, staminaCost, expAvg, expPerStamina, teamSlots, expPerStaminaTotal };
+    };
+
+    // Multi-floor rooms (type: 'multi', e.g. The Annihilator Quest) keep enemies,
+    // staminaCost and maxTeamSize per floor (see docs/game_state.md). Use the floor
+    // with the best XP / stamina; ties go to the better team XP / stamina, then to
+    // the lowest floor. `team` is the floor with the best team XP / stamina, which
+    // is the same one unless another floor beats it. `floor` is null for
+    // single-board rooms.
+    const computeRoomXp = (room, board) => {
+      const floors = room.type === 'multi' && room.floorRules?.length
+        ? room.floorRules.map((rule, floor) => computeFloorXp(
+          getMapsDatabase()?.getBoardMonstersForFloor?.(room.id, floor) || [], rule, floor))
+        : [computeFloorXp(board, room, null)];
+      const best = floors.reduce((a, b) => (
+        (b.expPerStamina - a.expPerStamina || b.expPerStaminaTotal - a.expPerStaminaTotal) > 0 ? b : a));
+      const team = floors.reduce((a, b) => (b.expPerStaminaTotal > a.expPerStaminaTotal ? b : a), best);
+      return { ...best, expPerStaminaTotal: team.expPerStaminaTotal, team };
+    };
+
     const byId = new Map();
     for (const region of regions) {
       const regionId = region?.id;
@@ -1382,48 +1428,12 @@
           roomBoardMetaCache.set(roomId, buildRoomBoardMetaFromBoard(board));
         }
 
-        const villains = board.filter((p) => p?.villain === true);
-
-        let levelSumCapped = 0;
-        for (const v of villains) {
-          const gid = Number(v.gameId);
-          const lvl = Number(v.level || 0);
-          if (!Number.isFinite(gid)) continue;
-          const lowerName = String(resolveMonsterName(gid)).toLowerCase();
-          if (!UNOBTAINABLE_FOR_XP.has(lowerName)) {
-            levelSumCapped += Math.min(lvl, 50);
-          }
-        }
-
-        // Multi-floor quest rooms (type: 'multi', e.g. The Annihilator Quest, The
-        // Behemoth Quest) have no top-level maxTeamSize/staminaCost — those vary per
-        // floor in room.floorRules[floorIndex] instead, so reading room.staminaCost
-        // directly silently gives 0 (see docs/game_state.md). Use floor 0's rule,
-        // same convention Better Highscores/Highscore Improvements use for rank.
-        const floorRule = room.type === 'multi' ? room.floorRules?.[0] : null;
-        const staminaCost = Number((floorRule ? floorRule.staminaCost : room.staminaCost) ?? 0);
-        const expAvg = Math.round(levelSumCapped * 562.5);
-        const expPerStamina = staminaCost > 0 ? expAvg / staminaCost : 0;
-        // How many of your own creatures can be fielded on this map. Every fielded
-        // creature earns the full run XP (the after-battle formula depends only on
-        // enemy levels, not team size), so total roster XP per run ≈ expAvg * team
-        // slots. `expPerStaminaTotal` is that throughput per stamina, which ranks
-        // maps better when grinding a large roster to level 99. Prefer the room's
-        // declared maxTeamSize; fall back to the enemy count for odd/legacy rooms.
-        const declaredMaxTeamSize = Number(floorRule ? floorRule.maxTeamSize : room.maxTeamSize);
-        const teamSlots = declaredMaxTeamSize > 0 ? declaredMaxTeamSize : villains.length;
-        const expPerStaminaTotal = staminaCost > 0 ? (expAvg * teamSlots) / staminaCost : 0;
-
         byId.set(roomId, {
           id: roomId,
           name: roomNames[roomId] || roomId,
           regionId,
           regionName: resolveRegionName(regionId),
-          staminaCost,
-          expAvg,
-          expPerStamina,
-          teamSlots,
-          expPerStaminaTotal,
+          ...computeRoomXp(room, board),
           raid: room.raid === true,
           dynamicEvent: globalThis.mapsDatabase?.isDynamicEventMap?.(roomId) === true,
         });
@@ -2991,39 +3001,51 @@
       const xpLabel = t('mods.betterTeleporter.xpLabel');
       const stamSuffix = t('mods.betterTeleporter.stamSuffix');
       const teamStamSuffix = t('mods.betterTeleporter.teamStamSuffix');
+      // " (Floor N)" on multi-floor maps, '' on single-board ones.
+      const floorLabel = (floor) => (floor == null ? '' : ` (${t('mods.betterTeleporter.floor').replace('{floor}', floor)})`);
+      const floorSuffix = `<span style="color:#888;">${floorLabel(room.floor)}</span>`;
+      // The team line names its floor only when it differs from the one above.
+      const team = room.team;
+      const teamFloorLabel = team.floor === room.floor ? '' : floorLabel(team.floor);
       const totalLine = room.expPerStaminaTotal > 0
-        ? `<div data-line="perStaminaTotal">${totalFmt} <span style="color:#888;">${teamStamSuffix}</span></div>`
+        ? `<div data-line="perStaminaTotal">${totalFmt} <span style="color:#888;">${teamStamSuffix}${teamFloorLabel}</span></div>`
         : '';
       td.innerHTML = `
-        <div data-line="xp">${xpFmt} <span style="color:#888;">${xpLabel}</span></div>
+        <div data-line="xp">${xpFmt} <span style="color:#888;">${xpLabel}</span>${floorSuffix}</div>
         <div data-line="perStamina">${effFmt} <span style="color:#888;">${stamSuffix}</span></div>
         ${totalLine}
       `;
 
       // Map-specific explanatory tooltips on each metric line.
       const mapName = room.name || room.id || '?';
-      const stamFmt = window.BestiaryModAPI.i18n.formatNumber(Number(room.staminaCost ?? 0));
-      const slotsFmt = window.BestiaryModAPI.i18n.formatNumber(Number(room.teamSlots ?? 0));
       // Templates carry rich HTML; interpolated values are HTML-escaped so a map
       // name with `<`/`&`/quotes can't break the markup or the attribute.
       const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
       ));
-      const fillTip = (key, extra) => {
+      const fillTip = (key, xpData) => {
         const tpl = t(key);
-        const vars = { map: mapName, xp: xpFmt, stam: stamFmt, eff: effFmt, total: totalFmt, slots: slotsFmt, ...extra };
+        const { formatNumber } = window.BestiaryModAPI.i18n;
+        const vars = {
+          map: mapName + floorLabel(xpData.floor),
+          xp: formatNumber(xpData.expAvg),
+          stam: formatNumber(xpData.staminaCost),
+          slots: formatNumber(xpData.teamSlots),
+          eff: effFmt,
+          total: totalFmt,
+        };
         return tpl.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? esc(vars[name]) : m));
       };
-      const setTip = (lineName, key) => {
+      const setTip = (lineName, key, xpData = room) => {
         const el = td.querySelector(`[data-line="${lineName}"]`);
         if (!el) return;
-        el.setAttribute(XP_TIP_ATTR, fillTip(key));
+        el.setAttribute(XP_TIP_ATTR, fillTip(key, xpData));
         el.style.cursor = 'help';
         el.style.width = 'fit-content';
       };
       setTip('xp', 'mods.betterTeleporter.xpTipTotal');
       setTip('perStamina', 'mods.betterTeleporter.xpTipPerStamina');
-      setTip('perStaminaTotal', 'mods.betterTeleporter.xpTipTeamPerStamina');
+      setTip('perStaminaTotal', 'mods.betterTeleporter.xpTipTeamPerStamina', team);
 
       applyXpStamLineVisibility(td);
     } else {

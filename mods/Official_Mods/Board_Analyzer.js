@@ -2048,8 +2048,10 @@ function captureMapInformation() {
 // Post-battle XP uses combat levels capped at 50 (room templates may store higher values, e.g. 500).
 const XP_DROP_PER_LEVEL = 562.5;
 const XP_COMBAT_LEVEL_CAP = 50;
-// Props / summons that can be killed but do not contribute to expReward (e.g. Orcsmith Orcshop).
-const XP_EXCLUDED_CREATURE_NAMES = new Set(['Orc', 'Sweaty Cyclops']);
+// Props / summons that can be killed but do not contribute to expReward (e.g. Orcsmith Orcshop, and the
+// barrels on White Wave Cellar: checked against real runs 2026-12-29). Same list as UNOBTAINABLE_FOR_XP
+// in Better_Teleporter.js.
+const XP_EXCLUDED_CREATURE_NAMES = new Set(['Beer Barrel', 'Orc', 'Sweaty Cyclops']);
 
 function capLevelForXpEstimate(rawLevel) {
   const level = Math.max(1, Math.floor(Number(rawLevel) || 1));

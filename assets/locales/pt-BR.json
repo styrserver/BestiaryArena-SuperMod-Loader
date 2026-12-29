@@ -2140,6 +2140,7 @@
       "xpLabel": "xp",
       "stamSuffix": "/ stam",
       "teamStamSuffix": "xp time / stam",
+      "floor": "Andar {floor}",
       "xpTipTotal": "<b style='color:#7fd6ff;'>XP por criatura</b><br>Cada criatura que você usar ganha <b style='color:#fff;'>~{xp}</b> XP ao concluir <i style='color:#9ece6a;'>{map}</i>.<br><span style='color:#9a9a9a;'>Depende apenas dos levels dos inimigos deste mapa (Σ levels, limitados a Lv&nbsp;50 cada, ×&nbsp;562,5) &mdash; não do tamanho do time nem dos seus levels.</span>",
       "xpTipPerStamina": "<b style='color:#9ece6a;'>XP por stamina</b><br><b style='color:#fff;'>{eff}</b> XP por stamina em <i style='color:#9ece6a;'>{map}</i> &mdash; {xp} XP &divide; {stam} stamina.<br><span style='color:#9a9a9a;'>Ideal para classificar mapas ao upar uma <b>única</b> criatura.</span>",
       "xpTipTeamPerStamina": "<b style='color:#e0af68;'>XP do time por stamina</b><br><b style='color:#fff;'>{total}</b> XP por stamina para um time completo em <i style='color:#9ece6a;'>{map}</i> &mdash; {xp} &times; {slots} slots de time &divide; {stam} stamina.<br><span style='color:#9a9a9a;'>Somado entre todas as criaturas &mdash; ideal ao upar o <b>elenco inteiro</b>.</span>",
