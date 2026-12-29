@@ -4152,7 +4152,6 @@
        try {
          const { bar, input: searchInput } = window.BAPanelStyle.searchInput({
            id: 'better-forge-search',
-           placeholder: t('common.searchEquipment'),
            clearTitle: t('common.clear')
          });
          

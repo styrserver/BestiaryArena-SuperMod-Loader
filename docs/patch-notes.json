@@ -4,6 +4,46 @@
   },
   "notes": [
     {
+      "version": "6.0.9",
+      "changes": [
+        {
+          "mod": "Better Codex",
+          "type": "changed",
+          "text": "Extras are now listed below your other cards, so you can scroll straight down to them, and follow the All / Owned / Missing filter."
+        },
+        {
+          "mod": "Better Teleporter",
+          "type": "fixed",
+          "text": "The floor of the best team XP per stamina is no longer cut off on mobile."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "All search fields have the same height and even side margins, and the player search is no longer cut off at the sides."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "The gold and dust tooltips show clearly which parts add up to the total."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Long histories no longer cause a pile-up of repeated saves."
+        },
+        {
+          "mod": "Mod Loader",
+          "type": "changed",
+          "text": "Search fields have a visible frame and a short \"Search...\" that is no longer cut off in narrow panels."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "Raids no longer stay idle after making way for Better Tasker or running out of stamina, and restart by themselves if they stall."
+        }
+      ]
+    },
+    {
       "version": "6.0.8",
       "changes": [
         {

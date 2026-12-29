@@ -10472,14 +10472,11 @@ function showSettingsModal() {
 
     // Global settings search. Declared before selectModSettingsCategory: the menu-visibility
     // update can call it while the modal is still being built (temporal dead zone otherwise).
-    const searchBar = document.createElement('div');
-    searchBar.className = 'flex gap-1.5';
+    const { bar: searchBar, input: searchInput, clearButton: searchClear } = window.BAPanelStyle.searchInput({
+      clearTitle: t('mods.betterUI.settingsSearchClear'),
+      onInput: (query) => runSettingsSearch(query)
+    });
     Object.assign(searchBar.style, { flex: '0 0 auto', marginBottom: '8px' });
-    const searchWrap = document.createElement('div');
-    searchWrap.className = 'frame-pressed-1 flex h-[21px] rounded-sm focus-within:ring-2 focus-within:ring-messageOut w-full';
-    const searchInput = document.createElement('input');
-    searchInput.type = 'text';
-    searchInput.autocomplete = 'off';
     // Chrome ignores autocomplete="off" on a bare text input and fills the saved email into it
     searchInput.name = 'ba-mod-settings-filter';
     searchInput.setAttribute('data-lpignore', 'true');
@@ -10487,19 +10484,6 @@ function showSettingsModal() {
     searchInput.setAttribute('data-form-type', 'other');
     searchInput.readOnly = true;
     searchInput.addEventListener('focus', () => { searchInput.readOnly = false; }, { once: true });
-    searchInput.className = 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular selection:bg-whiteDarker selection:text-whiteExp placeholder:text-whiteDark/60 w-full !ring-transparent';
-    searchInput.placeholder = t('mods.betterUI.settingsSearchPlaceholder');
-    searchInput.style.paddingLeft = '9px'; // the pressed frame border covers the first glyph otherwise
-    const searchClear = document.createElement('button');
-    searchClear.type = 'button';
-    searchClear.disabled = true;
-    searchClear.title = t('mods.betterUI.settingsSearchClear');
-    searchClear.dataset.cuelumePress = 'true';
-    searchClear.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
-    searchClear.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="stroke-1" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>';
-    searchWrap.appendChild(searchInput);
-    searchWrap.appendChild(searchClear);
-    searchBar.appendChild(searchWrap);
     // too short a window: the bar would squeeze the settings, so leave it out
     if (modalDimensions.height < 380) searchBar.style.display = 'none';
     let searchActive = false;
@@ -11353,7 +11337,6 @@ ${huntAnalyzerVisibilitySectionsHtml()}
 
     function runSettingsSearch(query) {
       const tokens = normSearch(query).split(/\s+/).filter(Boolean);
-      searchClear.disabled = tokens.length === 0;
       if (!tokens.length) {
         if (searchActive) selectModSettingsCategory(leftColumn.dataset.selectedCategory || 'creatures');
         return;
@@ -11406,20 +11389,6 @@ ${huntAnalyzerVisibilitySectionsHtml()}
       });
       rightColumn.appendChild(list);
     }
-
-    searchInput.addEventListener('input', () => runSettingsSearch(searchInput.value));
-    searchInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && searchInput.value) {
-        e.stopPropagation();
-        searchInput.value = '';
-        runSettingsSearch('');
-      }
-    });
-    searchClear.addEventListener('click', () => {
-      searchInput.value = '';
-      runSettingsSearch('');
-      searchInput.focus();
-    });
 
     // Add search bar and main content to content
     content.appendChild(searchBar);

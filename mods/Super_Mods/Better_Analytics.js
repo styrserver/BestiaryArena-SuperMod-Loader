@@ -3087,7 +3087,6 @@
         const debouncedApply = debounce(applyLogSearch, 150);
         const { bar } = window.BAPanelStyle.searchInput({
             id: LOG_SEARCH_INPUT_ID,
-            placeholder: t('mods.betterAnalytics.searchPlaceholder'),
             title: t('mods.betterAnalytics.searchTitle'),
             clearTitle: t('common.clear'),
             onInput: debouncedApply

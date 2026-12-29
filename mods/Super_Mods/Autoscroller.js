@@ -2394,7 +2394,6 @@
 
   function createAutoscrollerCreatureSearchBar() {
     const { bar, input } = window.BAPanelStyle.searchInput({
-      placeholder: t('common.search'),
       title: t('common.searchHelpName'),
       clearTitle: t('common.clear'),
       id: 'autoscroller-creature-search'

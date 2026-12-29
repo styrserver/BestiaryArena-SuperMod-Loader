@@ -2098,6 +2098,7 @@ function resetState(resetType = 'full') {
         
         const resetTaskHunting = () => {
             clearCreatureFilterCache();
+            stopStaminaTooltipMonitoring(); // the wait belongs to the hunt that ends here
             taskHuntingOngoing = false;
             taskHuntingRunsBudget = null;
             skipRunsBudgetTickOnNextNewGame = false;

@@ -1767,8 +1767,8 @@ function createDepotModalColumnFrame(titleText) {
 }
 
 /** Search field and filter button above a depot column. */
-function createDepotModalSearchRow(placeholder, title) {
-  const { bar, input } = window.BAPanelStyle.searchInput({ placeholder, title, clearTitle: t('common.clear') });
+function createDepotModalSearchRow(title) {
+  const { bar, input } = window.BAPanelStyle.searchInput({ title, clearTitle: t('common.clear') });
   const filterButton = document.createElement('button');
   filterButton.type = 'button';
   filterButton.className = window.BAPanelStyle.classes.button;
@@ -1852,17 +1852,17 @@ function showDepotModal() {
     columnsWrap.appendChild(equipmentFrame);
     columnsWrap.appendChild(inventoryItemsFrame);
 
-    const { row: creatureSearchRow, input: creatureSearch, filterButton: creatureFilterBtn } = createDepotModalSearchRow(t('common.searchCreatures'), t('common.searchHelpCreature'));
+    const { row: creatureSearchRow, input: creatureSearch, filterButton: creatureFilterBtn } = createDepotModalSearchRow(t('common.searchHelpCreature'));
     creatureFrame.appendChild(creatureSearchRow);
     const creatureArea = createDepotModalGridArea(DEPOT_UI);
     creatureFrame.appendChild(creatureArea);
 
-    const { row: equipmentSearchRow, input: equipmentSearch, filterButton: equipmentFilterBtn } = createDepotModalSearchRow(t('common.searchEquipment'), t('common.searchHelpName'));
+    const { row: equipmentSearchRow, input: equipmentSearch, filterButton: equipmentFilterBtn } = createDepotModalSearchRow(t('common.searchHelpName'));
     equipmentFrame.appendChild(equipmentSearchRow);
     const equipmentArea = createDepotModalGridArea(DEPOT_UI);
     equipmentFrame.appendChild(equipmentArea);
 
-    const { row: inventoryItemSearchRow, input: inventoryItemSearch, filterButton: inventoryItemFilterBtn } = createDepotModalSearchRow(t('mods.depot.searchItems'), t('common.searchHelpName'));
+    const { row: inventoryItemSearchRow, input: inventoryItemSearch, filterButton: inventoryItemFilterBtn } = createDepotModalSearchRow(t('common.searchHelpName'));
     inventoryItemsFrame.appendChild(inventoryItemSearchRow);
     const inventoryItemArea = createDepotModalGridArea(DEPOT_UI);
     inventoryItemsFrame.appendChild(inventoryItemArea);

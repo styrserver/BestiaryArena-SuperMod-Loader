@@ -36,14 +36,12 @@
         creatures: {
             searchId: 'cauldron-search',
             filterId: 'cauldron-filter',
-            placeholderKey: 'mods.betterCauldron.searchMonsters',
             helpKey: 'common.searchHelpCreature',
             allLabelKey: 'mods.betterCauldron.allMonsters'
         },
         equipment: {
             searchId: 'cauldron-search-equip',
             filterId: 'cauldron-filter-equip',
-            placeholderKey: 'common.searchEquipment',
             helpKey: 'mods.betterCauldron.searchHelpEquipment',
             allLabelKey: 'mods.betterCauldron.allTiers'
         }
@@ -192,7 +190,6 @@
         ];
         const { bar } = PanelStyle.searchInput({
             id: config.searchId,
-            placeholder: t(config.placeholderKey),
             title: t(config.helpKey),
             clearTitle: t('common.clear'),
             onInput: (value) => {

@@ -3508,7 +3508,7 @@
         overviewFilterBar.style.cssText = 'grid-template-columns:minmax(0,1fr) minmax(100px,150px);';
 
         const overviewSearch = PanelStyle.searchInput({
-            placeholder: t('mods.awakenTracker.filterPlaceholder'),
+            title: t('mods.awakenTracker.filterTooltip'),
             clearTitle: t('common.clear'),
             onInput: () => applyOverviewFilter()
         });

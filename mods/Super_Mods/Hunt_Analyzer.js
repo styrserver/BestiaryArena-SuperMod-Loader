@@ -933,6 +933,7 @@ let _persistenceLoadComplete = false;
 let _idbAvailable = true;
 let _saveInFlight = null;
 let _saveScheduleTimeoutId = null;
+let _saveQueued = false; // a save was requested while another one was running
 
 function getEmbeddedSessionsFromManifest(parsedData) {
     if (!parsedData || !Array.isArray(parsedData.sessions) || parsedData.sessions.length === 0) {
@@ -2212,7 +2213,7 @@ function createExpandAllButton() {
     const button = document.createElement('button');
     button.type = 'button';
     button.id = EXPAND_ALL_ID;
-    button.className = `${window.BAPanelStyle.classes.button} -mb-px h-[19px] shrink-0`;
+    button.className = `${window.BAPanelStyle.classes.button} shrink-0`;
     button.style.display = 'none';
     button.style.marginLeft = '4px';
     button.addEventListener('click', () => {
@@ -2674,13 +2675,22 @@ function saveHuntAnalyzerData() {
     _saveScheduleTimeoutId = setTimeout(() => {
         _saveScheduleTimeoutId = null;
         if (_saveInFlight) {
-            _saveInFlight.then(() => saveHuntAnalyzerDataAsync()).catch(() => {});
+            _saveQueued = true;
             return;
         }
-        _saveInFlight = saveHuntAnalyzerDataAsync().finally(() => {
-            _saveInFlight = null;
-        });
+        startHuntAnalyzerSave();
     }, 50);
+}
+
+// Only one save runs at a time: overlapping saves invalidate each other's tail sync and all turn into
+// full rewrites. Requests made meanwhile share one follow-up save, which reads the newest data.
+function startHuntAnalyzerSave() {
+    _saveQueued = false;
+    _saveInFlight = saveHuntAnalyzerDataAsync().finally(() => {
+        _saveInFlight = null;
+        if (_saveQueued) saveHuntAnalyzerData();
+    });
+    return _saveInFlight;
 }
 
 async function flushHuntAnalyzerDataAsync() {
@@ -2688,10 +2698,10 @@ async function flushHuntAnalyzerDataAsync() {
         clearTimeout(_saveScheduleTimeoutId);
         _saveScheduleTimeoutId = null;
     }
-    if (_saveInFlight) {
+    while (_saveInFlight) {
         await _saveInFlight.catch(() => {});
     }
-    await saveHuntAnalyzerDataAsync();
+    await startHuntAnalyzerSave();
 }
 
 function showSaveWarning(message) {
@@ -6210,6 +6220,12 @@ function setCompactTotalDisplay(element, value, label) {
     setTitleIfIdle(element, label ? `${label}: ${formatExactInt(value)}` : formatExactInt(value));
 }
 
+// A total followed by the parts it is the sum of: "Gold: 9", "= Loot: 5", "+ Creatures: 4".
+function formatSplitTooltip(label, total, parts) {
+    const partLines = parts.map(([partLabel, value], index) => `${index === 0 ? '=' : '+'} ${partLabel}: ${formatExactInt(value)}`);
+    return [`${label}: ${formatExactInt(total)}`, ...partLines].join('\n');
+}
+
 function updatePanelResourceTotalDisplays(elementById) {
     HUNT_ANALYZER_PANEL_RESOURCE_TOTALS.forEach(({ amountId, totalKey, labelKey }) => {
         const label = t(labelKey);
@@ -6219,32 +6235,24 @@ function updatePanelResourceTotalDisplays(elementById) {
         if (!element) return;
         if (totalKey === 'gold') {
             const breakdown = getFilteredGoldBreakdown();
-            const creatureLine = breakdown.includeCreatureSellValue
-                ? `\n${t('mods.huntAnalyzer.creatures')}: ${formatExactInt(breakdown.creatureSellGold)}`
-                : '';
-            const dragonPlantLine = breakdown.includeDragonPlantCollect
-                ? `\n${t('mods.huntAnalyzer.dragonPlant')}: ${formatExactInt(breakdown.dragonPlantBonusGold)}`
-                : '';
-            setCompactTotalDisplay(element, breakdown.total, label);
-            setTitleIfIdle(
-                element,
-                `${label}: ${formatExactInt(breakdown.total)}\n${t('mods.huntAnalyzer.lootGold')}: ${formatExactInt(breakdown.baseGold)}${creatureLine}${dragonPlantLine}`
-            );
+            setTextIfChanged(element, formatCompactInt(breakdown.total));
+            setTitleIfIdle(element, formatSplitTooltip(label, breakdown.total, [
+                [t('mods.huntAnalyzer.lootGold'), breakdown.baseGold],
+                ...(breakdown.includeCreatureSellValue ? [[t('mods.huntAnalyzer.creatures'), breakdown.creatureSellGold]] : []),
+                ...(breakdown.includeDragonPlantCollect ? [[t('mods.huntAnalyzer.dragonPlant'), breakdown.dragonPlantBonusGold]] : [])
+            ]));
             return;
         }
         if (totalKey === 'dust') {
             const dustBreakdown = getFilteredDustBreakdown();
-            const disenchantLine = dustBreakdown.includeDisenchantedEquipments
-                ? `\n${t('mods.huntAnalyzer.disenchants')}: ${formatExactInt(dustBreakdown.equipmentDisenchantDust)}`
-                : '';
-            const squeezeLine = dustBreakdown.includeDisenchantedEquipments
-                ? `\n${t('mods.huntAnalyzer.creatureSqueezes')}: ${formatExactInt(dustBreakdown.creatureSqueezeDust || 0)}`
-                : '';
-            setCompactTotalDisplay(element, dustBreakdown.total, label);
-            setTitleIfIdle(
-                element,
-                `${label}: ${formatExactInt(dustBreakdown.total)}\n${t('mods.huntAnalyzer.loot')}: ${formatExactInt(dustBreakdown.lootDust)}${disenchantLine}${squeezeLine}`
-            );
+            setTextIfChanged(element, formatCompactInt(dustBreakdown.total));
+            setTitleIfIdle(element, formatSplitTooltip(label, dustBreakdown.total, [
+                [t('mods.huntAnalyzer.loot'), dustBreakdown.lootDust],
+                ...(dustBreakdown.includeDisenchantedEquipments ? [
+                    [t('mods.huntAnalyzer.disenchants'), dustBreakdown.equipmentDisenchantDust],
+                    [t('mods.huntAnalyzer.creatureSqueezes'), dustBreakdown.creatureSqueezeDust || 0]
+                ] : [])
+            ]));
             return;
         }
         setCompactTotalDisplay(element, HuntAnalyzerState.totals[totalKey], label);
@@ -6617,7 +6625,6 @@ function applySearchQuery(value) {
 function createSearchInput() {
     const { bar } = window.BAPanelStyle.searchInput({
         id: 'mod-search-input',
-        placeholder: t('mods.huntAnalyzer.searchPlaceholder'),
         title: t('mods.huntAnalyzer.searchHelp'),
         clearTitle: t('mods.huntAnalyzer.searchClear'),
         value: HuntAnalyzerState.ui.searchQuery,
@@ -8227,6 +8234,7 @@ async function cleanupHuntAnalyzer() {
     }
     clearTimeout(_saveScheduleTimeoutId);
     _saveScheduleTimeoutId = null;
+    _saveQueued = false;
 
     step('DOM', () => {
         document.getElementById(PANEL_ID)?.remove();

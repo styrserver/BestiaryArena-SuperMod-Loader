@@ -1023,17 +1023,21 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
         root.append(viewport, bar);
         return root;
     },
-    // Game-style search field: 18px bar, gray input, small clear button. Typing never reaches the game's
+    // Game-style search field: 21px bar in a pressed frame (the gray input alone vanishes on dark panels), small
+    // clear button. Typing never reaches the game's
     // hotkeys. onInput(value) fires on every change. Returns { bar, input, clearButton, setQuery }.
+    // The placeholder is the short shared "Search..." so it fits narrow columns; what can be searched goes in `title`.
     searchInput({ placeholder = '', title = '', clearTitle = '', value = '', id = '', onInput } = {}) {
       const bar = document.createElement('div');
-      bar.className = 'ba-search-bar flex h-[18px] focus-within:ring-2 focus-within:ring-messageOut';
+      bar.className = 'ba-search-bar frame-pressed-1 flex h-[21px] focus-within:ring-2 focus-within:ring-messageOut';
 
       const input = document.createElement('input');
       input.type = 'text';
       if (id) input.id = id;
-      input.className = 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular placeholder:text-whiteDark/60 w-full rounded-none';
-      input.placeholder = placeholder;
+      input.className = 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular placeholder:text-whiteDark/60 w-full rounded-none !ring-transparent';
+      const searchText = window.BestiaryModAPI?.i18n?.t('common.search');
+      // t() returns the key itself until the translations are loaded
+      input.placeholder = placeholder || (searchText && searchText !== 'common.search' ? searchText : 'Search...');
       if (title) input.title = title;
       input.spellcheck = false;
       input.autocomplete = 'off';
@@ -1041,7 +1045,7 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
 
       const clearButton = document.createElement('button');
       clearButton.type = 'button';
-      clearButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 -mb-px h-[19px]';
+      clearButton.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
       this.setIcon(clearButton, 'x');
       clearButton.title = clearTitle;
       clearButton.setAttribute('aria-label', clearTitle);

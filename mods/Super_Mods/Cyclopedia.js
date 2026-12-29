@@ -478,7 +478,6 @@ const CYCLOPEDIA_UI = {
   viewFullSeasonsLeaderboard: 'View full seasons leaderboard',
   notAvailable: 'N/A',
   searchTitle: 'Search',
-  searchPlaceholder: 'Search Cyclopedia',
   searchTooltip:
     'Cyclopedia search:\n• Find: creatures, equipment, maps, regions, inventory, abilities\n• Matches names, roles, map spawns, equipment drops & boosted maps\n• Ability and equipment effect text (e.g. stun)\n• Exact match: "Goblin" (not Hobgoblin)\n• Combine: goblin OR demon, "Fire Axe" AND stun\n• Operators: AND, OR (spaces required, case insensitive)\n• Use the type filter to narrow results',
   emptyStateMinChars: 'Type at least 2 characters to search.',
@@ -4406,18 +4405,19 @@ function debounce(func, wait) {
 const CYCLOPEDIA_SEARCH_CONTROL_STYLE = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 8px; border-radius: 2px; font-size: 12px; cursor: pointer; font-family: inherit; outline: none; white-space: nowrap; min-width: 56px; flex-shrink: 0;';
 
 /**
- * The one Cyclopedia search field (creature / equipment lists, start-page search, player compare): the shared
- * game-look field. Clearing (button or Escape) dispatches a normal `input` event, so every consumer's own input
+ * The one Cyclopedia search row (creature / equipment lists, start-page search, player compare): the shared
+ * game-look field, with room for controls beside it (append them to `row`; hidden ones take no space). The row has no
+ * outer spacing: its host sets the padding. Clearing (button or Escape) dispatches a normal `input` event, so every consumer's own input
  * handler reacts the same way as to typing; `onClear` is for extra work only (e.g. resetting a result state).
  *
  * @param {object} [opts]
- * @param {string} [opts.placeholder]
+ * @param {string} [opts.placeholder] defaults to the shared "Search..."
  * @param {string} [opts.value]
  * @param {object} [opts.attrs] extra input properties (id, title, autocomplete, spellcheck, ...)
  * @param {() => void} [opts.onClear]
- * @returns {{ wrap: HTMLDivElement, input: HTMLInputElement }}
+ * @returns {{ row: HTMLDivElement, input: HTMLInputElement }}
  */
-function createCyclopediaSearchInput({ placeholder = '', value = '', attrs = null, onClear = null } = {}) {
+function createCyclopediaSearchRow({ placeholder = '', value = '', attrs = null, onClear = null } = {}) {
   const { bar, input } = window.BAPanelStyle.searchInput({ placeholder, value, clearTitle: 'Clear search' });
   if (attrs) Object.assign(input, attrs);
   if (onClear) {
@@ -4426,16 +4426,11 @@ function createCyclopediaSearchInput({ placeholder = '', value = '', attrs = nul
       if (!event.isTrusted && !input.value) onClear();
     });
   }
-  return { wrap: bar, input };
-}
-
-/** Row with a search field and one control beside it. */
-function createCyclopediaSearchRow(...controls) {
   const row = document.createElement('div');
   row.className = 'ba-form-row';
-  row.style.cssText = 'grid-template-columns: minmax(0, 1fr) auto; width: 100%; flex-shrink: 0; padding: 2px;';
-  row.append(...controls);
-  return row;
+  row.style.cssText = 'grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; width: 100%; flex-shrink: 0;';
+  row.appendChild(bar);
+  return { row, input };
 }
 
 /**
@@ -4626,13 +4621,14 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
 }
 
 /** List search row: shared search field plus the sort and filter button. */
-function createCyclopediaSearchBar(placeholder, chips, words, sortModes) {
+function createCyclopediaSearchBar(chips, words, sortModes) {
   const searchContainer = document.createElement('div');
-  searchContainer.style.cssText = 'position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; flex-shrink: 0;';
-  const { wrap: inputWrap, input: searchInput } = createCyclopediaSearchInput({ placeholder });
+  searchContainer.style.cssText = 'position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; flex-shrink: 0; padding: 4px; box-sizing: border-box;';
+  const { row, input: searchInput } = createCyclopediaSearchRow();
   const { toggle, panel, getSortMode } = createCyclopediaViewMenu(searchInput, chips, words, sortModes);
 
-  searchContainer.append(createCyclopediaSearchRow(inputWrap, toggle), panel);
+  row.appendChild(toggle);
+  searchContainer.append(row, panel);
   return { searchContainer, searchInput, getSortMode };
 }
 
@@ -14517,8 +14513,7 @@ function renderCyclopediaSearchColumn() {
     boxSizing: 'border-box'
   });
 
-  const { wrap: searchInputWrap, input: searchInput } = createCyclopediaSearchInput({
-    placeholder: CYCLOPEDIA_UI.searchPlaceholder,
+  const { row: searchRow, input: searchInput } = createCyclopediaSearchRow({
     attrs: {
       id: CYCLOPEDIA_HOME_SEARCH_INPUT_ID,
       title: CYCLOPEDIA_UI.searchTooltip,
@@ -14537,7 +14532,8 @@ function renderCyclopediaSearchColumn() {
     opt.textContent = label;
     kindSelect.appendChild(opt);
   });
-  panel.appendChild(createCyclopediaSearchRow(searchInputWrap, kindSelect));
+  searchRow.appendChild(kindSelect);
+  panel.appendChild(searchRow);
 
   const tableWrap = document.createElement('div');
   tableWrap.style.cssText = `
@@ -19535,7 +19531,7 @@ function createBestiaryTabPage(selectedCreature, selectedEquipment, selectedInve
     return box;
   };
 
-  const { searchContainer: bestiarySearchContainer, searchInput: bestiarySearchInput, getSortMode: getBestiarySortMode } = createCyclopediaSearchBar('Search...', CYCLOPEDIA_CREATURE_CHIPS, CYCLOPEDIA_BARE_FLAGS, [
+  const { searchContainer: bestiarySearchContainer, searchInput: bestiarySearchInput, getSortMode: getBestiarySortMode } = createCyclopediaSearchBar(CYCLOPEDIA_CREATURE_CHIPS, CYCLOPEDIA_BARE_FLAGS, [
     { mode: 'name', label: 'Name' }, { mode: 'tier', label: 'Tier' }, { mode: 'usage', label: 'Usage' }
   ]);
   bestiarySearchInput.title = [
@@ -20697,7 +20693,7 @@ function createEquipmentTabPage(selectedCreature, selectedEquipment, selectedInv
     });
   };
 
-  const { searchContainer: equipmentSearchContainer, searchInput: equipmentSearchInput, getSortMode: getEquipmentSortMode } = createCyclopediaSearchBar('Search equipment...', CYCLOPEDIA_EQUIPMENT_CHIPS, CYCLOPEDIA_EQUIPMENT_FLAGS, [
+  const { searchContainer: equipmentSearchContainer, searchInput: equipmentSearchInput, getSortMode: getEquipmentSortMode } = createCyclopediaSearchBar(CYCLOPEDIA_EQUIPMENT_CHIPS, CYCLOPEDIA_EQUIPMENT_FLAGS, [
     { mode: 'name', label: 'Name' }, { mode: 'usage', label: 'Usage' }
   ]);
   equipmentSearchInput.title = ['Filters (combine freely):', 'event  owned  complete  t5hp  t5ad  t5ap', 'not:owned  (without)'].join(String.fromCharCode(10));
@@ -21554,51 +21550,10 @@ function createPlayerSearchBox(selectedCreature, selectedEquipment, selectedInve
     setSelectedCreature, setSelectedEquipment, setSelectedInventory, updateRightCol: () => {}
   });
   Object.assign(playerSearchBox.style, { flex: '0.2 1 0', minHeight: '0' });
-  centerPlayerSearchBoxContent(playerSearchBox);
+  // Short content: use the full width instead of leaving a scrollbar gutter, so both side margins match.
+  const viewport = playerSearchBox.querySelector('[data-radix-scroll-area-viewport]');
+  if (viewport) viewport.style.width = '100%';
   return playerSearchBox;
-}
-
-function centerPlayerSearchBoxContent(playerSearchBox) {
-  if (!playerSearchBox) return;
-
-  const scrollRoot = playerSearchBox.querySelector('[data-bestiary-scroll-root]');
-  if (!scrollRoot) return;
-
-  const viewport = scrollRoot.querySelector('[data-radix-scroll-area-viewport]');
-  const contentGrid = scrollRoot.querySelector('[data-nopadding="true"]');
-  const button = scrollRoot.querySelector('[data-player-search-submit]');
-
-  // Keep content centered and compact in the Player search box.
-  Object.assign(scrollRoot.style, {
-    display: 'flex',
-    justifyContent: 'center'
-  });
-  if (viewport) {
-    Object.assign(viewport.style, {
-      width: '100%',
-      display: 'flex',
-      justifyContent: 'center'
-    });
-  }
-  if (contentGrid) {
-    Object.assign(contentGrid.style, {
-      width: 'fit-content',
-      minWidth: '0',
-      maxWidth: '100%',
-      marginLeft: 'auto',
-      marginRight: 'auto',
-      alignItems: 'center'
-    });
-  }
-  if (button) {
-    Object.assign(button.style, {
-      width: 'auto',
-      minWidth: '220px',
-      maxWidth: '100%',
-      marginLeft: 'auto',
-      marginRight: 'auto'
-    });
-  }
 }
 
 /** Wrapper that centers `child` horizontally at the top of its column (player profile cards in the Characters tab). */
@@ -23388,6 +23343,7 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
           flexDirection: 'column',
           justifyContent: 'flex-start',
           alignItems: 'stretch',
+          gap: '4px',
           padding: '8px',
           height: 'auto',
           minHeight: '0',
@@ -23405,13 +23361,9 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
       
         }
 
-        // Create a container for the search input and status indicator
-        const searchInputContainer = DOMUtils.createElement('div');
-        searchInputContainer.style.cssText = 'display: flex; align-items: center; gap: 6px; width: 100%; min-width: 220px; margin-bottom: 4px;';
-
         // Same field as every other Cyclopedia search; clearing it resets the comparison
         // (performSearch handles an empty term). The status icon sits beside it.
-        const { wrap: playerSearchWrap, input: playerSearchInput } = createCyclopediaSearchInput({
+        const { row: playerSearchRow, input: playerSearchInput } = createCyclopediaSearchRow({
           placeholder: 'Compare with...',
           value: cyclopediaState.searchedUsername || '', // Persist searched username
           onClear: () => { performSearch(); }
@@ -23419,13 +23371,8 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
 
         // Create status indicator element
         const statusIndicator = DOMUtils.createElement('div');
-        Object.assign(statusIndicator.style, {
-          flexShrink: '0',
-          display: 'none'
-        });
-
-        playerSearchWrap.style.flex = '1 1 0%';
-        searchInputContainer.append(playerSearchWrap, statusIndicator);
+        statusIndicator.style.display = 'none';
+        playerSearchRow.appendChild(statusIndicator);
         
         // Show status indicator if there's already a searched username
         if (cyclopediaState.searchedUsername) {
@@ -23445,7 +23392,6 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
         }
 
         const searchButton = DOMUtils.createElement('button', window.BAPanelStyle.classes.button, 'Search');
-        searchButton.dataset.playerSearchSubmit = '';
         Object.assign(searchButton.style, { width: '100%', height: '25px' });
 
         // Add search functionality with caching and debouncing
@@ -23667,7 +23613,7 @@ function createCharactersTabPage(selectedCreature, selectedEquipment, selectedIn
           }
         });
 
-        contentContainer.appendChild(searchInputContainer);
+        contentContainer.appendChild(playerSearchRow);
         contentContainer.appendChild(searchButton);
       }
     }, 10);

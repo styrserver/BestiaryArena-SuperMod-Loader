@@ -54,6 +54,7 @@ const BESTIARY_INIT_WAIT = 2000;       // New standardized delay (was missing)
 
 // Raid Hunter specific constants (not standardized)
 const RAID_CLOCK_UPDATE_INTERVAL = 1000;
+const RAID_RECHECK_DELAY = 10000;
 const RAID_FAILURE_RETRY_DELAY = 5000;
 const NEXT_RAID_DELAY = 2000;
 const QUEST_BUTTON_VALIDATION_INTERVAL = 30000;
@@ -392,6 +393,7 @@ function tryYieldLowPriorityRaidToBetterTasker(reason = 'Better Tasker active') 
         window.QuestButtonManager.releaseControl('Raid Hunter');
     }
     cancelCurrentRaid(`Better Tasker active - LOW priority raid yields (${reason})`);
+    scheduleRaidRecheck(); // pick the raid up again once Better Tasker is done
     return true;
 }
 
@@ -966,8 +968,18 @@ function watchStaminaDepletion(onDepleted) {
     window.raidHunterDepletionInterval = staminaDepletionSafetyTimer;
 }
 
-// Create continuous stamina monitoring callback
-function createStaminaMonitoringCallback(logPrefix, successMessage) {
+// Wait for stamina whenever the running raid runs dry, then start it again. The wait always gets the map's
+// cost: without it, recovery cannot be detected in Game State mode or in a background tab.
+function watchRaidStamina() {
+    watchStaminaDepletion(() => startStaminaTooltipMonitoring(
+        createStaminaMonitoringCallback('Stamina recovered during raid - checking autoplay', null, true),
+        getCurrentMapStaminaCost()
+    ));
+}
+
+// Create continuous stamina monitoring callback.
+// raidStarted: the raid already ran, so leaving its map was the player's choice and is not undone.
+function createStaminaMonitoringCallback(logPrefix, successMessage, raidStarted = false) {
     return () => {
         console.log(`[Raid Hunter] ${logPrefix}`);
 
@@ -982,7 +994,7 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
         if (!isOnCorrectRaidMap()) {
             console.log('[Raid Hunter] User changed map - stopping stamina monitoring');
             stopStaminaTooltipMonitoring();
-            handleRaidFailure('User changed map during stamina wait');
+            if (!raidStarted) handleRaidFailure('User changed map during stamina wait');
             return;
         }
 
@@ -992,9 +1004,8 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
         if (window.BAAutomation.isAutoplaySessionRunning(boardContext)) {
             // Autoplay session is actually running - just continue monitoring
             console.log('[Raid Hunter] Autoplay session running - continuing stamina monitoring');
-            const requiredStamina = getCurrentMapStaminaCost();
-            const callback = createStaminaMonitoringCallback(logPrefix, successMessage);
-            watchStaminaDepletion(() => startStaminaTooltipMonitoring(callback, requiredStamina));
+            modifyQuestButtonForRaiding();
+            watchRaidStamina();
         } else {
             // Autoplay session is not running - need to click Start button
             console.log('[Raid Hunter] Autoplay session not running - clicking Start button');
@@ -1004,7 +1015,7 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
                 console.log('[Raid Hunter] Page visibility transition in progress - waiting before clicking Start');
                 setTimeout(() => {
                     // Retry the callback after transition completes
-                    const callback = createStaminaMonitoringCallback(logPrefix, successMessage);
+                    const callback = createStaminaMonitoringCallback(logPrefix, successMessage, raidStarted);
                     callback();
                 }, 2500); // Wait slightly longer than transition flag
                 return;
@@ -1012,17 +1023,15 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
 
             // Find and click Start button with retry logic
             const tryClickStart = (retries = 3, delay = 500) => {
+                if (!isAutomationActive() || !isOnCorrectRaidMap()) return; // raid dropped between retries
                 const startButton = findButtonByText('Start');
                 if (!startButton) {
                     if (retries > 0) {
                         console.log(`[Raid Hunter] Start button not found - retrying in ${delay}ms (${retries} retries left)`);
                         setTimeout(() => tryClickStart(retries - 1, delay), delay);
                     } else {
+                        // Don't cancel the raid: the stall watchdog tries again
                         console.log('[Raid Hunter] Start button not found after stamina recovery (all retries exhausted)');
-                        // Don't cancel raid - just restart monitoring in case button appears later
-                        const callback = createStaminaMonitoringCallback(logPrefix, successMessage);
-                        startStaminaTooltipMonitoring(callback);
-                        return;
                     }
                     return;
                 }
@@ -1038,22 +1047,57 @@ function createStaminaMonitoringCallback(logPrefix, successMessage) {
 
             tryClickStart();
 
-            // Set up stamina depletion monitoring for the new autoplay session
-            const handleStaminaDepletion = () => {
-                const continuousStaminaMonitoring = createStaminaMonitoringCallback(
-                    'Stamina depleted during raid - restarting',
-                    'Raid restarted after stamina recovery'
-                );
-
-                const requiredStamina = getCurrentMapStaminaCost();
-                startStaminaTooltipMonitoring(continuousStaminaMonitoring, requiredStamina);
-            };
-
-            watchStaminaDepletion(handleStaminaDepletion);
-
-            console.log('[Raid Hunter] Autoplay started after stamina recovery');
+            modifyQuestButtonForRaiding();
+            watchRaidStamina();
         }
     };
+}
+
+const RAID_STALL_CHECK_MS = 60 * 1000;
+const RAID_STALL_THRESHOLD_MS = 3 * 60 * 1000;
+let raidStallTimer = null;
+let raidIdleSince = 0; // 0 = the raid is running, waiting for stamina, or not ours to restart
+
+// True when a raid should be running but autoplay stands still and nothing is waiting to start it.
+function isRaidStalled() {
+    if (!isAutomationActive() || !isCurrentlyRaiding || isProcessingRaid) return false;
+    if (staminaRecoverySafetyTimer) return false; // waiting for stamina
+    if (isBoardAnalyzerRunning ||
+        ['Board Analyzer', 'Manual Runner', 'Battle Helper'].some(mod => window.ModCoordination?.isModActive(mod))) return false;
+    const owner = window.AutoplayManager?.getCurrentOwner?.();
+    if (owner && owner !== 'Raid Hunter') return false;
+    const board = globalThis.state?.board?.getSnapshot?.()?.context;
+    // Manual mode or another map = the player is doing something else
+    if (board?.mode !== 'autoplay' || getCurrentRoomId() !== currentRaidInfo?.roomId) return false;
+    return !window.BAAutomation.isAutoplaySessionRunning(board);
+}
+
+function checkRaidStall() {
+    if (!isRaidStalled()) {
+        raidIdleSince = 0;
+        return;
+    }
+    const now = Date.now();
+    if (!raidIdleSince) raidIdleSince = now;
+    if (now - raidIdleSince < RAID_STALL_THRESHOLD_MS) return;
+
+    raidIdleSince = now; // one attempt per threshold
+    const stamina = getCurrentStamina();
+    const cost = getCurrentMapStaminaCost();
+    console.warn(`[Raid Hunter] Stall watchdog: raid idle for 3 min (stamina ${stamina}/${cost}, hidden=${isDocumentHidden()}) - restarting`);
+    const restart = createStaminaMonitoringCallback('Stall watchdog - checking autoplay', null, true);
+    if (stamina < cost) startStaminaTooltipMonitoring(restart, cost);
+    else restart();
+}
+
+function startRaidStallWatchdog() {
+    if (!raidStallTimer) raidStallTimer = setInterval(checkRaidStall, RAID_STALL_CHECK_MS);
+}
+
+function stopRaidStallWatchdog() {
+    clearInterval(raidStallTimer);
+    raidStallTimer = null;
+    raidIdleSince = 0;
 }
 
 // ============================================================================
@@ -1526,6 +1570,18 @@ function getAutoMaxFloor(floorSetting) {
 let raidRetryCount = 0;
 let maxRetryAttempts = MAX_RETRY_ATTEMPTS;
 let retryTimeout = null;
+let raidStartRunId = 0; // identifies the newest handleEventOrRaid() run
+
+// Look at the raid queue again later. One shared timer, so repeated calls never stack up.
+function scheduleRaidRecheck(delayMs = RAID_RECHECK_DELAY) {
+    clearTimeout(retryTimeout);
+    retryTimeout = setTimeout(() => {
+        retryTimeout = null;
+        if (!isAutomationActive() || isCurrentlyRaiding) return;
+        console.log('[Raid Hunter] Rechecking for raids...');
+        processNextRaid();
+    }, delayMs);
+}
 
 // Modal state management (like Cyclopedia)
 let activeRaidHunterModal = null;
@@ -2265,13 +2321,7 @@ function processNextRaid(allowInterrupt = false) {
         const priorityLabel = getPriorityLabel(nextRaid.priority);
         console.log(`[Raid Hunter] ${nextRaid.name} (Priority: ${priorityLabel}) waiting for higher priority activities...`);
         
-        // Schedule retry check after 10 seconds
-        setTimeout(() => {
-            if (!isCurrentlyRaiding && raidQueue.length > 0) {
-                console.log(`[Raid Hunter] Retrying raid processing after priority wait...`);
-                processNextRaid();
-            }
-        }, 10000);
+        scheduleRaidRecheck();
         isProcessingRaid = false;
         return;
     }
@@ -3766,11 +3816,28 @@ async function handleEventOrRaid(roomId) {
         return;
     }
 
+    // The raid can be dropped (yield, interrupt, raid end) during any await below. Continuing would leave
+    // autoplay claimed for a raid nobody tracks, so check after every wait.
+    const runId = ++raidStartRunId;
+    const raidWasDropped = (step) => {
+        const isNewestRun = runId === raidStartRunId;
+        if (isNewestRun && isCurrentlyRaiding && currentRaidInfo?.roomId === roomId) return false;
+        console.log(`[Raid Hunter] Raid ${roomId} was dropped ${step} - stopping its start sequence`);
+        // Another raid may own the state by now: only clean up when none does
+        if (isNewestRun && !isCurrentlyRaiding) {
+            performRaidCleanup();
+            scheduleRaidRecheck();
+        }
+        return true;
+    };
+
     // Check if automation is still enabled before starting
     if (!isAutomationActive()) {
         cancelCurrentRaid('automation disabled before starting');
         return;
     }
+
+    if (raidWasDropped('before starting')) return;
 
     console.log(`[Raid Hunter] Starting raid automation for room ID: ${roomId}`);
     
@@ -3803,6 +3870,7 @@ async function handleEventOrRaid(roomId) {
             cancelCurrentRaid('automation disabled during navigation delay');
             return;
         }
+        if (raidWasDropped('during navigation delay')) return;
         
         // Navigate to the raid map
         console.log('[Raid Hunter] Navigating to raid map...');
@@ -3812,8 +3880,9 @@ async function handleEventOrRaid(roomId) {
             roomId: roomId
         });
         const roomReady = await waitForRoomSelection(roomId);
+        if (!roomReady) await sleep(NAVIGATION_DELAY);
+        if (raidWasDropped('during navigation')) return;
         if (!roomReady) {
-            await sleep(NAVIGATION_DELAY);
             if (String(getCurrentRoomId()) !== String(roomId)) {
                 throw new Error(`Failed to navigate to room ${roomId}`);
             }
@@ -3855,6 +3924,7 @@ async function handleEventOrRaid(roomId) {
             cancelCurrentRaid('automation disabled after navigation');
             return;
         }
+        if (raidWasDropped('after navigation')) return;
         
         // Post-navigation settings validation
         console.log('[Raid Hunter] Validating settings after navigation...');
@@ -3875,6 +3945,7 @@ async function handleEventOrRaid(roomId) {
         `${setupMethod} button`,
         PRIVATE_SETUP_MIN_ATTEMPTS
     );
+    if (raidWasDropped('while looking for the setup button')) return;
     if (!setupButton) {
         console.log(`[Raid Hunter] ${setupMethod} button not found`);
         handleRaidFailure(`${setupMethod} button not found`);
@@ -3890,12 +3961,14 @@ async function handleEventOrRaid(roomId) {
         cancelCurrentRaid('automation disabled after auto-setup');
         return;
     }
+    if (raidWasDropped('after auto-setup')) return;
 
     // Enable autoplay mode
     console.log('[Raid Hunter] Enabling autoplay mode...');
     const autoplayEnabled = ensureAutoplayMode();
     if (!autoplayEnabled) {
         cancelCurrentRaid('autoplay mode could not be enabled (blocked by Stamina Optimizer or other mod)');
+        scheduleRaidRecheck();
         return;
     }
     await new Promise(resolve => setTimeout(resolve, AUTOPLAY_SETUP_DELAY));
@@ -3905,6 +3978,7 @@ async function handleEventOrRaid(roomId) {
         cancelCurrentRaid('automation disabled after enabling autoplay');
         return;
     }
+    if (raidWasDropped('after enabling autoplay')) return;
     
     // Calculate and display sleep duration based on raid expiration
     try {
@@ -3942,6 +4016,7 @@ async function handleEventOrRaid(roomId) {
     // CRITICAL FIX: Wait for Bestiary Automator to initialize (standardized timing)
     console.log('[Raid Hunter] Waiting for Bestiary Automator to initialize...');
     await new Promise(resolve => setTimeout(resolve, BESTIARY_INIT_WAIT));
+    if (raidWasDropped('while waiting for Bestiary Automator')) return;
     
     // Check stamina before attempting to start raid
     console.log('[Raid Hunter] Checking stamina status...');
@@ -3957,6 +4032,7 @@ async function handleEventOrRaid(roomId) {
         );
         
         startStaminaTooltipMonitoring(continuousStaminaMonitoring, staminaCheck.cost); // Pass required stamina
+        startRaidTracking(roomId, raidName);
         
         return; // Exit - monitoring will handle the rest
     }
@@ -3975,6 +4051,7 @@ async function handleEventOrRaid(roomId) {
         () => findButtonByText('Start'),
         'Start button'
     );
+    if (raidWasDropped('while looking for the Start button')) return;
     if (!startButton) {
         console.log('[Raid Hunter] Start button not found after all retries');
         handleRaidFailure('Start button not found');
@@ -3990,101 +4067,13 @@ async function handleEventOrRaid(roomId) {
         cancelCurrentRaid('automation disabled after clicking Start');
         return;
     }
+    if (raidWasDropped('after clicking Start')) return;
     
     // Now that Start button is clicked, modify quest button to show raiding state
     modifyQuestButtonForRaiding();
     
-    // Start monitoring autoplay state changes
-    startAutoplayStateMonitoring();
-    
-    // Auto floor game end monitoring should already be set up (done earlier after navigation)
-    // But set it up again here if it wasn't set up earlier (fallback)
-    if (raidName && settings.raidFloors && isAutoFloorMode(settings.raidFloors[raidName])) {
-        if (!autoFloorBoardSubscription) {
-            console.log('[Raid Hunter] Auto floor monitoring not set up earlier - setting up now');
-            setupAutoFloorGameEndMonitoring();
-        }
-    }
-    
-    // Start continuous stamina monitoring for depletion during autoplay (recursive)
-    const continuousStaminaMonitoring = () => {
-        console.log('[Raid Hunter] Stamina recovered - checking autoplay state');
-        
-        // Check if still valid to continue
-        if (!isAutomationActive() || !isCurrentlyRaiding) {
-            console.log('[Raid Hunter] Raid no longer active during stamina recovery');
-            stopStaminaTooltipMonitoring();
-            return;
-        }
-        
-        // Check if user is still on correct raid map
-        if (!isOnCorrectRaidMap()) {
-            console.log('[Raid Hunter] User changed map - stopping stamina monitoring');
-            stopStaminaTooltipMonitoring();
-            return;
-        }
-        
-        // Check if autoplay session is actually running (not just mode enabled)
-        const boardContext = globalThis.state.board.getSnapshot().context;
-        const isAutoplaySessionRunning = window.BAAutomation.isAutoplaySessionRunning(boardContext);
-        const isGameInProgress = boardContext.gameStarted; // Check if battle is ongoing
-        
-        if (isAutoplaySessionRunning || isGameInProgress) {
-            // Autoplay session is running OR battle is in progress - check if we need to monitor stamina
-            const staminaCheck = hasInsufficientStamina();
-            if (staminaCheck.insufficient) {
-                // Stamina is actually depleted - restart recovery monitoring
-                console.log('[Raid Hunter] Autoplay running but stamina depleted - restarting stamina recovery monitoring');
-                startStaminaTooltipMonitoring(continuousStaminaMonitoring);
-            } else {
-                // Stamina is sufficient and autoplay is running - monitor for depletion instead
-                console.log('[Raid Hunter] Autoplay running with sufficient stamina - monitoring for depletion');
-                watchStaminaDepletion(() => {
-                    startStaminaTooltipMonitoring(continuousStaminaMonitoring);
-                });
-            }
-        } else {
-            // Autoplay session is not running and no battle in progress - need to click Start button
-            console.log('[Raid Hunter] Autoplay session not running - clicking Start button');
-            
-            // Wait if page is transitioning (visibility change in progress)
-            if (isPageVisibilityTransitioning) {
-                console.log('[Raid Hunter] Page visibility transition in progress - waiting before clicking Start');
-                setTimeout(() => {
-                    // Retry the callback after transition completes
-                    continuousStaminaMonitoring();
-                }, 2500); // Wait slightly longer than transition flag
-                return;
-            }
-            
-            // Find and click Start button with retry logic
-            const tryClickStart = (retries = 3, delay = 500) => {
-                const startButton = findButtonByText('Start');
-                if (!startButton) {
-                    if (retries > 0) {
-                        console.log(`[Raid Hunter] Start button not found - retrying in ${delay}ms (${retries} retries left)`);
-                        setTimeout(() => tryClickStart(retries - 1, delay), delay);
-                    } else {
-                        console.log('[Raid Hunter] Start button not found after stamina recovery (all retries exhausted)');
-                        // Don't cancel raid - just restart monitoring in case button appears later
-                        startStaminaTooltipMonitoring(continuousStaminaMonitoring);
-                        return;
-                    }
-                    return;
-                }
-                
-                console.log('[Raid Hunter] Clicking Start button after stamina recovery...');
-                startButton.click();
-                
-                // Continue monitoring for stamina depletion
-                startStaminaTooltipMonitoring(continuousStaminaMonitoring);
-            };
-            
-            tryClickStart();
-        }
-    };
-    
-    startStaminaTooltipMonitoring(continuousStaminaMonitoring);
+    startRaidTracking(roomId, raidName);
+    watchRaidStamina();
     
     console.log('[Raid Hunter] Raid automation sequence completed');
     
@@ -4092,8 +4081,18 @@ async function handleEventOrRaid(roomId) {
     setTimeout(() => {
         verifyRaidStarted();
     }, 1000);
-    
-    // Start the actual sleep timer for the raid duration
+}
+
+// Follow a raid from the moment it starts or waits for stamina: map/autoplay changes, auto floor, expiry
+function startRaidTracking(roomId, raidName) {
+    startAutoplayStateMonitoring();
+
+    // Normally set up right after navigation; this is the fallback
+    if (raidName && isAutoFloorMode(loadSettings().raidFloors?.[raidName]) && !autoFloorBoardSubscription) {
+        console.log('[Raid Hunter] Auto floor monitoring not set up earlier - setting up now');
+        setupAutoFloorGameEndMonitoring();
+    }
+
     startRaidSleepTimer(roomId);
 }
 
@@ -4175,6 +4174,7 @@ function startRaidSleepTimer(roomId) {
                 clearRaidSleepTimer();
                 raidSleepTimeout = setTimeout(() => {
                     console.log(`[Raid Hunter] Raid sleep timer expired - checking for new raids`);
+                    stopStaminaTooltipMonitoring();
                     releaseRaidResources();
                     isCurrentlyRaiding = false;
                     currentRaidInfo = null;
@@ -4252,6 +4252,7 @@ function handleRaidFailure(reason) {
         // Stop stamina tooltip monitoring
         stopStaminaTooltipMonitoring();
         
+        clearTimeout(retryTimeout);
         retryTimeout = setTimeout(() => {
             // Check if raid processing can proceed
             if (canProcessRaid('retry') && raidQueue.length > 0) {
@@ -4521,6 +4522,7 @@ function setupRaidMonitoring() {
         
         // Start periodic raid end checking
         startRaidEndChecking();
+        startRaidStallWatchdog();
     }
     
     // Fight toast monitoring is set up in init() and runs independently
@@ -6964,8 +6966,9 @@ function cleanupRaidHunter() {
         // 6. Clean up raid clock (calls cleanupAll internally, but we already did it above)
         stopRaidClock();
         
-        // 7. Clean up stamina tooltip monitoring
+        // 7. Clean up stamina tooltip monitoring and the stall watchdog
         stopStaminaTooltipMonitoring();
+        stopRaidStallWatchdog();
         
         // 8. Clean up CSS styles
         const raidShimmerCSS = document.getElementById('raidShimmerCSS');

@@ -1038,16 +1038,14 @@
   // Create search bar component
   function createSearchBar() {
     const searchContainer = document.createElement('div');
-    searchContainer.style.cssText = 'display:flex;align-items:center;gap:2px;margin:2px;width:calc(100% - 4px);box-sizing:border-box;flex-shrink:0;';
+    searchContainer.className = 'ba-form-row';
+    searchContainer.style.cssText = 'grid-template-columns: minmax(0, 1fr) auto; align-self: stretch; flex-shrink: 0; margin: 2px;';
     
     const { bar, input: searchInput } = window.BAPanelStyle.searchInput({
-      placeholder: t('common.search'),
       title: t('mods.diceRoller.searchTooltip'),
       clearTitle: t('common.clear'),
       id: 'dice-roller-search'
     });
-    bar.style.flex = '1 1 0';
-    bar.style.minWidth = '0';
     
     // Tier filter button
     const filterBtn = document.createElement('button');
@@ -1056,7 +1054,7 @@
     filterBtn.textContent = t('common.all');
     filterBtn.setAttribute('data-filter-value', 'all');
     filterBtn.className = window.BAPanelStyle.classes.button;
-    filterBtn.style.cssText = 'padding:0 8px;height:19px;cursor:pointer;white-space:nowrap;min-width:50px;flex-shrink:0;';
+    filterBtn.style.minWidth = '50px';
     
     searchContainer.appendChild(bar);
     searchContainer.appendChild(filterBtn);

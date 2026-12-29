@@ -38,7 +38,7 @@ async function loadTranslations() {
     return null;
 }
 
-// Get translation from JSON by path (e.g., 'popup.searchPlaceholder'), falling back to
+// Get translation from JSON by path (e.g., 'common.search'), falling back to
 // `fallback` (default null) when translations fail to load or the path isn't found.
 async function getTranslation(translationPath, fallback = null) {
     const translations = await loadTranslations();

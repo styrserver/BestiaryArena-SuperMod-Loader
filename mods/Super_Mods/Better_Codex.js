@@ -72,16 +72,24 @@
   let lookupTimer = null;
   let resultNodes = [];
   let hiddenNodes = [];
-  // Whether the Extras view is shown in place of the game's cards.
+  // The Extras under the game's cards: { view, viewport, observer, key }, or null while they are not shown.
+  let extrasTail = null;
+  // Whether the list is scrolled down to the Extras, and to which of their categories.
   let extrasOpen = false;
+  let extrasCategory = '';
+  // Where a click on Extras or one of its categories scrolled to: { top, category }. The last ones cannot
+  // reach the top of the list, so the position alone would name another category.
+  let extrasJump = null;
+  // The Extras card whose preview is shown: { button, column, holder, nativeKey }.
+  let extraPick = null;
   // The hidden cards, read once per opened Codex, as the sidebar counter needs them on every change.
   let hiddenCache = null;
   // { totals, normal, groups, exclusive } of the catalog.
   let totalsCache = null;
   // { context, resolve }: the game's progress resolver for that player state.
   let progressCache = null;
-  // The player state the Extras counter was last counted for.
-  let countedFor = null;
+  // { context, flags }: which hidden cards that player state owns.
+  let ownedCache = null;
   // The game's records card under an Extras map preview, unmounted when it goes.
   let recordsView = null;
   // The game dialog showing an Extras card where there is no preview column.
@@ -906,6 +914,7 @@
     if (category === 'equip') return itemSprite(data.metadata.spriteId);
     if (category === 'room') {
       const image = element('img', 'pixelated relative max-w-none size-8');
+      image.loading = 'lazy';
       image.src = `/assets/room-thumbnails/${id}.png`;
       image.alt = '';
       return image;
@@ -1058,8 +1067,6 @@
   // =======================
 
   function removeResult() {
-    closePreviewDialog();
-    unmountRecords();
     drawObserver?.disconnect();
     drawObserver = null;
     resultNodes.forEach((node) => node.remove());
@@ -1260,6 +1267,17 @@
     return (hiddenCache ||= hiddenCards());
   }
 
+  // Every hidden card in order, '1' when owned and '0' when not. Read on every DOM change, so counted again
+  // only when your data changed.
+  function ownedFlags() {
+    const context = globalThis.state?.player?.getSnapshot?.()?.context;
+    if (!ownedCache || ownedCache.context !== context) {
+      const flags = Object.values(getHiddenCards()).flat().map((card) => (ownsExtra(card) ? '1' : '0')).join('');
+      ownedCache = { context, flags };
+    }
+    return ownedCache.flags;
+  }
+
   // The cards the game derives from what you have, as its own Codex names them.
   const DERIVED_CARDS = {
     monster: (id) => ({ source: 'monsters', category: 'monster', gameId: id }),
@@ -1311,10 +1329,10 @@
   const SLOT_STATES = ['border-whiteDark', 'group-hover:unset-border-image', "group-data-[highlighted='true']:unset-border-image",
     'group-active:opacity-70', "group-data-[highlighted='true']:border-whiteBrightest"];
 
-  function extraSlot(card, look) {
+  function extraSlot(card, look, watcher) {
     // Creatures, maps and equipment are not Codex cards, so they have no copy count.
     const copies = CARD_ID_FIELDS[card.category] && card.category !== 'monster' ? myCopies(card.category, card.id) : 0;
-    const slot = buildSlot({ ...card, copies }, look);
+    const slot = buildSlot({ ...card, copies }, look, watcher);
     slot.classList.add(...SLOT_STATES);
     if (card.category === 'room') {
       slot.insertBefore(element('div', 'absolute inset-0 shadow-[inset_0_0_4px_2px_rgba(0,0,0,0.8)]'), slot.children[2]);
@@ -1697,14 +1715,33 @@
     return row;
   }
 
-  function buildExtras(showPreview) {
-    drawObserver = createDrawObserver();
+  // The game's status filter, by the label on its button. Extras have no duplicates or exclusives.
+  const STATUS_LABELS = {
+    All: 'all', Todas: 'all', Owned: 'owned', Obtidas: 'owned', Missing: 'missing', Faltando: 'missing',
+    Duplicates: 'none', Repetidas: 'none', Exclusives: 'none', Exclusivas: 'none'
+  };
+
+  function shownStatus(dialog) {
+    const label = [...dialog.querySelectorAll('button[aria-haspopup="menu"]')]
+      .map((button) => button.textContent.trim()).find((text) => STATUS_LABELS[text]);
+    return STATUS_LABELS[label] || 'all';
+  }
+
+  // As in the game, a filter hides cards while the counts stay those of the whole category or group.
+  function buildExtras(status, watcher, onPick) {
     const list = element('div', 'grid content-start pb-2');
+    const title = element('div', 'flex items-center gap-2 pt-3');
+    title.style.paddingInline = '8px';
+    const line = element('div', 'separator my-0 min-w-0 flex-1');
+    line.setAttribute('role', 'none');
+    title.append(line, element('span', 'shrink-0 text-whiteBrightest', t('extras')), line.cloneNode());
+    list.appendChild(title);
     // Outfits are drawn in your own colours.
     const look = globalThis.state?.player?.getSnapshot?.()?.context || {};
     const language = api?.i18n?.getLocale?.()?.startsWith('pt') ? 'pt' : 'en';
     const found = getHiddenCards();
-    EXTRA_CATEGORIES.filter((category) => found[category].length).forEach((category) => {
+    const isShown = (card) => status === 'all' || ownsExtra(card) === (status === 'owned');
+    EXTRA_CATEGORIES.filter((category) => found[category].some(isShown)).forEach((category) => {
       list.appendChild(buildExtraHeader(category, found[category]));
       // Subgroup name -> its cards, in the order found.
       const groups = new Map();
@@ -1714,93 +1751,189 @@
         groups.get(name).push(card);
       });
       groups.forEach((members, name) => {
+        const visible = members.filter(isShown);
+        if (!visible.length) return;
         if (name) list.appendChild(buildExtraSeparator(name, members));
         const grid = element('div', 'flex flex-wrap gap-1 py-0.5');
         grid.style.paddingInline = '8px';
-        grid.append(...members.map((card, index) => {
+        grid.append(...visible.map((card) => {
           const shown = withProgress(card);
-          const slot = extraSlot(shown, look);
           const button = element('button', 'group focus-style-visible size-fit');
           button.type = 'button';
           button.dataset.highlighted = 'false';
-          button.appendChild(slot);
+          button.appendChild(extraSlot(shown, look, watcher));
           button.addEventListener('dblclick', () => cardAction(card)?.());
-          button.addEventListener('click', () => {
-            list.querySelectorAll('[data-highlighted]').forEach((other) => { other.dataset.highlighted = String(other === button); });
-            showPreview(shown, look, cardName(shown), { number: index + 1, total: members.length });
-          });
+          button.addEventListener('click', () =>
+            onPick(button, shown, look, { number: members.indexOf(card) + 1, total: members.length }));
           return button;
         }));
         list.appendChild(grid);
       });
     });
-    if (!list.childElementCount) list.appendChild(element('div', 'pixel-font-14 text-whiteDark', t('noExtras')));
     return list;
   }
 
-  // Takes the place of the game's list and preview, which are only hidden.
-  function showExtras(panel) {
-    const content = listContent(panel);
-    if (!content) return;
-    const column = panel.nextElementSibling;
-    if (resultNodes[0]?.parentElement !== content || !resultNodes[0].dataset.extras ||
-        (column && resultNodes[1]?.parentElement !== column)) {
-      removeResult();
-      const view = element('div', '');
-      view.dataset.extras = 'true';
-      // The preview goes in the game's preview column; narrow layouts have none and open a dialog.
-      const holder = column && element('div', 'grid min-h-0 content-start');
-      // Takes both rows of the game's column, so a long ability text scrolls inside the card.
-      if (holder) holder.style.cssText = 'grid-row:1 / -1;grid-template-rows:minmax(0,1fr);';
-      view.appendChild(buildExtras((card, look, name, position) => {
-        const preview = buildExtraPreview(card, look, name, position, !!holder);
-        if (holder) holder.replaceChildren(preview);
-        else openPreviewDialog(preview, name);
-      }));
-      openView(content, view);
-      if (holder) {
-        column.appendChild(holder);
-        resultNodes.push(holder);
+  // The preview takes the place of the game's in its column; narrow layouts have none and open a dialog.
+  function pickExtra(button, card, look, position) {
+    const column = button.closest('.frame-pressed-1.surface-dark.relative.min-h-0')?.nextElementSibling || null;
+    if (extraPick) extraPick.button.dataset.highlighted = 'false';
+    else extraPick = { nativeKey: selected?.key, column };
+    extraPick.button = button;
+    button.dataset.highlighted = 'true';
+    const name = cardName(card);
+    const preview = buildExtraPreview(card, look, name, position, !!column);
+    if (!column) {
+      openPreviewDialog(preview, name);
+    } else {
+      if (!extraPick.holder) {
+        extraPick.holder = element('div', 'grid min-h-0 content-start');
+        extraPick.holder.setAttribute('data-better-codex-extra-preview', '');
+        // Takes both rows of the game's column, so a long ability text scrolls inside the card.
+        extraPick.holder.style.cssText = 'grid-row:1 / -1;grid-template-rows:minmax(0,1fr);';
+        column.appendChild(extraPick.holder);
+        column.setAttribute('data-better-codex-picked', '');
       }
+      extraPick.holder.replaceChildren(preview);
     }
-    hideOthers([...content.children, ...Array.from(panel.children).slice(1), ...(column?.children || [])]);
+    sync();
   }
 
-  // The open Extras button lists its categories below it, as the game's categories list their groups.
-  // A click scrolls the Extras list there. The buttons carry no data-section, which closeExtras reads.
+  // Back to the game's own selected card.
+  function unpickExtra() {
+    if (!extraPick) return;
+    const { button, column, holder } = extraPick;
+    extraPick = null;
+    closePreviewDialog();
+    unmountRecords();
+    holder?.remove();
+    column?.removeAttribute('data-better-codex-picked');
+    button.dataset.highlighted = 'false';
+    // React only writes what changed, so the frame taken off its selected card is put back from its props.
+    document.querySelectorAll('[data-entry-key^="codex:"]').forEach((entry) => {
+      const props = entry[Object.keys(entry).find((key) => key.startsWith('__reactProps$'))];
+      if (props) entry.dataset.highlighted = String(!!props['data-highlighted']);
+    });
+  }
+
+  // While an Extras card is picked the game's selected card loses its frame, also when it is scrolled back
+  // into the list. Another selected card means the arrow keys moved the game's selection.
+  function keepExtraPick(dialog, column) {
+    if (!extraPick) return;
+    if (extraPick.column !== column) return unpickExtra();
+    const entry = dialog.querySelector('[data-entry-key^="codex:"][data-highlighted="true"]');
+    if (!entry) return;
+    const key = entry.dataset.entryKey;
+    if (extraPick.nativeKey && extraPick.nativeKey !== key) return unpickExtra();
+    extraPick.nativeKey = key;
+    entry.dataset.highlighted = 'false';
+  }
+
+  function removeExtras() {
+    unpickExtra();
+    extrasOpen = false;
+    extrasCategory = '';
+    extrasJump = null;
+    if (!extrasTail) return;
+    const { view, viewport, observer: watcher } = extrasTail;
+    extrasTail = null;
+    viewport.removeEventListener('scroll', trackExtras);
+    viewport.closest('[data-better-codex-tail]')?.removeAttribute('data-better-codex-tail');
+    watcher.disconnect();
+    view.remove();
+  }
+
+  // The Extras follow the game's cards in its own scroll area. Its virtual list only sizes its own box, so
+  // what comes after that box scrolls along. Not shown for a search, as hidden cards are not searched.
+  function syncExtras(dialog, query) {
+    const panel = dialog.querySelector('.frame-pressed-1.surface-dark.relative.min-h-0');
+    const content = panel && listContent(panel);
+    if (!content || query || partnersView) return removeExtras();
+    const status = shownStatus(dialog);
+    const flags = ownedFlags();
+    const hasCards = { all: !!flags, owned: flags.includes('1'), missing: flags.includes('0') }[status];
+    if (!hasCards) return removeExtras();
+    const key = `${status}:${flags}`;
+    if (extrasTail?.view.parentElement !== content || extrasTail.key !== key) {
+      removeExtras();
+      ensureStyle();
+      const watcher = createDrawObserver();
+      const view = element('div', '');
+      // The content box sizes itself to its children; without this the rows would never wrap.
+      view.style.contain = 'inline-size';
+      view.appendChild(buildExtras(status, watcher, pickExtra));
+      content.appendChild(view);
+      panel.setAttribute('data-better-codex-tail', '');
+      extrasTail = { view, viewport: content.parentElement, observer: watcher, key };
+      extrasTail.viewport.addEventListener('scroll', trackExtras, { passive: true });
+      trackExtras();
+    }
+    keepExtraPick(dialog, panel.nextElementSibling);
+  }
+
+  const extrasHeaders = () => [...extrasTail.view.querySelectorAll('[data-better-codex-header]')];
+
+  // Marks the Extras button and its category while the list is scrolled to them, as the game's own do.
+  function trackExtras() {
+    if (!extrasTail) return;
+    const { view, viewport } = extrasTail;
+    const { scrollTop, clientHeight, scrollHeight } = viewport;
+    const line = viewport.getBoundingClientRect().top + 8;
+    const isPast = (node) => node.getBoundingClientRect().top <= line;
+    if (extrasJump && Math.abs(scrollTop - extrasJump.top) > 1) extrasJump = null;
+    const atEnd = scrollTop > 0 && scrollTop + clientHeight >= scrollHeight - 1;
+    const open = !!extrasJump || atEnd || isPast(view);
+    let category = '';
+    if (open) {
+      const headers = extrasHeaders();
+      const header = atEnd ? headers.at(-1) : headers.findLast(isPast) || headers[0];
+      category = extrasJump?.category || header.dataset.betterCodexHeader;
+    }
+    if (open === extrasOpen && category === extrasCategory) return;
+    const opened = open && !extrasOpen;
+    extrasOpen = open;
+    extrasCategory = category;
+    const dialog = view.closest('[role="dialog"]');
+    if (!dialog) return;
+    syncExtrasButton(dialog, '');
+    if (opened) dialog.querySelector('[data-better-codex-extras-row]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // To the top of the Extras, or to one of their categories.
+  function scrollToExtras(category) {
+    if (!extrasTail) return;
+    const { view, viewport } = extrasTail;
+    const headers = extrasHeaders();
+    const header = headers.find((node) => node.dataset.betterCodexHeader === category);
+    viewport.scrollTop += (header || view).getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    extrasJump = { top: viewport.scrollTop, category: (header || headers[0]).dataset.betterCodexHeader };
+    trackExtras();
+  }
+
+  // While the list is at the Extras their button lists the categories below it, as the game's categories
+  // list their groups. The buttons carry no data-section, which handleClick reads.
   function syncExtrasMenu(wrapper) {
     let menu = wrapper.querySelector('[data-better-codex-extras-menu]');
     if (!extrasOpen) return menu?.remove();
-    const context = globalThis.state?.player?.getSnapshot?.()?.context;
-    if (menu && menu.betterCodexContext === context) return;
-    const found = getHiddenCards();
-    const categories = EXTRA_CATEGORIES.filter((category) => found[category].length);
-    if (!menu) {
+    if (menu?.dataset.key !== extrasTail.key) {
+      menu?.remove();
       menu = element('div', 'grid gap-px p-1.5 pb-[3px] pt-0.5 animate-in fade-in slide-in-from-top-1');
       menu.setAttribute('data-better-codex-extras-menu', '');
-      menu.append(...categories.map((category, index) => {
+      menu.dataset.key = extrasTail.key;
+      const found = getHiddenCards();
+      menu.append(...extrasHeaders().map(({ dataset: { betterCodexHeader: category } }) => {
         const button = element('button', "focus-style-visible pixel-font-14 flex items-center gap-1 text-left text-whiteDark hover:text-whiteRegular data-[active='true']:text-whiteBrightest lg:py-px");
         button.type = 'button';
-        button.dataset.active = String(index === 0);
-        button.append(element('span', 'truncate', t(category)), element('span', 'ml-auto shrink-0'));
-        button.addEventListener('click', () => {
-          const header = resultNodes[0]?.querySelector(`[data-better-codex-header="${category}"]`);
-          const viewport = header?.closest('[data-radix-scroll-area-viewport]');
-          if (!viewport) return;
-          viewport.scrollTop += header.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-          [...menu.children].forEach((other) => { other.dataset.active = String(other === button); });
-        });
+        button.dataset.extra = category;
+        const owned = found[category].filter(ownsExtra).length;
+        const count = element('span', 'ml-auto shrink-0', `${owned}/${found[category].length}`);
+        if (owned >= found[category].length) count.style.color = MAXED_COLOR;
+        button.append(element('span', 'truncate', t(category)), count);
+        button.addEventListener('click', () => scrollToExtras(category));
         return button;
       }));
       wrapper.appendChild(menu);
     }
-    menu.betterCodexContext = context;
-    categories.forEach((category, index) => {
-      const count = menu.children[index].lastElementChild;
-      const owned = found[category].filter(ownsExtra).length;
-      count.textContent = `${owned}/${found[category].length}`;
-      count.style.color = owned >= found[category].length ? MAXED_COLOR : '';
-    });
+    [...menu.children].forEach((button) => { button.dataset.active = String(button.dataset.extra === extrasCategory); });
   }
 
   // One wrapper at the end of the sidebar, shaped like the ones around the game's category buttons.
@@ -1828,53 +1961,52 @@
         button.setAttribute('aria-label', t('extras'));
       }
       button.addEventListener('click', () => {
-        partnersView = null;
-        extrasOpen = true;
+        closePartners();
         sync();
+        scrollToExtras();
       });
       const wrapper = element('div', sidebar ? 'grid gap-px' : 'flex shrink-0');
       wrapper.setAttribute('data-better-codex-extras-row', '');
       wrapper.appendChild(button);
       (sidebar || sibling.parentElement).appendChild(wrapper);
     }
-    // A search can also be filled in without an input event, so the view is closed here too.
-    if (query) extrasOpen = false;
     const display = query ? 'none' : '';
     if (button.parentElement.style.display !== display) button.parentElement.style.display = display;
+    // As the game's own, off when the status filter leaves it no cards.
+    const disabled = !extrasTail && !partnersView;
+    if (button.disabled !== disabled) button.disabled = disabled;
     const active = String(extrasOpen);
     if (button.dataset.active !== active) button.dataset.active = active;
     if (!sidebar) return;
 
     syncExtrasMenu(button.parentElement);
     const count = button.lastElementChild;
-    // Counted again only when your data changed or the button is new.
-    const context = globalThis.state?.player?.getSnapshot?.()?.context;
-    if (countedFor === context && count.textContent) return;
-    countedFor = context;
-    const cards = Object.values(getHiddenCards()).flat();
-    const owned = cards.filter(ownsExtra).length;
+    const flags = ownedFlags();
+    const text = `${flags.replaceAll('0', '').length}/${flags.length}`;
     // Written only on change, as writing it is itself a DOM mutation.
-    if (count.textContent !== `${owned}/${cards.length}`) count.textContent = `${owned}/${cards.length}`;
-    count.style.color = cards.length && owned >= cards.length ? MAXED_COLOR : '';
+    if (count.textContent === text) return;
+    count.textContent = text;
+    count.style.color = flags && !flags.includes('0') ? MAXED_COLOR : '';
   }
 
-  // Any of the game's own category or group buttons goes back to the game's view.
-  function closeExtras(event) {
+  // Clicks on the game's own controls, seen before the game handles them.
+  function handleClick(event) {
     const button = event.target.closest?.('button[data-category], button[data-section]');
-    // So does its All / Owned / Missing filter for the partners, whose menu is outside the window.
-    if (partnersView && (button?.closest('[role="dialog"]')?.querySelector(`#${SEARCH_ID}`) || event.target.closest?.('[role="menuitemcheckbox"]'))) {
+    const inCodex = button?.closest('[role="dialog"]')?.querySelector(`#${SEARCH_ID}`);
+    // Its category and group buttons, and its status filter, whose menu is outside the window, close the partners.
+    if (partnersView && (inCodex || event.target.closest?.('[role="menuitemcheckbox"]'))) {
       closePartners();
       return sync();
     }
-    if (!extrasOpen || !button ||
-        !button.closest('[role="dialog"]')?.querySelector(`#${SEARCH_ID}`)) return;
-    extrasOpen = false;
-    sync();
+    if (inCodex) {
+      extrasJump = null;
+      trackExtras();
+    }
+    if (event.target.closest?.('[data-entry-key^="codex:"]')) unpickExtra();
   }
 
   function syncResult(dialog, query) {
     const panel = dialog.querySelector('.frame-pressed-1.surface-dark.relative.min-h-0');
-    if (extrasOpen && panel) return showExtras(panel);
     if (partnersView && panel) return partnersView === 'list' ? showPartners(dialog, panel) : showPartner(dialog, panel, partnersView);
     const list = panel?.querySelector('[data-radix-scroll-area-viewport] > div > div');
     // Only when the game has no cards to show, and only where trading is offered.
@@ -2138,7 +2270,6 @@
 
   // The footer button: opens the list.
   function openPartners() {
-    extrasOpen = false;
     // Before the list opens, as typing in the search box closes it.
     resetFilters();
     partnersView = 'list';
@@ -2518,6 +2649,9 @@
     style.textContent = `@keyframes better-codex-rainbow { ${colors.map((color, index) =>
       `${Math.round((index / (colors.length - 1)) * 100)}% { color: ${color}; }`).join(' ')} }
       button[data-better-codex-on] { animation: better-codex-rainbow 3s linear infinite; }
+      /* The game's "No cards found" lies over the list, which still holds the Extras. */
+      [data-better-codex-tail] > :nth-child(n + 2),
+      [data-better-codex-picked] > :not([data-better-codex-extra-preview]) { display: none !important; }
       .better-codex-scroll { scrollbar-width: none; }
       .better-codex-scroll::-webkit-scrollbar { display: none; }
       @keyframes better-codex-found {
@@ -3197,8 +3331,7 @@
       if (!shown.length) list.appendChild(element('div', 'py-6 text-center text-whiteDark', t(loading ? 'historyLoading' : 'historyNone')));
       viewport.scrollTop = scrollTop;
     };
-    const { bar, input, clearButton } = style.searchInput({
-      placeholder: t('historySearch'),
+    const { bar } = style.searchInput({
       title: t('historySearchHelp'),
       clearTitle: t('historyClear'),
       onInput: (value) => {
@@ -3208,13 +3341,7 @@
         scroll.firstElementChild.scrollTop = 0;
       }
     });
-    // Same look as the search of the game's Find tab, next to this one.
-    bar.classList.remove('h-[18px]');
-    bar.classList.add('frame-pressed-1', 'h-[21px]', 'rounded-sm');
     bar.style.flex = '1';
-    input.classList.remove('rounded-none');
-    input.classList.add('!ring-transparent');
-    clearButton.classList.remove('-mb-px', 'h-[19px]');
     const top = element('div', 'flex items-center gap-2');
     top.append(bar, count);
     const scroll = style.scrollArea(list);
@@ -3494,8 +3621,8 @@
     const next = (modes, mode) => modes[(modes.indexOf(mode) + 1) % modes.length];
     // Search-box styled fields, as the Hunt Analyzer's.
     const textBar = (placeholder) => {
-      const bar = element('div', 'flex h-[18px] focus-within:ring-2 focus-within:ring-messageOut');
-      const field = element('input', 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular placeholder:text-whiteDark/60 w-full rounded-none');
+      const bar = element('div', 'frame-pressed-1 flex h-[21px] focus-within:ring-2 focus-within:ring-messageOut');
+      const field = element('input', 'focus-style-visible pixel-font-16 bg-grayRegular p-1 py-0.5 text-whiteRegular placeholder:text-whiteDark/60 w-full rounded-none !ring-transparent');
       field.type = 'text';
       field.placeholder = placeholder;
       field.spellcheck = false;
@@ -4229,7 +4356,6 @@
 
   function handleInput(event) {
     if (event.target.id !== SEARCH_ID) return;
-    extrasOpen = false;
     closePartners();
     sync();
   }
@@ -4241,10 +4367,11 @@
     stopPartners();
     removeResult();
     removeSpares();
+    removeExtras();
     titleNode = null;
     selected = null;
-    extrasOpen = false;
     hiddenCache = null;
+    ownedCache = null;
   }
 
   function sync() {
@@ -4271,9 +4398,11 @@
     syncPacksButton(dialog);
     window.Outfiter?.setCodexHidden?.(true);
     applyTitle(dialog);
+    syncExtras(dialog, search.value.trim());
     syncExtrasButton(dialog, search.value.trim());
     syncResult(dialog, search.value.trim());
-    if (!partnersView) syncSpares(dialog);
+    if (extraPick) removeSpares();
+    else if (!partnersView) syncSpares(dialog);
     showFullTotals(dialog);
     colorComplete(dialog);
     markTracked(dialog);
@@ -4284,7 +4413,7 @@
   observer.observe(document.body, { childList: true, subtree: true, ignoreBoardChurn: true, attributeFilter: ['data-highlighted', 'data-entry-key'] });
   document.addEventListener('input', handleInput);
   document.addEventListener('click', saveOnlyMissing, true);
-  document.addEventListener('click', closeExtras, true);
+  document.addEventListener('click', handleClick, true);
   window.addEventListener('storage', handleStorage);
   sync();
   checkWhenLoaded(LOAD_WAIT_SECONDS);
@@ -4303,13 +4432,13 @@
       }
       document.removeEventListener('input', handleInput);
       document.removeEventListener('click', saveOnlyMissing, true);
-      document.removeEventListener('click', closeExtras, true);
+      document.removeEventListener('click', handleClick, true);
       document.querySelectorAll('[data-better-codex-extras-row]').forEach((row) => row.remove());
-      extrasOpen = false;
+      removeExtras();
       hiddenCache = null;
       progressCache = null;
       totalsCache = null;
-      countedFor = null;
+      ownedCache = null;
       window.removeEventListener('storage', handleStorage);
       trackedCache = null;
       failedAccepts.clear();

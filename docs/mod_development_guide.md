@@ -390,7 +390,7 @@ More shared pieces, so no mod has to restyle these:
 | Green start/confirm button, red stop/delete button | `PS.buttonPrimary`, `PS.buttonDanger` |
 | Checkbox, number input | class `ba-check`, class `ba-num` on the `<input>` (red text: out of range, or `aria-invalid="true"`) |
 | Native `<select>` | class `ba-select pixel-font-14`; set only its width (value color: `--ba-select-color`). Use it over `dropdown()` inside scrolling lists and menus, where a custom list would be cut off |
-| Search field with a button or select beside it | parent class `ba-form-row` (every control 25px high) |
+| Search field, alone or with a button or select beside it | `searchInput()`, see [Search fields](#search-fields-use-searchinput-and-windowbasearch) |
 | Right-click menu | `contextMenu({ x, y, title, onClose })` returns `{ body, footer, button, check, field, place, closeMenu }`. It closes on Escape and outside clicks; give a picker that lives outside the menu `data-ba-menu-part` |
 | Grid of 34px item/creature slots | `slotGrid({ rowGap, autoRows, columns })`; `columns: 0` (default) fits as many as possible, `autoRows: false` lets cells size their own rows |
 | Width of a column that holds `n` slots | `slotGridWidth(n)` |
@@ -513,7 +513,7 @@ exports = { cleanup: closePanel };
 - **Surfaces.** Sections and bodies: `frame-pressed-1 surface-dark` (`PS.inset`). Clickable cards inside a body:
   `frame-1 surface-regular` (lighter, raised). A sticky or fixed strip inside an inset needs `surface-dark` too, so it
   stays opaque. Do not use `surface-darker` for cards (near black); it is for item slots.
-- **Inputs.** Text inputs: `searchInput()`, or on an existing element
+- **Inputs.** Text inputs: `searchInput()` (see [Search fields](#search-fields-use-searchinput-and-windowbasearch)), or on an existing element
   `focus-style-visible bg-grayRegular text-whiteRegular rounded-none` with `border:0`. Native selects: `ba-select`.
   Dropdown menus: `frame-pressed-1 surface-dark`. Right-click menus: `contextMenu()`, never a hand-built one.
 - **Font sizes.** The pixel font is only crisp at its native sizes: 14px for body text, 16px for titles. Never set
@@ -699,7 +699,41 @@ Use an original sprite from the game or the extension before drawing a new one.
 Show pixel art at a whole multiple of its size with `image-rendering: pixelated`. The icons of the phone page have
 [their own section](#phone-page-icons).
 
-### Search fields: use `window.BASearch`
+### Search fields: use `searchInput()` and `window.BASearch`
+
+**The field.** Every search field comes from `window.BAPanelStyle.searchInput()` (`content/client.js`). Do not build one
+by hand or restyle it; to change the look, change it there so every mod follows.
+
+```js
+const PS = window.BAPanelStyle;
+const { bar, input, clearButton, setQuery } = PS.searchInput({
+  id: 'my-mod-search',                    // optional
+  title: t('common.searchHelpName'),      // tooltip: what can be searched
+  clearTitle: t('common.clear'),
+  onInput: (query) => applyFilter(query)  // typing, the clear button and Escape
+});
+
+// Alone: append `bar` as it is (21px high)
+panel.appendChild(bar);
+
+// With a dropdown or button beside it: a ba-form-row makes every control 25px high (32px on touch layouts)
+const row = document.createElement('div');
+row.className = 'ba-form-row';
+row.style.cssText = 'grid-template-columns: minmax(0, 1fr) auto; flex-shrink: 0;';
+row.append(bar, filterButton);            // class PS.classes.button, a PS.dropdown().element or a ba-select
+```
+
+- **Look:** the game's pressed frame (`frame-pressed-1`) around a gray input and a small clear button. The frame is
+  required: the gray fill alone is almost invisible on `surface-dark`. The focus ring is on the bar, not the input.
+- **Placeholder:** leave it out to get the shared "Search...", which fits narrow columns. Put the details in `title`.
+- **Spacing:** the bar has no margin. Set it on the row or host, equal on both sides, and add `flex-shrink: 0` in a
+  flex column. Do not set a height on the bar or the clear button.
+- **Built in:** typing never triggers the game's hotkeys, Escape clears, and the clear button is disabled while empty.
+  Clearing fires a normal `input` event, so a listener on `input` works as well as `onInput` (use one, not both).
+- **Text field without a clear button:** copy the classes of `textBar` in `Better_Codex.js` (same frame and height).
+- Cyclopedia wraps this in `createCyclopediaSearchRow()`; use that inside `Cyclopedia.js`.
+
+**The search syntax.**
 
 `content/ba-shared.js` exposes `window.BASearch`, the one parser for `AND` / `OR` / `"exact"` searches, gene tests
 (`/HP >15`, `/3x20`) and `shiny` / `sealed` / `awakened`. Do not write another one.

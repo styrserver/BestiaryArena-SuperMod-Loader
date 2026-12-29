@@ -906,9 +906,8 @@ function tagImprovementEmptyState(emptyEl) {
   return emptyEl;
 }
 
-function createHighscoreSearchBar(placeholder) {
+function createHighscoreSearchBar() {
   const { bar, input } = window.BAPanelStyle.searchInput({
-    placeholder,
     title: t('mods.highscore.searchTooltip'),
     clearTitle: t('common.clear')
   });
@@ -1618,7 +1617,7 @@ function createTabs(summaryContent, tickContent, rankContent, floorContent) {
     return panel;
   });
 
-  const { searchContainer, searchInput } = createHighscoreSearchBar(t('mods.highscore.searchPlaceholder'));
+  const { searchContainer, searchInput } = createHighscoreSearchBar();
   searchContainer.style.flexShrink = '0';
   searchContainer.style.marginBottom = '8px';
 

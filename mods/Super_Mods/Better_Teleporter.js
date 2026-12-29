@@ -3004,11 +3004,12 @@
       // " (Floor N)" on multi-floor maps, '' on single-board ones.
       const floorLabel = (floor) => (floor == null ? '' : ` (${t('mods.betterTeleporter.floor').replace('{floor}', floor)})`);
       const floorSuffix = `<span style="color:#888;">${floorLabel(room.floor)}</span>`;
-      // The team line names its floor only when it differs from the one above.
+      // The team line names its floor only when it differs from the one above. It is the
+      // longest line, so on narrow screens the floor (and only that) wraps to a new line.
       const team = room.team;
       const teamFloorLabel = team.floor === room.floor ? '' : floorLabel(team.floor);
       const totalLine = room.expPerStaminaTotal > 0
-        ? `<div data-line="perStaminaTotal">${totalFmt} <span style="color:#888;">${teamStamSuffix}${teamFloorLabel}</span></div>`
+        ? `<div data-line="perStaminaTotal" style="white-space:normal;"><span style="white-space:nowrap;">${totalFmt} <span style="color:#888;">${teamStamSuffix}</span></span><span style="color:#888;"> <span style="white-space:nowrap;">${teamFloorLabel.trim()}</span></span></div>`
         : '';
       td.innerHTML = `
         <div data-line="xp">${xpFmt} <span style="color:#888;">${xpLabel}</span>${floorSuffix}</div>

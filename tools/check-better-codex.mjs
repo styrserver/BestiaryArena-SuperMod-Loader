@@ -31,7 +31,7 @@ const MARKERS = [
 const STRINGS = [
   'findSpares', 'getTradeHistory', 'acceptOffer', 'removeOffer', 'afterTradeId', 'lastTradeId', 'sparesPlayerMisses',
   'loadingPartnerId', 'getInitialDraft', 'partnerCodex', 'onStatusChange', 'codex-search', 'data-entry-key', 'codexData',
-  'UNEVEN_SIDES',
+  'UNEVEN_SIDES', 'owned:{en:"Owned",pt:"Obtidas"},missing:{en:"Missing",pt:"Faltando"}',
   'frame-pressed-1 surface-dark relative min-h-0', 'widget-top-text',
   'category:{en:"Outfit",pt:"', 'category:{en:"Mount",pt:"', 'category:{en:"Creature",pt:"', 'category:{en:"Equipment",pt:"', 'category:{en:"Map",pt:"', 'category:{en:"Backpack",pt:"'
 ];

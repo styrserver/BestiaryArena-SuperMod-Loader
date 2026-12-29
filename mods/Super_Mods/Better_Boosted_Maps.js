@@ -2360,7 +2360,6 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         `;
         
         const { bar: searchBar, input: searchInput } = window.BAPanelStyle.searchInput({
-            placeholder: t('mods.betterBoostedMaps.contextMenuSearchEquipment'),
             clearTitle: t('common.clear')
         });
         searchBar.style.flexShrink = '0';
