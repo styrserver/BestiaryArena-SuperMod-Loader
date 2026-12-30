@@ -11,7 +11,10 @@ const {
   attachSettingsListRowHover,
   shouldPreferGameStateStamina,
   createCustomStyledButton,
-  hasSavedSetup,
+  getAvailableSetupOptions,
+  getSetupTeamsByMap,
+  resolveSetupOption,
+  fillSetupSelect,
   readAutomatorConfig,
   isDocumentHidden
 } = window.BAAutomation;
@@ -719,16 +722,6 @@ const BBM_RULE_STAT_ICON_URL = {
     hp: 'https://bestiaryarena.com/assets/icons/heal.png'
 };
 
-function bbmCtxFillSelectSetupOptions(select, setupOptions, value) {
-    setupOptions.forEach(option => {
-        const optionElement = document.createElement('option');
-        optionElement.value = option;
-        optionElement.textContent = option;
-        select.appendChild(optionElement);
-    });
-    select.value = setupOptions.includes(value) ? value : setupOptions[0];
-}
-
 /** At most one equipment name; deterministic pick for legacy multi-entry rows. */
 function bbmNormalizeEquipmentRuleNames(arr) {
     if (!Array.isArray(arr) || arr.length === 0) return [];
@@ -867,97 +860,7 @@ function bbmBoostedEquipmentMatchesMapRules(roomId, equipId, equipStatHint, sett
 // 3. Utility Functions
 // =======================
 
-// =======================
-// 3.1. Better Setups Integration Functions
-// =======================
-
-/**
- * Check if Better Setups mod is available and enabled
- * @returns {boolean} True if Better Setups is available
- */
-function isBetterSetupsAvailable() {
-    try {
-        const storedSetupsEnabled = window.localStorage.getItem('stored-setups');
-        const storedLabels = window.localStorage.getItem('stored-setup-labels');
-        return storedSetupsEnabled === 'true' && storedLabels !== null;
-    } catch (error) {
-        console.error('[Better Boosted Maps] Error checking Better Setups availability:', error);
-        return false;
-    }
-}
-
-/**
- * Get available setup options from Better Setups
- * @returns {Array} Array of available setup options
- */
-function getAvailableSetupOptions() {
-    const options = [t('common.autoSetup')]; // Always include default with translation
-    
-    if (isBetterSetupsAvailable()) {
-        try {
-            const labels = JSON.parse(window.localStorage.getItem('stored-setup-labels') || '[]');
-            if (Array.isArray(labels) && labels.length > 0) {
-                options.push(...labels);
-            }
-        } catch (error) {
-            console.error('[Better Boosted Maps] Error parsing Better Setups labels:', error);
-        }
-    }
-    
-    return options;
-}
-
-/**
- * A saved setup label can be deleted in Better Setups afterwards. Returns the first candidate that still
- * exists, else Auto-setup: a dropdown never shows a blank choice and a run never looks for a missing button.
- */
-function resolveSetupOption(...candidates) {
-    const options = getAvailableSetupOptions();
-    return candidates.find((c) => c && options.includes(c)) || options[0];
-}
-
-/**
- * Find setup button by option name with fallback to Auto-setup if no saved setup
- * @param {string} option - The setup option to find
- * @returns {HTMLElement|null} The button element or null if not found
- */
-function findSetupButton(option) {
-    // The option list holds the translated name (pt-BR: Autoconfigurar), stored defaults the English one
-    if (option === 'Auto-setup' || option === t('common.autoSetup')) {
-        return findButtonByText('Auto-setup');
-    }
-    
-    // Better Setups is still preparing this map's private setup (it starts on navigation): report "not
-    // there yet" so the retry loop waits, instead of finding a grey button and using Auto-setup.
-    if (window.BetterSetupsAPI?.isPrivateRunsPending?.(option)) return null;
-
-    // Look for Better Setups buttons with patterns "Setup (LabelName)" or "Save (LabelName)"
-    const buttons = Array.from(document.querySelectorAll('button'));
-    const setupButton = buttons.find(button => {
-        const text = button.textContent.trim();
-        return text === `Setup (${option})` || text === `Save (${option})`;
-    });
-    
-    if (setupButton) {
-        
-        // Check if this button has a saved setup
-        if (hasSavedSetup(setupButton)) {
-            return setupButton;
-        } else {
-            console.log(`[Better Boosted Maps] Button has no saved setup (grey) - falling back to Auto-setup`);
-            // Fallback to Auto-setup if the selected button has no saved setup
-            const autoSetupButton = findButtonByText('Auto-setup');
-            if (autoSetupButton) {
-                console.log(`[Better Boosted Maps] Using Auto-setup as fallback`);
-                return autoSetupButton;
-            }
-        }
-    } else {
-        console.log(`[Better Boosted Maps] Better Setups button not found for: ${option}`);
-    }
-    
-    return null;
-}
+const findSetupButton = (option) => window.BAAutomation.findSetupButton(option, findButtonByText);
 
 function createStyledButton(id, text, color, onClick) {
     const button = document.createElement('button');
@@ -2193,7 +2096,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         ? mapSetting.autoRefillStamina
         : !!settings.autoRefillStamina;
     const defaultSetup = settings.setupMethod || t('common.autoSetup');
-    const currentSetupMethod = resolveSetupOption(mapSetting.setupMethod, defaultSetup);
+    const currentSetupMethod = resolveSetupOption(mapId, mapSetting.setupMethod, defaultSetup);
     
     const menu = window.BAPanelStyle.contextMenu({
         x,
@@ -2215,7 +2118,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     menu.menu.setAttribute('data-bbm-context-menu', '1');
     menu.menu.style.height = BBM_CTX_MENU_HEIGHT;
     
-    const setupOptions = getAvailableSetupOptions();
+    const setupOptions = getAvailableSetupOptions(mapId);
     const equipmentNamesList = bbmGenerateEquipmentNameListForRules(mapId, mapName);
     const equipSectionLabel = document.createElement('div');
     equipSectionLabel.className = 'text-whiteHighlight';
@@ -2230,7 +2133,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     function populateRuleSetupSelect(sel, value) {
         sel.className = 'ba-select pixel-font-14';
         sel.setAttribute('data-bbm-rule-setup', '1');
-        bbmCtxFillSelectSetupOptions(sel, setupOptions, value);
+        fillSetupSelect(sel, value, { mapId });
     }
     
     function createRuleFloorSelect(initialValue) {
@@ -3333,7 +3236,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
     
     const setupSelect = document.createElement('select');
     setupSelect.className = 'ba-select pixel-font-14';
-    bbmCtxFillSelectSetupOptions(setupSelect, setupOptions, currentSetupMethod);
+    fillSetupSelect(setupSelect, currentSetupMethod, { mapId });
     menu.field(t('common.setupMethod'), setupSelect);
     colOtherwise.appendChild(setupSelect.parentElement);
     
@@ -3566,9 +3469,10 @@ function createBoostedMapSettings(settings) {
         'boosted-maps-setupMethod',
         t('common.setupMethod'),
         '',
-        resolveSetupOption(settings.setupMethod),
-        getAvailableSetupOptions()
+        '',
+        []
     );
+    fillSetupSelect(setupMethodDiv.querySelector('select'), settings.setupMethod);
     settingsWrapper.appendChild(setupMethodDiv);
     
     // Auto-refill stamina setting
@@ -3828,12 +3732,13 @@ function createFallbackTab(settings) {
 
     // Setup method — '' inherits the global left-column choice
     const setup = makeSelectRow('boosted-maps-fallbackSetupMethod', t('common.setupMethod'));
-    setup.select.appendChild(makeOption('', t('mods.betterBoostedMaps.fallbackUseGlobal')));
-    getAvailableSetupOptions().forEach(opt => setup.select.appendChild(makeOption(opt, opt)));
-    setup.select.value = settings.fallbackSetupMethod || '';
-    if (setup.select.value !== (settings.fallbackSetupMethod || '')) {
-        setup.select.value = ''; // saved Better Setups label no longer exists
-    }
+    const fillFallbackSetups = (value) => fillSetupSelect(setup.select, value, {
+        mapId: map.select.value,
+        inherit: { value: '', label: t('mods.betterBoostedMaps.fallbackUseGlobal') }
+    });
+    fillFallbackSetups(settings.fallbackSetupMethod);
+    // Setup Manager teams belong to one map. Capture: runs before the select's own save.
+    map.select.addEventListener('change', () => fillFallbackSetups(setup.select.value), true);
     addControlRow(setup.row);
 
     body.appendChild(controls);
@@ -4529,8 +4434,8 @@ async function startBoostedMapFarming(force = false) {
             return;
         }
         const { autoRefillStamina: effectiveAutoRefill } = setupAutomation;
-        // A setup deleted in Better Setups since it was chosen falls back to the global one, then Auto-setup.
-        const setupMethod = resolveSetupOption(setupAutomation.setupMethod, loadSettings().setupMethod);
+        // A setup deleted since it was chosen falls back to the global one, then Auto-setup.
+        const setupMethod = resolveSetupOption(farmCheck.roomId, setupAutomation.setupMethod, loadSettings().setupMethod);
         
         // Find and click the appropriate setup button
         console.log(`[Better Boosted Maps] Looking for ${setupMethod} button...`);
@@ -5229,6 +5134,7 @@ const BBM_REMOTE_MAX_RULES = 30;
 function bbmRemoteSchema() {
     const { maps, equipment } = bbmRemoteCatalog();
     const setupOptions = ['Auto-setup', ...getAvailableSetupOptions().slice(1)];
+    const setupTeams = getSetupTeamsByMap();
     const floors = Array.from({ length: 16 }, (_, i) => String(i));
     return [
         { key: 'enabled', type: 'bool', as: 'switch', label: 'Better Boosted Maps' },
@@ -5240,10 +5146,10 @@ function bbmRemoteSchema() {
             detail: {
                 key: 'mapSettingsJson', full: false, title: 'Setup and stamina for this map',
                 fields: [
-                    { k: 'setupMethod', type: 'select', label: 'Setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
+                    { k: 'setupMethod', type: 'select', label: 'Setup method', setupTeams, options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
                     { k: 'autoRefillStamina', type: 'tri', label: 'Auto-refill Stamina' },
                     { k: 'equipmentRules', type: 'equiprules', label: 'Only for this equipment', equipment: equipment.filter(e => !e.disabled).map(e => e.name),
-                        setups: setupOptions, max: BBM_REMOTE_MAX_RULES }
+                        setups: setupOptions, setupTeams, max: BBM_REMOTE_MAX_RULES }
                 ]
             }
         },
@@ -5252,7 +5158,7 @@ function bbmRemoteSchema() {
         { type: 'note', tab: 'Fallback', label: 'Farmed when there is no usable boosted map.' },
         { key: 'fallbackRoomId', type: 'select', tab: 'Fallback', label: 'Map', options: ['', ...maps.map(m => m.id)], optionLabels: ['(none)', ...maps.map(m => m.name)], optionGroups: ['', ...maps.map(m => m.group)] },
         { key: 'fallbackFloor', type: 'select', tab: 'Fallback', label: 'Floor', options: floors, optionLabels: floors.map(n => 'Floor ' + n) },
-        { key: 'fallbackSetupMethod', type: 'select', tab: 'Fallback', label: 'Setup method', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
+        { key: 'fallbackSetupMethod', type: 'select', tab: 'Fallback', label: 'Setup method', setupTeams, mapFrom: 'fallbackRoomId', options: ['', ...setupOptions], optionLabels: ['(use the default)', ...setupOptions] },
         { key: 'fallbackAutoRefillStamina', type: 'select', tab: 'Fallback', label: 'Auto-refill Stamina', options: ['inherit', 'on', 'off'], optionLabels: ['Default', 'On', 'Off'] }
     ];
 }
@@ -5269,7 +5175,7 @@ function bbmRemoteSanitizeMapSettings(raw, knownRoomIds) {
         if (!bbmIsPlainObject(ov)) throw new Error('override must be an object: ' + roomId);
         const clean = {};
         if (ov.setupMethod !== undefined) {
-            if (typeof ov.setupMethod !== 'string' || ov.setupMethod.length > 80) throw new Error('bad setupMethod: ' + roomId);
+            if (typeof ov.setupMethod !== 'string' || ov.setupMethod.length > 120) throw new Error('bad setupMethod: ' + roomId);
             clean.setupMethod = ov.setupMethod;
         }
         if (ov.autoRefillStamina !== undefined) clean.autoRefillStamina = !!ov.autoRefillStamina;
@@ -5280,7 +5186,7 @@ function bbmRemoteSanitizeMapSettings(raw, knownRoomIds) {
                     || rule.equipmentNames.length > 40 || !rule.equipmentNames.every(n => typeof n === 'string' && n.length <= 80)) {
                     throw new Error('bad equipment rule: ' + roomId);
                 }
-                if (rule.setupMethod !== undefined && (typeof rule.setupMethod !== 'string' || rule.setupMethod.length > 80)) {
+                if (rule.setupMethod !== undefined && (typeof rule.setupMethod !== 'string' || rule.setupMethod.length > 120)) {
                     throw new Error('bad rule setupMethod: ' + roomId);
                 }
                 const cleanRule = {
@@ -5325,8 +5231,9 @@ function bbmRemoteApply(config) {
             next.setupMethod = config.setupMethod;
         }
         if (config.fallbackSetupMethod !== undefined) {
+            const fallbackOptions = getAvailableSetupOptions(config.fallbackRoomId ?? next.fallbackRoomId);
             if (typeof config.fallbackSetupMethod !== 'string'
-                || (config.fallbackSetupMethod !== '' && !setupOptions.has(config.fallbackSetupMethod) && config.fallbackSetupMethod !== next.fallbackSetupMethod)) {
+                || (config.fallbackSetupMethod !== '' && !fallbackOptions.includes(config.fallbackSetupMethod) && config.fallbackSetupMethod !== next.fallbackSetupMethod)) {
                 throw new Error('unknown fallback setup method');
             }
             next.fallbackSetupMethod = config.fallbackSetupMethod;
@@ -5392,7 +5299,8 @@ window.SuperModRemote?.registerMod('boostedMaps', {
     signature: () => [
         localStorage.getItem('betterBoostedMapsSettings') || '',
         localStorage.getItem('betterBoostedMapsEnabled') || '',
-        localStorage.getItem('stored-setup-labels') || ''
+        getAvailableSetupOptions().join('\n'),
+        JSON.stringify(getSetupTeamsByMap())
     ].join('|'),
     getConfig: bbmRemoteGetConfig,
     getSchema: bbmRemoteSchema,

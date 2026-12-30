@@ -251,6 +251,114 @@ window.BAPlayerName = window.BAPlayerName || {
   }
 };
 
+// The player's character as the game's own animated `sprite` component. The server renders any look as a sheet at
+//   https://api.bestiaryarena.com/sprites/<version>/playerLook/<outfit>-<head>-<body>-<legs>-<feet>-<mount>/{idle,moving}.png
+// (mount 0 = none). Columns are the directions north, east, south, west; rows are the animation frames
+// (idle 1 row, moving 8 rows of 300 ms). The game's `.sprite.outfit` CSS picks the column from the direction class
+// and scales by --zoomFactor.
+window.BAPlayerSprite = window.BAPlayerSprite || (() => {
+  const SIZE = 64;
+  const VERSION_FALLBACK = '1.815cd7ca5119';
+  const MOVING_FRAMES_MS = [300, 300, 300, 300, 300, 300, 300, 300];
+  const RELOAD_MS = 60000;
+  const animations = new WeakMap(); // img -> running frame animation
+  let lastLoad = null; // { name, at, promise }
+
+  async function fetchLook(name) {
+    try {
+      const url = `https://bestiaryarena.com/api/trpc/serverSide.profilePageData?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: { json: name } }))}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json())?.[0]?.result?.data?.json;
+      if (json?.outfitId == null) return null;
+      return {
+        name,
+        outfitId: json.outfitId,
+        head: json.head, body: json.body, legs: json.legs, feet: json.feet,
+        mountId: json.mountId ?? null
+      };
+    } catch (error) {
+      console.warn('[BAPlayerSprite] Could not load the outfit:', error);
+      return null;
+    }
+  }
+
+  // The outfit the server has for `name` (exact case), not the live player state, so local-only Outfiter outfits,
+  // which the server cannot draw, never show up. Resolves null on failure; asks at most once a minute per name.
+  function loadLook(name) {
+    if (lastLoad?.name !== name || Date.now() - lastLoad.at >= RELOAD_MS) {
+      lastLoad = { name, at: Date.now(), promise: fetchLook(name) };
+    }
+    return lastLoad.promise;
+  }
+
+  // The sprite version and the moving frame timings are the server's: read them from the live king's sprite.
+  function readKingSprite() {
+    try {
+      const reigns = globalThis.state?.raids?.getSnapshot?.()?.context?.kingOfTheHill;
+      for (const reign of reigns || []) {
+        const sprite = (reign.holder?.king ?? reign.holder?.defaultKing)?.sprite;
+        const version = sprite?.idle?.src?.match(/\/sprites\/([^/]+)\/playerLook\//)?.[1];
+        if (version) return { version, movingFramesMs: sprite.moving?.frameDurationsMs };
+      }
+    } catch (_) { /* fall through to the defaults */ }
+    return null;
+  }
+
+  function sheets(p) {
+    const live = readKingSprite();
+    const version = live?.version || VERSION_FALLBACK;
+    const movingFrames = Array.isArray(live?.movingFramesMs) && live.movingFramesMs.length > 1
+      ? live.movingFramesMs : MOVING_FRAMES_MS;
+    const look = [p.outfitId, p.head, p.body, p.legs, p.feet, p.mountId ?? 0].join('-');
+    const base = `https://api.bestiaryarena.com/sprites/${version}/playerLook/${look}`;
+    return {
+      key: `${version}/${look}/${movingFrames.join(',')}`,
+      idle: { src: `${base}/idle.png`, frames: [0] },
+      moving: { src: `${base}/moving.png`, frames: movingFrames }
+    };
+  }
+
+  // Same markup as the game's sprite component; setPose() fills it in.
+  function create() {
+    const sprite = document.createElement('div');
+    sprite.className = 'sprite outfit pointer-events-none';
+    const viewport = document.createElement('div');
+    viewport.className = 'viewport';
+    const img = document.createElement('img');
+    img.className = 'actor spritesheet';
+    img.alt = '';
+    viewport.appendChild(img);
+    sprite.appendChild(viewport);
+    return { sprite, img };
+  }
+
+  // state: 'idle' | 'moving'. All moving frames are squeezed into one step of stepMs.
+  function setPose(sprite, sheet, state, direction, stepMs) {
+    const img = sprite.querySelector('img');
+    sprite.className = `sprite outfit pointer-events-none ${state} ${direction}`;
+    sprite.style.setProperty('--size', `${SIZE}px`);
+    sprite.style.setProperty('--sWidth', `${4 * SIZE}px`);
+    sprite.style.setProperty('--sHeight', `${sheet.frames.length * SIZE}px`);
+    if (img.getAttribute('src') !== sheet.src) img.src = sheet.src;
+    animations.get(img)?.cancel();
+    animations.delete(img);
+    if (sheet.frames.length < 2) return;
+    const total = sheet.frames.reduce((sum, ms) => sum + ms, 0);
+    const step = (i) => `translateY(${-100 * i / sheet.frames.length}%)`;
+    let at = 0;
+    const keyframes = sheet.frames.map((ms, i) => {
+      const frame = { offset: at / total, transform: step(i), easing: 'step-end' };
+      at += ms;
+      return frame;
+    });
+    keyframes.push({ offset: 1, transform: step(sheet.frames.length - 1) });
+    animations.set(img, img.animate(keyframes, { duration: stepMs, iterations: Infinity }));
+  }
+
+  return { loadLook, sheets, create, setPose };
+})();
+
 // BEGIN BASpriteSrc
 // Since the King of the Hill update the game gives every item / effect / missile sprite image its own src
 // (/assets/ITEM/{id}.webp) and its stylesheet no longer maps those ids to files. Mods copy the game's markup
@@ -1930,6 +2038,8 @@ window.SuperModLink = window.SuperModLink || (() => {
     localStorage.setItem(LK_STORE_KEY, JSON.stringify(data));
     return data;
   }
+  // Has no passkey and may no longer set one up: with 2-step on it can only be paired again.
+  const mustPairAgain = (phone) => !phone.passkey && Date.now() > (phone.enrollUntil || 0);
   const findPhone = (id) => load().phones.find(p => p.id === id) || null;
   function updatePhone(id, change) {
     update(data => { const phone = data.phones.find(p => p.id === id); if (phone) change(phone); });
@@ -2060,6 +2170,8 @@ window.SuperModLink = window.SuperModLink || (() => {
       mine.code = ''; // used: a second phone can not answer with it
       mine.request = { pub: request.pub, nonce: request.nonce, name: String(request.name || 'Phone').replace(/[^\p{L}\p{N} ._'()-]/gu, '').trim().slice(0, 30) || 'Phone' };
       notify();
+      // Tells the phone its code was right. Not called `nonce`: older pages take any reply with that for the final answer.
+      mine.socket.send(await seal(mine.key, 'pc', { seen: request.nonce }));
     }, notify);
     notify();
   }
@@ -2104,7 +2216,8 @@ window.SuperModLink = window.SuperModLink || (() => {
 
   function dropPeer(peer, reason) {
     if (!peers.delete(peer)) return;
-    log(tag(peer) + ' closed (' + peer.stage + ', ' + Math.round((Date.now() - peer.since) / 1000) + ' s): ' + reason);
+    log(tag(peer) + ' closed (' + peer.stage + ', ' + Math.round((Date.now() - peer.since) / 1000) + ' s, '
+      + peer.states + ' states, ' + Math.round(peer.sentChars / 1000) + 'k characters sent): ' + reason);
     clearTimeout(peer.timer);
     if (peer.stage === 'ready') verifiedAt.set(peer.phoneId, Date.now());
     try { peer.pc.close(); } catch (_) { /* already closed */ }
@@ -2133,7 +2246,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     }
 
     const pc = new RTCPeerConnection({ iceServers: LK_ICE });
-    const peer = { pc, ch: null, phoneId: phone.id, stage: 'connecting', challenge: '', timer: null, inbox: '', lastSig: '', since: Date.now() };
+    const peer = { pc, ch: null, phoneId: phone.id, stage: 'connecting', challenge: '', timer: null, inbox: '', lastSig: '', since: Date.now(), states: 0, sentChars: 0 };
     peers.add(peer);
     log(tag(peer) + ' connecting');
     peer.timer = setTimeout(() => dropPeer(peer, 'no direct connection within 30 s'), LK_CONNECT_MS);
@@ -2159,6 +2272,7 @@ window.SuperModLink = window.SuperModLink || (() => {
   function send(peer, data) {
     if (peer.ch?.readyState !== 'open') return;
     const text = JSON.stringify(data);
+    peer.sentChars += text.length;
     try {
       for (let i = 0; i < text.length; i += LK_CHUNK) {
         peer.ch.send((i + LK_CHUNK < text.length ? '+' : '.') + text.slice(i, i + LK_CHUNK)); // '+' = more follows
@@ -2174,9 +2288,10 @@ window.SuperModLink = window.SuperModLink || (() => {
     [...peers].filter(p => p !== peer && p.phoneId === peer.phoneId && p.ch).forEach(old => dropPeer(old, 'replaced by a new connection')); // stamps verifiedAt
     clearTimeout(peer.timer);
     if (!twoStep || (phone.passkey && Date.now() - (verifiedAt.get(phone.id) || 0) < LK_GRACE_MS)) { ready(peer); return; }
-    if (!phone.passkey && Date.now() > (phone.enrollUntil || 0)) {
-      send(peer, { t: 'auth', need: 'pair' });
-      peer.timer = setTimeout(() => dropPeer(peer, '2-step was not set up in time'), 2000);
+    if (mustPairAgain(phone)) {
+      log(tag(peer) + ' removed: 2-step was not set up in time');
+      send(peer, { t: 'auth', need: 'pair' }); // the phone forgets this PC and shows why
+      removePhone(phone.id); // or its place would stay taken and no phone could be paired
       return;
     }
     peer.stage = phone.passkey ? 'passkey' : 'enroll';
@@ -2209,6 +2324,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     const state = { ...link.state(), updatedAt: startedAt };
     const buildMs = Date.now() - startedAt;
     if (buildMs > 1000) warn('building the state is slow', buildMs + ' ms');
+    peer.states++;
     send(peer, { t: 'state', state });
   }
 
@@ -2565,7 +2681,7 @@ window.SuperModLink = window.SuperModLink || (() => {
         on: data.on,
         twoStep: data.twoStep,
         status: relayStatus,
-        phones: data.phones.map(p => ({ id: p.id, name: p.name, lastUsed: p.lastUsed, passkey: !!p.passkey, connected: live.has(p.id) })),
+        phones: data.phones.map(p => ({ id: p.id, name: p.name, lastUsed: p.lastUsed, passkey: !!p.passkey, mustPairAgain: mustPairAgain(p), connected: live.has(p.id) })),
         pairing: pairing && { code: pairing.code.replace(/(.{4})(?=.)/g, '$1-'), link: pairing.code ? LK_PAGE_URL + '#pair=' + pairing.code : '', expiresAt: pairing.expiresAt, request: pairing.request?.name || '' }
       };
     },
@@ -2574,7 +2690,12 @@ window.SuperModLink = window.SuperModLink || (() => {
       return () => listeners.delete(listener);
     },
     setOn(on) { update(d => { d.on = !!on; }); sync(); },
-    setTwoStep(on) { update(d => { d.twoStep = !!on; }); sync(); },
+    setTwoStep(on) {
+      const lost = on ? load().phones.filter(mustPairAgain) : [];
+      update(d => { d.twoStep = !!on; });
+      lost.forEach(phone => removePhone(phone.id));
+      if (!lost.length) sync(); // removePhone() syncs itself, once its goodbye had time to arrive
+    },
     startPairing,
     cancelPairing,
     answerPairing,
@@ -3683,6 +3804,8 @@ window.SuperModLink = window.SuperModLink || (() => {
         buttons.forEach(button => {
           const btnEl = document.createElement('button');
           btnEl.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
+          // Optional game colour: surface: 'green' | 'blue'
+          if (button.surface) btnEl.classList.replace('surface-regular', 'surface-' + button.surface);
           btnEl.textContent = button.text || 'OK';
           
           btnEl.addEventListener('click', (e) => {
@@ -3709,7 +3832,7 @@ window.SuperModLink = window.SuperModLink || (() => {
         
         const defaultBtn = document.createElement('button');
         defaultBtn.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14 [&_svg]:size-[11px] [&_svg]:mb-[1px] [&_svg]:mt-[2px]';
-        defaultBtn.textContent = 'Close';
+        defaultBtn.textContent = modUiText('common.close', 'Close');
         
         defaultBtn.addEventListener('click', () => {
           handle();

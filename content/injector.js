@@ -709,7 +709,6 @@ const PAGE_ACTIONS = new Set([
   'getLocale',
   'getManualMods',
   'getModContent',
-  'getModCounts',
   'getVersion',
   'injectContentScript',
   'openExtensionPopup',

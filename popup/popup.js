@@ -33,6 +33,8 @@ const DEFAULT_LOG_LEVEL = 'errors';
 const LOADER_ERROR_STORAGE_KEY = 'ba-loader-errors';
 const COLOR_MODE_STORAGE_KEY = 'popup-color-mode-v2';
 const PATCH_NOTES_STORAGE_KEY = 'last-viewed-version';
+// true from the first open after installing until the help is closed, so existing users never see it unasked.
+const HELP_PENDING_STORAGE_KEY = 'popup-help-pending';
 const MANUAL_MODS_KEY = 'manualMods';
 const LANGUAGE_STORAGE_KEY = 'popup-language';
 
@@ -464,6 +466,12 @@ function applyLocalization() {
   }
 
   // Apply placeholder localization
+  document.querySelectorAll('[data-localize-label]').forEach((element) => {
+    const label = getTranslationSync(element.getAttribute('data-localize-label'), element.getAttribute('aria-label'));
+    element.setAttribute('aria-label', label);
+    element.title = label;
+  });
+
   const placeholderElements = document.querySelectorAll('[data-localize-placeholder]');
   for (const element of placeholderElements) {
     const key = element.getAttribute('data-localize-placeholder');
@@ -1804,6 +1812,29 @@ function showError(message) {
 // 12. Initialization
 // =============================================================================
 
+async function setupPopupHelp() {
+  const help = document.getElementById('popup-help');
+  const helpBtn = document.getElementById('popup-help-btn');
+  const setVisible = (visible) => {
+    help.hidden = !visible;
+    helpBtn.setAttribute('aria-expanded', String(visible));
+    if (visible) return;
+    window.browserAPI.storage.local.remove(HELP_PENDING_STORAGE_KEY)
+      .catch((error) => console.warn('[Popup] Could not save that the help was closed:', error));
+  };
+  helpBtn.addEventListener('click', () => setVisible(help.hidden));
+  document.getElementById('popup-help-close').addEventListener('click', () => {
+    setVisible(false);
+    helpBtn.focus();
+  });
+  try {
+    const stored = await window.browserAPI.storage.local.get(HELP_PENDING_STORAGE_KEY);
+    if (stored[HELP_PENDING_STORAGE_KEY]) setVisible(true);
+  } catch (error) {
+    console.warn('[Popup] Could not read the help state:', error);
+  }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   setupPopupResponsiveLayout();
 
@@ -2071,10 +2102,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const lastViewedVersion = await getLastViewedVersion();
       
-      // Show patch notes if:
-      // 1. No last viewed version (first time)
-      // 2. Current version is newer than last viewed
-      if (!lastViewedVersion || compareVersions(currentVersion, lastViewedVersion) > 0) {
+      // First open after installing: nothing is "new" yet, so show the mod list and only record the version.
+      if (!lastViewedVersion) {
+        await window.browserAPI.storage.local.set({ [HELP_PENDING_STORAGE_KEY]: true });
+        await setLastViewedVersion(currentVersion);
+      }
+
+      if (lastViewedVersion && compareVersions(currentVersion, lastViewedVersion) > 0) {
         await renderPatchNotes(currentVersion);
         const patchNotesContainer = document.getElementById('patch-notes');
         if (patchNotesContainer) {
@@ -2144,7 +2178,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   // Update version display and check patch notes
   await checkAndShowPatchNotes();
-  
+  await setupPopupHelp();
+
   // Set up patch notes close button
   const patchNotesClose = document.querySelector('.patch-notes-close');
   if (patchNotesClose) {

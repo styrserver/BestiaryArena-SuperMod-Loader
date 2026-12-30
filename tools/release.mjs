@@ -8,6 +8,8 @@
  *   node tools/release.mjs --dry-run          run every check, change and push nothing
  *   node tools/release.mjs --start-next       only open the next version locally (after a release)
  *
+ *   node tools/release.mjs --link-tested      confirms relay/e2e.mjs passed, needed when the phone link changed
+ *
  * Flags: --yes (no confirmation prompt), --full (also run tools/check-all.mjs: live-game drift checks,
  *        needs network), --no-watch (push and stop; do not wait for the workflow).
  *
@@ -45,6 +47,12 @@ function run(cmd, cmdArgs, { allowFail = false, inherit = false } = {}) {
   return { ok: r.status === 0, out: (r.stdout ?? '').trim() };
 }
 const git = (...a) => run('git', a, { allowFail: false }).out;
+// A file as it is on origin/main. client.js is larger than spawnSync's default output limit may allow.
+const gitFile = (file) => {
+  const r = spawnSync('git', ['show', `origin/main:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) fail(`could not read ${file} from origin/main`);
+  return r.stdout;
+};
 const node = (script, ...a) => run(process.execPath, [join('tools', script), ...a], { allowFail: true, inherit: true }).ok;
 
 const readManifest = (file) => JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
@@ -113,6 +121,18 @@ for (const check of ['check-mod-lists.mjs', 'check-scene-data.mjs']) {
 }
 if (!DRY && wanted === undefined && compare(version, remoteVersion) === 0) fail(`version is still ${version} (same as origin/main): bump it, or run: node tools/release.mjs <new version>`);
 if (!node('check-patch-notes.mjs', '--release')) fail(`add the ${version} entry to docs/patch-notes.json first (it is player-facing copy, write it by hand)`);
+if (!node('check-remote.mjs')) fail('fix window.SuperModRemote in content/client.js');
+// The end-to-end test needs wrangler and Chrome, so it is run by hand (docs/release.md).
+const linkCode = (source) => {
+  const text = source.replace(/\r\n/g, '\n');
+  const from = text.indexOf('window.SuperModRemote = ');
+  const to = text.indexOf('\n})();', text.indexOf('window.SuperModLink = '));
+  if (from === -1 || to < from) fail('SuperModRemote / SuperModLink not found in content/client.js');
+  return text.slice(from, to).trim();
+};
+if (!flag('--link-tested') && linkCode(readFileSync(join(ROOT, 'content', 'client.js'), 'utf8')) !== linkCode(gitFile('content/client.js'))) {
+  fail('the phone link in content/client.js changed: run relay/e2e.mjs in rc-page (docs/release.md), then add --link-tested');
+}
 if (flag('--full') && !node('check-all.mjs')) fail('check-all found drift or a failure: fix it (see /check-game-update), then re-run');
 if (!node('package.mjs')) fail('store zips did not build');
 rmSync(join(ROOT, 'dist'), { recursive: true, force: true }); // build check only: CI rebuilds the zips from the pushed commit

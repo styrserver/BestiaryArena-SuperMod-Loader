@@ -116,6 +116,9 @@ const defaultConfig = {
 };
 
 // Storage key for this mod
+// Never in a settings backup, neither written nor read: the admin sign-in and this PC's paired phone (content/client.js).
+// A restored pairing would let a removed phone back in, and does not work on another PC.
+const BACKUP_SKIP_KEYS = new Set(['raidHunterRemoteRefreshToken', 'raidHunterRemoteLastNonce', 'superModLink']);
 const STORAGE_KEY = 'better-ui-config';
 
 // Passwords must never reach the console (it is copied into bug reports).
@@ -9303,6 +9306,7 @@ async function exportConfiguration(modal) {
             if (key === 'huntAnalyzerData' || key === 'huntAnalyzerState' || key === 'huntAnalyzerSettings') {
               continue;
             }
+            if (BACKUP_SKIP_KEYS.has(key)) continue;
             const value = localStorage.getItem(key);
             gameLocalStorage[key] = value;
           } catch (e) {
@@ -9609,7 +9613,7 @@ async function importConfiguration(modal) {
         // in-memory "backup" that was thrown away on success.)
         if (importData.gameLocalStorage && Object.keys(importData.gameLocalStorage).length > 0) {
           try {
-            const importedKeys = Object.keys(importData.gameLocalStorage);
+            const importedKeys = Object.keys(importData.gameLocalStorage).filter((key) => !BACKUP_SKIP_KEYS.has(key));
             const importedKeySet = new Set(importedKeys);
 
             // Keys the local store has that the import doesn't carry. Merge won't delete
@@ -9618,7 +9622,7 @@ async function importConfiguration(modal) {
             const orphanKeys = [];
             for (let i = 0; i < localStorage.length; i++) {
               const key = localStorage.key(i);
-              if (key && !importedKeySet.has(key)) orphanKeys.push(key);
+              if (key && !importedKeySet.has(key) && !BACKUP_SKIP_KEYS.has(key)) orphanKeys.push(key);
             }
             if (orphanKeys.length > 0 && window.browserAPI?.storage?.local) {
               const snapshot = {};
@@ -10091,17 +10095,9 @@ function isAutomatorThresholdsEnabled() {
 }
 
 const WARNING_LABEL_COLOR = '#ffaa00';
-const WARNING_LABEL_EMOJI = '⚠️';
-
 /** Strip a leading warning emoji so we can re-apply it consistently. */
 function stripLeadingWarningEmoji(text) {
   return String(text ?? '').replace(/^\s*⚠️\s*/u, '').trim();
-}
-
-/** Always prefix label text with ⚠️ (idempotent if already present). */
-function withLeadingWarningEmoji(text) {
-  const cleaned = stripLeadingWarningEmoji(text);
-  return cleaned ? `${WARNING_LABEL_EMOJI} ${cleaned}` : WARNING_LABEL_EMOJI;
 }
 
 /**
@@ -12709,7 +12705,18 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         applyAdvancedActionButtonStyle(yesBtn, { variant: 'green' });
         applyAdvancedActionButtonStyle(noBtn, { variant: 'red' });
         onBox.addEventListener('change', () => link.setOn(onBox.checked));
-        twoStepBox.addEventListener('change', () => link.setTwoStep(twoStepBox.checked));
+        twoStepBox.addEventListener('change', async () => {
+          if (twoStepBox.checked && link.getInfo().phones.some((phone) => phone.mustPairAgain)) {
+            twoStepBox.checked = false; // stays off until confirmed
+            const { choice } = await askInSettingsModal(twoStepBox, {
+              text: t('mods.betterUI.remoteTwoStepPairAgain'),
+              buttons: [{ value: 'on', label: t('mods.betterUI.remoteTwoStepTurnOn'), tone: 'danger' }]
+            });
+            if (choice !== 'on') return;
+            twoStepBox.checked = true;
+          }
+          link.setTwoStep(twoStepBox.checked);
+        });
         el('pair').addEventListener('click', () => {
           pairError = '';
           link.startPairing().catch((error) => {
@@ -15714,11 +15721,7 @@ function handleEasterEggBattleStart(source, event) {
 // Easter Egg: your own character walks the board as an ally
 // =======================
 // Same idea as the King of the Hill king: a decoration, not a board actor, drawn exactly like his animated
-// `sprite`. The server renders any look as a sheet at
-//   https://api.bestiaryarena.com/sprites/<version>/playerLook/<outfit>-<head>-<body>-<legs>-<feet>-<mount>/{idle,moving}.png
-// (mount 0 = none). Columns are the directions north, east, south, west; rows are the animation frames
-// (idle 1 row, moving 8 rows of 300 ms). The game's own `.sprite.outfit` CSS picks the column from the
-// direction class, so the markup below is the same as the game's sprite component.
+// `sprite` (window.BAPlayerSprite in client.js).
 const ALLY_EGG_TILES = [31, 46];
 // Tile 46 is the tile straight below tile 31 on the board, so walking there is "south" and back is "north".
 const ALLY_EGG_WALK_DIRECTIONS = ['north', 'south']; // direction when arriving at slot 0 / slot 1
@@ -15753,9 +15756,6 @@ const ALLY_EGG_SAYINGS = [
 const ALLY_EGG_STEP_MS = 600;
 const ALLY_EGG_REST_MIN_MS = 2000;
 const ALLY_EGG_REST_MAX_MS = 5000;
-const ALLY_EGG_SPRITE_SIZE = 64;
-const ALLY_EGG_SPRITE_VERSION_FALLBACK = '1.815cd7ca5119';
-const ALLY_EGG_MOVING_FRAMES_MS = [300, 300, 300, 300, 300, 300, 300, 300];
 let allyEggTimer = null;
 let allyEggSayDelayTimer = null;
 let allyEggSayTimer = null;
@@ -15889,19 +15889,6 @@ function getAllyEggTile(slot) {
   return document.getElementById(`tile-index-${ALLY_EGG_TILES[slot]}`);
 }
 
-// The sprite version and the moving frame timings are the server's: read them from the live king's sprite.
-function readAllyEggKingSprite() {
-  try {
-    const reigns = globalThis.state?.raids?.getSnapshot?.()?.context?.kingOfTheHill;
-    for (const reign of reigns || []) {
-      const sprite = (reign.holder?.king ?? reign.holder?.defaultKing)?.sprite;
-      const version = sprite?.idle?.src?.match(/\/sprites\/([^/]+)\/playerLook\//)?.[1];
-      if (version) return { version, movingFramesMs: sprite.moving?.frameDurationsMs };
-    }
-  } catch (_) { /* fall through to the defaults */ }
-  return null;
-}
-
 // The king drawn on the board comes from the board's own reign; the raids store is the fallback.
 function getAllyEggKingName(boardContext, roomId) {
   const reign = boardContext?.kingOfTheHillReign
@@ -15909,50 +15896,11 @@ function getAllyEggKingName(boardContext, roomId) {
   return reign?.holder?.king?.name ?? null;
 }
 
-function buildAllyEggSheets(p) {
-  const live = readAllyEggKingSprite();
-  const version = live?.version || ALLY_EGG_SPRITE_VERSION_FALLBACK;
-  const movingFrames = Array.isArray(live?.movingFramesMs) && live.movingFramesMs.length > 1
-    ? live.movingFramesMs : ALLY_EGG_MOVING_FRAMES_MS;
-  const look = [p.outfitId, p.head, p.body, p.legs, p.feet, p.mountId ?? 0].join('-');
-  const base = `https://api.bestiaryarena.com/sprites/${version}/playerLook/${look}`;
-  return {
-    key: `${version}/${look}/${movingFrames.join(',')}`,
-    idle: { src: `${base}/idle.png`, frames: [0] },
-    moving: { src: `${base}/moving.png`, frames: movingFrames }
-  };
-}
-
-// Same as the game's sprite component: class `sprite outfit <state> <direction>`, sheet sized by CSS vars, a
-// frame-stepping animation on the image. The moving frames are squeezed into one step (600 ms).
 function setAllyEggPose(node, state, direction) {
   allyEggPose = { state, direction };
   const sprite = node?.querySelector('.sprite.outfit');
   const sheet = allyEggSheets?.[state];
-  const img = sprite?.querySelector('img');
-  if (!sprite || !sheet || !img) return;
-  sprite.className = `sprite outfit pointer-events-none ${state} ${direction}`;
-  sprite.style.setProperty('--size', `${ALLY_EGG_SPRITE_SIZE}px`);
-  sprite.style.setProperty('--sWidth', `${4 * ALLY_EGG_SPRITE_SIZE}px`);
-  sprite.style.setProperty('--sHeight', `${sheet.frames.length * ALLY_EGG_SPRITE_SIZE}px`);
-  if (img.getAttribute('src') !== sheet.src) img.src = sheet.src;
-  if (img._allyEggAnimation) {
-    img._allyEggAnimation.cancel();
-    img._allyEggAnimation = null;
-  }
-  if (sheet.frames.length < 2) return;
-  const total = sheet.frames.reduce((sum, ms) => sum + ms, 0);
-  const durations = state === 'moving' ? sheet.frames.map((ms) => ms * ALLY_EGG_STEP_MS / total) : sheet.frames;
-  const length = durations.reduce((sum, ms) => sum + ms, 0);
-  const step = (i) => `translateY(${-100 * i / durations.length}%)`;
-  let at = 0;
-  const keyframes = durations.map((ms, i) => {
-    const frame = { offset: at / length, transform: step(i), easing: 'step-end' };
-    at += ms;
-    return frame;
-  });
-  keyframes.push({ offset: 1, transform: step(durations.length - 1) });
-  img._allyEggAnimation = img.animate(keyframes, { duration: length, iterations: Infinity });
+  if (sprite && sheet) window.BAPlayerSprite.setPose(sprite, sheet, state, direction, ALLY_EGG_STEP_MS);
 }
 
 function placeAllyEgg(node, slot) {
@@ -16042,35 +15990,10 @@ function scheduleAllyEggStep() {
   }, rest);
 }
 
-// The ally wears the outfit the server has for you (serverSide.profilePageData), not the live player state,
-// so local-only Outfiter outfits never show up.
 let allyEggProfile = null;
-let allyEggProfileFetchedAt = 0;
-let allyEggProfileLoading = false;
-const ALLY_EGG_PROFILE_RETRY_MS = 60000;
 
 async function loadAllyEggProfile(name) {
-  if (allyEggProfileLoading || Date.now() - allyEggProfileFetchedAt < ALLY_EGG_PROFILE_RETRY_MS) return;
-  allyEggProfileLoading = true;
-  allyEggProfileFetchedAt = Date.now();
-  try {
-    const url = `https://bestiaryarena.com/api/trpc/serverSide.profilePageData?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: { json: name } }))}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = (await res.json())?.[0]?.result?.data?.json;
-    if (json?.outfitId != null) {
-      allyEggProfile = {
-        name,
-        outfitId: json.outfitId,
-        head: json.head, body: json.body, legs: json.legs, feet: json.feet,
-        mountId: json.mountId ?? null
-      };
-    }
-  } catch (error) {
-    console.warn('[Mod Settings] Easter Egg ally: profile fetch failed', error);
-  } finally {
-    allyEggProfileLoading = false;
-  }
+  allyEggProfile = await window.BAPlayerSprite.loadLook(name);
 }
 
 function applyAllyEasterEgg() {
@@ -16124,21 +16047,13 @@ function applyAllyEasterEgg() {
       node.style.width = 'calc(64px * var(--zoomFactor))';
       node.style.height = 'calc(64px * var(--zoomFactor))';
       node.style.transition = `right ${ALLY_EGG_STEP_MS}ms linear, bottom ${ALLY_EGG_STEP_MS}ms linear`;
-      const sprite = document.createElement('div');
-      sprite.className = 'sprite outfit pointer-events-none idle east';
+      const { sprite, img } = window.BAPlayerSprite.create();
       sprite.style.cssText = 'position:absolute;right:0;bottom:0;';
-      const viewport = document.createElement('div');
-      viewport.className = 'viewport';
-      const img = document.createElement('img');
-      img.className = 'actor spritesheet';
-      img.alt = '';
       img.onerror = () => {
         allyEggBroken = true;
         console.warn('[Mod Settings] Easter Egg ally: sprite failed to load, giving up', img.src);
         removeAllyEasterEgg();
       };
-      viewport.appendChild(img);
-      sprite.appendChild(viewport);
       // Name and HP bar: the game's actor HUD, in the ally colour. The game centres a 192px column on the
       // tile and puts its bottom edge on the tile's top edge; name = 16px pixel font, bar = 27px x 4px with a
       // 1px black border. It is its own layer (z 20000) so it stays above the creatures.
@@ -16177,7 +16092,7 @@ function applyAllyEasterEgg() {
     }
     scheduleAllyEggStep();
 
-    const sheets = buildAllyEggSheets(p);
+    const sheets = window.BAPlayerSprite.sheets(p);
     if (sheets.key === allyEggLookKey) return;
     allyEggLookKey = sheets.key;
     allyEggSheets = sheets;

@@ -39,39 +39,39 @@ function escapeHtml(text) {
 
 const config = Object.assign({ showWelcome: true }, context.config);
 
-const WELCOME_MODAL_SIZE = {
-  width: 700,
-  height: 600,
-  viewportPadding: 16,
-  minWidth: 300,
-  minHeight: 300
+// Game icons as [path, width, height]: whole multiples of the native size, so the pixels stay crisp.
+const WELCOME_ICONS = {
+  logo: ['logo.png', 66, 66],
+  choose: ['icons/upgrades.png', 39, 39],
+  adjust: ['icons/spellbook.png', 32, 32],
+  again: ['icons/quest.png', 33, 33],
+  approved: ['icons/star-tier.png', 9, 10],
+  fallback: ['icons/grade.png', 27, 30]
 };
 
-const ASSET_BASE = 'https://bestiaryarena.com/assets/icons/';
-const WELCOME_ASSETS = {
-  logo: 'https://bestiaryarena.com/assets/logo.png',
-  shinyStar: `${ASSET_BASE}shiny-star.png`,
-  spellbook: `${ASSET_BASE}spellbook.png`,
-  starAwaken: `${ASSET_BASE}star-tier-awaken.png`,
-  chat: `${ASSET_BASE}chat.png`,
-  chest: `${ASSET_BASE}exaltation-chest.png`,
-  quest: `${ASSET_BASE}quest.png`,
-  premium: `${ASSET_BASE}premium.png`,
-  grade: `${ASSET_BASE}grade.png`,
-  starTier: `${ASSET_BASE}star-tier.png`,
-  stamina: `${ASSET_BASE}stamina.png`
+// Mods shown as tiles, by popup name. The registry decides which row a mod is in (on by default or not).
+const WELCOME_MOD_ICONS = {
+  'Bestiary Automator': ['ITEM/23488.webp', 32, 32],
+  'Board Analyzer': ['icons/match-count.png', 33, 33],
+  'Highscore Improvements': ['icons/highscore.png', 33, 33],
+  'Setup Manager': ['icons/equips.png', 27, 27],
+  'Usage List': ['icons/creature.png', 30, 30],
+  'Autoseller': ['icons/goldpile.png', 36, 36],
+  'Cyclopedia': ['icons/codex.png', 32, 32],
+  'Hunt Analyzer': ['icons/bag.png', 33, 33],
+  'Autoscroller': ['icons/summonscroll5.png', 32, 32],
+  'Raid Hunter': ['icons/raid-store.png', 36, 30],
+  'Better Tasker': ['icons/taskrank.png', 30, 30],
+  'Better Forge': ['misc/forge-mini.png', 33, 33],
+  'Better Exaltation Chest': ['icons/exaltation-chest.png', 32, 32],
+  'Better Boosted Maps': ['icons/map.png', 30, 30],
+  'Better Highscores': ['icons/speed.png', 33, 33],
+  'Stamina Optimizer': ['icons/stamina.png', 24, 36]
 };
 
-const WELCOME_FRAME_URL = window.BAAssets.url('4-frame');
-const WELCOME_BG_URL = window.BAAssets.url('background-dark');
-const WELCOME_DIALOG_SELECTOR = 'div[role="dialog"][data-welcome-dialog="1"]';
 const WELCOME_ENABLED_KEY = 'welcome-enabled';
 const LAST_SEEN_VERSION_KEY = 'ba-last-seen-version';
 const MOD_LOAD_FALLBACK_DELAY = 15000;
-
-function welcomeInlineIcon(src, { size = 16, alt = '' } = {}) {
-  return `<img src="${src}" alt="${alt}" class="pixelated welcome-inline-icon" style="width:${size}px;height:${size}px;">`;
-}
 
 // =======================
 // 2. Global State
@@ -83,8 +83,6 @@ let modsLoaded = false;
 let modLoadingObserver = null;
 let modLoadingFallbackTimer = null;
 let currentModal = null;
-let welcomeEscHandler = null;
-let welcomeModalLayoutCleanup = null;
 const activeTimeouts = new Set();
 const activeEventListeners = [];
 
@@ -120,7 +118,7 @@ function removeTrackedEventListener(element, event, handler) {
 
 // One request/response round trip to the content script. Always resolves; on
 // timeout the response is { success: false, error: 'Timeout' }.
-function requestExtension(action, timeoutMs = 5000) {
+function requestExtension(action, params = {}, timeoutMs = 5000) {
   return new Promise((resolve) => {
     const id = `welcome_${action}_${Date.now()}_${Math.random()}`;
     let timer = null;
@@ -135,7 +133,7 @@ function requestExtension(action, timeoutMs = 5000) {
     };
     window.addEventListener('message', onMessage);
     timer = setTimeout(() => finish({ success: false, error: 'Timeout' }), timeoutMs);
-    window.postMessage({ from: 'BESTIARY_CLIENT', id, message: { action } }, '*');
+    window.postMessage({ from: 'BESTIARY_CLIENT', id, message: { ...params, action } }, '*');
   });
 }
 
@@ -149,12 +147,13 @@ async function getExtensionVersion() {
   }
 }
 
-// Returns { official, super, ot } or null when the background script cannot be reached.
-async function getModCounts() {
-  const response = await requestExtension('getModCounts');
-  if (response?.success && response.counts) return response.counts;
-  console.error('[Welcome] Could not get mod counts:', response?.error || 'no response from background script');
-  return null;
+// Popup names of the mods a new user has switched on (hidden and database mods are not listed in the popup).
+function getDefaultModNames() {
+  const { DEFAULT_ENABLED_MODS, HIDDEN_MODS } = window.BestiaryModRegistry;
+  return DEFAULT_ENABLED_MODS
+    .map((path) => path.split('/').pop())
+    .filter((file) => !HIDDEN_MODS.includes(file))
+    .map((file) => file.replace('.js', '').replace(/_/g, ' '));
 }
 
 async function getStoredValue(key) {
@@ -200,32 +199,38 @@ async function shouldShowWelcome() {
   }
 }
 
-// 'welcome-enabled' controls both the popup slider and the welcome display.
-async function setNeverShowAgain() {
-  try {
-    await setStoredValue(WELCOME_ENABLED_KEY, 'false');
-    window.browserAPI?.runtime?.sendMessage?.({ action: 'disableWelcomeToggle' })?.catch?.((error) => {
-      console.warn('Could not send message to popup:', error);
-    });
-    window.postMessage({ from: 'BESTIARY_WELCOME', action: 'disableWelcomeToggle' }, '*');
-  } catch (error) {
-    console.warn('Could not save welcome preference:', error);
-  }
+// Mod Settings > Interface > Extras reads and writes the same key to show the page again.
+function markWelcomeSeen() {
+  return setStoredValue(WELCOME_ENABLED_KEY, 'false');
+}
+
+// Unlike the update toast, a refused popup must not send a new user to the store page.
+async function openPopupToChooseMods() {
+  const response = await requestExtension('openExtensionPopup', { storeFallback: false });
+  if (response?.success && response.opened === 'popup') return;
+  console.warn('[Welcome] Could not open the extension popup:', response?.error || response?.opened);
+  createToast({
+    message: escapeHtml(wt('mods.welcome.openPopupHint', 'Click the extension icon in your browser to choose mods.')),
+    type: 'info',
+    duration: 8000
+  });
 }
 
 // Shows an "Updated to vX.Y.Z" toast when the running version differs from the last
-// recorded one (including when none was recorded yet), then records it.
+// recorded one, then records it. A fresh install has none recorded: no toast.
 async function checkForVersionUpdate(currentVersion) {
   if (!currentVersion || currentVersion === 'unknown') return;
   try {
     const lastSeenVersion = await getStoredValue(LAST_SEEN_VERSION_KEY);
     if (lastSeenVersion === currentVersion) return;
 
-    createToast({
-      message: `<span style="color:#ffd166;">${wt('mods.welcome.updatedWord', 'Updated')}</span> ${escapeHtml(wt('mods.welcome.updatedToVersion', 'to v{version}!', { version: currentVersion }))}`,
-      type: 'success',
-      duration: 6000
-    });
+    if (lastSeenVersion) {
+      createToast({
+        message: `<span style="color:#ffd166;">${wt('mods.welcome.updatedWord', 'Updated')}</span> ${escapeHtml(wt('mods.welcome.updatedToVersion', 'to v{version}!', { version: currentVersion }))}`,
+        type: 'success',
+        duration: 6000
+      });
+    }
     await setStoredValue(LAST_SEEN_VERSION_KEY, currentVersion);
   } catch (error) {
     console.warn('[Welcome] Could not check for version update:', error);
@@ -367,213 +372,116 @@ async function handleModLoadingFinished(errors = []) {
 }
 
 // =======================
-// 7. Modal Styles, Content & Layout
+// 7. Modal Content
 // =======================
 
-function getWelcomeModalDimensions() {
-  const pad = WELCOME_MODAL_SIZE.viewportPadding * 2;
-  return {
-    width: Math.max(WELCOME_MODAL_SIZE.minWidth, Math.min(WELCOME_MODAL_SIZE.width, window.innerWidth - pad)),
-    height: Math.max(WELCOME_MODAL_SIZE.minHeight, Math.min(WELCOME_MODAL_SIZE.height, window.innerHeight - pad))
+function welcomeIcon([path, width, height]) {
+  return `<img src="https://bestiaryarena.com/assets/${path}" alt="" class="pixelated" style="width:${width}px;height:${height}px;flex-shrink:0;">`;
+}
+
+function welcomeModRow(title, names) {
+  const tiles = names.map((name) => `
+      <button type="button" class="focus-style-visible frame-1 surface-regular" data-welcome-mod="${escapeHtml(name)}" aria-label="${escapeHtml(name)}"
+        style="display:flex;align-items:center;justify-content:center;height:48px;padding:0;cursor:pointer;">
+        ${welcomeIcon(WELCOME_MOD_ICONS[name] || WELCOME_ICONS.fallback)}
+      </button>`).join('');
+  return `
+    <p class="text-whiteBrightest" style="margin:0;">${escapeHtml(title)}</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;">${tiles}</div>`;
+}
+
+// Hover, keyboard focus or a tap on a tile shows what the mod does, in a fixed spot so it also works on phones.
+function bindWelcomeModTiles(content) {
+  const detail = content.querySelector('[data-welcome-detail]');
+  let active = null;
+  const showDetail = (event) => {
+    const tile = event.target.closest('[data-welcome-mod]');
+    if (!tile || tile === active) return;
+    active?.classList.replace('frame-pressed-1', 'frame-1');
+    tile.classList.replace('frame-1', 'frame-pressed-1');
+    active = tile;
+    const name = tile.dataset.welcomeMod;
+    const label = document.createElement('span');
+    label.className = 'text-whiteBrightest';
+    label.textContent = name;
+    detail.replaceChildren(label, document.createElement('br'), wt(`popup.modDescriptions.${name}`, ''));
   };
+  ['mouseover', 'focusin', 'click'].forEach((type) => content.addEventListener(type, showDetail));
 }
 
-function getWelcomeDialog(modalRef) {
-  if (modalRef?.element?.isConnected) return modalRef.element;
-  if (modalRef instanceof HTMLElement && modalRef.isConnected) return modalRef;
-  if (currentModal?.element?.isConnected) return currentModal.element;
-  return document.querySelector(WELCOME_DIALOG_SELECTOR) ||
-    document.querySelector('div[role="dialog"][data-state="open"]') ||
-    document.querySelector('div[role="dialog"]');
+function getWelcomeGreeting() {
+  const name = globalThis.state?.player?.getSnapshot?.()?.context?.name;
+  return name
+    ? wt('mods.welcome.greetingName', 'Welcome, {name}!', { name })
+    : wt('mods.welcome.greeting', 'Welcome!');
 }
 
-function ensureWelcomeStyles() {
-  if (document.getElementById('welcome-modal-styles')) return;
-  const style = document.createElement('style');
-  style.id = 'welcome-modal-styles';
-  style.textContent = `
-    .welcome-modal-root {
-      display: flex; flex-direction: column; flex: 1 1 auto;
-      width: 100%; height: 100%; min-width: 0; min-height: 0;
-      box-sizing: border-box; overflow: hidden;
-    }
-    .welcome-main-panel {
-      display: flex; flex-direction: column; flex: 1 1 0;
-      min-width: 0; min-height: 0; box-sizing: border-box; overflow: hidden;
-      border: 6px solid transparent;
-      border-image: url("${WELCOME_FRAME_URL}") 6 fill stretch;
-    }
-    .welcome-scroll-area {
-      display: flex; flex-direction: column; flex: 1 1 0;
-      width: 100%; min-width: 0; min-height: 0; box-sizing: border-box;
-      overflow-x: hidden; overflow-y: auto;
-      padding: clamp(8px, 2vw, 14px);
-      text-align: center; color: #a6adc8; line-height: 1.35; word-break: break-word;
-      background: url("${WELCOME_BG_URL}") repeat;
-      scrollbar-width: thin; scrollbar-color: #444 #222;
-    }
-    .welcome-scroll-area::-webkit-scrollbar { width: 10px; background: #222; }
-    .welcome-scroll-area::-webkit-scrollbar-thumb { background: #444; border: 2px solid #666; border-radius: 2px; }
-    .welcome-scroll-inner { margin: auto 0; width: 100%; display: flex; flex-direction: column; gap: 10px; }
-    .welcome-inline-icon { display: inline-block; vertical-align: -2px; margin-right: 4px; }
-
-    .welcome-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 2px; }
-    .welcome-hero h2 { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 18px; line-height: 1.3; color: #e6e9f5; }
-    .welcome-hero h2 .welcome-inline-icon { margin: 0; }
-    .welcome-version {
-      font-size: 12px; line-height: 1; padding: 3px 7px; border-radius: 999px;
-      color: #ffd166; background: rgba(255,209,102,0.12); border: 1px solid rgba(255,209,102,0.35);
-    }
-    .welcome-tagline { margin: 0; font-size: 14px; line-height: 1.4; }
-
-    .welcome-card { background: rgba(0,0,0,0.2); border-radius: 6px; padding: 10px 12px; box-sizing: border-box; }
-    .welcome-card h3 { display: flex; align-items: center; margin: 0 0 8px; font-size: 15px; text-align: left; }
-    .welcome-feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 10px; text-align: left; }
-    .welcome-feature-row {
-      display: flex; align-items: flex-start; gap: 6px; margin: 0;
-      padding: 5px 7px; border-radius: 4px; font-size: 14px; line-height: 1.35;
-      background: rgba(255,255,255,0.03);
-    }
-    .welcome-feature-row .welcome-inline-icon { flex-shrink: 0; margin: 1px 0 0; }
-    .welcome-feature-row strong { color: #e6e9f5; }
-
-    .welcome-notes { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-    .welcome-note {
-      flex: 1 1 180px; min-width: 0; box-sizing: border-box; margin: 0;
-      padding: 8px 10px; border-radius: 6px; font-size: 14px; line-height: 1.4; text-align: left;
-      background: rgba(0,255,0,0.1); border: 1px solid rgba(0,255,0,0.3);
-    }
-    .welcome-footer { margin: 0; font-size: 14px; line-height: 1.4; }
-    .welcome-footer-brand { margin: 4px 0 0; font-size: 13px; opacity: 0.7; }
-  `;
-  document.head.appendChild(style);
+// Shows the player's own character. The slot stays empty while it loads, so nothing is swapped in view; the logo
+// is only for when it cannot be shown.
+async function showWelcomeCharacter(slot) {
+  const name = globalThis.state?.player?.getSnapshot?.()?.context?.name;
+  const look = name ? await window.BAPlayerSprite.loadLook(name) : null;
+  const showLogo = () => { slot.innerHTML = welcomeIcon(WELCOME_ICONS.logo); };
+  if (!look) return showLogo();
+  const { sprite, img } = window.BAPlayerSprite.create();
+  // Characters stand in the lower right of their 64px frame; a mount moves them a little to the left.
+  const centerX = look.mountId ? 40 : 47;
+  sprite.style.cssText = `--zoomFactor:2;position:absolute;bottom:0;left:calc(50% - ${centerX * 2}px);`;
+  img.addEventListener('load', () => slot.replaceChildren(sprite), { once: true });
+  img.addEventListener('error', () => {
+    console.warn('[Welcome] Could not load the character sprite:', img.src);
+    showLogo();
+  }, { once: true });
+  const state = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'idle' : 'moving';
+  window.BAPlayerSprite.setPose(sprite, window.BAPlayerSprite.sheets(look)[state], state, 'south', 600);
 }
 
-function buildWelcomeFeatures({ officialCount, superCount, otCount }) {
-  const t = wt;
-  return [
-    [WELCOME_ASSETS.spellbook, t('mods.welcome.originalModsLabel', '{count} Original Mods:', { count: officialCount }), t('mods.welcome.originalModsText', 'Automator, Board Analyzer, Highscores, tier lists, and more. <em>(6 on by default)</em>')],
-    [WELCOME_ASSETS.starAwaken, t('mods.welcome.superModsLabel', '{count} Super Mods:', { count: superCount }), t('mods.welcome.superModsText', 'Autoseller, Cyclopedia, Hunt Analyzer, Raid Hunter, and more. <em>(Mostly off &mdash; 3 on)</em>')],
-    [WELCOME_ASSETS.chat, t('mods.welcome.otModsLabel', '{count} OT Mods:', { count: otCount }), t('mods.welcome.otModsText', 'Challenges, Guilds, VIP List, Quests. <em>(Off by default)</em>')],
-    [WELCOME_ASSETS.chest, t('mods.welcome.backupsLabel', 'Backups:'), t('mods.welcome.backupsText', 'Import and export settings via Mod Settings.')],
-    [WELCOME_ASSETS.quest, t('mods.welcome.patchNotesLabel', 'Patch Notes:'), t('mods.welcome.patchNotesText', 'See what\'s new each version in the popup.')],
-    [WELCOME_ASSETS.premium, t('mods.welcome.popupLabel', 'Popup Controls:'), t('mods.welcome.popupText', 'Enable mods, add Gist scripts, manage extras.')],
-    [WELCOME_ASSETS.grade, t('mods.welcome.analyticsLabel', 'Analytics:'), t('mods.welcome.analyticsText', 'Hunt Analyzer, Run Tracker, Better Analytics, and more.')]
-  ];
-}
-
-function buildWelcomeModalContent({ officialCount, superCount, otCount, version }) {
-  ensureWelcomeStyles();
-
-  const featureRows = buildWelcomeFeatures({ officialCount, superCount, otCount })
+// Game classes only: the modal shell sizes itself to this content.
+function buildWelcomeModalContent(version) {
+  const steps = [
+    [WELCOME_ICONS.choose, wt('mods.welcome.stepChooseLabel', 'Choose your mods'), wt('mods.welcome.stepChooseText', 'Click the extension icon in your browser and switch on what you like.')],
+    [WELCOME_ICONS.adjust, wt('mods.welcome.stepAdjustLabel', 'Make them yours'), wt('mods.welcome.stepAdjustText', 'Open Mod Settings in the game to change how things look and work.')],
+    [WELCOME_ICONS.again, wt('mods.welcome.stepAgainLabel', 'Come back anytime'), wt('mods.welcome.stepAgainText', 'Find this page again in Mod Settings > Interface > Extras.')]
+  ]
     .map(([icon, label, text]) => `
-      <p class="welcome-feature-row">
-        ${welcomeInlineIcon(icon)}
-        <span><strong>${label}</strong> ${text}</span>
-      </p>`)
+      <li class="frame-pressed-1 surface-dark" style="flex:1 1 120px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 10px;text-align:center;">
+        <div style="display:flex;align-items:center;height:40px;">${welcomeIcon(icon)}</div>
+        <p class="pixel-font-16 text-whiteBrightest" style="margin:0;">${escapeHtml(label)}</p>
+        <p style="margin:0;">${escapeHtml(text)}</p>
+      </li>`)
     .join('');
 
-  const versionBadge = version !== 'unknown' ? `<span class="welcome-version">v${escapeHtml(version)}</span>` : '';
-  const versionLabel = version !== 'unknown' ? ` v${escapeHtml(version)}` : '';
+  const tagline = wt('mods.welcome.tagline', 'Thanks for installing SuperMod Loader. Less clicking, more hunting!');
+  const defaultMods = getDefaultModNames();
+  const moreMods = Object.keys(WELCOME_MOD_ICONS).filter((name) => !defaultMods.includes(name));
+  const approved = wt('mods.welcome.approved', 'Approved by Xandjiji, the developer of Bestiary Arena');
+  const versionText = version !== 'unknown' ? `<span>v${escapeHtml(version)}</span>` : '';
 
   const content = document.createElement('div');
-  content.className = 'welcome-modal-root';
+  content.className = 'pixel-font-14 text-whiteRegular ba-scroll-native';
+  // The max-height leaves room for the modal's title and buttons on short screens. The bottom padding holds the
+  // pixel font's descent, which would otherwise cause a scrollbar.
+  content.style.cssText = 'display:flex;flex-direction:column;gap:12px;padding-bottom:4px;max-height:calc(100vh - 140px);overflow-y:auto;';
   content.innerHTML = `
-    <div class="welcome-main-panel">
-      <div class="welcome-scroll-area">
-        <div class="welcome-scroll-inner">
-          <div class="welcome-hero">
-            <h2>${welcomeInlineIcon(WELCOME_ASSETS.logo, { size: 24, alt: 'Bestiary Arena' })}Bestiary Arena SuperMod Loader ${versionBadge}</h2>
-            <p class="welcome-tagline">${wt('mods.welcome.tagline', 'Powerful tools and improvements for a more efficient Bestiary Arena experience.')}</p>
-          </div>
-          <div class="welcome-card">
-            <h3>${welcomeInlineIcon(WELCOME_ASSETS.shinyStar, { alt: 'Features' })}${wt('mods.welcome.whatsIncluded', 'What\'s Included')}</h3>
-            <div class="welcome-feature-grid">${featureRows}</div>
-          </div>
-          <div class="welcome-notes">
-            <p class="welcome-note">${welcomeInlineIcon(WELCOME_ASSETS.starTier, { alt: 'Approved' })}<strong>${wt('mods.welcome.safeTitle', 'Safe & Approved')}</strong> — ${wt('mods.welcome.safeText', 'Officially approved by Xandjiji. Single-player enhancement only.')}</p>
-            <p class="welcome-note">${welcomeInlineIcon(WELCOME_ASSETS.stamina, { alt: 'Tip' })}<strong>${wt('mods.welcome.tipTitle', 'Tip')}</strong> — ${wt('mods.welcome.tipText', 'Open the extension popup to toggle mods. Re-enable this welcome page from Extras anytime.')}</p>
-          </div>
-          <div>
-            <p class="welcome-footer">${welcomeInlineIcon(WELCOME_ASSETS.shinyStar)}${wt('mods.welcome.enjoy', 'Enjoy your enhanced Bestiary Arena experience!')}</p>
-            <p class="welcome-footer-brand">Bestiary Arena SuperMod Loader${versionLabel}</p>
-          </div>
-        </div>
-      </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0;text-align:center;flex-shrink:0;">
+      <div data-welcome-character style="position:relative;width:128px;height:104px;display:flex;align-items:center;justify-content:center;"></div>
+      <p class="pixel-font-16 text-whiteBrightest" style="margin:0;">${escapeHtml(getWelcomeGreeting())}</p>
+      <p style="margin:0;">${escapeHtml(tagline)}</p>
+    </div>
+    <div class="frame-pressed-1 surface-dark" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;flex-shrink:0;">
+      ${welcomeModRow(wt('mods.welcome.modsOn', 'On by default'), defaultMods)}
+      ${welcomeModRow(wt('mods.welcome.modsMore', 'More to try'), moreMods)}
+      <p data-welcome-detail aria-live="polite" style="margin:0;min-height:44px;">${escapeHtml(wt('mods.welcome.modsHint', 'Hover or tap a mod to see what it does.'))}</p>
+    </div>
+    <ol style="list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;flex-shrink:0;">${steps}</ol>
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;flex-shrink:0;">
+      <span style="display:flex;align-items:center;gap:6px;">${welcomeIcon(WELCOME_ICONS.approved)}${escapeHtml(approved)}</span>
+      ${versionText}
     </div>`;
+  bindWelcomeModTiles(content);
+  showWelcomeCharacter(content.querySelector('[data-welcome-character]'))
+    .catch((error) => console.warn('[Welcome] Could not show the character:', error));
   return content;
-}
-
-// Sizes the game's dialog shell (its own elements, so inline styles are needed to win
-// over the game's classes); the welcome content itself is styled by ensureWelcomeStyles().
-function applyWelcomeModalLayout(dialog, { width, height }) {
-  const maxHeight = window.innerHeight - WELCOME_MODAL_SIZE.viewportPadding * 2;
-  const setHeight = (px) => {
-    dialog.style.height = `${px}px`;
-    dialog.style.maxHeight = `${px}px`;
-  };
-
-  Object.assign(dialog.style, {
-    width: `${width}px`,
-    minWidth: '0',
-    maxWidth: `${width}px`,
-    minHeight: '0',
-    boxSizing: 'border-box'
-  });
-  setHeight(height);
-  dialog.classList.remove('max-w-[300px]', 'w-full');
-  dialog.setAttribute('data-welcome-dialog', '1');
-
-  const innerWrapper = dialog.querySelector(':scope > div') || dialog.firstElementChild;
-  if (innerWrapper) {
-    Object.assign(innerWrapper.style, {
-      display: 'flex', flexDirection: 'column', height: '100%', minHeight: '0', flex: '1 1 0', boxSizing: 'border-box'
-    });
-  }
-
-  const body = dialog.querySelector('.widget-bottom');
-  if (body) {
-    Object.assign(body.style, {
-      flex: '1 1 auto', minHeight: '0', height: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column'
-    });
-  }
-
-  const footer = dialog.querySelector('.widget-bottom > .flex.justify-end.gap-2');
-  if (footer) footer.style.flexShrink = '0';
-
-  // Autofit: grow the dialog to fit its content so the scroll area needs no scrollbar,
-  // clamped to the viewport (beyond that it falls back to scrolling).
-  const scrollArea = dialog.querySelector('.welcome-scroll-area');
-  if (scrollArea) {
-    const overflow = scrollArea.scrollHeight - scrollArea.clientHeight;
-    if (overflow > 1 && height < maxHeight) setHeight(Math.min(maxHeight, height + overflow));
-  }
-}
-
-function setupWelcomeModalResponsiveLayout(modalRef) {
-  clearWelcomeModalLayoutCleanup();
-
-  const onResize = () => {
-    // Resolve by our own marker only: once the welcome dialog is gone (closed by a
-    // button), stop instead of restyling whatever other dialog is open.
-    const dialog = document.querySelector(WELCOME_DIALOG_SELECTOR);
-    if (!dialog) return clearWelcomeModalLayoutCleanup();
-    applyWelcomeModalLayout(dialog, getWelcomeModalDimensions());
-  };
-
-  requestAnimationFrame(() => {
-    const dialog = getWelcomeDialog(modalRef);
-    if (dialog) applyWelcomeModalLayout(dialog, getWelcomeModalDimensions());
-  });
-  window.addEventListener('resize', onResize);
-  welcomeModalLayoutCleanup = () => window.removeEventListener('resize', onResize);
-}
-
-function clearWelcomeModalLayoutCleanup() {
-  if (welcomeModalLayoutCleanup) {
-    welcomeModalLayoutCleanup();
-    welcomeModalLayoutCleanup = null;
-  }
 }
 
 // =======================
@@ -636,12 +544,6 @@ async function handleCompletionModalClose() {
   if (config.showWelcome && await shouldShowWelcome()) showWelcomeModal();
 }
 
-function removeWelcomeEscHandler() {
-  if (!welcomeEscHandler) return;
-  removeTrackedEventListener(document, 'keydown', welcomeEscHandler);
-  welcomeEscHandler = null;
-}
-
 async function showWelcomeModal() {
   if (await tryCloseModalsAndCheck()) {
     console.log('[Welcome] Not showing welcome modal - another modal is still open after ESC');
@@ -654,46 +556,26 @@ async function showWelcomeModal() {
   }
 
   try {
-    const [version, modCounts] = await Promise.all([getExtensionVersion(), getModCounts()]);
-    const fallbackCount = wt('mods.welcome.multiple', 'Multiple');
-    const content = buildWelcomeModalContent({
-      officialCount: modCounts?.official || fallbackCount,
-      superCount: modCounts?.super || fallbackCount,
-      otCount: modCounts?.ot || fallbackCount,
-      version
-    });
+    const content = buildWelcomeModalContent(await getExtensionVersion());
 
-    const { width, height } = getWelcomeModalDimensions();
     const modal = api.ui.components.createModal({
-      title: wt('mods.welcome.modalTitle', 'Welcome to Bestiary Arena SuperMod Loader!'),
-      width,
-      height,
+      title: wt('mods.welcome.modalTitle', 'SuperMod Loader'),
+      // Eight 48px mod tiles per row; with a scrollbar they shrink a little instead of wrapping.
+      width: 'min(484px, calc(100vw - 32px))',
       content,
+      onClose: () => { currentModal = null; },
       buttons: [
-        { text: wt('mods.welcome.neverShowAgain', 'Never Show Again'), variant: 'danger', onClick: () => setNeverShowAgain() },
-        { text: wt('mods.welcome.gotIt', 'Got It!'), primary: true }
+        {
+          text: wt('mods.welcome.chooseMods', 'Choose mods'),
+          surface: 'blue',
+          onClick: () => {
+            markWelcomeSeen();
+            openPopupToChooseMods();
+          }
+        },
+        { text: wt('mods.welcome.gotIt', 'Got It!'), surface: 'green', onClick: () => markWelcomeSeen() }
       ]
     });
-
-    removeWelcomeEscHandler();
-    welcomeEscHandler = (e) => {
-      if (e.key !== 'Escape') return;
-      removeWelcomeEscHandler();
-      modal?.close?.();
-    };
-    trackEventListener(document, 'keydown', welcomeEscHandler);
-
-    setupWelcomeModalResponsiveLayout(modal);
-
-    const originalClose = modal.close?.bind(modal);
-    if (originalClose) {
-      modal.close = () => {
-        clearWelcomeModalLayoutCleanup();
-        removeWelcomeEscHandler();
-        originalClose();
-        if (currentModal === modal) currentModal = null;
-      };
-    }
 
     currentModal = modal;
   } catch (error) {
@@ -738,10 +620,7 @@ function cleanup() {
   modLoadingFallbackTimer = null;
 
   activeEventListeners.splice(0).forEach(({ element, event, handler }) => element.removeEventListener(event, handler));
-  welcomeEscHandler = null;
   modLoadingObserver = null;
-
-  clearWelcomeModalLayoutCleanup();
 
   if (currentModal && typeof currentModal.close === 'function') currentModal.close();
   currentModal = null;
@@ -750,7 +629,6 @@ function cleanup() {
   loadingToast = null;
 
   window.BAToast?.clearMod(getWelcomeToastMod());
-  document.getElementById('welcome-modal-styles')?.remove();
 
   loadingCompleted = false;
   modsLoaded = false;
@@ -758,7 +636,7 @@ function cleanup() {
 
 exports = {
   showWelcome: showWelcomeModal,
-  setNeverShowAgain,
+  markWelcomeSeen,
   shouldShowWelcome,
   showLoading: showLoadingToast,
   hideLoading: hideLoadingToast,

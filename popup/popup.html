@@ -13,6 +13,7 @@
       <button id="show-patch-notes-btn" class="welcome-btn" data-localize="popup.viewPatchNotes">
         View Patch Notes
       </button>
+      <button id="popup-help-btn" class="welcome-btn secondary-btn" type="button" aria-expanded="false" aria-controls="popup-help" data-localize-label="popup.helpTitle" aria-label="How it works">?</button>
       <div class="language-toggle">
         <button id="lang-en" class="lang-btn active" aria-pressed="true" title="English" aria-label="English">
           <img class="lang-flag" src="../assets/icons/flag-us.svg" alt="English" width="20" height="14">
@@ -40,6 +41,17 @@
   
   <main>
     <div id="popup-notice" class="popup-notice" role="alert" hidden></div>
+
+    <!-- First-time help (opens by itself after installing; the ? button reopens it) -->
+    <section id="popup-help" class="popup-help" aria-labelledby="popup-help-title" hidden>
+      <h3 id="popup-help-title" data-localize="popup.helpTitle">How it works</h3>
+      <ul>
+        <li data-localize="popup.helpToggle">Flip a switch to turn a mod on or off. It works right away.</li>
+        <li data-localize="popup.helpFind">Use the search or the category buttons to find a mod.</li>
+        <li data-localize="popup.helpSettings">Change how mods look and work in Mod Settings, inside the game.</li>
+      </ul>
+      <button id="popup-help-close" class="primary-button" type="button" data-localize="popup.helpClose">Got It!</button>
+    </section>
 
     <!-- Search and Filter Bar -->
     <div class="store-controls">

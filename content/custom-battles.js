@@ -324,7 +324,8 @@ if (window.CustomBattles) {
             if (!el.classList?.contains('absolute')) return false;
             if (!el.classList.contains('left-0') || !el.classList.contains('top-0')) return false;
             if (!el.classList.contains('z-4')) return false;
-            return (el.textContent || '').includes('Auto-setup');
+            const text = el.textContent || '';
+            return text.includes('Auto-setup') || text.includes('Autoconfigurar');
         }
 
         function setSandboxToolbarSuppressed(suppressed) {

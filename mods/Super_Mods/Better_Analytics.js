@@ -8550,6 +8550,24 @@
         });
     }
 
+    // Ability texts follow the game language. The parsers below read the English wording, so the game's
+    // Portuguese phrases are mapped to it first. For matching only: never write the result to the page.
+    const ABILITY_TEXT_PT_TO_EN = [
+        [/\b(?:a|por) cada\b/gi, 'per'],
+        [/\b(?:tempo|cooldown) e reduzido em\b/gi, 'cooldown is reduced by'],
+        [/\be reduzido em\b/gi, 'is reduced by'],
+        [/\blimitado a\b/gi, 'capped at'],
+        [/\bdano verdadeiro\b/gi, 'true damage'],
+        [/\bdano\b/gi, 'damage'],
+        [/\b(?:cura|curam|curar|curara|curando|regenera|regeneram|regenerando|restaura|restaurar)\b/gi, 'heals'],
+        [/\b(?:explosao|explode|explodir)\b/gi, 'explosion']
+    ];
+
+    function toEnglishAbilityText(text) {
+        const plain = String(text || '').normalize('NFD').replace(/\p{M}/gu, '');
+        return ABILITY_TEXT_PT_TO_EN.reduce((out, [pt, en]) => out.replace(pt, en), plain);
+    }
+
     function parseTooltipPercentText(text) {
         const match = String(text || '').trim().match(/^([+-]?[\d.]+)%$/);
         return match ? parseFloat(match[1]) : null;
@@ -8584,7 +8602,7 @@
     function isHealPerStatChunkMarkerSpan(span) {
         const container = span?.closest?.('p, li');
         if (!container) return false;
-        const ctx = container.textContent || '';
+        const ctx = toEnglishAbilityText(container.textContent);
         if (!/\bper\b/i.test(ctx)) return false;
         if (!/\b(heal|heals|self-heals?|restores|regenerates)\b/i.test(ctx)) return false;
         for (const candidate of container.querySelectorAll('.text-healing')) {
@@ -8600,8 +8618,8 @@
         while (next) {
             if (next.nodeType !== Node.TEXT_NODE) break;
             const text = next.textContent || '';
-            if (!/\bper\b/i.test(text)) break;
-            const trimmed = text.replace(/\s*per\s*/i, ' ').replace(/^\s+/, '');
+            if (!/\b(?:per|a cada|por cada)\b/i.test(text)) break;
+            const trimmed = text.replace(/\s*\b(?:per|a cada|por cada)\b\s*/i, ' ').replace(/^\s+/, '');
             if (!trimmed.trim()) {
                 const remove = next;
                 next = next.nextSibling;
@@ -8642,7 +8660,7 @@
     }
 
     function parseTooltipPerChunkRatio(text) {
-        const trimmed = String(text || '').trim();
+        const trimmed = toEnglishAbilityText(text).trim();
         const durationMatch = trimmed.match(/^([+-]?[\d.]+)s\s*(?:per|for\s+every)\s*([\d.]+)$/i);
         if (durationMatch) {
             const amount = parseFloat(durationMatch[1]);
@@ -8690,7 +8708,7 @@
     }
 
     function parseTooltipPerStatPercentRatio(text) {
-        const trimmed = String(text || '').trim();
+        const trimmed = toEnglishAbilityText(text).trim();
         const match = trimmed.match(/^([+-]?[\d.]+)%\s*(?:per|for\s+every)\s*([\d.]+)/i);
         if (!match) return null;
         const amount = parseFloat(match[1]);
@@ -8724,7 +8742,7 @@
     }
 
     function isAttackSpeedScalingContext(contextText) {
-        return /bonus\s+attack\s+speed|attack\s+speed\s+buff/i.test(String(contextText || ''));
+        return /bonus\s+attack\s+speed|attack\s+speed\s+buff/i.test(toEnglishAbilityText(contextText));
     }
 
     function formatScalingExpression(inner, rawTotal, displayTotal, suffix = '') {
@@ -8806,7 +8824,7 @@
                 const extra = (statValue / perChunk.chunkSize) * perChunk.amount;
                 let totalPercent = base + extra;
                 let capped = false;
-                const capMatch = String(contextText || '').match(/capped at\s*([+-]?[\d.]+)\s*%/i);
+                const capMatch = toEnglishAbilityText(contextText).match(/capped at\s*([+-]?[\d.]+)\s*%/i);
                 let cap = null;
                 if (capMatch) {
                     cap = parseFloat(capMatch[1]);
@@ -8860,7 +8878,7 @@
 
         const baseFlat = parseTooltipFlatText(baseText);
         if (baseFlat == null) return null;
-        if (/\bper\b/i.test(ratioText)) return null;
+        if (/\bper\b/i.test(toEnglishAbilityText(ratioText))) return null;
 
         const ratioMatch = String(ratioText || '').trim().match(/^([+-]?[\d.]+)/);
         const ratioFlat = ratioMatch ? parseFloat(ratioMatch[1]) : NaN;
@@ -8921,7 +8939,7 @@
             || wrapHasScalingStatIcon(wrap);
         if (hasStatScaling) return true;
 
-        const ctx = String(contextText || '').toLowerCase();
+        const ctx = toEnglishAbilityText(contextText).toLowerCase();
         if (/\bcooldown\b/.test(ctx) && /\breduced\s+by\b/.test(ctx)) return false;
         if (/\b(range|attack\s+speed|bonus\s+attack\s+speed)\b/.test(ctx)
             && !/\b(damage|deals|damaging|explosion|heal|heals|self-heal|true\s+damage)\b/.test(ctx)) {
@@ -8940,7 +8958,7 @@
     }
 
     function detectTooltipScalingDamageType(wrap, contextText, statInfo) {
-        const ctx = String(contextText || '').toLowerCase();
+        const ctx = toEnglishAbilityText(contextText).toLowerCase();
         if (/\btrue\s+damage\b/.test(ctx)) return 'trueDamage';
         if (/\b(heal|heals|self-heals?|restores|regenerates)\b/.test(ctx)) return 'heal';
 
@@ -10660,13 +10678,13 @@
     }
 
     function isCooldownApReductionParagraph(paragraph) {
-        return /cooldown.*is\s+reduced\s+by/i.test(paragraph?.textContent || '');
+        return /cooldown.*is\s+reduced\s+by/i.test(toEnglishAbilityText(paragraph?.textContent));
     }
 
     function isSpanBeforeReducedByClause(span, paragraph) {
         if (!paragraph) return true;
         const fullText = paragraph.textContent || '';
-        const reducedMatch = fullText.match(/reduced\s+by/i);
+        const reducedMatch = fullText.match(/reduced\s+by|reduzido\s+em/i);
         if (!reducedMatch || reducedMatch.index == null) return true;
 
         const spanText = span.textContent?.trim() ?? '';
@@ -10710,7 +10728,7 @@
         if (minTicks == null) return;
         const { value, suffix } = formatTicksParts(minTicks);
 
-        paragraph.appendChild(document.createTextNode(', minimum '));
+        paragraph.appendChild(document.createTextNode(`, ${t('mods.betterAnalytics.minimumInline')} `));
         const minSpan = document.createElement('span');
         minSpan.className = 'text-cooldown bs-scaled-min-cd';
         minSpan.textContent = `${value}${suffix}`;
@@ -10912,7 +10930,7 @@
 
     function parseTooltipStatMultiplierSpan(span) {
         const text = span.textContent?.trim() ?? '';
-        if (/\bper\b/i.test(text) || /%/.test(text) || /\ba cada\b/i.test(text)) return null;
+        if (/\bper\b/i.test(toEnglishAbilityText(text)) || /%/.test(text)) return null;
 
         const match = text.match(/^([\d.]+)/);
         if (!match) return null;
@@ -10952,7 +10970,7 @@
 
     function detectInlineStatMultiplierDamageType(span, contextText, statInfo) {
         if (span.classList.contains('text-healing')) return 'heal';
-        const ctx = String(contextText || '').toLowerCase();
+        const ctx = toEnglishAbilityText(contextText).toLowerCase();
         if (/\b(heal|heals|self-heals?|restores|regenerates)\b/.test(ctx)) return 'heal';
         return detectTooltipScalingDamageType(span, contextText, statInfo) || 'magic';
     }

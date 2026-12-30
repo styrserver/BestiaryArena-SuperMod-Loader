@@ -15,6 +15,7 @@ node tools/release.mjs
 | `node tools/release.mjs --dry-run` | every check, nothing changed or pushed |
 | `node tools/release.mjs --start-next` | only open the next version locally (the tool already does this after a release) |
 | `--full` | also run `tools/check-all.mjs` (live-game drift checks, needs network) |
+| `--link-tested` | confirms the phone link test passed. Required when `SuperModRemote` or `SuperModLink` in `content/client.js` changed: run `node relay/e2e.mjs <extension folder> <wrangler.js> <chrome>` in `rc-page` first |
 | `--yes` / `--no-watch` | skip the confirmation prompt / push and stop |
 
 ## Working between releases

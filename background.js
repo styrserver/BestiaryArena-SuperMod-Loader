@@ -585,13 +585,15 @@ async function checkExtensionUpdate() {
   return { current, latest, newer: isNewerVersion(latest, current) };
 }
 
-// openPopup() needs a recent user gesture on older Chrome and in Firefox; when it is refused the store page opens.
-async function openExtensionPopupOrStore() {
+// openPopup() needs a recent user gesture on older Chrome and in Firefox; when it is refused the store page opens,
+// unless the caller turned that off.
+async function openExtensionPopup(storeFallback) {
   try {
     await browserAPI.action.openPopup();
     return 'popup';
   } catch (error) {
-    console.info('[Background] openPopup refused, opening the store page:', error?.message || error);
+    console.info('[Background] openPopup refused:', error?.message || error);
+    if (!storeFallback) return 'refused';
     const isFirefox = !!browserAPI.runtime.getManifest().browser_specific_settings?.gecko;
     await browserAPI.tabs.create({ url: isFirefox ? EXT_STORE_URL_FIREFOX : EXT_STORE_URL_CHROME });
     return 'store';
@@ -607,7 +609,7 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'openExtensionPopup') {
-    openExtensionPopupOrStore()
+    openExtensionPopup(message.storeFallback !== false)
       .then(opened => sendResponse({ success: true, opened }))
       .catch(error => sendResponse({ success: false, error: error.message }));
     return true;
@@ -1085,11 +1087,6 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
     } catch (error) {
       sendResponse({ success: false, error: error.message });
     }
-    return false;
-  }
-
-  if (message.action === 'getModCounts') {
-    sendResponse({ success: true, counts: BestiaryModRegistry.getModCounts() });
     return false;
   }
 

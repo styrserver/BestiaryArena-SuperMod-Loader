@@ -814,6 +814,139 @@
       return hasGreenStyling;
   }
 
+  // Setup choices of the automation mods: Auto-setup, the Better Setups labels (the same on every map) and the
+  // Setup Manager teams. Teams belong to one map, so they are only offered where the map is known. A team is stored as "Setup Manager: <name>", so it never clashes with a label.
+  const SETUP_MANAGER_PREFIX = 'Setup Manager: ';
+  const translate = (key) => window.BestiaryModAPI.i18n.t(key);
+
+  function getBetterSetupsLabels() {
+      try {
+          if (localStorage.getItem('stored-setups') !== 'true') return [];
+          const labels = JSON.parse(localStorage.getItem('stored-setup-labels') || '[]');
+          return Array.isArray(labels) ? labels : [];
+      } catch (error) {
+          console.error('[BA Automation] Error reading Better Setups labels:', error);
+          return [];
+      }
+  }
+
+  // window.SetupManagerAPI exists only while Setup Manager is enabled.
+  function getSetupManagerTeams(mapId) {
+      return (mapId && window.SetupManagerAPI?.getTeamNames(mapId)) || [];
+  }
+
+  /** { <map id>: [team names] } for the phone remote */
+  function getSetupTeamsByMap() {
+      return window.SetupManagerAPI?.getTeamsByMap() || {};
+  }
+
+  /**
+   * Every setup value that can be chosen now; the first one is always (translated) Auto-setup.
+   * @param {string} [mapId] - Adds the Setup Manager teams of this map. Leave out for a setting of all maps.
+   */
+  function getAvailableSetupOptions(mapId) {
+      return [
+          translate('common.autoSetup'),
+          ...getBetterSetupsLabels(),
+          ...getSetupManagerTeams(mapId).map((name) => SETUP_MANAGER_PREFIX + name)
+      ];
+  }
+
+  /**
+   * A saved label or team can be deleted afterwards. Returns the first candidate that still exists, else Auto-setup:
+   * a dropdown never shows a blank choice and a run never looks for a missing button.
+   * @param {string|null} mapId - The map it is for; null for a setting of all maps
+   */
+  function resolveSetupOption(mapId, ...candidates) {
+      const options = getAvailableSetupOptions(mapId);
+      return candidates.find((c) => c && options.includes(c)) || options[0];
+  }
+
+  /**
+   * Fills a setup dropdown. Better Setups and Setup Manager get a header each when both have something to choose.
+   * @param {HTMLSelectElement} select
+   * @param {string} value - The stored choice
+   * @param {Object} [options]
+   * @param {string} [options.mapId] - Also list the Setup Manager teams of this map
+   * @param {{value: string, label: string}} [options.inherit] - Extra first choice, used when `value` no longer exists
+   */
+  function fillSetupSelect(select, value, { mapId, inherit } = {}) {
+      const addOption = (parent, optionValue, label) => {
+          const option = document.createElement('option');
+          option.value = optionValue;
+          option.textContent = label;
+          parent.appendChild(option);
+      };
+      const autoSetup = translate('common.autoSetup');
+      const labels = getBetterSetupsLabels();
+      const teams = getSetupManagerTeams(mapId);
+
+      select.replaceChildren();
+      if (inherit) addOption(select, inherit.value, inherit.label);
+      addOption(select, autoSetup, autoSetup);
+      const withHeaders = labels.length > 0 && teams.length > 0;
+      const addGroup = (header, names, prefix) => {
+          let parent = select;
+          if (withHeaders) {
+              parent = document.createElement('optgroup');
+              parent.label = header;
+              select.appendChild(parent);
+          }
+          names.forEach((name) => addOption(parent, prefix + name, name));
+      };
+      addGroup(translate('mods.betterSetups.modName'), labels, '');
+      addGroup(translate('mods.setupManager.modName'), teams, SETUP_MANAGER_PREFIX);
+      const exists = getAvailableSetupOptions(mapId).includes(value);
+      select.value = exists ? value : (inherit ? inherit.value : autoSetup);
+  }
+
+  /**
+   * What to click to put the chosen setup on the current map. Auto-setup's button when this map has nothing saved
+   * under that choice; null when nothing is there yet, so the caller's retry loop waits.
+   * @param {string} option - A value of getAvailableSetupOptions(), or the English 'Auto-setup' (stored default)
+   * @param {(text: string) => HTMLElement|null} findButtonByText - The calling mod's own button lookup
+   * @returns {{click: Function}|null} A button, or for a Setup Manager team an object that loads it
+   */
+  function findSetupButton(option, findButtonByText) {
+      const autoSetupButton = () => findButtonByText('Auto-setup') || null;
+      if (option === 'Auto-setup' || option === translate('common.autoSetup')) return autoSetupButton();
+
+      const labels = getBetterSetupsLabels();
+      if (!labels.includes(option) && option.startsWith(SETUP_MANAGER_PREFIX)) {
+          const name = option.slice(SETUP_MANAGER_PREFIX.length);
+          if (!window.SetupManagerAPI?.canLoadTeam(name)) {
+              console.log(`[BA Automation] Setup Manager has no usable team "${name}" on this map - using Auto-setup`);
+              return autoSetupButton();
+          }
+          return {
+              click() {
+                  if (window.SetupManagerAPI?.loadTeam(name)) {
+                      console.log(`[BA Automation] Loaded Setup Manager team "${name}"`);
+                      return;
+                  }
+                  console.warn(`[BA Automation] Setup Manager team "${name}" failed to load - using Auto-setup`);
+                  autoSetupButton()?.click();
+              }
+          };
+      }
+
+      // Better Setups is still preparing this map's private setup (it starts on navigation): report "not
+      // there yet" so the retry loop waits, instead of finding a grey button and using Auto-setup.
+      if (window.BetterSetupsAPI?.isPrivateRunsPending?.(option)) return null;
+
+      const setupButton = Array.from(document.querySelectorAll('button')).find((button) => {
+          const text = button.textContent.trim();
+          return text === `Setup (${option})` || text === `Save (${option})`;
+      });
+      if (!setupButton) {
+          console.log(`[BA Automation] Better Setups button not found for: ${option}`);
+          return null;
+      }
+      if (hasSavedSetup(setupButton)) return setupButton;
+      console.log(`[BA Automation] "${option}" has no saved setup on this map - using Auto-setup`);
+      return autoSetupButton();
+  }
+
   function readAutomatorConfig() {
       const automator = window.bestiaryAutomator;
       if (typeof automator?.getConfig === 'function') return automator.getConfig();
@@ -871,7 +1004,11 @@
     createStyledInput,
     createStyledButton,
     createCustomStyledButton,
-    hasSavedSetup,
+    getAvailableSetupOptions,
+    getSetupTeamsByMap,
+    resolveSetupOption,
+    fillSetupSelect,
+    findSetupButton,
     readAutomatorConfig,
     isDocumentHidden,
     isElementVisible,

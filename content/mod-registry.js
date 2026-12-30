@@ -127,16 +127,6 @@
     ];
   }
 
-  function getModCounts() {
-    const counts = {
-      database: DATABASE_MODS.length,
-      official: OFFICIAL_MODS.length,
-      super: SUPER_MODS.length,
-      ot: OT_MODS.length
-    };
-    return { ...counts, total: counts.database + counts.official + counts.super + counts.ot };
-  }
-
   global.BestiaryModRegistry = Object.freeze({
     DATABASE_MODS,
     OFFICIAL_MODS,
@@ -144,7 +134,6 @@
     OT_MODS,
     DEFAULT_ENABLED_MODS,
     HIDDEN_MODS,
-    getAllMods,
-    getModCounts
+    getAllMods
   });
 })(globalThis);

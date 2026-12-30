@@ -6,7 +6,10 @@ const {
   shouldPreferGameStateStamina,
   createStyledInput,
   createStyledButton,
-  hasSavedSetup,
+  getAvailableSetupOptions,
+  getSetupTeamsByMap,
+  resolveSetupOption,
+  fillSetupSelect,
   readAutomatorConfig,
   isDocumentHidden,
   isElementVisible,
@@ -144,7 +147,7 @@ function getRaidSetupMethod(raidName) {
         const own = raidSettings[raidName]?.setupMethod;
         // "default" (or a per-raid setup that was deleted since) uses the global setting; a deleted global
         // setup uses Auto-setup.
-        return resolveSetupOption(own !== 'default' ? own : null, settings.setupMethod);
+        return resolveSetupOption(getRoomIdForRaidName(raidName), own !== 'default' ? own : null, settings.setupMethod);
     } catch (error) {
         console.error('[Raid Hunter] Error getting raid setup method:', error);
         return 'Auto-setup';
@@ -1100,101 +1103,7 @@ function stopRaidStallWatchdog() {
     raidIdleSince = 0;
 }
 
-// ============================================================================
-// 1.1. BETTER SETUPS INTEGRATION FUNCTIONS
-// ============================================================================
-
-/**
- * Check if Better Setups mod is available and enabled
- * @returns {boolean} True if Better Setups is available
- */
-function isBetterSetupsAvailable() {
-    try {
-        const storedSetupsEnabled = window.localStorage.getItem('stored-setups');
-        const storedLabels = window.localStorage.getItem('stored-setup-labels');
-        return storedSetupsEnabled === 'true' && storedLabels !== null;
-    } catch (error) {
-        console.error('[Raid Hunter] Error checking Better Setups availability:', error);
-        return false;
-    }
-}
-
-/**
- * Get available setup options from Better Setups
- * @returns {Array} Array of available setup options
- */
-function getAvailableSetupOptions(quiet = false) {
-    const options = [t('common.autoSetup')]; // Always include default with translation
-    
-    if (isBetterSetupsAvailable()) {
-        try {
-            const labels = JSON.parse(window.localStorage.getItem('stored-setup-labels') || '[]');
-            if (Array.isArray(labels) && labels.length > 0) {
-                options.push(...labels);
-                if (!quiet) console.log('[Raid Hunter] Better Setups labels found:', labels);
-            }
-        } catch (error) {
-            console.error('[Raid Hunter] Error parsing Better Setups labels:', error);
-        }
-    }
-    
-    return options;
-}
-
-/**
- * A saved setup label can be deleted in Better Setups afterwards. Returns the first candidate that still
- * exists, else Auto-setup: a dropdown never shows a blank choice and a run never looks for a missing button.
- */
-function resolveSetupOption(...candidates) {
-    const options = getAvailableSetupOptions();
-    return candidates.find((c) => c && options.includes(c)) || options[0];
-}
-
-/**
- * Find setup button by option name with fallback to Auto-setup if no saved setup
- * @param {string} option - The setup option to find
- * @returns {HTMLElement|null} The button element or null if not found
- */
-function findSetupButton(option) {
-    // Check if option matches Auto-setup (either translated or literal)
-    const autoSetupTranslated = t('common.autoSetup');
-    if (option === autoSetupTranslated || option === 'Auto-setup') {
-        return findButtonByText('Auto-setup');
-    }
-    
-    // Better Setups is still preparing this map's private setup (it starts on navigation): report "not
-    // there yet" so the retry loop waits, instead of finding a grey button and using Auto-setup.
-    if (window.BetterSetupsAPI?.isPrivateRunsPending?.(option)) return null;
-
-    // Look for Better Setups buttons with patterns "Setup (LabelName)" or "Save (LabelName)"
-    const buttons = Array.from(document.querySelectorAll('button'));
-    const setupButton = buttons.find(button => {
-        const text = button.textContent.trim();
-        return text === `Setup (${option})` || text === `Save (${option})`;
-    });
-    
-    if (setupButton) {
-        console.log(`[Raid Hunter] Found Better Setups button: ${setupButton.textContent.trim()}`);
-        
-        // Check if this button has a saved setup
-        if (hasSavedSetup(setupButton)) {
-            console.log(`[Raid Hunter] Button has saved setup (green) - using it`);
-            return setupButton;
-        } else {
-            console.log(`[Raid Hunter] Button has no saved setup (grey) - falling back to Auto-setup`);
-            // Fallback to Auto-setup if the selected button has no saved setup
-            const autoSetupButton = findButtonByText('Auto-setup');
-            if (autoSetupButton) {
-                console.log(`[Raid Hunter] Using Auto-setup as fallback`);
-                return autoSetupButton;
-            }
-        }
-    } else {
-        console.log(`[Raid Hunter] Better Setups button not found for: ${option}`);
-    }
-    
-    return null;
-}
+const findSetupButton = (option) => window.BAAutomation.findSetupButton(option, findButtonByText);
 
 // ============================================================================
 // 2. STATE MANAGEMENT
@@ -4991,9 +4900,10 @@ function createAutoRaidSettings() {
         'setupMethod',
         t('common.setupMethod'),
         '',
-        resolveSetupOption(loadSettings().setupMethod),
-        getAvailableSetupOptions()
+        '',
+        []
     );
+    fillSetupSelect(setupMethodDiv.querySelector('select'), loadSettings().setupMethod);
     settingsWrapper.appendChild(setupMethodDiv);
     
     // Auto-refill Stamina setting
@@ -5509,15 +5419,11 @@ function createRaidContextMenu(raidName, x, y, onClose) {
     
     const setupSelect = document.createElement('select');
     setupSelect.className = 'ba-select pixel-font-14';
-    const availableOptions = getAvailableSetupOptions();
-    ['default', ...availableOptions].forEach(option => {
-        const optionElement = document.createElement('option');
-        optionElement.value = option;
-        optionElement.textContent = option;
-        setupSelect.appendChild(optionElement);
+    // A per-raid setup that was deleted since falls back to "default".
+    fillSetupSelect(setupSelect, currentSetupMethod, {
+        mapId: getRoomIdForRaidName(raidName),
+        inherit: { value: 'default', label: 'default' }
     });
-    // A per-raid setup that was deleted in Better Setups falls back to "default".
-    setupSelect.value = availableOptions.includes(currentSetupMethod) ? currentSetupMethod : 'default';
     menu.field(t('common.setupMethod'), setupSelect);
     
     const clearButton = menu.button(t('common.clear'), () => {
@@ -5878,7 +5784,7 @@ function loadAndApplySettings() {
         if (settings.setupMethod !== undefined) {
             const setupMethodSelect = document.getElementById('setupMethod');
             if (setupMethodSelect) {
-                setupMethodSelect.value = resolveSetupOption(settings.setupMethod);
+                setupMethodSelect.value = resolveSetupOption(null, settings.setupMethod);
                 // Note: auto-save listener is already added in createDropdownSetting function
             }
         }
@@ -5959,6 +5865,12 @@ function rcBuildCatalog() {
     return catalog;
 }
 
+// { <raid name>: [Setup Manager team names] }
+function rcBuildSetupTeams(catalog) {
+    const byMap = getSetupTeamsByMap();
+    return Object.fromEntries(catalog.map(({ n }) => [n, byMap[getRoomIdForRaidName(n)]]).filter(([, teams]) => teams));
+}
+
 // Raids running now (same filter the settings window uses): name + when each one ends.
 function rcBuildLiveRaids() {
     const live = [];
@@ -5989,6 +5901,53 @@ function rcBuildRaidDetail() {
     return { floor, setup: setup === t('common.autoSetup') ? 'Auto-setup' : setup };
 }
 
+// The phone's edits put into the settings stored now, so a change made on the PC meanwhile is kept.
+// edits: { <global setting>: value, raids: { <raid>: { on, priority, floor, autoRefillStamina, setupMethod } } }, edited
+// values only; null for one of the last two = back to the global default. Throws on the first bad value.
+function rcMergeEdits(edits) {
+    const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const isSetup = (v) => typeof v === 'string' && v.length > 0 && v.length <= 120;
+    if (!isObject(edits)) throw new Error('edits missing');
+    const next = structuredClone(loadSettings());
+    ['autoRefillStamina', 'fasterAutoplay', 'enableDragonPlant'].forEach(key => {
+        if (edits[key] === undefined) return;
+        if (typeof edits[key] !== 'boolean') throw new Error(key + ' must be true/false');
+        next[key] = edits[key];
+    });
+    if (edits.setupMethod !== undefined) {
+        if (!isSetup(edits.setupMethod)) throw new Error('bad setup method');
+        next.setupMethod = edits.setupMethod;
+    }
+    const raids = edits.raids === undefined ? {} : edits.raids;
+    if (!isObject(raids) || !Object.values(raids).every(isObject)) throw new Error('raids must be an object');
+    if (!validateRaidMaps(Object.keys(raids))) throw new Error('unknown raid');
+    const enabled = new Set(next.enabledRaidMaps);
+    Object.entries(raids).forEach(([name, edit]) => {
+        if (edit.on !== undefined) {
+            if (typeof edit.on !== 'boolean') throw new Error('on must be true/false: ' + name);
+            if (edit.on) enabled.add(name); else enabled.delete(name);
+        }
+        if (edit.priority !== undefined) {
+            if (!['low', 'medium', 'high'].includes(edit.priority)) throw new Error('bad priority: ' + name);
+            next.raidPriorities[name] = edit.priority;
+        }
+        if (edit.floor !== undefined) {
+            if (!isAutoFloorMode(edit.floor) && !(Number.isInteger(edit.floor) && edit.floor >= 0 && edit.floor <= 15)) throw new Error('floor must be 0-15: ' + name);
+            next.raidFloors[name] = edit.floor;
+        }
+        const own = { ...next.raidSettings[name] };
+        if (edit.autoRefillStamina === null) delete own.autoRefillStamina;
+        else if (typeof edit.autoRefillStamina === 'boolean') own.autoRefillStamina = edit.autoRefillStamina;
+        else if (edit.autoRefillStamina !== undefined) throw new Error('bad autoRefillStamina: ' + name);
+        if (edit.setupMethod === null) delete own.setupMethod;
+        else if (isSetup(edit.setupMethod)) own.setupMethod = edit.setupMethod;
+        else if (edit.setupMethod !== undefined) throw new Error('bad setup method: ' + name);
+        if (Object.keys(own).length) next.raidSettings[name] = own; else delete next.raidSettings[name];
+    });
+    next.enabledRaidMaps = [...enabled];
+    return next;
+}
+
 const RC_CORE = {
     // Cheap fingerprint of everything getState() is built from: the engine rebuilds only when it changes.
     signature() {
@@ -6001,8 +5960,8 @@ const RC_CORE = {
             currentRaidInfo?.name || '',
             detail.floor, detail.setup,
             localStorage.getItem('raidHunterSettings') || '',
-            localStorage.getItem('stored-setups') || '',
-            localStorage.getItem('stored-setup-labels') || '',
+            getAvailableSetupOptions().join('\n'),
+            JSON.stringify(getSetupTeamsByMap()),
             // Before the game's regions are ready the raid list holds only running raids: send it again once they are.
             globalThis.state?.utils?.REGIONS?.length || 0,
             raids.map(raid => raid.roomId + ':' + (raid.expiresAt || '')).join(','),
@@ -6013,7 +5972,9 @@ const RC_CORE = {
     raids: () => ({ live: rcBuildLiveRaids(), selected: loadSettings().enabledRaidMaps || [] }),
     getState() {
         const detail = rcBuildRaidDetail();
+        const catalog = rcBuildCatalog();
         return {
+            acceptsEdits: true, // setSettings takes { edits }; the page sends whole settings to older builds
             automation: isAutomationActive(),
             raiding: !!isCurrentlyRaiding,
             raid: currentRaidInfo?.name || null,
@@ -6021,9 +5982,10 @@ const RC_CORE = {
             raidSetup: detail.setup,
             // JSON strings: raid names used as keys can contain characters Firebase rejects in keys.
             settingsJson: JSON.stringify(window.SuperModRemote.renameSetup(loadSettings(), t('common.autoSetup'), 'Auto-setup')),
-            catalogJson: JSON.stringify(rcBuildCatalog()),
+            catalogJson: JSON.stringify(catalog),
             liveJson: JSON.stringify(rcBuildLiveRaids()),
-            setupOptionsJson: JSON.stringify(['Auto-setup', ...getAvailableSetupOptions(true).slice(1)])
+            setupOptionsJson: JSON.stringify(['Auto-setup', ...getAvailableSetupOptions().slice(1)]),
+            setupTeamsJson: JSON.stringify(rcBuildSetupTeams(catalog))
         };
     },
     commands: {
@@ -6032,11 +5994,17 @@ const RC_CORE = {
             if (isAutomationActive() !== args.enabled) toggleAutomation();
             return { ok: true, msg: args.enabled ? 'automation on' : 'automation off' };
         },
+        // args.edits: only what was edited (rcMergeEdits). args.settings: everything, from pages older than 2.7.0.
         setSettings(args) {
-            const incoming = args.settings;
-            if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return { ok: false, msg: 'settings missing' };
             // The modal's autosave rebuilds settings from its inputs, so it would undo a remote change.
             if (activeRaidHunterModal) return { ok: false, msg: 'settings window is open on the PC' };
+            if (args.edits !== undefined) {
+                const merged = rcMergeEdits(window.SuperModRemote.renameSetup(args.edits, 'Auto-setup', t('common.autoSetup')));
+                localStorage.setItem('raidHunterSettings', JSON.stringify(sanitizeSettings(merged)));
+                return { ok: true, msg: 'settings applied' };
+            }
+            const incoming = args.settings;
+            if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return { ok: false, msg: 'settings missing' };
             const picked = {};
             Object.keys(DEFAULT_SETTINGS).forEach(key => {
                 if (Object.prototype.hasOwnProperty.call(incoming, key)) picked[key] = incoming[key];

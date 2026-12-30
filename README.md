@@ -1,8 +1,6 @@
-# Thanks to [TheMegafuji](https://github.com/TheMegafuji/) and [MathiasBynens](https://github.com/mathiasbynens) for providing the original mod loader. You can find it here: https://github.com/TheMegafuji/bestiary-arena-mod-loader
-
 # BestiaryArena SuperMod Loader
 
-A browser extension that allows loading and managing custom mods for the Bestiary Arena game. This extension is a clone of the original Bestiary Arena Mod Loader with reworked mod loading, including advanced Super Mods like Cyclopedia and Hunt Analyzer. It provides a framework for creating, loading, and managing mods that can extend the game's functionality.
+A browser extension that adds mods to [Bestiary Arena](https://bestiaryarena.com/): automate your runs, analyze boards and hunts, sell creatures automatically, look anything up in the Cyclopedia, and more. Install it, open the game, and pick the mods you want from the extension popup.
 
 ## Features
 
@@ -55,23 +53,26 @@ The extension provides a modern, store-like popup interface for managing your mo
 
 - **Store-like Grid Layout**: Browse mods in an organized grid view with visual mod cards
 - **Search Functionality**: Quickly find mods by name using the search bar
-- **Category Filtering**: Filter mods by category (All, Original Mods, SuperMods, OT Mods, Custom Mods) with enabled/total counts
+- **Category Filtering**: Filter mods by category (All, Original Mods, SuperMods, OT Mods, Community) with enabled/total counts
 - **Mod Cards**: Each mod displays with:
   - Mod name and category badge (color-coded by type)
   - Description of mod functionality
   - Enable/disable toggle switch
-  - Delete button for custom mods
+  - Delete button for community mods
 - **Patch Notes System**: Automatically displays patch notes for new versions, with manual viewing option
 - **Storage Usage Display**: Monitor extension storage usage in real-time
-- **Extras Section**: Collapsible section containing:
-  - **Outfiter**: Locally unlock all outfits in the outfit selector (requires page refresh)
-  - **Welcome Page**: Enable/disable the welcome page on next load
-  - **Patch Notes**: View latest changes and updates
-- **Debug Section**: Collapsible section (below Extras) containing:
+- **Debug Section**: Collapsible section containing:
   - **Log Level**: Global console verbosity for every mod and loader script — Silent / Errors / Warnings / Info / Verbose (default **Errors**). Applies to open game tabs immediately, no refresh. `console.error` always prints regardless. Storage usage shown below
   - **Error Log**: Persisted loader and mod errors, **always** recorded with full stack/detail regardless of the Log Level (last 300 entries). Includes a sticky Device / Browser header (extension version, platform, URL, user-agent). Copy and Clear buttons; auto-refreshes when you expand Debug. Useful on mobile/iOS where DevTools is unavailable
 - **Add Script Section**: Collapsible section for importing mods from GitHub Gists (supports both hash and full URL)
 - **External Links**: Quick access to find more user-generated mods on the wiki
+
+### Extras in Mod Settings
+
+In the game, open **Mod Settings > Interface > Extras**:
+
+- **Unlock all outfits**: Locally unlock all outfits in the outfit selector
+- **Welcome page**: Show the welcome page again on the next page load
 
 ### Loading Mods
 
@@ -567,6 +568,7 @@ If you encounter any issues:
 ## Credits
 
 ### Original Developers
+Based on the original [Bestiary Arena Mod Loader](https://github.com/TheMegafuji/bestiary-arena-mod-loader). Thanks to:
 - [TheMegafuji](https://github.com/TheMegafuji/) (In-game name: **megafuji**)
 - [MathiasBynens](https://github.com/mathiasbynens) (In-game name: **mathiasbynens**)
 

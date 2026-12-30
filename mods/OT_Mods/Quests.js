@@ -19463,7 +19463,7 @@ function createNPCCooldownManager() {
         toggleKingQuestLogView();
       });
 
-      const closeButton = Array.from(footer.querySelectorAll('button')).find(btn => btn.textContent?.trim() === 'Close');
+      const closeButton = Array.from(footer.querySelectorAll('button')).find(btn => ['Close', 'Fechar'].includes(btn.textContent?.trim()));
       if (closeButton) {
         footer.insertBefore(missionsButton, closeButton);
       } else {
@@ -22040,7 +22040,7 @@ function createNPCCooldownManager() {
       // Also unhide Start button next to mode selector in case it inherited hidden style.
       const startButtons = document.querySelectorAll('button[data-full], button[data-state][disabled]');
       startButtons.forEach((btn) => {
-        if (btn && btn.textContent && /start/i.test(btn.textContent)) {
+        if (btn && btn.textContent && /start|iniciar/i.test(btn.textContent)) {
           btn.style.display = '';
         }
       });

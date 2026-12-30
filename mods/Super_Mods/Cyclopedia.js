@@ -824,7 +824,7 @@ const NavigationHandler = {
     
     // Try to close modal if present
     const closeBtn = Array.from(DOMCache.getAll('button.pixel-font-14')).find(
-      btn => btn.textContent.trim() === 'Close'
+      btn => ['Close', 'Fechar'].includes(btn.textContent.trim())
     );
     if (closeBtn) {
       closeBtn.click();

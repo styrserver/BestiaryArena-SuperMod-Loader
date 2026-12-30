@@ -306,6 +306,9 @@
         }
       }
       
+      /** Purchase / trade result lines, in both languages (locale keys successBuy*, successSell). */
+      const SHOP_RESULT_TEXT = /successfully\s+(purchased|traded|sold)\b|\b(comprou|trocou)\s+\d/i;
+
       /** Match Yasir shop section headers (game EN/PT copy + Better Yasir rewrites). */
       const yasirSectionHeader = {
         normalize(text) {
@@ -1427,7 +1430,7 @@
           const isSuccessColor = color === '#32cd32';
           const currentBodyText = (msgElem.textContent || '').trim();
           const defaultBodyText = (tooltip.dataset.betterYasirDefaultText || '').trim();
-          const looksLikeTransientShopResult = /successfully\s+(purchased|traded|sold)\b/i.test(currentBodyText);
+          const looksLikeTransientShopResult = SHOP_RESULT_TEXT.test(currentBodyText);
           const preferredRestoreText = defaultBodyText || lastYasirTooltipBodyText;
 
           // Persist clean success text so future tooltip rebuilds avoid stale/incorrect base UI lines.
@@ -5307,7 +5310,7 @@
             bodyText = fullText.replace(activatedText, '').trim();
           }
           // Ignore transient success/result lines from the base UI; prefer last safe text we showed.
-          if (/successfully\s+(purchased|traded|sold)\b/i.test(bodyText)) {
+          if (SHOP_RESULT_TEXT.test(bodyText)) {
             bodyText = lastYasirTooltipBodyText || '';
           }
           if (!bodyText) {

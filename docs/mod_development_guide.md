@@ -779,6 +779,8 @@ guess (static canvas, mirrored frame, canvas name label) looked wrong next to th
   tile (fall back to the computed style): they are `calc(px * var(--zoomFactor))`, so zoom is free. Moving = copy the
   other tile's values with `transition: right 600ms linear, bottom 600ms linear` (the game's step transition).
   Size `calc(64px * var(--zoomFactor))`, sprite anchored bottom-right (a 64px sprite on a 32px tile overflows up/left).
+- **Use `window.BAPlayerSprite` (`client.js`: `loadLook`, `sheets`, `create`, `setPose`)** for the outfit, sheet and
+  animation described below; the welcome page uses it too.
 - **Use the server's animated sprite, not the static outfit image.** `/assets/playerOutfit/<id>.webp` is a single pose
   (sprite + colour mask) and cannot face a direction. The server renders any look as a sheet:
   `https://api.bestiaryarena.com/sprites/<version>/playerLook/<outfit>-<head>-<body>-<legs>-<feet>-<mount>/{idle,moving}.png`
@@ -1334,7 +1336,8 @@ A page already on a home screen can keep its old icon until it is removed and ad
 - Offer only settings that exist in the mod's own window. Never add a command that runs code, opens a URL, or returns
   tokens or account data.
 - Never log codes, rooms, keys, or connection offers and answers.
-- After a change to the connection code, run `node tools/check-remote.mjs` and `relay/e2e.mjs` in `rc-page`.
+- After a change to the connection code, run `node tools/check-remote.mjs` and `relay/e2e.mjs` in `rc-page`. `tools/release.mjs` stops until you confirm it with `--link-tested`.
+- A paired phone and the admin sign-in never go into a settings backup: add new secret keys to `BACKUP_SKIP_KEYS` in `Mod_Settings.js`.
 
 Report a security problem privately to the maintainer, not in a public issue.
 
@@ -1408,7 +1411,7 @@ The game's API allows **30 requests per 10 s**, shared by the game and every mod
 
 ### Error Log (popup Debug)
 
-Since **4.2.10**, the extension popup includes an **Error Log** under the **Debug** collapsible section (below **Extras**) for debugging without DevTools (especially on mobile WebExtensions such as Orion iOS).
+Since **4.2.10**, the extension popup includes an **Error Log** under the **Debug** collapsible section for debugging without DevTools (especially on mobile WebExtensions such as Orion iOS).
 
 #### Debug section order
 

@@ -6,7 +6,10 @@ const {
   createStyledInput,
   createStyledButton,
   createCustomStyledButton,
-  hasSavedSetup,
+  getAvailableSetupOptions,
+  getSetupTeamsByMap,
+  resolveSetupOption,
+  fillSetupSelect,
   isDocumentHidden,
   isElementVisible
 } = window.BAAutomation;
@@ -515,7 +518,6 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
     const creatureKey = getCreatureSettingsKey(creatureName);
     const existing = settings.creatureOverrides?.[creatureKey] || {};
     const mapOptions = getAllMapOptions(creatureName, true);
-    const setupOptions = getAvailableSetupOptions();
 
     const menu = window.BAPanelStyle.contextMenu({
         x,
@@ -568,13 +570,11 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
     const setupSelect = document.createElement('select');
     setupSelect.className = mapSelect.className;
     menu.body.appendChild(setupSelect);
-    setupOptions.forEach((option) => {
-        const optionElement = document.createElement('option');
-        optionElement.value = option;
-        optionElement.textContent = option;
-        setupSelect.appendChild(optionElement);
-    });
-    setupSelect.value = resolveSetupOption(existing.setupMethod, settings.setupMethod);
+    // Setup Manager teams belong to one map: only offered once a map is chosen
+    const rebuildSetupOptions = (preferredSetup, defaultSetup) => {
+        const mapId = mapSelect.value;
+        fillSetupSelect(setupSelect, resolveSetupOption(mapId, preferredSetup, defaultSetup), { mapId });
+    };
 
     const rebuildMapOptions = () => {
         const selectedBefore = mapSelect.value;
@@ -608,6 +608,7 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
     };
     rebuildMapOptions();
     rebuildFloorOptions(existing.floor != null ? existing.floor : getDefaultTaskerFloor(settings));
+    rebuildSetupOptions(existing.setupMethod, settings.setupMethod);
 
     const persist = (reason = 'unknown') => {
         const latest = loadSettings();
@@ -641,9 +642,12 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
         });
     };
 
-    // Registered before the persist listeners so the saved floor already matches the new map.
+    // Registered before the persist listeners so the saved floor and setup already match the new map.
     ['change', 'input'].forEach((evt) => {
-        mapSelect.addEventListener(evt, () => rebuildFloorOptions(floorSelect.value));
+        mapSelect.addEventListener(evt, () => {
+            rebuildFloorOptions(floorSelect.value);
+            rebuildSetupOptions(setupSelect.value, loadSettings().setupMethod);
+        });
     });
 
     [mapSelect, floorSelect, setupSelect, refillCheckbox].forEach((el) => {
@@ -663,8 +667,7 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
         rebuildMapOptions();
         mapSelect.value = '';
         rebuildFloorOptions(getDefaultTaskerFloor(latest));
-        const fallbackSetup = latest.setupMethod || setupOptions[0] || 'Auto-setup';
-        setupSelect.value = setupOptions.includes(fallbackSetup) ? fallbackSetup : (setupOptions[0] || 'Auto-setup');
+        rebuildSetupOptions(null, latest.setupMethod);
         refillCheckbox.checked = !!latest.autoRefillStamina;
         // Refresh the row's ⚙ indicator now instead of waiting for the menu to close
         if (typeof onClose === 'function') onClose();
@@ -1829,100 +1832,7 @@ function armTaskHuntingSafetyNets() {
     }, TASK_STALL_CHECK_MS);
 }
 
-// ============================================================================
-// 1.1. BETTER SETUPS INTEGRATION FUNCTIONS
-// ============================================================================
-
-/**
- * Check if Better Setups mod is available and enabled
- * @returns {boolean} True if Better Setups is available
- */
-function isBetterSetupsAvailable() {
-    try {
-        const storedSetupsEnabled = window.localStorage.getItem('stored-setups');
-        const storedLabels = window.localStorage.getItem('stored-setup-labels');
-        return storedSetupsEnabled === 'true' && storedLabels !== null;
-    } catch (error) {
-        console.error('[Better Tasker] Error checking Better Setups availability:', error);
-        return false;
-    }
-}
-
-/**
- * Get available setup options from Better Setups
- * @returns {Array} Array of available setup options
- */
-function getAvailableSetupOptions() {
-    const options = [t('common.autoSetup')]; // Always include default with translation
-    
-    if (isBetterSetupsAvailable()) {
-        try {
-            const labels = JSON.parse(window.localStorage.getItem('stored-setup-labels') || '[]');
-            if (Array.isArray(labels) && labels.length > 0) {
-                options.push(...labels);
-                console.log('[Better Tasker] Better Setups labels found:', labels);
-            }
-        } catch (error) {
-            console.error('[Better Tasker] Error parsing Better Setups labels:', error);
-        }
-    }
-    
-    return options;
-}
-
-/**
- * A saved setup label can be deleted in Better Setups afterwards. Returns the first candidate that still
- * exists, else Auto-setup: a dropdown never shows a blank choice and a run never looks for a missing button.
- */
-function resolveSetupOption(...candidates) {
-    const options = getAvailableSetupOptions();
-    return candidates.find((c) => c && options.includes(c)) || options[0];
-}
-
-/**
- * Find setup button by option name with fallback to Auto-setup if no saved setup
- * @param {string} option - The setup option to find
- * @returns {HTMLElement|null} The button element or null if not found
- */
-function findSetupButton(option) {
-    if (option === t('common.autoSetup')) {
-        return findButtonByText(t('common.autoSetup'));
-    }
-    
-    // Better Setups is still preparing this map's private setup (it starts on navigation): report "not
-    // there yet" so the retry loop waits, instead of finding a grey button and using Auto-setup.
-    if (window.BetterSetupsAPI?.isPrivateRunsPending?.(option)) return null;
-
-    // Look for Better Setups buttons with patterns "Setup (LabelName)" or "Save (LabelName)"
-    const buttons = Array.from(document.querySelectorAll('button'));
-    const setupButton = buttons.find(button => {
-        const text = button.textContent.trim();
-        return text === `Setup (${option})` || text === `Save (${option})`;
-    });
-    
-    if (setupButton) {
-        console.log(`[Better Tasker] Found Better Setups button: ${setupButton.textContent.trim()}`);
-        
-        // Check if this button has a saved setup
-        if (hasSavedSetup(setupButton)) {
-            console.log(`[Better Tasker] Button has saved setup (green) - using it`);
-            return setupButton;
-        } else {
-            const autoSetupText = t('common.autoSetup');
-            console.log(`[Better Tasker] Button has no saved setup (grey) - falling back to ${autoSetupText}`);
-            // Fallback to Auto-setup if the selected button has no saved setup
-            const autoSetupButton = findButtonByText(autoSetupText);
-            if (autoSetupButton) {
-                console.log(`[Better Tasker] Using ${autoSetupText} as fallback`);
-                return autoSetupButton;
-            }
-        }
-    } else {
-        console.log(`[Better Tasker] Better Setups button not found for: ${option}`);
-    }
-    
-    return null;
-}
+const findSetupButton = (option) => window.BAAutomation.findSetupButton(option, findButtonByText);
 
 // ============================================================================
 // 2. STATE MANAGEMENT
@@ -4356,9 +4266,10 @@ function createGeneralSettings() {
         'setupMethod',
         t('mods.betterTasker.setupMethod'),
         '',
-        resolveSetupOption(loadSettings().setupMethod),
-        getAvailableSetupOptions()
+        '',
+        []
     );
+    fillSetupSelect(setupMethodDiv.querySelector('select'), loadSettings().setupMethod);
     settingsWrapper.appendChild(setupMethodDiv);
 
     // Default floor selection (per-creature overrides take precedence)
@@ -4778,7 +4689,7 @@ function loadAndApplySettings() {
         if (settings.setupMethod !== undefined) {
             const setupMethodSelect = document.getElementById('setupMethod');
             if (setupMethodSelect) {
-                setupMethodSelect.value = resolveSetupOption(settings.setupMethod);
+                setupMethodSelect.value = resolveSetupOption(null, settings.setupMethod);
                 // Add auto-save listener
                 setupMethodSelect.addEventListener('change', autoSaveSettings);
             }
@@ -5066,7 +4977,7 @@ function resolveBoostedMapsEquipmentRuleSettings(roomId) {
 }
 
 function resolveTaskerAutomationSettingsForRoom(roomId, baseSettings, baseFloor) {
-    const fallbackSetupMethod = resolveSetupOption(baseSettings?.setupMethod);
+    const fallbackSetupMethod = resolveSetupOption(roomId, baseSettings?.setupMethod);
     const fallbackAutoRefill = baseSettings?.autoRefillStamina !== undefined
         ? !!baseSettings.autoRefillStamina
         : false;
@@ -5123,7 +5034,7 @@ async function navigateToSuggestedMapAndStartAutoplay(suggestedMapElement = null
         const settings = loadSettings();
         const activeCreatureName = preferredCreatureName || getActiveTaskCreatureNameFromGameState() || extractCreatureFromTask();
         const creatureOverride = getCreatureOverrides(activeCreatureName);
-        const resolvedSetupMethod = resolveSetupOption(creatureOverride?.setupMethod, settings.setupMethod);
+        const resolvedSetupMethod = resolveSetupOption(creatureOverride?.mapId, creatureOverride?.setupMethod, settings.setupMethod);
         const resolvedFloor = creatureOverride?.floor != null ? creatureOverride.floor : getDefaultTaskerFloor(settings);
         const resolvedAutoRefillStamina = creatureOverride?.autoRefillStamina !== undefined
             ? !!creatureOverride.autoRefillStamina
@@ -5179,7 +5090,7 @@ async function navigateToSuggestedMapAndStartAutoplay(suggestedMapElement = null
                 taskingMapId = roomId;
                 
                 // Continue with setup...
-                const setupMethod = resolveSetupOption(roomAutomation.setupMethod, runtimeSettings.setupMethod);
+                const setupMethod = resolveSetupOption(roomId, roomAutomation.setupMethod, settings.setupMethod);
                 
                 // Find and click the appropriate setup button
                 console.log(`[Better Tasker] Looking for ${setupMethod} button...`);
@@ -5364,7 +5275,7 @@ async function navigateToSuggestedMapAndStartAutoplay(suggestedMapElement = null
                 taskingMapId = roomId;
                 
                 // Get user's selected setup method
-                const setupMethod = resolveSetupOption(roomAutomation.setupMethod, runtimeSettings.setupMethod);
+                const setupMethod = resolveSetupOption(roomId, roomAutomation.setupMethod, settings.setupMethod);
                 
                 // Find and click the appropriate setup button
                 console.log(`[Better Tasker] Looking for ${setupMethod} button...`);
@@ -9137,7 +9048,7 @@ function btRemoteGetSchema() {
                     { k: 'mapId', type: 'select', label: 'Map', itemOptions: true, nullEmpty: true,
                         options: ['', ...maps.map(m => m.id)], optionLabels: ['Use suggested map', ...maps.map(m => m.name)] },
                     { k: 'floor', type: 'select', label: 'Floor', num: true, options: Array.from({ length: 16 }, (_, i) => String(i)), optionLabels: Array.from({ length: 16 }, (_, i) => 'Floor ' + i) },
-                    { k: 'setupMethod', type: 'select', label: 'Setup method', options: setupOptions },
+                    { k: 'setupMethod', type: 'select', label: 'Setup method', setupTeams: getSetupTeamsByMap(), mapFrom: 'mapId', options: setupOptions },
                     { k: 'autoRefillStamina', type: 'bool', label: 'Auto-refill Stamina' }
                 ]
             }
@@ -9151,7 +9062,6 @@ function btRemoteSanitizeOverrides(raw, knownKeys) {
     const parsed = window.SuperModRemote.renameSetup(typeof raw === 'string' ? JSON.parse(raw) : raw, 'Auto-setup', t('common.autoSetup'));
     if (!btIsPlainObject(parsed)) throw new Error('overrides must be an object');
     const rooms = globalThis.state?.utils?.ROOM_NAME || {};
-    const setupOptions = new Set(getAvailableSetupOptions());
     // The page always sends every override: a stored one whose setup was deleted since must still pass unchanged,
     // or it would block every other Tasker change from the phone.
     const stored = loadSettings().creatureOverrides || {};
@@ -9163,7 +9073,7 @@ function btRemoteSanitizeOverrides(raw, knownKeys) {
         if (mapId !== null && (typeof mapId !== 'string' || !Object.prototype.hasOwnProperty.call(rooms, mapId))) throw new Error('unknown map: ' + key);
         const floor = Number(ov.floor);
         if (!Number.isInteger(floor) || floor < 0 || floor > 15) throw new Error('floor must be 0-15: ' + key);
-        if (typeof ov.setupMethod !== 'string' || (!setupOptions.has(ov.setupMethod) && ov.setupMethod !== stored[key]?.setupMethod)) {
+        if (typeof ov.setupMethod !== 'string' || (!getAvailableSetupOptions(mapId).includes(ov.setupMethod) && ov.setupMethod !== stored[key]?.setupMethod)) {
             throw new Error('unknown setup method: ' + key);
         }
         out[key] = { mapId, floor, setupMethod: ov.setupMethod, autoRefillStamina: !!ov.autoRefillStamina };
@@ -9229,7 +9139,8 @@ window.SuperModRemote?.registerMod('betterTasker', {
         localStorage.getItem('betterTaskerSettings') || '',
         localStorage.getItem('betterTaskerState') || '',
         taskerState,
-        localStorage.getItem('stored-setup-labels') || ''
+        getAvailableSetupOptions().join('\n'),
+        JSON.stringify(getSetupTeamsByMap())
     ].join('|'),
     getConfig: btRemoteGetConfig,
     getSchema: btRemoteGetSchema,

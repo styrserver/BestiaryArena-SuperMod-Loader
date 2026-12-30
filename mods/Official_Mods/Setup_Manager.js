@@ -2526,16 +2526,19 @@ function isAutosetupEnabled() {
   }
 }
 
+// The frame around the board, not the board itself: the board is z-0 and the map title (z-4) is its sibling in the
+// frame, so nothing inside the board can show above the title.
 function getMapMainContainer() {
-  return document.querySelector('.relative.z-0.select-none') ||
+  const board = document.querySelector('.relative.z-0.select-none');
+  return board?.closest('.frame-pressed-1') ||
+    board ||
     document.querySelector('[class*="relative"]') ||
     document.body;
 }
 
-// The shortcuts bar lives *inside* the board container (absolute, bottom centre), like Quests'
-// boss HP bar, so the browser moves it with the board: window resizes, the game re-scaling the
+// The shortcuts bar lives inside the frame around the board (absolute, bottom centre), so the browser moves it with the board: window resizes, the game re-scaling the
 // board and mod bars above it changing height need no tracking. This only (re)attaches it to the
-// current board element; the board subscription calls it again when the game replaces the board.
+// current frame; the board subscription calls it again when the game replaces the board.
 function syncMapShortcutsPosition() {
   if (!mapShortcutsContainer) {
     return;
@@ -3170,6 +3173,31 @@ function createSetupManagerButton() {
   }
 }
 
+// ========== API for the automation mods ==========
+
+// Used by content/ba-shared.js for the setup dropdowns of Raid Hunter, Better Tasker and Better Boosted Maps.
+// Teams with custom creatures are left out: they only work in the sandbox.
+const setupManagerApi = {
+  getTeamNames(mapId) {
+    return getMapSetups(mapId)
+      .filter((s) => s?.name && s.setup && ![].concat(s.setup).some((p) => p?.type === 'custom'))
+      .map((s) => s.name);
+  },
+  // Maps without a usable team are left out
+  getTeamsByMap() {
+    return Object.fromEntries(Object.keys(config.savedSetups)
+      .map((mapId) => [mapId, setupManagerApi.getTeamNames(mapId)])
+      .filter(([, names]) => names.length > 0));
+  },
+  canLoadTeam(name) {
+    const mapId = getCurrentMapId();
+    return !!mapId && isAutosetupEnabled() && setupManagerApi.getTeamNames(mapId).includes(name);
+  },
+  loadTeam(name) {
+    return setupManagerApi.canLoadTeam(name) && loadTeamSetup(getCurrentMapId(), name);
+  }
+};
+
 // ========== Initialization ==========
 
 // Update the init function to load configurations from localStorage
@@ -3191,6 +3219,8 @@ function init() {
     saveConfigToStorage();
   }
   
+  window.SetupManagerAPI = setupManagerApi;
+
   // Create the setup manager button
   createSetupManagerButton();
 
@@ -3215,6 +3245,7 @@ waitForGame();
 
 // Clean up when the mod is disabled
 function cleanup() {
+  if (window.SetupManagerAPI === setupManagerApi) delete window.SetupManagerAPI;
   cancelPendingDeleteConfirmation();
   clearSetupManagerModalLayoutCleanup();
 

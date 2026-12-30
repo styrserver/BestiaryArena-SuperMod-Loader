@@ -1230,13 +1230,6 @@ function getEquipmentSignatureFromButton(button) {
   return `${spriteId}|${tier}|${stat}`;
 }
 
-function getTopSignatureEntries(countsMap, limit = 5) {
-  return Array.from(countsMap.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([signature, count]) => ({ signature, count }));
-}
-
 function logArsenalDiagnosisSnapshot(reason = 'unknown') {
   if (!(typeof window !== 'undefined' && window.BESTIARY_DEBUG === true)) return;
   const now = Date.now();

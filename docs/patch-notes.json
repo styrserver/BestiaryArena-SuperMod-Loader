@@ -4,6 +4,96 @@
   },
   "notes": [
     {
+      "version": "6.0.11",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "fixed",
+          "text": "The Close button in mod windows is now translated to Portuguese."
+        },
+        {
+          "mod": "Better Analytics",
+          "type": "fixed",
+          "text": "Ability descriptions now show correct scaled values in Portuguese."
+        },
+        {
+          "mod": "Better Boosted Maps",
+          "type": "added",
+          "text": "You can now choose a Setup Manager team for each map."
+        },
+        {
+          "mod": "Better Tasker",
+          "type": "added",
+          "text": "You can now choose a Setup Manager team for creatures with a set map."
+        },
+        {
+          "mod": "Better Yasir",
+          "type": "fixed",
+          "text": "A purchase message no longer replaces Yasir's greeting in Portuguese."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "In Portuguese, opening a map from the Cyclopedia now closes its window."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Settings backups no longer include your paired phone or admin sign-in."
+        },
+        {
+          "mod": "Popup",
+          "type": "changed",
+          "text": "New users see a short guide instead of patch notes, and the ? button opens it anytime."
+        },
+        {
+          "mod": "Popup",
+          "type": "fixed",
+          "text": "Some mod descriptions are clearer in Portuguese."
+        },
+        {
+          "mod": "Quests",
+          "type": "fixed",
+          "text": "In Portuguese, quest battles hide the Auto-setup bar, and the Missions button sits in its usual place."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "added",
+          "text": "You can now choose a Setup Manager team for each raid."
+        },
+        {
+          "mod": "Raid Hunter",
+          "type": "fixed",
+          "text": "Raid edits from your phone no longer overwrite changes made on the PC."
+        },
+        {
+          "mod": "Setup Manager",
+          "type": "fixed",
+          "text": "The map title no longer covers the setup buttons on the map."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "added",
+          "text": "You can now choose Setup Manager teams from your phone."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "fixed",
+          "text": "Pairing no longer gets stuck after a wrong code or late 2-step setup, and Auto-setup has its in-game name in Portuguese."
+        },
+        {
+          "mod": "Welcome",
+          "type": "changed",
+          "text": "The welcome page has a new look with your character, popular mods and first steps, and stays closed after Got It!"
+        },
+        {
+          "mod": "Welcome",
+          "type": "fixed",
+          "text": "New installs no longer show an \"Updated\" message."
+        }
+      ]
+    },
+    {
       "version": "6.0.10",
       "changes": [
         {
