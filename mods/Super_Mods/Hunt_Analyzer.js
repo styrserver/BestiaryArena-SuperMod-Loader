@@ -56,6 +56,59 @@ function injectHuntAnalyzerStyles() {
         .creature-drop-container {
             contain: layout paint style;
         }
+        .ha-breakdown {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .ha-breakdown th,
+        .ha-breakdown td {
+            padding: 3px 4px;
+            text-align: right;
+            white-space: nowrap;
+            font-weight: normal;
+        }
+        .ha-breakdown th {
+            position: sticky;
+            top: 0;
+        }
+        .ha-breakdown td {
+            border-top: 1px solid rgba(0, 0, 0, 0.35);
+        }
+        .ha-breakdown th[data-sort] {
+            cursor: pointer;
+        }
+        .ha-breakdown th[data-sort]:hover,
+        .ha-breakdown th[data-sort]:focus-visible {
+            text-decoration: underline;
+            outline: none;
+        }
+        .ha-breakdown th[aria-sort] {
+            color: rgb(248, 200, 16);
+        }
+        .ha-breakdown th[aria-sort]::after {
+            content: ' \\25B2';
+            font-size: 10px;
+        }
+        .ha-breakdown th[aria-sort="descending"]::after {
+            content: ' \\25BC';
+        }
+        .ha-breakdown tr[data-map] {
+            cursor: pointer;
+        }
+        .ha-breakdown tr[data-map]:hover,
+        .ha-breakdown tr[data-map]:focus-visible {
+            background-color: rgba(255, 255, 255, 0.1);
+            outline: none;
+        }
+        /* The name column takes the spare width and shortens long map names */
+        .ha-breakdown th:first-child,
+        .ha-breakdown td:first-child {
+            width: 100%;
+            max-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: left;
+        }
         /* Shell/frame layout and look classes are shared: window.BAPanelStyle (content/client.js). */
 
         .ha-header-container {
@@ -132,7 +185,8 @@ function injectHuntAnalyzerStyles() {
         .map-filter-container,
         .search-container,
         .loot-container,
-        .creature-drop-container {
+        .creature-drop-container,
+        .ha-advanced-container {
             margin: ${UI_LAYOUT.SECTION_MARGIN_NO_TOP};
             padding: ${UI_LAYOUT.SECTION_PADDING};
             box-sizing: border-box;
@@ -141,7 +195,13 @@ function injectHuntAnalyzerStyles() {
         .button-container {
             justify-content: center;
             align-items: center;
+            flex-wrap: wrap;
             gap: 8px;
+        }
+
+        /* Three labels do not fit in equal shares: each button follows its label */
+        .button-container .ha-styled-button {
+            flex: 1 1 auto;
         }
 
         .map-filter-container {
@@ -481,11 +541,8 @@ function getRoomIdByMapName(mapName) {
     return null;
 }
 
-function navigateToSelectedMapFilter() {
-    const selectedMap = HuntAnalyzerState.ui.selectedMapFilter;
-    if (!selectedMap || selectedMap === 'ALL') return false;
-
-    const roomId = getRoomIdByMapName(selectedMap);
+function navigateToMap(mapName) {
+    const roomId = getRoomIdByMapName(mapName);
     if (!roomId || !globalThis.state?.board?.send) return false;
 
     globalThis.state.board.send({
@@ -715,7 +772,9 @@ const HuntAnalyzerState = {
     // "ALL", a floor number, or "UNKNOWN" (legacy sessions recorded before floor capture)
     selectedFloorFilter: "ALL",
     // Text of the loot/creature search box (not saved)
-    searchQuery: ""
+    searchQuery: "",
+    // Map whose details the Advanced view shows, or null for its tables (not saved)
+    advancedMap: null
   },
   settings: (() => {
     const settings = {
@@ -725,6 +784,10 @@ const HuntAnalyzerState = {
       includeDisenchantedEquipments: true,
       // Creatures and items with several tiers fold into one tile (search-bar button); tiers show separately by default
       collapseTiers: false,
+      // Advanced view: tables by map/floor instead of the loot and creature lists, its tab and the column sorting
+      advancedOpen: false,
+      advancedTab: "map",
+      advancedSort: { map: { key: "battles", desc: true }, floor: { key: "name", desc: false } },
       visibility: {
         sessions: true,
         winLoss: true,
@@ -1284,10 +1347,10 @@ function markSessionDataChanged(session) {
 // edits nearly always hit the newest battles, so everything older is summed once and kept; only the newest
 // OPEN_SESSION_COUNT are added again on each call. Editing an older battle drops the kept sums.
 const OPEN_SESSION_COUNT = 200;
-const settledScans = new Map(); // key -> { count, tally }; tallies are flat objects of numbers
+const settledScans = new Map(); // key -> { count, tally }; tallies are flat objects of numbers unless copyTally is given
 let settledScanSessions = null;
 
-function tallySessions(key, sessions, createTally, addSession) {
+function tallySessions(key, sessions, createTally, addSession, copyTally = (tally) => ({ ...tally })) {
   if (settledScanSessions !== sessions) {
     settledScans.clear();
     settledScanSessions = sessions;
@@ -1299,7 +1362,7 @@ function tallySessions(key, sessions, createTally, addSession) {
     settledScans.set(key, scan);
   }
   for (; scan.count < settledCount; scan.count++) addSession(scan.tally, sessions[scan.count]);
-  const tally = { ...scan.tally };
+  const tally = copyTally(scan.tally);
   for (let i = settledCount; i < sessions.length; i++) addSession(tally, sessions[i]);
   return tally;
 }
@@ -1319,6 +1382,30 @@ function canContinueSessionScan(stamp) {
   const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
   return !!stamp && stamp.sessions === sessions && stamp.count <= sessions.length
     && stamp.map === selectedMapFilter && stamp.floor === selectedFloorFilter;
+}
+
+// Keeps the last result of compute(sessions, matches, previous, from) for one map/floor filter and passes it on, so only
+// battles from index `from` are added. For per-drop tallies: like the stamp above, they use fields that never change.
+// A null result (drop chances not readable yet) is not kept. One scan per view, as each has its own filter.
+const filterScans = [];
+
+function createFilterScan(compute) {
+  const scan = {
+    last: null, // { sessions, count, map, floor, result }
+    read(map, floor) {
+      const { sessions } = HuntAnalyzerState.data;
+      const { last } = scan;
+      const previous = last && last.sessions === sessions && last.count <= sessions.length
+        && last.map === map && last.floor === floor ? last : null;
+      if (previous?.count === sessions.length) return previous.result;
+      const matches = (session) => sessionMatchesMapFilter(session, map) && sessionMatchesFloorFilter(session, floor);
+      const result = compute(sessions, matches, previous?.result, previous?.count);
+      if (result) scan.last = { sessions, count: sessions.length, map, floor, result };
+      return result;
+    }
+  };
+  filterScans.push(scan);
+  return scan;
 }
 
 function memoizeForSessions(key, compute) {
@@ -2090,7 +2177,7 @@ function getHuntTooltipLines(anchor) {
 function refreshHuntTooltip(tilesMoved) {
     const anchor = huntTooltipAnchor;
     if (!anchor) return;
-    if (anchor.isConnected && !(tilesMoved && anchor.closest('#mod-loot-display, #mod-creature-drop-display'))) {
+    if (anchor.isConnected && !(tilesMoved && anchor.closest('#mod-loot-display, #mod-creature-drop-display, .ha-map-drops'))) {
         const lines = getHuntTooltipLines(anchor);
         if (lines && JSON.stringify(lines) !== huntTooltipShown) showHuntTooltip(anchor, lines);
         return;
@@ -2187,13 +2274,14 @@ function getConsolidatedLootAndCreatures() {
     ];
 }
 
-function saveCollapseTiersSetting(value) {
+function savePanelSetting(key, value) {
+    HuntAnalyzerState.settings[key] = value;
     try {
         const saved = JSON.parse(localStorage.getItem(HUNT_ANALYZER_SETTINGS_KEY) || '{}');
-        saved.collapseTiers = value;
+        saved[key] = value;
         localStorage.setItem(HUNT_ANALYZER_SETTINGS_KEY, JSON.stringify(saved));
     } catch (error) {
-        console.warn('[Hunt Analyzer] Could not save the tier fold setting:', error);
+        console.warn(`[Hunt Analyzer] Could not save ${key}:`, error);
     }
 }
 
@@ -2217,8 +2305,7 @@ function createExpandAllButton() {
     button.style.display = 'none';
     button.style.marginLeft = '4px';
     button.addEventListener('click', () => {
-        HuntAnalyzerState.settings.collapseTiers = !HuntAnalyzerState.settings.collapseTiers;
-        saveCollapseTiersSetting(HuntAnalyzerState.settings.collapseTiers);
+        savePanelSetting('collapseTiers', !HuntAnalyzerState.settings.collapseTiers);
         renderAllSessions();
     });
     return button;
@@ -2277,8 +2364,6 @@ function finishLootSlot(slot, itemData) {
     }
     slot.title = `${itemData.originalName}: ${formatExactInt(itemData.count || 1)}`;
     slot.appendChild(createCountOverlay(itemData.count));
-    const dropRate = createDropRateOverlay(itemData);
-    if (dropRate) slot.appendChild(dropRate);
     return slot;
 }
 
@@ -2367,6 +2452,7 @@ function cleanSessionData(sessions) {
             floor: typeof session.floor === 'number' ? session.floor : null,
             isBoosted: typeof session.isBoosted === 'boolean' ? session.isBoosted : null,
             ...(session.kingPool ? { kingPool: session.kingPool } : {}),
+            ...(typeof session.gameTicks === 'number' ? { gameTicks: session.gameTicks } : {}),
             timestamp: session.timestamp,
             battleMs: typeof session.battleMs === 'number' ? session.battleMs : null,
             idleBeforeMs: typeof session.idleBeforeMs === 'number' ? session.idleBeforeMs : null,
@@ -3581,14 +3667,14 @@ function consolidateLootEntries(entries) {
 }
 
 // Tiles in order; a tile that is not collapsed is replaced by its per-tier tiles
-function expandGroupedEntries(consolidated, kind) {
+function expandGroupedEntries(consolidated, kind, searching = isSearchActive()) {
     const collapsed = HuntAnalyzerState.settings.collapseTiers;
     const result = [];
     for (const entry of consolidated) {
         if (entry.parts && !collapsed) {
             const parts = entry.parts.map((part) => ({ ...part, isPart: true, parentEntry: entry }));
             // While searching, show only the tiers that match (all of them if none does, e.g. a rate test)
-            const matching = isSearchActive() ? filterGridEntriesBySearch(parts, kind) : parts;
+            const matching = searching ? filterGridEntriesBySearch(parts, kind) : parts;
             result.push(...(matching.length ? matching : parts));
         } else {
             result.push(entry);
@@ -3662,15 +3748,11 @@ function createCountOverlay(count) {
 
 // Per loot item and per creature: in how many battles (of those in the current map/floor filter) it
 // dropped. Keyed like aggregatedLoot / aggregatedCreatures, so a grid entry can look up its own rate.
-let dropRatesScan = null; // { stamp, tally }
+const panelDropRates = createFilterScan(tallyDropBattles);
 
 function getFilteredDropRates() {
-    const previous = canContinueSessionScan(dropRatesScan?.stamp) ? dropRatesScan : null;
-    const stamp = createSessionScanStamp();
-    if (previous && previous.stamp.count === stamp.count) return previous.tally;
-    const tally = tallyDropBattles(stamp.sessions, sessionMatchesFilters, previous?.tally, previous?.stamp.count);
-    dropRatesScan = { stamp, tally };
-    return tally;
+    const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
+    return panelDropRates.read(selectedMapFilter, selectedFloorFilter);
 }
 
 function createDropBattleTally() {
@@ -3728,7 +3810,6 @@ const LOOT_LUCK_TYPES = [
     ['cards', 'mods.huntAnalyzer.cards']
 ];
 const LOOT_LUCK_TOKEN_NAMES = new Set(Object.values(EVENT_TOKEN_NAMES));
-let lootLuckScan = null; // { stamp, tally }
 
 // Inventory key ('runeAr') of a stored loot entry, or null. The icon comes first: it stays right for old
 // battles whose rune was saved under another rune's name.
@@ -4039,12 +4120,8 @@ function computeLootLuck(sessions, matches = () => true, previous = undefined, f
     return tally;
 }
 
-function getFilteredLootLuck() {
-    const previous = canContinueSessionScan(lootLuckScan?.stamp) ? lootLuckScan : null;
-    const stamp = createSessionScanStamp();
-    if (previous && previous.stamp.count === stamp.count) return previous.tally;
-    const tally = computeLootLuck(stamp.sessions, sessionMatchesFilters, previous?.tally, previous?.stamp.count);
-    if (tally) lootLuckScan = { stamp, tally };
+const panelLootLuck = createFilterScan((...scanArgs) => {
+    const tally = computeLootLuck(...scanArgs);
     if (tally?.lost.battles) {
         // The meter assumes that lost battles drop like won ones: far below the expected number here means they do not
         const { battles, actual, expected } = tally.lost;
@@ -4058,12 +4135,37 @@ function getFilteredLootLuck() {
         console.debug(`[Hunt Analyzer] Event tokens: ${actual} / ${expected.toFixed(1)} expected, dropped in ${hits} of ${battles} battles, spread ${(dispersion / battles).toFixed(2)}`);
     }
     return tally;
+});
+
+function getFilteredLootLuck() {
+    const { selectedMapFilter, selectedFloorFilter } = HuntAnalyzerState.ui;
+    return panelLootLuck.read(selectedMapFilter, selectedFloorFilter);
 }
 
 function formatExpectedDrops(expected, formatCount, locale) {
     if (expected > 0 && expected < 0.1) return `<${formatLocaleNumber(0.1, 1, locale)}`;
     return expected < 10 ? formatLocaleNumber(expected, 1, locale) : formatCount(Math.round(expected));
 }
+
+// Drops { loot, creatures, rates } of the matching battles as tile entries. Gold and dust are totals, not drops: no tiles.
+function tallyDrops(sessions, matches, drops = { loot: new Map(), creatures: new Map(), rates: createDropBattleTally() }, from = 0) {
+    for (let i = from; i < sessions.length; i++) {
+        const session = sessions[i];
+        if (!matches(session)) continue;
+        (session.loot || []).forEach((item) => {
+            if (!isGoldOrDustLootItem(item)) mergeAggregateEntry(drops.loot, buildLootAggregateKey(item), item);
+        });
+        (session.creatures || []).forEach((creature) => mergeCreatureAggregateEntry(drops.creatures, creature));
+    }
+    tallyDropBattles(sessions, matches, drops.rates, from);
+    return drops;
+}
+
+// The open map in the Advanced view, and the phone page's own filter
+const advancedDrops = createFilterScan(tallyDrops);
+const advancedLootLuck = createFilterScan(computeLootLuck);
+const remoteDrops = createFilterScan(tallyDrops);
+const remoteLootLuck = createFilterScan(computeLootLuck);
 
 // Word, description and colour for a luck percentile below `below`. An empty colour is the normal text colour. The limits mirror
 // around 0.5 and the outer descriptions state them (1 in 50, 1 in 10, 1 in 4): change both together. The middle levels have none.
@@ -4133,7 +4235,6 @@ function formatLootLuckLogLine(luck, indent = '') {
 // which a click opens too (a phone has no hover).
 function createLootLuckMeter() {
     const meter = document.createElement('div');
-    meter.id = 'mod-loot-luck';
     meter.className = 'ha-luck-meter';
     meter.dataset.haTipLines = '1';
     meter.innerHTML = `
@@ -4149,9 +4250,8 @@ function createLootLuckMeter() {
     return meter;
 }
 
-function updateLootLuckMeter(meter) {
+function updateLootLuckMeter(meter, luck = getFilteredLootLuck()) {
     if (!meter) return;
-    const luck = getFilteredLootLuck();
     const { hasData, level, levelText, levelInfo, parts } = describeLootLuck(luck);
     const setText = (part, text, color = '') => {
         const el = meter.querySelector(`[data-luck="${part}"]`);
@@ -4240,8 +4340,7 @@ function getLootEntryDropBattles(lootEntry, { lootBattlesByKey, lootGroupBattles
         : lootGroupBattlesByKey.get(buildLootGroupKey(lootEntry))) || 0;
 }
 
-function createDropRateOverlay(lootEntry) {
-    const rates = getFilteredDropRates();
+function createDropRateOverlay(lootEntry, rates) {
     return createBattleShareBadge(getLootEntryDropBattles(lootEntry, rates), rates.battles);
 }
 
@@ -4252,8 +4351,7 @@ function getCreatureEntryDropBattles(creatureEntry, { creatureBattlesByKey, crea
         : creatureGroupBattlesByKey.get(buildCreatureGroupKey(creatureEntry))) || 0;
 }
 
-function createCreatureDropRateOverlay(creatureEntry) {
-    const rates = getFilteredDropRates();
+function createCreatureDropRateOverlay(creatureEntry, rates) {
     const { battles } = rates;
     return createBattleShareBadge(
         getCreatureEntryDropBattles(creatureEntry, rates),
@@ -4530,6 +4628,8 @@ class DataProcessor {
       floor: battleFloor,
       isBoosted: !!rewardScreen.isBoosted, // changes the drop chances; null in battles saved before 5.9.5
       ...(kingPool ? { kingPool } : {}),
+      // Length of the battle in game ticks, also when it was skipped. Not shown yet; missing in battles saved before 6.0.12
+      ...(typeof rewardScreen.gameTicks === 'number' ? { gameTicks: rewardScreen.gameTicks } : {}),
       loot: Array.from(aggregatedLootForSession.values()),
       creatures: Array.from(aggregatedCreaturesForSession.values()),
       timestamp: Date.now(),
@@ -4779,6 +4879,21 @@ function selectFloorFilter(value) {
     refreshClearButtonLabel();
 }
 
+// "Go to map" button for the map that getMapName() returns when it is clicked
+function createNavigateButton(getMapName) {
+    const button = createStyledButton('');
+    setHuntIcon(button, 'arrow-right');
+    button.classList.add('ha-nav-button');
+    button.title = getGoToMapLabel();
+    button.setAttribute('aria-label', getGoToMapLabel());
+    button.addEventListener('click', () => {
+        if (!navigateToMap(getMapName())) {
+            showPanelFeedback(document.getElementById(PANEL_ID), getFailedToNavigateMapLabel(), false);
+        }
+    });
+    return button;
+}
+
 function updateMapFilterDropdown() {
     const mapFilterRow = domCache.get("mod-map-filter-row");
     if (!mapFilterRow) return;
@@ -4819,18 +4934,9 @@ function updateMapFilterDropdown() {
     documentClickHandler = () => closeFilterDropdowns();
     document.addEventListener("click", documentClickHandler);
 
-    const navigateButton = createStyledButton('');
-    setHuntIcon(navigateButton, 'arrow-right');
+    const navigateButton = createNavigateButton(() => HuntAnalyzerState.ui.selectedMapFilter);
     navigateButton.id = 'mod-map-filter-navigate-button';
-    navigateButton.classList.add('ha-nav-button');
     navigateButton.style.display = HuntAnalyzerState.ui.selectedMapFilter === 'ALL' ? 'none' : 'inline-flex';
-    navigateButton.title = getGoToMapLabel();
-    navigateButton.setAttribute('aria-label', getGoToMapLabel());
-    navigateButton.addEventListener('click', () => {
-        if (!navigateToSelectedMapFilter()) {
-            showPanelFeedback(document.getElementById(PANEL_ID), getFailedToNavigateMapLabel(), false);
-        }
-    });
 
     mapFilterRow.replaceChildren(mapDropdown, floorDropdown, navigateButton);
 }
@@ -4863,6 +4969,79 @@ function getAvailableFloorFilterValues() {
 // =======================
 // 4. Data Processing Functions
 // =======================
+// Draws loot and creature tiles into their containers; `rates` (tallyDropBattles) covers the same battles
+function syncDropGrids(lootDiv, creatureDiv, lootEntries, creatureEntries, rates, emptyText = null) {
+    const { battles } = rates;
+    const prefix = getGridSignaturePrefix();
+    const lootSync = syncGrid(
+        lootDiv,
+        lootEntries,
+        {
+            emptyText,
+            groupOf: getLootGroup,
+            collapseKind: 'loot',
+            keyOf: (data) => (data.isPart || !data.parts ? buildLootAggregateKey(data) : data.groupKey),
+            signatureOf: (data) => `${prefix}|${data.count}|${data.rarity}|${isFoilCard(data) ? 'foil' : ''}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getLootEntryDropBattles(data, rates), battles)}`,
+            refreshCell: (cell, data) => refreshCellRateTooltip(cell, getLootEntryDropBattles(data, rates), battles),
+            buildCell: (data) => {
+                const cell = createGridEntryCell();
+                const iconWrapper = createGridIconWrapper();
+                const lootVisual = resolveLootGridVisual(data);
+                const lootRate = createDropRateOverlay(data, rates);
+                if (lootRate) lootVisual.appendChild(lootRate);
+                // Every loot tile carries "<name>: <count>"; a tile folding several tiers lists them instead
+                if (data.parts) setLootTierTooltip(lootVisual, data);
+                iconWrapper.appendChild(lootVisual);
+                cell.appendChild(iconWrapper);
+                return cell;
+            }
+        }
+    );
+
+    const creatureSync = syncGrid(
+        creatureDiv,
+        creatureEntries,
+        {
+            emptyText,
+            groupOf: getCreatureGroup,
+            collapseKind: 'creature',
+            keyOf: (data) => (data.isPart || !data.parts ? buildCreatureAggregateKey(data) : data.groupKey),
+            signatureOf: (data) => `${prefix}|${data.count}|${data.tierLevel}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getCreatureEntryDropBattles(data, rates), battles)}`,
+            refreshCell: (cell, data) => refreshCellRateTooltip(cell, getCreatureEntryDropBattles(data, rates), battles),
+            buildCell: (data) => {
+                const cell = createGridEntryCell();
+                const iconWrapper = createGridIconWrapper();
+                const creatureVisual = resolveCreatureGridVisual(data);
+                if (creatureVisual instanceof HTMLElement) {
+                    const creatureRate = createCreatureDropRateOverlay(data, rates);
+                    if (creatureRate) creatureVisual.appendChild(creatureRate);
+                }
+                mountGridVisual(iconWrapper, creatureVisual, '👾');
+                cell.appendChild(iconWrapper);
+                return cell;
+            }
+        }
+    );
+
+    return { built: lootSync.built + creatureSync.built, moved: lootSync.moved + creatureSync.moved };
+}
+
+// Loot and creature lists of the panel's filters and search
+function drawDropLists(lootDiv, creatureDiv) {
+    refreshPanelSectionTitles();
+    const [consolidatedLoot, consolidatedCreatures] = getConsolidatedLootAndCreatures();
+    refreshExpandAllButton(consolidatedLoot, consolidatedCreatures);
+    const synced = syncDropGrids(
+        lootDiv,
+        creatureDiv,
+        expandGroupedEntries(sortLootTiles(filterGridEntriesBySearch(consolidatedLoot, 'loot')), 'loot'),
+        expandGroupedEntries(sortCreatureTiles(filterGridEntriesBySearch(consolidatedCreatures, 'creature')), 'creature'),
+        getFilteredDropRates(),
+        isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null
+    );
+    return { entries: consolidatedLoot.length + consolidatedCreatures.length, ...synced };
+}
+
 // Renders all stored game sessions to the analyzer panel.
 // Keeps one persistent grid per container and only rebuilds cells whose data changed (a battle
 // touches a few drops, but every rate badge shares the battle count, so those cells are re-signed).
@@ -5216,66 +5395,18 @@ function renderAllSessions() {
 
     const startedAt = performance.now();
     dataProcessor.aggregateData();
-    refreshPanelSectionTitles();
-
-    const rates = getFilteredDropRates();
-    const { battles } = rates;
-    const prefix = getGridSignaturePrefix();
-    const [consolidatedLoot, consolidatedCreatures] = getConsolidatedLootAndCreatures();
-    refreshExpandAllButton(consolidatedLoot, consolidatedCreatures);
     const gridsAt = performance.now();
-
-    const lootSync = syncGrid(
-        lootDiv,
-        expandGroupedEntries(sortLootTiles(filterGridEntriesBySearch(consolidatedLoot, 'loot')), 'loot'),
-        {
-            emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
-            groupOf: getLootGroup,
-            collapseKind: 'loot',
-            keyOf: (data) => (data.isPart || !data.parts ? buildLootAggregateKey(data) : data.groupKey),
-            signatureOf: (data) => `${prefix}|${data.count}|${data.rarity}|${isFoilCard(data) ? 'foil' : ''}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getLootEntryDropBattles(data, rates), battles)}`,
-            refreshCell: (cell, data) => refreshCellRateTooltip(cell, getLootEntryDropBattles(data, rates), battles),
-            buildCell: (data) => {
-                const cell = createGridEntryCell();
-                const iconWrapper = createGridIconWrapper();
-                const lootVisual = resolveLootGridVisual(data);
-                // Every loot tile carries "<name>: <count>"; a tile folding several tiers lists them instead
-                if (data.parts) setLootTierTooltip(lootVisual, data);
-                iconWrapper.appendChild(lootVisual);
-                cell.appendChild(iconWrapper);
-                return cell;
-            }
-        }
-    );
-
-    const creatureSync = syncGrid(
-        creatureDiv,
-        expandGroupedEntries(sortCreatureTiles(filterGridEntriesBySearch(consolidatedCreatures, 'creature')), 'creature'),
-        {
-            emptyText: isSearchActive() ? t('mods.huntAnalyzer.searchNoMatches') : null,
-            groupOf: getCreatureGroup,
-            collapseKind: 'creature',
-            keyOf: (data) => (data.isPart || !data.parts ? buildCreatureAggregateKey(data) : data.groupKey),
-            signatureOf: (data) => `${prefix}|${data.count}|${data.tierLevel}|${data.isPart ? 'part' : ''}|${data.parts ? data.parts.length : ''}|${getDropRateSignature(getCreatureEntryDropBattles(data, rates), battles)}`,
-            refreshCell: (cell, data) => refreshCellRateTooltip(cell, getCreatureEntryDropBattles(data, rates), battles),
-            buildCell: (data) => {
-                const cell = createGridEntryCell();
-                const iconWrapper = createGridIconWrapper();
-                const creatureVisual = resolveCreatureGridVisual(data);
-                if (creatureVisual instanceof HTMLElement) {
-                    const creatureRate = createCreatureDropRateOverlay(data);
-                    if (creatureRate) creatureVisual.appendChild(creatureRate);
-                }
-                mountGridVisual(iconWrapper, creatureVisual, '👾');
-                cell.appendChild(iconWrapper);
-                return cell;
-            }
-        }
-    );
+    // The Advanced view covers the lists; they are drawn again when it closes
+    const { entries, built, moved } = HuntAnalyzerState.settings.advancedOpen
+        ? { entries: 0, built: 0, moved: 0 }
+        : drawDropLists(lootDiv, creatureDiv);
 
     const tooltipAt = performance.now();
-    refreshHuntTooltip(lootSync.moved + creatureSync.moved > 0);
+    refreshHuntTooltip(moved > 0);
     const statsAt = performance.now();
+    // Settings that change the tiles (drop rates) also apply to the open map details
+    const advancedView = domCache.get('ha-advanced');
+    if (advancedView) advancedView.drawn = null;
     updatePanelDisplay(); // Update overall rates after rendering all sessions
     const endedAt = performance.now();
     recordTiming(
@@ -5284,7 +5415,7 @@ function renderAllSessions() {
         endedAt - startedAt,
         `${(endedAt - startedAt).toFixed(1)}ms: totals ${(gridsAt - startedAt).toFixed(1)}, tiles ${(tooltipAt - gridsAt).toFixed(1)}, ` +
         `tooltip ${(statsAt - tooltipAt).toFixed(1)}, stats ${(endedAt - statsAt).toFixed(1)} | ` +
-        `${consolidatedLoot.length + consolidatedCreatures.length} entries, ${lootSync.built + creatureSync.built} built, ${lootSync.moved + creatureSync.moved} moved`
+        `${entries} entries, ${built} built, ${moved} moved`
     );
 }
 
@@ -5801,6 +5932,98 @@ function ingestSessionIntoMapGroup(group, session, overallStartTime) {
         if (creature.isShiny) group.totalShiny += creature.count;
         if (creature.isSealed) group.totalSealed += creature.count;
     });
+}
+
+// Hourly rates of a map or floor need this much battle time: a few skipped battles would show millions per hour.
+const MIN_BREAKDOWN_RATE_MS = 10 * 60 * 1000;
+
+// Battles, gold, experience, dust and battle time per map and per floor, for the Advanced view and the phone page.
+// Returns { map, floor }: lists of [name or floor, part], maps by most battles and floors ascending ('UNKNOWN' last).
+// The result stays the same object until the data changes.
+function getHuntBreakdown(mapFilter, floorFilter) {
+    const { includeCreatureSellValue, includeDisenchantedEquipments } = HuntAnalyzerState.settings;
+    const dustKey = includeDisenchantedEquipments !== false ? 'total' : 'lootDust';
+    const key = `breakdown\u0000${mapFilter}\u0000${floorFilter}\u0000${includeCreatureSellValue}\u0000${includeDisenchantedEquipments}`;
+    return memoizeForSessions(key, (sessions) => {
+        const addToPart = (parts, name, session, gold, dust) => {
+            if (!parts.has(name)) parts.set(name, { battles: 0, gold: 0, experience: 0, dust: 0, ...createBattleTimeTally() });
+            const part = parts.get(name);
+            part.battles += 1;
+            part.gold += gold;
+            part.experience += sessionStoredExperience(session);
+            part.dust += dust;
+            addSessionToBattleTimeTally(part, session);
+        };
+        const copyParts = (parts) => new Map(Array.from(parts, ([name, part]) => [name, { ...part }]));
+        const { map, floor } = tallySessions(key, sessions, () => ({ map: new Map(), floor: new Map() }), (tally, session) => {
+            if (!sessionMatchesMapFilter(session, mapFilter) || !sessionMatchesFloorFilter(session, floorFilter)) return;
+            const gold = getEffectiveSessionGold(session);
+            const dust = getSessionDustBreakdown(session)[dustKey];
+            addToPart(tally.map, session.roomName || 'UNKNOWN', session, gold, dust);
+            addToPart(tally.floor, Number.isInteger(session.floor) ? session.floor : 'UNKNOWN', session, gold, dust);
+        }, (tally) => ({ map: copyParts(tally.map), floor: copyParts(tally.floor) }));
+        const floorOrder = (value) => (value === 'UNKNOWN' ? Number.MAX_SAFE_INTEGER : value);
+        return {
+            map: Array.from(map).sort((x, y) => y[1].battles - x[1].battles),
+            floor: Array.from(floor).sort((x, y) => floorOrder(x[0]) - floorOrder(y[0]))
+        };
+    });
+}
+
+// Sums of the battles in a map/floor filter, for the map details in the Advanced view and the phone page's totals.
+// The result stays the same object until the data changes.
+function getHuntDetails(mapFilter, floorFilter) {
+    const { includeCreatureSellValue, includeDisenchantedEquipments } = HuntAnalyzerState.settings;
+    const countsDisenchants = includeDisenchantedEquipments !== false;
+    const key = `details\u0000${mapFilter}\u0000${floorFilter}\u0000${includeCreatureSellValue}\u0000${includeDisenchantedEquipments}`;
+    return memoizeForSessions(key, (sessions) => tallySessions(key, sessions, () => ({
+        battles: 0, wins: 0, losses: 0, gold: 0, lootGold: 0, creatureGold: 0, experience: 0,
+        dust: 0, lootDust: 0, disenchantDust: 0, squeezeDust: 0, creatures: 0, equipment: 0,
+        runes: 0, shiny: 0, sealed: 0, stamina: 0, staminaRecovered: 0, ...createBattleTimeTally()
+    }), (sums, session) => {
+        if (!sessionMatchesMapFilter(session, mapFilter) || !sessionMatchesFloorFilter(session, floorFilter)) return;
+        sums.battles += 1;
+        if (session.victory === true) sums.wins += 1;
+        else if (session.victory === false) sums.losses += 1;
+        const gold = getEffectiveSessionGold(session);
+        const { gold: lootGold } = getSessionGoldAndDust(session);
+        sums.gold += gold;
+        sums.lootGold += lootGold;
+        sums.creatureGold += gold - lootGold;
+        sums.experience += sessionStoredExperience(session);
+        const dust = getSessionDustBreakdown(session);
+        sums.lootDust += dust.lootDust;
+        // Dust and gold sources that are switched off in the settings stay 0
+        if (countsDisenchants) {
+            sums.disenchantDust += dust.equipmentDisenchantDust;
+            sums.squeezeDust += dust.creatureSqueezeDust;
+        }
+        sums.dust += countsDisenchants ? dust.total : dust.lootDust;
+        sums.creatures += getSessionCreatureDropCount(session);
+        sums.equipment += getSessionEquipmentDropCount(session);
+        (session.loot || []).forEach((item) => {
+            if (!item.isEquipment && RUNE_NAME_RE.test(item.originalName)) sums.runes += item.count || 0;
+        });
+        (session.creatures || []).forEach((creature) => {
+            if (creature.isShiny) sums.shiny += creature.count || 0;
+            if (creature.isSealed) sums.sealed += creature.count || 0;
+        });
+        sums.stamina += session.staminaSpent || 0;
+        sums.staminaRecovered += session.staminaRecovered || 0;
+        addSessionToBattleTimeTally(sums, session);
+    }));
+}
+
+// Value per hour of battle time, or null below MIN_BREAKDOWN_RATE_MS
+function getBreakdownRate(part, value) {
+    const ms = getBattleTimeTallyMs(part) || 0;
+    return ms >= MIN_BREAKDOWN_RATE_MS ? value / (ms / MS_PER_HOUR) : null;
+}
+
+// The same rate spread over battle and idle time
+function getBreakdownRateWithIdle(part, value) {
+    const ms = getBattleTimeTallyMs(part) || 0;
+    return ms >= MIN_BREAKDOWN_RATE_MS ? value / ((ms + part.idleMs) / MS_PER_HOUR) : null;
 }
 
 // " — 65% of battles" for a Map Analysis loot/creature line: share of the map's battles (within the
@@ -6352,6 +6575,261 @@ function createDropSection({ containerClassName, titleId, displayId, icon }) {
     container.appendChild(scrollArea);
 
     return { container, titleContainer, title, displayDiv };
+}
+
+// Advanced view: battles, gold/h, exp/h and dust of the filtered battles, by map or by floor.
+// Clicking a map shows its details, with a back and a go-to-map button in place of the tabs.
+function createAdvancedSection() {
+    const container = document.createElement('div');
+    container.className = 'ha-advanced-container frame-pressed-1 surface-dark';
+    container.style.cssText = 'display:none;flex-direction:column;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;gap:2px;';
+    const tabs = window.BAPanelStyle.tabBar([
+        { id: 'map', label: t('mods.huntAnalyzer.byMap') },
+        { id: 'floor', label: t('mods.huntAnalyzer.byFloor') }
+    ], {
+        active: HuntAnalyzerState.settings.advancedTab,
+        onSelect: (id) => {
+            savePanelSetting('advancedTab', id);
+            tabs.setActive(id);
+            refreshAdvancedSection();
+        }
+    });
+
+    const detailsHeader = document.createElement('div');
+    detailsHeader.style.cssText = 'display:none;align-items:center;gap:6px;flex:0 0 auto;margin:0 2px;';
+    const backButton = createStyledButton('');
+    setHuntIcon(backButton, 'arrow-left');
+    backButton.classList.add('ha-nav-button');
+    backButton.title = t('common.back');
+    backButton.setAttribute('aria-label', t('common.back'));
+    const detailsTitle = document.createElement('span');
+    detailsTitle.className = 'pixel-font-16 truncate text-whiteBrightest';
+    detailsTitle.style.cssText = 'flex:1 1 auto;min-width:0;';
+    detailsHeader.append(backButton, detailsTitle, createNavigateButton(() => HuntAnalyzerState.ui.advancedMap));
+    const luckMeter = createLootLuckMeter();
+    luckMeter.style.cssText = 'display:none;flex:0 0 auto;margin:2px 4px;';
+
+    const content = document.createElement('div');
+    const tables = document.createElement('div');
+    // Loot and creature tiles of the open map; kept between redraws, so unchanged tiles stay
+    const drops = document.createElement('div');
+    drops.className = 'ha-map-drops';
+    const [lootDiv, creatureDiv] = [0, 1].map(() => {
+        const list = document.createElement('div');
+        list.style.padding = '4px 4px 0';
+        drops.appendChild(list);
+        return list;
+    });
+    content.append(tables, drops);
+    const scrollArea = createNativeScrollArea(content);
+    scrollArea.style.flex = '1 1 auto';
+    scrollArea.style.minHeight = '0';
+    const viewport = content.parentElement;
+
+    let listScrollTop = 0;
+    const openMap = (event) => {
+        const mapName = event.target.closest('tr[data-map]')?.dataset.map;
+        if (!mapName) return;
+        listScrollTop = viewport.scrollTop;
+        HuntAnalyzerState.ui.advancedMap = mapName;
+        refreshAdvancedSection();
+        viewport.scrollTop = 0;
+        backButton.focus({ preventScroll: true });
+    };
+    // A new column starts with its highest value first (names: lowest first); clicking it again turns the order around
+    const sortBy = (header) => {
+        const { sort: key, kind } = header.dataset;
+        const { advancedSort } = HuntAnalyzerState.settings;
+        const desc = advancedSort[kind].key === key ? !advancedSort[kind].desc : key !== 'name';
+        savePanelSetting('advancedSort', { ...advancedSort, [kind]: { key, desc } });
+        domCache.get('ha-advanced').drawn = null;
+        refreshAdvancedSection();
+    };
+    const activate = (event) => {
+        const header = event.target.closest('th[data-sort]');
+        if (header) sortBy(header);
+        else openMap(event);
+        return header;
+    };
+    content.addEventListener('click', activate);
+    content.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        const header = activate(event);
+        // The table was redrawn: keep the keyboard focus on the same column
+        if (header) content.querySelector(`th[data-sort="${header.dataset.sort}"]`)?.focus();
+    });
+    backButton.addEventListener('click', () => {
+        HuntAnalyzerState.ui.advancedMap = null;
+        refreshAdvancedSection();
+        viewport.scrollTop = listScrollTop;
+    });
+
+    container.append(tabs.bar, detailsHeader, luckMeter, scrollArea);
+    domCache.set('ha-advanced', { tabBar: tabs.bar, detailsHeader, detailsTitle, luckMeter, tables, drops, lootDiv, creatureDiv, drawn: null, dropsMap: null });
+    return container;
+}
+
+function createBreakdownTable(headers, rows) {
+    const table = document.createElement('table');
+    table.className = 'ha-breakdown pixel-font-14 text-whiteRegular';
+    table.append(createBreakdownRow('th', headers, 'surface-dark text-whiteBrightest'), ...rows);
+    return table;
+}
+
+// A null value is a rate without enough battle time yet
+function createBreakdownRow(tag, values, className = '') {
+    const tr = document.createElement('tr');
+    values.forEach((value, index) => {
+        const cell = document.createElement(tag);
+        cell.className = className;
+        cell.textContent = value ?? '-';
+        if (value === null) cell.title = t('mods.huntAnalyzer.rateNeedsTime');
+        else if (index === 0) cell.title = value;
+        tr.appendChild(cell);
+    });
+    return tr;
+}
+
+// `parts` in the order chosen by clicking a column. Unknown names and rates without enough battle time stay last.
+function sortBreakdownParts(kind, parts) {
+    const { key, desc } = HuntAnalyzerState.settings.advancedSort[kind];
+    const valueOf = ([name, part]) => {
+        if (key === 'name') return name === 'UNKNOWN' ? null : name;
+        return key === 'gold' || key === 'experience' ? getBreakdownRate(part, part[key]) : part[key];
+    };
+    return parts.map((entry) => ({ entry, value: valueOf(entry) })).sort((x, y) => {
+        if (x.value === null || y.value === null) return (x.value === null) - (y.value === null);
+        const order = typeof x.value === 'string' ? NAME_COLLATOR.compare(x.value, y.value) : x.value - y.value;
+        return desc ? -order : order;
+    }).map(({ entry }) => entry);
+}
+
+// One row per map or floor (`parts` from getHuntBreakdown)
+function createPartsTable(kind, parts) {
+    const isMap = kind === 'map';
+    const formatRate = (rate) => (rate == null ? null : formatCompactInt(rate));
+    const rows = sortBreakdownParts(kind, parts).map(([name, part]) => {
+        const isUnknownMap = isMap && name === 'UNKNOWN';
+        const label = isUnknownMap ? t('mods.huntAnalyzer.notAvailable') : isMap ? name : getFloorFilterLabel(name);
+        const tr = createBreakdownRow('td', [
+            label,
+            formatCompactInt(part.battles),
+            formatRate(getBreakdownRate(part, part.gold)),
+            formatRate(getBreakdownRate(part, part.experience)),
+            formatCompactInt(part.dust)
+        ]);
+        if (isMap && !isUnknownMap) {
+            tr.dataset.map = name;
+            tr.tabIndex = 0;
+        }
+        return tr;
+    });
+    if (rows.length === 0) {
+        const empty = createBreakdownRow('td', [t('mods.huntAnalyzer.noSessionsRecorded')], 'ha-grid-empty');
+        empty.cells[0].colSpan = 5;
+        rows.push(empty);
+    }
+    const table = createBreakdownTable([
+        t(isMap ? 'mods.huntAnalyzer.room' : 'mods.huntAnalyzer.floor'),
+        t('mods.huntAnalyzer.sessions'),
+        t('mods.huntAnalyzer.goldPerHour'),
+        t('mods.huntAnalyzer.expPerHour'),
+        t('mods.huntAnalyzer.dust')
+    ], rows);
+    const { key: sortKey, desc } = HuntAnalyzerState.settings.advancedSort[kind];
+    ['name', 'battles', 'gold', 'experience', 'dust'].forEach((key, index) => {
+        const header = table.rows[0].cells[index];
+        header.dataset.sort = key;
+        header.dataset.kind = kind;
+        header.tabIndex = 0;
+        if (key === sortKey) header.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+    });
+    return table;
+}
+
+// Details of one map: result and time, then each resource in total, per hour and per battle
+function createMapDetailsTables(details) {
+    const label = (key) => t(`mods.huntAnalyzer.${key}`);
+    // Averages below 10 keep two decimals (0.03 shiny per battle)
+    const formatAverage = (value) => (Math.abs(value) < 10
+        ? formatLocaleNumber(value, { maximumFractionDigits: 2 })
+        : formatCompactInt(value));
+    const battleMs = getBattleTimeTallyMs(details);
+    const formatRate = (rate) => (rate == null ? null : formatAverage(rate));
+    const perStamina = (value) => (details.stamina > 0 ? formatAverage(value / details.stamina) : '-');
+    const summary = document.createElement('table');
+    summary.className = 'ha-breakdown pixel-font-14 text-whiteRegular';
+    [
+        [label('winLoss'), `${details.wins}/${details.losses} (${getWinRatePercent(details.wins, details.losses)}%)`],
+        [label('battleTime'), battleMs == null ? '-' : formatTime(battleMs)],
+        [label('averageBattle'), battleMs == null ? '-' : formatTime(battleMs / details.battles)],
+        [label('idle'), battleMs == null ? '-' : formatTime(details.idleMs)],
+        [label('goldPerHourIdle'), formatRate(getBreakdownRateWithIdle(details, details.gold))],
+        [label('expPerHourIdle'), formatRate(getBreakdownRateWithIdle(details, details.experience))],
+        [label('goldPerStamina'), perStamina(details.gold)],
+        [label('expPerStamina'), perStamina(details.experience)]
+    ].forEach((values) => summary.appendChild(createBreakdownRow('td', values)));
+
+    const rows = [
+        ['sessions', 'battles'], ['gold', 'gold'],
+        // Where the gold came from; pointless while all of it is loot
+        ...(details.creatureGold > 0 ? [['goldFromLoot', 'lootGold'], ['goldFromCreatures', 'creatureGold']] : []),
+        ['experience', 'experience'], ['dust', 'dust'], ['runes', 'runes'],
+        ['equipment', 'equipment'], ['creatures', 'creatures'], ['shiny', 'shiny'], ['sealed', 'sealed'], ['stamina', 'stamina']
+    ].map(([labelKey, key]) => createBreakdownRow('td', [
+        label(labelKey),
+        formatCompactInt(details[key]),
+        formatRate(getBreakdownRate(details, details[key])),
+        key === 'battles' ? '' : formatAverage(details[key] / details.battles)
+    ]));
+    return [summary, createBreakdownTable(['', label('total'), '/h', `/${label('expSessionAbbr')}`], rows)];
+}
+
+// Runs with every panel update; the tables are only redrawn when their numbers or the view changed.
+function refreshAdvancedSection() {
+    const view = domCache.get('ha-advanced');
+    const { ui, settings } = HuntAnalyzerState;
+    if (!view || !settings.advancedOpen || panelState.mode === LAYOUT_MODES.MINIMIZED) return;
+    const breakdown = getHuntBreakdown(ui.selectedMapFilter, ui.selectedFloorFilter);
+    // Back to the tables when the open map was cleared or filtered out
+    if (ui.advancedMap !== null && !breakdown.map.some(([name]) => name === ui.advancedMap)) ui.advancedMap = null;
+    const mapName = ui.advancedMap;
+    const data = mapName === null ? breakdown[settings.advancedTab] : getHuntDetails(mapName, ui.selectedFloorFilter);
+    // Outside the redrawn part: the game's drop chances can become readable later than the numbers
+    if (mapName !== null) updateLootLuckMeter(view.luckMeter, advancedLootLuck.read(mapName, ui.selectedFloorFilter));
+    if (view.drawn === data) return;
+    view.drawn = data;
+
+    view.tabBar.style.display = mapName === null ? '' : 'none';
+    view.detailsHeader.style.display = mapName === null ? 'none' : 'flex';
+    view.luckMeter.style.display = mapName === null ? 'none' : 'flex';
+    view.detailsTitle.textContent = mapName ?? '';
+    view.detailsTitle.title = mapName ?? '';
+    view.drops.style.display = mapName === null ? 'none' : '';
+    if (mapName === null) {
+        view.tables.replaceChildren(createPartsTable(settings.advancedTab, data));
+        return;
+    }
+    const { floor: floors } = getHuntBreakdown(mapName, ui.selectedFloorFilter);
+    view.tables.replaceChildren(...createMapDetailsTables(data), createPartsTable('floor', floors));
+    drawMapDrops(view, mapName);
+}
+
+function drawMapDrops(view, mapName) {
+    const { lootDiv, creatureDiv } = view;
+    if (view.dropsMap !== mapName) {
+        // Tiles of another map can look the same but list other tiers in their tooltip: start over
+        lootDiv._haGrid = null;
+        creatureDiv._haGrid = null;
+        view.dropsMap = mapName;
+    }
+    const { loot, creatures, rates } = advancedDrops.read(mapName, HuntAnalyzerState.ui.selectedFloorFilter);
+    const lootEntries = expandGroupedEntries(sortLootTiles(consolidateLootEntries(Array.from(loot.values()))), 'loot', false);
+    const creatureEntries = expandGroupedEntries(sortCreatureTiles(consolidateCreatureEntries(Array.from(creatures.values()))), 'creature', false);
+    const { moved } = syncDropGrids(lootDiv, creatureDiv, lootEntries, creatureEntries, rates);
+    lootDiv.style.display = lootEntries.length ? '' : 'none';
+    creatureDiv.style.display = creatureEntries.length ? '' : 'none';
+    refreshHuntTooltip(moved > 0);
 }
 
 // =======================
@@ -7028,6 +7506,7 @@ function createAutoplayAnalyzerPanel() {
     const summaryGrid = document.createElement('div');
     summaryGrid.className = 'ha-rates-grid';
     const lootLuckMeter = createLootLuckMeter();
+    lootLuckMeter.id = 'mod-loot-luck';
     summaryGrid.append(expRateElement, lootLuckMeter);
 
     // Groups of rows with a separator in front of all but the first; updateLiveGroupSeparators() hides the unneeded ones
@@ -7080,6 +7559,8 @@ function createAutoplayAnalyzerPanel() {
         displayId: "mod-creature-drop-display"
     });
 
+    const advancedContainer = createAdvancedSection();
+
     // 5. Bottom Controls
     const buttonContainer = document.createElement("div");
     buttonContainer.className = "button-container frame-pressed-1 surface-dark";
@@ -7109,6 +7590,23 @@ function createAutoplayAnalyzerPanel() {
     buttonContainer.appendChild(clearButton);
     buttonContainer.appendChild(copyLogButton);
 
+    const advancedButton = createStyledButton(t('common.advanced'));
+    advancedButton.title = t('mods.huntAnalyzer.advancedTooltip');
+    const syncAdvancedButton = () => {
+        const { advancedOpen } = HuntAnalyzerState.settings;
+        window.BAPanelStyle.setTabActive(advancedButton, advancedOpen);
+        advancedButton.style.color = advancedOpen ? 'rgb(248, 200, 16)' : '';
+        advancedButton.setAttribute('aria-pressed', String(advancedOpen));
+    };
+    syncAdvancedButton();
+    advancedButton.addEventListener('click', () => {
+        savePanelSetting('advancedOpen', !HuntAnalyzerState.settings.advancedOpen);
+        syncAdvancedButton();
+        updatePanelLayout(panel);
+        renderAllSessions();
+    });
+    buttonContainer.appendChild(advancedButton);
+
     // --- COLUMN WRAPPER for left column in horizontal mode ---
     const leftColumn = document.createElement("div");
     leftColumn.className = "analyzer-left-column";
@@ -7130,6 +7628,7 @@ function createAutoplayAnalyzerPanel() {
     frame.appendChild(searchContainer);
     frame.appendChild(lootContainer);
     frame.appendChild(creatureDropContainer);
+    frame.appendChild(advancedContainer);
 
     // Cache DOM elements
     domCache.set("mod-loot-display", lootDisplayDiv);
@@ -7161,6 +7660,7 @@ function createAutoplayAnalyzerPanel() {
     panel._searchContainer = searchContainer;
     panel._lootContainer = lootContainer;
     panel._creatureDropContainer = creatureDropContainer;
+    panel._advancedContainer = advancedContainer;
 
     document.body.appendChild(panel);
 
@@ -7494,6 +7994,7 @@ function updatePanelDisplay() {
     
     // Get cached DOM elements
     refreshPanelLiveStats();
+    refreshAdvancedSection();
 
     // Update room ID display
     if (domCache.get("mod-room-id-display")) {
@@ -7547,7 +8048,9 @@ function updatePanelPosition() {
 function fitVerticalMinHeight(panel) {
     if (panelState.mode !== LAYOUT_MODES.VERTICAL || !panel.isConnected) return;
     const frame = getPanelFrame(panel);
-    const sections = [panel._lootContainer, panel._creatureDropContainer];
+    const sections = HuntAnalyzerState.settings.advancedOpen
+        ? [panel._advancedContainer]
+        : [panel._lootContainer, panel._creatureDropContainer];
     const fixed = [...frame.children].filter((el) => !sections.includes(el) && el.offsetParent);
     if (fixed.length === 0) return;
     const cs = getComputedStyle(frame);
@@ -7578,6 +8081,9 @@ function updatePanelLayout(panel) {
     const searchContainer = panel._searchContainer;
     const lootContainer = panel._lootContainer;
     const creatureDropContainer = panel._creatureDropContainer;
+    // Takes the place of the search box and both lists while the Advanced view is on
+    const advancedContainer = panel._advancedContainer;
+    const { advancedOpen } = HuntAnalyzerState.settings;
 
     // Always set fixed/flexible sizing regardless of layout
     if (leftColumn) {
@@ -7617,19 +8123,21 @@ function updatePanelLayout(panel) {
         if (searchContainer) searchContainer.style.display = 'none';
         if (lootContainer) lootContainer.style.display = 'none';
         if (creatureDropContainer) creatureDropContainer.style.display = 'none';
+        if (advancedContainer) advancedContainer.style.display = 'none';
         if (buttonContainer) buttonContainer.style.display = 'none';
     } else {
         // Show containers when not minimized
         if (mapFilterContainer) {
             mapFilterContainer.style.display = 'flex';
         }
-        if (searchContainer) searchContainer.style.display = 'block';
+        if (searchContainer) searchContainer.style.display = advancedOpen ? 'none' : 'block';
+        if (advancedContainer) advancedContainer.style.display = advancedOpen ? 'flex' : 'none';
         if (lootContainer) {
-            lootContainer.style.display = 'flex';
+            lootContainer.style.display = advancedOpen ? 'none' : 'flex';
             lootContainer.style.flexDirection = 'column';
         }
         if (creatureDropContainer) {
-            creatureDropContainer.style.display = 'flex';
+            creatureDropContainer.style.display = advancedOpen ? 'none' : 'flex';
             creatureDropContainer.style.flexDirection = 'column';
         }
         if (buttonContainer) buttonContainer.style.display = 'flex';
@@ -7657,6 +8165,7 @@ function updatePanelLayout(panel) {
         if (mapFilterContainer) mapFilterContainer.style.order = '';
         if (lootContainer) lootContainer.style.order = '1';
         if (creatureDropContainer) creatureDropContainer.style.order = '2';
+        if (advancedContainer) advancedContainer.style.order = '3';
         // leftColumn (always created with the panel) holds header, live stats, buttons, map filter
         if (leftColumn) {
             if (leftColumn.children[0] !== topHeaderContainer) leftColumn.insertBefore(topHeaderContainer, leftColumn.firstChild);
@@ -7665,8 +8174,8 @@ function updatePanelLayout(panel) {
             if (leftColumn.children[3] !== mapFilterContainer) leftColumn.appendChild(mapFilterContainer);
             if (searchContainer && leftColumn.children[4] !== searchContainer) leftColumn.appendChild(searchContainer);
         }
-        // Ensure panel order: leftColumn, loot, creatures
-        [leftColumn, lootContainer, creatureDropContainer].forEach((el, idx) => {
+        // Ensure panel order: leftColumn, loot, creatures, advanced
+        [leftColumn, lootContainer, creatureDropContainer, advancedContainer].forEach((el, idx) => {
             if (el && !frame.contains(el)) {
                 frame.appendChild(el);
             } else if (el && frame.children[idx] !== el) {
@@ -7679,6 +8188,7 @@ function updatePanelLayout(panel) {
         if (mapFilterContainer) mapFilterContainer.style.order = '';
         if (lootContainer) lootContainer.style.order = '';
         if (creatureDropContainer) creatureDropContainer.style.order = '';
+        if (advancedContainer) advancedContainer.style.order = '';
         // Remove leftColumn if present (vertical mode doesn't use it)
         if (leftColumn && frame.contains(leftColumn)) {
             while (leftColumn.firstChild) {
@@ -7687,7 +8197,7 @@ function updatePanelLayout(panel) {
             frame.removeChild(leftColumn);
         }
         // Ensure all containers are in the panel and in correct order
-        const elements = [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, searchContainer, lootContainer, creatureDropContainer];
+        const elements = [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, searchContainer, lootContainer, creatureDropContainer, advancedContainer];
         elements.forEach((el, idx) => {
             if (el && !frame.contains(el)) {
                 frame.appendChild(el);
@@ -7701,10 +8211,11 @@ function updatePanelLayout(panel) {
         if (mapFilterContainer) mapFilterContainer.style.order = '';
         if (lootContainer) lootContainer.style.order = '';
         if (creatureDropContainer) creatureDropContainer.style.order = '';
+        if (advancedContainer) advancedContainer.style.order = '';
         // Remove leftColumn if present
         if (leftColumn && frame.contains(leftColumn)) frame.removeChild(leftColumn);
-        // Always remove all six elements from the frame, then append in correct order
-        [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, searchContainer, lootContainer, creatureDropContainer].forEach(el => {
+        // Always remove all these elements from the frame, then append in correct order
+        [topHeaderContainer, liveDisplaySection, buttonContainer, mapFilterContainer, searchContainer, lootContainer, creatureDropContainer, advancedContainer].forEach(el => {
             if (el && el.parentNode === frame) frame.removeChild(el);
         });
         [topHeaderContainer, liveDisplaySection].forEach(el => {
@@ -8261,6 +8772,7 @@ async function cleanupHuntAnalyzer() {
         sessionMemoKey = null;
         settledScans.clear();
         settledScanSessions = null;
+        filterScans.forEach((scan) => { scan.last = null; });
         huntAnalyzerPendingCreatureSellEvents.length = 0;
         huntAnalyzerPendingDisenchantDustEvents.length = 0;
         huntAnalyzerLastObservedPlantGold = null;
@@ -8355,75 +8867,75 @@ const huntRemoteLuckText = (key) => REMOTE_LUCK_TEXTS[key.split('.').pop()] || t
 // Tab for the phone page (window.SuperModRemote in client.js): the map/floor filter, then the totals, loot luck
 // and loot tiles of the battles it matches, on one page. Only the filter can be edited.
 function huntRemoteSchema() {
-    const filter = huntRemoteGetFilter();
-    const report = huntRemoteReport(filter);
-    const { group } = report;
-    const isUnfiltered = filter.map === 'ALL' && filter.floor === 'ALL';
-    const hours = (getBattleTimeTallyMs(group.battleTime) || 0) / MS_PER_HOUR;
+    const { map, floor } = huntRemoteGetScope();
+    const details = getHuntDetails(map, floor);
+    const breakdown = getHuntBreakdown(map, floor);
+    const isUnfiltered = map === 'ALL' && floor === 'ALL';
+    const battleMs = getBattleTimeTallyMs(details) || 0;
     // The Dragon Plant belongs to no map, so it counts only without a filter
     const dragonPlant = isUnfiltered ? getDragonPlantTooltipDetails() : null; // null too when its setting is off
     const dragonPlantGold = dragonPlant ? dragonPlant.totalBonusGold : 0;
-    const gold = group.totalGold + dragonPlantGold;
-    const { includeCreatureSellValue, includeDisenchantedEquipments } = HuntAnalyzerState.settings;
-    const countsDisenchants = includeDisenchantedEquipments !== false;
-    const dust = countsDisenchants ? group.totalDust : group.totalLootDust;
-    const idleMs = group.battleTime.idleMs;
-    const totalHours = hours + idleMs / MS_PER_HOUR;
+    const gold = details.gold + dragonPlantGold;
     // Same sums as the panel and the copied summary: 1 stamina regenerates per minute of battle time
-    const staminaBack = report.staminaRecovered + Math.floor(hours * 60);
-    const staminaNet = staminaBack - group.totalStamina;
+    const staminaBack = details.staminaRecovered + Math.floor(battleMs / 60000);
     const n = huntRemoteCount;
-    const perHour = (value) => (hours > 0 ? n(value / hours) + '/h' : '-');
-    const { wins, losses } = group;
+    // Same minimum battle time as the tables and the Advanced view
+    const formatRate = (rate) => (rate == null ? '-' : n(rate) + '/h');
+    const perHour = (value) => formatRate(getBreakdownRate(details, value));
+    const hasRates = battleMs >= MIN_BREAKDOWN_RATE_MS;
+    const { wins, losses } = details;
     const winRate = wins + losses > 0 ? getWinRatePercent(wins, losses) + '%' : '-';
     const line = (label, value) => ({ type: 'stat', label: label + ': ' + value });
+    const totalLine = (label, value) => line(label, n(value) + ' (' + perHour(value) + ')');
     const sourceLine = (label, value) => (value > 0 ? [line(label, n(value))] : []);
+    const idleLine = (label, value) => (hasRates && details.idleMs > 0
+        ? [line(label, formatRate(getBreakdownRateWithIdle(details, value)))]
+        : []);
     return [
         ...huntRemoteFilterFields(),
         { type: 'heading', label: 'Totals' },
         // The first stat row (battles) is the Home tab's summary.
-        line('Battles', n(group.sessions) + ' (' + perHour(group.sessions) + ')'),
+        totalLine('Battles', details.battles),
         line('Wins / losses', n(wins) + ' / ' + n(losses) + ' (' + winRate + ')'),
-        line('Battle time', hours > 0 ? formatTime(hours * MS_PER_HOUR) : '-'),
-        line('Idle time', hours > 0 ? formatTime(idleMs) : '-'),
-        line('Gold', n(gold) + ' (' + perHour(gold) + ')'),
-        ...sourceLine('Gold from loot', group.totalLootGold),
-        ...(includeCreatureSellValue !== false ? sourceLine('Gold from creatures', group.totalCreatureSellGold) : []),
+        line('Battle time', battleMs > 0 ? formatTime(battleMs) : '-'),
+        line('Idle time', battleMs > 0 ? formatTime(details.idleMs) : '-'),
+        totalLine('Gold', gold),
+        ...sourceLine('Gold from loot', details.lootGold),
+        ...sourceLine('Gold from creatures', details.creatureGold),
         ...sourceLine('Gold from Dragon Plant', dragonPlantGold),
-        ...(hours > 0 && idleMs > 0 ? [line('Gold with idle time', n(gold / totalHours) + '/h')] : []),
-        line('Experience', n(group.totalExperience) + ' (' + perHour(group.totalExperience) + ')'),
-        ...(hours > 0 && idleMs > 0 ? [line('Experience with idle time', n(group.totalExperience / totalHours) + '/h')] : []),
-        line('Creatures', n(group.totalCreatures) + ' (' + perHour(group.totalCreatures) + ')'),
-        line('Equipment', n(group.totalEquipment) + ' (' + perHour(group.totalEquipment) + ')'),
-        line('Runes', n(report.runes) + ' (' + perHour(report.runes) + ')'),
-        line('Dust', n(dust) + ' (' + perHour(dust) + ')'),
-        ...sourceLine('Dust from loot', group.totalLootDust),
-        ...(countsDisenchants ? [
-            ...sourceLine('Dust from disenchants', group.totalDisenchantDust),
-            ...sourceLine('Dust from squeezes', group.totalCreatureSqueezeDust)
-        ] : []),
-        line('Shiny / sealed', n(group.totalShiny) + ' / ' + n(group.totalSealed)),
-        line('Stamina spent / recovered', n(group.totalStamina) + ' / ' + n(report.staminaRecovered)),
-        ...(hours > 0 ? [line('Stamina per hour', perHour(group.totalStamina) + ' (net ' + perHour(staminaNet) + ')')] : []),
-        ...(group.totalStamina > 0 ? [
-            line('Stamina recovery', Math.round(staminaBack / group.totalStamina * 100) + '%'),
-            line('Gold per stamina', (gold / group.totalStamina).toFixed(2)),
-            line('Battles per stamina', (group.sessions / group.totalStamina).toFixed(3))
+        ...idleLine('Gold with idle time', gold),
+        totalLine('Experience', details.experience),
+        ...idleLine('Experience with idle time', details.experience),
+        totalLine('Creatures', details.creatures),
+        totalLine('Equipment', details.equipment),
+        totalLine('Runes', details.runes),
+        totalLine('Dust', details.dust),
+        ...sourceLine('Dust from loot', details.lootDust),
+        ...sourceLine('Dust from disenchants', details.disenchantDust),
+        ...sourceLine('Dust from squeezes', details.squeezeDust),
+        line('Shiny / sealed', n(details.shiny) + ' / ' + n(details.sealed)),
+        line('Stamina spent / recovered', n(details.stamina) + ' / ' + n(details.staminaRecovered)),
+        ...(hasRates ? [line('Stamina per hour', perHour(details.stamina) + ' (net ' + perHour(staminaBack - details.stamina) + ')')] : []),
+        ...(details.stamina > 0 ? [
+            line('Stamina recovery', Math.round(staminaBack / details.stamina * 100) + '%'),
+            line('Gold per stamina', (gold / details.stamina).toFixed(2)),
+            line('Battles per stamina', (details.battles / details.stamina).toFixed(3))
         ] : []),
         ...(dragonPlant ? [line('Dragon Plant collects', n(dragonPlant.collectCount))] : []),
-        ...huntRemoteBreakdown('By map', 'Map', report.byMap, (name) => name),
-        ...huntRemoteBreakdown('By floor', 'Floor', report.byFloor, (floor) => (floor === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(floor))),
-        ...huntRemoteLootSchema(filter, report)
+        ...huntRemoteBreakdown('By map', 'Map', breakdown.map, (name) => (name === 'UNKNOWN' ? 'Unknown map' : name)),
+        ...huntRemoteBreakdown('By floor', 'Floor', breakdown.floor, (floor) => (floor === 'UNKNOWN' ? 'Unknown' : formatFloorPercent(floor))),
+        ...huntRemoteLootSchema(map, floor)
     ];
 }
 
 // Side-by-side numbers of the maps or floors in the report; nothing when there is only one.
-// Rates need a minute of battle time: a single skipped battle would show millions per hour.
 function huntRemoteBreakdown(label, nameTitle, parts, nameOf) {
     if (parts.length < 2) return [];
     const rows = parts.map(([key, part]) => {
-        const ms = getBattleTimeTallyMs(part.battleTime) || 0;
-        const perHour = (value) => (ms >= 60000 ? huntRemoteCount(value / (ms / MS_PER_HOUR)) : '-');
+        const perHour = (value) => {
+            const rate = getBreakdownRate(part, value);
+            return rate == null ? '-' : huntRemoteCount(rate);
+        };
         return [nameOf(key), huntRemoteCount(part.battles), perHour(part.gold), perHour(part.experience), huntRemoteCount(part.dust)];
     });
     return [{ type: 'table', label, columns: [nameTitle, 'Battles', 'Gold/h', 'Exp/h', 'Dust'], rows }];
@@ -8446,11 +8958,10 @@ function huntRemoteGetFilter() {
     }
 }
 
-function huntRemoteSessionMatches(session, filter) {
-    if (filter.map !== 'ALL' && session?.roomName !== filter.map) return false;
-    if (filter.floor === 'ALL') return true;
-    if (filter.floor === 'UNKNOWN') return !Number.isInteger(session?.floor);
-    return session?.floor === Number(filter.floor);
+// The phone's filter with the floor as the battles store it (its select sends text)
+function huntRemoteGetScope() {
+    const { map, floor } = huntRemoteGetFilter();
+    return { map, floor: floor === 'ALL' || floor === 'UNKNOWN' ? floor : Number(floor) };
 }
 
 // Maps (most battles first) and floors the stored battles cover, for the phone's two selects
@@ -8520,7 +9031,7 @@ function huntRemoteSlotFields(entries, max, groupOf, labels, toSlot) {
     return out;
 }
 
-function huntRemoteLootSlots(group, rates) {
+function huntRemoteLootSlots({ loot: lootByKey, creatures: creaturesByKey, rates }) {
     const showRates = HuntAnalyzerState.settings.showDropRates !== false;
     const rateOf = (battles) => (showRates && battles && rates.battles ? formatDropRatePercent(battles / rates.battles, 'en-US') : '');
     // A tile's rate in the panel's colours, red (rare) to green
@@ -8532,9 +9043,8 @@ function huntRemoteLootSlots(group, rates) {
     const lootTierName = (item) => (item.rarity > 0
         ? `${getLootRarityText(item) || `Rarity ${item.rarity}`}${item.isEquipment && item.stat ? ` (${String(item.stat).toUpperCase()})` : ''}`
         : '');
-    // Gold and dust are totals, not drops: no tiles, as in the panel
-    const loot = sortLootTiles(consolidateLootEntries(Array.from(group.loot.values()).filter((item) => !isGoldOrDustLootItem(item))));
-    const creatures = sortCreatureTiles(consolidateCreatureEntries(Array.from(group.creatures.values())));
+    const loot = sortLootTiles(consolidateLootEntries(Array.from(lootByKey.values())));
+    const creatures = sortCreatureTiles(consolidateCreatureEntries(Array.from(creaturesByKey.values())));
     const lootFields = huntRemoteSlotFields(loot, REMOTE_MAX_LOOT_SLOTS, getLootGroup, REMOTE_LOOT_GROUPS, (item) => ({
         name: item.originalName,
         count: item.count || 1,
@@ -8558,44 +9068,6 @@ function huntRemoteLootSlots(group, rates) {
     return { lootFields, creatureFields };
 }
 
-// Numbers and tiles of the battles in the phone's filter
-function huntRemoteReport(filter) {
-    return memoizeForSessions(`remoteReport\u0000${filter.map}\u0000${filter.floor}\u0000${getGridSortMode()}\u0000${HuntAnalyzerState.settings.includeCreatureSellValue}\u0000${HuntAnalyzerState.settings.includeDisenchantedEquipments}\u0000${HuntAnalyzerState.settings.showDropRates}`, (sessions) => {
-        const merged = createEmptyMapGroupStats(HuntAnalyzerState.session.startTime);
-        const byMap = new Map();
-        const byFloor = new Map();
-        const dustKey = HuntAnalyzerState.settings.includeDisenchantedEquipments !== false ? 'totalDust' : 'totalLootDust';
-        let staminaRecovered = 0;
-        sessions.forEach((session) => {
-            if (!huntRemoteSessionMatches(session, filter)) return;
-            const before = [merged.totalGold, merged.totalExperience, merged[dustKey]];
-            ingestSessionIntoMapGroup(merged, session, HuntAnalyzerState.session.startTime);
-            staminaRecovered += session.staminaRecovered || 0;
-            [[byMap, session.roomName || 'Unknown map'], [byFloor, Number.isInteger(session.floor) ? session.floor : 'UNKNOWN']].forEach(([parts, key]) => {
-                if (!parts.has(key)) parts.set(key, { battles: 0, gold: 0, experience: 0, dust: 0, battleTime: createBattleTimeTally() });
-                const part = parts.get(key);
-                part.battles += 1;
-                part.gold += merged.totalGold - before[0];
-                part.experience += merged.totalExperience - before[1];
-                part.dust += merged[dustKey] - before[2];
-                addSessionToBattleTimeTally(part.battleTime, session);
-            });
-        });
-        let runes = 0;
-        for (const item of merged.loot.values()) {
-            if (!item.isEquipment && RUNE_NAME_RE.test(item.originalName)) runes += item.count;
-        }
-        const rates = tallyDropBattles(sessions, (session) => huntRemoteSessionMatches(session, filter));
-        const floorOrder = (floor) => (floor === 'UNKNOWN' ? Infinity : floor);
-        return {
-            group: merged, runes, staminaRecovered,
-            byMap: Array.from(byMap).sort((x, y) => y[1].battles - x[1].battles),
-            byFloor: Array.from(byFloor).sort((x, y) => floorOrder(x[0]) - floorOrder(y[0])),
-            ...huntRemoteLootSlots(merged, rates)
-        };
-    });
-}
-
 function huntRemoteFilterFields() {
     const choices = huntRemoteFilterChoices();
     return [
@@ -8605,10 +9077,12 @@ function huntRemoteFilterFields() {
     ];
 }
 
-function huntRemoteLootSchema(filter, { lootFields, creatureFields }) {
-    const luckKey = `remoteLuck\u0000${filter.map}\u0000${filter.floor}`;
-    const luck = memoizeForSessions(luckKey, (sessions) => computeLootLuck(sessions, (session) => huntRemoteSessionMatches(session, filter)));
-    if (!luck) sessionMemo.delete(luckKey); // the game's drop chances were not readable yet: try again next time
+function huntRemoteLootSchema(map, floor) {
+    const { lootFields, creatureFields } = memoizeForSessions(
+        `remoteSlots\u0000${map}\u0000${floor}\u0000${getGridSortMode()}\u0000${HuntAnalyzerState.settings.showDropRates}`,
+        () => huntRemoteLootSlots(remoteDrops.read(map, floor))
+    );
+    const luck = remoteLootLuck.read(map, floor);
     const luckTexts = describeLootLuck(luck, huntRemoteCount, huntRemoteLuckText, 'en-US');
     const heading = (label) => ({ type: 'heading', label });
     const out = [];

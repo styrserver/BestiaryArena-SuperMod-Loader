@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "6.0.12",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "added",
+          "text": "The Advanced button compares maps and floors, sortable by column. Click a map for details."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Hunt Analyzer shows hourly rates after 10 minutes of playtime."
+        }
+      ]
+    },
+    {
       "version": "6.0.11",
       "changes": [
         {
