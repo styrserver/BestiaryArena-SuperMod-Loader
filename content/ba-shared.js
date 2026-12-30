@@ -304,20 +304,23 @@
  *               For coloured words inside a message use those same game classes (never text-success/text-error:
  *               they do not exist in the game CSS).
  * - `icon`     optional image URL shown before the name.
+ * - `heading`  optional: shows the game's bigger card toast ("Item obtained" / "Quest completed") for rewards.
+ *               The heading bar holds the mod name + heading, `message` is line 1, `detail` an optional line 2, and
+ *               `icon` may also be a DOM Node (a 34px `container-slot`; an image URL gets that slot by itself).
  * - `key`, `cooldown`  optional: the same mod+key shows at most once per `cooldown` ms (returns null when skipped).
  * - `action`   optional { label, onClick }: a red button inside the toast (clicking it does not dismiss).
  * - `onClick`  optional callback run when the toast is clicked (the toast is dismissed first).
  * - `interactive` true when the message node holds its own buttons/links (renders as a <div>).
  * - `dismissOnClick` default true; false makes a click-through status toast (use duration: 0 + update()).
  * - `duration` ms; 0 keeps the toast until dismissed through the returned handle.
- *   Clicking a toast dismisses it. Trailing '.' / '!' are stripped; a newline in the message starts a new line.
+ *   Hovering a toast pauses the timers of all of them, as in the game. Clicking a toast dismisses it. Trailing '.' / '!' are stripped; a newline in the message starts a new line.
  *
  * Muting: the player can switch a mod's toasts off in Mod Settings > Toasts. That list lives in
  * localStorage 'ba-toast-muted' ({ ids, names }); show() drops non-error toasts whose `mod` is in `names` and
  * returns an inert handle, so callers never need a null check. Errors always show.
  *
  * Returns { remove(), update(message), relayout(), isOpen() }. Toasts from all mods share one stack, so they never
- * overlap. Call BAToast.clearMod(name) from a mod's cleanup() to drop its toasts and timers.
+ * overlap, and it starts beyond the game's own toasts. Call BAToast.clearMod(name) from a mod's cleanup() to drop its toasts and timers.
  */
 (function () {
   'use strict';
@@ -325,7 +328,10 @@
   if (window.BAToast && window.BAToast.__version) return;
 
   var CONTAINER_ID = 'ba-toast-container';
-  var GAP_PX = 6;
+  var GAP_PX = 8;
+  var EXIT_MS = 150; // the game's animate-out length
+  // The game's Toaster: bottom right from this width, top right below it
+  var WIDE_SCREEN = window.matchMedia('(min-width: 1024px)');
   var ACTION_BG = window.BAAssets.url('background-red');
   var ACTION_FRAME = window.BAAssets.url('4-frame');
   var MAX_VISIBLE = 6;
@@ -338,6 +344,9 @@
 
   var entries = [];
   var lastShownAt = {};
+  var paused = false;
+  var nativeObserver = null;
+  var nativeToaster = null;
 
   // Mod Settings > Toasts keeps the displayed mod names of the switched-off mods here
   function isMuted(mod, type) {
@@ -369,34 +378,172 @@
     if (!container) {
       container = document.createElement('div');
       container.id = CONTAINER_ID;
-      container.style.cssText = 'position: fixed; z-index: 9999; inset: 16px 16px 64px; pointer-events: none;';
+      container.style.cssText = 'position: fixed; z-index: 9999; pointer-events: none;';
+      container.addEventListener('mouseenter', pauseTimers);
+      container.addEventListener('mouseleave', resumeTimers);
       document.body.appendChild(container);
     }
     return container;
   }
 
-  // Oldest toast sits at the bottom, newer ones stack above it.
+  // The game's own Toaster (react-hot-toast): it is always mounted and has no id or class, only these inline styles
+  function watchNativeToaster() {
+    if (nativeToaster && nativeToaster.isConnected && nativeObserver) return;
+    unwatchNativeToaster();
+    nativeToaster = Array.from(document.querySelectorAll('div[style*="9999"]')).filter(function (el) {
+      var style = el.style; // parsed values: server-rendered style text has no spaces, client-rendered has
+      return el.id !== CONTAINER_ID && style.zIndex === '9999' && style.position === 'fixed' && style.pointerEvents === 'none';
+    })[0] || null;
+    if (!nativeToaster) return;
+    nativeObserver = new MutationObserver(layout);
+    nativeObserver.observe(nativeToaster, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+
+  function unwatchNativeToaster() {
+    if (nativeObserver) nativeObserver.disconnect();
+    nativeObserver = null;
+    nativeToaster = null;
+  }
+
+  function nativeToastsHeight() {
+    if (!nativeToaster) return 0;
+    return Array.from(nativeToaster.children).reduce(function (sum, item) {
+      var leaving = item.firstElementChild && item.firstElementChild.classList.contains('animate-out');
+      return leaving || !item.offsetHeight ? sum : sum + item.offsetHeight + GAP_PX;
+    }, 0);
+  }
+
+  // As in the game: the newest toast sits at the screen edge, older ones move away from it.
   function layout() {
-    var offset = 0;
-    entries.forEach(function (entry) {
-      entry.item.style.transform = 'translateY(-' + offset + 'px)';
+    var container = document.getElementById(CONTAINER_ID);
+    if (!container || !entries.length) return;
+    var wide = WIDE_SCREEN.matches;
+    container.style.inset = wide ? '16px 16px 64px' : '32px 16px 16px';
+    var offset = nativeToastsHeight();
+    entries.slice().reverse().forEach(function (entry) {
+      entry.item.style.top = wide ? '' : '0';
+      entry.item.style.bottom = wide ? '0' : '';
+      entry.item.style.transform = 'translateY(' + (wide ? -offset : offset) + 'px)';
       offset += entry.item.offsetHeight + GAP_PX;
     });
+  }
+
+  WIDE_SCREEN.addEventListener('change', layout);
+
+  function startTimer(entry) {
+    if (entry.persistent || paused) return;
+    entry.startedAt = Date.now();
+    entry.timer = setTimeout(function () { removeEntry(entry); }, entry.remaining);
+  }
+
+  function pauseTimers() {
+    if (paused) return;
+    paused = true;
+    entries.forEach(function (entry) {
+      if (!entry.timer) return;
+      clearTimeout(entry.timer);
+      entry.timer = null;
+      entry.remaining = Math.max(0, entry.remaining - (Date.now() - entry.startedAt));
+    });
+  }
+
+  function resumeTimers() {
+    if (!paused) return;
+    paused = false;
+    entries.forEach(startTimer);
   }
 
   function removeEntry(entry) {
     var index = entries.indexOf(entry);
     if (index === -1) return;
+    // No mouseleave is guaranteed once the hovered toast is gone
+    var hovered = entry.item.matches(':hover');
     entries.splice(index, 1);
     if (entry.timer) clearTimeout(entry.timer);
     if (entry.observer) entry.observer.disconnect();
     entry.closed = true;
-    entry.item.remove();
+    if (hovered || !entries.length) resumeTimers();
+    entry.toast.classList.remove('animate-in', 'fade-in', 'zoom-in-95', 'slide-in-from-top', 'lg:slide-in-from-bottom');
+    entry.toast.classList.add('animate-out', 'fade-out', 'zoom-out-95', 'fill-mode-forwards');
+    entry.toast.style.pointerEvents = 'none';
+    if (!entries.length) unwatchNativeToaster();
     layout();
-    if (!entries.length) {
-      var container = document.getElementById(CONTAINER_ID);
-      if (container) container.remove();
+    setTimeout(function () {
+      var container = entry.item.parentNode;
+      entry.item.remove();
+      if (container && !container.childElementCount) container.remove();
+    }, EXIT_MS);
+  }
+
+  function buildModName(opts, type) {
+    var name = document.createElement('span');
+    name.textContent = opts.mod + ':';
+    name.className = NAME_CLASSES[type];
+    name.style.marginRight = '6px';
+    return name;
+  }
+
+  function buildCardIcon(icon) {
+    if (icon instanceof Node) return icon;
+    var slot = document.createElement('div');
+    slot.className = 'container-slot surface-darker';
+    slot.style.cssText = 'display: grid; place-items: center; flex: 0 0 auto; width: 34px; height: 34px; overflow: hidden;';
+    var img = document.createElement('img');
+    img.alt = '';
+    img.src = icon;
+    img.className = 'pixelated';
+    img.style.cssText = 'max-width: 32px; max-height: 32px;';
+    slot.appendChild(img);
+    return slot;
+  }
+
+  // The game's card toast (docs/game_internals.md -> "Native toasts and the big card toast"). Its one-off Tailwind
+  // classes are inline styles here, because they leave the game's stylesheet as soon as the game stops using them.
+  function buildCard(opts, type, body, action) {
+    var card = document.createElement('div');
+    card.className = 'text-left drop-shadow-lg';
+    card.style.maxWidth = 'calc(100vw - 32px)';
+    var frame = document.createElement('div');
+    frame.style.cssText = 'position: relative; min-width: 50px; overflow: hidden;' +
+      ' animation: fill-width 500ms cubic-bezier(0.16, 1, 0.3, 1) 300ms backwards;';
+
+    var top = document.createElement('div');
+    top.className = 'widget-top widget-top-text';
+    top.style.cssText = 'overflow: hidden; white-space: nowrap;';
+    if (opts.mod && !opts.hideName) top.appendChild(buildModName(opts, type));
+    top.appendChild(document.createTextNode(normalizeMessage(opts.heading)));
+
+    var bottom = document.createElement('div');
+    bottom.className = 'widget-bottom pixel-font-16 text-whiteExp';
+    bottom.style.cssText = 'overflow: hidden; padding-right: 8px;';
+    var row = document.createElement('div');
+    row.style.cssText = 'display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(420px, calc(100vw - 52px));';
+    if (opts.icon) row.appendChild(buildCardIcon(opts.icon));
+    var lines = document.createElement('div');
+    lines.style.cssText = 'display: grid; min-width: 0;';
+    lines.appendChild(body);
+    if (opts.detail) {
+      var detail = document.createElement('div');
+      detail.className = 'pixel-font-14 text-whiteRegular';
+      detail.textContent = normalizeMessage(opts.detail);
+      lines.appendChild(detail);
     }
+    row.appendChild(lines);
+    if (action) row.appendChild(action);
+    bottom.appendChild(row);
+
+    var shine = document.createElement('div');
+    shine.setAttribute('role', 'none');
+    shine.style.cssText = 'position: absolute; inset: 0; overflow: hidden; pointer-events: none;';
+    var streak = document.createElement('div');
+    streak.style.cssText = 'position: absolute; top: 50%; width: 40px; height: 300%; opacity: 0;' +
+      ' background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.2), transparent);' +
+      ' animation: shine 8s 600ms 1 forwards;';
+    shine.appendChild(streak);
+
+    frame.append(top, bottom, shine);
+    card.appendChild(frame);
+    return card;
   }
 
   function show(options) {
@@ -425,14 +572,14 @@
 
     var item = document.createElement('div');
     item.className = 'ba-toast-item';
-    item.style.cssText = 'left: 0; right: 0; bottom: 0; display: flex; position: absolute; justify-content: flex-end; transition: 230ms cubic-bezier(0.21, 1.02, 0.73, 1);';
+    item.style.cssText = 'left: 0; right: 0; display: flex; position: absolute; justify-content: flex-end; transition: 230ms cubic-bezier(0.21, 1.02, 0.73, 1);';
 
     var dismissOnClick = opts.dismissOnClick !== false;
     var action = opts.action && typeof opts.action.onClick === 'function' ? opts.action : null;
     var interactive = !!(opts.interactive || action);
     // A <button> parent swallows clicks on its children in some browsers: interactive toasts use a <div>
     var toast = document.createElement(interactive ? 'div' : 'button');
-    toast.className = 'non-dismissable-dialogs shadow-lg animate-in fade-in zoom-in-95 slide-in-from-top lg:slide-in-from-bottom';
+    toast.className = 'non-dismissable-dialogs animate-in fade-in zoom-in-95 slide-in-from-top lg:slide-in-from-bottom';
     // Click-through when it can neither be dismissed nor acted on (e.g. a persistent status line)
     toast.style.pointerEvents = dismissOnClick || interactive ? 'auto' : 'none';
     if (interactive) toast.style.cursor = 'default';
@@ -442,40 +589,13 @@
     }
     toast.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
 
-    var top = document.createElement('div');
-    top.className = 'widget-top h-2.5';
-
-    var bottom = document.createElement('div');
-    bottom.className = 'widget-bottom pixel-font-16 flex items-center gap-2 px-2 py-1 text-whiteHighlight';
-
-    if (opts.icon) {
-      var icon = document.createElement('img');
-      icon.alt = '';
-      icon.src = opts.icon;
-      icon.className = 'pixelated';
-      icon.style.cssText = 'width: 16px; height: 16px; flex: 0 0 auto;';
-      bottom.appendChild(icon);
-    }
-
-    var text = document.createElement('div');
-    text.className = 'text-left';
-    text.style.maxWidth = '380px';
-    text.style.whiteSpace = 'pre-line';
-    if (opts.mod && !opts.hideName) {
-      var name = document.createElement('span');
-      name.textContent = opts.mod + ':';
-      name.className = NAME_CLASSES[type];
-      name.style.marginRight = '6px';
-      text.appendChild(name);
-    }
     var body = document.createElement('span');
     if (isNode) body.appendChild(message);
     else body.textContent = message;
-    text.appendChild(body);
-    bottom.appendChild(text);
 
+    var actionBtn = null;
     if (action) {
-      var actionBtn = document.createElement('span');
+      actionBtn = document.createElement('span');
       actionBtn.setAttribute('role', 'button');
       actionBtn.tabIndex = 0;
       actionBtn.textContent = action.label || 'OK';
@@ -492,15 +612,46 @@
         e.stopPropagation();
         safely(action.onClick, 'action');
       });
-      bottom.appendChild(actionBtn);
     }
 
-    toast.appendChild(top);
-    toast.appendChild(bottom);
+    if (opts.heading) {
+      toast.appendChild(buildCard(opts, type, body, actionBtn));
+      if (!interactive) toast.setAttribute('data-cuelume-press', 'true'); // the game's own press sound
+    } else {
+      toast.classList.add('shadow-lg');
+      var top = document.createElement('div');
+      top.className = 'widget-top h-2.5';
+
+      var bottom = document.createElement('div');
+      bottom.className = 'widget-bottom pixel-font-16 flex items-center gap-2 px-2 py-1 text-whiteHighlight';
+
+      if (opts.icon) {
+        var icon = document.createElement('img');
+        icon.alt = '';
+        icon.src = opts.icon;
+        icon.className = 'pixelated';
+        icon.style.cssText = 'width: 16px; height: 16px; flex: 0 0 auto;';
+        bottom.appendChild(icon);
+      }
+
+      var text = document.createElement('div');
+      text.className = 'text-left';
+      text.style.maxWidth = '380px';
+      text.style.whiteSpace = 'pre-line';
+      if (opts.mod && !opts.hideName) text.appendChild(buildModName(opts, type));
+      text.appendChild(body);
+      bottom.appendChild(text);
+      if (actionBtn) bottom.appendChild(actionBtn);
+      toast.append(top, bottom);
+    }
     item.appendChild(toast);
     container.appendChild(item);
 
-    var entry = { item: item, mod: opts.mod || '', timer: null, body: body, persistent: false, observer: null, closed: false };
+    var duration = opts.duration == null ? DEFAULT_DURATION_MS[type] : opts.duration;
+    var entry = {
+      item: item, toast: toast, mod: opts.mod || '', body: body, observer: null, closed: false,
+      persistent: !(duration > 0), remaining: duration, startedAt: 0, timer: null
+    };
     if (dismissOnClick) {
       toast.addEventListener('click', function (e) {
         // links inside a rich message keep their own click
@@ -510,11 +661,9 @@
       });
     }
     entries.push(entry);
+    watchNativeToaster();
     layout();
-
-    var duration = opts.duration == null ? DEFAULT_DURATION_MS[type] : opts.duration;
-    entry.persistent = !(duration > 0);
-    if (duration > 0) entry.timer = setTimeout(function () { removeEntry(entry); }, duration);
+    startTimer(entry);
 
     // Content changes (updates, wrapping, late fonts) re-stack the toasts on their own
     if (typeof ResizeObserver !== 'undefined') {
@@ -545,7 +694,7 @@
     entries.slice().forEach(removeEntry);
   }
 
-  window.BAToast = { __version: 3, show: show, clearMod: clearMod, removeAll: removeAll, isMuted: isMuted };
+  window.BAToast = { __version: 4, show: show, clearMod: clearMod, removeAll: removeAll, isMuted: isMuted };
 })();
 
 /**

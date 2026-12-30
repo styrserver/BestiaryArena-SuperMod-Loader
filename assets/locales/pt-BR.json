@@ -982,7 +982,6 @@
       "autoOpenCubesNoGameState": "Estado do jogo indisponível. Abra o jogo primeiro.",
       "autoOpenCubesAborted": "Interrompido: muitos cubos de uma vez (máx. 2000 aberturas por execução).",
       "cubeOpenedToast": "Você abriu {cube}!",
-      "cubeOpenedToastRewards": "Recompensa: {rewards}",
       "cubeOpenSyncWarning": "Cubo aberto, mas a recompensa não pôde ser confirmada. Verifique seu inventário.",
       "madeWithHelp": "Feito com a ajuda de {link}",
       "staminaRestored": "Restaurou {points}",
@@ -2487,7 +2486,9 @@
       "modName": "Quests",
       "loading": "Carregando itens de quest...",
       "errorLoading": "Erro ao carregar itens de quest. Tente novamente.",
-      "productObtained": "{productName} obtido! (+{amount})",
+      "questCompleted": "Missão concluída",
+      "itemObtained": "Item obtido",
+      "guildCoinsReceived": "Você recebeu {coins} guild coins",
       "tileRightClickTutorial": "Clique com o botão direito para interagir com tiles de quest.",
       "crossingTheLineTileTutorial": "Coloque magos nos tiles brilhantes e vença a batalha.",
       "takeHoneyflower": "Pegar Honeyflower"

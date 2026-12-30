@@ -982,7 +982,6 @@
       "autoOpenCubesNoGameState": "Game state is not available. Open the game first.",
       "autoOpenCubesAborted": "Stopped: too many cubes in one run (max 2000 opens).",
       "cubeOpenedToast": "Opened {cube}!",
-      "cubeOpenedToastRewards": "Reward: {rewards}",
       "cubeOpenSyncWarning": "Cube opened, but the reward could not be confirmed. Check your inventory.",
       "madeWithHelp": "Made with the help of {link}",
       "staminaRestored": "Restored {points}",
@@ -2487,7 +2486,9 @@
       "modName": "Quests",
       "loading": "Loading quest items...",
       "errorLoading": "Error loading quest items. Please try again.",
-      "productObtained": "{productName} obtained! (+{amount})",
+      "questCompleted": "Quest completed",
+      "itemObtained": "Item obtained",
+      "guildCoinsReceived": "Received {coins} guild coins",
       "tileRightClickTutorial": "Right-click to interact with quest tiles.",
       "crossingTheLineTileTutorial": "Place mages on the glowing tiles, then win the battle.",
       "takeHoneyflower": "Take Honeyflower"

@@ -765,6 +765,8 @@ window.BAToast?.show({ mod: 'Raid Hunter', message: 'Starting raid', type: 'info
 - Call `window.BAToast?.clearMod('<Mod Name>')` from `exports.cleanup()` to drop that mod's toasts and timers.
 - Players can switch a mod's toasts off in Mod Settings → Toasts. `BAToast.show()` drops non-error toasts whose `mod` is in the muted list (localStorage `ba-toast-muted`) and returns an inert handle, so keep using the returned handle without a null check. Errors always show. A new mod with toasts needs its entry in `TOAST_SOURCES` in `Mod_Settings.js` (locale namespace + name key, the same string you pass as `mod`).
 - `tools/check-mod-lists.mjs` (part of `check-all.mjs`) fails if a file defines its own toast container or passes a literal mod name to `BAToast.show`.
+- For a reward or a finished quest pass `heading` to get the game's bigger card toast: `heading` in the bar, `message` as line 1, optional `detail` as line 2, `icon` an image URL or your own 34px `container-slot` node. Keep status, warning and error toasts on the normal style.
+- The stack follows the game's: bottom right from 1024px wide, top right below, newest at the edge, timers paused on hover, and it starts beyond any native toast. How the native ones work: [game_internals.md](game_internals.md#native-toasts-and-the-big-card-toast-chunk-review-2026-12-30).
 
 ### Board decorations that look like the game's own actors
 

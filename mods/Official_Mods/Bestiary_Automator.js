@@ -1185,26 +1185,13 @@ const buildCubeOpenToastRewardContext = (data) => {
 const makeCubeToastIconForItemKey = (rarityTier, itemKey) => {
   const wrap = document.createElement('div');
   wrap.className = 'container-slot surface-darker';
-  wrap.style.cssText = 'flex: 0 0 auto; overflow: visible;';
+  wrap.style.cssText = 'flex: 0 0 auto; width: 34px; height: 34px; overflow: visible;';
   const frame = document.createElement('div');
   frame.className = 'has-rarity relative grid h-full place-items-center';
   frame.setAttribute('data-rarity', String(rarityTier || 1));
   wrap.appendChild(frame);
   const tip = getInventoryTooltipForKey(itemKey);
   const icon = tip && tip.icon;
-
-  // Mini icons are drawn at their natural size, as the game's own lists do.
-  const miniUrl = resolveInventoryIconAssetUrl(window.inventoryDatabase?.miniIcons?.[itemKey]);
-  if (miniUrl) {
-    const img = document.createElement('img');
-    img.src = miniUrl;
-    img.alt = '';
-    img.draggable = false;
-    img.className = 'pixelated';
-    img.style.cssText = 'image-rendering: pixelated; display: block;';
-    frame.appendChild(img);
-    return wrap;
-  }
 
   const appendPlainImg = (url) => {
     const img = document.createElement('img');
@@ -1287,47 +1274,23 @@ const showCubeOpenedToast = (tier, rewardContext = {}) => {
     const label = tReplace('mods.automator.cubeOpenedToast', { cube: getSurpriseCubeDisplayName(tier) });
     const primary = rewardContext.primaryReward || null;
     const summaryParts = Array.isArray(rewardContext.summaryParts) ? rewardContext.summaryParts : [];
-    const rewardsLine = summaryParts.length > 0
-      ? tReplace('mods.automator.cubeOpenedToastRewards', { rewards: summaryParts.join(', ') })
-      : '';
-
-    // Icons + text are one node rendered by the shared toast stack
-    const widgetBottom = document.createElement('div');
-    widgetBottom.style.cssText = 'display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 8px;';
-
-    const iconsRow = document.createElement('div');
-    iconsRow.style.cssText = 'display: flex; flex-direction: row; align-items: center; gap: 6px; flex: 0 0 auto;';
-
-    const cubeIcon = makeCubeToastIconForItemKey(tier, `surpriseCube${tier}`);
-    if (cubeIcon) {
-      iconsRow.appendChild(cubeIcon);
+    const mod = t('mods.automator.modName');
+    const duration = TIMING.CUBE_REWARD_TOAST_MS;
+    if (!summaryParts.length) {
+      window.BAToast?.show({ mod, message: label, type: 'success', duration });
+      return;
     }
-
+    // Opened cube → what it gave
+    const icon = document.createElement('div');
+    icon.style.cssText = 'display: flex; align-items: center; gap: 6px; flex: 0 0 auto;';
+    icon.appendChild(makeCubeToastIconForItemKey(tier, `surpriseCube${tier}`));
     const rewardIcon = primary && primary.key ? makeCubeToastIconForItemKey(primary.rarityTier, primary.key) : null;
     if (rewardIcon) {
       const arrow = document.createElement('span');
       arrow.textContent = '→';
-      arrow.style.cssText = 'opacity: 0.9; font-size: 18px; line-height: 1; flex: 0 0 auto;';
-      iconsRow.appendChild(arrow);
-      iconsRow.appendChild(rewardIcon);
+      icon.append(arrow, rewardIcon);
     }
-
-    const textLeft = document.createElement('div');
-    textLeft.className = 'text-left min-w-0';
-    const paragraph = document.createElement('p');
-    paragraph.style.cssText = 'margin: 0; line-height: 1.2; max-width: 22rem;';
-    paragraph.textContent = label;
-    textLeft.appendChild(paragraph);
-    if (rewardsLine) {
-      const sub = document.createElement('p');
-      sub.style.cssText = 'margin: 4px 0 0 0; line-height: 1.2; max-width: 22rem; opacity: 0.92; font-size: 13px;';
-      sub.textContent = rewardsLine;
-      textLeft.appendChild(sub);
-    }
-
-    widgetBottom.appendChild(iconsRow);
-    widgetBottom.appendChild(textLeft);
-    window.BAToast?.show({ mod: t('mods.automator.modName'), message: widgetBottom, type: 'success', duration: TIMING.CUBE_REWARD_TOAST_MS });
+    window.BAToast?.show({ mod, heading: label, message: summaryParts.join(', '), icon, type: 'success', duration });
   } catch (error) {
     console.error('[Bestiary Automator] Error showing cube opened toast:', error);
   }

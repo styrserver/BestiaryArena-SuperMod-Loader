@@ -1742,10 +1742,7 @@ const TOAST_MESSAGES = {};
 const DEFAULT_TOAST_MESSAGE_BUILDERS = {
   questDiscovered: ['title'],
   questAccepted: ['title'],
-  questCompleted: ['title'],
-  questCompletedWithCoins: ['title', 'coins'],
   taskCompletedWithCoins: ['title', 'coins'],
-  itemReceived: ['name'],
   itemRemoved: ['name'],
   deliveredTo: ['recipient'],
   returnedTo: ['recipient'],
@@ -10898,14 +10895,12 @@ function createNPCCooldownManager() {
     }
 
     if (message.startsWith('New quest discovered:') || message.startsWith('New quest:')) return 'quest';
-    if (message.startsWith('Mission completed:')) return 'completed';
     if (message.includes(' task is complete.')) return 'completed';
     if (message.endsWith(' seal completed')) return 'completed';
     if (message.startsWith('Received ') || message.startsWith('Found ')) return 'found';
     if (message.startsWith('Removed ')) return 'found';
     if (message.startsWith('Delivered to ') || message.startsWith('Returned to ')) return 'found';
     if (message.startsWith('Navigated to ')) return 'found';
-    if (/ obtained! \(\+/.test(message) || / obtido! \(\+/.test(message)) return 'found';
     if (message.startsWith('Battling ')) return 'info';
     if (message.includes('can only be placed on tiles')) return 'warning';
 
@@ -10935,7 +10930,51 @@ function createNPCCooldownManager() {
     return { content, messageSpan };
   }
   
+  /** 34px item slot for the card toast: the product icon, or the game's quest icon with its "done" check mark. */
+  function buildQuestCardIcon(productName, done) {
+    const slot = document.createElement('div');
+    slot.className = 'container-slot surface-darker';
+    slot.style.cssText = 'position: relative; display: grid; place-items: center; flex: 0 0 auto; width: 34px; height: 34px; overflow: hidden;';
+    const productDef = productName ? buildProductDefinitions().find((p) => p.name === productName) : null;
+    if (productDef) {
+      slot.appendChild(createProductIcon(productDef, 32));
+    } else {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = 'https://bestiaryarena.com/assets/icons/quest-mainland.png';
+      img.className = 'pixelated';
+      img.style.cssText = 'width: 32px; height: 32px;';
+      slot.appendChild(img);
+    }
+    if (done) {
+      const check = document.createElement('img');
+      check.alt = '';
+      check.src = 'https://bestiaryarena.com/assets/icons/checked.png';
+      check.className = 'pixelated';
+      check.style.cssText = 'position: absolute; right: 1px; bottom: 1px; z-index: 2; width: 18px; height: 14px; filter: drop-shadow(0 0 2px #000);';
+      slot.appendChild(check);
+    }
+    return slot;
+  }
+
   const NotificationService = {
+    /** The game's bigger card toast, for finished quests and obtained items. */
+    showCard({ heading, message, detail, productName, done = false, variant, logPrefix = '[Quests Mod]' }) {
+      try {
+        window.BAToast?.show({
+          mod: t('mods.quests.modName'),
+          heading,
+          message,
+          detail,
+          icon: buildQuestCardIcon(productName, done),
+          type: done ? 'success' : 'info',
+          duration: resolveToastDuration(message, variant)
+        });
+      } catch (error) {
+        console.error(`${logPrefix} Error showing toast:`, error);
+      }
+    },
+
     show({ productName, message, duration, logPrefix = '[Quests Mod]', variant, hideName }) {
       try {
         const resolvedVariant = variant || resolveToastVariant(message);
@@ -10960,16 +10999,16 @@ function createNPCCooldownManager() {
       this.showImportant(TOAST_MESSAGES.questAccepted(mission.title), logPrefix);
     },
 
-    showQuestCompleted(mission, logPrefix = '[Quests Mod]', { rewardCoins, productName, message } = {}) {
-      let resolvedMessage = message;
-      if (!resolvedMessage) {
-        resolvedMessage = rewardCoins != null
-          ? TOAST_MESSAGES.questCompletedWithCoins(mission.title, rewardCoins)
-          : TOAST_MESSAGES.questCompleted(mission.title);
-      }
-      // Pin the gold "completed" styling explicitly so it survives copy edits in toasts.json
-      // (resolveToastVariant's English-prefix fallback would otherwise be the only thing keeping it).
-      this.show({ productName, message: resolvedMessage, logPrefix, variant: 'completed' });
+    showQuestCompleted(mission, logPrefix = '[Quests Mod]', { rewardCoins, productName } = {}) {
+      this.showCard({
+        heading: t('mods.quests.questCompleted'),
+        message: mission.title,
+        detail: rewardCoins != null ? tReplace('mods.quests.guildCoinsReceived', { coins: rewardCoins }) : productName,
+        productName,
+        done: true,
+        variant: 'completed',
+        logPrefix
+      });
     },
 
     showTaskCompletedWithCoins(mission, logPrefix = '[Quests Mod]') {
@@ -10982,11 +11021,11 @@ function createNPCCooldownManager() {
     },
 
     showItemReceived(productName, logPrefix = '[Quests Mod]', message) {
-      this.show({
-        productName,
-        message: message || TOAST_MESSAGES.itemReceived(productName),
-        logPrefix
-      });
+      if (message) {
+        this.show({ productName, message, logPrefix });
+        return;
+      }
+      this.showCard({ heading: t('mods.quests.itemObtained'), message: productName, productName, variant: 'found', logPrefix });
     },
 
     showItemRemoved(productName, logPrefix = '[Quests Mod]', message) {
@@ -11014,9 +11053,12 @@ function createNPCCooldownManager() {
     },
 
     showQuestItem(productName, amount) {
-      this.show({
+      this.showCard({
+        heading: t('mods.quests.itemObtained'),
+        message: productName,
+        detail: `+${amount}`,
         productName,
-        message: tReplace('mods.quests.productObtained', { productName, amount })
+        variant: 'found'
       });
     }
   };

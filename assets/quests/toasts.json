@@ -10,10 +10,7 @@
   "messages": {
     "questDiscovered": "New quest discovered: {title}",
     "questAccepted": "New quest: {title}",
-    "questCompleted": "Mission completed: {title}",
-    "questCompletedWithCoins": "Mission completed: {title}. Received {coins} guild coins!",
     "taskCompletedWithCoins": "The {title} task is complete. Received {coins} guild coins!",
-    "itemReceived": "Received {name}!",
     "itemRemoved": "Removed {name}.",
     "deliveredTo": "Delivered to {recipient}!",
     "returnedTo": "Returned to {recipient}!",
@@ -112,19 +109,9 @@
     "questAccepted": [
       "title"
     ],
-    "questCompleted": [
-      "title"
-    ],
-    "questCompletedWithCoins": [
-      "title",
-      "coins"
-    ],
     "taskCompletedWithCoins": [
       "title",
       "coins"
-    ],
-    "itemReceived": [
-      "name"
     ],
     "itemRemoved": [
       "name"

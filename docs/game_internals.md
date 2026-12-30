@@ -1015,3 +1015,87 @@ reigns, the strategy toggles and a "Next reign preview" (admin tRPC `kingOfTheHi
   rules text is `KING_ROOM_NOTE` in `maps-database.js`.
 - Check tools: if a game update moves the creature or room-script code, `check-all` fails with "creature bundle
   not found" or "no chunk defines setupGameMap"; see `docs/game_updates.md`.
+
+### Native toasts and the big card toast (chunk review 2026-12-30)
+
+The game uses `react-hot-toast` with one shared `Toaster` and two looks: the normal one-line toast and a bigger
+**card toast** (heading bar, 34px icon, two text lines, shine). Source: webpack module `70620` (minified exports `Us`
+card, `i2` clickable wrapper, `x7` Toaster, `CA` icons). Module ids and export names change with game builds: find it
+again by searching the chunks for `animate-fillWidth ease-out-expo` or `toastOptions:{duration:5e3}`.
+Everything below comes from the client source; it was not checked in the running game.
+
+#### Shared Toaster
+
+| Setting | Value |
+| --- | --- |
+| Position | from 1024px wide: `bottom-right`, `bottom: 64`; below: `top-right`, `top: 32` (other sides 16px, `z-index` 9999) |
+| Duration | 5000 ms for every type unless the call passes `duration` (`Infinity` = until dismissed) |
+| Hover | pauses the timers of all toasts |
+| Same `id` | updates the toast already shown instead of adding one |
+| Wrapper | `<button>` with `non-dismissable-dialogs`; enter `animate-in fade-in zoom-in-95 slide-in-from-top lg:slide-in-from-bottom`, leave `animate-out fade-out zoom-out-95 fill-mode-forwards` |
+| Click | dismisses the toast, then runs the optional `onClick` |
+
+Normal toasts (`toast(...)`, `.success`, `.error`) get the frame from the Toaster: an empty `widget-top h-2.5` over a
+`widget-bottom` row, wrapper class `shadow-lg`. Card toasts use `toast.custom(...)`, which skips that frame, so the
+card brings its own.
+
+#### Card markup
+
+Props: `heading`, `icon`, `children`.
+
+```html
+<button class="non-dismissable-dialogs animate-in fade-in zoom-in-95 slide-in-from-top lg:slide-in-from-bottom" data-cuelume-press="true">
+  <div class="max-w-[calc(100vw-32px)] text-left drop-shadow-lg">
+    <div class="relative min-w-[50px] animate-fillWidth overflow-hidden ease-out-expo [animation-delay:300ms] [animation-duration:500ms] [animation-fill-mode:backwards]">
+      <div class="widget-top widget-top-text overflow-hidden whitespace-nowrap">HEADING</div>
+      <div class="widget-bottom pixel-font-16 overflow-hidden pr-2">
+        <div class="flex w-max max-w-[calc(100vw-52px)] items-center gap-2">
+          ICON (34x34, shrink-0)
+          <div class="grid min-w-0">LINE 1, LINE 2</div>
+        </div>
+      </div>
+      <div role="none" class="pointer-events-none absolute left-0 top-0 h-full w-full overflow-hidden">
+        <div class="ui-effects-shine-animation absolute top-1/2 h-[300%] bg-gradient-to-r from-transparent via-whiteExp/20 to-transparent opacity-0"
+             style="width: 40px; animation-iteration-count: 1; animation-delay: 600ms"></div>
+      </div>
+    </div>
+  </div>
+</button>
+```
+
+- **Unfold:** `fill-width` (width 0 to 100%) runs 500 ms after a 300 ms delay. `backwards` holds width 0 during the
+  delay, so `min-w-[50px]` shows a 50px stub first. `w-max` keeps the content from rewrapping while it opens.
+- **Shine:** one 40px diagonal streak after 600 ms. The `shine` keyframes last 8 s but the streak crosses in the first
+  12% (about 1 s).
+- **Press sound:** `data-cuelume-press` plays the game's `press` sound on pointer down.
+
+#### The two card toasts
+
+| | Item obtained | Quest completed |
+| --- | --- | --- |
+| Source | module `52836`, export `N1(isEn, itemKey, amount, options)` | module `88041`, internal `p(isEn, quest, { title, subtitle, icon, onClick, ...options })` |
+| Heading (en / pt) | "Item obtained" / "Item obtido" | "Quest completed" / "Missão concluída" |
+| Icon | item slot, `size-[34px]`, rarity frame, amount shown when above 0 | `container-slot surface-darker` 34px slot: quest icon, dark radial corner, `checked.png` (18x14) bottom right |
+| Line 1 | item name, `text-whiteExp` | quest title, `pixel-font-14 text-whiteRegular` |
+| Line 2 | the item's rarity label in its rarity colour (or a per-item custom colour), `pixel-font-14`, hidden when the item has none | `subtitle`, or "Reward ready" / "Recompensa pronta" in `text-ally` with `redeem.png` |
+| Duration | 5 s (no caller found passes `options`) | `Infinity`, `id: "tutorial-quest-completed"` |
+| Click | opens the inventory with the item selected | opens the quest log at the tutorial quest |
+
+- **Item obtained** is used for single item rewards: quest rewards, store and Yasir purchases, runes and surprise
+  cubes. After a battle it only announces a surprise cube drop, and only when no tutorial quest became ready.
+- **Quest completed** only fires for the tutorial quest line, when a server response has `tutorial` in `readyQuestIds`
+  together with `questLogDiff.tutorial`. The step picks the title: "Rookgaard Quests", "Mainland Quests" or "Path to
+  Awakening"; the subtitle is the finished step's objective. Redeeming the reward dismisses it.
+- The quest table also has titles and icons for `codex`, `task`, `halloween` and `xmas`, but nothing calls the toast with
+  them yet. Those quests only make the quest button blip (`setQuestBlip`).
+- Gold, dust, shards, exp, tokens, stamina, outfits, mounts and achievements still use the normal toast.
+
+#### Extension notes
+
+- `window.BAToast` copies both: the normal toast, and the card when `heading` is passed. Mods cannot call the native
+  toast function (it is module-private).
+- The bracketed classes above (`[animation-delay:300ms]`, `size-[34px]`) exist only while the game itself uses them, so
+  the copy sets those values as inline styles. It relies on the game's `fill-width` and `shine` keyframes; without
+  them the card still shows, only unanimated.
+- `BAToast` finds the native Toaster by its inline styles (`z-index: 9999` and `pointer-events: none` on a fixed `div`)
+  and starts its own stack beyond the native toasts. If a game update changes those styles, the two stacks overlap again.

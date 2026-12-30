@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "6.0.13",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "changed",
+          "text": "Mod messages now stay clear of the game's own, pause while hovered and show at the top on small screens."
+        },
+        {
+          "mod": "Bestiary Automator",
+          "type": "changed",
+          "text": "Surprise Cube rewards use the game's bigger reward message."
+        },
+        {
+          "mod": "Quests",
+          "type": "changed",
+          "text": "Completed quests and obtained items use the game's bigger reward message."
+        }
+      ]
+    },
+    {
       "version": "6.0.12",
       "changes": [
         {
