@@ -2105,7 +2105,7 @@ function setLootTierTooltip(visual, data) {
     visual.removeAttribute('title');
     visual.dataset.haTipLines = '1';
     visual._haTipLines = [
-        { text: data.originalName },
+        { text: getLootTileName(data) },
         ...data.parts.map((part) => ({
             text: `${getLootRarityText(part) || `Rarity ${part.rarity}`}${part.isEquipment && part.stat ? ` (${String(part.stat).toUpperCase()})` : ''}: ${formatExactInt(part.count || 1)}`,
             rarity: part.rarity || 0
@@ -2362,7 +2362,7 @@ function finishLootSlot(slot, itemData) {
         border?.classList.replace('has-rarity', 'rarity-foil');
         border?.removeAttribute('data-rarity');
     }
-    slot.title = `${itemData.originalName}: ${formatExactInt(itemData.count || 1)}`;
+    slot.title = `${getLootTileName(itemData)}: ${formatExactInt(itemData.count || 1)}`;
     slot.appendChild(createCountOverlay(itemData.count));
     return slot;
 }
@@ -3634,8 +3634,19 @@ function consolidateCreatureEntries(entries) {
     return result;
 }
 
+// Loot tile name. Runes carry their stat ("Augment Rune (MR)"), as each stat has its own tile.
+function getLootTileName(item) {
+    const runeKey = getLootRuneKey(item);
+    if (runeKey) return window.inventoryDatabase.tooltips[runeKey]?.displayName || item.originalName;
+    return getItemCategory(item) === 1 && item._descriptiveRarity
+        ? `${item.originalName} (${item._descriptiveRarity})`
+        : item.originalName;
+}
+
 // One tile per item name (equipment kept apart from same-named items), whatever its rarity or stat.
+// Runes are different items per stat, so each gets its own tile.
 function buildLootGroupKey(item) {
+    if (getItemCategory(item) === 1) return `${getLootTileName(item)}_rune_loot_group`;
     return `${item.originalName}_${item.isEquipment ? 'equipment' : 'item'}_loot_group`;
 }
 

@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "6.0.14",
+      "changes": [
+        {
+          "mod": "Hunt Analyzer",
+          "type": "changed",
+          "text": "Each Augment and Conversion Rune always has its own loot tile."
+        }
+      ]
+    },
+    {
       "version": "6.0.13",
       "changes": [
         {
