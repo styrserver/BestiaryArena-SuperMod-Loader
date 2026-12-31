@@ -1,4 +1,5 @@
 
+// `text` follows the game's own wording (tools/check-inventory-items.mjs compares it); `note` is a line of our own.
 const inventoryTooltips = {
   // =======================
   // Consumables
@@ -7,7 +8,6 @@ const inventoryTooltips = {
     displayName: "Change Nickname",
     text: `"Your new name shall be reviewed by King Tibianus himself. He's not a fan of offensive words, trust me."`,
     icon: '/assets/icons/player-nickname.png',
-    rarity: '2',
     obtain: 'Store (10,000 gold)'
   },
   diceManipulator1: {
@@ -22,49 +22,49 @@ const inventoryTooltips = {
     text: `Re-roll 4 gene stats.\n\n"Despite common belief, rolling a dice isn't about luck—it's about skill."`,
     icon: 'sprite://35909',
     rarity: '2',
-    obtain: 'Loot, Surprise Cube'
+    obtain: 'Loot, Surprise Cube, Daily Seashell'
   },
   diceManipulator3: {
     displayName: "Dice Manipulator (Rare)",
     text: `Re-roll 3 gene stats.\n\n"Despite common belief, rolling a dice isn't about luck—it's about skill."`,
     icon: 'sprite://35909',
     rarity: '3',
-    obtain: 'Loot, Surprise Cube, Paw and Fur Society'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Paw and Fur Society (5 for 1 hunting mark), Yasir in Liberty Bay, Quests'
   },
   diceManipulator4: {
     displayName: "Dice Manipulator (Mythic)",
     text: `Re-roll 2 gene stats.\n\n"Despite common belief, rolling a dice isn't about luck—it's about skill."`,
     icon: 'sprite://35909',
     rarity: '4',
-    obtain: 'Loot, Surprise Cube'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Yasir in Carlin'
   },
   diceManipulator5: {
     displayName: "Dice Manipulator (Legendary)",
     text: `Re-roll 1 gene stat.\n\n"Despite common belief, rolling a dice isn't about luck—it's about skill."`,
     icon: 'sprite://35909',
     rarity: '5',
-    obtain: 'Loot, Surprise Cube, Store (10,000 gold), Level-up Reward'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Store (10,000 gold), Level-up Reward'
   },
   equipChest: {
     displayName: "Exaltation Chest (Honed)",
     text: 'Contains high-tier equipment rewards.',
     icon: '/assets/icons/exaltation-chest.png',
     rarity: '5',
-    obtain: 'Available from Yasir in Ankrahmun (150 dust), Daily Seashell (27th day), Level-up Reward, Reward Shop (3 hunting marks), and Store (20 Beast Coins)'
+    obtain: 'Store (20 Beast Coins), Yasir in Ankrahmun (150 dust), Paw and Fur Society (3 hunting marks), Daily Seashell (2nd day), Level-up Reward, Event shops, Starter Bundle'
   },
   pack: {
     displayName: "Booster Pack (Standard)",
     text: 'Contains collection cards.',
     icon: '/assets/icons/pack.png',
     rarity: '4',
-    obtain: 'Yasir (100 greater shards), Reward Shop (3 hunting marks), Daily Seashell (6th and 20th day, free players)'
+    obtain: 'Yasir (100 greater shards), Paw and Fur Society (3 hunting marks), Daily Seashell (6th and 20th day, free players), Quests'
   },
   premiumPack: {
     displayName: "Booster Pack (Premium)",
     text: 'Contains more rare cards for outfits, mounts, creatures and backpacks. Guaranteed 1 foil card.',
     icon: '/assets/icons/pack-premium.png',
     rarity: '5',
-    obtain: 'Store (120 Beast Coins), Daily Seashell (6th and 20th day, Premium players)'
+    obtain: 'Store (120 Beast Coins), Daily Seashell (6th and 20th day, Premium players), Level-up Reward, Event passes (VIP)'
   },
   insightStone1: {
     displayName: "Stone of Insight (Glimpse)",
@@ -78,34 +78,33 @@ const inventoryTooltips = {
     text: 'Instantly grants 20,000xp to a creature.\n\n"Aha!"',
     icon: 'sprite://21383',
     rarity: '2',
-    obtain: 'Level-up Reward, Daily Seashell'
+    obtain: 'Surprise Cube'
   },
   insightStone3: {
     displayName: "Stone of Insight (Arcane)",
     text: 'Instantly grants 50,000xp to a creature.\n\n"Aha!"',
     icon: 'sprite://21383',
     rarity: '3',
-    obtain: 'Level-up Reward, Daily Seashell'
+    obtain: 'Surprise Cube, Daily Seashell'
   },
   insightStone4: {
     displayName: "Stone of Insight (Enlightenment)",
     text: 'Instantly grants 100,000xp to a creature.\n\n"Aha!"',
     icon: 'sprite://21383',
     rarity: '4',
-    obtain: 'Level-up Reward, Daily Seashell'
+    obtain: 'Surprise Cube, Daily Seashell, Quests'
   },
   insightStone5: {
     displayName: "Stone of Insight (Epiphany)",
     text: 'Instantly grants 500,000xp to a creature.\n\n"Aha!"',
     icon: 'sprite://21383',
     rarity: '5',
-    obtain: 'Level-up Reward, Daily Seashell, Surprise Cube'
+    obtain: 'Surprise Cube, Daily Seashell, Level-up Reward, Quests'
   },
   nicknameMonster: {
     displayName: "Nickname Creature",
     text: `Your creature's nickname will also be visible for other players.\n\n"This paperwork will be processed by a dead bureaucrat at the Pits of Despair. They are not in a hurry, since they have all the time in the world."`,
     icon: '/assets/icons/nickname-change.png',
-    rarity: '2',
     obtain: 'Store (4,000 gold)'
   },
   stamina1: {
@@ -113,35 +112,35 @@ const inventoryTooltips = {
     text: 'Restores 12 stamina points.\n\n"Force flows from fluid,\nfueling for further fights"',
     icon: '/assets/icons/stamina1.png',
     rarity: '1',
-    obtain: 'Loot'
+    obtain: 'Loot, Paw and Fur Society tasks'
   },
   stamina2: {
     displayName: "Stamina Potion (Strong)",
     text: 'Restores 24 stamina points.',
     icon: '/assets/icons/stamina2.png',
     rarity: '2',
-    obtain: 'Loot, Surprise Cube, Daily Seashell'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Paw and Fur Society tasks, Quests'
   },
   stamina3: {
     displayName: "Stamina Potion (Great)",
     text: 'Restores 48 stamina points.',
     icon: '/assets/icons/stamina3.png',
     rarity: '3',
-    obtain: 'Loot, Surprise Cube, Daily Seashell'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Paw and Fur Society tasks, Quests'
   },
   stamina4: {
     displayName: "Stamina Potion (Ultimate)",
     text: 'Restores 96 stamina points.',
     icon: '/assets/icons/stamina4.png',
     rarity: '4',
-    obtain: 'Loot, Surprise Cube, Daily Seashell'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Paw and Fur Society tasks'
   },
   stamina5: {
     displayName: "Stamina Potion (Supreme)",
     text: 'Restores your stamina to full.\n\n"Force flows from fluid,\nfueling for further fights"',
     icon: '/assets/icons/stamina5.png',
     rarity: '5',
-    obtain: 'Surprise Cube, Daily Seashell, Store (15 Beast Coins), Level-up Reward'
+    obtain: 'Surprise Cube, Daily Seashell, Store (15 Beast Coins), Level-up Reward, Paw and Fur Society tasks'
   },
   summonScroll1: {
     displayName: "Summon Scroll (Crude)",
@@ -155,44 +154,42 @@ const inventoryTooltips = {
     text: 'Summon a creature with at least 50% genes.\n\nYou see a spell scroll. It reads: "utevo res".',
     icon: '/assets/icons/summonscroll2.png',
     rarity: '2',
-    obtain: 'Loot, Surprise Cube, Daily Seashell'
+    obtain: 'Loot, Surprise Cube'
   },
   summonScroll3: {
     displayName: "Summon Scroll (Refined)",
     text: 'Summon a creature with at least 60% genes.\n\nYou see a spell scroll. It reads: "utevo res".',
     icon: '/assets/icons/summonscroll3.png',
     rarity: '3',
-    obtain: 'Loot, Surprise Cube, Daily Seashell, Paw and Fur Society'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Quests'
   },
   summonScroll4: {
     displayName: "Summon Scroll (Special)",
     text: 'Summon a creature with at least 70% genes.\n\nYou see a spell scroll. It reads: "utevo res".',
     icon: '/assets/icons/summonscroll4.png',
     rarity: '4',
-    obtain: 'Loot, Surprise Cube, Daily Seashell'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Paw and Fur Society (1 hunting mark)'
   },
   summonScroll5: {
     displayName: "Summon Scroll (Exceptional)",
     text: 'Summon a creature with at least 80% genes.\n\nYou see a spell scroll. It reads: "utevo res".',
     icon: '/assets/icons/summonscroll5.png',
     rarity: '5',
-    obtain: 'Loot, Surprise Cube, Daily Seashell, Store (20 Beast Coins), Level-up Reward'
+    obtain: 'Loot, Surprise Cube, Daily Seashell, Store (20 Beast Coins), Level-up Reward, Quests'
   },
   summonScroll6: {
     displayName: "Summon Scroll (Chromatic)",
     text: 'Summon a <img src="https://bestiaryarena.com/assets/icons/shiny-star.png" alt="✨" style="display: inline-block; width: 9px; height: 10px; vertical-align: middle; margin: 0 2px;">Shiny creature with at least 80% genes.',
     icon: '/assets/icons/summonscroll6.png',
     rarity: '5',
-    obtain: 'Halloween Event',
-    customStyle: 'shiny'
+    obtain: 'Event shops, Event passes (VIP), Starter Bundle, Gazer Bundle, Daily Seashell (28th day), Kaleidoscopic Rune'
   },
   summonScroll7: {
     displayName: "Summon Scroll (Festive)",
-    text: 'Summon a creature with at least 80% genes.\n\nYou see a spell scroll. It reads: "utevo res".',
+    text: 'Summons a Shiny Christmas themed creature.\n\nYou see a spell scroll. It reads: "Merry Christmas".',
     icon: '/assets/icons/summonscroll7.png',
     rarity: '5',
-    obtain: 'Christmas Event',
-    customStyle: 'xmas'
+    obtain: 'Christmas Event'
   },
   surpriseCube1: {
     displayName: "Surprise Cube (Deformed)",
@@ -206,21 +203,21 @@ const inventoryTooltips = {
     text: 'Rolls green consumables.',
     icon: 'sprite://23488',
     rarity: '2',
-    obtain: 'Daily Seashell, First map win (difficulty dependent)'
+    obtain: 'First map win (difficulty dependent), Quests'
   },
   surpriseCube3: {
     displayName: "Surprise Cube (Uniform)",
     text: 'Rolls blue consumables.',
     icon: 'sprite://23488',
     rarity: '3',
-    obtain: 'Daily Seashell, First map win (difficulty dependent)'
+    obtain: 'First map win (difficulty dependent), Quests'
   },
   surpriseCube4: {
     displayName: "Surprise Cube (Precise)",
     text: 'Rolls purple consumables.',
     icon: 'sprite://23488',
     rarity: '4',
-    obtain: 'Daily Seashell, First map win (difficulty dependent)'
+    obtain: 'First map win (difficulty dependent)'
   },
   surpriseCube5: {
     displayName: "Surprise Cube (Perfect)",
@@ -238,70 +235,70 @@ const inventoryTooltips = {
     text: 'This rune can be transmuted into 2,000gp.',
     icon: '/assets/icons/rune-avarice.png',
     rarity: '2',
-    obtain: 'Rookgaard, Venore'
+    obtain: 'Rookgaard, Ankrahmun, Edron, Daily Seashell, Quests'
   },
   runeHp: {
     displayName: "Augment Rune (HP)",
     text: 'Raise a creature hitpoints genes by +1.',
     icon: '/assets/icons/rune-hp.png',
     rarity: '3',
-    obtain: 'Ab\'Dendriel'
+    obtain: 'Ab\'Dendriel, Event main raids'
   },
   runeAd: {
     displayName: "Augment Rune (AD)",
     text: 'Raise a creature attack damage genes by +1.',
     icon: '/assets/icons/rune-ad.png',
     rarity: '3',
-    obtain: 'Venore'
+    obtain: 'Venore, Event main raids, Daily Seashell'
   },
   runeAp: {
     displayName: "Augment Rune (AP)",
     text: 'Raise a creature ability power genes by +1.',
     icon: '/assets/icons/rune-ap.png',
     rarity: '3',
-    obtain: 'Carlin'
+    obtain: 'Carlin, Event main raids, Daily Seashell'
   },
   runeAr: {
     displayName: "Augment Rune (AR)",
     text: 'Raise a creature armor genes by +1.',
     icon: '/assets/icons/rune-ar.png',
     rarity: '3',
-    obtain: 'Kazordoon'
+    obtain: 'Kazordoon, Event main raids'
   },
   runeMr: {
     displayName: "Augment Rune (MR)",
     text: 'Raise a creature magic resist genes by +1.',
     icon: '/assets/icons/rune-mr.png',
     rarity: '3',
-    obtain: 'Folda'
+    obtain: 'Folda, Event main raids'
   },
   runeBlank: {
     displayName: "Blank Rune",
     text: 'With this raw material you can create any random rune.',
     icon: '/assets/icons/rune-blank.png',
     rarity: '4',
-    obtain: 'Paw and Fur Society, Dragon Plant'
+    obtain: 'Paw and Fur Society (2 hunting marks), Dragon Plant, Daily Seashell (26th day), Event shops, Quests'
   },
   runeRecycle: {
     displayName: "Recycle Rune",
     text: 'Recycle 3 runes into a different random rune.',
     icon: '/assets/icons/rune-recycle.png',
     rarity: '4',
-    obtain: 'Obtained from Blank Rune'
+    obtain: 'Blank Rune, Yasir (gold), Quests'
   },
   runeKaleidoscopic: {
     displayName: "Kaleidoscopic Rune",
     text: 'Fuse 2 shiny creatures into a Summon Scroll (Chromatic).',
     icon: '/assets/icons/rune-monster-recycle.png',
     rarity: '5',
-    obtain: 'Obtained from Blank Rune'
+    obtain: 'Blank Rune, Halloween shop'
   },
   runeRecycleMonster: {
     displayName: "Kaleidoscopic Rune",
     text: 'Fuse 2 shiny creatures into a Summon Scroll (Chromatic).',
     icon: '/assets/icons/rune-monster-recycle.png',
     rarity: '5',
-    obtain: 'Obtained from Blank Rune'
+    obtain: 'Blank Rune, Halloween shop'
   },
   runeConversionHp: {
     displayName: "Conversion Rune (HP)",
@@ -329,7 +326,7 @@ const inventoryTooltips = {
     text: 'Transfuse the shiny trait from a creature to another.',
     icon: '/assets/icons/rune-shiny-transfer.png',
     rarity: '5',
-    obtain: 'Obtained from Blank Rune, Recycle Rune'
+    obtain: 'Blank Rune, Recycle Rune, Halloween shop'
   },
   runeDowngradeEquip: {
     displayName: 'Downgrade Rune',
@@ -383,165 +380,381 @@ const inventoryTooltips = {
   // =======================
   babyDragonPlant: {
     displayName: "Baby Dragon Plant",
-    text: 'This useful pet plant can automatically swallow any freshly dropped monsters and digest them into gold!\n\nUpgrades to Dragon Plant.',
+    text: 'This useful pet plant can automatically swallow any freshly dropped monsters and digest them into gold!',
     icon: 'sprite://28689',
-    rarity: '3',
     obtain: 'Store (100,000 gold)'
   },
   daycare: {
     displayName: "Daycare",
     text: 'Leave your creatures training at the daycare.\n\nDuring this time, your creatures will slowly earn xp.',
     icon: '/assets/icons/daycare.png',
-    rarity: '3',
     obtain: 'Store (1,500 gold)'
   },
+  daycareSlot2: {
+    displayName: "Daycare Slot 2",
+    text: 'Room for one more creature at the daycare.',
+    icon: '/assets/icons/daycare-slot-expansion.png',
+    obtain: 'Store (2,000 gold)'
+  },
+  daycareSlot3: {
+    displayName: "Daycare Slot 3",
+    text: 'Room for one more creature at the daycare.',
+    icon: '/assets/icons/daycare-slot-expansion.png',
+    obtain: 'Store (150 Beast Coins)'
+  },
+  daycareSlot4: {
+    displayName: "Daycare Slot 4",
+    text: 'Room for one more creature at the daycare.',
+    icon: '/assets/icons/daycare-slot-expansion.png',
+    obtain: 'Store (150 Beast Coins)'
+  },
   dragonPlant: {
-    displayName: "Dragon Plant",
-    text: 'This useful pet plant can automatically swallow any freshly dropped monsters and digest them into gold!',
+    displayName: "Dragon Plant (Lv. 1)",
+    text: 'Collecting gives 1% extra gold and a 1% higher Blank Rune chance.',
     icon: 'sprite://37022',
-    rarity: '4',
-    obtain: 'Store (100,000 gold, upgradeable 5x times)'
+    obtain: 'Store (100,000 gold)'
+  },
+  dragonPlant2: {
+    displayName: "Dragon Plant (Lv. 2)",
+    text: 'Collecting gives 2% extra gold and a 2% higher Blank Rune chance.',
+    icon: 'sprite://37022',
+    obtain: 'Store (100,000 gold)'
+  },
+  dragonPlant3: {
+    displayName: "Dragon Plant (Lv. 3)",
+    text: 'Collecting gives 3% extra gold and a 4% higher Blank Rune chance.',
+    icon: 'sprite://37022',
+    obtain: 'Store (100,000 gold)'
+  },
+  dragonPlant4: {
+    displayName: "Dragon Plant (Lv. 4)",
+    text: 'Collecting gives 4% extra gold and a 6% higher Blank Rune chance.',
+    icon: 'sprite://37022',
+    obtain: 'Store (100,000 gold)'
+  },
+  dragonPlant5: {
+    displayName: "Dragon Plant (Lv. 5)",
+    text: 'Collecting gives 5% extra gold and a 8% higher Blank Rune chance.',
+    icon: 'sprite://37022',
+    obtain: 'Store (100,000 gold)'
   },
   forge: {
     displayName: "The Sweaty Cyclop's Forge",
     text: 'Bring me two of the same thing.\n\nMe smelt, me smash, until make better thing.',
     icon: '/assets/misc/forge-mini.png',
-    rarity: '5',
     obtain: 'Store (50,000 gold)'
   },
   hygenie: {
     displayName: "Hy'genie",
     text: `Need to fuse all your items at once? Your wish is my command.`,
     icon: 'sprite://42363',
-    rarity: '5',
     obtain: 'Store (15,000 gold)'
   },
   monsterCauldron: {
     displayName: "Monstrous Cauldron",
     text: 'All sold creatures go to the cauldron. You may bring a creature back, if is not yet dissolved.',
     icon: 'sprite://43672',
-    rarity: '3',
     obtain: 'Store (15,000 gold)'
   },
   mountainFortress: {
     displayName: "The Mountain Fortress",
     text: 'Upgrade a creature tier to increase its maximum level.\n\n"Nobody knows exactly what happens to those creatures..."',
     icon: '/assets/icons/mountainfortress.png',
-    rarity: '4',
     obtain: 'Store (1,500 gold)'
   },
   creatureAwakening: {
     displayName: "Creature Awakening",
     text: 'Awaken a creature to increase its maximum level and reveal its hidden ability.\n\nCreatures must have max tier and max genes to be awakened.',
     icon: '/assets/icons/mountainfortressAwaken.png',
-    rarity: '5',
     obtain: 'Store (65,000 gold)'
   },
   drMephistopheles: {
     displayName: "Dr. Mephistopheles",
     text: 'Raise the genes of your awaken creatures by trading sealed creatures to Dr. Mephistopheles.\n\nDon\'t ask any questions — hand over sealed creatures and let him handle the rest.',
     icon: 'sprite://50241',
-    rarity: '5',
     obtain: 'Store (66,666 gold)'
   },
   monsterRaids: {
     displayName: "Monster Raids",
     text: 'Stay alert! At any moment, a new random monster raid may begin! Raids can drop exclusive equipments and monsters.',
     icon: 'https://bestiaryarena.com/assets/icons/raid-store.png',
-    rarity: '5',
     obtain: 'Store (20,000 gold)'
   },
   monsterSqueezer: {
     displayName: "Monster Squeezer",
     text: 'Ingredients should have at most Lv. 10 and have at least 80% genes.\n\nThis is required if you want to produce 99.1% pure dust.\n\nSqueezing is easy peasy. Unsqueezing is not feasibly',
     icon: '/assets/misc/monster-squeezer-portrait-mini.png',
-    rarity: '4',
     obtain: 'Store (30,000 gold)'
   },
   dailyBoostedMap: {
     displayName: "Daily Boosted Map",
     text: 'Unlocks the daily boosted map feature.',
     icon: '/assets/icons/boosted-map.png',
-    rarity: '4',
     obtain: 'Store (10,000 gold)'
   },
   premium: {
     displayName: "Premium",
-    text: 'Premium subscription that unlocks exclusive features and benefits.\n\n"Access to premium content, enhanced rewards, and exclusive features."',
+    text: 'Lifetime pass. Unlocks Autoplay and trading, doubles daily rewards and Daycare exp, and raises your maximum stamina by 120.',
     icon: '/assets/icons/premium.png',
-    rarity: '5',
     obtain: 'Store (300 Beast Coins)'
   },
   yasirTradingContract: {
     displayName: "Yasir's Trading Contract",
     text: 'Unlocks trading features with Yasir.\n\n"Establish trade agreements and access exclusive trading opportunities."',
     icon: '/assets/icons/yasir-contract.png',
-    rarity: '4',
     obtain: 'Store (25,000 gold)'
   },
   dungeonAscension: {
     displayName: "Dungeon Ascension",
     text: 'Ascend your way through increasingly more difficult enemies. The higher you climb, the better the loot. How high can you go?',
     icon: '/assets/icons/floors.png',
-    rarity: '5',
-    obtain: 'Store (200,000 gold)'
+    obtain: 'Store (60,000 gold)'
+  },
+  extraStaminaPoints: {
+    displayName: "Maximum Stamina",
+    text: 'Raises your maximum stamina by 1 per step, up to 120 steps.',
+    note: 'The first step costs 100 gold, and each step costs 100 gold more than the last. All 120 cost 726,000 gold.',
+    icon: '/assets/icons/stamina-cap-extension.png',
+    obtain: 'Store (100 to 12,000 gold per step)'
+  },
+  bestiaryContainer: {
+    displayName: "Bestiary Slots",
+    text: 'Adds 10 slots to your bestiary and arsenal per step.\n\nIf your bestiary is full, you can no longer drop new creatures.',
+    icon: '/assets/icons/bestiary-container-slot-expansion.png',
+    obtain: 'Store (4,000 gold once, then 50 Beast Coins per step)'
+  },
+  autoplay: {
+    displayName: "Autoplay",
+    text: 'Set up a team and let them fight continuously!\n\nCollect and track rewards from within the autoplay session.',
+    icon: '/assets/icons/autoplay.png',
+    obtain: 'Included with Premium'
+  },
+  staminaRefiller: {
+    displayName: "Stamina Refill",
+    text: 'Load up this refill bottle with stamina potions to keep autoplaying for longer sessions!',
+    note: 'The stored potions are used automatically. Requires Autoplay.',
+    icon: 'sprite://40022',
+    obtain: 'Store (150,000 gold)'
+  },
+  autosetup: {
+    displayName: "Auto-setup Board",
+    text: 'Sets up your last winning team on a map with 1 click.',
+    icon: '/assets/icons/autosetup.png',
+    obtain: 'Store (5,000 gold)'
+  },
+  goto: {
+    displayName: "Gnomish Teleport",
+    text: 'Use this teleport to quickly jump to any map.',
+    icon: 'sprite://15320',
+    obtain: 'Store (20,000 gold)'
+  },
+  npcTask: {
+    displayName: "Paw and Fur Society",
+    text: 'Unlocks hunting quests. Raise your rank and get rewards for every task completed.',
+    icon: '/assets/icons/huntingmark.png',
+    obtain: 'Store (3,000 gold)'
+  },
+  sandbox: {
+    displayName: "Sandbox Mode",
+    text: 'Play without spending stamina or following normal game rules.\n\nNo rewards for playing this game mode, though.',
+    icon: '/assets/icons/pieces.png',
+    obtain: 'Store (3,000 gold)'
+  },
+  coins250: {
+    displayName: "250 Beast Coins",
+    text: 'Buying Beast Coins will also grant you bonus loyalty points.',
+    icon: '/assets/icons/beastcoin.png',
+    obtain: 'Store (real money)'
+  },
+  coins500: {
+    displayName: "500 Beast Coins",
+    text: 'Buying Beast Coins will also grant you bonus loyalty points.',
+    note: '10% discount.',
+    icon: '/assets/icons/beastcoin.png',
+    obtain: 'Store (real money)'
+  },
+  coins1500: {
+    displayName: "1500 Beast Coins",
+    text: 'Buying Beast Coins will also grant you bonus loyalty points.',
+    note: '17% discount.',
+    icon: '/assets/icons/beastcoin.png',
+    obtain: 'Store (real money)'
+  },
+  coins4000: {
+    displayName: "4000 Beast Coins",
+    text: 'Buying Beast Coins will also grant you bonus loyalty points.',
+    note: '20% discount.',
+    icon: '/assets/icons/beastcoin.png',
+    obtain: 'Store (real money)'
+  },
+  goldenOutfit: {
+    displayName: "Golden Outfit",
+    text: 'Plebs make way, for the King is coming through!',
+    note: 'A Legendary outfit, only sold in the store.',
+    icon: '/assets/icons/outfits.png',
+    obtain: 'Store (500,000 gold)'
+  },
+  scorpionKing: {
+    displayName: "Scorpion King",
+    text: 'The desert bows before its sovereign.',
+    note: 'A Legendary mount, only sold in the store.',
+    icon: '/assets/icons/mount.png',
+    obtain: 'Store (999,999 gold)'
+  },
+  // `rewards`: what a bundle holds. A row with `itemKey` takes its name and picture from that item
+  starterBundle: {
+    displayName: "Starter Bundle",
+    text: 'Perfect for beginners!',
+    rewards: [
+      { itemKey: 'bestiaryContainer', name: 'Bestiary slots', amount: 100 },
+      { itemKey: 'summonScroll5', amount: 4 },
+      { itemKey: 'equipChest', amount: 4 },
+      { itemKey: 'stamina5', amount: 4 },
+      { itemKey: 'summonScroll6', amount: 1 },
+      { name: 'Citizen outfit', icon: '/assets/icons/outfits.png', amount: 1 }
+    ],
+    icon: 'sprite://34109',
+    obtain: 'Store (500 Beast Coins)'
+  },
+  gazerBundle: {
+    displayName: "Gazer Bundle",
+    text: 'Maximize your genes!',
+    rewards: [
+      { creature: 'Albino Gazer', amount: 1 },
+      { creature: 'Random Gazer', icon: '/assets/icons/random-gazer.png', amount: 10 },
+      { itemKey: 'bestiaryContainer', name: 'Bestiary slots', amount: 40 },
+      { itemKey: 'stamina5', amount: 15 },
+      { itemKey: 'summonScroll6', amount: 1 },
+      { name: 'Aerial Disciple outfit', icon: '/assets/icons/outfits.png', amount: 1 }
+    ],
+    icon: '/assets/icons/gazerBundle.png',
+    obtain: 'Store (250 Beast Coins, from level 100 or with Creature Awakening, Dr. Mephistopheles or the Starter Bundle)'
+  },
+  halloweenPass: {
+    displayName: "Halloween Pass",
+    text: 'Unlocks the Halloween missions, raids and shop, with event creatures and equipment. Also unlocks Monster Raids and Dungeon Ascension.',
+    icon: 'sprite://37061',
+    obtain: 'Store (free, during the Halloween event)'
+  },
+  halloweenPassVip: {
+    displayName: "Halloween Pass (VIP)",
+    text: 'VIP upgrade of the pass.',
+    rewards: [
+      { itemKey: 'stamina5', amount: 8 },
+      { itemKey: 'bestiaryContainer', name: 'Bestiary slots', amount: 80 },
+      { itemKey: 'equipChest', amount: 4 },
+      { itemKey: 'premiumPack', amount: 3 },
+      { itemKey: 'summonScroll6', amount: 1 },
+      { name: 'Vampire Noble outfit (2026)', icon: '/assets/icons/outfits.png', amount: 1 }
+    ],
+    icon: 'sprite://37061',
+    obtain: 'Store (500 Beast Coins, during the Halloween event)'
+  },
+  christmasPass: {
+    displayName: "Christmas Pass",
+    text: 'Unlocks the Christmas missions, raids and shop, with event creatures and equipment. Also unlocks Monster Raids and Dungeon Ascension.',
+    icon: '/assets/icons/santa-hat.png',
+    obtain: 'Store (free, during the Christmas event)'
+  },
+  christmasPassVip: {
+    displayName: "Christmas Pass (VIP)",
+    text: 'VIP upgrade of the pass.',
+    rewards: [
+      { itemKey: 'stamina5', amount: 8 },
+      { itemKey: 'bestiaryContainer', name: 'Bestiary slots', amount: 40 },
+      { itemKey: 'equipChest', amount: 4 },
+      { itemKey: 'premiumPack', amount: 3 },
+      { itemKey: 'summonScroll6', amount: 1 },
+      { name: 'Snowman mount card (2026)', icon: '/assets/icons/mount.png', amount: 1 }
+    ],
+    icon: '/assets/icons/santa-hat.png',
+    obtain: 'Store (500 Beast Coins, during the Christmas event)'
+  },
+  // `maps`: rooms the expansion unlocks and their level, as the game's store lists them
+  rookgaardDlc: {
+    displayName: "Rookgaard Expansion",
+    text: 'Explore classic Rookgaard quests areas, facing high level enemies!',
+    maps: { rkbear: 70, rkmino: 75, rkboat: 80, rkpsn: 80, rkshi: 200 },
+    icon: '/assets/icons/spikesword.png',
+    obtain: 'Store (30,000 gold)'
+  },
+  villainDlc: {
+    displayName: "Villains Hideout",
+    text: 'Get ready to infiltrate where baddies hide and fight the good fight!',
+    maps: { fsant2: 50, klips: 100, vcor2: 170, vbk: 300 },
+    icon: 'sprite://34326',
+    obtain: 'Store (40,000 gold)'
+  },
+  carlinDlc: {
+    displayName: "Maze of the Lost Souls",
+    text: 'An ancient labyrinth built centuries ago to protect the city of Demona from bandits and warriors.',
+    maps: { molse: 85, molsl: 90, molsd: 95, molst: 50 },
+    icon: '/assets/icons/spikes.png',
+    obtain: 'Store (50,000 gold)'
+  },
+  ankDlc: {
+    displayName: "Pharaoh's Sarcophagus",
+    text: 'And so the conspirators met again in secrecy to plot the pharaoh\'s fall.',
+    maps: { ankinv: 200, ankmir: 200, ankrah: 200, anktha: 500 },
+    icon: 'sprite://3230',
+    obtain: 'Store (100,000 gold)'
+  },
+  ofDlc: {
+    displayName: "Orc Fortress Expansion",
+    text: 'Defeat The Orc King and gain access to additional areas from Ulderek\'s Rock.',
+    maps: { ofsha: 85, ofsho: 90, ofsmi: 200 },
+    icon: 'sprite://10800',
+    obtain: 'Store (free, after S+ on Orcish Barracks and The Orc King Hall)'
+  },
+  kazDlc: {
+    displayName: "Robson's Isle",
+    text: 'Sail to this underground isle, where weird monsters will be waiting for you.',
+    maps: { roboat: 90, robwal: 95 },
+    icon: '/assets/portraits/56.png',
+    obtain: 'Store (free, after S+ on Mad Technomancer\'s Lab)'
   }
 };
 
 // Inventory item categories for organizing items in the UI
 const INVENTORY_CATEGORIES = {
-  'Consumables': ['Booster Packs', 'Change Nickname', 'Dice Manipulators', 'Exaltation Chests', 'Nickname Creature', 'Stamina Potions', 'Stones of Insight', 'Summon Scrolls', 'Surprise Cubes'],
-  'Currency': ['Beast Coins', 'Dust', 'Gold', 'Hunting Marks', 'Shards'],
+  'Store': [], // the store's tabs, filled from INVENTORY_STORE_TABS below
+  'Consumables': ['Dice Manipulators', 'Nicknames', 'Packs & Chests', 'Stamina Potions', 'Stones of Insight', 'Summon Scrolls', 'Surprise Cubes'],
+  'Currency': ['Currency'],
   'Gazers': [],
-  'Runes': ['Avarice Rune', 'Augment Rune (HP)', 'Augment Rune (AD)', 'Augment Rune (AP)', 'Augment Rune (AR)', 'Augment Rune (MR)', 'Blank Rune', 'Recycle Rune', 'Kaleidoscopic Rune', 'Transfusion Rune', 'Conversion Rune (HP)', 'Conversion Rune (AD)', 'Conversion Rune (AP)', 'Downgrade Rune'],
-  'Upgrades': ['Baby Dragon Plant', 'Creature Awakening', 'Daily Boosted Map', 'Daycare', 'Dungeon Ascension', 'Dragon Plant', 'Dr. Mephistopheles', 'Hy\'genie', 'Monstrous Cauldron', 'Monster Raids', 'Monster Squeezer', 'Mountain Fortress', 'Premium', 'The Sweaty Cyclop\'s Forge', 'Yasir\'s Trading Contract']
+  'Runes': ['Augment Runes', 'Conversion Runes', 'Utility Runes']
 };
 
+// The tabs of the game's store with their items, in the game's order (steps of one upgrade in the order they are bought).
+// Items that are also in another category (e.g. summonScroll5) are listed in both.
+const INVENTORY_STORE_TABS = {
+  'Beast Coins': ['coins250', 'coins500', 'coins1500', 'coins4000'],
+  'Upgrades': [
+    'premium', 'bestiaryContainer', 'extraStaminaPoints', 'daycare', 'daycareSlot2', 'daycareSlot3', 'daycareSlot4', 'mountainFortress',
+    'dailyBoostedMap', 'monsterRaids', 'yasirTradingContract', 'monsterSqueezer', 'forge', 'dungeonAscension', 'creatureAwakening', 'drMephistopheles'
+  ],
+  'Consumables': ['starterBundle', 'gazerBundle', 'summonScroll5', 'equipChest', 'premiumPack', 'stamina5', 'diceManipulator5'],
+  'Maps': ['rookgaardDlc', 'carlinDlc', 'villainDlc', 'ofDlc', 'kazDlc', 'ankDlc'],
+  'Other': [
+    'halloweenPass', 'halloweenPassVip', 'christmasPass', 'christmasPassVip',
+    'autoplay', 'babyDragonPlant', 'dragonPlant', 'dragonPlant2', 'dragonPlant3', 'dragonPlant4', 'dragonPlant5', 'staminaRefiller', 'npcTask',
+    'sandbox', 'autosetup', 'monsterCauldron', 'hygenie', 'goto', 'nicknameChange', 'nicknameMonster', 'goldenOutfit', 'scorpionKing'
+  ]
+};
+INVENTORY_CATEGORIES['Store'] = Object.keys(INVENTORY_STORE_TABS);
+
 const INVENTORY_VARIANTS = {
-  'Booster Packs': ['pack', 'premiumPack'],
-  'Change Nickname': ['nicknameChange'],
+  'Packs & Chests': ['pack', 'premiumPack', 'equipChest'],
+  'Nicknames': ['nicknameMonster', 'nicknameChange'],
   'Dice Manipulators': ['diceManipulator1', 'diceManipulator2', 'diceManipulator3', 'diceManipulator4', 'diceManipulator5'],
-  'Exaltation Chests': ['equipChest'], 'Nickname Creature': ['nicknameMonster'],
   'Stamina Potions': ['stamina1', 'stamina2', 'stamina3', 'stamina4', 'stamina5'],
   'Stones of Insight': ['insightStone1', 'insightStone2', 'insightStone3', 'insightStone4', 'insightStone5'],
   'Summon Scrolls': ['summonScroll1', 'summonScroll2', 'summonScroll3', 'summonScroll4', 'summonScroll5', 'summonScroll6', 'summonScroll7'],
   'Surprise Cubes': ['surpriseCube1', 'surpriseCube2', 'surpriseCube3', 'surpriseCube4', 'surpriseCube5'],
-  'Beast Coins': ['beastCoins'], 'Dust': ['dust'], 'Gold': ['gold'], 'Hunting Marks': ['huntingMarks'], 'Shards': ['shards'],
-  'Avarice Rune': ['runeAvarice'], 'Augment Rune (HP)': ['runeHp'], 'Augment Rune (AD)': ['runeAd'], 'Augment Rune (AP)': ['runeAp'], 'Augment Rune (AR)': ['runeAr'], 'Augment Rune (MR)': ['runeMr'],
-  'Blank Rune': ['runeBlank'], 'Recycle Rune': ['runeRecycle'],
-  'Kaleidoscopic Rune': ['runeKaleidoscopic'], 'Transfusion Rune': ['runeTransfusion'],
-  'Conversion Rune (HP)': ['runeConversionHp'], 'Conversion Rune (AD)': ['runeConversionAd'], 'Conversion Rune (AP)': ['runeConversionAp'],
-  'Downgrade Rune': ['runeDowngradeEquip'],
-  'Baby Dragon Plant': ['babyDragonPlant'], 'Daily Boosted Map': ['dailyBoostedMap'], 'Daycare': ['daycare'], 'Dungeon Ascension': ['dungeonAscension'], 'Dragon Plant': ['dragonPlant'], 'Hy\'genie': ['hygenie'],
-  'Creature Awakening': ['creatureAwakening'],
-  'Dr. Mephistopheles': ['drMephistopheles'],
-  'Monstrous Cauldron': ['monsterCauldron'], 'Monster Raids': ['monsterRaids'], 'Monster Squeezer': ['monsterSqueezer'], 'Mountain Fortress': ['mountainFortress'],
-  'Premium': ['premium'], 'The Sweaty Cyclop\'s Forge': ['forge'], 'Yasir\'s Trading Contract': ['yasirTradingContract']
+  'Currency': ['gold', 'dust', 'beastCoins', 'shards', 'huntingMarks'],
+  'Augment Runes': ['runeHp', 'runeAd', 'runeAp', 'runeAr', 'runeMr'],
+  'Conversion Runes': ['runeConversionHp', 'runeConversionAd', 'runeConversionAp'],
+  'Utility Runes': ['runeAvarice', 'runeBlank', 'runeRecycle', 'runeKaleidoscopic', 'runeTransfusion', 'runeDowngradeEquip']
 };
-
-const INVENTORY_STATIC_ITEMS = {
-  'runeAvarice': { name: 'Avarice Rune', rarity: '2' }, 'runeHp': { name: 'Augment Rune (HP)', rarity: '3' }, 'runeAd': { name: 'Augment Rune (AD)', rarity: '3' }, 'runeAp': { name: 'Augment Rune (AP)', rarity: '3' }, 
-  'runeAr': { name: 'Augment Rune (AR)', rarity: '3' }, 'runeMr': { name: 'Augment Rune (MR)', rarity: '3' },
-  'runeBlank': { name: 'Blank Rune', rarity: '4' }, 'runeRecycle': { name: 'Recycle Rune', rarity: '4' },
-  'runeKaleidoscopic': { name: 'Kaleidoscopic Rune', rarity: '5' }, 'runeTransfusion': { name: 'Transfusion Rune', rarity: '5' },
-  'runeConversionHp': { name: 'Conversion Rune (HP)', rarity: '5' }, 'runeConversionAd': { name: 'Conversion Rune (AD)', rarity: '5' }, 'runeConversionAp': { name: 'Conversion Rune (AP)', rarity: '5' },
-  'runeDowngradeEquip': { name: 'Downgrade Rune', rarity: '5' },
-  'nicknameMonster': { name: 'Nickname Creature', rarity: '3' }, 'nicknameChange': { name: 'Change Nickname', rarity: '2' },
-  'nicknamePlayer': { name: 'Player Nickname', rarity: '2' }, 'equipChest': { name: 'Exaltation Chest', rarity: '5' },
-  'pack': { name: 'Booster Pack (Standard)', rarity: '4' }, 'premiumPack': { name: 'Booster Pack (Premium)', rarity: '5' },
-  'babyDragonPlant': { name: 'Baby Dragon Plant', rarity: '3' }, 'dailyBoostedMap': { name: 'Daily Boosted Map', rarity: '4' }, 'daycare': { name: 'Daycare', rarity: '3' },
-  'dungeonAscension': { name: 'Dungeon Ascension', rarity: '5' }, 'dragonPlant': { name: 'Dragon Plant', rarity: '4' }, 'hygenie': { name: 'Hy\'genie', rarity: '5' }, 'monsterCauldron': { name: 'Monstrous Cauldron', rarity: '4' },
-  'creatureAwakening': { name: 'Creature Awakening', rarity: '5' },
-  'drMephistopheles': { name: 'Dr. Mephistopheles', rarity: '5' },
-  'monsterRaids': { name: 'Monster Raids', rarity: '4' }, 'monsterSqueezer': { name: 'Monster Squeezer', rarity: '3' }, 'mountainFortress': { name: 'Mountain Fortress', rarity: '4' },
-  'premium': { name: 'Premium', rarity: '5' }, 'forge': { name: 'The Sweaty Cyclop\'s Forge', rarity: '5' },
-  'yasirTradingContract': { name: 'Yasir\'s Trading Contract', rarity: '4' }
-};
-
-// Items that can be upgraded multiple times
-const INVENTORY_UPGRADEABLE_ITEMS = [
-  'dragonPlant'
-];
 
 // Rarity configuration for items and equipment. Names and colours are the game's own (its `text-rarity-N` classes).
 const RARITY_CONFIG = {
@@ -555,10 +768,11 @@ const ITEM_KEY_ALIASES = {
   runeShinyTransfer: 'runeTransfusion'
 };
 
-// Canonical rune keys in UI order (from categories + variants)
-const RUNE_KEYS_ORDER = INVENTORY_CATEGORIES['Runes'].flatMap(
-  displayName => INVENTORY_VARIANTS[displayName] || []
-);
+// Canonical rune keys in the order the mods list them
+const RUNE_KEYS_ORDER = [
+  'runeAvarice', 'runeHp', 'runeAd', 'runeAp', 'runeAr', 'runeMr', 'runeBlank', 'runeRecycle', 'runeKaleidoscopic', 'runeTransfusion',
+  'runeConversionHp', 'runeConversionAd', 'runeConversionAp', 'runeDowngradeEquip'
+];
 
 // Runes that cannot be sacrificed in the recycler
 const RUNE_NON_SACRIFICABLE_KEYS = [
@@ -587,31 +801,6 @@ const INVENTORY_NAME_ALIASES = {
   runeAr: ['Armor Rune'],
   runeMr: ['Magic Resist Rune'],
   runeKaleidoscopic: ['Reconstitution Rune']
-};
-
-// Tier suffix labels used by the game for variant items
-const INVENTORY_TIER_LABELS = {
-  stamina: {
-    en: { 1: 'Mini', 2: 'Strong', 3: 'Great', 4: 'Ultimate', 5: 'Supreme' },
-    pt: { 1: 'Golinho', 2: 'Frasco', 3: 'Cantil', 4: 'Muringa', 5: 'Golão' }
-  },
-  summonScroll: {
-    en: { 1: 'Crude', 2: 'Ordinary', 3: 'Refined', 4: 'Special', 5: 'Exceptional', 6: 'Chromatic', 7: 'Festive' },
-    pt: { 1: 'Tosco', 2: 'Modesto', 3: 'Refinado', 4: 'Especial', 5: 'Excepcional', 6: 'Cromático', 7: 'Festivo' }
-  },
-  diceManipulator: {
-    en: { 1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Mythic', 5: 'Legendary' },
-    pt: { 1: 'Comum', 2: 'Incomum', 3: 'Raro', 4: 'Mítico', 5: 'Lendário' }
-  },
-  surpriseCube: {
-    en: { 1: 'Deformed', 2: 'Irregular', 3: 'Uniform', 4: 'Precise', 5: 'Perfect' },
-    pt: { 1: 'Deformado', 2: 'Irregular', 3: 'Uniforme', 4: 'Preciso', 5: 'Perfeito' }
-  },
-  insightStone: {
-    en: { 1: 'Glimpse', 2: 'Awakening', 3: 'Arcane', 4: 'Enlightenment', 5: 'Epiphany' },
-    pt: { 1: 'Intuição', 2: 'Lucidez', 3: 'Arcano', 4: 'Iluminação', 5: 'Epifania' }
-  },
-  equipChest: { en: 'Honed', pt: 'Esmerado' }
 };
 
 // Compact icons used in chat, toasts, and inline reward text
@@ -660,23 +849,6 @@ const INVENTORY_MINI_ICONS = {
   runeTransfusion: '/assets/icons/rune-shiny-transfer-mini.png',
   runeShinyTransfer: '/assets/icons/rune-shiny-transfer-mini.png',
   runeDowngradeEquip: '/assets/icons/rune-downgrade-equip-mini.png'
-};
-
-// Custom rarity styling flags for special scroll variants
-const INVENTORY_CUSTOM_STYLES = {
-  summonScroll6: 'shiny',
-  summonScroll7: 'xmas'
-};
-
-// Gazer reward variant colors (matches in-game reward display)
-const INVENTORY_GAZER_VARIANTS = {
-  'Albino Gazer': 'whiteExp',
-  'Chubby Gazer': 'runeHp',
-  'Spiky Gazer': 'runeAd',
-  'Psychic Gazer': 'runeAp',
-  'Sturdy Gazer': 'runeAr',
-  'Mystic Gazer': 'runeMr',
-  Gazer: 'whiteExp'
 };
 
 const resolveInventoryItemKey = (itemKey) => ITEM_KEY_ALIASES[itemKey] || itemKey;
@@ -791,15 +963,18 @@ const findItemKeyByIcon = (src) => {
   return base ? getItemLookupIndex().byIcon.get(base) || null : null;
 };
 
-// Item key groups for inventory UI (currency, no-rarity consumables, upgrades)
+// Item key groups for inventory UI (currency, upgrades, Beast Coin packs)
 const ITEM_KEY_GROUPS = {
   currency: ['gold', 'dust', 'beastCoins', 'shards', 'huntingMarks'],
-  noRarity: ['nicknameChange', 'nicknameMonster'],
   upgrade: [
-    'babyDragonPlant', 'creatureAwakening', 'dailyBoostedMap', 'daycare', 'dungeonAscension',
-    'dragonPlant', 'drMephistopheles', 'hygenie', 'monsterCauldron', 'monsterRaids',
-    'monsterSqueezer', 'mountainFortress', 'premium', 'forge', 'yasirTradingContract'
-  ]
+    'babyDragonPlant', 'creatureAwakening', 'dailyBoostedMap', 'daycare', 'daycareSlot2', 'daycareSlot3', 'daycareSlot4',
+    'dungeonAscension', 'dragonPlant', 'dragonPlant2', 'dragonPlant3', 'dragonPlant4', 'dragonPlant5', 'drMephistopheles', 'hygenie', 'monsterCauldron', 'monsterRaids',
+    'monsterSqueezer', 'mountainFortress', 'premium', 'forge', 'yasirTradingContract',
+    'autoplay', 'autosetup', 'bestiaryContainer', 'extraStaminaPoints', 'goto', 'npcTask', 'sandbox', 'staminaRefiller',
+    'starterBundle', 'gazerBundle', 'halloweenPass', 'halloweenPassVip', 'christmasPass', 'christmasPassVip',
+    'rookgaardDlc', 'villainDlc', 'carlinDlc', 'ankDlc', 'ofDlc', 'kazDlc', 'goldenOutfit', 'scorpionKing'
+  ],
+  coinPack: ['coins250', 'coins500', 'coins1500', 'coins4000']
 };
 
 // Combined inventory database
@@ -807,18 +982,14 @@ const inventoryDatabase = {
   tooltips: inventoryTooltips,
   categories: INVENTORY_CATEGORIES,
   variants: INVENTORY_VARIANTS,
-  staticItems: INVENTORY_STATIC_ITEMS,
-  upgradeableItems: INVENTORY_UPGRADEABLE_ITEMS,
+  storeTabs: INVENTORY_STORE_TABS,
   rarityText: RARITY_CONFIG.text,
   rarityColors: RARITY_CONFIG.colors,
   itemKeyGroups: ITEM_KEY_GROUPS,
   itemKeyAliases: ITEM_KEY_ALIASES,
   gameDisplayNames: INVENTORY_GAME_DISPLAY_NAMES,
   nameAliases: INVENTORY_NAME_ALIASES,
-  tierLabels: INVENTORY_TIER_LABELS,
   miniIcons: INVENTORY_MINI_ICONS,
-  customStyles: INVENTORY_CUSTOM_STYLES,
-  gazerVariants: INVENTORY_GAZER_VARIANTS,
   resolveItemKey: resolveInventoryItemKey,
   findItemKey,
   findItemKeyByIcon,

@@ -1,16 +1,15 @@
 /**
- * Reads and rewrites the ability-constant objects inside the game's minified creature bundle.
+ * Reads the ability numbers and ability scenes out of the game's minified creature code, and lets the Map Editor change them.
  *
- * Every creature's ability numbers live in plain objects like `sV={STONE_TOSS_MS:1e3,BASE_HEAL:15,...}`
- * in one webpack module, read at runtime as `sV.BASE_HEAL`. This file finds those objects, ties them
- * to creature ids, and can instrument the module source so each object registers itself when the
- * module runs (`sV=self.__baCT(1234,{...})`), letting a page script change a value live.
+ * Every creature is its own webpack module, holding its ability numbers in plain objects like
+ * `sV={STONE_TOSS_MS:1e3,BASE_HEAL:15,...}` that the game reads at runtime as `sV.BASE_HEAL`. This file finds those
+ * objects, ties them to creature ids, and can rewrite a module so each object registers itself when the module runs
+ * (`sV=self.__baCT("<module>:<offset>",{...})`), which lets a page script change a value live.
  *
  * Two parts in one file:
  *   1. Parser (`BestiaryCombatChunk`): pure string work, no DOM or game access. Browser:
- *      `globalThis.BestiaryCombatChunk`; Node: `require` (tools/check-creature-combat.mjs uses it for
- *      the drift check + CREATURE_COMBAT_DATA snapshot).
- *   2. Live overrides (`BestiaryCombatOverrides`), below: the page (MAIN world) side. It does nothing
+ *      `globalThis.BestiaryCombatChunk`; Node: `require` (the tools/check-*.mjs drift checks and snapshots).
+ *   2. Live data and overrides (`BestiaryCombatOverrides`), below: the page (MAIN world) side. It does nothing
  *      under Node.
  */
 (function (root, factory) {
@@ -21,11 +20,19 @@
   'use strict';
 
   const MS_PER_TICK = 62.5;
+  const NAME_TABLE_START = 'Rat:1,Minotaur:2,"Minotaur Mage":3';
+  /** Room obstacles (a crate, an event ball): they share a module with a creature but are nobody's summon. */
+  const OWNERLESS_SUMMONS = new Set(['Trash', 'Ball']);
+  /** Entry fields read from the creature's class instead of its constants; present only when the class has them. */
+  const CLASS_FIELDS = ['r', 'rc', 'ic', 's', 'am', 'aa', 'cb', 'cv', 'v'];
 
-  /** Whether `src` is the module holding the creature metadata and the name -> id table. */
+  /** Whether `src` holds both the creature metadata and the name -> id table (the chunks joined into one text do). */
   function isCreatureBundle(src) {
-    return src.includes('queryTags:') && src.includes('Rat:1,Minotaur:2');
+    return src.includes('queryTags:') && src.includes(NAME_TABLE_START);
   }
+
+  /** Whether `src` is a module that defines at least one creature. */
+  const isCreatureModule = (src) => /name:"[^"]+",roles:\[[^\]]*\],queryTags:/.test(src);
 
   /** Splits the `{...}` literal opening at `open` on top-level commas -> [{start, end}] (absolute offsets). */
   function splitTopLevel(src, open, limit = 4000) {
@@ -133,7 +140,7 @@
   }
 
   function parseNameToId(src) {
-    const anchor = src.indexOf('Rat:1,Minotaur:2,"Minotaur Mage":3');
+    const anchor = src.indexOf(NAME_TABLE_START);
     if (anchor < 0) throw new Error('creature name -> id table not found');
     const open = src.lastIndexOf('{', anchor);
     const close = src.indexOf('}', anchor);
@@ -142,28 +149,21 @@
   }
 
   /**
-   * Every creature's combat numbers from the creature module source:
+   * The combat numbers of every creature one module defines:
    *   { [gameId]: { n: name, ad: attack delay ms | null, r?: attack range, rc?: ranged flag, ic?: first-cast delay ms, s?: [{ n, st: baseStats, r?, rc?, ic? }] summons, sc?: ability scene hints (see sceneFields), c: { SNAPSHOT_KEY: number },
    *                 loc: { SNAPSHOT_KEY: { table, rawKey, ms, isTicks } } } }
-   * `c` is the shape stored in CREATURE_COMBAT_DATA; `loc` says which constant object (`table`: the
-   * source offset of its `{`) and key hold the value, and how the game wrote it (see tableValue).
+   * `c` is the shape stored in CREATURE_COMBAT_DATA; `loc` says which constant object (`table`: module id and
+   * source offset of its `{`, see tableId) and key hold the value, and how the game wrote it (see tableValue).
+   *
+   * `opts.moduleId`: the module's id; `opts.nameToId`: the name -> id table (another module);
+   * `opts.baseOf(metaExport)`: the entry of the creature whose metadata another module exports (an event variant spreads
+   * it: `X={...alias.GoblinData,...}`); `opts.imported(text)`: `{ c, loc }` of the constants `text` reads from other
+   * modules (`alias.ABILITY.KEY`).
    */
-  function analyze(src) {
-    return analyzeFull(src).entries;
-  }
-
-  /**
-   * `opts.nameToId`: the name -> id table when it is not inside `src`; `opts.minEntries`: how many creature metadata
-   * objects must be found (default 100, the size of the old single bundle; a module of one creature passes 1).
-   * Split layout: `opts.baseOf(metaExport)` gives the entry of the creature whose metadata another module exports (an event
-   * variant spreads it: `X={...alias.GoblinData,...}`), `opts.imported(text)` the constants `text` reads from other modules
-   * (`alias.ABILITY.KEY`).
-   */
-  function analyzeFull(src, opts = {}) {
-    const nameToId = opts.nameToId || parseNameToId(src);
+  function analyzeModule(src, opts) {
+    const { nameToId } = opts;
     const objects = indexConstantObjects(src);
     const metas = [...src.matchAll(/name:"([^"]+)",roles:\[[^\]]*\],queryTags:/g)];
-    if (metas.length < (opts.minEntries ?? 100)) throw new Error(`only ${metas.length} creature entries found`);
     const metaStarts = metas.map((m) => m.index);
 
     /** Constants and attack delay read from the metadata text starting at `from`. */
@@ -210,7 +210,7 @@
         const msName = r[2].replace(/_TICKS$/, '_MS');
         const name = isTicks && !(msName in def.obj) ? msName : r[2];
         constants[name] = isTicks && !val.ms ? val.v * MS_PER_TICK : val.v;
-        loc[name] = { table: def.open, rawKey: r[2], ms: val.ms, isTicks };
+        loc[name] = { table: tableId(opts.moduleId, def.open), rawKey: r[2], ms: val.ms, isTicks };
       }
       // A creature whose own text reads no table, but whose tooltip is a shared helper (`TooltipContent:e0("apprentice")`, the
       // Dark Apprentice, which shares the Dark Magician's ability): the helper reads the shared table, defined after it. Take
@@ -229,7 +229,7 @@
             const msName = key.replace(/_TICKS$/, '_MS');
             const name = isTicks && !(msName in def.obj) ? msName : key;
             constants[name] = isTicks && !val.ms ? val.v * MS_PER_TICK : val.v;
-            loc[name] = { table: def.open, rawKey: key, ms: val.ms, isTicks };
+            loc[name] = { table: tableId(opts.moduleId, def.open), rawKey: key, ms: val.ms, isTicks };
           }
           break;
         }
@@ -242,13 +242,20 @@
       };
     };
 
+    /** Adds the constants `text` reads from other modules; the entry's own win on a clash. */
+    const addImported = (entry, text) => {
+      const other = opts.imported(text);
+      entry.c = { ...other.c, ...entry.c };
+      entry.loc = { ...other.loc, ...entry.loc };
+    };
+
     const out = {};
     const byVar = new Map(); // minified variable of a metadata object -> its entry
     metas.forEach((m, k) => {
       const end = k + 1 < metas.length ? metas[k + 1].index : src.length;
       const entry = { n: m[1], ...readEntry(m.index, end) };
       // Constants the tooltip reads from another module (`alias.ABILITY.KEY`); a table of this module wins on a clash.
-      if (opts.imported) entry.c = { ...opts.imported(src.slice(m.index, Math.min(end, m.index + 14000))), ...entry.c };
+      addImported(entry, src.slice(m.index, Math.min(end, m.index + 14000)));
       const owner = /(?:^|[,;{ ])([A-Za-z_$][\w$]*)=\{$/.exec(src.slice(Math.max(0, m.index - 24), m.index));
       if (owner) byVar.set(owner[1], entry);
       const id = nameToId[m[1]];
@@ -524,7 +531,7 @@
     // `...alias.XData` is the metadata of a creature another module exports (resolved by `opts.baseOf`).
     const spreads = [...src.matchAll(/(?:^|[,;{ ])([A-Za-z_$][\w$]*)=\{\.\.\.([A-Za-z_$][\w$]*)(?:\.([A-Za-z_$][\w$]*))?,(?:[A-Za-z]+:[\w$.]+,){0,4}queryTags:/g)];
     for (const sp of spreads) {
-      const base = sp[3] ? opts.baseOf?.(sp[3]) : byVar.get(sp[2]);
+      const base = sp[3] ? opts.baseOf(sp[3]) : byVar.get(sp[2]);
       if (!base) continue;
       const objStart = src.indexOf('{', sp.index);
       const from = sp.index + sp[0].length - 'queryTags:'.length;
@@ -542,14 +549,16 @@
       if (skillDef) {
         const open = src.indexOf('{', skillDef.index);
         const skillEnd = objectEnd(src, open);
-        Object.assign(own.c, readEntry(open, skillEnd).c, own.c);
+        const skill = readEntry(open, skillEnd);
+        own.c = { ...skill.c, ...own.c };
+        own.loc = { ...skill.loc, ...own.loc };
         text += src.slice(open, skillEnd);
       }
-      if (opts.imported) Object.assign(own.c, opts.imported(text), own.c);
+      addImported(own, text);
       out[id] = { n: ownName, ad: own.ad ?? base.ad, c: { ...base.c, ...own.c }, loc: { ...base.loc, ...own.loc } };
       for (const key of ['r', 'rc', 'ic', 's', 'sc', 'v']) if (base[key] != null) out[id][key] = base[key];
     }
-    return { entries: out, objects, unlinkedSummons };
+    return { entries: out, unlinkedSummons };
   }
 
   /** One chunk file as its webpack modules: `{ [moduleId]: source }`. A module runs from its `<id>:function(e,s,a){` header to the next one. */
@@ -583,7 +592,7 @@
 
   /**
    * A reader for the constants a module takes from other modules: `alias.ABILITY.KEY`, where `alias=i(<moduleId>)` is in the
-   * module header and `ABILITY` is an export of that module naming its constants object. -> `(text) => { KEY: number }`.
+   * module header and `ABILITY` is an export of that module naming its constants object. -> `(text) => { c, loc }` as in analyzeModule.
    */
   function makeImportedReader(src, modules) {
     const aliases = new Map();
@@ -593,6 +602,7 @@
     const tables = new Map(); // module id -> its constant objects
     return (text) => {
       const constants = {};
+      const loc = {};
       for (const r of text.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]{0,5})\.([A-Z][A-Z0-9_]+)\.([A-Z][A-Z0-9_]{2,})\b/g)) {
         const moduleId = aliases.get(r[1]);
         const mod = moduleId && modules[moduleId];
@@ -607,23 +617,23 @@
         const msName = r[3].replace(/_TICKS$/, '_MS');
         const name = isTicks && !(msName in def.obj) ? msName : r[3];
         constants[name] = isTicks && !val.ms ? val.v * MS_PER_TICK : val.v;
+        loc[name] = { table: tableId(moduleId, def.open), rawKey: r[3], ms: val.ms, isTicks };
       }
-      return constants;
+      return { c: constants, loc };
     };
   }
 
   /**
-   * analyze() for the split layout: every creature is its own webpack module (metadata, constants, class), reached
-   * through the game's registry. Minified names repeat between modules, so each module is analysed alone, and a
-   * creature is taken only from the module the registry names for its id (the "Old Minotaur Archer" boss shares
-   * a name but not a module). Returns { entries, unlinkedSummons, moduleOf: id -> module source, registry: id -> { moduleId, meta, ctor } }.
+   * Every creature of the game from its webpack modules (`{ [moduleId]: source }`), found through the game's registry.
+   * Minified names repeat between modules, so each module is analysed alone, and a creature is taken only from the module
+   * the registry names for its id (the "Old Minotaur Archer" boss shares a name but not a module). Returns
+   * { entries, unlinkedSummons, moduleOf: id -> module source, registry: id -> { moduleId, meta, ctor } }.
+   * Throws when the name table or the registry is missing, so a layout change never yields half a result.
    */
-  function analyzeChunks(chunks) {
-    const tableSrc = chunks.find((src) => src.includes('Rat:1,Minotaur:2,"Minotaur Mage":3'));
+  function analyzeModules(modules) {
+    const tableSrc = Object.values(modules).find((src) => src.includes(NAME_TABLE_START));
     if (!tableSrc) throw new Error('creature name -> id table not found');
     const nameToId = parseNameToId(tableSrc);
-    const modules = {};
-    chunks.forEach((chunk) => Object.assign(modules, splitModules(chunk)));
     const loaders = parseCreatureRegistry(modules);
     if (Object.keys(loaders).length < 100) throw new Error(`only ${Object.keys(loaders).length} creatures in the game's registry`);
     const byModule = new Map();
@@ -644,8 +654,8 @@
       for (const [moduleId, ids] of byModule) {
         if (ids.every((id) => entries[id])) continue;
         const src = modules[moduleId];
-        if (!src) throw new Error(`creature module ${moduleId} not found in the downloaded chunks`);
-        const result = analyzeFull(src, { nameToId, minEntries: 0, baseOf, imported: makeImportedReader(src, modules) });
+        if (!src) throw new Error(`creature module ${moduleId} not found`);
+        const result = analyzeModule(src, { moduleId, nameToId, baseOf, imported: makeImportedReader(src, modules) });
         unlinked.set(moduleId, result.unlinkedSummons);
         for (const id of ids) {
           moduleOf[id] = src;
@@ -658,6 +668,20 @@
     return { entries, unlinkedSummons, moduleOf, registry: loaders };
   }
 
+  /** analyzeModules() for downloaded chunk files. */
+  const analyzeChunks = (chunks) => analyzeModules(Object.assign({}, ...chunks.map(splitModules)));
+
+  /** The CREATURE_COMBAT_DATA row of an analysed creature. Shared by the snapshot tool and the live Cyclopedia. */
+  function combatRowFrom(entry) {
+    const row = { n: entry.n, ad: entry.ad, c: entry.c };
+    CLASS_FIELDS.forEach((key) => { if (entry[key] != null) row[key] = entry[key]; });
+    if (row.s) {
+      row.s = row.s.filter((summon) => !OWNERLESS_SUMMONS.has(summon.n));
+      if (!row.s.length) delete row.s;
+    }
+    return row;
+  }
+
   /**
    * The number the game's constant object holds for a snapshot-unit value (ms for times): `HX(ms)`
    * literals hold ticks, raw `*_TICKS` literals hold ticks, everything else holds the number itself.
@@ -668,27 +692,20 @@
     return value;
   }
 
+  const tableId = (moduleId, open) => `${moduleId}:${open}`;
+
   /**
-   * Wraps every creature constant object so it registers itself when the module runs:
-   * `sV={...}` becomes `sV=self.__baCT(<table id>,{...})` (same object, same identity).
-   * Returns { src, creatures: { [gameId]: { SNAPSHOT_KEY: { table, rawKey, ms, isTicks } } } }.
+   * One creature module with every constant object registering itself when the module runs:
+   * `sV={...}` becomes `sV=self.__baCT("<tableId>",{...})` (same object, same identity).
    */
-  function instrument(src) {
-    const { entries, objects } = analyzeFull(src);
-    const creatures = {};
-    const tables = new Set();
-    Object.entries(entries).forEach(([id, entry]) => {
-      creatures[id] = entry.loc;
-      Object.values(entry.loc).forEach((loc) => tables.add(loc.table));
-    });
+  function instrument(src, moduleId) {
     const edits = [];
-    objects.forEach((defs) => defs.forEach((def) => {
-      if (!tables.has(def.open)) return;
-      edits.push({ at: def.open, text: `self.__baCT(${def.open},` }, { at: def.close + 1, text: ')' });
+    indexConstantObjects(src).forEach((defs) => defs.forEach(({ open, close }) => {
+      edits.push({ at: open, text: `self.__baCT("${tableId(moduleId, open)}",` }, { at: close + 1, text: ')' });
     }));
     let next = src;
     edits.sort((a, b) => b.at - a.at).forEach((e) => { next = next.slice(0, e.at) + e.text + next.slice(e.at); });
-    return { src: next, creatures, entries };
+    return next;
   }
 
   /** The game's id tables are plain object literals, e.g. `{bleed:1,drown:2,...}`; null when `src` has none. */
@@ -736,23 +753,21 @@
     return { m: masks, mi, fx, ...(sc.t && sc.t.length ? { t: sc.t } : {}), unknown };
   }
 
-  return { MS_PER_TICK, isCreatureBundle, analyze, analyzeFull, analyzeChunks, splitModules, parseCreatureRegistry, instrument, tableValue, parseNameToId, parseEffectIds, parseMissileIds, sceneRowFrom };
+  return { isCreatureBundle, isCreatureModule, analyzeModules, analyzeChunks, splitModules, combatRowFrom, OWNERLESS_SUMMONS, CLASS_FIELDS, instrument, tableValue, parseNameToId, parseEffectIds, parseMissileIds, sceneRowFrom };
 });
 
-// ---- Part 2: live overrides (browser MAIN world only; skipped when required from Node) ----
+// ---- Part 2: live data and overrides (browser MAIN world only; skipped when required from Node) ----
 /**
- * Live creature ability-constant access (Map Editor -> creature -> Native combat constants).
+ * Reading (Cyclopedia, Map Editor hints): `getLiveCombat()` and `getLiveScenes()` parse the running game's own modules, so
+ * a balance patch or a new creature shows without a new snapshot. The sources come from webpack's module table when they are
+ * first asked for. Both return null while the game has not loaded them or its layout changed; callers then use the snapshot.
  *
- * The ability numbers (damage bases, AP ratios, durations, caps) are plain objects inside one
- * minified webpack module of the game, out of reach of any mod. This MAIN-world script runs at
- * document_start, before the game's own scripts (manifest `world: "MAIN"`), wraps the
- * `webpackChunk_N_E` push, and instruments that module's factory before webpack registers it, so
- * each constant object registers itself (`self.__baCT`) when the module first runs. The rewrite is
- * the parser above (`BestiaryCombatChunk.instrument`); it changes no value, it only exposes the objects.
- *
- * `window.BestiaryCombatOverrides.applyLive(overrides)` then sets values on those objects and
- * `restoreLive()` puts every original back. Nothing is stored here: the Map Editor keeps the numbers
- * on each placed creature and applies them only while its test battle runs.
+ * Changing (Map Editor -> creature -> Native combat constants): the constants are out of reach of any mod, so at
+ * document_start, before the game's own scripts (Chrome manifest `world: "MAIN"`), this wraps the `webpackChunk_N_E` push
+ * and instruments each creature module before webpack registers it. The rewrite changes no value, it only exposes the
+ * objects. `applyLive(overrides)` then sets values on them and `restoreLive()` puts every original back. Nothing is
+ * stored here: the Map Editor keeps the numbers on each placed creature and applies them only while its test battle runs.
+ * Firefox gets this script injected too late for that (see content/injector.js); reading still works there.
  */
 (function () {
   'use strict';
@@ -761,20 +776,23 @@
   if (!lib || globalThis.BestiaryCombatOverrides) return;
 
   const CHUNK_GLOBAL = 'webpackChunk_N_E';
+  const MAX_READ_TRIES = 5;
+  const READ_RETRY_MS = 5000;
 
-  /** table id -> the game's constant object, filled when the instrumented module runs. */
+  /** table id -> the game's constant object, filled when an instrumented module runs. */
   const tables = new Map();
-  /** gameId -> snapshot key -> { table, rawKey, ms, isTicks } (from the instrumented module). */
-  let creatures = {};
   /** `${table}:${rawKey}` -> { object, rawKey, original } for every value currently overridden. */
   const changed = new Map();
-  let patchedModules = 0;
-  /** gameId -> analyzed creature entry (name, cooldown constants `c`, scene hints `sc`), from the creature module. */
-  let liveEntries = null;
-  /** Every module factory seen, scanned lazily (once) for the effect / missile id tables. */
-  const factories = [];
-  let idTables = null;
+  /** module id -> source before it was instrumented: table ids are offsets into it. Emptied once analysed. */
+  const originalSources = new Map();
+  let instrumentFailed = false;
+  let webpackRequire = null;
+  /** { entries, effectIds, missileIds } of the running game (see analyzeModules), once read. */
+  let liveGame = null;
+  let readTries = 0;
+  let lastReadAt = 0;
   let liveScenes = null;
+  let liveCombat = null;
 
   Object.defineProperty(self, '__baCT', {
     configurable: true,
@@ -782,33 +800,22 @@
     value: (id, object) => { tables.set(id, object); return object; }
   });
 
-  /** Instruments `chunk[1]`'s creature module factory in place. */
+  /** Instruments the creature module factories of `chunk[1]` in place. */
   function patchChunk(chunk) {
     const modules = chunk && chunk[1];
     if (!modules || typeof modules !== 'object') return;
     Object.keys(modules).forEach((id) => {
-      const factory = modules[id];
-      if (typeof factory !== 'function' || factory.__baCombatPatched) return;
-      factories.push(factory);
-      let src;
+      // Webpack ignores a module it already has, so a second copy must not replace the source kept for the first
+      if (typeof modules[id] !== 'function' || originalSources.has(id)) return;
+      const src = String(modules[id]);
+      if (!lib.isCreatureModule(src)) return;
       try {
-        src = Function.prototype.toString.call(factory);
-      } catch (_) {
-        return;
-      }
-      if (!lib.isCreatureBundle(src)) return;
-      try {
-        const result = lib.instrument(src);
-        const patched = (0, eval)(`(${result.src})\n//# sourceURL=${location.origin}/bestiary-mod/Combat_Constants_${id}.js`);
-        patched.__baCombatPatched = true;
-        modules[id] = patched;
-        creatures = result.creatures;
-        liveEntries = result.entries;
-        liveScenes = null;
-        patchedModules += 1;
+        modules[id] = (0, eval)(`(${lib.instrument(src, id)})\n//# sourceURL=${location.origin}/bestiary-mod/Combat_Constants_${id}.js`);
+        originalSources.set(id, src);
       } catch (error) {
-        // Leave the original factory in place: the game runs unmodified.
-        console.error('[CombatOverrides] Could not instrument creature module', id, error);
+        // The original factory stays in place: the game runs unmodified. One report is enough for a changed layout.
+        if (!instrumentFailed) console.error('[CombatOverrides] Could not instrument creature module', id, error);
+        instrumentFailed = true;
       }
     });
   }
@@ -819,8 +826,7 @@
    * the assignment instead and wrap whatever push is installed so every chunk is seen first.
    */
   function installHook() {
-    let array = self[CHUNK_GLOBAL];
-    if (!Array.isArray(array)) array = self[CHUNK_GLOBAL] = [];
+    const array = self[CHUNK_GLOBAL] = [];
     const wrap = (push) => function (...chunks) {
       chunks.forEach(patchChunk);
       return push.apply(this, chunks);
@@ -834,10 +840,53 @@
     });
   }
 
-  try {
-    installHook();
-  } catch (error) {
-    console.error('[CombatOverrides] Could not hook the webpack chunk loader', error);
+  // Once the game's scripts have started, some creature modules may already have run: too late to instrument.
+  const hooked = !self[CHUNK_GLOBAL];
+  if (hooked) {
+    try {
+      installHook();
+    } catch (error) {
+      console.error('[CombatOverrides] Could not hook the webpack chunk loader', error);
+    }
+  }
+
+  /** Webpack's module table `{ [moduleId]: factory }`, or null before its runtime has started. */
+  function getFactories() {
+    if (!webpackRequire && Array.isArray(self[CHUNK_GLOBAL])) {
+      self[CHUNK_GLOBAL].push([[`ba-combat-${Date.now()}`], {}, (req) => { webpackRequire = req; }]);
+    }
+    return webpackRequire?.m ?? null;
+  }
+
+  /** Reads and analyses the running game once; a miss (modules not loaded yet) is retried a few times. */
+  function readLiveGame() {
+    if (liveGame || readTries >= MAX_READ_TRIES || Date.now() - lastReadAt < READ_RETRY_MS) return liveGame;
+    const factories = getFactories();
+    if (!factories) return null;
+    readTries++;
+    lastReadAt = Date.now();
+    try {
+      const modules = {};
+      Object.keys(factories).forEach((id) => { modules[id] = originalSources.get(id) ?? String(factories[id]); });
+      const sources = Object.values(modules);
+      const { entries } = lib.analyzeModules(modules);
+      const effects = sources.find((src) => src.includes('bleed:1,drown:2'));
+      const missiles = sources.find((src) => src.includes('spear:1,bolt:2'));
+      if (!effects || !missiles) throw new Error('effect or missile id table not found');
+      liveGame = { entries, effectIds: lib.parseEffectIds(effects), missileIds: lib.parseMissileIds(missiles) };
+      originalSources.clear();
+    } catch (error) {
+      if (readTries >= MAX_READ_TRIES) console.warn('[CombatOverrides] Live creature data unavailable, the saved copy is used:', error);
+    }
+    return liveGame;
+  }
+
+  /** `{ [gameId]: row }` in the shape of CREATURE_COMBAT_DATA, or null (see readLiveGame). */
+  function getLiveCombat() {
+    if (!liveCombat && readLiveGame()) {
+      liveCombat = Object.fromEntries(Object.entries(liveGame.entries).map(([id, entry]) => [id, lib.combatRowFrom(entry)]));
+    }
+    return liveCombat;
   }
 
   /** Puts one overridden value back as a plain data property (drops the read counter). */
@@ -852,65 +901,44 @@
     changed.clear();
   }
 
-  /** Effect and missile id tables, found by scanning the module sources seen so far; null until both are found. */
-  function findIdTables() {
-    if (idTables) return idTables;
-    let effects = null;
-    let missiles = null;
-    for (const factory of factories) {
-      let src;
-      try { src = Function.prototype.toString.call(factory); } catch (_) { continue; }
-      if (!effects && src.includes('bleed:1,drown:2')) effects = lib.parseEffectIds(src);
-      if (!missiles && src.includes('spear:1,bolt:2')) missiles = lib.parseMissileIds(src);
-      if (effects && missiles) break;
-    }
-    if (!effects || !missiles) return null; // the module may not have loaded yet: scanned again on the next call
-    idTables = { effects, missiles };
-    return idTables;
-  }
-
   /**
    * Live ability scenes, the same rows as the snapshot's ABILITY_SCENE_DATA but without effect frame counts:
-   * `{ entries: { [gameId]: { n, c, row: { m, mi, fx } | null } } , unknown: [...] }`, or null while the creature
-   * module or the id tables are not loaded (callers fall back to the snapshot). Computed once, then cached.
+   * `{ entries: { [gameId]: { n, c, r, rc, row: { m, mi, fx } | null } }, unknown: [...], effectIds }`, or null (see readLiveGame).
    */
   function getLiveScenes() {
-    if (liveScenes) return liveScenes;
-    const tables = liveEntries && findIdTables();
-    if (!tables) return null;
+    if (liveScenes || !readLiveGame()) return liveScenes;
     const entries = {};
     const unknown = new Set();
-    Object.entries(liveEntries).forEach(([id, e]) => {
-      const row = lib.sceneRowFrom(e, tables.effects, tables.missiles);
+    Object.entries(liveGame.entries).forEach(([id, e]) => {
+      const row = lib.sceneRowFrom(e, liveGame.effectIds, liveGame.missileIds);
       if (row) row.unknown.forEach((u) => unknown.add(`${e.n}: ${u}`));
       entries[id] = { n: e.n, c: e.c, r: e.r, rc: e.rc, row: row && { m: row.m, mi: row.mi, fx: row.fx, ...(row.t ? { t: row.t } : {}) } };
     });
-    liveScenes = { entries, unknown: [...unknown], effectIds: tables.effects };
+    liveScenes = { entries, unknown: [...unknown], effectIds: liveGame.effectIds };
     return liveScenes;
   }
 
-  /** A game sprite id from its enum entry (`spikesA:388`), scanning the module sources seen; cached, null if not found. */
+  /** A game sprite id from its enum entry (`spikesA:388`), scanning the loaded modules; cached, null if not found. */
   const spriteIds = new Map();
   function findSpriteId(name) {
     if (!/^\w+$/.test(name)) return null;
     if (spriteIds.has(name)) return spriteIds.get(name);
     const re = new RegExp(`[,{]${name}:(\\d+)[,}]`);
-    for (const factory of factories) {
-      let src;
-      try { src = Function.prototype.toString.call(factory); } catch (_) { continue; }
-      const m = re.exec(src);
+    for (const factory of Object.values(getFactories() ?? {})) {
+      const m = re.exec(String(factory));
       if (m) { spriteIds.set(name, Number(m[1])); return Number(m[1]); }
     }
     return null; // not cached: the module may load later
   }
 
   globalThis.BestiaryCombatOverrides = {
+    getLiveCombat,
     getLiveScenes,
     findSpriteId,
-    /** True once the creature module was instrumented and ran (its constant tables registered). */
-    isReady() {
-      return patchedModules > 0 && tables.size > 0;
-    },
+    /** Whether constants can be changed on this page: the hook was in place before the game's scripts. */
+    canOverride: () => hooked && !instrumentFailed,
+    /** True once instrumented creature modules ran (their constant tables registered). */
+    isReady: () => tables.size > 0,
     /**
      * Sets constants on the game's objects. `overrides`: { [gameId]: { SNAPSHOT_KEY: number } } in
      * snapshot units (ms for times). The result matches `overrides` exactly: values no longer listed
@@ -924,7 +952,7 @@
       const missed = [];
       Object.entries(overrides || {}).forEach(([gameId, keys]) => {
         Object.entries(keys || {}).forEach(([key, value]) => {
-          const loc = creatures[gameId]?.[key];
+          const loc = readLiveGame()?.entries[gameId]?.loc[key];
           const object = loc && tables.get(loc.table);
           const num = Number(value);
           if (!object || value === '' || value == null || !Number.isFinite(num)) {

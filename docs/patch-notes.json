@@ -4,6 +4,31 @@
   },
   "notes": [
     {
+      "version": "6.1.0",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "fixed",
+          "text": "List scrollbars no longer flash when a list opens, and follow the list when it is filtered."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "All tabs use the game's native look, with new pages on every tab, creature stats and ability numbers at any level and genes, clickable creature tags, where to farm each item with the least stamina, drop chances and enemy stats for every floor of a map, a summary of your items, a Store list that shows what you own, what you can get now and what each bundle or expansion includes, and the top tabs on one row on small screens. A creature page starts with your best copy selected. Ability numbers and most previews follow game updates by themselves. Searching a player in Rankings opens the page they are on. Search finds words in any order, with the same filters on Home, Bestiary and Arsenal. Lists, map names and the genes of your copies work with the keyboard, small buttons are easier to tap on touch screens, tooltips are clearer, and copying or deleting a run shows a toast."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "fixed",
+          "text": "Search results show pictures for gazers, regions and large items, and rarity frames for tiered items. Item sources and the Dungeon Ascension price are corrected. The Shiny button works on creatures you own, creature pages open on accounts without creatures, clicking a map name always closes the window and shows the map, pages say when there were too many requests, and a link to a creature or item always opens the right one and shows it in the list."
+        },
+        {
+          "mod": "Map Editor",
+          "type": "fixed",
+          "text": "Changed ability numbers of a creature work in test battles again."
+        }
+      ]
+    },
+    {
       "version": "6.0.14",
       "changes": [
         {

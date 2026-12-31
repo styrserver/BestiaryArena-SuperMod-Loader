@@ -219,7 +219,7 @@ function getAllEquipment() {
       // Use multiple fallbacks to access the game state
       const state = globalThis.state || window.state || (typeof state !== 'undefined' ? state : null);
       if (!state?.utils?.getEquipment) {
-        console.warn('[equipment-database.js] state.utils.getEquipment not available yet');
+        console.warn('[equipment-database] state.utils.getEquipment not available yet');
         break;
       }
       const item = state.utils.getEquipment(i);
@@ -271,7 +271,7 @@ function getEquipmentSlotType(equipment) {
   const slot = EQUIPMENT_GROUP_TO_SLOT[group];
   if (!slot && !unmappedEquipmentGroups.has(group)) {
     unmappedEquipmentGroups.add(group);
-    console.warn(`[equipment-database.js] No slot for equipment group "${group}" (${equipment?.metadata?.name})`);
+    console.warn(`[equipment-database] No slot for equipment group "${group}" (${equipment?.metadata?.name})`);
   }
   return slot || 'unknown';
 }
@@ -315,12 +315,12 @@ function buildEquipmentDatabase() {
     if (item.metadata.codexAvailability === 'exclusive') EVENT_EQUIPMENT.push(item.metadata.name);
   }
   if (allEquipment.length > 0 && EVENT_EQUIPMENT.length === 0) {
-    console.warn('[equipment-database.js] No equipment has codexAvailability "exclusive": event equipment will count toward BIS progress');
+    console.warn('[equipment-database] No equipment has codexAvailability "exclusive": event equipment will count toward BIS progress');
   }
 
   // If no equipment was loaded, return empty database
   if (allEquipment.length === 0) {
-    console.warn('[equipment-database.js] No equipment loaded, returning empty database');
+    console.warn('[equipment-database] No equipment loaded, returning empty database');
     return {
       ALL_EQUIPMENT: [],
       EQUIPMENT_BY_STAT: {

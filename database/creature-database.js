@@ -2865,6 +2865,32 @@ const ABILITY_SCENE_OVERRIDES = {
 };
 // END ABILITY_SCENE_OVERRIDES
 const DEFAULT_ATTACK_DELAY_MS = 2000;
+
+// Live creature data: content/ba-combat.js parses the running game's own creature modules, so a balance patch or a new creature
+// shows without a new snapshot. The snapshots stay the fallback (game still loading, or its code layout changed).
+const LIVE_COMBAT_MIN_MATCH = 0.8;
+let liveCombatRows = null; // null: not read yet; false: rejected
+
+/**
+ * The live combat rows, or null. They are rejected when fewer than 80% of the saved creatures still have all their constants:
+ * a balance patch touches a few creatures, so that many changes mean the parser no longer understands the game's code.
+ */
+function getLiveCombatRows() {
+  if (liveCombatRows != null) return liveCombatRows || null;
+  const rows = globalThis.BestiaryCombatOverrides?.getLiveCombat?.();
+  if (!rows) return null;
+  const saved = Object.entries(CREATURE_COMBAT_DATA);
+  const matching = saved.filter(([id, row]) => rows[id] && Object.keys(row.c).every((key) => key in rows[id].c)).length;
+  liveCombatRows = matching >= saved.length * LIVE_COMBAT_MIN_MATCH && rows;
+  if (liveCombatRows) console.log('[creature-database] combat data source: live game', { creatures: Object.keys(rows).length });
+  else console.warn(`[creature-database] Live creature data does not look right (${matching} of ${saved.length} creatures match), the saved copy is used`);
+  return liveCombatRows || null;
+}
+
+/** A creature's combat row (the shape of CREATURE_COMBAT_DATA): live when available, else the snapshot's. */
+function getCombatRow(gameId) {
+  return getLiveCombatRows()?.[Number(gameId)] ?? CREATURE_COMBAT_DATA[Number(gameId)];
+}
 // The game's missile ids by name (its `ea` table): what a creature's regular attack fires (CREATURE_COMBAT_DATA `am`).
 const MISSILE_IDS = { spear: 1, bolt: 2, arrow: 3, fire: 4, energyBeam: 5, poisonArrow: 6, burstArrow: 7, throwingKnife: 9, smallStone: 10, smallSd: 11, boulder: 12, snowball: 13, powerBolt: 14,
   poisonSting: 15, infernalBolt: 16, enchantedSpear: 18, assassinStar: 19, royalSpear: 21, piercingBolt: 24, exoriHurAxe: 26, exoriHurClub: 27, earthSpell: 30, holyMissile: 31, sd: 32,
@@ -2879,7 +2905,7 @@ const EVENT_BASE_CREATURE = { 82: 62, 85: 12, 86: 48, 87: 47, 88: 37, 89: 56, 10
 const baseCreatureId = (id) => EVENT_BASE_CREATURE[Number(id)] ?? Number(id);
 function cooldownBarOf(eventOrId) {
   const id = baseCreatureId(eventOrId);
-  const d = CREATURE_COMBAT_DATA[id];
+  const d = getCombatRow(id);
   return d?.cb && !SCENE_NO_COOLDOWN_BAR.has(id) ? { color: d.cb, hideWhenReady: !!d.cv } : null;
 }
 // The previews play the normal attacks 100% faster than the real attack delay (delay / 2, rounded to the nearest 100 ms, never under 500 ms) to keep the loops lively. Only the GENERIC attacks (`autoAttackOf`) use it;
@@ -2889,20 +2915,18 @@ const SCENE_MIN_ATTACK_MS = 500;
 /** A creature's regular attack for the Cyclopedia scenes: { delayMs, missile } (missile null = melee or a shared helper), or null when it has none. */
 function autoAttackOf(eventOrId) {
   const id = baseCreatureId(eventOrId);
-  const d = CREATURE_COMBAT_DATA[id];
+  const d = getCombatRow(id);
   if (!d || d.aa === false || SCENE_NO_AUTO_ATTACK.has(id)) return null;
   const missile = d.am && MISSILE_IDS[d.am] ? { n: d.am, id: MISSILE_IDS[d.am] } : null;
   // An attack that scales with AP (Warlock's missile, Green Djinn's auto attack) is a magic hit, not the usual physical one.
-  const type = Object.keys(d.c || {}).some((k) => /^(?:AUTO_ATTACK|MISSILE)w*PER_AP$/.test(k)) ? 'magic' : 'physical';
+  const type = Object.keys(d.c || {}).some((k) => /^(?:AUTO_ATTACK|MISSILE)\w*PER_AP$/.test(k)) ? 'magic' : 'physical';
   return { delayMs: Math.max(SCENE_MIN_ATTACK_MS, Math.round((d.ad ?? DEFAULT_ATTACK_DELAY_MS) / SCENE_ATTACK_SPEEDUP / 100) * 100), missile, ranged: !!d.rc, type };
 }
 
-// Live ability scenes: the page-start hook (content/ba-combat.js) parses the game's own creature module and id tables,
-// so a game update needs no snapshot refresh. Effect frame counts are not in the code: taken from the snapshot, else
-// measured from the sheet once (an effect is left out until its sheet has loaded). The snapshot stays the fallback.
+// Live ability scenes, read like the combat rows above. Effect frame counts are not in the code: taken from the snapshot, else
+// measured from the sheet once (an effect is left out until its sheet has loaded).
 const sceneEffectFrames = new Map(); // effect sheet id -> frame count (0 = sheet unusable)
 Object.values(ABILITY_SCENE_DATA).forEach((r) => (r.sc.fx || []).forEach((x) => sceneEffectFrames.set(x.id, x.f)));
-let sceneSourceLogged = false;
 
 function measureSceneEffectFrames(sheet) {
   if (sceneEffectFrames.has(sheet) || typeof Image === 'undefined') return;
@@ -2911,25 +2935,18 @@ function measureSceneEffectFrames(sheet) {
   img.onload = () => {
     // Frames are squares as wide as the sheet, stacked vertically.
     sceneEffectFrames.set(sheet, Math.max(1, Math.round(img.naturalHeight / img.naturalWidth)));
-    console.log('[CreatureDB][ability-scene] measured effect sheet', { sheet, frames: sceneEffectFrames.get(sheet) });
+    console.debug('[creature-database][ability-scene] measured effect sheet', { sheet, frames: sceneEffectFrames.get(sheet) });
   };
-  img.onerror = () => console.warn('[CreatureDB][ability-scene] effect sheet not loadable', sheet);
+  img.onerror = () => console.warn('[creature-database][ability-scene] effect sheet not loadable', sheet);
   img.src = `/assets/EFFECT/${sheet}.webp`;
 }
 
-/** { n, c, row } for a creature from the live game data, or null (hook missing / game not loaded / no scene). */
+/** The live scenes, or null; rejected together with the combat rows, which come from the same parse. */
+const getLiveSceneData = () => (getLiveCombatRows() ? globalThis.BestiaryCombatOverrides.getLiveScenes() : null);
+
+/** { n, c, r, rc, row } for a creature from the live game data, or null (not available, or no such creature). */
 function getLiveAbilityScene(id) {
-  let scenes = null;
-  try {
-    scenes = globalThis.BestiaryCombatOverrides?.getLiveScenes?.() || null;
-  } catch (error) {
-    console.error('[CreatureDB][ability-scene] live scene read failed', error);
-  }
-  if (!sceneSourceLogged) {
-    sceneSourceLogged = !!scenes || document.readyState === 'complete';
-    if (sceneSourceLogged) console.log('[CreatureDB][ability-scene] source', scenes ? 'live game data' : 'snapshot', scenes?.unknown?.length ? { unknown: scenes.unknown } : '');
-  }
-  const entry = scenes?.entries[id];
+  const entry = getLiveSceneData()?.entries[id];
   if (!entry) return null;
   if (!entry.row) return { n: entry.n, c: entry.c, r: entry.r, rc: entry.rc, row: null };
   const fx = [];
@@ -2954,7 +2971,7 @@ function probeSceneMissileSheet(sheet) {
   if (typeof Image === 'undefined') return;
   const img = new Image();
   img.onload = () => sceneMissileSheets.set(sheet, true);
-  img.onerror = () => console.warn('[CreatureDB][ability-scene] missile sheet not loadable', sheet);
+  img.onerror = () => console.warn('[creature-database][ability-scene] missile sheet not loadable', sheet);
   img.src = `/assets/MISSILE/${sheet}.webp`;
 }
 
@@ -2972,7 +2989,7 @@ function probeSceneMissileSheet(sheet) {
 const SCENE_TEMPLATE_DUMMY_ID = 119; // the villain Ti, the enemy the push / charge / arena scenes act on
 const SCENE_TEMPLATE_FX = { haste: { id: 15, f: 22 }, bleed: { id: 1, f: 6 }, slash: { id: 216, f: 6 }, poof: { id: 3, f: 8 }, heal: { id: 13, f: 22 }, smoke: { id: 242, f: 24 }, floorSpike: { id: 294, f: 7 }, tauntYellow: { id: 220, f: 8 }, splash: { id: 54, f: 9 }, soup: { id: 8, f: 8 }, fallingStones: { id: 45, f: 8 } }; // used when the live id table is unavailable
 function sceneTemplateFx(name, w) {
-  const liveId = globalThis.BestiaryCombatOverrides?.getLiveScenes?.()?.effectIds?.[name];
+  const liveId = getLiveSceneData()?.effectIds[name];
   const id = liveId ?? SCENE_TEMPLATE_FX[name].id;
   const f = sceneEffectFrames.get(id) ?? SCENE_TEMPLATE_FX[name].f;
   if (sceneEffectFrames.get(id) == null) measureSceneEffectFrames(id);
@@ -3296,9 +3313,9 @@ function getEffectSheet(id) {
   const key = Number(id);
   if (!liveEffectSheets.has(key)) {
     let live = null;
-    try { live = readLiveEffectSheet(key); } catch (error) { console.warn('[CreatureDB] live effect sheet read failed', key, error); }
+    try { live = readLiveEffectSheet(key); } catch (error) { console.warn('[creature-database] live effect sheet read failed', key, error); }
     liveEffectSheets.set(key, live);
-    if (live) console.log('[CreatureDB][ability-scene] effect sheet read from the game stylesheet', { id: key, ...live });
+    if (live) console.debug('[creature-database][ability-scene] effect sheet read from the game stylesheet', { id: key, ...live });
   }
   return liveEffectSheets.get(key) || EFFECT_SHEET_DATA[key] || null;
 }
@@ -3415,7 +3432,7 @@ function getAbilityScene(gameId, awakened = false) {
 }
 
 function getCreatureCombatData(gameId) {
-  const row = CREATURE_COMBAT_DATA[Number(gameId)];
+  const row = getCombatRow(gameId);
   if (!row) return null;
   return { name: row.n, attackDelayMs: row.ad ?? DEFAULT_ATTACK_DELAY_MS, range: row.r ?? null, ranged: row.rc ?? null, initialCooldownMs: row.ic ?? null, summons: row.s ?? [], constants: row.c, variants: row.v ?? {} };
 }
@@ -3444,6 +3461,7 @@ function formatCombatNumber(value, maxDecimals = 2) {
 
 const COMBAT_WORD_LABELS = {
   AP: 'AP', AD: 'AD', HP: 'HP', MR: 'MR', CDR: 'CDR', DMG: 'damage', MIN: 'min', MAX: 'max',
+  CD: 'cooldown', INVI: 'invisibility', AOE: 'area', SD: 'sudden death', NONE: 'unarmed',
   PERCENT: '', PCT: '' // the value itself is shown with a % sign
 };
 
@@ -3467,8 +3485,9 @@ function formatCombatAmount(key, value, formatTicks, exact = false) {
   if (isCombatTimeKey(key)) {
     return formatTicks(exact ? value * 0.016 : combatMsToTicks(value));
   }
-  // ATTACK_SPEED constants are fractions the game prints as a percentage ("+1% attack speed").
-  if (/PERCENT|LIFESTEAL|ATTACK_SPEED/.test(key) && Math.abs(value) <= 1) return `${formatCombatNumber(value * 100)}%`;
+  // Fractions the game prints as a percentage ("+1% attack speed").
+  if (/LIFESTEAL|SPELLVAMP/.test(key)) return `${formatCombatNumber(value * 100)}%`; // can be over 100% (Orc Berserker heals 3x)
+  if (/PERCENT|ATTACK_SPEED|ATTACK_DELAY|DAMAGE_REDUCTION|MAX_BUFF|THRESHOLD/.test(key) && Math.abs(value) <= 1) return `${formatCombatNumber(value * 100)}%`;
   return formatCombatNumber(value);
 }
 
@@ -3485,6 +3504,7 @@ function getCombatSection(key) {
  */
 function describeCombatConstant(key, value, formatTicks) {
   let words = key.replace(/^AWAKEN_/, '').split('_').filter((w) => w && w !== 'MS');
+  if (key === 'MAX_HP_EFFECT') return { key, label: 'Works up to max HP', value: formatCombatNumber(value) };
   const ratio = /(?:^|_)(AP|AD)_RATIO$/.exec(key);
   const perStat = /_PER_(?:USER_)?(AP|AD)$/.exec(key);
   if (ratio) {
@@ -3523,11 +3543,90 @@ function describeSummonOwnerRows(gameId, summon, formatTicks) {
   });
 }
 
+// Constants that only steer the engine or its animations: nothing a player can use.
+const COMBAT_INTERNAL_KEY = /TILE_IDX|FADE_OUT|CLEANUP_DELAY|PUSH_TARGET_SPEED|(?:^|_)WC_|MULTIPLIER_[AB]$|(?:^|_)VMAMA_|TICKS_INTERVAL|INITIAL_DISTANCE/;
+// Scalings that are not simply `base + scaling x stat` in the game (stacks, summon levels, a flat AP bonus): shown as they are.
+const COMBAT_NO_TOTAL_KEY = /^MAX_HP_PERCENT_PER_AP$|^ZOMBIE_|^WOLF_|^BAT_|_PER_USER_|^AUTO_ATTACK_DAMAGE_PER_AP$/;
+
+/**
+ * Rows of describeCreatureCombatSections() for a reader who knows the creature's `stats` ({ ap, ad }): a base and its scaling
+ * become one row with the total ("Damage 40", `formula` "10 + 0.5 per AP"), a cooldown that AP shortens shows its real length,
+ * durations stored without a unit get one, and engine-only constants are left out.
+ */
+function resolveCombatConstants(constants, stats, formatTicks) {
+  // DURATION constants are milliseconds even when their name does not say so (Spider's BASE_DURATION).
+  const unitKey = (key) => (/DURATION/.test(key) && !isCombatTimeKey(key) ? `${key}_MS` : key);
+  const entries = Object.entries(constants).filter(([key, value]) => Number.isFinite(value) && !COMBAT_INTERNAL_KEY.test(key)
+    && !(key.endsWith('_TICKS') && key.replace(/_TICKS$/, '_MS') in constants));
+  const stemOf = (key) => key.replace('REVEIVE', 'REVIVE').replace(/_A[PD]_FLAT$/, '').split('_')
+    .filter((word) => !['BASE', 'FLAT', 'MS', 'PERCENT'].includes(word)).map((word) => (word === 'DMG' ? 'DAMAGE' : word)).join('_');
+  // The stat and the name without it: HEAL_AP_RATIO, HEAL_PER_AP_PER_UNIT, AP_RATIO_HEAL, STEP_AP_RATIO_PERCENT, AP_RATIO (plain damage)
+  const parseScaling = (key) => {
+    const match = /(?:^|_)(?:PER_(AP|AD)|(AP|AD)_RATIO)(?=_|$)/.exec(key);
+    return match && { stat: match[1] || match[2], name: key.replace(match[0], '').replace(/^_/, ''), endsWithRatio: key.endsWith('_RATIO') };
+  };
+  const used = new Set();
+  const replaced = new Map(); // key of the first constant of a merged row -> that row
+
+  // Cooldowns: max(base - reduction x AP, shortest)
+  const cdr = entries.find(([key]) => /^(?:CDR(?:_MS)?|COOLDOWN_MS_REDUCTION)_PER_AP$/.test(key));
+  const cooldown = cdr && entries.find(([key]) => /^(?:REVIVE_|BASE_)?COOLDOWN(?:_BASE)?_MS$|^COOLDOWN_MS_BASE$/.test(key));
+  if (cooldown && Number.isFinite(stats.ap)) {
+    const shortest = constants.MIN_COOLDOWN_MS ?? 0;
+    const row = describeCombatConstant(cooldown[0].replace(/BASE_|_BASE/, ''), Math.max(cooldown[1] - cdr[1] * stats.ap, shortest), formatTicks);
+    replaced.set(cooldown[0], { ...row, key: cooldown[0], formula: `${formatCombatAmount('CDR', cooldown[1], formatTicks)} - ${formatCombatAmount('CDR', cdr[1], formatTicks, true)} per AP` });
+    used.add(cdr[0]);
+  }
+
+  entries.forEach(([key, ratio]) => {
+    const match = parseScaling(key);
+    if (!match || used.has(key) || COMBAT_NO_TOTAL_KEY.test(key)) return;
+    const statName = match.stat;
+    const stat = stats[statName.toLowerCase()];
+    if (!Number.isFinite(stat)) return;
+    const stem = stemOf(match.name);
+    // The damage scaling is often named without the word (STEP_AP_RATIO_PERCENT beside STEP_BASE_DAMAGE_PERCENT)
+    const stems = [stem, [stem, 'DAMAGE'].filter(Boolean).join('_')];
+    const base = entries.find(([other]) => other !== key && !used.has(other) && !replaced.has(other) && !parseScaling(other)
+      && /BASE|FLAT|PERCENT/.test(other) && stems.includes(stemOf(other)));
+    if (!base && stem && !/DAMAGE|HEAL/.test(stem)) return;
+    // The unit is the one of the base. Percent bases with an `_AP_RATIO` scaling count it in whole percents (Demon Skeleton, Ghost).
+    const isPercent = /PERCENT|LIFESTEAL|SPELLVAMP/.test(`${base?.[0]}${key}`) && Math.abs(ratio) <= 1;
+    const isTime = isCombatTimeKey(unitKey(base?.[0] ?? key));
+    const amountKey = isTime ? 'CDR' : 'VALUE';
+    const perPoint = isPercent && match.endsWithRatio && base ? ratio / 100 : ratio;
+    const show = (value, exact) => (isPercent ? `${formatCombatNumber(value * 100, exact ? 2 : 1)}%` : isTime
+      ? formatCombatAmount(amountKey, value, formatTicks, exact) : formatCombatNumber(value, exact ? 3 : 1));
+    const label = formatCombatWords((base ? stemOf(base[0]) : stem).split('_')) || 'Damage';
+    const total = (base?.[1] ?? 0) + perPoint * stat;
+    const sign = perPoint < 0 ? '-' : '+';
+    replaced.set(base?.[0] ?? key, {
+      key: base?.[0] ?? key,
+      label,
+      value: show(total, false),
+      formula: base?.[1] ? `${show(base[1], true)} ${sign} ${show(Math.abs(perPoint), true)} per ${statName}` : `${show(perPoint, true)} per ${statName}`
+    });
+    if (base) used.add(key);
+  });
+
+  return entries.filter(([key]) => !used.has(key)).map(([key, value]) => {
+    const row = replaced.get(key);
+    if (row) return row;
+    const shownKey = unitKey(key);
+    const single = describeCombatConstant(shownKey, value, formatTicks);
+    // A base that nothing scales is simply the value
+    return /(?:^|_)BASE(?:_|$)/.test(key) && !/COOLDOWN/.test(key)
+      ? { ...single, key, label: describeCombatConstant(shownKey.replace(/(?:^|_)BASE(?=_|$)/, '').replace(/^_/, '') || shownKey, value, formatTicks).label || single.label }
+      : { ...single, key };
+  });
+}
+
 /**
  * A creature's ability constants grouped as [['Ability'|'Timing'|'Awakened', [{key, label, value, native, isTime}]], ...],
- * empty groups dropped. `native` is the snapshot number (ms when `isTime`). Times are rendered by `formatTicks(ticks)`. Null when the snapshot has no entry.
+ * empty groups dropped. With `stats` ({ ap, ad }) the rows come from resolveCombatConstants(): totals and a `formula`, for display only.
+ * `native` is the snapshot number (ms when `isTime`). Times are rendered by `formatTicks(ticks)`. Null when the snapshot has no entry.
  */
-function describeCreatureCombatSections(gameId, formatTicks, withExtra = false) {
+function describeCreatureCombatSections(gameId, formatTicks, withExtra = false, stats = null) {
   const data = getCreatureCombatData(gameId);
   if (!data) return null;
   const sections = new Map([['Ability', []], ['Timing', []], ['Awakened', []]]);
@@ -3536,6 +3635,15 @@ function describeCreatureCombatSections(gameId, formatTicks, withExtra = false) 
   // extras they are shown read-only: the Map Editor's overrides cannot change them.
   const byVariant = Object.fromEntries(Object.entries(data.variants || {}).flatMap(([key, table]) => Object.entries(table).map(([variant, value]) => [`${key}_${variant}`, value])));
   const constants = withExtra ? { ...data.constants, ...byVariant, ...CREATURE_COMBAT_EXTRA[Number(gameId)] } : data.constants;
+  if (stats) {
+    resolveCombatConstants(constants, stats, formatTicks).forEach((row) => {
+      const rows = sections.get(getCombatSection(row.key));
+      // Two constants with one name are an amount and how long it lasts (Banshee's heal reduction)
+      if (rows.some(({ label }) => label === row.label) && isCombatTimeKey(row.key)) row.label += ' duration';
+      rows.push(row);
+    });
+    return [...sections].filter(([, rows]) => rows.length);
+  }
   Object.entries(constants).forEach(([key, value]) => {
     if (!Number.isFinite(value)) return;
     // Some constants exist as both FOO_MS and FOO_TICKS with the same duration; show it once.
@@ -3701,16 +3809,12 @@ function buildOldOutfitsCss(scopePrefix, excludeSelector = '', outfitAttr = ':no
 
 const OLD_OUTFIT_SIZE_FIXES = { 35: 64 };
 
-/** Daily Seashell streak days that reward gazers (matches the in-game shell tooltip): the Albino Gazer on day 27, a random gazer on days 13 and 20. */
-const GAZER_SEASHELL_REWARDS = {
-  'albino gazer': [{ day: 27, rewardLabel: 'Albino Gazer' }],
-  default: [
-    { day: 13, rewardLabel: 'Random Gazer' },
-    { day: 20, rewardLabel: 'Random Gazer' }
-  ]
-};
-const getGazerSeashellRewards = (creatureName) =>
-  GAZER_SEASHELL_REWARDS[String(creatureName || '').trim().toLowerCase()] || GAZER_SEASHELL_REWARDS.default;
+/** Where gazers come from. The summon scroll pool leaves the regular gazers out; only the shiny Mystic one (Albino) is in the Chromatic scroll's. */
+const getGazerSources = (creatureName) => (
+  String(creatureName || '').trim().toLowerCase() === 'albino gazer'
+    ? 'Daily Seashell (27th day), Gazer Bundle, Summon Scroll (Chromatic), Quests, Halloween missions'
+    : 'Daily Seashell (13th day), Gazer Bundle, Quests'
+);
 
 /** Creatures hidden from Cyclopedia lists only (still in game data). */
 const CYCLOPEDIA_HIDDEN_CREATURES = ['Dwarf Henchman'];
@@ -3992,7 +4096,7 @@ function readGameNonPlayableNames() {
       return gameNonPlayableNamesCache;
     }
   } catch (error) {
-    console.warn('[CreatureDB] Game non-playable creature list unavailable:', error);
+    console.warn('[creature-database] Game non-playable creature list unavailable:', error);
   }
   return null;
 }
@@ -4040,7 +4144,7 @@ function buildCreatureDatabase() {
     const allMonsters = getAllMonsters();
     
     if (allMonsters.length === 0) {
-      console.warn('[creature-database.js] No monsters loaded, returning empty database');
+      console.warn('[creature-database] No monsters loaded, returning empty database');
       return {
         ALL_CREATURES: [],
         UNOBTAINABLE_CREATURES: [],
@@ -4128,7 +4232,7 @@ function buildCreatureDatabase() {
       monsterMatchesCreatureDisplay
     };
   } catch (error) {
-    console.error('[creature-database.js] Error building database:', error);
+    console.error('[creature-database] Error building database:', error);
     return {
       ALL_CREATURES: [],
       UNOBTAINABLE_CREATURES: [],
@@ -4299,7 +4403,7 @@ function initializeDatabase() {
   creatureDatabase.monsterMatchesCreatureDisplay = monsterMatchesCreatureDisplay;
   creatureDatabase.CYCLOPEDIA_EXTRA_CREATURES = CYCLOPEDIA_EXTRA_CREATURES;
   creatureDatabase.CYCLOPEDIA_HIDDEN_CREATURES = CYCLOPEDIA_HIDDEN_CREATURES;
-  creatureDatabase.getGazerSeashellRewards = getGazerSeashellRewards;
+  creatureDatabase.getGazerSources = getGazerSources;
   creatureDatabase.getMapMonsterBaseStats = getMapMonsterBaseStats;
   creatureDatabase.getCreatureCombatData = getCreatureCombatData;
   creatureDatabase.getAbilityScene = getAbilityScene;
@@ -4431,7 +4535,7 @@ waitForGameState(() => {
     globalWindow.creatureDatabase.getDisplayNameForOwnedMonster = getDisplayNameForOwnedMonster;
     globalWindow.creatureDatabase.monsterMatchesCreatureDisplay = monsterMatchesCreatureDisplay;
     globalWindow.creatureDatabase.CYCLOPEDIA_HIDDEN_CREATURES = CYCLOPEDIA_HIDDEN_CREATURES;
-    globalWindow.creatureDatabase.getGazerSeashellRewards = getGazerSeashellRewards;
+    globalWindow.creatureDatabase.getGazerSources = getGazerSources;
     globalWindow.creatureDatabase.getMapMonsterBaseStats = getMapMonsterBaseStats;
     globalWindow.creatureDatabase.getCreatureCombatData = getCreatureCombatData;
     globalWindow.creatureDatabase.getAbilityScene = getAbilityScene;

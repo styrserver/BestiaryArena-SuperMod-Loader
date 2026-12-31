@@ -28,12 +28,12 @@ function getAllMaps() {
   try {
     const state = globalThis.state || window.state;
     if (!state?.utils?.ROOMS) {
-      console.warn('[maps-database.js] state.utils.ROOMS not available yet');
+      console.warn('[maps-database] state.utils.ROOMS not available yet');
       return [];
     }
     return state.utils.ROOMS;
   } catch (e) {
-    console.error('[maps-database.js] Error fetching maps:', e);
+    console.error('[maps-database] Error fetching maps:', e);
     return [];
   }
 }
@@ -43,7 +43,7 @@ function buildMapsDatabase() {
   const allMaps = getAllMaps();
   
   if (allMaps.length === 0) {
-    console.warn('[maps-database.js] No maps loaded, returning empty database');
+    console.warn('[maps-database] No maps loaded, returning empty database');
     return {
       ALL_MAPS: [],
       RAID_MAPS: [],
@@ -666,7 +666,7 @@ function isMapRaidComprehensive(mapId) {
     const activeRaids = raidState?.context?.list || [];
     if (activeRaids.some((raid) => raid.roomId === mapId)) return true;
   } catch (error) {
-    console.warn('[maps-database.js] Error checking if map is raid:', error);
+    console.warn('[maps-database] Error checking if map is raid:', error);
   }
 
   return false;

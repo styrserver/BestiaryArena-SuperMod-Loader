@@ -179,6 +179,22 @@ export function checkDropChanceSource(chunks) {
   return Object.keys(found).filter((what) => !found[what]).map(stale);
 }
 
+/** Enemy rules Cyclopedia.js keeps as constants: +4 genes per floor, awakened from floor 11. Its base gene (20) is not checked. */
+export function checkEnemyFloorRules(chunks) {
+  const src = chunks.find((c) => /\bFc:function\(\)\{return/.test(c) && c.includes('maxByTier')) || '';
+  const numberOf = (...names) => {
+    for (const name of names) {
+      const variable = src.match(new RegExp(`[{,]${name.replace('$', '\\$')}:function\\(\\)\\{return ([\\w$]+)`))?.[1];
+      const value = variable && src.match(new RegExp(`[ ,;]${variable.replace(/\$/g, '\\$')}=(\\d+)[,;]`))?.[1];
+      if (value) return Number(value);
+    }
+    return null;
+  };
+  const found = { 'genes per floor (4)': numberOf('B$5', 'B$') === 4, 'awaken floor (11)': numberOf('ttA', 'tt') === 11 };
+  return Object.keys(found).filter((what) => !found[what])
+    .map((what) => `STALE    enemy stats: ${what} changed or not found (ENEMY_BASE_GENE, FLOOR_STEP_PERCENT, ENEMY_AWAKEN_FLOOR in Cyclopedia.js)`);
+}
+
 async function main() {
   const chunks = await loadChunks();
   const allText = chunks.join('\n');
@@ -189,7 +205,7 @@ async function main() {
     hasString: (name) => allText.includes(JSON.stringify(name)) || allText.includes(`'${name}'`)
   };
   if (game.creatures.size < 100) throw new Error(`only ${game.creatures.size} creature names found`);
-  const lines = [...checkNames(game), ...checkEventSettings(chunks), ...checkDropChanceSource(chunks)];
+  const lines = [...checkNames(game), ...checkEventSettings(chunks), ...checkDropChanceSource(chunks), ...checkEnemyFloorRules(chunks)];
   const failing = lines.filter((l) => !l.startsWith('LOOSE'));
   const shown = process.argv.includes('--verbose') ? lines : failing;
   await recordRun('databaseNames', failing.length ? 'drift' : 'ok');

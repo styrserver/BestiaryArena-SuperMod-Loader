@@ -1145,6 +1145,7 @@ const TOAST_SOURCES = [
   ['betterUI', 'modName', null],
   ['boardAnalyzer', 'modName', 'Official Mods/Board Analyzer.js'],
   ['challenges', 'modName', 'OT Mods/Challenges.js'],
+  ['cyclopedia', 'modName', 'Super Mods/Cyclopedia.js'],
   ['guilds', 'modName', 'OT Mods/Guilds.js'],
   ['highscore', 'modName', 'Official Mods/Highscore Improvements.js'],
   ['huntAnalyzer', 'buttonText', 'Super Mods/Hunt Analyzer.js'],

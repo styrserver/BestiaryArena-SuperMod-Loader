@@ -1049,8 +1049,8 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
         bar.setAttribute('data-orientation', orientation);
         bar.className = `scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 ${horizontal ? 'flex-col' : 'w-3'}`;
         bar.style.cssText = horizontal
-            ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 12px;'
-            : 'position: absolute; top: 0; right: 0; bottom: 0;';
+            ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 12px; display: none;'
+            : 'position: absolute; top: 0; right: 0; bottom: 0; display: none;';
         const thumb = document.createElement('div');
         thumb.setAttribute('data-orientation', orientation);
         thumb.className = `relative flex-1 scrollbar-${orientation}`;
@@ -1100,7 +1100,8 @@ window.BAPanelStyle = window.BAPanelStyle || (() => {
         };
         viewport.addEventListener('scroll', update);
         // Content and viewport size both move the handle
-        const observer = new ResizeObserver(update);
+        // The first measure runs before the paint, so the bar and its gutter never appear a frame late
+        const observer = new ResizeObserver(() => (shown === null ? apply() : update()));
         observer.observe(viewport);
         observer.observe(content);
     
@@ -4666,7 +4667,7 @@ window.SuperModLink = window.SuperModLink || (() => {
           const scrollbar = document.createElement('div');
           scrollbar.setAttribute('data-orientation', 'vertical');
           scrollbar.className = 'scrollbar-element frame-1 surface-dark flex touch-none select-none border-0 data-[orientation=\'horizontal\']:h-3 data-[orientation=\'vertical\']:h-full data-[orientation=\'vertical\']:w-3 data-[orientation=\'horizontal\']:flex-col';
-          scrollbar.style.cssText = 'position: absolute; top: 0px; right: 0px; bottom: var(--radix-scroll-area-corner-height); --radix-scroll-area-thumb-height: 93.58887171561051px;';
+          scrollbar.style.cssText = 'position: absolute; top: 0px; right: 0px; bottom: var(--radix-scroll-area-corner-height); display: none;';
           
           // Create scrollbar thumb
           const scrollThumb = document.createElement('div');
@@ -4800,10 +4801,11 @@ window.SuperModLink = window.SuperModLink || (() => {
             document.addEventListener('mouseup', onDragEnd);
           });
           
-          // Initial calculation
-          setTimeout(() => {
-            updateScrollThumb();
-          }, 100);
+          // Runs after layout but before the paint, so the bar never shows in a wrong state; also covers rows that are
+          // added, removed or hidden by a search later. The observer goes away with the elements.
+          const scrollObserver = new ResizeObserver(updateScrollThumb);
+          scrollObserver.observe(scrollView);
+          scrollObserver.observe(contentContainer);
           
           return {
             element: container,
@@ -4817,19 +4819,9 @@ window.SuperModLink = window.SuperModLink || (() => {
               } else if (content instanceof HTMLElement) {
                 paddingContainer.appendChild(content);
               }
-              
-              // Recalculate scrollbar
-              setTimeout(() => {
-                updateScrollThumb();
-              }, 50);
             },
             clear: () => { 
               paddingContainer.innerHTML = '';
-              
-              // Recalculate scrollbar
-              setTimeout(() => {
-                updateScrollThumb();
-              }, 50);
             }
           };
         },

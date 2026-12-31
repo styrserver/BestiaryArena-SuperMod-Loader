@@ -375,10 +375,10 @@ can wake a unit for part of a fight). The actor event list shows which status ef
 `{...Base, queryTags:[..., "event"], skill:{...}}` (Football Elemental also lists spriteId / corpseId before queryTags) (Clot = Slime, Reindeer = Deer B, Dwarf
 Merrymancer, Gummy Raider). A variant inherits its base's numbers and overrides those its own
 tooltip reads; its id comes from its own `name` or the first creature name its tooltip prints.
-The snapshot has 127 creatures. Still missing: Chubby / Spiky / Psychic / Sturdy / Mystic Gazer
+The snapshot has 128 creatures. Still missing: Chubby / Spiky / Psychic / Sturdy / Mystic Gazer
 (their metadata is not in either shape the tool reads). For each, the numbers its ability tooltip
-reads (cooldowns, durations, damage bases, AP ratios, caps) are stored in the `CREATURE_COMBAT_DATA`
-snapshot in `database/creature-database.js`, keyed by `gameId`. Only plain numbers are kept (nested
+reads (cooldowns, durations, damage bases, AP ratios, caps) are read live from the game, with the `CREATURE_COMBAT_DATA`
+snapshot in `database/creature-database.js` (keyed by `gameId`) as fallback; see "Live creature data" in `docs/game_updates.md`. Only plain numbers are kept (nested
 tables such as `EXORI_CD_MS`, fractions and references are skipped). `*_TICKS` constants are stored
 in ms under a `*_MS` name. `ad: null` means the 2000 ms default attack delay. Numbers written inline in a
 creature's class instead of a constant object are stored beside `c`, each only when the class holds
@@ -394,7 +394,12 @@ module spawns it; a heuristic). The tooltip rule matches a whole word (plural ok
 blanks longer creature names first ("Ancient Scarab" does not hold "Scarab"). The tool prints `WARN` for
 summons it cannot place (currently Trash and Ball, map objects) instead of dropping them silently.
 `describeSummonOwnerRows(gameId, summon, formatTicks)` picks the owner constants that feed a summon: keys with a
-word of the summon's name (`WOLF_BASE_HP` for War Wolf) or `USER` / `PARENT` / `SPAWN` (`HP_PER_USER_AP`). A second `Minotaur Archer` entry (the "Old
+word of the summon's name (`WOLF_BASE_HP` for War Wolf) or `USER` / `PARENT` / `SPAWN` (`HP_PER_USER_AP`).
+`describeCreatureCombatSections(gameId, formatTicks, withExtra, { ap, ad })` (Cyclopedia, Better Bestiary) returns readable
+rows instead of raw constants: `base + scaling * stat` as one total with its `formula`, the AP-shortened cooldown
+(`max(base - CDR_PER_AP * ap, MIN_COOLDOWN)`), engine-only constants dropped. `*_AP_RATIO` beside a percentage base counts
+whole percents (divided by 100). Constants whose game formula differs are listed in `COMBAT_NO_TOTAL_KEY`. Without the
+stats (Map Editor) every constant stays a row of its own. A second `Minotaur Archer` entry (the "Old
 Minotaur Archer" boss: lifesteal below 25% HP) is not the playable one; the tool uses the registry
 `34:{constructor:..,metadata:..}` to pick the entry the game builds per id.
 
@@ -503,7 +508,7 @@ Drop chances (formula: [Rune and equipment drop chance](#rune-and-equipment-drop
   number of event tokens per battle, not a chance (0 on maps without tokens). `cards` holds the sleigh and Santa
   Backpack cards of the Christmas side raids (`[]` elsewhere, or when the game no longer has them). `genes` maps a gameId to the `{ mean, variance }` of a normal drop's gene total. A field is `null` when it cannot be told (`isBoosted` null and it matters, or King of the
   Hill without `kingPool`); the whole result is `null` while the game's tables cannot be read. It calls the game's own functions, so it
-  follows game updates. Used by Hunt Analyzer's loot luck meter; checked by `tools/check-database-names.mjs`.
+  follows game updates. Used by Hunt Analyzer's loot luck meter and the Cyclopedia Maps tab; checked by `tools/check-database-names.mjs`.
 
 Regions and ordering:
 
@@ -529,9 +534,9 @@ Currencies: the player context holds `gold`, `coin` (Beast Coins), `dust` and `s
 `CURRENCY_SOURCES` in `Cyclopedia.js` (state path per key); name, icon and tier come from `tooltips`. A new
 currency needs a `tooltips` entry, a `variants` label, the `itemKeyGroups.currency` key and its state path.
 
-Data tables: `tooltips`, `categories`, `variants`, `staticItems`, `upgradeableItems`, `rarityText`,
+Data tables: `tooltips`, `categories`, `variants`, `storeTabs`, `upgradeableItems`, `rarityText`,
 `rarityColors` (the game's own names and colours), `itemKeyGroups`, `itemKeyAliases`, `gameDisplayNames`,
-`nameAliases`, `tierLabels`, `miniIcons`, `customStyles`, `gazerVariants`, `runeKeysOrder`,
+`nameAliases`, `miniIcons`, `runeKeysOrder`,
 `runeNonSacrificableKeys`.
 
 Functions: `resolveItemKey(...)`, `findItemKey(...)`, `findItemKeyByIcon(...)`,
@@ -822,6 +827,18 @@ The game calls it `monsterSoup`; the window is in `pages/game-*.js`. Used by `Be
   `img[alt="star tier"]` is on every creature with stars, so it does not mean awakened, and it comes before the
   portrait, so a row's first `img` does not tell whether the creature is shiny. Use `img[alt="creature"]`.
 - **Gene colours.** Total 80+ yellow (5), 70+ purple (4), 60+ blue (3), 50+ green (2), below that grey (1).
+
+### Enemy stats by floor (chunk review 2026-12-31)
+
+Enemies on a map (board pieces with `type: "file"`, King of the Hill teams included) get their stats from the floor:
+
+- All five genes are 20 on floor 0 and rise by 4 per floor (80 on floor 15). The level does not change with the floor.
+- They are awakened from floor 11.
+- HP, AD, AP, armor and MR = `state.utils.scaleStat({ stat: baseStat, level, geneValue })`. Speed and attack delay do not scale.
+- Equipment comes on top and is not part of this number.
+
+`Cyclopedia.js` (Maps tab) keeps these numbers as `ENEMY_BASE_GENE`, `FLOOR_STEP_PERCENT` (4 is 20% of 20) and
+`ENEMY_AWAKEN_FLOOR`. `tools/check-database-names.mjs` checks the 4 per floor and floor 11.
 
 ### Rune and equipment drop chance (chunk review 2026-12-23)
 

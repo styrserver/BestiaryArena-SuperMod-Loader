@@ -231,6 +231,14 @@
       "modalTitle": "Depot"
     },
     "cyclopedia": {
+      "modName": "Cyclopedia",
+      "toasts": {
+        "replayCopied": "Replay copied",
+        "replayCopyFailed": "Could not copy the replay",
+        "runDeleted": "Run deleted",
+        "runDeleteFailed": "Could not delete the run",
+        "runDeleteConfirm": "Click again to delete this run"
+      },
       "combat": {
         "basics": "Basics",
         "ability": "Ability",

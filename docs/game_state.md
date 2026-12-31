@@ -1033,7 +1033,7 @@ const component = createUIComponent(
 if (component?.mount) component.mount();
 ```
 
-**Cyclopedia (Arsenal tab):** Equipment details include a **T1–T6** selector above the portrait. T1–T5 use numeric forge tiers (default **T5**). **T6** previews the Awaken Cyclops upgrade (rarity + effect props above). The selected tier persists until the Cyclopedia modal closes, then resets to T5.
+**Cyclopedia (Arsenal tab):** Equipment details include a **T1–T6** selector above the item. T1–T5 use numeric forge tiers (default **T5**). **T6** previews the Awaken Cyclops upgrade (rarity + effect props above). The selected tier persists until the Cyclopedia modal closes, then resets to T5.
 
 If `{ tier: 'AWAKEN-CYCLOPS-TIER' }` fails to render, Cyclopedia retries `{ tier: 5, awakenCyclops: true }`, then `{ tier: 5, cyclopsUpgrade: true }`, then plain T5 as a last resort.
 

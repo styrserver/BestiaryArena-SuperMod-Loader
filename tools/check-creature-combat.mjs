@@ -4,13 +4,14 @@
  * database/creature-database.js.
  *
  * Every creature's ability tooltip reads a block of UPPER_SNAKE constants (cooldowns, durations,
- * damage bases, AP ratios, caps) from the game's minified creature bundle. They cannot be read at
- * runtime, so the Cyclopedia "Combat details" panel ships a snapshot. This tool re-extracts them
+ * damage bases, AP ratios, caps) from the game's minified creature bundle. The
+ * Cyclopedia reads them live with the same parser and falls back to this snapshot. This tool re-extracts them
  * from the chunks and flags drift (docs/game_internals.md, "Combat engine rules"):
  *
  *   NEW      creature in the game with no snapshot entry
  *   CHANGED  a constant, or the attack delay, differs from the snapshot
  *   REMOVED  snapshot entry for a creature the game no longer has
+ *   HOOK     content/ba-combat.js can no longer expose a constant to the Map Editor (its page-side hook)
  *
  * Usage:
  *   node tools/check-creature-combat.mjs            check; exit code 1 on any difference
@@ -21,16 +22,15 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Script } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { recordRun } from './tool-runs.mjs';
 import { ROOT, loadChunks, analyzeCreatures, findCreatureNameSource } from './lib.mjs';
 
-const { parseNameToId } = createRequire(import.meta.url)('../content/ba-combat.js');
+const { parseNameToId, combatRowFrom, OWNERLESS_SUMMONS, CLASS_FIELDS, splitModules, instrument } = createRequire(import.meta.url)('../content/ba-combat.js');
 
 const DB_PATH = join(ROOT, 'database', 'creature-database.js');
-/** Snapshot fields read from the creature class, not from constants: range, ranged flag, first-cast delay (ms). */
-const OPTIONAL_FIELDS = ['r', 'rc', 'ic', 's', 'am', 'aa', 'cb', 'cv', 'v'];
 const DATA_BLOCK = /(\/\/ BEGIN CREATURE_COMBAT_DATA\r?\n)[\s\S]*?(\/\/ END CREATURE_COMBAT_DATA)/;
 
 /** Every creature name the game knows: playable ones (name -> id table) plus all metadata entries (bosses, summons). */
@@ -49,15 +49,34 @@ export function findUnlinkedSummons(chunks) {
 /** Snapshot shape of every creature: { [gameId]: { n, ad, c, r?, rc?, ic? } } (class-level range, ranged flag, first-cast delay). The parsing lives in content/ba-combat.js. */
 export function extractCombatData(chunks) {
   const { entries } = analyzeCreatures(chunks);
-  return Object.fromEntries(Object.entries(entries).map(([id, e]) => {
-    const row = { n: e.n, ad: e.ad, c: e.c, ...Object.fromEntries(OPTIONAL_FIELDS.filter((k) => e[k] != null).map((k) => [k, e[k]])) };
-    // Room obstacles (Trash, Ball) share a module with a creature, so the module-wise read links them to it as a summon.
-    if (row.s) {
-      const kept = row.s.filter((summon) => !OWNERLESS.has(summon.n));
-      if (kept.length) row.s = kept; else delete row.s;
+  return Object.fromEntries(Object.entries(entries).map(([id, entry]) => [id, combatRowFrom(entry)]));
+}
+
+/**
+ * The page hook of content/ba-combat.js rewrites each creature module before the game runs it. Every rewritten module must
+ * still parse, and every constant the parser reports must sit in an object that registers itself.
+ */
+function diffHook(chunks) {
+  const { entries, registry } = analyzeCreatures(chunks);
+  const creatureModules = new Set(Object.values(registry).map((entry) => entry.moduleId));
+  const registered = new Set();
+  const lines = [];
+  for (const chunk of chunks) {
+    let patched = chunk;
+    for (const [id, src] of Object.entries(splitModules(chunk))) {
+      if (!creatureModules.has(id)) continue;
+      const next = instrument(src, id);
+      patched = patched.replace(src, () => next);
+      for (const m of next.matchAll(/__baCT\("(\d+:\d+)"/g)) registered.add(m[1]);
     }
-    return [id, row];
-  }));
+    if (patched === chunk) continue;
+    try { new Script(patched); } catch (error) { lines.push(`HOOK     instrumented code does not parse: ${error.message}`); }
+  }
+  for (const [id, entry] of Object.entries(entries)) {
+    const missing = Object.keys(entry.c).filter((key) => !registered.has(entry.loc[key]?.table));
+    if (missing.length) lines.push(`HOOK     ${id} ${entry.n}: cannot be changed live: ${missing.join(', ')}`);
+  }
+  return lines;
 }
 
 function readSnapshot() {
@@ -127,7 +146,7 @@ function diff(game, snap) {
       const changed = [...keys].filter((k) => game[id].c[k] !== snap[id].c[k])
         .map((k) => `${k}: ${snap[id].c[k]} -> ${game[id].c[k]}`);
       if (game[id].ad !== snap[id].ad) changed.push(`attackDelayMs: ${snap[id].ad} -> ${game[id].ad}`);
-      for (const k of OPTIONAL_FIELDS) {
+      for (const k of CLASS_FIELDS) {
         if (JSON.stringify(game[id][k]) !== JSON.stringify(snap[id][k])) {
           changed.push(k === 's' ? 'summons changed' : `${k}: ${JSON.stringify(snap[id][k])} -> ${JSON.stringify(game[id][k])}`);
         }
@@ -145,17 +164,14 @@ function serialize(data) {
   return `const CREATURE_COMBAT_DATA = {\n${rows.join(',\n')}\n};`;
 }
 
-// Reviewed: room obstacles (a crate, an event ball), not any creature's summon. Only others are reported.
-const OWNERLESS = new Set(['Trash', 'Ball']);
-
 async function main() {
   const update = process.argv.includes('--update');
   const chunks = await loadChunks();
   const game = extractCombatData(chunks);
-  const unlinked = findUnlinkedSummons(chunks).filter((name) => !OWNERLESS.has(name));
+  const unlinked = findUnlinkedSummons(chunks).filter((name) => !OWNERLESS_SUMMONS.has(name));
   if (unlinked.length) console.log(`WARN     summons with no owner link (not in the snapshot): ${unlinked.join(', ')}`);
   const { text, data } = readSnapshot();
-  const lines = [...diff(game, data), ...diffExtras(chunks, readExtras(text))];
+  const lines = [...diff(game, data), ...diffExtras(chunks, readExtras(text)), ...diffHook(chunks)];
   if (!lines.length) {
     console.log(`OK: ${Object.keys(game).length} creatures match the snapshot.`);
     await recordRun('creatureCombat', 'ok');

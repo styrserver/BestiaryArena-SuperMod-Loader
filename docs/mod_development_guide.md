@@ -743,6 +743,9 @@ rows.filter((row) => BASearch.test(query, (term) => BASearch.matchesText(row.nam
 rows.filter((row) => BASearch.test(query, (term) => BASearch.matchesCreature(row, term)));       // { name, genes, shiny, sealed, awakened }
 ```
 
+Cyclopedia adds words in any order and `role:` / `tag:` / `is:` / `has:` / `not:` / stat filters on top of it in
+`parseCyclopediaSearchQuery()`. All its search fields use that one function.
+
 - Pass your own term matcher for anything else (Better Cauldron's equipment stats, Better Analytics' whole words).
 - Help text for the field's `title`: `common.searchHelpName` or `common.searchHelpCreature`. Dice Roller has its
   own (`mods.diceRoller.searchTooltip`) and no `shiny` / `sealed` / `awakened`: dice cannot be used on those.

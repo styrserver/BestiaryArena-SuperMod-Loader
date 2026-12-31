@@ -12684,9 +12684,10 @@ function appendCreatureCooldownSection(body, formState, tileIndex, actor) {
 
 const MS_PER_COMBAT_TICK = 62.5;
 
-/** Live constant access from content/ba-combat.js (null when that script is not loaded). */
+/** Live constant access from content/ba-combat.js (null when it cannot change values on this page). */
 function getCombatOverridesApi() {
-  return globalThis.BestiaryCombatOverrides ?? null;
+  const api = globalThis.BestiaryCombatOverrides;
+  return api?.canOverride() ? api : null;
 }
 
 const formatNativeCombatTicks = (ticks) => `${Number(ticks.toFixed(2))} ${ticks === 1 ? 'tick' : 'ticks'}`;

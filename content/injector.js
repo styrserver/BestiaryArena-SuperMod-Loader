@@ -651,6 +651,8 @@ clientScript.onload = function() {
 }
 
 function beginPageInjection() {
+  // Chrome's manifest loads this one into the page itself. A Manifest V2 build cannot, so it is injected here.
+  if (browserAPI.runtime.getManifest().manifest_version === 2) injectScript('content/ba-combat.js');
   // Shared helpers (BAAssets, BAWait, BAToast, BAQuantityInput): before client.js, the databases and every mod.
   const sharedScript = injectScript('content/ba-shared.js');
   sharedScript.onload = injectPlatformScript;

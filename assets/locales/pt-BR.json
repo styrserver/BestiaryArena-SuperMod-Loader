@@ -231,6 +231,14 @@
       "modalTitle": "Depósito"
     },
     "cyclopedia": {
+      "modName": "Cyclopedia",
+      "toasts": {
+        "replayCopied": "Replay copiado",
+        "replayCopyFailed": "Não foi possível copiar o replay",
+        "runDeleted": "Run excluída",
+        "runDeleteFailed": "Não foi possível excluir a run",
+        "runDeleteConfirm": "Clique de novo para excluir esta run"
+      },
       "combat": {
         "basics": "Básico",
         "ability": "Habilidade",

@@ -17,13 +17,13 @@ bundle (area masks like `"\nOOXOO\nXX+XX\n..."`, `missile:"fire"`, `effect:"larg
 effect sprite ids in a separate effect table (`{bleed:1,...,largeFireExplosion:7,...}`). So the mod ships a
 snapshot, same idea as `docs/game_updates.md`:
 
-- **Live first.** The page-start hook (`BestiaryCombatOverrides.getLiveScenes()` in `content/ba-combat.js`) already
-  holds the creature module; it parses the scenes and the effect / missile id tables from the running game, so a game
-  update needs no snapshot refresh. `getAbilityScene` order: hand-written `ABILITY_SCENE_OVERRIDES`, then live data,
-  then the snapshot (used when the hook is absent or the game is not loaded). Cooldown constants are live too. The
+- **Live first.** `BestiaryCombatOverrides.getLiveScenes()` (`content/ba-combat.js`) parses the scenes and the effect /
+  missile id tables from the running game's own modules, so a game update needs no snapshot refresh (see
+  [Live creature data](#live-creature-data)). `getAbilityScene` order: hand-written `ABILITY_SCENE_OVERRIDES`, then live data,
+  then the snapshot (used when the live data is not available). Cooldown constants are live too. The
   row builder `sceneRowFrom` is shared with the tool. Effect frame counts come from the snapshot, else are measured
   from the sheet on first use (the effect is omitted until it has loaded); missile sheets are probed the same way.
-  Verbose log: `[CreatureDB][ability-scene] source` says `live game data` or `snapshot`.
+  Log: `[creature-database] combat data source: live game`.
 - `ABILITY_SCENE_DATA` (now the fallback, and the check that live parsing still matches) in `database/creature-database.js`, between the `// BEGIN ABILITY_SCENE_DATA` and
   `// END ABILITY_SCENE_DATA` markers. Never edit it by hand: `tools/check-ability-scenes.mjs` writes it.
 - Read through `creatureDatabase.getAbilityScene(gameId)` -> `{ name, masks, missiles, effects }`.
@@ -265,13 +265,12 @@ Run from the project folder (the one that contains `tools/` and `database/`). Ne
   repeat between modules, so constants are read from the wrong scope (a trial join dropped `r`, `rc`, `am`, `cb` and
   summons for dozens of creatures). `analyzeChunks(chunks)` in `content/ba-combat.js` (via `analyzeCreatures()` in
   `tools/lib.mjs`) splits every chunk into modules, reads the registry, and analyses each creature module alone
-  (`analyzeFull` with `nameToId`, `baseOf`, `imported`). Event variants (`X={...alias.BaseData,name:"...",skill:p}`) take their
+  (`analyzeModule` with `nameToId`, `baseOf`, `imported`). Event variants (`X={...alias.BaseData,name:"...",skill:p}`) take their
   base from the module the alias points to, and tooltip constants imported as `alias.ABILITY.KEY` are resolved through that
   module's exports. It needs the registry (at least 100 ids) and exits 2 with a message when it is not found.
   If a creature looks wrong after a game update, open its module (`registry[id].moduleId`) and compare with the snapshot
   before `--update`. Gazers (ids 93-97) have no `name:` metadata and no snapshot rows on purpose.
-  The **live** overrides (`isCreatureBundle`/`instrument`, Map Editor combat timing) still only know the old single-module
-  layout, so they most likely stay idle (not confirmed in the game); Cyclopedia falls back to its snapshot.
+  The page side (live reader and Map Editor overrides) uses the same parser per module since 6.1.0.
 - **Hundreds of `REMOVED effect sheet N` lines, or "effects or missiles with no sprite sheet" (same update).** The game now serves
   `/assets/ITEM`, `EFFECT`, `MISSILE`, `playerMount`, `playerOutfit`, `playerOutfitMounted` and `OUTFIT` only as **`.webp`**
   (`.png` is 404). `portraits`, `icons`, `spells`, `room-thumbnails` and `playerOutfitOverride` are still PNG. The tools
@@ -328,6 +327,16 @@ number means, so after an `EXTRA` line read the creature's class in the bundle a
 - `tools/check-creature-combat.mjs`: extractor, check and `--update`.
 - `docs/game_internals.md`: "Per-creature ability constants" and "Combat engine rules".
 
+### Live creature data
+
+`creatureDatabase.getCreatureCombatData()` and `getAbilityScene()` use the running game's numbers, so a balance patch or a new
+creature shows without a release. `BestiaryCombatOverrides.getLiveCombat()` takes the module sources from webpack's module table
+on first use (about 100 ms, once) and runs the parser the check tools use. The snapshot is used while the game is loading, when
+the registry or a table is not found, or when fewer than 80% of the saved creatures still have all their constants
+(`getLiveCombatRows` in `database/creature-database.js`; it logs a warning). Not live: `CREATURE_COMBAT_EXTRA`,
+`ABILITY_SCENE_OVERRIDES` and the awakened scenes, which are hand-written. Works in the Firefox build too, where `content/injector.js`
+loads the script. Keep the snapshot current after an update all the same: it is the fallback and what the 80% rule compares with.
+
 ### Constant overrides (experimental, Map Editor)
 
 The Map Editor creature panel lists every snapshot constant under "Native combat constants" as an
@@ -339,14 +348,15 @@ the test restores the originals.
   file, so a drift check that passes means the instrumenter still finds the same constant objects.
   (Part 2 is a no-op under Node.)
 - `content/ba-combat.js`, part 2: MAIN-world script (`world: "MAIN"`, `document_start` in
-  `manifest.json`). Wraps `webpackChunk_N_E.push` and instruments the creature module so each constant
+  `manifest.json`). Wraps `webpackChunk_N_E.push` and instruments each creature module so every constant
   object registers itself (`self.__baCT`); no value is changed at load. API:
-  `window.BestiaryCombatOverrides.applyLive(overrides)` / `restoreLive()` / `isReady()`.
+  `window.BestiaryCombatOverrides.applyLive(overrides)` / `restoreLive()` / `canOverride()` / `isReady()`.
+  The check tool reports `HOOK` lines when an instrumented module no longer parses or a constant is out of reach.
 - Same-type creatures on a map share one constant table, so differing values on them: last one wins.
   Event variants that share a constant object behave the same way.
 - Values the game copies elsewhere at module load (not read from the table at use time) are not affected.
-- Chrome build only. `manifest_firefox.json` (MV2) has no MAIN-world content scripts, so the panel
-  says so and the values are saved but not applied.
+- Chrome build only. `manifest_firefox.json` (MV2) has no MAIN-world content scripts, so the script loads too late
+  (`canOverride()` is false); the panel says so and the values are saved but not applied.
 - If a game update changes the module layout, the hook leaves the original module untouched and logs an
   Error Log entry; run the check tool, fix `ba-combat.js`, then `--update`.
 
