@@ -4360,8 +4360,7 @@ context.exports = {
   toggleAutomation,
   // Read-only snapshot for other mods (they must change settings through updateConfig)
   getConfig: () => ({ ...config }),
-  getAllowedPotions, // SuperMods Remote: "out of stamina potions" notification
-  getPotionSupply, // the same
+  getPotionSupply, // SuperMods Remote: "out of stamina potions" notification
   updateConfig: (newConfig) => {
     if (globalThis.BestiaryLogger?.isEnabled('log')) {
     }

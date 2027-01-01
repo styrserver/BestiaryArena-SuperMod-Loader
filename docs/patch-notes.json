@@ -4,6 +4,21 @@
   },
   "notes": [
     {
+      "version": "6.1.6",
+      "changes": [
+        {
+          "mod": "SuperMods Remote",
+          "type": "added",
+          "text": "The Home tab shows your gold, Beast Coins, dust, shards, Hunting Marks, stamina, potions, Exaltation Chests and bag slots, live."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Phone notifications are simpler, with one big on/off switch. \"Out of potions\" comes only with 0 potions and too little stamina for the selected map."
+        }
+      ]
+    },
+    {
       "version": "6.1.5",
       "changes": [
         {

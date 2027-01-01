@@ -285,6 +285,15 @@ Key properties include:
 }
 ```
 
+##### Bag and stamina caps
+
+Not in the state; the game works them out (read from the chunks, 2027-01-01). `rcWallet()` in `content/client.js` uses the same sums.
+
+- **Bestiary and Arsenal slots:** `40 + 10 * (monsterContainerTierGold + monsterContainerTierCoin)`. One number for both: compare it
+  with `monsters.length` and with `equips.length`.
+- **Stamina cap:** `120 + min(extraStaminaPoints, 120) + (premium ? 120 : 0)`. It regains 1 per minute.
+- **Stamina now:** `floor(cap - minutes until staminaWillBeFullAt) + floor(staminaExcessMs / 60000)`; the second part is stamina above the cap.
+
 **Owned outfits and mounts live in `codex.outfit` / `codex.mount`.** The Change outfit dialog (Outfits and Mounts tabs) lists the ids whose codex count is above 0; the `outfits` / `mounts` arrays are not what it reads. A mod that unlocks an outfit or mount (Outfiter) must set the codex entry as well as the array, writing new objects so the game's selectors notice. Mount lookups for drawing use the game's mount map (`G9`) and the Mounts tab lists its mount table (`Xc`), both exported by one module (found by the `"Widow Queen"` key).
 
 #### Codex (`state.player` context `codex`)

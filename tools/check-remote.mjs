@@ -108,5 +108,16 @@ store.set('raidHunterRemoteRefreshToken', 'r');
 api.signOut();
 check('Sign out forgets the sign-in', !api.isSignedIn() && await api.getIdToken() === null);
 
+// ---- Balances on the phone's Home tab ----
+const wallet = (player) => { globalThis.state = { player: { getSnapshot: () => ({ context: player }) } }; return api.link.wallet(); };
+const player = { gold: 5, coin: 4, dust: 3, shards: 2, flags: 2, extraStaminaPoints: 30, staminaWillBeFullAt: Date.now() + 10.5 * 60000, staminaExcessMs: 0, monsterContainerTierGold: 3,
+  monsterContainerTierCoin: 2, monsters: [{}, {}], equips: [{}], inventory: { stamina1: 1, stamina5: 2, equipChest: 7 }, questLog: { task: { points: 9 } } };
+const full = wallet(player);
+check('balances', JSON.stringify(full) === JSON.stringify({ gold: 5, coin: 4, dust: 3, shards: 2, marks: 9, stamina: [259, 270], potions: 3, chests: 7, creatures: [2, 90], equips: [1, 90] }), JSON.stringify(full));
+check('stamina above the cap, no premium', String(wallet({ ...player, flags: 0, extraStaminaPoints: 0, staminaWillBeFullAt: 0, staminaExcessMs: 5 * 60000 }).stamina) === '125,120');
+check('player not loaded: no balances', wallet(undefined) === null && wallet({ ...player, loaded: false }) === null);
+win.battleHelper = { isViewingForeignProfile: () => true };
+check("someone else's profile: no balances", wallet(player) === null);
+
 console.log(failures ? failures + ' case(s) FAILED' : 'All remote cases pass');
 process.exit(failures ? 1 : 0);

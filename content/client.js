@@ -1811,6 +1811,30 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       return out;
   }
 
+  // The player's balances for the phone's Home tab, or null while the player is not loaded or someone else's profile is open.
+  // The caps are the game's own sums (docs/game_state.md, "Bag and stamina caps").
+  function rcWallet() {
+      const player = globalThis.state?.player?.getSnapshot?.()?.context;
+      if (!player || player.loaded === false || !Array.isArray(player.monsters) || window.battleHelper?.isViewingForeignProfile?.()) return null;
+      const num = (value) => Number(value) || 0;
+      const inventory = player.inventory || {};
+      const slots = 40 + 10 * (num(player.monsterContainerTierGold) + num(player.monsterContainerTierCoin));
+      const staminaCap = 120 + Math.min(num(player.extraStaminaPoints), 120) + (num(player.flags) & 2 ? 120 : 0); // bit 1: premium
+      const minutesToFull = Math.max(0, +player.staminaWillBeFullAt - Date.now() || 0) / 60000;
+      return {
+          gold: num(player.gold),
+          coin: num(player.coin),
+          dust: num(player.dust),
+          shards: num(player.shards),
+          marks: num(player.questLog?.task?.points),
+          stamina: [Math.max(0, Math.floor(staminaCap - minutesToFull)) + Math.floor(num(player.staminaExcessMs) / 60000), staminaCap],
+          potions: [1, 2, 3, 4, 5].reduce((sum, tier) => sum + num(inventory['stamina' + tier]), 0),
+          chests: num(inventory.equipChest),
+          creatures: [player.monsters.length, slots],
+          equips: [(player.equips || []).length, slots]
+      };
+  }
+
   function rcQuickSignature() {
       const modsSignature = rcRegisteredMods().map(([id, mod]) => {
           try { return id + ':' + (mod.signature ? mod.signature() : ''); } catch (_) { return id + ':?'; } // one broken mod must not stop the rest
@@ -1958,6 +1982,7 @@ window.SuperModRemote = window.SuperModRemote || (() => {
       link: {
           state: rcBuildState,
           signature: rcQuickSignature,
+          wallet: rcWallet,
           // { live: [{ n: name, x: expiresAt }], selected: [name] }, or null while the main mod is off
           raids: () => (rcCore && rcCore.raids ? rcCore.raids() : null),
           run(command) {
@@ -2045,7 +2070,7 @@ window.SuperModLink = window.SuperModLink || (() => {
   const b64url = (bytes) => toB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
   const listeners = new Set();
-  const peers = new Set(); // { pc, ch, phoneId, stage: 'connecting' | 'enroll' | 'passkey' | 'ready', challenge, timer, inbox, lastSig }
+  const peers = new Set(); // { pc, ch, phoneId, stage: 'connecting' | 'enroll' | 'passkey' | 'ready', challenge, timer, inbox, lastSig, lastWallet }
   const verifiedAt = new Map(); // phone id -> last time a verified session was alive (memory only)
   let relay = null;
   let relayRoom = '';
@@ -2292,7 +2317,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     }
 
     const pc = new RTCPeerConnection({ iceServers: LK_ICE });
-    const peer = { pc, ch: null, phoneId: phone.id, stage: 'connecting', challenge: '', timer: null, inbox: '', lastSig: '', since: Date.now(), states: 0, sentChars: 0 };
+    const peer = { pc, ch: null, phoneId: phone.id, stage: 'connecting', challenge: '', timer: null, inbox: '', lastSig: '', lastWallet: '', since: Date.now(), states: 0, sentChars: 0 };
     peers.add(peer);
     log(tag(peer) + ' connecting');
     peer.timer = setTimeout(() => dropPeer(peer, 'no direct connection within 30 s'), LK_CONNECT_MS);
@@ -2356,6 +2381,7 @@ window.SuperModLink = window.SuperModLink || (() => {
     updatePhone(peer.phoneId, phone => { phone.lastUsed = Date.now(); });
     send(peer, { t: 'ready', now: Date.now() });
     publish(peer, true);
+    publishWallet(peer);
     sendAlerts(peer).catch(error => warn('notification settings not sent', error));
     notify();
   }
@@ -2372,6 +2398,16 @@ window.SuperModLink = window.SuperModLink || (() => {
     if (buildMs > 1000) warn('building the state is slow', buildMs + ' ms');
     peer.states++;
     send(peer, { t: 'state', state });
+  }
+
+  // Balances change after every battle: a message of their own, so the large state is not sent again for them.
+  function publishWallet(peer) {
+    if (peer.stage !== 'ready') return;
+    const wallet = window.SuperModRemote?.link?.wallet();
+    const text = JSON.stringify(wallet);
+    if (!wallet || text === peer.lastWallet) return;
+    peer.lastWallet = text;
+    send(peer, { t: 'wallet', wallet });
   }
 
   function onChannelData(peer, data) {
@@ -2567,22 +2603,18 @@ window.SuperModLink = window.SuperModLink || (() => {
   let raidEnds = new Map(); // live raid name -> when it ends
   let raidsSince = 0;
   let staminaFullAt = 0;
-  let lastPotions = null; // { owned, usable, buying } at the last look
+  let potionsTold = null; // whether the phones know the player is out; null: not looked yet
   let potionsToldAt = 0;
-  // Told once when the last usable potion is spent and the Automator will not buy a new one, or when it can no longer buy.
-  // Usable: what the Automator's potion settings allow, or all without it.
+  // Out: no stamina potion of any tier, none about to be bought by the Automator, and too little stamina for one more battle
+  // on the selected map. Told once, and again only after the player had potions. Already out at the first look is no news.
   function checkPotions(now) {
-    const inventory = globalThis.state?.player?.getSnapshot?.()?.context?.inventory;
-    if (!inventory || window.battleHelper?.isViewingForeignProfile?.()) { lastPotions = null; return; }
-    const count = (potions) => [1, 2, 3, 4, 5].reduce((sum, tier) => sum + (Number(potions['stamina' + tier]) || 0), 0);
-    const before = lastPotions;
-    const supply = window.bestiaryAutomator?.getPotionSupply?.();
-    lastPotions = { owned: count(inventory), usable: count(window.bestiaryAutomator?.getAllowedPotions?.(inventory) || inventory), buying: supply === 'buying' };
-    if (!before || lastPotions.usable || lastPotions.buying) return;
-    // Fewer owned: changed potion settings alone are not news. A bought potion can be used up between two looks.
-    const usedUp = before.usable && lastPotions.owned < before.owned;
-    if (!usedUp && !(before.buying && supply === 'ended')) return;
-    if (now - potionsToldAt < LK_POTIONS_MS) return;
+    const wallet = window.SuperModRemote.link.wallet();
+    if (!wallet) return;
+    if (wallet.potions || window.bestiaryAutomator?.getPotionSupply?.() === 'buying') { potionsTold = false; return; }
+    const out = wallet.stamina[0] < (window.BAAutomation?.getSelectedFloorStaminaCost?.() || 0);
+    if (potionsTold === null) potionsTold = out;
+    if (!out || potionsTold || now - potionsToldAt < LK_POTIONS_MS) return;
+    potionsTold = true;
     potionsToldAt = now;
     alertPhones(alerts => (alerts.potions ? { e: 'potions' } : null));
   }
@@ -2661,11 +2693,11 @@ window.SuperModLink = window.SuperModLink || (() => {
         verifiedAt.set(peer.phoneId, Date.now());
         send(peer, { t: 'beat', now: Date.now() });
       }), LK_BEAT_MS);
-      stateTimer = setInterval(() => peers.forEach(peer => publish(peer, false)), LK_STATE_MS);
+      stateTimer = setInterval(() => peers.forEach(peer => { publish(peer, false); publishWallet(peer); }), LK_STATE_MS);
       raidEnds = new Map();
       raidsSince = 0;
       staminaFullAt = 0;
-      lastPotions = null;
+      potionsTold = null;
       alertTimer = setInterval(checkAlerts, LK_ALERT_MS);
     };
     if (!navigator.locks) { releaseLock = () => {}; go(); return; }

@@ -1287,12 +1287,26 @@ line), `beside: '<bool key>'` (a number on that checkbox's line), `as: 'switch' 
 
 New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` on the phone page.
 
+### Balances on the Home tab
+
+`rcWallet()` in `SuperModRemote` reads the player state; `publishWallet()` in `SuperModLink` sends it as its own message
+(`{ t: 'wallet', wallet }`) when it changed, looked at every `LK_STATE_MS`. It stays out of the large state, so a battle does not resend every mod's settings.
+It is `null`, and nothing is sent, while the player is not loaded or another player's profile is open.
+
+To add a balance: a key in `rcWallet()` (a number, or `[used, cap]`), a row in `WALLET` on the phone page (key, label, icon file) with
+its Portuguese label, and the case in `tools/check-remote.mjs`. The page shows only keys the PC sends and hides the box for an older extension.
+
 ### Phone notifications
 
+Every notification is titled "SuperMods Remote". The body comes from `TEXTS` in `sw.js`, `[news, detail or '']`: the news is a few words
+that say it all on a watch (a shiny's name, "Stamina full"); the detail line is only for a fact that is missing from it (when a raid ends, a price).
+One notification per group (`GROUPS`): a newer one replaces it and keeps the shiny names and live raids it held.
+
 `SuperModLink` detects the events and sends Web Push messages: `onBoard()` for drops and full bags (every game tab),
-`checkAlerts()` for raids, stamina and used-up stamina potions (only the tab that holds the link), `reportPurchase()` for potions bought with Beast Coins (the tab that bought). Raids need Raid Hunter, whose core supplies `raids()`.
+`checkAlerts()` for raids, stamina and running out of stamina potions (only the tab that holds the link), `reportPurchase()` for potions bought with Beast Coins (the tab that bought). Raids need Raid Hunter, whose core supplies `raids()`.
 The PC encrypts each message (RFC 8291); the relay's `POST /v1/push` only forwards it to Google, Apple or Mozilla.
 A send that fails for now (no answer, 429, 5xx) is tried once more after `LK_RETRY_MS`. An event's `x` is when the news is over: it caps how long the push service keeps it.
+"Out of potions" means no potion of any tier, none about to be bought by the Automator, and too little stamina for one battle on the selected map.
 A new event needs: a key in `cleanAlerts()`, an `alertPhones()` call, a checkbox on the phone page and its texts in `sw.js`.
 The page is live before the extension update is: hide the checkbox while the PC's `alerts` lack the key (see `alertPotionsRow`).
 
