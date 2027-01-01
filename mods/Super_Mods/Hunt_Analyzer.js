@@ -2587,7 +2587,14 @@ async function idbLoadAllSessions() {
         return sortSessionsByTimestampAsc(rows.map((row) => {
             const { id, ...session } = row;
             // Battles saved before 5.9.5 hold the token's key as its name
-            for (const item of session.loot || []) item.originalName = EVENT_TOKEN_NAMES[item.originalName] || item.originalName;
+            for (const item of session.loot || []) {
+                item.originalName = EVENT_TOKEN_NAMES[item.originalName] || item.originalName;
+                // Battles saved before 6.1.5 hold 'surpriseCube' as the name
+                if (item.originalName === 'surpriseCube') {
+                    const { displayName } = getItemInfoFromDatabase('surpriseCube', 'surpriseCube', { rarityLevel: item.rarity });
+                    if (displayName) Object.assign(item, splitDescriptiveRarity(displayName));
+                }
+            }
             return session;
         }));
     } finally {
@@ -3047,7 +3054,8 @@ const HUNT_ANALYZER_TIERED_CONSUMABLE_RULES = [
     { hints: ['dicemanipulator', 'dice'], keyPrefix: 'diceManipulator' },
     { hints: ['stamina'], keyPrefix: 'stamina' },
     { hints: ['summonscroll', 'summon'], keyPrefix: 'summonScroll' },
-    { hints: ['insightstone', 'insight'], keyPrefix: 'insightStone' }
+    { hints: ['insightstone', 'insight'], keyPrefix: 'insightStone' },
+    { hints: ['surprisecube'], keyPrefix: 'surpriseCube' }
 ];
 
 function matchesAnyNameHint(value, hints) {
@@ -3070,6 +3078,12 @@ function lookupTieredConsumableTooltip(inventoryDB, keyPrefix, item) {
         rarity: entry?.rarity || '1',
         displayName: entry?.displayName || null
     };
+}
+
+// "Summon Scroll (Crude)" -> name "Summon Scroll", descriptive rarity "Crude"
+function splitDescriptiveRarity(displayName) {
+    const [, originalName, _descriptiveRarity] = /^(.*?)\s*\(([^)]+)\)$/.exec(displayName) || [null, displayName, null];
+    return { originalName, _descriptiveRarity };
 }
 
 // Rune identity comes from database/inventory-database.js (icon file name, then name/key), so a rune
@@ -4474,14 +4488,9 @@ class DataProcessor {
         rarity = parseInt(databaseRarity);
       }
       if (databaseDisplayName) {
-        // "Summon Scroll (Crude)" -> name "Summon Scroll", descriptive rarity "Crude"
-        const match = databaseDisplayName.match(/\(([^)]+)\)$/);
-        if (match) {
-          item._descriptiveRarity = match[1];
-          itemName = databaseDisplayName.replace(/\s*\([^)]+\)$/, '');
-        } else {
-          itemName = databaseDisplayName;
-        }
+        const { originalName, _descriptiveRarity } = splitDescriptiveRarity(databaseDisplayName);
+        itemName = originalName;
+        if (_descriptiveRarity) item._descriptiveRarity = _descriptiveRarity;
       }
 
       let resolvedItemName = itemName;

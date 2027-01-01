@@ -9,6 +9,7 @@
  * missile / item elsewhere in the CSS). The game serves the sheets as WebP (`/assets/EFFECT/{id}.webp`; they were PNG before the
  * King of the Hill update).
  */
+import { fetchAsset, mapLimit } from './lib.mjs';
 
 export const EFFECT_SHEET_BLOCK = /(\/\/ BEGIN EFFECT_SHEET_DATA\r?\n)[\s\S]*?(\/\/ END EFFECT_SHEET_DATA)/;
 
@@ -91,13 +92,14 @@ export function parseEffectSheetFromCss(css, id, png) {
 }
 
 /** { data: { id: meta }, unreadable: [id] } for the effect ids that are sprite sheets. */
-export async function fetchEffectSheets(origin, ids, css) {
+export async function fetchEffectSheets(ids, css) {
   const data = {};
   const unreadable = [];
-  for (const id of [...ids].sort((a, b) => a - b)) {
-    const res = await fetch(`${origin}/assets/EFFECT/${id}.webp`);
-    if (!res.ok) continue; // not a sprite sheet (e.g. 99005): reported with the other missing sheets
-    const buf = Buffer.from(await res.arrayBuffer());
+  const sorted = [...ids].sort((a, b) => a - b);
+  const sheets = await mapLimit(sorted, 8, (id) => fetchAsset(`/assets/EFFECT/${id}.webp`));
+  for (const [i, id] of sorted.entries()) {
+    const buf = sheets[i];
+    if (!buf) continue; // not a sprite sheet (e.g. 99005): reported with the other missing sheets
     const meta = parseEffectSheetFromCss(css, id, imageSize(buf));
     if (meta) data[id] = meta; else unreadable.push(id);
   }

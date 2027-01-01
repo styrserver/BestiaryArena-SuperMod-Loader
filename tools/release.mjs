@@ -115,7 +115,7 @@ if (wanted) {
 
 // 3. checks
 step('Checks');
-if (!node('check-syntax.mjs')) fail('fix the syntax errors above: a broken shipped file breaks the extension for everyone');
+if (!node('check-syntax.mjs', '--require-lint')) fail('fix the problem above: a broken shipped file breaks the extension for everyone (if ESLint is missing, install it with the command shown)');
 for (const check of ['check-mod-lists.mjs', 'check-scene-data.mjs']) {
   if (!node(check)) fail(`fix the ${check} problems above`);
 }
@@ -133,7 +133,8 @@ const linkCode = (source) => {
 if (!flag('--link-tested') && linkCode(readFileSync(join(ROOT, 'content', 'client.js'), 'utf8')) !== linkCode(gitFile('content/client.js'))) {
   fail('the phone link in content/client.js changed: run relay/e2e.mjs in rc-page (docs/release.md), then add --link-tested');
 }
-if (flag('--full') && !node('check-all.mjs')) fail('check-all found drift or a failure: fix it (see /check-game-update), then re-run');
+const DONE = ['check-syntax.mjs', 'check-mod-lists.mjs', 'check-scene-data.mjs', 'check-patch-notes.mjs', 'check-remote.mjs']; // run above
+if (flag('--full') && !node('check-all.mjs', '--skip', DONE.join(','))) fail('check-all found drift or a failure: fix it (see /check-game-update), then re-run');
 if (!node('package.mjs')) fail('store zips did not build');
 rmSync(join(ROOT, 'dist'), { recursive: true, force: true }); // build check only: CI rebuilds the zips from the pushed commit
 

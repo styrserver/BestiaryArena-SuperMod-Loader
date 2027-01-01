@@ -31,10 +31,10 @@ you are building.
 
 1. **`tools/release.mjs`** (your PC), stops at the first failure and pushes nothing:
    - on `main`, not behind `origin/main`
-   - [`tools/check-syntax.mjs`](../tools/check-syntax.mjs): `node --check` on every shipped script (a syntax error would break the extension in the store), plus an undefined-name check when ESLint is installed
+   - [`tools/check-syntax.mjs`](../tools/check-syntax.mjs): `node --check` on every shipped script (a syntax error would break the extension in the store), plus an undefined-name check. ESLint is required here: the release stops without it
    - [`tools/check-mod-lists.mjs`](../tools/check-mod-lists.mjs) and [`tools/check-scene-data.mjs`](../tools/check-scene-data.mjs): offline mod list, toast, translation (same keys and placeholders, no missing or unused key) and ability-scene checks
    - [`tools/check-patch-notes.mjs`](../tools/check-patch-notes.mjs): both manifests and the newest patch note agree
-   - optional `--full`: [`tools/check-all.mjs`](../tools/check-all.mjs) (creature combat, inventory, names, room scripts, outfits, fast simulation)
+   - optional `--full`: [`tools/check-all.mjs`](../tools/check-all.mjs), without the checks already run above (creature combat, inventory, names, room scripts, outfits, fast simulation)
      The live-game checks share one download cache (`tools/lib.mjs`, 2 min in the OS temp folder; `BA_TOOLS_NO_CACHE=1` forces fresh fetches).
      [`tools/check-game-pt.mjs`](../tools/check-game-pt.mjs) is one of them: it fails when a Portuguese text of ours differs from the game's own Portuguese for the same English text. Copy the game's text, or add the key to `DELIBERATE` in the tool when grammar or context needs ours.
    - [`tools/package.mjs`](../tools/package.mjs) builds both store zips
@@ -55,8 +55,8 @@ uploads: both stores reject a version number they have already seen.
 
 `release.mjs` runs `git gc` before every release commit. When releasing by hand, run it yourself. It only packs
 the local `.git`; the store zips hold only `package.mjs`'s `INCLUDE` list, so neither `.git` nor `node_modules`
-ships. `node_modules` is the optional ESLint install (git-ignored): safe to delete, but `check-syntax.mjs` then
-skips the undefined-name check until you reinstall it (see the smoke test below).
+ships. `node_modules` is the ESLint install (git-ignored): safe to delete, but `release.mjs` then
+stops until you reinstall it (see the smoke test below).
 
 ## Patch notes
 
@@ -115,7 +115,7 @@ extension unpacked and spend ~15 minutes on the shared and risky parts:
 - **After a dead-code pass**: open each touched mod and use its main feature once (Quests, Cyclopedia, Better Analytics battle log and export,
   Guilds, VIP List, Map Editor, Better Teleporter, Mod Settings performance debugger). A removed function only fails when it is called.
 - **Undefined names**: `node --check` cannot see a deleted function that is still called. `tools/check-syntax.mjs` reports these when
-  ESLint is installed (`npm install --no-save --no-package-lock eslint@10 globals`), and the PR workflow requires it. The removal heuristic
+  ESLint is installed (`npm install --no-save --no-package-lock eslint@10 globals`), and the PR workflow and `release.mjs` require it. The removal heuristic
   "name appears once in the repo" misses spread calls (`...fn()`) and `obj.fn()`, so never trust it alone.
 
 ## Rollback and recovery

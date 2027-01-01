@@ -11,11 +11,13 @@
  *   NEW      creature in the game with no snapshot entry
  *   CHANGED  a constant, or the attack delay, differs from the snapshot
  *   REMOVED  snapshot entry for a creature the game no longer has
+ *   EXTRA    a hand-written CREATURE_COMBAT_EXTRA number is no longer in the creature's code
  *   HOOK     content/ba-combat.js can no longer expose a constant to the Map Editor (its page-side hook)
  *
  * Usage:
  *   node tools/check-creature-combat.mjs            check; exit code 1 on any difference
- *   node tools/check-creature-combat.mjs --update   rewrite the CREATURE_COMBAT_DATA block
+ *   node tools/check-creature-combat.mjs --update   rewrite the CREATURE_COMBAT_DATA block; still exit code 1 while EXTRA or HOOK
+ *                                                   lines remain (those need a fix by hand)
  *
  * Network and parsing failures exit 2, never "OK". Chunks are read from the build manifest, so
  * lazily loaded chunks are included.
@@ -171,7 +173,8 @@ async function main() {
   const unlinked = findUnlinkedSummons(chunks).filter((name) => !OWNERLESS_SUMMONS.has(name));
   if (unlinked.length) console.log(`WARN     summons with no owner link (not in the snapshot): ${unlinked.join(', ')}`);
   const { text, data } = readSnapshot();
-  const lines = [...diff(game, data), ...diffExtras(chunks, readExtras(text)), ...diffHook(chunks)];
+  const byHand = [...diffExtras(chunks, readExtras(text)), ...diffHook(chunks)]; // --update cannot fix these
+  const lines = [...diff(game, data), ...byHand];
   if (!lines.length) {
     console.log(`OK: ${Object.keys(game).length} creatures match the snapshot.`);
     await recordRun('creatureCombat', 'ok');
@@ -182,7 +185,11 @@ async function main() {
   const next = text.replace(DATA_BLOCK, (_, a, b) => `${a}${serialize(game)}\n${b}`);
   writeFileSync(DB_PATH, next);
   console.log(`Updated CREATURE_COMBAT_DATA (${Object.keys(game).length} creatures).`);
-  await recordRun('creatureCombat', 'ok');
+  if (byHand.length) {
+    console.log(`${byHand.length} EXTRA / HOOK line(s) above still need a fix by hand.`);
+    process.exitCode = 1;
+  }
+  await recordRun('creatureCombat', byHand.length ? 'drift' : 'ok');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

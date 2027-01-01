@@ -9,11 +9,12 @@
  *   MISSING   a BAAssets.url('<name>') call whose name is not in the FALLBACK table
  *   PAGE      a media url (image or font) in the phone page, ../rc-page/index.html, that the game no longer has. The
  *             page has no BAAssets, so it may hardcode them. Skipped with a NOTE when that repo is not checked out
+ *   STATIC    the same for the files in STATIC_FILES, which cannot call BAAssets either
  *
  * Usage:
  *   node tools/check-media-hashes.mjs
  *
- * Exit code: 0 OK, 1 FALLBACK / HARDCODED / MISSING / PAGE, 2 network or parse failure. Fix: update FALLBACK in
+ * Exit code: 0 OK, 1 FALLBACK / HARDCODED / MISSING / PAGE / STATIC, 2 network or parse failure. Fix: update FALLBACK in
  * content/ba-shared.js, replace each HARDCODED url with window.BAAssets.url('<name>') and put the new file name in the page.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -21,6 +22,8 @@ import { join } from 'node:path';
 import { ROOT, listScripts, loadCss } from './lib.mjs';
 
 const PAGE = join(ROOT, '../rc-page/index.html');
+/** Shipped styles and data that name a media file directly. */
+const STATIC_FILES = ['popup/popup.css', 'popup/popup.html', 'popup/popup.js', 'assets/quests/config.json'];
 const MEDIA = /\/_next\/static\/media\/([a-z0-9-]+)\.([0-9a-f]{8})\.(png|webp)/g;
 
 try {
@@ -54,14 +57,20 @@ try {
     }
   }
 
+  const inGame = new Set([...css.matchAll(/\/_next\/static\/media\/([\w.-]+)/g)].map((m) => m[1]));
+  const mediaIn = (path) => new Set([...readFileSync(path, 'utf8').matchAll(/\/_next\/static\/media\/([\w.-]+)/g)].map((m) => m[1]));
+  const reportGone = (kind, name, files) => {
+    for (const file of files) {
+      if (!inGame.has(file)) problems.push(`${kind.padEnd(9)} ${name}: ${file} -> ${live.get(file.split('.')[0]) || 'the game no longer has this file'}`);
+    }
+  };
+  for (const name of STATIC_FILES) reportGone('STATIC', name, mediaIn(join(ROOT, name)));
+
   const hasPage = existsSync(PAGE);
   if (hasPage) {
-    const files = new Set([...readFileSync(PAGE, 'utf8').matchAll(/\/_next\/static\/media\/([\w.-]+)/g)].map((m) => m[1]));
+    const files = mediaIn(PAGE);
     if (!files.size) throw new Error('no media url found in rc-page/index.html');
-    const inGame = new Set([...css.matchAll(/\/_next\/static\/media\/([\w.-]+)/g)].map((m) => m[1]));
-    for (const file of files) {
-      if (!inGame.has(file)) problems.push(`PAGE      rc-page/index.html: ${file} -> ${live.get(file.split('.')[0]) || 'the game no longer has this file'}`);
-    }
+    reportGone('PAGE', 'rc-page/index.html', files);
   } else console.log('NOTE: phone page not checked, ../rc-page/index.html is not here.');
 
   if (problems.length) {

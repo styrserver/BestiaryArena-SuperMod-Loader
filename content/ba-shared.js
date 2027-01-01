@@ -1600,6 +1600,7 @@
  * the most maps win, and between equals the one who won the last of them first.
  * The runs are saved under `challenges/speedrun/<id>`, which needs its own Firebase rule first. An id has only a-z, 0-9
  * and "-".
+ * `name` is shown as it is; `nameKey` is the locale key of a name that is translated.
  */
 (function () {
   if (window.BASpeedrun) return;
@@ -1623,8 +1624,8 @@
   window.BASpeedrun = {
     categories: [
       { id: 'rookgaard', name: 'Rookgaard', maps: ROOKGAARD },
-      { id: 'banshee', name: "Banshee's Last Room", maps: { ...ROOKGAARD, ...CARLIN } },
-      { id: 'minutes10', name: '10 min', limitMs: 10 * 60 * 1000, maps: { ...ROOKGAARD, ...CARLIN, ...FOLDA } }
+      { id: 'banshee', name: 'Carlin', maps: { ...ROOKGAARD, ...CARLIN } },
+      { id: 'minutes10', name: 'Time Limit', nameKey: 'mods.challenges.speedrun.timeLimit', limitMs: 10 * 60 * 1000, maps: { ...ROOKGAARD, ...CARLIN, ...FOLDA } }
     ],
     /** One number that ranks the runs of a category with a limit, higher is better. The Firebase rule checks it. */
     score: (category, maps, time) => maps * category.limitMs - time,

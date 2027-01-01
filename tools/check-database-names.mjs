@@ -8,9 +8,9 @@
  * the game renamed or removed stays in those lists with no error. This tool reads the lists out of
  * the database files themselves (nothing is duplicated here) and flags names the game no longer has:
  *
- *   STALE    list entry whose name is not in the game
+ *   STALE    list entry whose name is not in the game; or the event settings, drop tables, chance formulas or enemy
+ *            floor rules the mods read changed shape (mapsDatabase.getEventConfig / getDropChanceSource, Cyclopedia.js)
  *   EVENT    (never fails) each seasonal event in the game's settings and when its main raid ends
- *            also: the game's drop tables or chance formulas changed shape (mapsDatabase.getDropChanceSource)
  *   RENAMED  EVENT_TO_ROOM_MAPPING entry whose room id exists but now has a different name
  *   LOOSE    (--verbose only, never fails) creature not in the creature table but still named in the
  *            game's text: room-script spawns (Orc Warrior, Squidgy Slime) and boss nicknames (Tentugly)
@@ -89,14 +89,6 @@ export function extractRoomNames(chunks) {
     names[m[1]] = JSON.parse(`"${m[2]}"`);
   }
   if (Object.keys(names).length < 50) throw new Error(`only ${Object.keys(names).length} rooms found`);
-  return names;
-}
-
-/** Equipment names from the chunks: each item is `{spriteId:..,name:"..",[type/compareName,]EffectComponent`. */
-export function extractEquipmentNames(chunks) {
-  const re = /spriteId:[^,{}]+,name:"([^"]+)",(?:[A-Za-z]+:"[^"]*",)*EffectComponent/g;
-  const names = [...new Set([...chunks.join('\n').matchAll(re)].map((m) => m[1]))];
-  if (names.length < 40) throw new Error(`only ${names.length} equipment names found`);
   return names;
 }
 

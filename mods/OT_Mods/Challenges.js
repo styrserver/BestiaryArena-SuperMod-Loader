@@ -19,13 +19,10 @@ const CHALLENGE_GOLD = 'rgb(248, 200, 16)';
 const CHALLENGE_GREEN = '#98c379';
 const CHALLENGE_RED = '#ff6b6b';
 
-/** Layout of the Challenges window. Frames, buttons, tabs and scrollbars come from window.BAPanelStyle. */
+/** Layout inside the Challenges window. Title bar and window frame are the loader's dialog, the rest comes from window.BAPanelStyle. */
 const CHALLENGES_CSS = `
-  .challenges-head { display: flex; justify-content: space-between; align-items: center; margin: 2px; padding: 3px 4px 3px 8px; flex: 0 0 auto; }
-  .challenges-head p { font-weight: 400; }
-  .challenges-dialog-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-  .challenges-foot { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: 2px; padding: 4px; flex: 0 0 auto; }
-  .challenges-foot button { min-width: 90px; height: 25px; }
+  [data-challenges-dialog] .ba-panel-button { white-space: nowrap; cursor: pointer; }
+  @media (pointer: coarse) { [data-challenges-dialog] .ba-panel-button { min-height: 30px; } }
   .challenges-modal-content { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; line-height: 17px; container-type: inline-size; }
   .challenges-modal-content p { margin: 0; }
   .challenges-modal-content .ba-panel-tab[data-tab="2"] { flex: 0 0 34px; min-width: 34px; }
@@ -1663,28 +1660,11 @@ function applyChallengesModalLayout() {
   });
 }
 
-/** Turns the loader's plain dialog into the game's panel look. Returns the two footer buttons that each tab fills. */
-function applyChallengesPanelLook(dialog) {
-  const PS = window.BAPanelStyle;
-  PS.ensureStyles();
-  const panel = dialog.firstElementChild;
-  const header = panel.querySelector(':scope > h2');
-  const body = header.nextElementSibling;
-  const footer = body.querySelector(':scope > .flex.justify-end');
+/** Marks the dialog and returns the two footer buttons that each tab fills. */
+function prepareChallengesDialog(dialog) {
+  window.BAPanelStyle.ensureStyles();
   dialog.setAttribute('data-challenges-dialog', '1');
-  dialog.classList.add(PS.classes.shell);
-  panel.className = PS.classes.frame;
-  header.className = `challenges-head ${PS.classes.inset} pixel-font-16 text-whiteBrightest`;
-  body.className = 'challenges-dialog-body';
-  body.style.marginTop = '0';
-  footer.previousElementSibling.remove();
-  footer.className = `challenges-foot ${PS.classes.inset}`;
-  const [secondary, primary, close] = footer.querySelectorAll('button');
-  secondary.setAttribute('data-challenges-btn', 'secondary');
-  primary.setAttribute('data-challenges-btn', 'primary');
-  close.setAttribute('data-challenges-btn', 'close');
-  setChallengesButton(close, 'button');
-  header.appendChild(PS.closeButton({ title: close.textContent, onClick: () => close.click() }));
+  const [secondary, primary] = dialog.querySelectorAll('.widget-bottom > .flex.justify-end > button');
   return { secondary, primary };
 }
 
@@ -1727,7 +1707,7 @@ function openChallengesModal(initialTabIndex) {
   let activeTab = null;
   let footerButtons = null;
 
-  const wrapper = createChallengesElement('div', 'challenges-modal-content');
+  const wrapper = createChallengesElement('div', 'challenges-modal-content pixel-font-14');
   // Clicks must not reach the game's React handlers (removeChild crash)
   wrapper.addEventListener('click', (event) => event.stopPropagation());
   const tabBar = PS.tabBar([
@@ -1804,7 +1784,7 @@ function openChallengesModal(initialTabIndex) {
   });
   activeChallengesModal = modal;
   challengesWindow = thisWindow;
-  footerButtons = applyChallengesPanelLook(modal.element);
+  footerButtons = prepareChallengesDialog(modal.element);
   applyChallengesModalLayout();
   window.addEventListener('resize', applyChallengesModalLayout);
   // Back from the private window: a finished speedrun is in the list now
@@ -4466,8 +4446,8 @@ function fillSpeedrunTab(panel, refreshFooter) {
     button.type = 'button';
     button.append(
       createPixelImage(getRoomThumbnailUrl(maps[maps.length - 1])),
-      createChallengesElement('span', 'challenges-clip', category.name),
-      createChallengesElement('span', 'challenges-muted', category.limitMs ? t('mods.challenges.speedrun.mostMaps') : t('mods.challenges.speedrun.mapCount', { n: maps.length }))
+      createChallengesElement('span', 'challenges-clip', category.nameKey ? t(category.nameKey) : category.name),
+      createChallengesElement('span', 'challenges-muted', category.limitMs ? t('mods.challenges.speedrun.minutes', { n: category.limitMs / 60000 }) : t('mods.challenges.speedrun.mapCount', { n: maps.length }))
     );
     button.addEventListener('click', () => selectCategory(category));
     return { category, button };

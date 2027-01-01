@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { recordRun } from './tool-runs.mjs';
 import { EFFECT_SHEET_BLOCK, fetchEffectSheets, serializeEffectSheets, readEffectSheetSnapshot, imageSize } from './effect-sheets.mjs';
-import { ORIGIN, ROOT, loadChunks, loadCss, analyzeCreatures } from './lib.mjs';
+import { ROOT, loadChunks, loadCss, analyzeCreatures, fetchAsset, mapLimit } from './lib.mjs';
 
 const { sceneRowFrom } = createRequire(import.meta.url)('../content/ba-combat.js');
 
@@ -63,10 +63,8 @@ export function extractMissileIds(chunks) {
 
 /** Frame count of an effect sheet: sheet height / width (read from the image header, no image decoder needed). */
 async function fetchFrameCount(id) {
-  const res = await fetch(`${ORIGIN}/assets/EFFECT/${id}.webp`);
-  if (res.status === 404) return null; // not every effect id is a sprite sheet (e.g. 99005)
-  if (!res.ok) throw new Error(`effect sheet ${id} -> HTTP ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = await fetchAsset(`/assets/EFFECT/${id}.webp`);
+  if (!buf) return null; // not every effect id is a sprite sheet (e.g. 99005)
   // Frames are squares as wide as the sheet (64px for most, 32px for some, e.g. energy), stacked vertically.
   const { w, h } = imageSize(buf);
   return Math.max(1, Math.round(h / w));
@@ -120,7 +118,11 @@ export async function extractSceneData(chunks) {
   const unknown = new Set();
   const names = {};
   const unresolvedScans = [];
-  const missileSheets = new Map(); // missile id -> whether /assets/MISSILE/{id}.webp exists
+  const rows = new Map(Object.entries(creatures).filter(([, e]) => e.sc).map(([id, e]) => [id, sceneRowFrom(e, effectIds, missileIds)]));
+  // Download every sheet first, several at a time; the loop below then reads them from fetchAsset's memory.
+  const sheetPaths = new Set([...rows.values()].filter(Boolean).flatMap((row) => [
+    ...row.fx.map((x) => `/assets/EFFECT/${x.id}.webp`), ...row.mi.map((x) => `/assets/MISSILE/${x.id}.webp`)]));
+  await mapLimit(sheetPaths, 8, fetchAsset);
   for (const [id, e] of Object.entries(creatures)) {
     names[id] = e.n;
     if (!e.sc) continue;
@@ -128,7 +130,7 @@ export async function extractSceneData(chunks) {
     // so it is left out (listed as TODO) until the parser or an override covers it.
     if (e.sc.u?.length) unresolvedScans.push(`${e.n} (${e.sc.u.join(', ')})`);
     // Same row the live Cyclopedia builds (content/ba-combat.js sceneRowFrom); here the sheets are also checked.
-    const row = sceneRowFrom(e, effectIds, missileIds);
+    const row = rows.get(id);
     if (!row) continue;
     row.unknown.forEach((u) => unknown.add(u));
     const fx = [];
@@ -139,10 +141,7 @@ export async function extractSceneData(chunks) {
     }
     const mi = [];
     for (const { n: name, id: sheet } of row.mi) {
-      if (!missileSheets.has(sheet)) {
-        missileSheets.set(sheet, (await fetch(`${ORIGIN}/assets/MISSILE/${sheet}.webp`, { method: 'HEAD' })).ok);
-      }
-      if (!missileSheets.get(sheet)) unknown.add(`missile ${name}(${sheet})`);
+      if (!await fetchAsset(`/assets/MISSILE/${sheet}.webp`)) unknown.add(`missile ${name}(${sheet})`);
       else mi.push({ n: name, id: sheet });
     }
     out[id] = { n: e.n, sc: { m: row.m, mi, fx, ...(row.t ? { t: row.t } : {}) } };
@@ -209,7 +208,7 @@ async function main() {
   const { text, data } = readSnapshot();
   // Frame size and playback of every effect the scenes draw, from the game's stylesheet (see tools/effect-sheets.mjs).
   const css = await loadCss();
-  const { data: sheets, unreadable } = await fetchEffectSheets(ORIGIN, usedEffectIds(game, text), css);
+  const { data: sheets, unreadable } = await fetchEffectSheets(usedEffectIds(game, text), css);
   if (unreadable.length) console.log(`WARN     effect sheets with no readable rule in the game stylesheet (drawn as square frames): ${unreadable.join(', ')}`);
   const oldSheets = readEffectSheetSnapshot(text) || {};
   const sheetDrift = [];

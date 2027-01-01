@@ -37,6 +37,36 @@ export async function fetchText(url) {
   return text;
 }
 
+/** Runs `fn` on every item, at most `limit` at a time. Results keep the order of `items`. */
+export async function mapLimit(items, limit, fn) {
+  const list = [...items];
+  const results = new Array(list.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, list.length) }, async () => {
+    while (next < list.length) {
+      const i = next++;
+      results[i] = await fn(list[i]);
+    }
+  }));
+  return results;
+}
+
+const assets = new Map();
+/**
+ * A game image (`/assets/...`) as a Buffer, or null when the game does not have it. Only a 404 means that: any other error
+ * throws, or an --update would delete good data. Each image is downloaded once per run.
+ */
+export function fetchAsset(path) {
+  if (!assets.has(path)) {
+    assets.set(path, fetch(ORIGIN + path).then(async (res) => {
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`${path} -> HTTP ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    }));
+  }
+  return assets.get(path);
+}
+
 /**
  * Source of the game's JS chunks. By default the chunks the home page references plus the ones in the
  * build manifest (lazily loaded ones included); `{ manifest: false }` keeps only the home page's.

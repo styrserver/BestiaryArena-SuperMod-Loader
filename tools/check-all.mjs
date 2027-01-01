@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Runs every tools/check-*.mjs drift check against the live game, one after another, and prints one
- * summary. Read-only: it never passes --update. Each tool still stamps database/tool-runs.js itself.
+ * summary. Read-only: it never passes --update. The tools with a row in database/tool-runs.js stamp it themselves.
  *
  * Usage:
  *   node tools/check-all.mjs
+ *   node tools/check-all.mjs --skip check-a.mjs,check-b.mjs   leave these out (release.mjs already ran them)
  *
  * Exit code: 0 all OK, 1 at least one tool reported drift, 2 at least one tool failed to run
  * (network or parsing; 2 wins over 1). Each tool's own output is printed in full above the summary.
@@ -37,8 +38,10 @@ const FIXES = {
   'check-codex-resolver.mjs': 'make the two catalog.resolver({...}) calls in Cyclopedia.js pass every key the game\'s resolver reads; keep rank() in step with the game (docs/game_updates.md)',
   'check-reward-screen.mjs': 'add the new field to KNOWN_REWARD_KEYS (Hunt_Analyzer.js), or the new card category to REWARD_CARD_TABLES / REWARD_CARD_ICONS, then re-run'
 };
+const skipAt = process.argv.indexOf('--skip');
+const SKIP = new Set(skipAt > 0 ? (process.argv[skipAt + 1] ?? '').split(',') : []);
 const TOOLS = readdirSync(DIR)
-  .filter((f) => /^check-.+\.mjs$/.test(f) && f !== 'check-all.mjs')
+  .filter((f) => /^check-.+\.mjs$/.test(f) && f !== 'check-all.mjs' && !SKIP.has(f))
   .sort()
   .map((file) => ({ file, fix: FIXES[file] ?? 'read the tool output and the header of the tool' }));
 const VERDICT = { 0: 'OK', 1: 'DRIFT', 2: 'FAILED' };

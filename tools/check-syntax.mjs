@@ -10,15 +10,16 @@
  *
  * Usage:
  *   node tools/check-syntax.mjs                 syntax, plus undefined names when ESLint is installed
- *   node tools/check-syntax.mjs --require-lint  fail when ESLint is not installed (used by the PR workflow)
+ *   node tools/check-syntax.mjs --require-lint  fail when ESLint is not installed (used by the PR workflow and release.mjs)
  *
  * Exit code: 0 OK, 1 a syntax error or a new undefined name, 2 --require-lint without ESLint.
  */
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
-import { ROOT, listScripts } from './lib.mjs';
+import { ROOT, listScripts, mapLimit } from './lib.mjs';
 
 /** Names the loader or another script defines at run time, so any file may use them. */
 const LOADER_GLOBALS = [
@@ -31,14 +32,12 @@ const LOADER_GLOBALS = [
  * run time. Remove an entry when you fix it; do not add one for new code.
  */
 const KNOWN = {
-  'background.js': ['showModal'],
   'mods/Official_Mods/Custom_Display.js': ['performanceOverlay'],
   'mods/Official_Mods/Turbo_Mode.js': ['state'],
   'mods/OT_Mods/Guilds.js': ['cyclopediaState', 'openCyclopediaModal'],
   'mods/OT_Mods/Quests.js': ['getCurrentPlayerName', 'getSealCompleted', 'modalRef', 'removeDefaultModalFooter'],
   'mods/OT_Mods/VIP_List.js': ['cyclopediaState', 'openCyclopediaModal'],
   'mods/Super_Mods/Autoseller.js': ['updateSegments'],
-  'mods/Super_Mods/Cyclopedia.js': ['normalRootElement'],
   'mods/Super_Mods/Dice_Roller.js': ['autorollCancel'],
   'mods/Super_Mods/Mod_Settings.js': ['BESTIARY_DEBUG']
 };
@@ -103,7 +102,10 @@ function findLogHygieneIssues() {
   return found;
 }
 
-const broken = files.filter((f) => spawnSync(process.execPath, ['--check', f], { cwd: ROOT, stdio: 'pipe' }).status !== 0);
+// One process per file, a few at a time; half the cores keeps the computer usable
+const parses = (f) => new Promise((resolve) => execFile(process.execPath, ['--check', f], { cwd: ROOT }, (error) => resolve(!error)));
+const parsed = await mapLimit(files, Math.max(2, Math.min(8, availableParallelism() >> 1)), parses);
+const broken = files.filter((_, i) => !parsed[i]);
 
 if (broken.length) {
   console.log(`DRIFT: syntax errors in ${broken.length} file(s):`);

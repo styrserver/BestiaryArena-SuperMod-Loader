@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "6.1.5",
+      "changes": [
+        {
+          "mod": "Challenges",
+          "type": "changed",
+          "text": "Speedrun categories are now called Rookgaard, Carlin and Time Limit (most maps in 10 minutes), with clearer button and box names. The window has the same title bar and frame as Mod Settings."
+        },
+        {
+          "mod": "Challenges",
+          "type": "fixed",
+          "text": "Speedrun result on phones no longer shows an empty bar and a clock of zeros."
+        },
+        {
+          "mod": "Hunt Analyzer",
+          "type": "fixed",
+          "text": "Surprise Cubes show their proper name, also in saved battles."
+        }
+      ]
+    },
+    {
       "version": "6.1.4",
       "changes": [
         {

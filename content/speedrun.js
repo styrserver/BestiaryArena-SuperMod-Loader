@@ -56,8 +56,11 @@
     #ba-speedrun .ba-sr-status { white-space: pre-line; padding: 1px 8px 5px; text-align: center; }
     #ba-speedrun .ba-sr-status:empty { display: none; }
     /* Compact: no room beside the board, so only the clock and the current map stay */
-    #ba-speedrun.ba-sr-compact .ba-sr-row:not(.ba-sr-current), #ba-speedrun.ba-sr-compact .ba-sr-title,
-    #ba-speedrun.ba-sr-compact .ba-sr-info { display: none; }`;
+    #ba-speedrun.ba-sr-compact .ba-sr-row:not(.ba-sr-current), #ba-speedrun.ba-sr-compact:not(.ba-sr-over) .ba-sr-title,
+    #ba-speedrun.ba-sr-compact .ba-sr-info { display: none; }
+    /* Compact result: no current map, so no map list; with a limit the clock is only zeros and the status has the time */
+    #ba-speedrun.ba-sr-compact.ba-sr-over .ba-sr-rows, #ba-speedrun.ba-sr-compact.ba-sr-over.ba-sr-limit .ba-sr-clock { display: none; }
+    #ba-speedrun.ba-sr-compact.ba-sr-over .ba-sr-clock { justify-content: center; }`;
 
   /** { category, createdAt, startedAt, guest, splits: { roomId: ms }, time, maps, score, saved, lost }; time is the split of the last map, null until the run is over */
   let run = null;
@@ -346,7 +349,8 @@
     const style = element('style', '', CSS);
     const panel = element('div', 'frame-1 surface-regular pixel-font-14 text-whiteRegular');
     panel.id = 'ba-speedrun';
-    const title = element('div', 'ba-sr-title text-whiteHighlight', 'Speedrun: ' + CATEGORY.name);
+    panel.classList.toggle('ba-sr-limit', LIMIT_MS > 0);
+    const title = element('div', 'ba-sr-title text-whiteHighlight');
     const list = element('div', 'ba-sr-rows frame-pressed-1 surface-dark');
     const rows = ROUTE.map((id) => {
       const row = element('div', 'ba-sr-row');
@@ -372,7 +376,7 @@
     const personal = info('');
     const status = element('div', 'ba-sr-status ba-sr-gold');
     panel.append(title, list, clock, previous.line, personal.line, status);
-    return { style, panel, list, rows, clock, previous, personal, status };
+    return { style, panel, title, list, rows, clock, previous, personal, status };
   })();
 
   /** Every character has its own fixed cell, so the clock does not shake while it runs. */
@@ -394,6 +398,8 @@
 
   function render() {
     const now = elapsed();
+    setText(ui.title, 'Speedrun: ' + ((CATEGORY.nameKey && text(CATEGORY.nameKey)) || CATEGORY.name));
+    ui.panel.classList.toggle('ba-sr-over', run?.time != null);
     const current = run?.time != null ? -1 : ROUTE.findIndex((id) => run?.splits[id] == null);
     if (current >= 0 && current !== shownRow) {
       shownRow = current;
