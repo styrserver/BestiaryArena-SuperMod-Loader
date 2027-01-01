@@ -144,7 +144,14 @@
     return error != null ? String(error) : 'Unknown script load error';
   }
 
+  /** iPhone or iPad (Orion there identifies itself as Safari; an iPad, or an iPhone that requests desktop sites, as a Mac with a touch screen). */
+  function isIOS() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+      || (/Mac/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+  }
+
   global.BestiaryExtensionUrl = {
+    isIOS,
     encodePathSegments,
     normalizeExtensionResourceUrl,
     joinExtensionBaseUrl,

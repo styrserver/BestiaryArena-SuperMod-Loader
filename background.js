@@ -604,19 +604,23 @@ const PRIVATE_GAME_URL = 'https://bestiaryarena.com/game#speedrun';
 
 // The game in a private window: its own cookies, so the player's login in the normal window is untouched.
 // The speedrun category and `playerName` travel in the link, so the run is saved under them.
-// Resolves 'opened', 'notAllowed' (the player has to allow the extension there first) or 'unsupported'.
+// Resolves { result, url }; result is 'opened', 'notAllowed' (the player has to allow the extension there first) or
+// 'unsupported' (phones: the player opens `url` in a private tab).
 async function openPrivateGame(playerName, category) {
-  if (!browserAPI.windows?.create || !browserAPI.extension?.isAllowedIncognitoAccess) return 'unsupported';
-  if (!await browserAPI.extension.isAllowedIncognitoAccess()) return 'notAllowed';
   const run = encodeURIComponent(String(category || '')) + '/' + encodeURIComponent(String(playerName || '').slice(0, 60));
-  await browserAPI.windows.create({ url: `${PRIVATE_GAME_URL}=${run}`, incognito: true, state: 'maximized' });
-  return 'opened';
+  const url = `${PRIVATE_GAME_URL}=${run}`;
+  // Orion on iOS has no documented windows.create, and its answers about private tabs are not reliable
+  if (BestiaryExtensionUrl.isIOS() || !browserAPI.extension?.isAllowedIncognitoAccess) return { result: 'unsupported', url };
+  if (!await browserAPI.extension.isAllowedIncognitoAccess()) return { result: 'notAllowed', url };
+  if (!browserAPI.windows?.create) return { result: 'unsupported', url };
+  await browserAPI.windows.create({ url, incognito: true, state: 'maximized' });
+  return { result: 'opened', url };
 }
 
 browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'openPrivateGame') {
     openPrivateGame(message.playerName, message.category)
-      .then(result => sendResponse({ success: true, result }))
+      .then(({ result, url }) => sendResponse({ success: true, result, url }))
       .catch(error => sendResponse({ success: false, error: error.message }));
     return true;
   }

@@ -3893,11 +3893,11 @@ function showChallengeToastNotification(message, duration, type) {
   showChallengesToast(message, { duration: duration || CHALLENGE_TOAST_DURATION, type: type });
 }
 
-function copyReplayToClipboard(text) {
+function copyReplayToClipboard(text, copiedMessage = challengesText('mods.challenges.toast.setupCopied')) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function() {
-        showChallengesToast(challengesText('mods.challenges.toast.setupCopied'), { duration: CHALLENGE_TOAST_DURATION });
+        showChallengesToast(copiedMessage, { duration: CHALLENGE_TOAST_DURATION });
       }).catch(function() { showChallengesToast(challengesText('mods.challenges.toast.copyFailed'), { duration: CHALLENGE_TOAST_DURATION }); });
     } else {
       var ta = document.createElement('textarea');
@@ -3910,7 +3910,7 @@ function copyReplayToClipboard(text) {
       if (ta.parentNode) {
         ta.parentNode.removeChild(ta);
       }
-      showChallengesToast(challengesText('mods.challenges.toast.setupCopied'), { duration: CHALLENGE_TOAST_DURATION });
+      showChallengesToast(copiedMessage, { duration: CHALLENGE_TOAST_DURATION });
     }
   } catch (e) {
     showChallengesToast(challengesText('mods.challenges.toast.copyFailed'), { duration: CHALLENGE_TOAST_DURATION });
@@ -4430,7 +4430,7 @@ function formatSpeedrunTime(ms) {
   return pad(Math.floor(total / 6000)) + ':' + pad(Math.floor(total / 100) % 60) + ':' + pad(total % 100);
 }
 
-/** Speedrun tab: the categories, how it works, the player's best run with its splits, and the top 10. The footer button opens the private window. */
+/** Speedrun tab: the categories, how it works, the player's best run with its splits, and the top 10. The footer button opens the private window, or copies its link where the browser cannot open one (phones). */
 function fillSpeedrunTab(panel, refreshFooter) {
   const t = challengesText;
   const categories = createChallengesFramedBox(t('mods.challenges.speedrun.category'), { fit: true });
@@ -4457,6 +4457,8 @@ function fillSpeedrunTab(panel, refreshFooter) {
   const bestRank = createChallengesElement('p', 'challenges-muted text-center');
   best.body.append(bestTime, bestRank);
   let opening = false;
+  /** Set once the browser turned out not to open private windows; belongs to the chosen category. */
+  let manualUrl = '';
 
   const categoryButtons = window.BASpeedrun.categories.map((category) => {
     const maps = Object.keys(category.maps);
@@ -4489,6 +4491,11 @@ function fillSpeedrunTab(panel, refreshFooter) {
   function selectCategory(category) {
     if (category === speedrunCategory) return;
     speedrunCategory = category;
+    if (manualUrl) {
+      manualUrl = '';
+      message.textContent = '';
+      refreshFooter();
+    }
     showCategory();
     load();
   }
@@ -4523,8 +4530,9 @@ function fillSpeedrunTab(panel, refreshFooter) {
     refreshFooter();
     try {
       const name = getCurrentPlayerName();
-      const result = await context.api.util.openPrivateGame(name === 'Unknown' ? '' : name, speedrunCategory.id);
+      const { result, url } = await context.api.util.openPrivateGame(name === 'Unknown' ? '' : name, speedrunCategory.id);
       message.textContent = { opened: t('mods.challenges.speedrun.opened'), notAllowed: t('mods.challenges.speedrun.notAllowed'), unsupported: t('mods.challenges.speedrun.unsupported') }[result];
+      if (result === 'unsupported') manualUrl = url;
     } catch (error) {
       console.warn('[Challenges Mod][Speedrun] Could not open the private window:', error);
       message.textContent = t('mods.challenges.speedrun.openFailed');
@@ -4559,7 +4567,11 @@ function fillSpeedrunTab(panel, refreshFooter) {
   }
 
   return {
-    buttons: () => ({ primary: { label: t('mods.challenges.speedrun.open'), disabled: opening, onClick: openPrivateWindow } }),
+    buttons: () => ({
+      primary: manualUrl
+        ? { label: t('mods.challenges.speedrun.copyLink'), onClick: () => copyReplayToClipboard(manualUrl, t('common.copied')) }
+        : { label: t('mods.challenges.speedrun.open'), disabled: opening, onClick: openPrivateWindow }
+    }),
     onShow: load
   };
 }

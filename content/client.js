@@ -4035,11 +4035,12 @@ window.SuperModLink = window.SuperModLink || (() => {
         return response.opened;
       },
 
-      // Opens the game in a private window with only the speedrun timer. Resolves 'opened' | 'notAllowed' | 'unsupported'.
+      // Opens the game in a private window with only the speedrun timer. Resolves { result, url }:
+      // 'opened' | 'notAllowed' | 'unsupported' (then the player opens `url` in a private tab).
       openPrivateGame: async function(playerName, category) {
         const response = await sendMessageToExtension({ action: 'openPrivateGame', playerName, category });
         if (!response?.success) throw new Error(response?.error || 'Could not open a private window');
-        return response.result;
+        return { result: response.result, url: response.url };
       },
 
       // Private runs repository (Firebase admins only): one file from a GitHub repo, read with the

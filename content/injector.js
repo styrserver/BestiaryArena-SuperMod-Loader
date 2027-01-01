@@ -19,13 +19,14 @@ const IS_TOP_FRAME = window === window.top;
 // The private window of the Speedrun tab (Challenges) opens the game with #speedrun=<category>/<player name>. Every game tab of that
 // private session then gets only the timer (content/speedrun.js) and no mods. localStorage of a private session is
 // its own and is gone when its windows close, so the normal window never gets this flag. A browser that does not tell
-// whether the tab is private only marks this one tab.
+// whether the tab is private only marks this one tab. So does Orion on iOS, which calls its private tabs not private.
 const SPEEDRUN_ONLY = (() => {
   const isPrivate = browserAPI?.extension?.inIncognitoContext;
-  if (isPrivate === false) return false;
+  if (isPrivate === false && !getExtensionUrlApi()?.isIOS()) return false;
   const store = isPrivate ? localStorage : sessionStorage;
   const match = window.location.hash.match(/^#speedrun(?:=([a-z0-9-]*)\/(.*))?$/);
   if (match) {
+    console.log('[Injector] Speedrun link opened, private tab:', isPrivate);
     let name = '';
     try { name = decodeURIComponent(match[2] || ''); } catch { /* broken link: save under the guest's name */ }
     store.setItem('ba-speedrun', JSON.stringify({ name: name.slice(0, 60), category: match[1] || '', fresh: true }));
