@@ -52,7 +52,7 @@ if (typeof browserAPI === 'undefined') {
 // Game-shipped icons (https://bestiaryarena.com/assets/icons/<name>.png) used instead of OS emoji.
 window.BANativeIcon = window.BANativeIcon || {
   // Native pixel sizes [w, h]; icons are not square, so never force width = height.
-  sizes: { exclamationmark: [4, 9], yes: [12, 9], no: [10, 8], goldpile: [12, 12], "rune-recycle": [32, 32], "star-tier": [9, 10], speed: [11, 11], fight: [18, 16], autoplay: [9, 10], stamina: [8, 12], highscore: [11, 11], creature: [10, 10], "nickname-change": [32, 32], "star-tier-awaken": [9, 10], info: [11, 11], "shell-count": [11, 11], "match-count": [11, 11], "mini-stamina": [10, 12], codex: [32, 32], taskrank: [10, 10], map: [10, 10] },
+  sizes: { exclamationmark: [4, 9], yes: [12, 9], no: [10, 8], goldpile: [12, 12], beastcoin: [12, 12], stamina5: [32, 32], "rune-recycle": [32, 32], "star-tier": [9, 10], speed: [11, 11], fight: [18, 16], autoplay: [9, 10], stamina: [8, 12], highscore: [11, 11], creature: [10, 10], "nickname-change": [32, 32], "star-tier-awaken": [9, 10], info: [11, 11], "shell-count": [11, 11], "match-count": [11, 11], "mini-stamina": [10, 12], codex: [32, 32], taskrank: [10, 10], map: [10, 10] },
   url(name) { return "https://bestiaryarena.com/assets/icons/" + name + ".png"; },
   // size = target height-ish in px: small icons scale by a whole number, large ones shrink to fit.
   dims(name, size = 16) {
@@ -2402,6 +2402,7 @@ window.SuperModLink = window.SuperModLink || (() => {
       raids: Array.isArray(from.raids) ? from.raids.filter(n => typeof n === 'string' && n.length <= 100).slice(0, LK_MAX_ALERT_RAIDS) : [],
       stamina: from.stamina === true,
       potions: from.potions === true,
+      bought: from.bought === true,
       bag: from.bag === true,
       lang: from.lang === 'pt' ? 'pt' : 'en'
     };
@@ -2521,20 +2522,31 @@ window.SuperModLink = window.SuperModLink || (() => {
   let raidEnds = new Map(); // live raid name -> when it ends
   let raidsSince = 0;
   let staminaFullAt = 0;
-  let lastPotions = null; // { owned, usable } at the last look
+  let lastPotions = null; // { owned, usable, buying } at the last look
   let potionsToldAt = 0;
-  // Told once when the last usable potion is spent. Usable: what the Automator's potion settings allow, or all without it.
+  // Told once when the last usable potion is spent and the Automator will not buy a new one, or when it can no longer buy.
+  // Usable: what the Automator's potion settings allow, or all without it.
   function checkPotions(now) {
     const inventory = globalThis.state?.player?.getSnapshot?.()?.context?.inventory;
     if (!inventory || window.battleHelper?.isViewingForeignProfile?.()) { lastPotions = null; return; }
     const count = (potions) => [1, 2, 3, 4, 5].reduce((sum, tier) => sum + (Number(potions['stamina' + tier]) || 0), 0);
     const before = lastPotions;
-    lastPotions = { owned: count(inventory), usable: count(window.bestiaryAutomator?.getAllowedPotions?.(inventory) || inventory) };
-    // Fewer owned: changed potion settings alone are not news
-    if (!before || !before.usable || lastPotions.usable || lastPotions.owned >= before.owned) return;
+    const supply = window.bestiaryAutomator?.getPotionSupply?.();
+    lastPotions = { owned: count(inventory), usable: count(window.bestiaryAutomator?.getAllowedPotions?.(inventory) || inventory), buying: supply === 'buying' };
+    if (!before || lastPotions.usable || lastPotions.buying) return;
+    // Fewer owned: changed potion settings alone are not news. A bought potion can be used up between two looks.
+    const usedUp = before.usable && lastPotions.owned < before.owned;
+    if (!usedUp && !(before.buying && supply === 'ended')) return;
     if (now - potionsToldAt < LK_POTIONS_MS) return;
     potionsToldAt = now;
     alertPhones(alerts => (alerts.potions ? { e: 'potions' } : null));
+  }
+  // The result of BAStore.buyStaminaPotion(), from the tab that bought. Anything but a purchase or a failed one is no news.
+  function reportPurchase(result, count, limit) {
+    const event = result?.reason === 'failed' ? { e: 'buy-failed' }
+      : !result?.ok ? null
+        : result.priceChanged ? { e: 'buy-price', c: result.spent } : { e: 'bought', c: result.spent, n: count + '/' + limit };
+    if (event) alertPhones(alerts => (alerts.bought ? event : null));
   }
   function checkAlerts() {
     const now = Date.now();
@@ -2675,6 +2687,7 @@ window.SuperModLink = window.SuperModLink || (() => {
 
   return {
     isAvailable: () => available,
+    reportPurchase,
     getInfo() {
       const data = load();
       const live = new Set([...peers].filter(p => p.stage === 'ready').map(p => p.phoneId));
@@ -3218,6 +3231,8 @@ window.SuperModLink = window.SuperModLink || (() => {
     } else {
       button.textContent = displayMode === 'icon' ? icon : text;
     }
+    // A state the player must see in both display modes
+    if (button._buttonBadge) button.prepend(window.BANativeIcon.el(button._buttonBadge, 12, 3));
 
     // Icon glyphs differ in width; without side padding they all fit the same square as the show/hide button.
     button.style.minWidth = button.style.minHeight = displayMode === 'icon' ? `${MOD_TOGGLE_SIZE}px` : '';
@@ -4370,6 +4385,7 @@ window.SuperModLink = window.SuperModLink || (() => {
           return null;
         }
         
+        if (options.badge !== undefined) button._buttonBadge = options.badge;
         if (options.text !== undefined) {
           storeModButtonMetadata(
             button,
@@ -4378,8 +4394,8 @@ window.SuperModLink = window.SuperModLink || (() => {
             options.tooltip ?? button.title
           );
           applyModButtonLabel(button);
-        } else if (options.icon !== undefined) {
-          storeModButtonMetadata(button, button._buttonText, options.icon, options.tooltip ?? button.title);
+        } else if (options.icon !== undefined || options.badge !== undefined) {
+          storeModButtonMetadata(button, button._buttonText, options.icon ?? button._buttonIcon, options.tooltip ?? button.title);
           applyModButtonLabel(button);
         }
         

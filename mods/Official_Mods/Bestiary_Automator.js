@@ -409,8 +409,8 @@ const showStaminaRestoredToast = (pointsRestored) => {
 };
 
 // Custom toast stack (Quests.js–style DOM). Never uses modal fallback — avoids blocking dialogs after cube flows.
-const showAutomatorToastMessage = (message, durationMs = TIMING.CUBE_REWARD_TOAST_MS, type) => {
-  window.BAToast?.show({ mod: t('mods.automator.modName'), message, type, duration: durationMs });
+const showAutomatorToastMessage = (message, durationMs = TIMING.CUBE_REWARD_TOAST_MS, type, icon) => {
+  window.BAToast?.show({ mod: t('mods.automator.modName'), message, type, icon, duration: durationMs });
 };
 
 // Automation Tasks
@@ -1790,10 +1790,20 @@ const startNativeRefiller = () => {
   // Both: after a refill the game takes the used potions off the bottle again, on top of the inventory change
   let lastInventory = null;
   let lastFlags = null;
+  let lastFullAt = null;
   let refilling = false;
   nativeRefillerSubs = [
     board.on('shouldRefillStamina', ({ refill }) => console.log('[Bestiary Automator] The game refills stamina with', refill)),
     player.subscribe(({ context: playerContext }) => {
+      // The cost is charged when a battle starts. With an empty bottle the game stops autoplay when that battle ends, so
+      // a potion must be bought before then; the automation tick can be too late for a short battle.
+      if (playerContext.staminaWillBeFullAt !== lastFullAt) {
+        lastFullAt = playerContext.staminaWillBeFullAt;
+        queueMicrotask(() => {
+          if (!isNativeRefillerInCharge()) return;
+          buyPotionIfOut().catch((error) => console.error('[Bestiary Automator] Stamina potion purchase error:', error));
+        });
+      }
       if (playerContext.inventory === lastInventory && playerContext.flagsB === lastFlags) return;
       lastInventory = playerContext.inventory;
       lastFlags = playerContext.flagsB;
@@ -1818,6 +1828,85 @@ const stopNativeRefiller = () => {
   nativeRefillerSubs.forEach((sub) => api.util.unsubscribe(sub));
   nativeRefillerSubs = [];
   syncNativeRefiller(); // gives the player's own bottle back
+};
+
+// Automatic purchase (Mod Settings > Store): one potion when Auto-refill needs stamina and there is no potion of any tier.
+// BAStore checks the switch, the daily limit and the coins. Resolves true when a potion was bought.
+let lastBuySkipLogged = null;
+let stopAutoBuyUpdates = null;
+
+// Coins can be spent without a question: say so at the top of the settings (with an off button) and on the button.
+const renderAutoBuyWarning = (box = document.getElementById('auto-buy-warning')) => {
+  if (!box) return;
+  const info = window.BAStore?.getInfo();
+  box.style.display = info?.autoBuy ? 'flex' : 'none';
+  if (info) {
+    window.BANativeIcon.setText(box.firstElementChild,
+      tReplace('mods.automator.autoBuyWarning', { price: info.price, count: info.autoBought, limit: info.dailyLimit }));
+  }
+};
+
+const createAutoBuyWarning = () => {
+  const box = document.createElement('div');
+  box.id = 'auto-buy-warning';
+  box.className = 'ba-cfg-warning';
+  box.style.cssText = 'margin: 0 0 6px 0; padding: 4px 6px; align-items: center; gap: 8px;';
+  const text = document.createElement('span');
+  text.style.cssText = 'flex: 1; min-width: 0;';
+  const offButton = document.createElement('button');
+  offButton.type = 'button';
+  offButton.className = 'focus-style-visible pixel-font-14 frame-1-red surface-red text-whiteHighlight';
+  offButton.style.cssText = 'flex-shrink: 0; padding: 2px 8px 3px; cursor: pointer;';
+  offButton.textContent = t('mods.automator.autoBuyTurnOff');
+  offButton.addEventListener('click', () => window.BAStore.setAutoBuy(false));
+  box.append(text, offButton);
+  renderAutoBuyWarning(box);
+  return box;
+};
+
+// For the phone's "out of potions" notification: 'buying' (a used-up potion will be replaced), 'ended' (the limit is
+// reached or the coins are spent) or 'off'.
+const getPotionSupply = () => {
+  const store = window.BAStore;
+  if (!store?.getInfo().autoBuy || config.autoRefillStamina !== true || !(getAllowedPotions({ stamina5: 1 }).stamina5 > 0)) return 'off';
+  const blocker = store.getBlocker();
+  if (!blocker || blocker === 'too-soon') return 'buying';
+  return blocker === 'limit' || blocker === 'no-coins' ? 'ended' : 'off';
+};
+
+const buyPotionIfOut = async () => {
+  const store = window.BAStore;
+  if (!store?.getInfo().autoBuy || automatorDisposed || config.autoRefillStamina !== true) return false;
+  const board = globalThis.state?.board?.getSnapshot?.()?.context;
+  if (!board || board.mode === 'sandbox' || board.autoplay?.state === 'refilling') return false;
+  // The exact number: the header can lag a minute behind, no reason to spend coins
+  const stamina = getCurrentStaminaFromGameStateAPI();
+  if (stamina === null || stamina >= getRequiredStamina()) return false;
+
+  // Not when the potion settings would keep the bought potion unused
+  const blocker = store.getBlocker() || (getAllowedPotions({ stamina5: 1 }).stamina5 > 0 ? null : 'potion settings');
+  if (blocker) {
+    if (blocker !== lastBuySkipLogged) {
+      console.log(`[Bestiary Automator] No stamina potion bought: ${blocker}`);
+      if (blocker === 'reload') showAutomatorToastMessage(t('mods.betterUI.storeReload'), 10000, 'error');
+    }
+    lastBuySkipLogged = blocker;
+    return false;
+  }
+  lastBuySkipLogged = null;
+  if (!isGameReadyForStaminaRefill()) return false;
+
+  const result = await store.buyStaminaPotion();
+  const { autoBought, dailyLimit } = store.getInfo();
+  window.SuperModLink?.reportPurchase(result, autoBought, dailyLimit);
+  if (result.ok) {
+    showAutomatorToastMessage(tReplace('mods.automator.potionBought', { coins: result.spent, count: autoBought, limit: dailyLimit }),
+      TIMING.TOAST_AUTO_REMOVE, 'success', window.BANativeIcon.url('stamina5'));
+    if (result.priceChanged) showAutomatorToastMessage(t('mods.automator.potionPriceChanged'), 10000, 'error');
+  } else if (result.reason === 'failed') {
+    showAutomatorToastMessage(t('mods.automator.potionBuyFailed'), 10000, 'error');
+  }
+  return result.ok;
 };
 
 const refillStaminaViaAPI = async () => {
@@ -1870,7 +1959,7 @@ const refillStaminaViaAPIUnguarded = async () => {
     }
     
     // Check if any enabled potions are available before starting refill
-    if (!hasStaminaPotions()) {
+    if (!hasStaminaPotions() && !(await buyPotionIfOut())) {
       console.log('[Bestiary Automator] No enabled potions available that meet thresholds, skipping refill');
       clearRefillingFlag();
       return false;
@@ -2066,6 +2155,10 @@ const refillStaminaViaAPIUnguarded = async () => {
 
 // Refill stamina if needed - chooses method based on config
 const refillStaminaIfNeeded = async () => {
+  if (isNativeRefillerInCharge()) {
+    await buyPotionIfOut();
+    return;
+  }
   if (!shouldContinueStaminaRefill()) {
     return;
   }
@@ -2256,6 +2349,8 @@ const removeStaminaPotionFromInventory = (potionTier = 1) => {
     const potionKey = `stamina${potionTier}`;
     
     console.log(`[Bestiary Automator] Removing stamina potion (tier ${potionTier}) from local inventory due to API error`);
+    // A guess after a failed use: the server may still have the potion, so "0 left" is no reason to buy one
+    if (player.getSnapshot().context.inventory?.[potionKey] > 0) window.BAStore?.requireReload('using a stamina potion failed');
     
     player.send({
       type: 'setState',
@@ -3934,6 +4029,8 @@ const createConfigPanel = () => {
     label: t(labelKey), controls, parent, ...extra
   });
 
+  content.appendChild(createAutoBuyWarning());
+
   // Stamina, with the potions it may use
   const staminaBody = section('mods.automator.sectionStamina', 'stamina');
   row(staminaBody, 'mods.automator.autoRefillStamina', [checkbox('auto-refill-checkbox', config.autoRefillStamina)]);
@@ -4062,6 +4159,7 @@ const applyButtonStyling = () => {
   }
   
   const baseText = t('mods.automator.buttonText');
+  const autoBuy = window.BAStore?.getInfo().autoBuy === true;
   const buttonText = config.fasterAutoplay ? `⚠️ ${baseText}` : baseText;
   let tooltip = t('mods.automator.configButtonTooltip');
   if (fasterAutoplayRunning) {
@@ -4069,6 +4167,7 @@ const applyButtonStyling = () => {
   } else if (config.fasterAutoplay) {
     tooltip += t('mods.automator.autoplayDelayEnabledSuffix');
   }
+  if (autoBuy) tooltip += t('mods.automator.autoBuySuffix');
 
   // Green: stamina refill (most critical). Blue: any other automation, or Faster Autoplay running.
   const otherAutomation = fasterAutoplayRunning || config.autoCollectSeashell || config.autoCollectLevelUpRewards
@@ -4076,6 +4175,7 @@ const applyButtonStyling = () => {
   api.ui.updateButton(CONFIG_BUTTON_ID, {
     text: buttonText,
     tooltip,
+    badge: autoBuy ? 'beastcoin' : null,
     primary: config.autoRefillStamina ? true : (otherAutomation ? 'blue' : false)
   });
 };
@@ -4110,6 +4210,10 @@ function init() {
   
   // Create the config panel
   createConfigPanel();
+  stopAutoBuyUpdates = window.BAStore?.onChange(() => {
+    renderAutoBuyWarning();
+    applyButtonStyling();
+  });
   
   // Always start automation on init
   startAutomation();
@@ -4193,6 +4297,7 @@ function updateSettingsModalUI() {
     if (input && input !== document.activeElement) input.value = value;
   };
 
+  renderAutoBuyWarning();
   setChecked('auto-refill-checkbox', config.autoRefillStamina);
   setChecked('native-refill-checkbox', config.useNativeStaminaRefill);
   const nativeRefillRow = document.getElementById('native-refill-row');
@@ -4266,6 +4371,7 @@ context.exports = {
   // Read-only snapshot for other mods (they must change settings through updateConfig)
   getConfig: () => ({ ...config }),
   getAllowedPotions, // SuperMods Remote: "out of stamina potions" notification
+  getPotionSupply, // the same
   updateConfig: (newConfig) => {
     if (globalThis.BestiaryLogger?.isEnabled('log')) {
     }
@@ -4304,6 +4410,8 @@ context.exports = {
   },
   cleanup: () => {
     automatorDisposed = true;
+    stopAutoBuyUpdates?.();
+    stopAutoBuyUpdates = null;
     if (window.SuperModRemote) window.SuperModRemote.unregisterMod('automator');
     window.BAToast?.clearMod(t('mods.automator.modName'));
     resetCubeToastState();
@@ -4497,6 +4605,11 @@ const REMOTE_FIELDS = [
   ...REMOTE_POTIONS.map(([type, name]) => ({ key: `use_${type}`, path: `potionEnabled.${type}`, label: name })),
   { heading: 'Save at least' },
   ...REMOTE_POTIONS.map(([type, name]) => ({ key: `save_${type}`, path: `potionQuantityThresholds.${type}`, label: name, min: 0, max: 1000 })),
+  { heading: 'Buy with Beast Coins' }, // window.BAStore; the same consent as in Mod Settings > Store, asked on the phone
+  { key: 'autoBuyPotions', label: 'Buy automatically when out of stamina potions', main: true, confirm: true,
+    get: () => window.BAStore.getInfo().autoBuy, set: (on) => window.BAStore.setAutoBuy(on) },
+  { key: 'autoBuyLimit', label: 'Most potions in 24 hours', min: 1, max: window.BAStore?.getInfo().maxLimit,
+    confirm: true, get: () => window.BAStore.getInfo().dailyLimit, set: (limit) => window.BAStore.setDailyLimit(limit) },
   { heading: 'Rewards' },
   { key: 'autoCollectSeashell', path: 'autoCollectSeashell', label: 'Autocollect Daily Seashell', main: true },
   { key: 'autoCollectLevelUpRewards', path: 'autoCollectLevelUpRewards', label: 'Autocollect Level-Up Rewards', main: true },
@@ -4507,24 +4620,31 @@ const REMOTE_FIELDS = [
   { key: 'fasterAutoplayMs', path: 'fasterAutoplayMs', label: 'Autoplay delay (ms)', min: FASTER_AUTOPLAY_DELAY_MIN_MS, max: FASTER_AUTOPLAY_DELAY_MAX_MS }
 ];
 const isRemoteNumber = (field) => field.min !== undefined;
+const remoteValue = (field) => (field.get ? field.get() : getNestedProperty(config, field.path));
 
 function remoteGetConfig() {
   const out = {};
   REMOTE_FIELDS.forEach((field) => {
     if (field.heading) return;
-    const value = getNestedProperty(config, field.path);
+    const value = remoteValue(field);
     out[field.key] = isRemoteNumber(field) ? Math.max(field.min, Math.min(field.max, Math.floor(Number(value)) || 0)) : !!value;
   });
   return out;
 }
 
 function remoteGetSchema() {
-  const on = REMOTE_FIELDS.filter((field) => field.main && getNestedProperty(config, field.path)).length;
+  const on = REMOTE_FIELDS.filter((field) => field.main && remoteValue(field)).length;
+  const store = window.BAStore.getInfo();
+  // One line: the page translates it as a whole. A new limit only spends more while automatic buying is on.
+  const confirm = { text: `This spends Beast Coins, a real-money currency, without asking each time: ${store.price} per potion, up to your limit in 24 hours.` };
+  const extra = (field) => (field.confirm && (!isRemoteNumber(field) || store.autoBuy) ? { confirm } : {});
   return [
     { type: 'headline', label: on ? `${on} on` : 'Off', on: on > 0 }, // the Home tab's summary
     ...REMOTE_FIELDS.filter((field) => !field.hidden?.()).map((field) => (field.heading ? { type: 'heading', label: field.heading }
-      : isRemoteNumber(field) ? { key: field.key, type: 'number', label: field.label, min: field.min, max: field.max }
-        : { key: field.key, type: 'bool', label: field.label })),
+      : isRemoteNumber(field) ? { key: field.key, type: 'number', label: field.label, min: field.min, max: field.max, ...extra(field) }
+        : { key: field.key, type: 'bool', label: field.label, ...extra(field) })),
+    ...(store.autoBuy ? [{ type: 'note', label: `Bought automatically in the last 24 hours: ${store.autoBought} of ${store.dailyLimit}` }] : []),
+    ...(store.autoBuy && !config.autoRefillStamina ? [{ type: 'note', label: 'Automatic buying needs Auto-refill Stamina.' }] : []),
     ...(config.autoRefillStamina && !hasAnyPotionSelected() ? [{ type: 'note', label: 'Auto-refill Stamina has no potion to use.' }] : [])
   ];
 }
@@ -4540,9 +4660,10 @@ function remoteApply(next) {
       ? Number.isInteger(value) && value >= field.min && value <= field.max
       : typeof value === 'boolean';
     if (!valid) return { ok: false, msg: `${field.label}: bad value` };
-    if (value !== current[field.key]) changes.push([field.path, value]);
+    if (value !== current[field.key]) changes.push([field, value]);
   }
-  changes.forEach(([path, value]) => {
+  changes.forEach(([{ path, set }, value]) => {
+    if (set) { set(value); return; }
     if (path === 'autoOpenCubes') cubesOpenedThisSession = false;
     autoSaveConfig(path, value);
   });
@@ -4552,7 +4673,7 @@ function remoteApply(next) {
 
 window.SuperModRemote?.registerMod('automator', {
   title: 'Automator',
-  signature: () => JSON.stringify([remoteGetConfig(), isNativeRefillerUnlocked()]),
+  signature: () => JSON.stringify([remoteGetConfig(), remoteGetSchema()]),
   getConfig: remoteGetConfig,
   getSchema: remoteGetSchema,
   apply: remoteApply

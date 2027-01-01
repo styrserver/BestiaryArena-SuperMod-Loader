@@ -10,15 +10,18 @@
  *   ICON     the entry's `icon` differs from the sprite id / image path the game draws for that key
  *   PRICE    gold price in the game's store price table differs from the `Store (N gold)` in `obtain`
  *   NOPRICE  priced in the game, but the entry's `obtain` has no `Store (N gold)`
+ *   COINS    Beast Coin price of the stamina potion differs from `PRICE` in window.BAStore (content/ba-shared.js), the
+ *            price players confirm in Mod Settings > Store
  *   UNMATCHED (--verbose only, never fails) store price key with no same-named inventoryTooltips entry;
  *             the database names several store items differently (dragonPlant, hygenie, ...)
  *
  * Usage:
- *   node tools/check-inventory-items.mjs             exit 1 on NEW / PRICE / NOPRICE, 0 on OK
+ *   node tools/check-inventory-items.mjs             exit 1 on NEW / PRICE / NOPRICE / COINS, 0 on OK
  *   node tools/check-inventory-items.mjs --verbose   also list UNMATCHED
  *
  * Network and parsing failures exit 2, never "OK". Edit inventory-database.js by hand from the report.
  */
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +93,15 @@ export function extractPrices(chunks) {
   for (const m of body.matchAll(/([A-Za-z0-9_]+):([\d.]+(?:e\d+)?)(?=[,}])/g)) prices[m[1]] = Number(m[2]);
   if (Object.keys(prices).length < 10) throw new Error(`only ${Object.keys(prices).length} prices found`);
   return prices;
+}
+
+/** Compares the Beast Coin price of `{premium:300,...,stamina5:15,...}` with the one BAStore shows and pays. */
+function checkStaminaCoinPrice(chunks) {
+  let game = null;
+  for (const c of chunks) game ??= /\{premium:[\d.e]+,[^{}]*?\bstamina5:([\d.e]+)/.exec(c)?.[1] ?? null;
+  const ours = /window\.BAStore`[\s\S]*?const PRICE = (\d+);/.exec(readFileSync(join(ROOT, 'content/ba-shared.js'), 'utf8'))?.[1];
+  if (game === null || !ours) throw new Error('stamina potion Beast Coin price not found (game chunks or BAStore)');
+  return Number(game) === Number(ours) ? [] : [`COINS    stamina5: ${ours} -> ${Number(game)} Beast Coins (PRICE in content/ba-shared.js)`];
 }
 
 function loadDatabase() {
@@ -189,7 +201,7 @@ async function main() {
   const prices = extractPrices(chunks);
   const db = loadDatabase();
   const gameIcons = extractIcons(chunks);
-  const lines = [...diff(gameKeys, prices, db), ...diffIcons(gameIcons, db)];
+  const lines = [...diff(gameKeys, prices, db), ...diffIcons(gameIcons, db), ...checkStaminaCoinPrice(chunks)];
   const text = checkText(buildGameText(chunks), db.tooltips);
   const failing = [...lines.filter((l) => !l.startsWith('UNMATCHED')), ...text.lines];
   const shown = verbose ? [...lines, ...text.lines] : failing;

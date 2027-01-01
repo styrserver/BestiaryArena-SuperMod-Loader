@@ -118,7 +118,7 @@ const defaultConfig = {
 // Storage key for this mod
 // Never in a settings backup, neither written nor read: the admin sign-in and this PC's paired phone (content/client.js).
 // A restored pairing would let a removed phone back in, and does not work on another PC.
-const BACKUP_SKIP_KEYS = new Set(['raidHunterRemoteRefreshToken', 'raidHunterRemoteLastNonce', 'superModLink']);
+const BACKUP_SKIP_KEYS = new Set(['raidHunterRemoteRefreshToken', 'raidHunterRemoteLastNonce', 'superModLink', 'ba-store']);
 const STORAGE_KEY = 'better-ui-config';
 
 // Passwords must never reach the console (it is copied into bug reports).
@@ -545,6 +545,11 @@ const SETTINGS_SEARCH_INDEX = {
     [SB + 'alwaysNavigateMaxFloor', SB + 'alwaysNavigateMaxFloorWarning'],
     [SB + 'enableEasterEggs', SB + 'enableEasterEggsWarning'],
     ['mods.turbo.configTitle', 'mods.turbo.speedFactor']
+  ],
+  store: [
+    [SB + 'storeAutoBuy', SB + 'storeRealMoney'],
+    [SB + 'storeLimit'],
+    [SB + 'storeStaminaTitle', SB + 'storeRealMoney']
   ],
   advanced: [
     [SB + 'showPerfOverlay'],
@@ -10463,6 +10468,7 @@ function showSettingsModal() {
       { id: 'mod-coordination', label: t('mods.betterUI.menuModCoordination'), selected: false },
       { id: 'toasts', label: t('mods.betterUI.menuToasts'), selected: false },
       ...(window.SuperModLink?.isAvailable() ? [{ id: 'remote', label: t('mods.betterUI.menuRemote'), selected: false }] : []),
+      { id: 'store', label: t('mods.betterUI.menuStore'), selected: false },
       { id: 'advanced', label: t('common.advanced'), selected: false },
       { id: 'backup', label: t('mods.betterUI.menuBackup'), selected: false }
     ];
@@ -10918,6 +10924,26 @@ function showSettingsModal() {
           </div>
         `;
         rightColumn.appendChild(gameplayContent);
+      } else if (categoryId === 'store') {
+        // Texts with numbers are filled in by renderStore (attachEventHandlers)
+        const storeContent = document.createElement('div');
+        storeContent.innerHTML = `
+          <h4 style="${settingsSectionTitleStyle}">${window.BANativeIcon.html('stamina5', 24, 6)}${t('mods.betterUI.storeStaminaTitle')}</h4>
+          <p style="margin: 0 0 12px 0; color: #ffaa00; font-size: 14px;">${window.BANativeIcon.html('exclamationmark', 16, 6)}${t('mods.betterUI.storeRealMoney')}</p>
+          <div style="${settingsHintStyle} margin-bottom: 12px;">${window.BANativeIcon.html('beastcoin', 12, 4)}<span id="store-balance"></span></div>
+          ${settingsCheckboxRowHtml('store-auto-buy-toggle', `<span>${t('mods.betterUI.storeAutoBuy')}</span>`)}
+          <p id="store-auto-desc" style="${settingsHintStyle} margin: 0 0 6px 0;"></p>
+          <div style="margin-bottom: 6px;">
+            <label style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span style="color: #ccc;">${t('mods.betterUI.storeLimit')}</span>
+              <input type="number" class="ba-num pixel-font-14" id="store-limit" min="1" step="1" style="width: 50px; height: 25px; pointer-events: auto;" onclick="event.stopPropagation();">
+              <span id="store-limit-cost" style="color: #ccc;"></span>
+            </label>
+          </div>
+          <div id="store-today" style="${settingsHintStyle}"></div>
+          <div id="store-status" role="status" style="color: #ffaa00; font-size: 12px; margin-top: 6px; min-height: 18px;"></div>
+        `;
+        rightColumn.appendChild(storeContent);
       } else if (categoryId === 'advanced') {
         const advancedContent = document.createElement('div');
         advancedContent.innerHTML = `
@@ -12742,6 +12768,69 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         modSettingsModalWatchCleanups.push(() => { stopLinkUpdates(); link.cancelPairing('settings closed'); });
         linkSection.style.display = 'block';
         renderLink();
+      }
+
+      // Store: switching automatic buying on, and raising its limit while it is on, needs a confirmation.
+      const autoBuyBox = content.querySelector('#store-auto-buy-toggle');
+      if (autoBuyBox) {
+        const store = window.BAStore;
+        const limitInput = content.querySelector('#store-limit');
+        const renderStore = () => {
+          const info = store.getInfo();
+          const problemKey = { reload: 'storeReload', 'no-coins': 'storeNoCoins' }[store.getBlocker()];
+          const setText = (id, key, values) => { content.querySelector(id).textContent = tReplace('mods.betterUI.' + key, values); };
+          autoBuyBox.checked = info.autoBuy;
+          limitInput.max = info.maxLimit;
+          if (limitInput !== document.activeElement) limitInput.value = info.dailyLimit;
+          setText('#store-auto-desc', 'storeAutoBuyDesc', { price: info.price });
+          setText('#store-limit-cost', 'storeLimitCost', { max: info.price * info.dailyLimit });
+          setText('#store-balance', 'storeBalance', { coins: info.coins ?? '-', potions: info.potions ?? '-' });
+          setText('#store-today', 'storeToday', { count: info.autoBought, limit: info.dailyLimit });
+          content.querySelector('#store-status').textContent = problemKey ? t('mods.betterUI.' + problemKey) : '';
+        };
+
+        autoBuyBox.addEventListener('change', async () => {
+          if (!autoBuyBox.checked) {
+            dismissSettingsInlinePrompt();
+            store.setAutoBuy(false);
+            return;
+          }
+          autoBuyBox.checked = false; // stays off until confirmed
+          const { price, dailyLimit } = store.getInfo();
+          const confirmed = await confirmInSettingsModal(autoBuyBox, {
+            text: tReplace('mods.betterUI.storeAutoConfirm', { price, limit: dailyLimit, max: price * dailyLimit }),
+            confirmLabel: t('mods.betterUI.storeAutoConfirmButton')
+          });
+          if (confirmed) {
+            store.setDailyLimit(dailyLimit); // exactly what was confirmed
+            store.setAutoBuy(true);
+          }
+          renderStore();
+        });
+
+        limitInput.addEventListener('change', async () => {
+          dismissSettingsInlinePrompt(); // an open question names the old limit
+          const { price, dailyLimit, maxLimit, autoBuy } = store.getInfo();
+          const limit = Math.max(1, Math.min(maxLimit, Math.floor(Number(limitInput.value)) || dailyLimit));
+          limitInput.value = limit;
+          if (autoBuy && limit > dailyLimit) {
+            const confirmed = await confirmInSettingsModal(limitInput, {
+              text: tReplace('mods.betterUI.storeAutoConfirm', { price, limit, max: price * limit }),
+              confirmLabel: tReplace('mods.betterUI.storeLimitConfirmButton', { limit })
+            });
+            if (!confirmed) {
+              limitInput.value = store.getInfo().dailyLimit;
+              return;
+            }
+          }
+          store.setDailyLimit(limit);
+          renderStore();
+        });
+
+        const storePlayerSub = globalThis.state?.player?.subscribe?.(renderStore);
+        const stopStoreUpdates = store.onChange(renderStore); // e.g. switched off in Bestiary Automator
+        modSettingsModalWatchCleanups.push(() => { dismissSettingsInlinePrompt(); stopStoreUpdates(); api.util.unsubscribe(storePlayerSub); });
+        renderStore();
       }
 
       // Admin sign-in for chat moderation (window.SuperModRemote in content/client.js holds the token).

@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "6.1.1",
+      "changes": [
+        {
+          "mod": "Mod Settings",
+          "type": "added",
+          "text": "New Store tab: let Bestiary Automator buy stamina potions with Beast Coins when you run out, up to a daily limit you choose. Off until you confirm."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "added",
+          "text": "Turn automatic potion buying on or off and set its limit from your phone, and get a notification when a potion is bought."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "While the phone looks for your PC, it shows how long it has searched, why the last try failed and when it tries again."
+        }
+      ]
+    },
+    {
       "version": "6.1.0",
       "changes": [
         {

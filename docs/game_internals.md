@@ -625,6 +625,20 @@ Store item `staminaRefiller` (150,000 gold, needs Autoplay; `player.flagsB` bit 
   state change and otherwise once a minute, so it can lag behind the exact number. Read the header, and react to changes with
   `window.BAAutomation.onStaminaChange(cb)`: inside `player.subscribe` the header still shows the old value.
 
+#### Buying stamina potions
+
+`store.buyStamina5`, input = the amount as a plain number (the game sends 1, or 10 with Shift). Read from the chunks, 2027-01-01.
+
+- Price: 15 Beast Coins each, in the store's Beast Coin price table (`{premium:300,...,stamina5:15,...}`). Answer: `{ inventoryDiff, coinDiff }`.
+- **Beast Coins are real money.** Only `window.BAStore.buyStaminaPotion()` (`content/ba-shared.js`) may call it. It refuses with any
+  potion left, never repeats a request, and counts a purchase before sending it (5 in any 24 hours by default, 1 to 50, 5 minutes apart, over all tabs).
+  A failed purchase or another price than the confirmed one switches automatic buying off; the new price is kept in `ba-store` and shown from then on.
+- After a failed purchase or a failed potion use the local potion count is a guess. `BAStore.requireReload()` then blocks every
+  purchase until a reload. Any code that lowers a potion count without a server answer must call it.
+- State: localStorage `ba-store`. It is in `BACKUP_SKIP_KEYS`, so importing a backup never switches automatic buying on.
+- `buyPotionIfOut` in `Bestiary_Automator.js` buys. The game charges stamina when a battle starts and stops autoplay when it ends
+  with too little stamina and an empty refill bottle, so during a session the potion is bought while that battle runs.
+
 #### Routers and procedure counts
 
 | Router | Procedures | Notes |

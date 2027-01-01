@@ -2,7 +2,7 @@
  * ba-shared.js — Bestiary Arena SuperMod Loader
  *
  * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BASearch,
- * window.BAToast, window.BAQuantityInput, window.BAAutomation, window.BASetupBar and window.BAPanel, in that order (some of the later
+ * window.BAToast, window.BAQuantityInput, window.BAAutomation, window.BAStore, window.BASetupBar and window.BAPanel, in that order (some of the later
  * ones use BAAssets at load).
  * Injected first by injector.js.
  */
@@ -1164,6 +1164,185 @@
     isAutoplaySessionRunning,
     getSelectedFloorStaminaCost
   };
+})();
+
+/**
+ * `window.BAStore`: buys one Stamina Potion (Supreme) from the game's store. This spends Beast Coins, a real-money
+ * currency, so every path to a request goes through buyStaminaPotion() and its checks. It buys only while the player has
+ * automatic buying on, which Mod Settings > Store switches on after a confirmation.
+ * No request is ever repeated. Details: docs/game_internals.md, "Buying stamina potions".
+ */
+(function () {
+  'use strict';
+  if (window.BAStore) return; // a second copy would forget mustReload
+
+  const STORAGE_KEY = 'ba-store'; // { autoBuy, limit, autoBuys: [time, ...], price }; in BACKUP_SKIP_KEYS: a backup must not carry the consent
+  const PRICE = 15; // Beast Coins; tools/check-inventory-items.mjs compares it with the game. `price` in storage: what was paid instead
+  const DEFAULT_LIMIT = 5; // automatic purchases in any 24 hours; the player can change it
+  const MAX_LIMIT = 50; // a typing mistake must not allow hundreds
+  const POTION_KEYS = ['stamina1', 'stamina2', 'stamina3', 'stamina4', 'stamina5'];
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const AUTO_GAP_MS = 5 * 60 * 1000; // a full refill lasts longer: needing another one sooner means something is wrong
+  const REQUEST_TIMEOUT_MS = 20000;
+  let busy = false;
+  // The local potion count may be wrong (purchase with unknown outcome, failed potion use). Only a reload gets the
+  // server's count, so nothing is bought until then.
+  let mustReload = false;
+
+  const playerContext = () => globalThis.state?.player?.getSnapshot?.()?.context;
+
+  // Always read from storage: another tab may have bought. Unreadable storage counts as "off", an unreadable list of
+  // purchases as "limit reached". A time in the future (clock set back) still counts.
+  function readState() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    } catch (_) { /* off */ }
+    const list = saved?.autoBuys ?? [];
+    const valid = Array.isArray(list) && list.every(Number.isFinite);
+    const autoBuys = valid ? list.filter((time) => Date.now() - time < DAY_MS) : Array(MAX_LIMIT).fill(Date.now());
+    const limit = Number.isInteger(saved?.limit) && saved.limit >= 1 && saved.limit <= MAX_LIMIT ? saved.limit : DEFAULT_LIMIT;
+    const price = Number.isInteger(saved?.price) && saved.price > 0 ? saved.price : PRICE;
+    return { autoBuy: saved?.autoBuy === true, limit, autoBuys, price };
+  }
+
+  const listeners = new Set();
+  function notify() {
+    listeners.forEach((callback) => {
+      try { callback(); } catch (error) { console.error('[BA Store] Change listener failed:', error); }
+    });
+  }
+  // Another tab changed it (key null: storage was cleared). BAStore lives as long as the page, so this is never removed.
+  window.addEventListener('storage', (event) => { if (event.key === STORAGE_KEY || event.key === null) notify(); });
+
+  /** Calls back when anything getInfo() reports, except the player's own coins and potions, changed. Returns the unsubscribe function. */
+  function onChange(callback) {
+    listeners.add(callback);
+    return () => listeners.delete(callback);
+  }
+
+  function writeState(changes) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readState(), ...changes }));
+    notify();
+  }
+
+  /** `potions` and `coins` are null while the player state is not loaded. */
+  function getInfo() {
+    const player = playerContext();
+    const { autoBuy, limit, autoBuys, price } = readState();
+    return {
+      price,
+      dailyLimit: limit,
+      maxLimit: MAX_LIMIT,
+      autoBuy,
+      autoBought: autoBuys.length,
+      lastAutoBuy: Math.max(0, ...autoBuys),
+      coins: Number.isFinite(player?.coin) ? player.coin : null,
+      potions: player?.inventory ? POTION_KEYS.reduce((sum, key) => sum + (Number(player.inventory[key]) || 0), 0) : null
+    };
+  }
+
+  function setAutoBuy(on) {
+    writeState({ autoBuy: on === true });
+    console.log(`[BA Store] Automatic stamina potion purchase ${on === true ? 'on' : 'off'}`);
+  }
+
+  /** Raising it while automatic buying is on needs the player's confirmation first. */
+  function setDailyLimit(value) {
+    const limit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(Number(value)) || 1));
+    writeState({ limit });
+    console.log(`[BA Store] At most ${limit} automatic purchases in 24 hours`);
+  }
+
+  /** The local potion count can no longer be trusted: buy nothing until the page is reloaded. */
+  function requireReload(reason) {
+    if (!mustReload) console.warn(`[BA Store] No purchases until the page is reloaded: ${reason}`);
+    mustReload = true;
+    notify();
+  }
+
+  /** Why a purchase is not possible now, or null. */
+  function getBlocker() {
+    if (mustReload) return 'reload';
+    if (!navigator.locks) return 'not-ready';
+    const info = getInfo();
+    if (info.potions === null || info.coins === null) return 'not-ready';
+    if (info.potions > 0) return 'has-potions';
+    if (info.coins < info.price) return 'no-coins';
+    if (!info.autoBuy) return 'auto-off';
+    if (info.autoBought >= info.dailyLimit) return 'limit';
+    if (Date.now() - info.lastAutoBuy < AUTO_GAP_MS) return 'too-soon';
+    return null;
+  }
+
+  async function requestPurchase() {
+    const blocker = getBlocker();
+    if (blocker) return { ok: false, reason: blocker };
+    const { autoBuys, price } = readState();
+    try {
+      // Counted before the request: a reload or lost answer can then never lead to more than the limit.
+      // Storage that cannot be written throws here, before anything is spent.
+      writeState({ autoBuys: [...autoBuys, Date.now()] });
+      if (readState().autoBuys.length !== autoBuys.length + 1) throw new Error('the purchase count could not be saved');
+      const response = await fetch('/api/trpc/store.buyStamina5?batch=1', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'X-Game-Version': String(globalThis.state?.GAME_VERSION ?? '1')
+        },
+        credentials: 'include',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        body: JSON.stringify({ '0': { json: 1 } })
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json())?.[0]?.result?.data?.json;
+      if (!(data?.inventoryDiff?.stamina5 > 0) || !Number.isFinite(data.coinDiff)) throw new Error('unexpected answer');
+
+      globalThis.state.player.trigger.setState({
+        fn: (prev) => {
+          const inventory = { ...prev.inventory };
+          for (const [key, change] of Object.entries(data.inventoryDiff)) {
+            inventory[key] = Math.max(0, (Number(inventory[key]) || 0) + Number(change));
+          }
+          return { ...prev, inventory, coin: prev.coin + data.coinDiff };
+        }
+      });
+      const spent = -data.coinDiff;
+      console.log(`[BA Store] Bought 1 stamina potion for ${spent} Beast Coins`);
+      // The player agreed to another price: they have to be asked again, now with the real one
+      const priceChanged = spent !== price;
+      if (priceChanged) {
+        console.error(`[BA Store] The stamina potion cost ${spent} Beast Coins instead of ${price}`);
+        writeState({ autoBuy: false, price: spent });
+      }
+      return { ok: true, spent, priceChanged };
+    } catch (error) {
+      console.error('[BA Store] Stamina potion purchase failed:', error);
+      requireReload('a purchase failed, its outcome is unknown');
+      setAutoBuy(false);
+      return { ok: false, reason: 'failed' };
+    }
+  }
+
+  /**
+   * @returns {Promise<{ok: boolean, spent?: number, priceChanged?: boolean, reason?: string}>} reason: 'busy',
+   *   'reload', 'not-ready', 'has-potions', 'no-coins', 'auto-off', 'limit', 'too-soon' or 'failed' (outcome unknown:
+   *   automatic buying is off, and nothing can be bought until a reload)
+   */
+  async function buyStaminaPotion() {
+    const blocker = busy ? 'busy' : getBlocker();
+    if (blocker) return { ok: false, reason: blocker };
+    busy = true;
+    try {
+      // One purchase at a time over all tabs, so the daily count cannot be passed
+      return await navigator.locks.request('ba-store-buy', { ifAvailable: true },
+        (lock) => (lock ? requestPurchase() : { ok: false, reason: 'busy' }));
+    } finally {
+      busy = false;
+    }
+  }
+
+  window.BAStore = { getInfo, setAutoBuy, setDailyLimit, getBlocker, requireReload, onChange, buyStaminaPotion };
 })();
 
 /**

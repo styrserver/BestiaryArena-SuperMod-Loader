@@ -568,7 +568,8 @@ api.ui.refreshModButtonLabels();
 api.ui.updateButton('my-mod-button', {
   text: 'New Text',          // New button text
   primary: true,             // true, 'blue' or false; never paint button.style.background yourself
-  tooltip: 'New tooltip'     // New tooltip
+  tooltip: 'New tooltip',    // New tooltip
+  badge: 'beastcoin'         // BANativeIcon name shown before the label in both display modes; null removes it
 });
 ```
 

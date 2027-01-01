@@ -1283,14 +1283,14 @@ window.SuperModRemote?.unregisterMod('myMod');
 
 Field types: `bool`, `select`, `number`, `text`, `boolmap`, `split` (Keep / Sell columns), `queue` (portraits in
 order), `stat`, `gauge` (0-100 bar with a needle), `slots`, `heading`, `note`. Layout: `tab` (tab inside the mod), `row` (several numbers on one
-line), `as: 'switch' | 'buttons'`. `confirm: { text }` asks before a change that cannot be undone.
+line), `as: 'switch' | 'buttons'`. `confirm: { text }` asks before a change that cannot be undone (`number`: only when it is raised).
 
 New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` on the phone page.
 
 ### Phone notifications
 
 `SuperModLink` detects the events and sends Web Push messages: `onBoard()` for drops and full bags (every game tab),
-`checkAlerts()` for raids, stamina and used-up stamina potions (only the tab that holds the link). Raids need Raid Hunter, whose core supplies `raids()`.
+`checkAlerts()` for raids, stamina and used-up stamina potions (only the tab that holds the link), `reportPurchase()` for potions bought with Beast Coins (the tab that bought). Raids need Raid Hunter, whose core supplies `raids()`.
 The PC encrypts each message (RFC 8291); the relay's `POST /v1/push` only forwards it to Google, Apple or Mozilla.
 A send that fails for now (no answer, 429, 5xx) is tried once more after `LK_RETRY_MS`. An event's `x` is when the news is over: it caps how long the push service keeps it.
 A new event needs: a key in `cleanAlerts()`, an `alertPhones()` call, a checkbox on the phone page and its texts in `sw.js`.
@@ -1362,7 +1362,7 @@ The content script runs every mod through `executeLocalMod()` / `executeModsInOr
 
 0. **`content/ba-logger.js`** — first script in the page (MAIN) world; installs the `console` proxy (see [Logging & Error Log](#logging--error-log-popup-debug))
 1. **`content/extension-url.js`** — encodes extension URLs and maps logical mod paths (e.g. `Official Mods/`) to on-disk paths
-2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BASearch` (search syntax), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`; `window.BAAutomation` holds the helpers the stamina and automation mods share, such as `isAutoplaySessionRunning()` (true between two autoplay battles too)
+2. **`content/ba-shared.js`** — shared helpers: `window.BAAssets.url('1-frame')` (the game's hashed media URLs), `window.BASearch` (search syntax), `window.BAWait.gameState(cb, options)` (the retry wait the databases build their caches from), `window.BAToast` (the shared toast stack) and `window.BAQuantityInput`; `window.BAAutomation` holds the helpers the stamina and automation mods share, such as `isAutoplaySessionRunning()` (true between two autoplay battles too); `window.BAStore` buys stamina potions with Beast Coins (real money: read `docs/game_internals.md` -> "Buying stamina potions" first)
 3. **`content/platform.js`** — sets `window.BestiaryPlatform` (desktop strict vs mobile relaxed loader)
 4. **`content/client.js`** — `BestiaryModAPI`, UI components
 5. **`content/mod-coordination.mjs`** — loaded as `text/javascript` (IIFE, not `type="module"`)
