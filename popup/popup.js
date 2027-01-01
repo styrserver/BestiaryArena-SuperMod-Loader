@@ -1328,7 +1328,7 @@ async function loadLocalMods(force = false) {
     if (communityModsLoaded) renderCommunityMods();
   } catch (error) {
     if (generation === loadLocalModsGeneration) {
-      showError('Error loading local mods: ' + error.message);
+      showError(`${getTranslationSync('popup.errorLoadingLocalMods', 'Error loading local mods')}: ${error.message}`);
     }
   } finally {
     if (generation === loadLocalModsGeneration) {
@@ -1757,11 +1757,11 @@ async function toggleLocalMod(name, enabled) {
     });
     
     if (!response.success) {
-      showError(response.error || 'Unknown error occurred');
+      showError(response.error || getTranslationSync('common.unknownError', 'Unknown error'));
       loadLocalMods(true);
     }
   } catch (error) {
-    showError(`Communication error: ${error.message}`);
+    showError(`${getTranslationSync('popup.communicationError', 'Communication error')}: ${error.message}`);
     loadLocalMods(true);
   }
 }
@@ -1785,7 +1785,7 @@ async function deleteManualMod(modName, gistHash) {
     await updateStorageUsage();
   } catch (error) {
     originalConsoleLog('Error deleting manual mod:', error);
-    showError(`Failed to delete mod: ${error.message}`);
+    showError(`${getTranslationSync('popup.failedToDeleteMod', 'Failed to delete mod')}: ${error.message}`);
   }
 }
 

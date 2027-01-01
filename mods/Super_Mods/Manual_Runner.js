@@ -541,7 +541,7 @@ function logAttemptSummary(attemptNumber, { victory, ticks, grade, rankPoints, t
 // =======================
 
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // Sleep function for async operations
 function sleep(ms) {
@@ -1245,11 +1245,11 @@ function updateMainButtonSealedWarning() {
 
     const currentFloor = getCurrentFloor();
     const showWarning = (Boolean(config.enableAutoSellCreatures) || Boolean(config.enableAutoInjectSealedCreatures)) && currentFloor >= 11;
-    const baseText = t('mods.manualRunner.buttonText') || 'Manual Runner';
+    const baseText = t('mods.manualRunner.modName');
     const displayText = showWarning ? `⚠️ ${baseText}` : baseText;
     const tooltip = showWarning
       ? t('mods.manualRunner.autosellWarningTooltip')
-      : (t('mods.manualRunner.buttonTooltip') || 'Run manual mode until victory (restarts on defeat)');
+      : (t('mods.manualRunner.buttonTooltip'));
 
     // Rewriting the title every second revives the native tooltip while the custom one is showing.
     const labelKey = `${displayText}\n${tooltip}`;
@@ -2617,7 +2617,7 @@ function showInjectSuccessToast({
     (awakenedTargetName && !/^gameId:\d+$/i.test(awakenedTargetName) ? awakenedTargetName : '') ||
     'creature';
   const introText = document.createElement('span');
-  introText.textContent = t('common.injectedCreature').replace('{name}', displayName);
+  introText.textContent = t('common.injectedCreature', { name: displayName });
   toastContent.appendChild(introText);
 
   const numericGoldDiff = Number(goldDiff);
@@ -3347,7 +3347,7 @@ function getManualRunnerAbortMessage(results) {
       return t('mods.manualRunner.abortedBoardBusy');
     case 'error': {
       const message = results.error || 'unknown error';
-      return (t('mods.manualRunner.abortedError') || 'Stopped due to an error: {message}').replace('{message}', message);
+      return t('mods.manualRunner.abortedError', { message });
     }
     case 'user':
       return t('mods.manualRunner.stoppedByUser');
@@ -3992,7 +3992,7 @@ function createConfigPanel() {
   });
 
   const runBody = section('mods.manualRunner.sectionRunConditions', 'run-conditions');
-  const optionsBody = section('mods.manualRunner.sectionOptions', 'options');
+  const optionsBody = section('common.options', 'options');
 
   const stopSelect = field('select', { id: `${CONFIG_PANEL_ID}-stop-select` });
   stopSelect.append(
@@ -4006,7 +4006,7 @@ function createConfigPanel() {
 
   // 3840 ticks = 4 minutes (240,000ms / 62.5ms per tick)
   const stopWhenTicksInput = number(`${CONFIG_PANEL_ID}-stop-when-ticks-input`, panelConfig.stopWhenTicksReached || 0, 0, 3840);
-  const { row: stopWhenTicksRow } = row(runBody, 'mods.manualRunner.stopWhenTicksReachedLabel', stopWhenTicksInput);
+  const { row: stopWhenTicksRow } = row(runBody, 'common.stopWhenTicksReached', stopWhenTicksInput);
   const maxFloorInput = number(`${CONFIG_PANEL_ID}-max-floor-input`, panelConfig.maxFloor ?? 10, 0, 15);
   const { row: maxFloorRow } = row(runBody, 'mods.manualRunner.maxFloorLabel', maxFloorInput);
   const roundsInput = number(`${CONFIG_PANEL_ID}-rounds-input`, panelConfig.stopAfterRounds || 0, 0, 9999);
@@ -4034,7 +4034,7 @@ function createConfigPanel() {
   sellWarningIcon.setAttribute('aria-label', t('mods.manualRunner.autosellSealedAria'));
   // Sealed drops from manual runs (serverResults)
   const injectInput = checkbox(`${CONFIG_PANEL_ID}-inject-input`, panelConfig.enableAutoInjectSealedCreatures);
-  const { warningIcon: injectWarningIcon } = row(optionsBody, 'mods.manualRunner.enableAutoInjectSealed', injectInput,
+  const { warningIcon: injectWarningIcon } = row(optionsBody, 'common.autoInjectSealedCreatures', injectInput,
     t('mods.manualRunner.autoInjectWarningTooltip'));
   injectWarningIcon.setAttribute('aria-label', t('mods.manualRunner.autoInjectSealedAria'));
   // Only for skips that cost stamina; free skips are always clicked
@@ -4106,7 +4106,7 @@ function createConfigPanel() {
         if (!hasAllyCreaturesOnBoard()) {
           console.log('[Manual Runner] No ally creatures on board, cannot start');
           api.ui.components.createModal({
-            title: t('mods.manualRunner.cannotStartTitle'),
+            title: t('common.cannotStart'),
             content: window.BANativeIcon.stripWarning(t('mods.boardAnalyzer.noAllyWarning')),
             buttons: [{ text: t('controls.ok'), primary: true }]
           });
@@ -4149,7 +4149,7 @@ function createConfigPanel() {
   credit.className = 'ba-cfg-muted';
   credit.style.cssText = 'margin-top: 6px; text-align: right;';
   const linkHtml = '<a href="https://bestiaryarena.com/profile/btlucas" target="_blank" rel="noopener noreferrer">btlucas</a>';
-  credit.innerHTML = t('mods.manualRunner.madeWithHelp').replace('{link}', linkHtml);
+  credit.innerHTML = t('common.madeWithHelp', { link: linkHtml });
   content.appendChild(credit);
 
   // Create and return the config panel
@@ -4258,7 +4258,7 @@ function showRunningAnalysisModal(
   }
 
   createLiveRow(
-    t('mods.manualRunner.roundsLabel') || 'Rounds',
+    t('mods.manualRunner.roundsLabel'),
     formatRoundsProgress(attempts, config.stopCondition === 'rounds' ? config.stopAfterRounds : 0),
     'manual-runner-progress'
   );
@@ -4282,7 +4282,7 @@ function showRunningAnalysisModal(
   renderStaminaValue(staminaValue, staminaSpent);
 
   if (config.enableAutoInjectSealedCreatures || config.enableAutoSellCreatures) {
-    const rewardsValue = createLiveRow(t('mods.manualRunner.rewardsLabel'), '', 'manual-runner-rewards');
+    const rewardsValue = createLiveRow(t('common.rewards'), '', 'manual-runner-rewards');
     renderRewardsRow(rewardsValue);
   }
 
@@ -4301,7 +4301,7 @@ function showRunningAnalysisModal(
 
   const stopBtn = document.createElement('button');
   stopBtn.type = 'button';
-  stopBtn.textContent = t('mods.manualRunner.stop');
+  stopBtn.textContent = t('common.stop');
   stopBtn.className = window.BAPanelStyle.classes.buttonDanger;
   stopBtn.addEventListener('click', (e) => {
       // If already stopping, force-stop everything immediately
@@ -4327,7 +4327,7 @@ function showRunningAnalysisModal(
         analysisState.reset();
         
         stopBtn.disabled = true;
-        stopBtn.textContent = t('mods.manualRunner.stopped');
+        stopBtn.textContent = t('common.stopped');
         return;
       }
     
@@ -4369,12 +4369,12 @@ function copyAttemptReplay(attempt, notifyWhenNone = false) {
   const replayData = createReplayDataForAttempt(attempt);
   if (replayData) {
     const ok = copyToClipboard(`$replay(${JSON.stringify(replayData)})`);
-    showCopyNotification(t(ok ? 'mods.manualRunner.copiedReplay' : 'mods.manualRunner.failedCopyReplay'), !ok);
+    showCopyNotification(t(ok ? 'mods.manualRunner.copiedReplay' : 'common.failedToCopyReplayData'), !ok);
   } else if (attempt?.seed) {
     const seedText = attempt.seed.toString();
     const ok = copyToClipboard(seedText);
     showCopyNotification(
-      ok ? t('mods.manualRunner.copiedSeed').replace('{seed}', seedText) : t('mods.manualRunner.failedCopySeed'),
+      ok ? t('mods.manualRunner.copiedSeed', { seed: seedText }) : t('mods.manualRunner.failedCopySeed'),
       !ok
     );
   } else if (notifyWhenNone) {
@@ -4543,16 +4543,16 @@ async function showResultsModal(results) {
       // Floor mode: Show floor-related stats
       // Show max floor completed (use maxFloor which represents the highest floor reached)
       if (stats.maxFloor > 0) {
-        appendStatRow(statsContainer, t('mods.manualRunner.maxFloorCompleted') || 'Max Floor Completed:', stats.maxFloor.toString(), { valueClass: 'text-gold' });
+        appendStatRow(statsContainer, t('mods.manualRunner.maxFloorCompleted'), stats.maxFloor.toString(), { valueClass: 'text-gold' });
       }
       
       if (config.maxFloor !== undefined) {
-        appendStatRow(statsContainer, t('mods.manualRunner.targetFloor') || 'Target Floor:', config.maxFloor.toString(), { valueClass: 'text-gold' });
+        appendStatRow(statsContainer, t('mods.manualRunner.targetFloor'), config.maxFloor.toString(), { valueClass: 'text-gold' });
       }
     } else if (config.stopCondition === 'max') {
       // Rank mode: Show rank-related stats
       if (stats.sPlusCount > 0) {
-        appendStatRow(statsContainer, t('mods.manualRunner.sPlusRate'), `${window.BestiaryModAPI.i18n.formatNumber(stats.sPlusRate, 2)}% (${stats.sPlusCount}/${stats.totalAttempts})`, { valueClass: 'text-gold' });
+        appendStatRow(statsContainer, t('common.sPlusRate'), `${window.BestiaryModAPI.i18n.formatNumber(stats.sPlusRate, 2)}% (${stats.sPlusCount}/${stats.totalAttempts})`, { valueClass: 'text-gold' });
 
         try {
           const sPlusResults = attempts.filter(a => a.grade === 'S+' && a.rankPoints);
@@ -4569,7 +4569,7 @@ async function showResultsModal(results) {
             sortedRankPoints.forEach(rp => {
               const count = rankPointsCounts[rp];
               const rate = stats.totalAttempts > 0 ? (count / stats.totalAttempts * 100).toFixed(2) : '0.00';
-              appendStatRow(statsContainer, t('mods.manualRunner.sPlusPointsRate').replace('{points}', rp), `${window.BestiaryModAPI.i18n.formatNumber(rate, 2)}% (${count}/${stats.totalAttempts})`, {
+              appendStatRow(statsContainer, t('common.sPlusPointsRate', { points: rp }), `${window.BestiaryModAPI.i18n.formatNumber(rate, 2)}% (${count}/${stats.totalAttempts})`, {
                 sub: true,
                 valueColor: window.BARunsChart.sPlusColor(rp, highestRankPoints)
               });
@@ -4605,7 +4605,7 @@ async function showResultsModal(results) {
     appendStatRow(statsContainer, t('mods.manualRunner.skips'), (stats.skips || 0).toString());
 
     if (config.enableAutoInjectSealedCreatures || config.enableAutoSellCreatures) {
-      const { value: rewardsValue } = appendStatRow(statsContainer, t('mods.manualRunner.rewardsLabel') + ':', '');
+      const { value: rewardsValue } = appendStatRow(statsContainer, t('common.rewards') + ':', '');
       renderRewardsRow(rewardsValue, { showInjectAlways: injectedCount > 0 });
     }
     
@@ -4820,7 +4820,7 @@ function init() {
   // Add the main button
   api.ui.addButton({
     id: BUTTON_ID,
-    text: t('mods.manualRunner.buttonText'),
+    text: t('mods.manualRunner.modName'),
     icon: '🏃',
     modId: MOD_ID,
     tooltip: t('mods.manualRunner.buttonTooltip'),

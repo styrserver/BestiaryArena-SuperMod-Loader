@@ -1130,3 +1130,62 @@ Props: `heading`, `icon`, `children`.
   them the card still shows, only unanimated.
 - `BAToast` finds the native Toaster by its inline styles (`z-index: 9999` and `pointer-events: none` on a fixed `div`)
   and starts its own stack beyond the native toasts. If a game update changes those styles, the two stacks overlap again.
+
+### Native board hints (chunk review 2027-01-01)
+
+The "Hint" / "Dica" box in the bottom left corner of the board. It is not a toast: no timer, no Toaster, and it stays
+until the player closes it. Source: the `game-*.js` page chunk; find it again by searching for `BoardTip` or
+`closedTipIds`. The Sewers hint was seen on the live page, the rest comes from the source.
+
+#### When it shows
+
+- Only on the eleven free Rookgaard maps, one hint per map, and only for a player of level 20 or lower.
+- Never in sandbox mode or before the player is loaded.
+- Open at first on a map that is not beaten yet, collapsed to a small button with a shine on a beaten one.
+- `state.menu` flag `flags.forceTip` shows it at any level and open at first (still not in sandbox mode).
+- It fades out (`data-dragging="true"`) while a creature is dragged.
+
+Open and closed state is in `state.board`, per hint id: `closedTipIds` (hints of unbeaten maps that were closed) and
+`openedBeatenTipIds` (hints of beaten maps that were opened).
+
+| Map | Hint id | Hint | Tiles marked |
+| --- | --- | --- | --- |
+| `rkswrs` | `sewers` | Drag your Orc Spearman to the map and press Start | 83 |
+| `rkwht` | `wheatField` | Claim the tutorial reward, else use a Summon Scroll, else positioning | 81 |
+| `rkevgr` | `evergreenFields` | Claim the tutorial reward, else focus on the same enemy | 50, 65 |
+| `rkwlf` | `wolfsDen` | Positioning can be the key to victory | 114, 85 |
+| `rkhny` | `honeyflowerTower` | Quest reward ready, else use a Summon Scroll, else complete quests | - |
+| `rkspdr` | `spiderLair` | Use Insight Stones, else leave creatures at the Daycare | - |
+| `rkgblnb` | `goblinBridge` | Position ranged and melee creatures properly | 66, 81, 96 |
+| `rkgblnt` | `goblinTemple` | Spend gold at the Store, else upgrades and bundles | - |
+| `rkminom`, `rksklt`, `rkktn` | `minotaurMageRoom`, `upgradeTier`, `katanaQuest` | The general hint below | - |
+
+General hint, first match: a reward to claim (level, tutorial, task, cards or seashell quest), Insight Stones, Dice
+Manipulators of rarity 4 or 5, "go back to previous maps to grind" (owns the Mountain Fortress and a creature with a
+tier), Mountain Fortress.
+
+**Marked tiles:** while the hint is open, each listed tile gets a dashed `stroke-tip` square (one map uses
+`stroke-drowning`), a bouncing `/assets/icons/pointer-down.png` and a grey picture of the suggested creature. The mark
+goes away when something stands on the tile. The element has `data-highlighted-tile-index="<tile>"`.
+
+#### Markup (open)
+
+```html
+<div data-dragging="false" class="opacity-100 transition-opacity data-[dragging=true]:pointer-events-none data-[dragging=true]:opacity-0 absolute bottom-1.5 left-1.5 z-4 drop-shadow-[0_0_18px_#00000030] animate-in fade-in max-w-[190px] lg:max-w-[300px]">
+  <div class="pointer-events-none absolute -bottom-1.5 -left-1.5 -right-8 -top-5 -z-1" style="background: radial-gradient(...)"></div>
+  <button class="group focus-style-visible widget-top widget-top-text flex w-full items-center gap-1.5" aria-label="Close hint" data-cuelume-press="true">
+    <img src="/assets/icons/tip.png" alt="" width="11" height="11" class="pixelated">Hint
+    <span class="widget-top-button group-active:frame-mini-pressed">(lucide x icon)</span>
+  </button>
+  <div class="widget-bottom pixel-font-14 px-1.5 text-whiteRegular lg:pixel-font-16">TEXT</div>
+</div>
+```
+
+In the text, `text-whiteExp` marks game terms, `text-tip` (`#f8c810`) the benefit, and `action-link` buttons open a menu.
+Each hint sets its own width per language. Collapsed, it is a normal small button with the icon, "Hint" and an endless shine.
+
+#### Extension notes
+
+- The box belongs to React: never move or remove it. To find it, use `img[src*="icons/tip.png"]`, not the label (translated).
+- Mods cannot add a hint to the game's table (it is module-private). A mod hint needs its own element.
+- The bottom left corner of the board is taken on these maps for new players, so do not put an overlay there.

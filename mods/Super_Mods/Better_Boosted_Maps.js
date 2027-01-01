@@ -26,22 +26,7 @@ const TOGGLE_BUTTON_ID = `${MOD_ID}-toggle-button`;
 const SETTINGS_BUTTON_ID = `${MOD_ID}-settings-button`;
 
 // Translation helper
-const t = (key) => {
-    if (typeof context !== 'undefined' && context.api && context.api.i18n && context.api.i18n.t) {
-        return context.api.i18n.t(key);
-    }
-    // Fallback to key if translation API is not available
-    return key;
-};
-
-// Helper for dynamic translation with placeholders
-const tReplace = (key, replacements) => {
-    let text = t(key);
-    Object.entries(replacements).forEach(([placeholder, value]) => {
-        text = text.replace(`{${placeholder}}`, value);
-    });
-    return text;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 // Timing constants - Standardized across all mods
 const NAVIGATION_DELAY = 500;           // Reduced from 1000ms for faster response
@@ -2644,7 +2629,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         rulesWrapper.querySelectorAll('.bbm-equipment-rule').forEach((r, i) => {
             const el = r.querySelector('.bbm-rule-title');
             if (el) {
-                el.textContent = tReplace('mods.betterBoostedMaps.contextMenuRuleLabel', { n: String(i + 1) });
+                el.textContent = t('mods.betterBoostedMaps.contextMenuRuleLabel', { n: String(i + 1) });
             }
         });
     }
@@ -2678,7 +2663,7 @@ function createBoostedMapContextMenu(mapId, mapName, x, y, onClose) {
         
         const ifEl = document.createElement('span');
         ifEl.className = 'pixel-font-14 bbm-rule-title';
-        ifEl.textContent = tReplace('mods.betterBoostedMaps.contextMenuRuleLabel', { n: String(bbmGetRuleIndexForRow(row)) });
+        ifEl.textContent = t('mods.betterBoostedMaps.contextMenuRuleLabel', { n: String(bbmGetRuleIndexForRow(row)) });
         ifEl.style.flexShrink = '0';
         
         const removeBtn = window.BAPanelStyle.closeButton({
@@ -3449,7 +3434,7 @@ function createBoostedMapSettings(settings) {
     `;
     
     const title = document.createElement('h3');
-    title.textContent = t('mods.betterBoostedMaps.boostedMapSettings');
+    title.textContent = t('common.defaultSettings');
     title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
@@ -3538,7 +3523,7 @@ function createMapEquipmentSelection(settings) {
     // Tab buttons
     const { bar: tabButtons } = window.BAPanelStyle.tabBar([
         { id: 'maps', label: t('mods.betterBoostedMaps.tabMaps'), buttonId: 'maps-tab-btn' },
-        { id: 'equipment', label: t('mods.betterBoostedMaps.tabEquipment'), buttonId: 'equipment-tab-btn' },
+        { id: 'equipment', label: t('common.equipment'), buttonId: 'equipment-tab-btn' },
         { id: 'fallback', label: t('mods.betterBoostedMaps.tabFallback'), buttonId: 'fallback-tab-btn' }
     ], { onSelect: switchTab, active: 'maps' });
     container.appendChild(tabButtons);
@@ -3711,7 +3696,7 @@ function createFallbackTab(settings) {
     addControlRow(refill.row);
 
     // Map (grouped by region, raids excluded — same source as the Maps tab)
-    const map = makeSelectRow('boosted-maps-fallbackRoomId', t('mods.betterBoostedMaps.fallbackMap'));
+    const map = makeSelectRow('boosted-maps-fallbackRoomId', t('common.map'));
     map.select.appendChild(makeOption('', t('mods.betterBoostedMaps.fallbackMapNone')));
     Object.entries(organizeMapsByRegion()).forEach(([regionName, maps]) => {
         const group = document.createElement('optgroup');

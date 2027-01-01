@@ -159,7 +159,7 @@ function setupTeamCopierModalResponsiveLayout(modalRef, contentRoot, scrollConta
 
 // Translations
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // Use a clipboard emoji instead of SVG
 const clipboardIcon = "📋"; // Unicode clipboard icon
@@ -849,7 +849,7 @@ function showTeamCopierModal() {
 
   // Create and show the modal
   const modal = api.ui.components.createModal({
-    title: t('mods.teamCopier.modalTitle'),
+    title: t('mods.teamCopier.modName'),
     content: content,
     buttons: [
       {
@@ -916,7 +916,7 @@ function showTeamCopierModal() {
       const success = copyToClipboard(replayText);
       
       if (success) {
-        showNotification(t('mods.teamCopier.copiedWithSeed').replace('{seed}', seed), 'success');
+        showNotification(t('mods.teamCopier.copiedWithSeed', { seed }), 'success');
       } else {
         showNotification(t('mods.teamCopier.errorMessage'), 'error');
       }
@@ -930,7 +930,7 @@ function showTeamCopierModal() {
 function createButton() {
   api.ui.addButton({
     id: BUTTON_ID,
-    text: t('mods.teamCopier.buttonText'),
+    text: t('mods.teamCopier.modName'),
     icon: clipboardIcon,
     modId: MOD_ID,
     tooltip: t('mods.teamCopier.buttonTooltip'),
@@ -1069,7 +1069,7 @@ function showTeamLoadedNotification(data) {
     const teamSize = data.board ? data.board.length : 0;
     
     // Create notification message
-    const message = t('mods.teamCopier.loadedSharedTeam').replace('{count}', teamSize).replace('{map}', mapName).replace('{region}', regionName);
+    const message = t('mods.teamCopier.loadedSharedTeam', { count: teamSize, map: mapName, region: regionName });
     
     showNotification(message, 'success', 4000);
   } catch (error) {

@@ -194,27 +194,13 @@
     // in flight fires a duplicate batch that fails with "User version mismatch".
     let plantEatInFlight = 0;
     let plantEatLastSettledAt = 0;
+    let plantEatLastOutcome = 'no plantEat request seen'; // Shown in the Error Log when the plant clicks give up
     const PLANT_EAT_SETTLE_GRACE_MS = 1200;
     let powerSavingModeChangedHandler = null;
     
     // Translation helper
-    const t = (key) => {
-        if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-            return api.i18n.t(key);
-        }
-        // Fallback to key if translation API is not available
-        return key;
-    };
+    const t = (key, params) => api.i18n.t(key, params);
     
-    // Helper for dynamic translation with placeholders
-    const tReplace = (key, replacements) => {
-        let text = t(key);
-        Object.entries(replacements).forEach(([placeholder, value]) => {
-            text = text.replace(`{${placeholder}}`, value);
-        });
-        return text;
-    };
-
     // Dragon Plant Autocollect Constants
     const DRAGON_PLANT_BUTTON_SPRITE_IDS = ['37022', '28689'];
     const MONSTER_SQUEEZER_IMG_SELECTORS = [
@@ -409,10 +395,7 @@
         const templateKey = isEnabled
             ? 'mods.autoseller.lootToastAutodustEnabled'
             : 'mods.autoseller.lootToastAutodustDisabled';
-        const fallbackTemplate = isEnabled
-            ? '{name}: Autodust {stat} enabled'
-            : '{name}: Autodust {stat} disabled';
-        const template = String(t(templateKey) || fallbackTemplate);
+        const template = t(templateKey);
         const statLabel = String(statKey || '').toUpperCase();
         const iconByStat = {
             ad: LOOT_TABLE_ICON_URLS.equipAd,
@@ -2128,7 +2111,7 @@
                 toastContent.style.gap = '4px';
 
                 const introText = document.createElement('span');
-                introText.textContent = t('common.injectedCreature').replace('{name}', creatureName || t('common.creatureFallback'));
+                introText.textContent = t('common.injectedCreature', { name: creatureName || t('common.creatureFallback') });
                 toastContent.appendChild(introText);
 
                 const numericGoldDiff = Number(goldDiff);
@@ -2916,7 +2899,7 @@
         );
         
         const offButton = createToggleButton(
-            t('mods.autoseller.off') || 'Off',
+            t('common.offWord'),
             isOffActive,
             () => handleModeChange(null),
             'red' // Red when active
@@ -3066,7 +3049,7 @@
 
         const sealedGlobalSellRow = createCheckboxLabelInputRow({
             checkboxId: 'autoplant-sealed-global-sell-checkbox',
-            labelText: t('mods.autoseller.autoSellSealedCreatures') || 'Sell or devour sealed creatures',
+            labelText: t('mods.autoseller.autoSellSealedCreatures'),
             checked: autoplantSettings.autoSellSealedCreaturesGlobal === true,
             onCheckboxChange: () => {
                 setSettings({ autoSellSealedCreaturesGlobal: sealedGlobalSellRow.checkbox.checked });
@@ -3077,7 +3060,7 @@
 
         const sealedGlobalInjectRow = createCheckboxLabelInputRow({
             checkboxId: 'autoplant-sealed-global-inject-checkbox',
-            labelText: t('mods.autoseller.autoInjectSealedCreatures') || 'Auto-inject sealed creatures',
+            labelText: t('common.autoInjectSealedCreatures'),
             checked: autoplantSettings.autoInjectSealedCreaturesGlobal === true,
             onCheckboxChange: () => {
                 setSettings({ autoInjectSealedCreaturesGlobal: sealedGlobalInjectRow.checkbox.checked });
@@ -3086,7 +3069,7 @@
         const globalInjectWarningIcon = document.createElement('span');
         globalInjectWarningIcon.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
         globalInjectWarningIcon.style.cursor = 'help';
-        globalInjectWarningIcon.title = t('mods.autoseller.autoInjectWarningTooltip') || 'Auto-inject first tries sealed creatures into awakened same-creature targets (costs gold), then auto-sell/devour only if genes do not increase the awakened creature.';
+        globalInjectWarningIcon.title = t('mods.autoseller.autoInjectWarningTooltip');
         sealedGlobalInjectRow.container.insertBefore(globalInjectWarningIcon, sealedGlobalInjectRow.label);
         genesMainContainer.appendChild(sealedGlobalInjectRow.container);
         placeholder.appendChild(genesMainContainer);
@@ -3112,7 +3095,7 @@
             container: placeholder,
             settingKey: 'autoplantIgnoreList',
             insertBefore: statusArea,
-            actionTitle: t('mods.autoseller.actionTitleSell'),
+            actionTitle: t('common.sell'),
             enableContextMenu: true, // Enable context menu for autoseller
             showKeepRangeLock: true, // Show lock icon for autoseller
             onUpdate: (selectedCreatures) => {
@@ -3146,14 +3129,14 @@
             } else if (currentMode === 'autosell') {
                 modeLabel = t('mods.autoseller.autosellLabel');
             } else {
-                modeLabel = t('mods.autoseller.autoseller') || 'Autoseller';
+                modeLabel = t('mods.autoseller.modName');
             }
             
             const statusKey = isEnabled ? 'mods.autoseller.statusEnabled' : 'mods.autoseller.statusDisabled';
-            let statusText = tReplace(statusKey, { type: modeLabel });
+            let statusText = t(statusKey, { type: modeLabel });
             
             if (isEnabled && ignoredCount > 0) {
-                statusText += ' ' + tReplace('mods.autoseller.statusIgnoring', { count: ignoredCount });
+                statusText += ' ' + t('mods.autoseller.statusIgnoring', { count: ignoredCount });
             }
             
             summary.textContent = statusText;
@@ -3428,29 +3411,29 @@
             const sellEnabled = isSealedTier5SellAllowed(creatureName);
             const injectEnabled = isSealedTier5InjectAllowed(creatureName);
             const ladderOn = isCreatureKeepUpgradeLadderEnabled(creatureName);
-            const onText = t('mods.autoseller.tooltipStateOn') || 'ON';
-            const offText = t('mods.autoseller.tooltipStateOff') || 'OFF';
-            const blockedText = t('mods.autoseller.tooltipBlockedForCreature') || 'blocked';
+            const onText = t('common.on');
+            const offText = t('common.off');
+            const blockedText = t('mods.autoseller.tooltipBlockedForCreature');
             const root = createTooltipRoot();
 
             if (inKeep) {
                 if (keepRange) {
                     appendTooltipIconLine(root, {
-                        text: tReplace('mods.autoseller.tooltipStatusKeepRange', {
+                        text: t('mods.autoseller.tooltipStatusKeepRange', {
                             min: keepRange.min,
                             max: keepRange.max
-                        }) || `KEEP · ${keepRange.min}–${keepRange.max}%`,
+                        }),
                         tone: 'keep'
                     });
                     appendTooltipIconLine(root, {
                         iconUrl: LOOT_TABLE_ICON_URLS.sell,
                         iconActive: true,
-                        text: t('mods.autoseller.tooltipStatusKeepOutside') || 'Outside range → sold/devoured',
+                        text: t('mods.autoseller.tooltipStatusKeepOutside'),
                         tone: 'action'
                     });
                 } else {
                     appendTooltipIconLine(root, {
-                        text: t('mods.autoseller.tooltipStatusKeepAll') || 'KEEP · all genes',
+                        text: t('mods.autoseller.tooltipStatusKeepAll'),
                         tone: 'keep'
                     });
                 }
@@ -3460,10 +3443,10 @@
                 appendTooltipIconLine(root, {
                     iconUrl: LOOT_TABLE_ICON_URLS.squeeze,
                     iconActive: true,
-                    text: tReplace('mods.autoseller.tooltipStatusSqueeze', {
+                    text: t('mods.autoseller.tooltipStatusSqueeze', {
                         min: squeezeMin,
                         max: squeezeMax
-                    }) || `SQUEEZE · ${squeezeMin}–${squeezeMax}%`,
+                    }),
                     tone: 'action'
                 });
             } else {
@@ -3471,9 +3454,9 @@
                 appendTooltipIconLine(root, {
                     iconUrl: LOOT_TABLE_ICON_URLS.sell,
                     iconActive: true,
-                    text: tReplace('mods.autoseller.tooltipStatusSell', {
+                    text: t('mods.autoseller.tooltipStatusSell', {
                         min: sellMinGenes
-                    }) || `SELL/DEVOUR · below ${sellMinGenes}%`,
+                    }),
                     tone: 'action'
                 });
             }
@@ -3481,10 +3464,10 @@
             if (keepRange && !inKeep) {
                 appendTooltipIconLine(root, {
                     iconActive: false,
-                    text: tReplace('mods.autoseller.tooltipKeepRangeInactiveLine', {
+                    text: t('mods.autoseller.tooltipKeepRangeInactiveLine', {
                         min: keepRange.min,
                         max: keepRange.max
-                    }) || `Keep range ${keepRange.min}–${keepRange.max}% · inactive here`,
+                    }),
                     tone: 'keep'
                 });
             }
@@ -3493,8 +3476,8 @@
                 appendTooltipIconLine(root, {
                     iconActive: !inKeep,
                     text: inKeep
-                        ? (t('mods.autoseller.tooltipLadderInactiveLine') || 'Upgrade ladder · inactive in Keep')
-                        : (t('mods.autoseller.tooltipLadderActiveLine') || 'Upgrade ladder · ON (excess sold/squeezed)'),
+                        ? (t('mods.autoseller.tooltipLadderInactiveLine'))
+                        : (t('mods.autoseller.tooltipLadderActiveLine')),
                     tone: inKeep ? 'neutral' : 'action'
                 });
             }
@@ -3507,15 +3490,15 @@
                 appendTooltipIconLine(root, {
                     iconUrl: LOOT_TABLE_ICON_URLS.sealedSell,
                     iconActive: sealedSellActive,
-                    text: `${t('mods.autoseller.tooltipSealedSellShort') || 'Sealed sell'}: ${sealedSellValue}`,
+                    text: `${t('mods.autoseller.tooltipSealedSellShort')}: ${sealedSellValue}`,
                     tone: sealedSellActive ? 'action' : 'keep'
                 });
                 appendTooltipIconLine(root, {
                     iconUrl: LOOT_TABLE_ICON_URLS.sealedInject,
                     iconActive: injectEnabled,
-                    text: `${t('mods.autoseller.tooltipSealedInjectShort') || 'Sealed inject'}: ${
+                    text: `${t('mods.autoseller.tooltipSealedInjectShort')}: ${
                         injectEnabled
-                            ? `${onText} (${t('mods.autoseller.tooltipInjectRunsFirst') || 'runs first'})`
+                            ? `${onText} (${t('mods.autoseller.tooltipInjectRunsFirst')})`
                             : offText
                     }`,
                     tone: injectEnabled ? 'action' : 'keep'
@@ -3529,8 +3512,8 @@
             const inKeep = isIgnoreList === true;
             const keepStats = getAutodusterKeepStats(equipmentName);
             const hasCustom = hasCustomAutodusterStats(equipmentName);
-            const dustLabel = t('mods.autoseller.tooltipEquipDustLabel') || 'dust';
-            const keepStatLabel = t('mods.autoseller.tooltipEquipKeepStatLabel') || 'keep';
+            const dustLabel = t('mods.autoseller.tooltipEquipDustLabel');
+            const keepStatLabel = t('mods.autoseller.tooltipEquipKeepStatLabel');
             const root = createTooltipRoot();
             const statRows = [
                 { key: 'ad', iconUrl: LOOT_TABLE_ICON_URLS.equipAd, label: 'AD' },
@@ -3540,14 +3523,14 @@
 
             if (inKeep) {
                 appendTooltipIconLine(root, {
-                    text: t('mods.autoseller.tooltipStatusEquipKeep') || 'KEEP · not disenchanted',
+                    text: t('mods.autoseller.tooltipStatusEquipKeep'),
                     tone: 'keep'
                 });
                 if (hasCustom) {
                     appendTooltipIconLine(root, {
                         iconUrl: LOOT_TABLE_ICON_URLS.squeeze,
                         iconActive: false,
-                        text: t('mods.autoseller.tooltipEquipCustomInactive') || 'Custom AD/AP/HP rules · inactive here',
+                        text: t('mods.autoseller.tooltipEquipCustomInactive'),
                         tone: 'neutral'
                     });
                 }
@@ -3556,10 +3539,10 @@
 
             const dustCount = statRows.filter((row) => keepStats[row.key] !== true).length;
             const statusText = dustCount === 3
-                ? (t('mods.autoseller.tooltipStatusEquipDustAll') || 'DISENCHANT · all stats')
+                ? (t('mods.autoseller.tooltipStatusEquipDustAll'))
                 : dustCount === 0
-                    ? (t('mods.autoseller.tooltipStatusEquipDustNone') || 'DISENCHANT · all stats kept')
-                    : (t('mods.autoseller.tooltipStatusEquipDustPartial') || 'DISENCHANT · partial');
+                    ? (t('mods.autoseller.tooltipStatusEquipDustNone'))
+                    : (t('mods.autoseller.tooltipStatusEquipDustPartial'));
             appendTooltipIconLine(root, {
                 iconUrl: LOOT_TABLE_ICON_URLS.squeeze,
                 iconActive: dustCount > 0,
@@ -3611,10 +3594,10 @@
             caption.append(makeLine(), text, makeLine());
             scrollContainer.appendChild(caption);
         };
-        const appendOtherDivider = () => appendCaption(t('mods.autoseller.mapPrioritySeparatorLabel') || 'Other', 'text-invalid');
+        const appendOtherDivider = () => appendCaption(t('common.other'), 'text-invalid');
 
         if (separatorIndex > 0) {
-            appendCaption(t('mods.autoseller.mapPriorityCurrentLabel') || 'Current map', 'text-valid');
+            appendCaption(t('mods.autoseller.mapPriorityCurrentLabel'), 'text-valid');
         }
 
         if (separatorIndex === 0 && nonPriorityItems.length > 0) {
@@ -3646,7 +3629,7 @@
                     const indicator = document.createElement('span');
                     indicator.textContent = '🔒';
                     const statusText = isIgnoreList ? t('common.active') : t('common.inactive');
-                    indicator.title = tReplace('mods.autoseller.keepRangeIndicatorTooltip', { min: keepRange.min, max: keepRange.max, status: statusText });
+                    indicator.title = t('mods.autoseller.keepRangeIndicatorTooltip', { min: keepRange.min, max: keepRange.max, status: statusText });
                     indicator.style.fontSize = '10px';
                     indicator.style.flexShrink = '0';
                     // Grey when inactive (in creatures list), colored when active (in ignore list)
@@ -3670,7 +3653,7 @@
             }
 
             // Show tier-5 star indicator only in squeeze context where per-creature sealed behavior is used.
-            const squeezeActionTitleForList = String(t('mods.autoseller.actionTitleSqueeze') || 'Squeeze').toLowerCase();
+            const squeezeActionTitleForList = String(t('mods.autoseller.actionTitleSqueeze')).toLowerCase();
             const isSqueezeContextForList = String(sealedActionVerb || '').trim().toLowerCase() === squeezeActionTitleForList;
             if (isSqueezeContextForList && hasPerCreatureSealedTier5SellOverride(name)) {
                 const sealedIndicator = document.createElement('img');
@@ -3732,7 +3715,7 @@
                     const indicator = document.createElement('span');
                     indicator.textContent = '🔒';
                     const statusText = isIgnoreList ? t('common.inactive') : t('common.active');
-                    indicator.title = tReplace('mods.autoseller.customStatTypeTooltip', { status: statusText });
+                    indicator.title = t('mods.autoseller.customStatTypeTooltip', { status: statusText });
                     indicator.style.fontSize = '10px';
                     indicator.style.flexShrink = '0';
                     // Grey when inactive (in Keep list), colored when active (in Disenchant list)
@@ -3895,7 +3878,7 @@
         openContextMenu = menu;
         
         const desc = document.createElement('div');
-        desc.textContent = t('mods.autoseller.keepRangeDescription') || 'Keep creatures with genes between:';
+        desc.textContent = t('mods.autoseller.keepRangeDescription');
         menu.body.appendChild(desc);
         
         const makePercentInput = (value) => {
@@ -3914,10 +3897,10 @@
         const maxInput = makePercentInput(currentRange ? currentRange.max : String(defaultRangeMax));
         const inputContainer = document.createElement('div');
         inputContainer.style.cssText = 'display: flex; align-items: center; justify-content: center; gap: 6px;';
-        inputContainer.append(minInput, t('mods.autoseller.and') || 'and', maxInput, '%');
+        inputContainer.append(minInput, t('mods.autoseller.and'), maxInput, '%');
         menu.body.appendChild(inputContainer);
 
-        const squeezeActionTitle = String(t('mods.autoseller.actionTitleSqueeze') || 'Squeeze').toLowerCase();
+        const squeezeActionTitle = String(t('mods.autoseller.actionTitleSqueeze')).toLowerCase();
         const normalizedSealedActionVerb = String(sealedActionVerb || '').trim().toLowerCase();
         const isSqueezeContext = normalizedSealedActionVerb === squeezeActionTitle;
         let sealedToggle = null;
@@ -3925,11 +3908,11 @@
         let sealedInjectToggle = null;
         let upgradeLadderToggle = null;
         if (isSqueezeContext) {
-            sealedToggle = menu.check(t('mods.autoseller.autoSqueezeSealedCreatures') || 'Auto-squeeze sealed creatures', isSealedTier5SqueezeAllowed(creatureName));
+            sealedToggle = menu.check(t('mods.autoseller.autoSqueezeSealedCreatures'), isSealedTier5SqueezeAllowed(creatureName));
         } else {
-            sealedSellDenyToggle = menu.check(t('mods.autoseller.dontAutoSellSealedCreature') || "Don't sell or devour sealed creature", sealedSellBlocked);
-            sealedInjectToggle = menu.check(t('mods.autoseller.dontAutoInjectCreature') || "Don't auto-inject creature", !sealedInjectAllowed);
-            upgradeLadderToggle = menu.check(t('mods.autoseller.keepUpgradeLadder') || 'Keep upgrades to level 50', isCreatureKeepUpgradeLadderEnabled(creatureName));
+            sealedSellDenyToggle = menu.check(t('mods.autoseller.dontAutoSellSealedCreature'), sealedSellBlocked);
+            sealedInjectToggle = menu.check(t('mods.autoseller.dontAutoInjectCreature'), !sealedInjectAllowed);
+            upgradeLadderToggle = menu.check(t('mods.autoseller.keepUpgradeLadder'), isCreatureKeepUpgradeLadderEnabled(creatureName));
         }
         
         // Saved once, when the menu closes: these settings sell and squeeze creatures, so a half-made choice
@@ -3980,7 +3963,7 @@
             }
         };
         
-        const clearButton = menu.button(t('common.clear') || 'Clear', () => {
+        const clearButton = menu.button(t('common.clear'), () => {
             cleared = true;
             clearCreatureKeepRange(creatureName);
             clearCreatureKeepUpgradeLadder(creatureName);
@@ -3992,7 +3975,7 @@
         clearButton.disabled = !(currentRange || sealedSellBlocked || isCreatureKeepUpgradeLadderEnabled(creatureName) ||
             hasPerCreatureSealedTier5SellOverride(creatureName) ||
             (getSettings().sealedTier5InjectDenyList || []).includes(creatureName));
-        menu.button(t('common.close') || 'Close', menu.closeMenu, { parent: menu.footer });
+        menu.button(t('common.close'), menu.closeMenu, { parent: menu.footer });
         menu.place();
         
         // Focus first input
@@ -4107,13 +4090,13 @@
             });
         };
         
-        const clearButton = menu.button(t('common.clear') || 'Clear', () => {
+        const clearButton = menu.button(t('common.clear'), () => {
             cleared = true;
             clearAutodusterKeepStats(equipmentName);
             menu.closeMenu();
         }, { parent: menu.footer });
         clearButton.disabled = !hasCustomAutodusterStats(equipmentName);
-        menu.button(t('common.close') || 'Close', menu.closeMenu, { parent: menu.footer });
+        menu.button(t('common.close'), menu.closeMenu, { parent: menu.footer });
         menu.place();
         
         return menu.menu;
@@ -4323,7 +4306,7 @@
     function createCreatureFilterColumns({ container, settingKey, onUpdate, insertBefore, actionTitle = null, enableContextMenu = false, showKeepRangeLock = false }) {
         // Use translation if actionTitle not provided, otherwise use provided value
         if (!actionTitle) {
-            actionTitle = t('mods.autoseller.actionTitleSell');
+            actionTitle = t('common.sell');
         }
         // Load and migrate filter lists
         const allCreatures = [...getAllAutoplantCreatures()];
@@ -4458,7 +4441,7 @@
     function createEquipmentFilterColumns({ container, settingKey, onUpdate, insertBefore, actionTitle = null, enableContextMenu = false }) {
         // Use translation if actionTitle not provided, otherwise use provided value
         if (!actionTitle) {
-            actionTitle = t('mods.autoseller.actionTitleSell');
+            actionTitle = t('common.sell');
         }
         // Get equipment list from equipment database (similar to Better Exaltation Chest)
         function generateEquipmentList() {
@@ -4833,7 +4816,7 @@
             
             const betweenText = document.createElement('span');
             betweenText.className = 'pixel-font-14';
-            betweenText.textContent = t('mods.autoseller.and') || 'and';
+            betweenText.textContent = t('mods.autoseller.and');
             
             const genesInputMax = document.createElement('input');
             genesInputMax.type = 'number';
@@ -4911,7 +4894,7 @@
                 container: section,
                 settingKey: ignoreListKey,
                 insertBefore: statusArea,
-                actionTitle: t('mods.autoseller.actionTitleDisenchant'),
+                actionTitle: t('common.disenchant'),
                 enableContextMenu: true, // Enable context menu for autoduster stat selection
                 onUpdate: () => {
                     // Ignore list is applied during processing
@@ -4944,8 +4927,8 @@
         if (inputMin && inputMax) {
             inputMin.tabIndex = 2;
             inputMax.tabIndex = 3;
-            inputMin.setAttribute('aria-label', tReplace('mods.autoseller.genesMinThreshold', { label: opts.label }));
-            inputMax.setAttribute('aria-label', tReplace('mods.autoseller.genesMaxThreshold', { label: opts.label }));
+            inputMin.setAttribute('aria-label', t('mods.autoseller.genesMinThreshold', { label: opts.label }));
+            inputMax.setAttribute('aria-label', t('mods.autoseller.genesMaxThreshold', { label: opts.label }));
             inputMin.setAttribute('autocomplete', 'off');
             inputMax.setAttribute('autocomplete', 'off');
         }
@@ -5001,15 +4984,15 @@
             if (opts.summaryType === 'Autoduster') {
                 // Autoduster doesn't have gene inputs, just show enabled/disabled status
                 if (checkbox.checked) {
-                    let statusText = t('mods.autoseller.summaryDisenchantingSimple') || 'Disenchanting equipment.';
+                    let statusText = t('mods.autoseller.summaryDisenchantingSimple');
                     const ignoreList = settings.autodusterIgnoreList || [];
                     if (ignoreList.length > 0) {
                         const plural = ignoreList.length === 1 ? '' : 's';
-                        statusText += tReplace('mods.autoseller.ignoringEquipment', { count: ignoreList.length, plural });
+                        statusText += t('mods.autoseller.ignoringEquipment', { count: ignoreList.length, plural });
                     }
                     summary.textContent = statusText;
                 } else {
-                    summary.textContent = tReplace('mods.autoseller.statusDisabled', { type: opts.summaryType });
+                    summary.textContent = t('mods.autoseller.statusDisabled', { type: opts.summaryType });
                 }
                 summary.className = `pixel-font-14 ${checkbox.checked ? 'text-valid' : 'text-invalid'}`;
                 return;
@@ -5021,15 +5004,15 @@
             if (typeof count === 'number') {
                 if (checkbox.checked) {
                     // Autosqueeze only processes serverResults, so no min count needed
-                    let statusText = tReplace('mods.autoseller.summarySqueezingFromRewards', { min: minVal, max: maxVal });
+                    let statusText = t('mods.autoseller.summarySqueezingFromRewards', { min: minVal, max: maxVal });
                     const ignoreList = settings.autosqueezeIgnoreList || [];
                     if (ignoreList.length > 0) {
                         const plural = ignoreList.length === 1 ? '' : 's';
-                        statusText += tReplace('mods.autoseller.ignoringCreatures', { count: ignoreList.length, plural });
+                        statusText += t('mods.autoseller.ignoringCreatures', { count: ignoreList.length, plural });
                     }
                     summary.textContent = statusText;
                 } else {
-                    summary.textContent = tReplace('mods.autoseller.statusDisabled', { type: opts.summaryType });
+                    summary.textContent = t('mods.autoseller.statusDisabled', { type: opts.summaryType });
                 }
                 summary.className = `pixel-font-14 ${checkbox.checked ? 'text-valid' : 'text-invalid'}`;
             }
@@ -5116,7 +5099,7 @@
     // so a missing click can be diagnosed without verbose logging.
     const plantSkipReportedAt = new Map();
     function reportPlantSkip(reason, detail) {
-        const key = `${reason}|${detail || ''}`;
+        const key = `${reason}|${String(detail || '').split('\n')[0]}`; // Later lines hold changing state
         const now = Date.now();
         if (now - (plantSkipReportedAt.get(key) || 0) < 60000) return;
         plantSkipReportedAt.set(key, now);
@@ -5194,8 +5177,10 @@
                     logAutosellerDebug('Devour', `plantEat request (body parse failed: ${e.message})`);
                 }
                 plantEatInFlight += 1;
+                plantEatLastOutcome = `request sent (${devourRequestCount} creatures), no answer yet`;
                 return originalFetch.apply(this, args).then(response => {
                     noteApiRateLimit(response, urlStr);
+                    plantEatLastOutcome = `HTTP ${response.status} (${devourRequestCount} creatures)`;
                     // Clone the response so we can read it without affecting the original
                     const clonedResponse = response.clone();
                     if (!response.ok) {
@@ -5208,6 +5193,7 @@
                         try {
                             if (data && Array.isArray(data) && data[0]?.error) {
                                 const errMsg = data[0].error?.json?.message || 'unknown error';
+                                plantEatLastOutcome = `HTTP ${response.status}: ${String(errMsg).slice(0, 200)}`;
                                 logAutosellerDebug('Devour', `plantEat error response: ${errMsg}`);
                                 console.warn(`[Autoseller] plantEat error response: ${errMsg}`);
                             }
@@ -5263,6 +5249,9 @@
                     });
 
                     return response;
+                }).catch((error) => {
+                    plantEatLastOutcome = `request failed: ${error?.message || error}`;
+                    throw error;
                 }).finally(() => {
                     plantEatInFlight = Math.max(0, plantEatInFlight - 1);
                     plantEatLastSettledAt = Date.now();
@@ -6859,7 +6848,7 @@
             const menuItems = [
                 { 
                     id: 'autoplant', 
-                    label: t('mods.autoseller.autoseller') || 'Autoseller',
+                    label: t('mods.autoseller.modName'),
                     icon: 'https://bestiaryarena.com/assets/icons/goldpile.png',
                     iconSize: { width: 12, height: 12 },
                     selected: categoryId === 'autoplant',
@@ -6875,7 +6864,7 @@
                 },
                 { 
                     id: 'autoduster', 
-                    label: t('mods.autoseller.autodusterLabel') || 'Autoduster',
+                    label: t('mods.autoseller.autodusterLabel'),
                     icon: 'https://bestiaryarena.com/assets/icons/equips.png',
                     iconSize: { width: 9, height: 9 },
                     selected: categoryId === 'autoduster',
@@ -6895,7 +6884,7 @@
                 } else if (categoryId === 'autosqueeze') {
                     sectionContent = createSettingsSection({
                         label: t('mods.autoseller.autosqueezeSectionLabel'),
-                        inputLabel: t('mods.autoseller.genesInputLabel'),
+                        inputLabel: t('common.genes'),
                         desc: '', // Description removed
                         tooltip: t('mods.autoseller.autosqueezeSectionTooltip'),
                         inputMin: 80,
@@ -6909,7 +6898,7 @@
                 } else if (categoryId === 'autoduster') {
                     sectionContent = createSettingsSection({
                         label: t('mods.autoseller.autodustSectionLabel'),
-                        inputLabel: t('mods.autoseller.genesInputLabel'),
+                        inputLabel: t('common.genes'),
                         desc: '', // Description removed
                         tooltip: t('mods.autoseller.autodustSectionTooltip'),
                         inputMin: 80,
@@ -7093,7 +7082,7 @@
             
             window.BAPanelStyle.ensureStyles();
             let modalInstance = api.ui.components.createModal({
-                title: t('mods.autoseller.modalTitle'),
+                title: t('mods.autoseller.modName'),
                 width: modalDimensions.width,
                 height: modalDimensions.height,
                 content: content,
@@ -7218,7 +7207,7 @@
             const btn = document.createElement('button');
             btn.className = `${UI_CONSTANTS.CSS_CLASSES.AUTOSELLER_NAV_BTN} focus-style-visible pixel-font-16 relative my-px flex items-center gap-1.5 border border-solid border-transparent px-1 py-0.5 active:frame-pressed-1 data-[selected="true"]:frame-pressed-1 hover:text-whiteExp data-[selected="true"]:text-whiteExp @[120px]:px-2 sm:px-2 sm:py-0.5`;
             btn.setAttribute('data-selected', 'false');
-            btn.innerHTML = `<img src="https://bestiaryarena.com/assets/icons/goldpile.png" alt="${t('mods.autoseller.navButton')}" class="${UI_CONSTANTS.CSS_CLASSES.AUTOSELLER_NAV_ICON_FALLBACK}"><span class="hidden @[250px]:inline sm:inline">${t('mods.autoseller.navButton')}</span>`;
+            btn.innerHTML = `<img src="https://bestiaryarena.com/assets/icons/goldpile.png" alt="${t('mods.autoseller.modName')}" class="${UI_CONSTANTS.CSS_CLASSES.AUTOSELLER_NAV_ICON_FALLBACK}"><span class="hidden @[250px]:inline sm:inline">${t('mods.autoseller.modName')}</span>`;
             btn.onclick = openAutosellerModal;
             
             li.appendChild(btn);
@@ -8014,7 +8003,7 @@
         badge.textContent = 'auto';
         badge.title = categoryId === 'autosqueeze'
             ? t('mods.autoseller.autosqueezeLabel')
-            : t('mods.autoseller.navButton');
+            : t('mods.autoseller.modName');
         badge.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -8486,14 +8475,14 @@
                 if (!sellList.includes(rowInfo.name)) sellList.push(rowInfo.name);
                 setSettings({ autoplantIgnoreList: ignoreList, autoplantSellList: sellList });
                 console.log(`[Autoseller] Loot icon toggle: enabled autosell for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastAutosellEnabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastAutosellEnabled', { name: rowInfo.name }));
             } else {
                 const idx = sellList.indexOf(rowInfo.name);
                 if (idx !== -1) sellList.splice(idx, 1);
                 if (!ignoreList.includes(rowInfo.name)) ignoreList.push(rowInfo.name);
                 setSettings({ autoplantIgnoreList: ignoreList, autoplantSellList: sellList });
                 console.log(`[Autoseller] Loot icon toggle: disabled autosell for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastAutosellDisabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastAutosellDisabled', { name: rowInfo.name }));
             }
         } else if (actionKey === 'squeeze') {
             const isKept = isItemKeptByFilterList(rowInfo.name, 'autosqueezeIgnoreList', settings);
@@ -8505,14 +8494,14 @@
                 if (!sellList.includes(rowInfo.name)) sellList.push(rowInfo.name);
                 setSettings({ autosqueezeIgnoreList: ignoreList, autosqueezeSellList: sellList });
                 console.log(`[Autoseller] Loot icon toggle: enabled autosqueeze for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastAutosqueezeEnabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastAutosqueezeEnabled', { name: rowInfo.name }));
             } else {
                 const idx = sellList.indexOf(rowInfo.name);
                 if (idx !== -1) sellList.splice(idx, 1);
                 if (!ignoreList.includes(rowInfo.name)) ignoreList.push(rowInfo.name);
                 setSettings({ autosqueezeIgnoreList: ignoreList, autosqueezeSellList: sellList });
                 console.log(`[Autoseller] Loot icon toggle: disabled autosqueeze for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastAutosqueezeDisabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastAutosqueezeDisabled', { name: rowInfo.name }));
             }
         } else if (actionKey === 'sealedSell') {
             const isAllowed = isSealedTier5SellAllowed(rowInfo.name);
@@ -8520,26 +8509,26 @@
                 setSealedTier5SellBlocked(rowInfo.name, true);
                 setSealedTier5SellAllowed(rowInfo.name, false);
                 console.log(`[Autoseller] Loot icon toggle: disabled sealed sell/devour for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastSealedSellDisabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastSealedSellDisabled', { name: rowInfo.name }));
             } else {
                 setSealedTier5SellBlocked(rowInfo.name, false);
                 setSealedTier5SellAllowed(rowInfo.name, true);
                 console.log(`[Autoseller] Loot icon toggle: enabled sealed sell/devour for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastSealedSellEnabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastSealedSellEnabled', { name: rowInfo.name }));
             }
         } else if (actionKey === 'sealedInject') {
             const isAllowed = isSealedTier5InjectAllowed(rowInfo.name);
             if (isAllowed) {
                 setSealedTier5InjectAllowed(rowInfo.name, false);
                 console.log(`[Autoseller] Loot icon toggle: disabled sealed auto-inject for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastSealedInjectDisabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastSealedInjectDisabled', { name: rowInfo.name }));
             } else {
                 setSealedTier5InjectAllowed(rowInfo.name, true);
                 // Auto-inject and sealed squeeze/sell per-creature toggles are mutually exclusive:
                 // enabling inject clears any sealed squeeze/sell allowance for the same creature.
                 setSealedTier5SellAllowed(rowInfo.name, false);
                 console.log(`[Autoseller] Loot icon toggle: enabled sealed auto-inject for ${rowInfo.name}`);
-                showAutosellerToast(tReplace('mods.autoseller.lootToastSealedInjectEnabled', { name: rowInfo.name }));
+                showAutosellerToast(t('mods.autoseller.lootToastSealedInjectEnabled', { name: rowInfo.name }));
             }
         } else if (actionKey === 'equipAd' || actionKey === 'equipAp' || actionKey === 'equipHp') {
             const stat = actionKey === 'equipAd' ? 'ad' : actionKey === 'equipAp' ? 'ap' : 'hp';
@@ -8596,31 +8585,31 @@
                 const min = settings.autosellGenesMin ?? UI_CONSTANTS.SELL_GENE_MIN;
                 const max = settings.autosellGenesMax ?? UI_CONSTANTS.SELL_GENE_MAX;
                 return active
-                    ? tReplace('mods.autoseller.lootTooltipAutosellActive', { name, min, max })
-                    : tReplace('mods.autoseller.lootTooltipAutosellInactive', { name });
+                    ? t('mods.autoseller.lootTooltipAutosellActive', { name, min, max })
+                    : t('mods.autoseller.lootTooltipAutosellInactive', { name });
             },
             squeeze: () => {
                 const min = settings.autosqueezeGenesMin ?? UI_CONSTANTS.SQUEEZE_GENE_MIN;
                 const max = settings.autosqueezeGenesMax ?? UI_CONSTANTS.SQUEEZE_GENE_MAX;
                 return active
-                    ? tReplace('mods.autoseller.lootTooltipAutosqueezeActive', { name, min, max })
-                    : tReplace('mods.autoseller.lootTooltipAutosqueezeInactive', { name });
+                    ? t('mods.autoseller.lootTooltipAutosqueezeActive', { name, min, max })
+                    : t('mods.autoseller.lootTooltipAutosqueezeInactive', { name });
             },
             sealedSell: () => active
-                ? tReplace('mods.autoseller.lootTooltipSealedSellActive', { name })
-                : tReplace('mods.autoseller.lootTooltipSealedSellInactive', { name }),
+                ? t('mods.autoseller.lootTooltipSealedSellActive', { name })
+                : t('mods.autoseller.lootTooltipSealedSellInactive', { name }),
             sealedInject: () => active
-                ? tReplace('mods.autoseller.lootTooltipSealedInjectActive', { name })
-                : tReplace('mods.autoseller.lootTooltipSealedInjectInactive', { name }),
+                ? t('mods.autoseller.lootTooltipSealedInjectActive', { name })
+                : t('mods.autoseller.lootTooltipSealedInjectInactive', { name }),
             equipAd: () => active
-                ? tReplace('mods.autoseller.lootTooltipEquipAdActive', { name })
-                : tReplace('mods.autoseller.lootTooltipEquipAdInactive', { name }),
+                ? t('mods.autoseller.lootTooltipEquipAdActive', { name })
+                : t('mods.autoseller.lootTooltipEquipAdInactive', { name }),
             equipAp: () => active
-                ? tReplace('mods.autoseller.lootTooltipEquipApActive', { name })
-                : tReplace('mods.autoseller.lootTooltipEquipApInactive', { name }),
+                ? t('mods.autoseller.lootTooltipEquipApActive', { name })
+                : t('mods.autoseller.lootTooltipEquipApInactive', { name }),
             equipHp: () => active
-                ? tReplace('mods.autoseller.lootTooltipEquipHpActive', { name })
-                : tReplace('mods.autoseller.lootTooltipEquipHpInactive', { name })
+                ? t('mods.autoseller.lootTooltipEquipHpActive', { name })
+                : t('mods.autoseller.lootTooltipEquipHpInactive', { name })
         };
         return (labels[actionKey] || (() => ''))();
     }
@@ -10156,7 +10145,9 @@
                 dragonPlantActivateGiveUpForDrop = true;
                 clearDragonPlantActivateRetries();
                 logAutosellerDebug('DragonPlant', `give up for drop=${dropSig} after max attempts`);
-                reportPlantSkip('gave up after max clicks, the plant button is still enabled (clicks have no effect or plantEat keeps failing)', dropSig);
+                reportPlantSkip('gave up after max clicks, the plant button is still enabled (clicks have no effect or plantEat keeps failing)',
+                    `${dropSig}\nlast plantEat: ${plantEatLastOutcome}` +
+                    `${plantEatLastSettledAt ? `, ${Math.round((Date.now() - plantEatLastSettledAt) / 1000)}s ago` : ''}\n${autosellerDebugState()}`);
             }
             return;
         }

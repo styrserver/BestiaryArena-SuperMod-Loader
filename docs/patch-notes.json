@@ -4,6 +4,56 @@
   },
   "notes": [
     {
+      "version": "6.1.2",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "changed",
+          "text": "More Portuguese texts use the game's own wording, and the last English messages are translated."
+        },
+        {
+          "mod": "Better Analytics",
+          "type": "changed",
+          "text": "Ability texts follow the game language, and healing is called \"cura\" in Portuguese."
+        },
+        {
+          "mod": "Better Forge",
+          "type": "fixed",
+          "text": "Waits for a slow game load instead of logging errors and giving up."
+        },
+        {
+          "mod": "Challenges",
+          "type": "added",
+          "text": "New Speedrun tab: race through Rookgaard, on through Carlin, or for the most maps in 10 minutes. You play on a new guest account in a private window with a split timer and no mods; your own account is not touched."
+        },
+        {
+          "mod": "Challenges",
+          "type": "changed",
+          "text": "New window in the game's own look: compact enemy rows, arsenal as icons, one Top 10 with a Global/Personal switch, and your PvPvE rating and queue status. Highscores update right after a win."
+        },
+        {
+          "mod": "Challenges",
+          "type": "fixed",
+          "text": "The global Top 10 no longer loses runs, PvPvE shows why joining failed, and a short connection problem no longer ends a match or resets a rating."
+        },
+        {
+          "mod": "Cyclopedia",
+          "type": "changed",
+          "text": "Fully available in Portuguese, with the game's own wording."
+        },
+        {
+          "mod": "Mod Settings",
+          "type": "fixed",
+          "text": "Auto-hide waits for a slow game load instead of failing, the Error Log no longer fills up while the game server is down, and equipment effects on hover follow the game language."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Automator settings are split into Stamina, Buy, Rewards and Autoplay tabs, with each potion on one line and the potion price shown."
+        }
+      ]
+    },
+    {
       "version": "6.1.1",
       "changes": [
         {

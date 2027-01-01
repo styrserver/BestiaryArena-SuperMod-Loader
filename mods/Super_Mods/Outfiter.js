@@ -10,11 +10,7 @@ console.log('[Outfiter] initializing...');
 // =======================
 
 // Translation helper (api.i18n.t returns the raw key when missing, so keys must exist in both locales)
-const t = (key) => {
-  if (typeof api !== 'undefined' && api.i18n && api.i18n.t) return api.i18n.t(key);
-  if (typeof context !== 'undefined' && context.api && context.api.i18n && context.api.i18n.t) return context.api.i18n.t(key);
-  return key;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 // Store original fetch for cleanup
 let outfiterFetchWrapper = null;
@@ -1069,7 +1065,7 @@ function iconTipFor(event) {
   const y = event.clientY - rect.top;
   if (mountId !== undefined) {
     if (addedMounts.has(Number(mountId)) && x >= rect.width - BADGE.size && y <= BADGE.size) {
-      return t(isSleqqusMount(Number(mountId)) ? 'mods.outfiter.tooltipMountSleqqus' : 'mods.outfiter.tooltipMountNotOwned');
+      return t(isSleqqusMount(Number(mountId)) ? 'mods.outfiter.tooltipMountSleqqus' : 'mods.outfiter.tooltipNotOwned');
     }
     return null;
   }

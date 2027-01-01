@@ -11,7 +11,7 @@
       
       // Use shared translation system via API
       const api = context?.api || window.BestiaryModAPI;
-      const t = (key) => api?.i18n?.t(key) || key;
+      const t = (key, params) => api.i18n.t(key, params);
       
       // Performance constants
       const CONSTANTS = {
@@ -325,7 +325,7 @@
         isSell(text) {
           const header = yasirSectionHeader.normalize(text);
           if (!header) return false;
-          if (header === t('mods.betterYasir.sell')) return true;
+          if (header === t('common.sell')) return true;
           if (/^exchange your items for dust$/i.test(header)) return true;
           if (header === t('mods.betterYasir.exchangeItems')) return true;
           if (/^trocar seus itens por/i.test(header)) return true;
@@ -1105,17 +1105,11 @@
       }
       
       function formatHistoryGoldAmountLabel(amount) {
-        return t('mods.betterYasir.historyCostGold').replace(
-          /\{amount\}/g,
-          priceUtils.formatGroupedNumber(Math.round(amount))
-        );
+        return t('mods.betterYasir.historyCostGold', { amount: priceUtils.formatGroupedNumber(Math.round(amount)) });
       }
       
       function formatHistoryDustAmountLabel(amount) {
-        return t('mods.betterYasir.historyCostDust').replace(
-          /\{amount\}/g,
-          priceUtils.formatGroupedNumber(Math.round(amount))
-        );
+        return t('mods.betterYasir.historyCostDust', { amount: priceUtils.formatGroupedNumber(Math.round(amount)) });
       }
       
       /** Same sentence as saved purchase history (incl. batch/total gold or dust). */
@@ -1132,16 +1126,11 @@
             batchG > 0 &&
             Math.round(batchG) !== Math.round(g)
           ) {
-            costPhrase = t('mods.betterYasir.historyPurchaseGoldBatchAndTotal')
-              .replace(/\{batch\}/g, formatHistoryGoldAmountLabel(batchG))
-              .replace(/\{total\}/g, formatHistoryGoldAmountLabel(g));
+            costPhrase = t('mods.betterYasir.historyPurchaseGoldBatchAndTotal', { batch: formatHistoryGoldAmountLabel(batchG), total: formatHistoryGoldAmountLabel(g) });
           } else {
             costPhrase = formatHistoryGoldAmountLabel(g);
           }
-          return t('mods.betterYasir.successBuyWithCost')
-            .replace(/\{quantity\}/g, String(safeQuantity))
-            .replace(/\{itemName\}/g, itemName)
-            .replace(/\{cost\}/g, costPhrase);
+          return t('mods.betterYasir.successBuyWithCost', { quantity: safeQuantity, itemName, cost: costPhrase });
         }
         if (typeof d === 'number' && d > 0) {
           const batchD = costMeta?.dustBatch;
@@ -1151,20 +1140,13 @@
             batchD > 0 &&
             Math.round(batchD) !== Math.round(d)
           ) {
-            costPhrase = t('mods.betterYasir.historyPurchaseDustBatchAndTotal')
-              .replace(/\{batch\}/g, formatHistoryDustAmountLabel(batchD))
-              .replace(/\{total\}/g, formatHistoryDustAmountLabel(d));
+            costPhrase = t('mods.betterYasir.historyPurchaseDustBatchAndTotal', { batch: formatHistoryDustAmountLabel(batchD), total: formatHistoryDustAmountLabel(d) });
           } else {
             costPhrase = formatHistoryDustAmountLabel(d);
           }
-          return t('mods.betterYasir.successBuyWithCost')
-            .replace(/\{quantity\}/g, String(safeQuantity))
-            .replace(/\{itemName\}/g, itemName)
-            .replace(/\{cost\}/g, costPhrase);
+          return t('mods.betterYasir.successBuyWithCost', { quantity: safeQuantity, itemName, cost: costPhrase });
         }
-        return t('mods.betterYasir.successBuy')
-          .replace(/\{quantity\}/g, String(safeQuantity))
-          .replace(/\{itemName\}/g, itemName);
+        return t('mods.betterYasir.successBuy', { quantity: safeQuantity, itemName });
       }
       
       function appendYasirPurchaseHistoryRecord(itemKey, quantity, costMeta = null) {
@@ -1218,7 +1200,7 @@
           });
     
           const itemName = getItemDisplayName(itemKey, actionButton, { listingQuantity: quantity });
-          const actionText = actionType === 'buy' ? t('mods.betterYasir.buy').toLowerCase() : t('mods.betterYasir.sell').toLowerCase();
+          const actionText = actionType === 'buy' ? t('mods.betterYasir.buy').toLowerCase() : t('common.sell').toLowerCase();
           
           // Calculate the total cost
           let totalCost = 0;
@@ -1264,10 +1246,7 @@
           const forText = t('mods.betterYasir.for');
           const costText = totalCost > 0 ? ` ${forText} ${priceUtils.formatGroupedNumber(totalCost)} ${currency}` : '';
           const confirmKey = actionType === 'buy' ? 'mods.betterYasir.confirmBuy' : 'mods.betterYasir.confirmSell';
-          const confirmText = t(confirmKey)
-            .replace('{quantity}', quantity)
-            .replace('{itemName}', itemName)
-            .replace('{costText}', costText);
+          const confirmText = t(confirmKey, { quantity, itemName, costText });
           msgElem.textContent = confirmText;
           msgElem.style.color = '#ff4d4d';
           actionButton.dataset.confirm = 'pending';
@@ -2028,9 +2007,7 @@
             const safeQuantity = parseInt(quantity) || 1;
             const itemName = getItemDisplayName(itemKey, null, { listingQuantity: safeQuantity });
             const successKey = actionType === 'buy' ? 'mods.betterYasir.successBuy' : 'mods.betterYasir.successSell';
-            const successText = t(successKey)
-              .replace('{quantity}', safeQuantity)
-              .replace('{itemName}', itemName);
+            const successText = t(successKey, { quantity: safeQuantity, itemName });
             
             if (!suppressDefaultSuccessUi) {
               showTooltipMessage(successText, '#32cd32', 5000);
@@ -2633,7 +2610,7 @@
                   });
                 }
                 showTooltipMessage(
-                  t('mods.betterYasir.successSell').replace('{quantity}', quantity).replace('{itemName}', 'Booster Pack'),
+                  t('mods.betterYasir.successSell', { quantity, itemName: 'Booster Pack' }),
                   '#32cd32',
                   5000
                 );
@@ -2900,7 +2877,7 @@
             handleError(error, `${itemKey} ${actionType} failed`);
             
             // Show error state briefly
-            actionButton.innerHTML = t('mods.betterYasir.error');
+            actionButton.innerHTML = t('common.errorExclaim');
             showTooltipMessage(`${actionType} ${t('mods.betterYasir.failedRetry')}`);
             setTimeout(() => {
               actionButton.innerHTML = originalText;
@@ -3238,10 +3215,10 @@
           return '';
         }
         if (itemKey === 'diceManipulator3') {
-          return t('mods.betterYasir.settingsPoOrderProductDiceRare').replace(/\{bundle\}/g, String(rule.bundle));
+          return t('mods.betterYasir.settingsPoOrderProductDiceRare', { bundle: rule.bundle });
         }
         if (itemKey === 'diceManipulator4') {
-          return t('mods.betterYasir.settingsPoOrderProductDiceMythic').replace(/\{bundle\}/g, String(rule.bundle));
+          return t('mods.betterYasir.settingsPoOrderProductDiceMythic', { bundle: rule.bundle });
         }
         if (itemKey === 'recycleRune') {
           return t('mods.betterYasir.settingsPoOrderProductRecycleRune');
@@ -4017,8 +3994,8 @@
         im.className = 'pixelated better-yasir-po-currency-icon';
         im.alt =
           parts.kind === 'gold'
-            ? t('mods.betterYasir.settingsPoCurrencyGoldIconAlt')
-            : t('mods.betterYasir.settingsPoCurrencyDustIconAlt');
+            ? t('common.gold')
+            : t('common.dust');
         im.src = parts.kind === 'gold' ? YASIR_PO_GOLD_ICON_SRC : YASIR_PO_DUST_ICON_SRC;
         wrap.appendChild(im);
         targetEl.appendChild(wrap);
@@ -4081,14 +4058,14 @@
           { key: 'diceManipulator4', labelKey: 'mods.betterYasir.settingsPoItemDiceMythic', rarityClass: 'text-rarity-4', kind: 'dice', rarity: 4 },
           {
             key: 'recycleRune',
-            labelKey: 'mods.betterYasir.settingsPoItemRecycleRune',
+            labelKey: 'mods.betterYasir.settingsPoOrderProductRecycleRune',
             rarityClass: '',
             kind: 'icon',
             icon: 'https://bestiaryarena.com/assets/icons/rune-recycle.png'
           },
           {
             key: 'exaltationChest',
-            labelKey: 'mods.betterYasir.settingsPoItemExaltationChest',
+            labelKey: 'mods.betterYasir.settingsPoOrderProductExaltationChest',
             rarityClass: 'text-rarity-5',
             kind: 'icon',
             icon: 'https://bestiaryarena.com/assets/icons/exaltation-chest.png'
@@ -4406,7 +4383,7 @@
         composerLineBuy.className = 'better-yasir-po-line';
         
         const buyLbl = document.createElement('span');
-        buyLbl.textContent = t('mods.betterYasir.settingsPoBuy');
+        buyLbl.textContent = t('mods.betterYasir.buy');
         composerLineBuy.appendChild(buyLbl);
         
         const qtyComposerInput = createYasirPoNumberInput('mods.betterYasir.settingsPoQtyAriaDiceRare', 'better-yasir-po-qty-input');
@@ -4499,13 +4476,12 @@
             priceComposerInput.style.display = 'none';
             whenSuffix.style.display = 'none';
             priceLineDust.style.display = '';
-            priceLineDust.textContent = t('mods.betterYasir.settingsPoComposerDustClause')
-              .replace(/\{dust\}/g, formatYasirPoAmount(rule.perUnit));
+            priceLineDust.textContent = t('mods.betterYasir.settingsPoComposerDustClause', { dust: formatYasirPoAmount(rule.perUnit) });
             const dustPick = PO_PICKER_ITEMS.find((e) => e.key === key);
             const dustItemLab = dustPick ? t(dustPick.labelKey) : '';
             composerEditor.setAttribute(
               'aria-label',
-              `${t('mods.betterYasir.settingsPoBuy')} ${qtyComposerInput.value} ${t('mods.betterYasir.settingsPoOf')} ${dustItemLab}. ${priceLineDust.textContent}`
+              `${t('mods.betterYasir.buy')} ${qtyComposerInput.value} ${t('mods.betterYasir.settingsPoOf')} ${dustItemLab}. ${priceLineDust.textContent}`
             );
           } else {
             priceLineDust.style.display = 'none';
@@ -4528,9 +4504,7 @@
               }
               priceComposerInput.setAttribute(
                 'aria-label',
-                t('mods.betterYasir.settingsPoPriceInputAria')
-                  .replace(/\{min\}/g, formatYasirPoAmount(bounds.min))
-                  .replace(/\{max\}/g, formatYasirPoAmount(bounds.max))
+                t('mods.betterYasir.settingsPoPriceInputAria', { min: formatYasirPoAmount(bounds.min), max: formatYasirPoAmount(bounds.max) })
               );
             }
             const pickEnt = PO_PICKER_ITEMS.find((e) => e.key === key);
@@ -4541,7 +4515,7 @@
             const suf = t('mods.betterYasir.settingsPoPriceLimitSuffix');
             composerEditor.setAttribute(
               'aria-label',
-              `${t('mods.betterYasir.settingsPoBuy')} ${qtyComposerInput.value} ${t('mods.betterYasir.settingsPoOf')} ${itemLab}. ${lead}${pvShow}${suf}`
+              `${t('mods.betterYasir.buy')} ${qtyComposerInput.value} ${t('mods.betterYasir.settingsPoOf')} ${itemLab}. ${lead}${pvShow}${suf}`
             );
           }
         }
@@ -4759,7 +4733,7 @@
           line1.className = 'better-yasir-po-row-order-line';
           
           const spanBuy = document.createElement('span');
-          spanBuy.textContent = t('mods.betterYasir.settingsPoBuy');
+          spanBuy.textContent = t('mods.betterYasir.buy');
           line1.appendChild(spanBuy);
           
           const spanQty = document.createElement('span');
@@ -5109,7 +5083,7 @@
         // Try multiple ways to find the Yasir modal
         let modal = null;
         const buyLabel = t('mods.betterYasir.buy');
-        const sellLabel = t('mods.betterYasir.sell');
+        const sellLabel = t('common.sell');
         
         const matchesYasirWidgetBottom = (w) => yasirSectionHeader.isYasirShopWidget(w);
         
@@ -5214,7 +5188,7 @@
               header.style.color = '#32cd32'; // Green color
             } 
             else if (yasirSectionHeader.isSell(text)) {
-              header.textContent = t('mods.betterYasir.sell');
+              header.textContent = t('common.sell');
               header.style.textAlign = 'center';
               header.style.color = '#ff4d4d'; // Red color
             }

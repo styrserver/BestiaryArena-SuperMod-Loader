@@ -5,7 +5,8 @@
  * `database/`), defaults and hidden entries are known mods, and every visible mod has a popup description in
  * both locales. Also guards toasts: every mod uses the shared stack in content/ba-shared.js
  * (window.BAToast.show), with a translated mod name. And guards translations: both locales have the same keys
- * and placeholders, every key the code names exists, and no key is unused. Local only, no network.
+ * and placeholders, every key the code names exists, and no key is unused. Texts kept in Portuguese
+ * beside the English in database/*.js (items, combat labels, map rules) must be complete. Local only, no network.
  *
  * Usage:
  *   node tools/check-mod-lists.mjs
@@ -14,6 +15,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import { ROOT, listScripts } from './lib.mjs';
 
 await import('../content/mod-registry.js');
@@ -173,6 +175,17 @@ const API_ONLY_ACTIONS = new Set(['registerScript', 'toggleScript', 'removeScrip
       else if (quote !== '`') problems.push(`${file}:${src.slice(0, m.index).split('\n').length} uses "${key}", which is not in the locale files`);
     }
   }
+  // The Cyclopedia reads its texts with ui('key') and ui(`prefix.${...}`): mods.cyclopedia.<key>
+  const cyclopedia = sources.find(([file]) => file.endsWith('/Cyclopedia.js'))[1];
+  for (const m of cyclopedia.matchAll(/\bui\(([^()]*?\? )?'([\w.]+)'(?: : '([\w.]+)')?/g)) {
+    for (const key of [m[2], m[3]].filter(Boolean).map((k) => `mods.cyclopedia.${k}`)) {
+      if (key in en) named.add(key);
+      else problems.push(`Cyclopedia.js uses "${key}", which is not in the locale files`);
+    }
+  }
+  for (const [, prefix] of cyclopedia.matchAll(/\bui\(`([\w.]+)\$\{/g)) {
+    if (!keys.some((k) => k.startsWith(`mods.cyclopedia.${prefix}`))) problems.push(`Cyclopedia.js builds a key from "mods.cyclopedia.${prefix}", which is not in the locale files`);
+  }
   // checked above (popup.modDescriptions); kept for the next event competition (tblLeague)
   const UNUSED_OK = ['popup.modDescriptions.', 'mods.betterUI.tblLeague'];
   // A built key counts as used when the part after the prefix is a word in the code, whole or after a `head_${...}` piece.
@@ -186,6 +199,72 @@ const API_ONLY_ACTIONS = new Set(['registerScript', 'toggleScript', 'removeScrip
     const built = [...prefixes].some((p) => key.startsWith(p) && key.slice(p.length).split('.').every((part) => isWord(part, !p.endsWith('.'))));
     if (!built) problems.push(`"${key}" is in the locale files but no code uses it: remove it from both`);
   }
+}
+
+// data files with Portuguese beside the English (items, combat labels, map rules): every English text has its Portuguese
+{
+  // The databases are browser scripts: run them with only the globals they need
+  const load = (file) => {
+    const sandbox = { console: { log() {}, warn() {}, error() {}, info() {}, debug() {} }, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, addEventListener() {}, document: { addEventListener() {}, querySelectorAll: () => [] }, BAWait: { gameState() {} } };
+    sandbox.window = sandbox.self = sandbox.globalThis = sandbox;
+    vm.runInNewContext(`${readFileSync(join(ROOT, 'database', file), 'utf8')}
+;globalThis.__tables = {
+      combat: typeof CREATURE_COMBAT_DATA === 'undefined' ? null : CREATURE_COMBAT_DATA,
+      getGazerSources: typeof getGazerSources === 'undefined' ? null : getGazerSources,
+      describe: typeof describeCreatureCombatSections === 'undefined' ? null : describeCreatureCombatSections,
+      describeSummon: typeof describeSummonOwnerRows === 'undefined' ? null : describeSummonOwnerRows,
+      labelsPt: typeof COMBAT_LABELS_PT === 'undefined' ? null : COMBAT_LABELS_PT,
+      notes: typeof ROOM_SCRIPT_NOTES === 'undefined' ? null : ROOM_SCRIPT_NOTES,
+      notesPt: typeof ROOM_SCRIPT_NOTES_PT === 'undefined' ? null : ROOM_SCRIPT_NOTES_PT,
+      king: typeof KING_ROOM_NOTE === 'undefined' ? null : [KING_ROOM_NOTE, KING_ROOM_NOTE_PT],
+      abilityNotes: typeof CREATURE_ABILITY_NOTES === 'undefined' ? null : CREATURE_ABILITY_NOTES,
+      abilityNotesPt: typeof CREATURE_ABILITY_NOTES_PT === 'undefined' ? null : CREATURE_ABILITY_NOTES_PT
+    };`, sandbox);
+    return sandbox;
+  };
+  const sameShape = (where, english, portuguese) => {
+    if (!portuguese) return problems.push(`${where}: no Portuguese text`);
+    const shape = (text) => [text.split('\n').length, ...(text.match(/\d+/g) || [])].join(' ');
+    if (shape(english) !== shape(portuguese)) problems.push(`${where}: line count or numbers differ between English and Portuguese`);
+  };
+  const compareNotes = (name, english, portuguese) => {
+    for (const [key, text] of Object.entries(english)) sameShape(`${name}.${key}`, text, portuguese[key]);
+    for (const key of Object.keys(portuguese)) if (!(key in english)) problems.push(`${name}_PT.${key} has no English text`);
+  };
+
+  const inventory = load('inventory-database.js').inventoryDatabase;
+  const toKey = (text) => text.replace(inventory.textSlot, '#');
+  const creatures = load('creature-database.js');
+  const itemTexts = [
+    ...Object.keys(inventory.categories), ...Object.keys(inventory.storeTabs), ...Object.keys(inventory.variants),
+    ...['', 'albino gazer'].flatMap((name) => inventory.splitSources(creatures.__tables.getGazerSources(name))),
+    ...Object.values(inventory.tooltips).flatMap((tip) => [
+      tip.displayName, tip.note, ...(tip.text || '').split('\n\n'), ...inventory.splitSources(tip.obtain),
+      ...(tip.rewards || []).map((reward) => reward.name || reward.creature)
+    ])
+  ].filter(Boolean);
+  const itemKeys = new Set(itemTexts.map(toKey));
+  for (const key of Object.keys(inventory.textPt)) if (!itemKeys.has(key)) problems.push(`inventory-database.js: no English text uses the Portuguese of ${JSON.stringify(key)}`);
+  const slots = (text) => (text.match(/#/g) || []).length;
+  for (const key of itemKeys) {
+    const portuguese = inventory.textPt[key];
+    if (!portuguese) problems.push(`inventory-database.js: no Portuguese for ${JSON.stringify(key)}`);
+    else if (slots(key) !== slots(portuguese)) problems.push(`inventory-database.js: "#" count differs for ${JSON.stringify(key)}`);
+  }
+
+  const { combat, describe, describeSummon, labelsPt } = creatures.__tables;
+  const labels = new Set();
+  const addLabels = (rows) => rows?.forEach(({ label }) => labels.add(label.replace(/ scaling$/, '')));
+  for (const [id, data] of Object.entries(combat)) {
+    for (const [, rows] of describe(id, String, true, { ap: 50, ad: 50 }) || []) addLabels(rows);
+    (data.s || []).forEach((summon) => addLabels(describeSummon(id, summon, String)));
+  }
+  for (const label of labels) if (!(label in labelsPt)) problems.push(`creature-database.js: COMBAT_LABELS_PT has no "${label}"`);
+
+  const { notes, notesPt, king } = load('maps-database.js').__tables;
+  compareNotes('ROOM_SCRIPT_NOTES', notes, notesPt);
+  sameShape('KING_ROOM_NOTE', ...king);
+  compareNotes('CREATURE_ABILITY_NOTES', creatures.__tables.abilityNotes, creatures.__tables.abilityNotesPt);
 }
 
 // every listed mod needs a file

@@ -4,10 +4,7 @@
   console.log('[Better Rune Recycler] Mod loaded');
 
   // Translation helper (use api from loader, context, or BestiaryModAPI)
-  const t = (key) => {
-    const a = (typeof api !== 'undefined' && api) ? api : (typeof context !== 'undefined' && context && context.api) ? context.api : window.BestiaryModAPI;
-    return (a && a.i18n && typeof a.i18n.t === 'function') ? a.i18n.t(key) : key;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
 
   // =====================================================
   // Constants and Configuration
@@ -503,7 +500,7 @@
     const sacrifice = buildSacrificeArray(recyclingConfig);
 
     const statusTotal = useMaxCycles ? t('mods.betterRuneRecycler.maxCheckboxLabel') : String(totalCycles);
-    updateStatusMessage(useMaxCycles ? t('mods.betterRuneRecycler.startingRecyclingMax') : t('mods.betterRuneRecycler.startingRecycling').replace('{total}', statusTotal), 'info');
+    updateStatusMessage(useMaxCycles ? t('mods.betterRuneRecycler.startingRecyclingMax') : t('mods.betterRuneRecycler.startingRecycling', { total: statusTotal }), 'info');
     updateStartStopButton(true);
 
     let i = 0;
@@ -511,12 +508,12 @@
       if (!recycleInProgress) return false;
       if (!isRuneRecyclerModalOpen()) {
         recycleInProgress = false;
-        updateStatusMessage(t('mods.betterRuneRecycler.stoppedAtCycle').replace('{current}', String(i)).replace('{total}', statusTotal), 'warning');
+        updateStatusMessage(t('mods.betterRuneRecycler.stoppedAtCycle', { current: i, total: statusTotal }), 'warning');
         return false;
       }
       if (useMaxCycles && !canDoOneMoreCycle()) return false;
 
-      updateStatusMessage(t('mods.betterRuneRecycler.recyclingProgress').replace('{current}', String(i + 1)).replace('{total}', statusTotal), 'info');
+      updateStatusMessage(t('mods.betterRuneRecycler.recyclingProgress', { current: i + 1, total: statusTotal }), 'info');
 
       const useBlankThisCycle = recyclingConfig.useBlankRune && getRuneCount('runeBlank') > 0 && getPlayerGold() >= BLANK_RUNE_GOLD_COST;
 
@@ -532,7 +529,7 @@
         }
         updateStatsForBlankRune(blankResult);
         if (!blankResult.success) {
-          updateStatusMessage(t('mods.betterRuneRecycler.errorAtCycle').replace('{current}', String(i + 1)).replace('{error}', blankResult.error || ''), 'error');
+          updateStatusMessage(t('mods.betterRuneRecycler.errorAtCycle', { current: i + 1, error: blankResult.error || '' }), 'error');
           recycleInProgress = false;
           return false;
         }
@@ -540,7 +537,7 @@
         const result = await performRuneRecycle(sacrifice[0], sacrifice[1], sacrifice[2]);
         updateStats(result, sacrifice);
         if (!result.success) {
-          updateStatusMessage(t('mods.betterRuneRecycler.errorAtCycle').replace('{current}', String(i + 1)).replace('{error}', result.error || ''), 'error');
+          updateStatusMessage(t('mods.betterRuneRecycler.errorAtCycle', { current: i + 1, error: result.error || '' }), 'error');
           recycleInProgress = false;
           return false;
         }
@@ -579,11 +576,11 @@
     const totalDisplayForMessage = recyclingStats.totalCyclesTarget != null ? String(recyclingStats.totalCyclesTarget) : statusTotal;
     if (recycleInProgress) {
       recycleInProgress = false;
-      updateStatusMessage(t('mods.betterRuneRecycler.completedCycles').replace('{completed}', String(completedThisRun)).replace('{total}', totalDisplayForMessage), 'success');
+      updateStatusMessage(t('mods.betterRuneRecycler.completedCycles', { completed: completedThisRun, total: totalDisplayForMessage }), 'success');
       updateStartStopButton(false);
       updateInventoryDisplay();
     } else {
-      updateStatusMessage(t('mods.betterRuneRecycler.stoppedAtCycle').replace('{current}', String(completedThisRun)).replace('{total}', totalDisplayForMessage), 'warning');
+      updateStatusMessage(t('mods.betterRuneRecycler.stoppedAtCycle', { current: completedThisRun, total: totalDisplayForMessage }), 'warning');
       updateStartStopButton(false);
     }
   }
@@ -692,7 +689,7 @@
         <div class="relative grid h-full place-items-center">
           ${borderDiv}
           <img src="/assets/icons/rune-recycle.png" alt="Better Rune Recycler" style="width: 32px; height: 32px; object-fit: contain; position: relative; z-index: 2;">
-          <div class="revert-pixel-font-spacing pointer-events-none absolute bottom-[3px] right-px flex h-2.5" style="z-index: 3;"><span class="relative" style="line-height: 1; font-size: 12px; color: #fff; font-family: 'Yalla', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; font-weight: 600; text-shadow: -1px 0 0 #000, 1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000; text-align: left; display: inline-block; width: 100%;" translate="no">${t('mods.betterRuneRecycler.buttonLabelAuto')}</span></div>
+          <div class="revert-pixel-font-spacing pointer-events-none absolute bottom-[3px] right-px flex h-2.5" style="z-index: 3;"><span class="relative" style="line-height: 1; font-size: 12px; color: #fff; font-family: 'Yalla', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; font-weight: 600; text-shadow: -1px 0 0 #000, 1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000; text-align: left; display: inline-block; width: 100%;" translate="no">${t('common.auto')}</span></div>
         </div>
       </div>
     `;
@@ -905,7 +902,7 @@
           const columns = createEl('div', 'brr-columns');
           columns.append(
             createColumn(t('mods.betterRuneRecycler.configuration'), getConfigContent(), 'brr-config'),
-            createColumn(t('mods.betterRuneRecycler.statistics'), getStatsContent(), 'brr-stats')
+            createColumn(t('common.statistics'), getStatsContent(), 'brr-stats')
           );
           contentDiv.appendChild(columns);
           
@@ -1243,16 +1240,13 @@
     if (total === 0) {
       updateStatusMessage(t('mods.betterRuneRecycler.noRunesSelected'), 'idle');
     } else if (total !== 3) {
-      updateStatusMessage(t('mods.betterRuneRecycler.mustSelectThree').replace('{total}', String(total)), 'warning');
+      updateStatusMessage(t('mods.betterRuneRecycler.mustSelectThree', { total }), 'warning');
     } else if (recyclingConfig.useMaxCycles) {
       updateStatusMessage(t('mods.betterRuneRecycler.readyMax'));
     } else {
       const cycles = recyclingConfig.cycles;
       const goldCost = cycles * 5000;
-      updateStatusMessage(t('mods.betterRuneRecycler.readyCycles')
-        .replace('{cycles}', String(cycles))
-        .replace('{runes}', String(cycles * 3))
-        .replace('{gold}', window.BestiaryModAPI.i18n.formatNumber(goldCost)));
+      updateStatusMessage(t('mods.betterRuneRecycler.readyCycles', { cycles, runes: cycles * 3, gold: window.BestiaryModAPI.i18n.formatNumber(goldCost) }));
     }
   }
 

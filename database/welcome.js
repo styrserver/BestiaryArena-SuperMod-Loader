@@ -559,7 +559,7 @@ async function showWelcomeModal() {
     const content = buildWelcomeModalContent(await getExtensionVersion());
 
     const modal = api.ui.components.createModal({
-      title: wt('mods.welcome.modalTitle', 'SuperMod Loader'),
+      title: wt('mods.welcome.modName', 'SuperMod Loader'),
       // Eight 48px mod tiles per row; with a scrollbar they shrink a little instead of wrapping.
       width: 'min(484px, calc(100vw - 32px))',
       content,

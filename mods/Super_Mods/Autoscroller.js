@@ -6,10 +6,7 @@
 // =======================
 // MODULE 1: Configuration & Constants
 // =======================
-  const t = (key) => {
-    const modApi = (typeof api !== 'undefined' && api) ? api : (typeof context !== 'undefined' && context && context.api) ? context.api : window.BestiaryModAPI;
-    return (modApi && modApi.i18n && typeof modApi.i18n.t === 'function') ? modApi.i18n.t(key) : key;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
 
   // Game-style inventory count ("4,6K", "11K"); shared helper lives in client.js, fallback covers older loaders
   const formatItemCount = (count) => {
@@ -309,7 +306,7 @@
   
   // Helper function to get proper pluralization for shiny creatures
   function getShinyCreatureText(count) {
-    return count === 1 ? t('mods.autoscroller.shinyCreatureOne') : t('mods.autoscroller.shinyCreatureMany').replace('{count}', count);
+    return count === 1 ? t('mods.autoscroller.shinyCreatureOne') : t('mods.autoscroller.shinyCreatureMany', { count });
   }
   
   // Why the last run ended (renderStatus options), so a late update keeps the reason on screen
@@ -1234,8 +1231,8 @@
   }
   
   /** Text with {count} filled in, singular for 1. Keys are written out in full so check-mod-lists.mjs finds them. */
-  function tCount(count, oneKey, manyKey) {
-    return t(count === 1 ? oneKey : manyKey).replace('{count}', count);
+  function tCount(count, oneKey, manyKey, params) {
+    return t(count === 1 ? oneKey : manyKey, { count, ...params });
   }
   
   /** Session totals as sentences: the status text for tiers 1-4, the hover text of the tier 5 icons. */
@@ -1246,11 +1243,11 @@
     return {
       tierName,
       totalFound,
-      rolled: tCount(autoscrollStats.totalScrolls, 'mods.autoscroller.msgRolledOne', 'mods.autoscroller.msgRolled').replace('{tier}', tierName),
+      rolled: tCount(autoscrollStats.totalScrolls, 'mods.autoscroller.msgRolledOne', 'mods.autoscroller.msgRolled', { tier: tierName }),
       selected: tCount(totalFound, 'mods.autoscroller.msgFoundSelectedOne', 'mods.autoscroller.msgFoundSelected'),
-      shinies: t('mods.autoscroller.msgFoundShinies').replace('{shinies}', getShinyCreatureText(autoscrollStats.shinyCount)),
-      sold: tCount(autoscrollStats.soldMonsters, 'mods.autoscroller.msgSoldOne', 'mods.autoscroller.msgSold').replace('{gold}', autoscrollStats.soldGold),
-      squeezed: tCount(autoscrollStats.squeezedMonsters, 'mods.autoscroller.msgSqueezedOne', 'mods.autoscroller.msgSqueezed').replace('{dust}', autoscrollStats.squeezedDust)
+      shinies: t('mods.autoscroller.msgFoundShinies', { shinies: getShinyCreatureText(autoscrollStats.shinyCount) }),
+      sold: tCount(autoscrollStats.soldMonsters, 'mods.autoscroller.msgSoldOne', 'mods.autoscroller.msgSold', { gold: autoscrollStats.soldGold }),
+      squeezed: tCount(autoscrollStats.squeezedMonsters, 'mods.autoscroller.msgSqueezedOne', 'mods.autoscroller.msgSqueezed', { dust: autoscrollStats.squeezedDust })
     };
   }
   
@@ -1279,12 +1276,12 @@
     const targetReached = reachedCreature || areTierTargetsReached();
     if (notice) messageParts.push(notice);
     else if (activityText) messageParts.push(activityText);
-    else if (!scrollLimitReached && !targetReached) messageParts.push(t('mods.autoscroller.stopped'));
+    else if (!scrollLimitReached && !targetReached) messageParts.push(t('common.stopped'));
     if (scrollLimitReached) {
-      messageParts.push(tCount(autoscrollStats.totalScrolls, 'mods.autoscroller.msgScrollLimitReachedOne', 'mods.autoscroller.msgScrollLimitReached').replace('{limit}', scrollLimit).replace('{tier}', texts.tierName));
+      messageParts.push(tCount(autoscrollStats.totalScrolls, 'mods.autoscroller.msgScrollLimitReachedOne', 'mods.autoscroller.msgScrollLimitReached', { limit: scrollLimit, tier: texts.tierName }));
       if (texts.totalFound > 0) messageParts.push(texts.selected);
     } else if (reachedCreature && !activityText) {
-      messageParts.push(t(autoscrollStats.totalScrolls === 1 ? 'mods.autoscroller.msgTargetReachedOne' : 'mods.autoscroller.msgTargetReached').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature).replace('{rolled}', autoscrollStats.totalScrolls).replace('{tier}', texts.tierName));
+      messageParts.push(t(autoscrollStats.totalScrolls === 1 ? 'mods.autoscroller.msgTargetReachedOne' : 'mods.autoscroller.msgTargetReached', { count: stopConditions.totalCreaturesTarget, creature: reachedCreature, rolled: autoscrollStats.totalScrolls, tier: texts.tierName }));
     } else {
       if (targetReached && !activityText) messageParts.push(t('mods.autoscroller.msgTierTargetsReached'));
       messageParts.push(texts.rolled);
@@ -1391,11 +1388,11 @@
     } else if (scrollLimitReached) {
       addLine(t('mods.autoscroller.msgScrollLimitShort'));
     } else if (reachedCreature) {
-      addLine(t('mods.autoscroller.msgTargetReachedShort').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature));
+      addLine(t('mods.autoscroller.msgTargetReachedShort', { count: stopConditions.totalCreaturesTarget, creature: reachedCreature }));
     } else if (areTierTargetsReached()) {
       addLine(t('mods.autoscroller.msgTierTargetsReached'));
     } else {
-      addLine(t('mods.autoscroller.stopped'));
+      addLine(t('common.stopped'));
     }
     
     const tight = selectedCreatures.length > 0 && autosellNonSelected; // all five totals
@@ -1429,7 +1426,7 @@
       const reachedCreature = findReachedCreature();
       const reason = options.notice
         || getActivityText()
-        || (reachedCreature && t('mods.autoscroller.msgTargetAlreadyReached').replace('{count}', stopConditions.totalCreaturesTarget).replace('{creature}', reachedCreature))
+        || (reachedCreature && t('mods.autoscroller.msgTargetAlreadyReached', { count: stopConditions.totalCreaturesTarget, creature: reachedCreature }))
         || (areTierTargetsReached() && t('mods.autoscroller.msgTierTargetsReached'));
       statusElement.textContent = reason || t('mods.autoscroller.ready');
       return;
@@ -2424,7 +2421,7 @@
     if (!matching.length) {
       const noResults = document.createElement('div');
       noResults.style.cssText = 'color:#A9B0BC;text-align:center;padding:16px;grid-column:1 / -1;';
-      noResults.textContent = t('mods.autoscroller.noCreaturesMatching').replace('{search}', searchValue);
+      noResults.textContent = t('common.noCreaturesFoundMatching', { search: searchValue });
       scrollContainer.appendChild(noResults);
       return;
     }
@@ -2794,7 +2791,7 @@
 
         const pickerCreatures = getAutoscrollPickerCreatures();
         const creaturesBox = createCreatureIconPicker({
-          title: t('mods.autoscroller.sectionCreatures'),
+          title: t('common.creatures'),
           creatures: pickerCreatures,
           selectedCreatures,
           onToggleCreature: (creatureName, isSelected) => {
@@ -2822,7 +2819,7 @@
         col1.appendChild(creaturesBox);
         
         const col2 = createBox({
-          title: t('mods.autoscroller.sectionRules'),
+          title: t('common.rules'),
           content: getRulesColumn()
         });
         col2.classList.add('autoscroller-modal-col2');
@@ -2873,7 +2870,7 @@
           return section;
         };
         const stopSection = makeSection('mods.autoscroller.sectionStop');
-        const optionsSection = makeSection('mods.autoscroller.sectionOptions');
+        const optionsSection = makeSection('common.options');
 
         // One grid per section with the same columns (checkbox | label | field | unit/info), so every
         // field lines up in one column across rows and sections.
@@ -2952,7 +2949,9 @@
           input.value = stopConditions.tierTargets[index] || defaultValues[index];
           
           const creatureText = document.createElement('span');
-          creatureText.textContent = `${rarity.name} creatures.`;
+          creatureText.textContent = t('mods.autoscroller.tierCreatures', {
+            tier: t(`mods.autoscroller.tierName${rarity.name[0].toUpperCase()}${rarity.name.slice(1)}`)
+          });
           creatureText.style.color = rarity.color;
           creatureText.style.whiteSpace = 'nowrap';
           

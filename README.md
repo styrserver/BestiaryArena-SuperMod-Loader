@@ -408,12 +408,12 @@ Automatically manages stamina levels by starting/stopping gameplay (by [btlucas]
 These are community and social mods that enhance player interaction and community features. All 5 OT Mods listed below are included by default in this loader:
 
 #### Challenges
-Randomized challenge runs with leaderboards and replay sharing:
-- **Challenges** button in the top navigation opens the modal (Cyclopedia-sized three-column layout)
-- Roll random challenges: random map, villain creatures, and equipment via slot-reel UI, then start the run in CustomBattle
-- Scoring uses difficulty (allies vs enemies), ticks, and grade bonuses (S+, S, A, B, C, D); runs save $replay() links for sharing
-- Global top-20 leaderboard (Firebase) and personal records (localStorage) with load-setup from leaderboard or personal entries
-- View summary and leaderboard in the modal; load a saved setup to replay challenges
+Speedruns, randomized challenges and PvPvE matches with leaderboards:
+- **Challenges** button in the top navigation opens the window
+- **Speedrun**: race through a category of maps on a new guest account in a private window, with a split timer, no mods and a top 10 per category (your own account is not touched)
+- **Solo**: roll a random map, enemies and your own arsenal, then fight; global top 10 and personal runs, each loadable as a setup
+- **PvPvE**: queue for an opponent, both get the same roll and 3 minutes, with a rating
+- Solo and PvPvE scores use difficulty, ticks, grade and an arsenal bonus; runs save $replay() links for sharing
 
 #### Guilds
 Social guild system for creating and managing player communities:

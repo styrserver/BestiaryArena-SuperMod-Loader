@@ -97,6 +97,52 @@ window.BANativeIcon = window.BANativeIcon || {
 // The game's serverSide.profilePageData API only matches a player name in its exact case, while the profile
 // page route matches any case. Run every name a user typed through BAPlayerName.resolve() before looking it
 // up. An unknown name or a failed request returns the typed name, so the caller's "not found" still applies.
+// `BAGameText.localize(Component)`: a game text component (ability, equipment effect) that renders in the page language.
+// The game reads the language from a React provider at the top of its own tree. state.utils.createUIComponent mounts
+// outside that tree, where the game falls back to English, so this puts the game's provider around the component.
+// Returns the component unchanged on the English page, or when a game update hides the provider (logged once).
+// Wrap only what a player reads: a mod that parses the text may rely on the English.
+window.BAGameText = window.BAGameText || (() => {
+  const wrapped = new WeakMap();
+  let game = null; // { createElement, LanguageProvider }, or false when not found
+
+  const findGame = () => {
+    let webpackRequire = null;
+    window.webpackChunk_N_E?.push([[`ba-game-text-${Date.now()}`], {}, (req) => { webpackRequire = req; }]);
+    // Modules are found by their code, because their numbers change with game updates
+    const load = (pattern) => {
+      const id = Object.keys(webpackRequire?.m || {}).find((key) => pattern.test(String(webpackRequire.m[key])));
+      return id === undefined ? null : webpackRequire(id);
+    };
+    const createElement = load(/\.createElement=[\s\S]*\.useSyncExternalStore=/)?.createElement;
+    const language = load(/createContext\)\(\{locale:"en",isEn:/);
+    const LanguageProvider = Object.values(language || {})
+      .find((value) => typeof value === 'function' && /\.Provider,/.test(String(value)));
+    return createElement && LanguageProvider ? { createElement, LanguageProvider } : false;
+  };
+
+  function localize(Component) {
+    if (!Component || window.BestiaryModAPI?.i18n?.getLocale() !== 'pt-BR') return Component;
+    if (game === null) {
+      try {
+        game = findGame();
+      } catch (error) {
+        game = false;
+        console.warn('[BAGameText] Reading the game language provider failed:', error);
+      }
+      if (!game) console.warn('[BAGameText] Game language provider not found: ability and effect texts stay English');
+    }
+    if (!game) return Component;
+    if (!wrapped.has(Component)) {
+      const { createElement, LanguageProvider } = game;
+      wrapped.set(Component, (props) => createElement(LanguageProvider, { locale: 'pt' }, createElement(Component, props)));
+    }
+    return wrapped.get(Component);
+  }
+
+  return { localize };
+})();
+
 // Gene panel shown when hovering a creature: used by Mod Settings (inventory) and Autoscroller (shinies found).
 window.BAGeneHover = window.BAGeneHover || (() => {
   function statRow(label, value, maxValue, barColor = 'rgb(96, 192, 96)') {
@@ -1463,8 +1509,7 @@ window.BARunsChart = window.BARunsChart || (() => {
   function create({ runs, t, onBarClick, byFloor = false }) {
     const PS = window.BAPanelStyle;
     PS.ensureStyles();
-    const text = (key, values = {}) => Object.entries(values)
-      .reduce((result, [name, value]) => result.replace(`{${name}}`, value), t(`common.runsChart.${key}`));
+    const text = (key, values) => t(`common.runsChart.${key}`, values);
     const best = bestSPlus(runs);
     const root = element(`${PS.classes.inset} pixel-font-14 text-whiteRegular`);
     const title = element('ba-runs-chart-title text-whiteHighlight');
@@ -2930,197 +2975,47 @@ window.SuperModLink = window.SuperModLink || (() => {
   let currentLocale = 'en-US';
   let translations = {};
   let translationsLoaded = false;
-  let languageDetectionAttempts = 0;
-  const MAX_DETECTION_ATTEMPTS = 5;
-  const DETECTION_DELAY = 500; // ms between retries
-  
-  function detectLanguage() {
-    // Primary detection methods (available immediately, most reliable)
-    const htmlLang = document.documentElement.lang;
-    const htmlLangQuery = document.querySelector('html[lang="pt"]');
-    const urlCheck = window.location.href.includes('/pt/');
-    
-    // If primary methods detect Portuguese, return immediately
-    if (htmlLang === 'pt' || htmlLangQuery || urlCheck) {
-      return { isPortuguese: true, method: 'primary' };
-    }
-    
-    // If URL clearly indicates English (no /pt/ and URL structure suggests English), no retry needed
-    const isClearlyEnglish = !urlCheck && (htmlLang === 'en' || htmlLang === '' || !htmlLang);
-    
-    // Secondary detection: Check for Portuguese text content (may not be available immediately)
-    // Only check text if we're uncertain about the language
-    if (document.body && !isClearlyEnglish) {
-      const bodyText = document.body.textContent || document.body.innerText || '';
-      const portugueseIndicators = ['Monstros', 'Iniciar', 'Bestiário', 'Selecionar mapa', 'Sala de Troféus'];
-      const hasPortugueseText = portugueseIndicators.some(text => bodyText.includes(text));
-      
-      if (hasPortugueseText) {
-        return { isPortuguese: true, method: 'text' };
-      }
-    }
-    
-    return { isPortuguese: false, method: isClearlyEnglish ? 'primary' : 'none', isCertain: isClearlyEnglish };
+
+  // The game sets <html lang> on the server ("en" / "pt"), so it is there before any script runs.
+  function isPortuguesePage() {
+    return document.documentElement.lang.toLowerCase().startsWith('pt') || /^\/pt(\/|$)/.test(window.location.pathname);
   }
-  
+
   async function loadTranslations() {
     try {
-      const response = await sendMessageToExtension({
-        action: 'getLocale'
-      });
-      
-      if (response.success) {
-        const detection = detectLanguage();
-        const urlCheck = window.location.href.includes('/pt/');
-        const htmlLang = document.documentElement.lang;
-        const htmlLangQuery = !!document.querySelector('html[lang="pt"]');
-        
-        // If Portuguese detected (by any method), use it immediately
-        if (detection.isPortuguese) {
-          const previousLocale = currentLocale;
-          currentLocale = 'pt-BR';
-          translations = response.translations || {};
-          translationsLoaded = true;
-          
-          console.log('[BestiaryModAPI] Language detected:', {
-            htmlLang,
-            hasPortugueseAttr: htmlLangQuery,
-            urlHasPt: urlCheck,
-            method: detection.method,
-            locale: currentLocale,
-            attempts: languageDetectionAttempts,
-            previousLocale
-          });
-          
-          // Dispatch event (mods can handle locale changes)
-          document.dispatchEvent(new CustomEvent('bestiary-translations-loaded', { 
-            detail: { locale: currentLocale, translations } 
-          }));
-          return;
-        }
-        
-        // Portuguese not detected - determine if we need to retry
-        // If we're certain it's not Portuguese (clearly English from URL/lang), set locale immediately
-        const isCertainEnglish = detection.isCertain === true || detection.method === 'primary';
-        
-        if (isCertainEnglish) {
-          // Always use 'en-US' when English is detected from the page, ignore stored preference
-          // This prevents mixing languages when user switches between English and Portuguese pages
-          currentLocale = 'en-US';
-          translations = response.translations || {};
-          translationsLoaded = true;
-          
-          console.log('[BestiaryModAPI] Language detected (English/certain):', {
-            htmlLang,
-            urlHasPt: urlCheck,
-            hasPortugueseText: false,
-            method: detection.method,
-            locale: currentLocale,
-            isCertainEnglish,
-            storedLocale: response.locale
-          });
-          
-          document.dispatchEvent(new CustomEvent('bestiary-translations-loaded', { 
-            detail: { locale: currentLocale, translations } 
-          }));
-          return;
-        }
-        
-        // Uncertain - check if we should retry text detection
-        if (languageDetectionAttempts < MAX_DETECTION_ATTEMPTS) {
-          languageDetectionAttempts++;
-          
-          // Use 'en-US' as safe default when uncertain (Portuguese wasn't detected, so assume English)
-          // Don't use stored locale to avoid mixing languages
-          const fallbackLocale = 'en-US';
-          
-          // Only update and dispatch if this is the first attempt (to avoid multiple dispatches)
-          if (languageDetectionAttempts === 1) {
-            currentLocale = fallbackLocale;
-            translations = response.translations || {};
-            translationsLoaded = true;
-            
-            console.log('[BestiaryModAPI] Language detection attempt', languageDetectionAttempts, '(retrying):', {
-              htmlLang,
-              urlHasPt: urlCheck,
-              hasPortugueseText: false,
-              method: 'retrying',
-              locale: currentLocale,
-              storedLocale: response.locale
-            });
-            
-            // Dispatch event so mods can start with fallback locale
-            document.dispatchEvent(new CustomEvent('bestiary-translations-loaded', { 
-              detail: { locale: currentLocale, translations } 
-            }));
-          }
-          
-          // Schedule retry if we haven't exceeded max attempts
-          if (languageDetectionAttempts < MAX_DETECTION_ATTEMPTS) {
-            setTimeout(() => {
-              loadTranslations();
-            }, DETECTION_DELAY);
-          }
-          return;
-        }
-        
-        // Final: No Portuguese detected after all attempts (shouldn't reach here if certain)
-        // Always use 'en-US' since Portuguese wasn't detected, ignore stored preference
-        currentLocale = 'en-US';
-        translations = response.translations || {};
-        translationsLoaded = true;
-        
-        console.log('[BestiaryModAPI] Language detection final:', {
-          htmlLang,
-          urlHasPt: urlCheck,
-          hasPortugueseText: false,
-          method: 'fallback',
-          locale: currentLocale,
-          attempts: languageDetectionAttempts,
-          storedLocale: response.locale
-        });
-        
-        document.dispatchEvent(new CustomEvent('bestiary-translations-loaded', { 
-          detail: { locale: currentLocale, translations } 
-        }));
-      }
+      const locale = isPortuguesePage() ? 'pt-BR' : 'en-US';
+      const response = await sendMessageToExtension({ action: 'getLocale', locale });
+      if (!response.success) throw new Error(response.error);
+      currentLocale = locale;
+      translations = response.translations;
+      translationsLoaded = true;
+      console.log('[BestiaryModAPI] Language:', locale);
+      document.dispatchEvent(new CustomEvent('bestiary-translations-loaded', { detail: { locale, translations } }));
     } catch (error) {
-      // Silent error handling
       console.error('[BestiaryModAPI] Error loading translations:', error);
     }
   }
-  
+
   // Load translations immediately when client.js loads (before mods initialize)
   loadTranslations();
-  
-  function translateKey(key, locale = null) {
-    // If translations aren't loaded yet, wait a bit and retry
+
+  /**
+   * Text of a locale key in the game language, `{name}` filled in from `params`. A missing key, or any key before
+   * the translations are loaded, returns the key itself.
+   */
+  function translateKey(key, params) {
     if (!translationsLoaded) {
       console.log('[BestiaryModAPI] Translations not loaded yet, returning key:', key);
-      return key; // Return key temporarily, will update when translations load
-    }
-    
-    const useLocale = locale || currentLocale;
-    
-    if (!translations[useLocale]) {
-      console.warn('[BestiaryModAPI] No translations for locale:', useLocale, 'Available:', Object.keys(translations));
       return key;
     }
-    
-    const keys = key.split('.');
-    let translation = translations[useLocale];
-    
-    for (const k of keys) {
-      if (translation == null || translation[k] === undefined) {
-        console.warn('[BestiaryModAPI] Translation key not found:', key, 'at segment:', k, 'locale:', useLocale);
-        return key;
-      }
-      translation = translation[k];
+    const text = key.split('.').reduce((node, part) => node?.[part], translations);
+    if (text === undefined) {
+      console.warn('[BestiaryModAPI] Translation key not found:', key, 'locale:', currentLocale);
+      return key;
     }
-    
-    return translation;
+    return params && typeof text === 'string' ? text.replace(/\{(\w+)\}/g, (hole, name) => String(params[name] ?? hole)) : text;
   }
-  
+
   // Intl formatters are slow to build and some panels format on every tick, so each locale + options pair is kept.
   const numberFormatters = new Map();
   function formatNumber(value, options, locale = currentLocale) {
@@ -4027,6 +3922,8 @@ window.SuperModLink = window.SuperModLink || (() => {
       t: translateKey,
       getLocale: () => currentLocale,
       getSupportedLocales: () => ['en-US', 'pt-BR'],
+      /** For data files (database/*.js) that keep the Portuguese beside the English: the one of the game language, else English. */
+      pick: (english, portuguese) => (currentLocale === 'pt-BR' && portuguese) || english,
       /**
        * Format a number for display in the game language: "29,677" / "1.7" in English, "29.677" / "1,7" in Portuguese.
        * Never parse the result back or store it.
@@ -4136,6 +4033,13 @@ window.SuperModLink = window.SuperModLink || (() => {
         const response = await sendMessageToExtension({ action: 'openExtensionPopup' });
         if (!response?.success) throw new Error(response?.error || 'Could not open the extension');
         return response.opened;
+      },
+
+      // Opens the game in a private window with only the speedrun timer. Resolves 'opened' | 'notAllowed' | 'unsupported'.
+      openPrivateGame: async function(playerName, category) {
+        const response = await sendMessageToExtension({ action: 'openPrivateGame', playerName, category });
+        if (!response?.success) throw new Error(response?.error || 'Could not open a private window');
+        return response.result;
       },
 
       // Private runs repository (Firebase admins only): one file from a GitHub repo, read with the

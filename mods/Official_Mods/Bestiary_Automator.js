@@ -170,17 +170,7 @@ let currentState = null;
 
 // Translations
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
-const tReplace = (key, replacements) => {
-  let text = t(key);
-  if (replacements && typeof replacements === 'object') {
-    Object.entries(replacements).forEach(([placeholder, value]) => {
-      text = text.replace(new RegExp(`\\{${placeholder}\\}`, 'g'), String(value));
-    });
-  }
-  return text;
-};
-
+const t = (key, params) => api.i18n.t(key, params);
 // State machine helper functions
 const setState = (newState) => {
   const oldState = currentState;
@@ -402,7 +392,7 @@ const showStaminaRestoredToast = (pointsRestored) => {
   paragraph.appendChild(document.createTextNode(before));
   const staminaSpan = document.createElement('span');
   staminaSpan.className = 'text-stamina';
-  staminaSpan.textContent = tReplace('mods.automator.staminaPointsRestored', { points: pointsRestored });
+  staminaSpan.textContent = t('mods.automator.staminaPointsRestored', { points: pointsRestored });
   paragraph.appendChild(staminaSpan);
   paragraph.appendChild(document.createTextNode(after || ''));
   window.BAToast?.show({ mod: t('mods.automator.modName'), message: paragraph, type: 'success', duration: TIMING.TOAST_AUTO_REMOVE });
@@ -1271,7 +1261,7 @@ const showCubeSyncWarningToast = () => {
  */
 const showCubeOpenedToast = (tier, rewardContext = {}) => {
   try {
-    const label = tReplace('mods.automator.cubeOpenedToast', { cube: getSurpriseCubeDisplayName(tier) });
+    const label = t('mods.automator.cubeOpenedToast', { cube: getSurpriseCubeDisplayName(tier) });
     const primary = rewardContext.primaryReward || null;
     const summaryParts = Array.isArray(rewardContext.summaryParts) ? rewardContext.summaryParts : [];
     const mod = t('mods.automator.modName');
@@ -1842,7 +1832,7 @@ const renderAutoBuyWarning = (box = document.getElementById('auto-buy-warning'))
   box.style.display = info?.autoBuy ? 'flex' : 'none';
   if (info) {
     window.BANativeIcon.setText(box.firstElementChild,
-      tReplace('mods.automator.autoBuyWarning', { price: info.price, count: info.autoBought, limit: info.dailyLimit }));
+      t('mods.automator.autoBuyWarning', { price: info.price, count: info.autoBought, limit: info.dailyLimit }));
   }
 };
 
@@ -1900,7 +1890,7 @@ const buyPotionIfOut = async () => {
   const { autoBought, dailyLimit } = store.getInfo();
   window.SuperModLink?.reportPurchase(result, autoBought, dailyLimit);
   if (result.ok) {
-    showAutomatorToastMessage(tReplace('mods.automator.potionBought', { coins: result.spent, count: autoBought, limit: dailyLimit }),
+    showAutomatorToastMessage(t('mods.automator.potionBought', { coins: result.spent, count: autoBought, limit: dailyLimit }),
       TIMING.TOAST_AUTO_REMOVE, 'success', window.BANativeIcon.url('stamina5'));
     if (result.priceChanged) showAutomatorToastMessage(t('mods.automator.potionPriceChanged'), 10000, 'error');
   } else if (result.reason === 'failed') {
@@ -4032,7 +4022,7 @@ const createConfigPanel = () => {
   content.appendChild(createAutoBuyWarning());
 
   // Stamina, with the potions it may use
-  const staminaBody = section('mods.automator.sectionStamina', 'stamina');
+  const staminaBody = section('common.stamina', 'stamina');
   row(staminaBody, 'mods.automator.autoRefillStamina', [checkbox('auto-refill-checkbox', config.autoRefillStamina)]);
   row(staminaBody, 'mods.automator.minimumStaminaLabel',
     [number('min-stamina-input', config.minimumStaminaWithoutRefill, 1, 360)], { indent: true });
@@ -4065,10 +4055,10 @@ const createConfigPanel = () => {
   credit.className = 'ba-cfg-muted';
   credit.style.cssText = 'padding: 3px 6px; text-align: right;';
   const linkHtml = '<a href="https://bestiaryarena.com/profile/whoman2" target="_blank" rel="noopener noreferrer">whoman2</a>';
-  credit.innerHTML = t('mods.automator.madeWithHelp').replace('{link}', linkHtml);
+  credit.innerHTML = t('common.madeWithHelp', { link: linkHtml });
   staminaBody.appendChild(credit);
 
-  const rewardsBody = section('mods.automator.sectionRewards', 'rewards');
+  const rewardsBody = section('common.rewards', 'rewards');
   row(rewardsBody, 'mods.automator.autoCollectSeashell', [checkbox('auto-collect-seashell-checkbox', config.autoCollectSeashell)],
     { info: t('mods.automator.autoCollectSeashellTooltip') });
   row(rewardsBody, 'mods.automator.autoCollectLevelUpRewards',
@@ -4594,27 +4584,29 @@ context.exports = {
 window.bestiaryAutomator = context.exports;
 
 // ---- Remote config interface: this window's settings on the phone page (SuperMods Remote, client.js) ----
-// [remote key, config path, label] and, for numbers, [min, max]. Every change goes through autoSaveConfig().
+// Numbers have min and max. `tab` starts a tab on the phone; what follows belongs to it. Every change goes through autoSaveConfig().
 const REMOTE_POTIONS = [['mini', 'Mini'], ['strong', 'Strong'], ['great', 'Great'], ['ultimate', 'Ultimate'], ['supreme', 'Supreme']];
 const REMOTE_FIELDS = [
-  { heading: 'Stamina' },
-  { key: 'autoRefillStamina', path: 'autoRefillStamina', label: 'Auto-refill Stamina', main: true },
+  { tab: 'Stamina' },
+  { key: 'autoRefillStamina', path: 'autoRefillStamina', label: 'Auto-refill Stamina', main: true, as: 'switch' },
   { key: 'minimumStamina', path: 'minimumStaminaWithoutRefill', label: 'Refill below', min: 1, max: 360 },
   { key: 'nativeStaminaRefill', path: 'useNativeStaminaRefill', label: "Use the game's Stamina Refill", hidden: () => !isNativeRefillerUnlocked() },
-  { heading: 'Potions to use' },
-  ...REMOTE_POTIONS.map(([type, name]) => ({ key: `use_${type}`, path: `potionEnabled.${type}`, label: name })),
-  { heading: 'Save at least' },
-  ...REMOTE_POTIONS.map(([type, name]) => ({ key: `save_${type}`, path: `potionQuantityThresholds.${type}`, label: name, min: 0, max: 1000 })),
-  { heading: 'Buy with Beast Coins' }, // window.BAStore; the same consent as in Mod Settings > Store, asked on the phone
-  { key: 'autoBuyPotions', label: 'Buy automatically when out of stamina potions', main: true, confirm: true,
+  { heading: 'Potions to use (The number is how many to keep)' },
+  ...REMOTE_POTIONS.flatMap(([type, name]) => [
+    { key: `use_${type}`, path: `potionEnabled.${type}`, label: name },
+    { key: `save_${type}`, path: `potionQuantityThresholds.${type}`, label: `Keep ${name}`, min: 0, max: 1000, beside: `use_${type}` }
+  ]),
+  { tab: 'Buy' },
+  { heading: 'Buy with Beast Coins', note: () => `Price: ${window.BAStore.getInfo().price} Beast Coins per potion` }, // window.BAStore; the same consent as in Mod Settings > Store, asked on the phone
+  { key: 'autoBuyPotions', label: 'Buy automatically when out of stamina potions', main: true, as: 'switch', confirm: true,
     get: () => window.BAStore.getInfo().autoBuy, set: (on) => window.BAStore.setAutoBuy(on) },
   { key: 'autoBuyLimit', label: 'Most potions in 24 hours', min: 1, max: window.BAStore?.getInfo().maxLimit,
     confirm: true, get: () => window.BAStore.getInfo().dailyLimit, set: (limit) => window.BAStore.setDailyLimit(limit) },
-  { heading: 'Rewards' },
+  { tab: 'Rewards' },
   { key: 'autoCollectSeashell', path: 'autoCollectSeashell', label: 'Autocollect Daily Seashell', main: true },
   { key: 'autoCollectLevelUpRewards', path: 'autoCollectLevelUpRewards', label: 'Autocollect Level-Up Rewards', main: true },
   { key: 'autoOpenCubes', path: 'autoOpenCubes', label: 'Auto-open Cubes', main: true },
-  { heading: 'Autoplay' },
+  { tab: 'Autoplay' },
   { key: 'autoPlayAfterDefeat', path: 'autoPlayAfterDefeat', label: 'Seamless autoplay', main: true },
   { key: 'fasterAutoplay', path: 'fasterAutoplay', label: 'Faster Autoplay', main: true },
   { key: 'fasterAutoplayMs', path: 'fasterAutoplayMs', label: 'Autoplay delay (ms)', min: FASTER_AUTOPLAY_DELAY_MIN_MS, max: FASTER_AUTOPLAY_DELAY_MAX_MS }
@@ -4625,7 +4617,7 @@ const remoteValue = (field) => (field.get ? field.get() : getNestedProperty(conf
 function remoteGetConfig() {
   const out = {};
   REMOTE_FIELDS.forEach((field) => {
-    if (field.heading) return;
+    if (!field.key) return;
     const value = remoteValue(field);
     out[field.key] = isRemoteNumber(field) ? Math.max(field.min, Math.min(field.max, Math.floor(Number(value)) || 0)) : !!value;
   });
@@ -4638,14 +4630,22 @@ function remoteGetSchema() {
   // One line: the page translates it as a whole. A new limit only spends more while automatic buying is on.
   const confirm = { text: `This spends Beast Coins, a real-money currency, without asking each time: ${store.price} per potion, up to your limit in 24 hours.` };
   const extra = (field) => (field.confirm && (!isRemoteNumber(field) || store.autoBuy) ? { confirm } : {});
+  let tab;
+  const fields = [];
+  REMOTE_FIELDS.forEach((field) => {
+    if (field.tab) { tab = field.tab; return; }
+    if (field.hidden?.()) return;
+    const { key, label, min, max, as, beside } = field;
+    fields.push(field.heading ? { type: 'heading', tab, label: field.note ? `${field.heading} (${field.note()})` : field.heading }
+      : isRemoteNumber(field) ? { key, type: 'number', tab, label, min, max, beside, ...extra(field) }
+        : { key, type: 'bool', tab, label, as, ...extra(field) });
+  });
   return [
     { type: 'headline', label: on ? `${on} on` : 'Off', on: on > 0 }, // the Home tab's summary
-    ...REMOTE_FIELDS.filter((field) => !field.hidden?.()).map((field) => (field.heading ? { type: 'heading', label: field.heading }
-      : isRemoteNumber(field) ? { key: field.key, type: 'number', label: field.label, min: field.min, max: field.max, ...extra(field) }
-        : { key: field.key, type: 'bool', label: field.label, ...extra(field) })),
-    ...(store.autoBuy ? [{ type: 'note', label: `Bought automatically in the last 24 hours: ${store.autoBought} of ${store.dailyLimit}` }] : []),
-    ...(store.autoBuy && !config.autoRefillStamina ? [{ type: 'note', label: 'Automatic buying needs Auto-refill Stamina.' }] : []),
-    ...(config.autoRefillStamina && !hasAnyPotionSelected() ? [{ type: 'note', label: 'Auto-refill Stamina has no potion to use.' }] : [])
+    ...fields,
+    ...(store.autoBuy ? [{ type: 'note', tab: 'Buy', label: `Bought automatically in the last 24 hours: ${store.autoBought} of ${store.dailyLimit}` }] : []),
+    ...(store.autoBuy && !config.autoRefillStamina ? [{ type: 'note', tab: 'Buy', label: 'Automatic buying needs Auto-refill Stamina.' }] : []),
+    ...(config.autoRefillStamina && !hasAnyPotionSelected() ? [{ type: 'note', tab: 'Stamina', label: 'Auto-refill Stamina has no potion to use.' }] : [])
   ];
 }
 
@@ -4654,7 +4654,7 @@ function remoteApply(next) {
   const current = remoteGetConfig();
   const changes = [];
   for (const field of REMOTE_FIELDS) {
-    if (field.heading || next[field.key] === undefined) continue;
+    if (!field.key || next[field.key] === undefined) continue;
     const value = next[field.key];
     const valid = isRemoteNumber(field)
       ? Number.isInteger(value) && value >= field.min && value <= field.max

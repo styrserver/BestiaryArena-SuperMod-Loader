@@ -95,7 +95,7 @@ function schedulePerformanceModeWhenTilesReady() {
 
 // Translations
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // PERFORMANCE MODE FUNCTIONALITY (FORMER LITE MODE)
 
@@ -477,7 +477,7 @@ function togglePerformanceMode() {
 function updatePerformanceButton() {
   const visuallyActive = config.performance.enabled && !powerSavingSuppressed;
   api.ui.updateButton(PERF_TOGGLE_ID, {
-    text: t('mods.customDisplay.perfButtonText'),
+    text: t('mods.customDisplay.perfSectionTitle'),
     primary: visuallyActive,
     tooltip: visuallyActive ? t('mods.customDisplay.perfButtonTooltipEnabled') : t('mods.customDisplay.perfButtonTooltipDisabled')
   });
@@ -721,7 +721,7 @@ function createConfigPanel() {
   // Create and return the config panel
   return api.ui.createConfigPanel({
     id: CONFIG_PANEL_ID,
-    title: t('mods.customDisplay.configTitle'),
+    title: t('mods.customDisplay.configButtonTooltip'),
     modId: MOD_ID,
     content: content,
     buttons: [{ text: t('common.close') }],
@@ -736,7 +736,7 @@ function init() {
   // Add the performance mode toggle button
   api.ui.addButton({
     id: PERF_TOGGLE_ID,
-    text: t('mods.customDisplay.perfButtonText'),
+    text: t('mods.customDisplay.perfSectionTitle'),
     modId: MOD_ID,
     tooltip: config.performance.enabled ? t('mods.customDisplay.perfButtonTooltipEnabled') : t('mods.customDisplay.perfButtonTooltipDisabled'),
     primary: config.performance.enabled,

@@ -7,10 +7,7 @@
 // =======================
 // 1. Configuration & Constants
 // =======================
-  const t = (key) => {
-    const modApi = (typeof api !== 'undefined' && api) ? api : (typeof context !== 'undefined' && context && context.api) ? context.api : window.BestiaryModAPI;
-    return (modApi && modApi.i18n && typeof modApi.i18n.t === 'function') ? modApi.i18n.t(key) : key;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
 
   const defaultConfig = { enabled: true };
   const config = Object.assign({}, defaultConfig, context?.config);
@@ -1173,11 +1170,11 @@
     const filterOptions = ['All', 'Grey', 'Green', 'Blue', 'Purple', 'Yellow'];
     const filterLabelKeys = {
       All: 'common.all',
-      Grey: 'mods.diceRoller.filterGrey',
-      Green: 'mods.diceRoller.filterGreen',
-      Blue: 'mods.diceRoller.filterBlue',
-      Purple: 'mods.diceRoller.filterPurple',
-      Yellow: 'mods.diceRoller.filterYellow'
+      Grey: 'common.grey',
+      Green: 'common.green',
+      Blue: 'common.blue',
+      Purple: 'common.purple',
+      Yellow: 'common.yellow'
     };
     
     addTrackedEventListener(filterBtn, 'click', () => {
@@ -1391,7 +1388,7 @@
             
             font-size: 14px;
           `;
-          noResultsMsg.textContent = t('mods.diceRoller.noCreaturesMatching').replace('{search}', searchValue);
+          noResultsMsg.textContent = t('common.noCreaturesFoundMatching', { search: searchValue });
           scrollArea.appendChild(noResultsMsg);
         } else {
           // Re-render only matching creatures using the helper function
@@ -1704,7 +1701,7 @@
       
       // Level
       const levelDiv = document.createElement('div');
-      levelDiv.textContent = t('mods.diceRoller.levelLabel').replace('{level}', getLevelFromExp(creature.exp));
+      levelDiv.textContent = t('mods.diceRoller.levelLabel', { level: getLevelFromExp(creature.exp) });
       levelDiv.style.color = '#cccccc';
       levelDiv.style.lineHeight = '1.2';
       nameLevelContainer.appendChild(levelDiv);
@@ -2317,7 +2314,7 @@
       if (creature) {
         const currentTier = getCreatureTier(creature);
         if (window.DiceRollerSelectedTier.includes(currentTier)) {
-          updateRollStatus(t('mods.diceRoller.alreadyMatchesTier').replace('{tier}', getExactTierLabel(currentTier, creature)));
+          updateRollStatus(t('mods.diceRoller.alreadyMatchesTier', { tier: getExactTierLabel(currentTier, creature) }));
           return 'already-matched';
         }
       }
@@ -2329,7 +2326,7 @@
         updateRollStatus(error.message);
         throw error;
       }
-      updateRollStatus(t('mods.diceRoller.rollingWithDice').replace('{stats}', availableStats.join(', ')).replace('{tier}', requiredDiceTier));
+      updateRollStatus(t('mods.diceRoller.rollingWithDice', { stats: availableStats.join(', '), tier: requiredDiceTier }));
     }
     
     // Throttle API calls to prevent overwhelming the server
@@ -2528,7 +2525,7 @@
           
           // Check if we have a dice of the required tier selected
           if (!selectedDice.includes(requiredDiceTierForStats)) {
-            updateRollStatus(t('mods.diceRoller.needDiceTier').replace('{tier}', requiredDiceTierForStats).replace('{count}', requiredStatsCount));
+            updateRollStatus(t('mods.diceRoller.needDiceTier', { tier: requiredDiceTierForStats, count: requiredStatsCount }));
             throw new Error(`No dice tier ${requiredDiceTierForStats} selected for ${requiredStatsCount} stats`);
           }
           
@@ -2665,7 +2662,7 @@
         window.DiceRollerCurrentGameId = selectedGameId;
         
         if (window.DiceRollerSelectedTier.includes(currentTier)) {
-          updateRollStatus(t('mods.diceRoller.targetTierReached').replace('{tier}', getExactTierLabel(currentTier, newStats)));
+          updateRollStatus(t('mods.diceRoller.targetTierReached', { tier: getExactTierLabel(currentTier, newStats) }));
           
           // Update creature portrait before returning
           if (typeof rerenderDetails === 'function') {
@@ -2676,7 +2673,7 @@
           return true;
         } else {
           // Continue rolling - update status to show progress
-          updateRollStatus(t('mods.diceRoller.rollingProgress').replace('{current}', currentTier).replace('{percent}', getStatPercent(newStats)));
+          updateRollStatus(t('mods.diceRoller.rollingProgress', { current: currentTier, percent: getStatPercent(newStats) }));
           
           // Update creature details after each roll in tier mode
           if (typeof rerenderDetails === 'function') {
@@ -2817,7 +2814,7 @@
     rollCountDiv.style.padding = '2px 0';
     rollCountDiv.style.minHeight = '16px';
     rollCountDiv.style.lineHeight = '1.2';
-    rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', 0);
+    rollCountDiv.textContent = t('mods.diceRoller.autorolledCount', { count: 0 });
     row2.appendChild(rollCountDiv);
     
     // Stats being rolled status
@@ -2863,7 +2860,7 @@
     }
 
     function showStatusError(message, duration) {
-      showStatusNotice(t('mods.diceRoller.errorPrefix').replace('{message}', message), duration, true);
+      showStatusNotice(t('mods.diceRoller.errorPrefix', { message }), duration, true);
     }
 
     // Why autoroll ended: stays in tier mode until the next autoroll; genes mode returns to its stats line.
@@ -2923,7 +2920,7 @@
             'magicResist': 'MR'
           };
           const statText = availableStats.map(stat => statLabels[stat] || stat).join(', ');
-          setStatusLine(statText ? t('mods.diceRoller.statsList').replace('{stats}', statText) : t('mods.diceRoller.statsNone'));
+          setStatusLine(statText ? t('common.statsList', { stats: statText }) : t('mods.diceRoller.statsNone'));
         }
       });
     }
@@ -2934,7 +2931,7 @@
     // Make resetRollCount available globally for this modal
     window.resetRollCount = () => {
       if (rollCountDiv) {
-        rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', 0);
+        rollCountDiv.textContent = t('mods.diceRoller.autorolledCount', { count: 0 });
       }
     };
     
@@ -3059,7 +3056,7 @@
             return;
           }
           if (selectedStats.length !== maxStats) {
-            showStatusError(t('mods.diceRoller.selectExactStats').replace('{count}', maxStats).replace('{dice}', minDice), 2000);
+            showStatusError(t('mods.diceRoller.selectExactStats', { count: maxStats, dice: minDice }), 2000);
             return;
           }
         }
@@ -3095,14 +3092,14 @@
           clearStatusNotice();
           lastRollMessage = t('mods.diceRoller.autorolling');
           updateStatusDisplays();
-          rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', 0);
+          rollCountDiv.textContent = t('mods.diceRoller.autorolledCount', { count: 0 });
         }
                   if (targetsSet) {
             // Autoroll loop
             while (autorolling) {
               autorollAttempt++;
               // Update roll count
-              rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', autorollAttempt);
+              rollCountDiv.textContent = t('mods.diceRoller.autorolledCount', { count: autorollAttempt });
               
               // Check for dice selection change
               if (JSON.stringify(selectedDice) !== JSON.stringify(lastDiceSelection)) {
@@ -3146,7 +3143,7 @@
                   // Target tier achieved - stop rolling
                   if (result === 'already-matched') {
                     // Nothing was rolled this time
-                    rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', autorollAttempt - 1);
+                    rollCountDiv.textContent = t('mods.diceRoller.autorolledCount', { count: autorollAttempt - 1 });
                   }
                   lastRollMessage = latestRollMessage;
                   clearStatusNotice();
@@ -3166,7 +3163,7 @@
                   });
                 }
                 if (!stoppedByUser) {
-                  showStatusNotice(t('mods.diceRoller.rollFailedRetrying').replace('{error}', err.message), 1000);
+                  showStatusNotice(t('mods.diceRoller.rollFailedRetrying', { error: err.message }), 1000);
                 }
                 await new Promise(resolve => setTimeout(resolve, 1000));
                 continue; // Try again instead of stopping
@@ -3222,7 +3219,7 @@
             if (window.DiceRollerMode === 'genes' && reachedTargets.length > 0) {
               const { stopWhenChangingDice, continuouslyChangeDice } = getCheckboxState();
               // Deselect dice and stats for reached targets
-              let msg = t('mods.diceRoller.targetsReachedList').replace('{stats}', reachedTargets.map(rt => rt.stat).join(', '));
+              let msg = t('mods.diceRoller.targetsReachedList', { stats: reachedTargets.map(rt => rt.stat).join(', ') });
               // Only uncheck the stat(s) whose target was reached
               for (const { stat } of reachedTargets) {
                 if (currentDiceRulesConfig[stat]) {
@@ -3243,7 +3240,7 @@
               }
               
               if (stopWhenChangingDice) {
-                showFinishStatus(t('mods.diceRoller.targetsReachedStopped').replace('{message}', msg), 3000);
+                showFinishStatus(t('mods.diceRoller.targetsReachedStopped', { message: msg }), 3000);
                 
                 // Update UI to reflect the changes (uncheck reached stats and update dice selection)
                 setTimeout(() => {
@@ -3265,7 +3262,7 @@
                 autorolling = false;
                 break;
               } else if (continuouslyChangeDice) {
-                showStatusNotice(t('mods.diceRoller.targetsReachedContinuing').replace('{message}', msg), 2000);
+                showStatusNotice(t('mods.diceRoller.targetsReachedContinuing', { message: msg }), 2000);
                 // Update the current dice selection and stats for the next iteration
                 selectedDiceTier = getSelectedDiceTier();
                 availableStats = getAvailableStats();
@@ -3325,7 +3322,7 @@
             }, selectedDice, getCheckboxState());
             // Update roll count for single roll (only if not already counting)
             if (autorollAttempt === 0) {
-              rollCountDiv.textContent = t('mods.diceRoller.autorolledCount').replace('{count}', 1);
+              rollCountDiv.textContent = t('mods.diceRoller.autorolledCount', { count: 1 });
             }
           } catch (err) {
             showStatusError(err.message, 3000);
@@ -3727,7 +3724,7 @@
         
         // Only update details for the selected creature
         const col1 = createBox({
-          title: t('mods.diceRoller.sectionCreatures'),
+          title: t('common.creatures'),
           content: getCreatureList(selectCreature, selectedDice, render, updateDetailsOnlyClosure, selectedGameId, getSelectedDiceTier, getAvailableStats, lastStatusMessage)
         });
         col1.classList.add('dice-roller-modal-col1');
@@ -3863,7 +3860,7 @@
             
             // Genes button
             const genesBtn = document.createElement('button');
-            genesBtn.textContent = t('mods.diceRoller.modeGenes');
+            genesBtn.textContent = t('common.genes');
             genesBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.button;
             genesBtn.setAttribute('data-state', selectedButton === 'genes' ? 'selected' : 'closed');
             genesBtn.style.setProperty('width', '72px', 'important');
@@ -3925,7 +3922,7 @@
             
             // Tier button
             const tierBtn = document.createElement('button');
-            tierBtn.textContent = t('mods.diceRoller.modeTier');
+            tierBtn.textContent = t('common.tier');
             tierBtn.className = 'diceroller-btn ' + window.BAPanelStyle.classes.button;
             tierBtn.setAttribute('data-state', selectedButton === 'tier' ? 'selected' : 'closed');
             tierBtn.style.setProperty('width', '72px', 'important');

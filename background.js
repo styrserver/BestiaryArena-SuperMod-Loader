@@ -600,7 +600,27 @@ async function openExtensionPopup(storeFallback) {
   }
 }
 
+const PRIVATE_GAME_URL = 'https://bestiaryarena.com/game#speedrun';
+
+// The game in a private window: its own cookies, so the player's login in the normal window is untouched.
+// The speedrun category and `playerName` travel in the link, so the run is saved under them.
+// Resolves 'opened', 'notAllowed' (the player has to allow the extension there first) or 'unsupported'.
+async function openPrivateGame(playerName, category) {
+  if (!browserAPI.windows?.create || !browserAPI.extension?.isAllowedIncognitoAccess) return 'unsupported';
+  if (!await browserAPI.extension.isAllowedIncognitoAccess()) return 'notAllowed';
+  const run = encodeURIComponent(String(category || '')) + '/' + encodeURIComponent(String(playerName || '').slice(0, 60));
+  await browserAPI.windows.create({ url: `${PRIVATE_GAME_URL}=${run}`, incognito: true, state: 'maximized' });
+  return 'opened';
+}
+
 browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'openPrivateGame') {
+    openPrivateGame(message.playerName, message.category)
+      .then(result => sendResponse({ success: true, result }))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+
   if (message.action === 'checkExtensionUpdate') {
     checkExtensionUpdate()
       .then(result => sendResponse({ success: true, ...result }))
@@ -907,20 +927,12 @@ browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'getLocale') {
-    getTranslations()
-      .then(({ currentLocale, translations }) => {
-        sendResponse({ 
-          success: true, 
-          locale: currentLocale,
-          translations: translations
-        });
-      })
-      .catch(error => {
-        sendResponse({ success: false, error: error.message });
-      });
+    getTranslations(message.locale)
+      .then((translations) => sendResponse({ success: true, translations }))
+      .catch((error) => sendResponse({ success: false, error: error.message }));
     return true;
   }
-  
+
   if (message.action === 'getLocalModConfig') {
     // For mods that use context.config, read from game localStorage instead of extension storage
     // This ensures mods get the actual current settings, not stale defaults
@@ -1599,25 +1611,11 @@ function getAssetUrl(path) {
   return path;
 }
 
-async function getTranslations() {
-  const localeData = await browserAPI.storage.local.get('locale');
-  const currentLocale = localeData.locale || 'en-US';
-  const translations = {};
-  
-  // Load all supported locale files
-  const locales = ['en-US', 'pt-BR'];
-  for (const locale of locales) {
-    try {
-      const response = await fetch(getAssetUrl(`assets/locales/${locale}.json`));
-      if (response.ok) {
-        translations[locale] = await response.json();
-      }
-    } catch (error) {
-      console.error(`Error loading ${locale} translations:`, error);
-    }
-  }
-  
-  return { currentLocale, translations };
+/** The texts of one language; only these two files exist, whatever the page asks for. */
+async function getTranslations(locale) {
+  const file = locale === 'pt-BR' ? 'pt-BR' : 'en-US';
+  const response = await fetch(getAssetUrl(`assets/locales/${file}.json`));
+  return response.json();
 }
 
 // Force refresh all active scripts from their source

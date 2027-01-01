@@ -911,7 +911,7 @@ function injectCustomStyles() {
 }
 
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // Sleep function for async operations
 function sleep(ms) {
@@ -2984,7 +2984,7 @@ function createConfigPanel(startAnalysisCallback) {
   fastWarning.addEventListener('blur', hideFastWarningTooltip);
 
   row(analysisBody, 'mods.boardAnalyzer.runsLabel', [number('runs-input', config.runs, 1)]);
-  row(analysisBody, 'mods.boardAnalyzer.speedFactorLabel', [number('speed-input', config.speedupFactor, 1)]);
+  row(analysisBody, 'common.speedFactor', [number('speed-input', config.speedupFactor, 1)]);
 
   row(displayBody, 'mods.boardAnalyzer.hideGameBoardLabel', [checkbox('hide-input', config.hideGameBoard)]);
   row(displayBody, 'mods.boardAnalyzer.autoTurboLabel', [checkbox('turbo-input', config.enableTurboAutomatically)]);
@@ -3034,7 +3034,7 @@ function createConfigPanel(startAnalysisCallback) {
   });
 
   row(stopBody, 'mods.boardAnalyzer.skipRunsOverTicksLabel', [number('stop-ticks-input', config.stopAfterTicks, 0)]);
-  row(stopBody, 'mods.boardAnalyzer.stopWhenTicksReachedLabel',
+  row(stopBody, 'common.stopWhenTicksReached',
     [number('stop-when-ticks-input', config.stopWhenTicksReached, 0)]);
 
   // Warning if no ally creatures on board (parity with Manual Runner)
@@ -3056,7 +3056,7 @@ function createConfigPanel(startAnalysisCallback) {
         // Prevent starting if there are no ally creatures on board
         if (!hasAllyCreaturesOnBoard()) {
           api.ui.components.createModal({
-            title: t('mods.boardAnalyzer.cannotStartTitle'),
+            title: t('common.cannotStart'),
             content: window.BANativeIcon.stripWarning(t('mods.boardAnalyzer.noAllyWarning')),
             buttons: [{ text: t('controls.ok'), primary: true }]
           });
@@ -3213,7 +3213,7 @@ function updateSkippedRunsDisplay(status) {
     skippedRunsEl.style.display = showSkipped ? '' : 'none';
     if (showSkipped) {
       skippedRunsEl.style.color = SKIPPED_RUN_COLOR;
-      skippedRunsEl.textContent = t('mods.boardAnalyzer.skippedRunsSummary').replace('{rate}', window.BestiaryModAPI.i18n.formatNumber(skippedRate, 2)).replace('{skipped}', skippedRuns).replace('{total}', totalRunsInStats);
+      skippedRunsEl.textContent = t('mods.boardAnalyzer.skippedRunsSummary', { rate: window.BestiaryModAPI.i18n.formatNumber(skippedRate, 2), skipped: skippedRuns, total: totalRunsInStats });
     }
   }
 
@@ -3254,7 +3254,7 @@ function updateAdvancedLiveStatsDisplay(status) {
       const highestRankPoints = status.rankPointsBreakdown[0].rankPoints;
       status.rankPointsBreakdown.forEach(({ rankPoints, count, rate }) => {
         const label = document.createElement('div');
-        label.textContent = t('mods.boardAnalyzer.sPlusMaxPointsRateLabel').replace('{points}', rankPoints);
+        label.textContent = t('common.sPlusPointsRate', { points: rankPoints });
         label.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 10px; font-style: italic;';
 
         const value = document.createElement('div');
@@ -3288,9 +3288,9 @@ function updateAdvancedLiveStatsDisplay(status) {
 
   const minTicks = status.hasWins ? status.minTicks : status.minDefeatTicks;
   const maxTicks = status.hasWins ? status.maxTicks : status.maxDefeatTicks;
-  setText('analysis-live-min-time', `${minTicks} ${t('mods.boardAnalyzer.ticksSuffix')}`);
-  setText('analysis-live-max-time', `${maxTicks} ${t('mods.boardAnalyzer.ticksSuffix')}`);
-  setText('analysis-live-median-time', `${status.medianTicks} ${t('mods.boardAnalyzer.ticksSuffix')}`);
+  setText('analysis-live-min-time', `${minTicks} ${t('common.ticksUnit')}`);
+  setText('analysis-live-max-time', `${maxTicks} ${t('common.ticksUnit')}`);
+  setText('analysis-live-median-time', `${status.medianTicks} ${t('common.ticksUnit')}`);
 
   const expSection = document.getElementById('analysis-live-exp-section');
   if (expSection) {
@@ -3309,9 +3309,7 @@ function updateAdvancedLiveStatsDisplay(status) {
 function updateLiveStatsDisplay(status) {
   const progressEl = document.getElementById('analysis-progress');
   if (progressEl) {
-    progressEl.textContent = t('mods.boardAnalyzer.progressText')
-      .replace('{current}', status.current)
-      .replace('{total}', status.total);
+    progressEl.textContent = t('mods.boardAnalyzer.progressText', { current: status.current, total: status.total });
   }
 
   updateSkippedRunsDisplay(status);
@@ -3411,7 +3409,7 @@ function appendAdvancedLiveStats(content) {
   statsContainer.id = 'analysis-live-stats';
   statsContainer.style.cssText = `display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: ${BOARD_ANALYZER_UI.STATS_GRID_GAP}px; margin-bottom: ${BOARD_ANALYZER_UI.STATS_MARGIN_BOTTOM}px; text-align: left; font-size: ${BOARD_ANALYZER_UI.LIVE_STATS_FONT_SIZE};`;
 
-  appendLiveStatRow(statsContainer, t('mods.boardAnalyzer.sPlusRateLabel'), 'analysis-live-splus-rate', 'text-align: right; color: #FFD700;');
+  appendLiveStatRow(statsContainer, t('common.sPlusRate'), 'analysis-live-splus-rate', 'text-align: right; color: #FFD700;');
 
   const sPlusBreakdown = document.createElement('div');
   sPlusBreakdown.id = 'analysis-live-splus-breakdown';
@@ -3483,9 +3481,7 @@ function showRunningAnalysisModal(currentRun, totalRuns, liveStatus = null) {
   
   const progress = document.createElement('p');
   progress.id = 'analysis-progress';
-  progress.textContent = t('mods.boardAnalyzer.progressText')
-    .replace('{current}', currentRun)
-    .replace('{total}', totalRuns);
+  progress.textContent = t('mods.boardAnalyzer.progressText', { current: currentRun, total: totalRuns });
   progress.style.cssText = `margin-top: ${BOARD_ANALYZER_UI.PROGRESS_MARGIN_Y}px; margin-bottom: ${BOARD_ANALYZER_UI.PROGRESS_MARGIN_Y}px;`;
   content.appendChild(progress);
 
@@ -3501,7 +3497,7 @@ function showRunningAnalysisModal(currentRun, totalRuns, liveStatus = null) {
 
   let modalTitle = t('mods.boardAnalyzer.runningTitle');
   if (currentFloor !== null && currentFloor !== undefined) {
-    modalTitle += ` ${t('mods.boardAnalyzer.resultTitleFloorSuffix').replace('{floor}', currentFloor)}`;
+    modalTitle += ` ${t('mods.boardAnalyzer.resultTitleFloorSuffix', { floor: currentFloor })}`;
   }
   
   const modalDimensions = getBoardAnalyzerModalDimensions();
@@ -3593,7 +3589,7 @@ function showResultsModal(results) {
     
     // S+ Rate
     const sPlusRateLabel = document.createElement('div');
-    sPlusRateLabel.textContent = t('mods.boardAnalyzer.sPlusRateLabel');
+    sPlusRateLabel.textContent = t('common.sPlusRate');
     sPlusRateLabel.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
     
     const sPlusRateValue = document.createElement('div');
@@ -3624,7 +3620,7 @@ function showResultsModal(results) {
           (count / results.summary.totalRuns * 100).toFixed(2) : '0.00';
         
         const label = document.createElement('div');
-        label.textContent = t('mods.boardAnalyzer.sPlusMaxPointsRateLabel').replace('{points}', rankPoints);
+        label.textContent = t('common.sPlusPointsRate', { points: rankPoints });
         label.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 10px; font-style: italic;';
         
         const value = document.createElement('div');
@@ -3663,7 +3659,7 @@ function showResultsModal(results) {
     
     const minTimeValue = document.createElement('div');
     const minTimeToShow = hasWins ? results.summary.minTicks : results.summary.minDefeatTicks;
-    minTimeValue.textContent = `${minTimeToShow} ${t('mods.boardAnalyzer.ticksSuffix')}`;
+    minTimeValue.textContent = `${minTimeToShow} ${t('common.ticksUnit')}`;
     minTimeValue.style.cssText = 'text-align: right;';
     
     // Max Time - Dynamic label based on completion status
@@ -3673,7 +3669,7 @@ function showResultsModal(results) {
     
     const maxTimeValue = document.createElement('div');
     const maxTimeToShow = hasWins ? results.summary.maxTicks : results.summary.maxDefeatTicks;
-    maxTimeValue.textContent = `${maxTimeToShow} ${t('mods.boardAnalyzer.ticksSuffix')}`;
+    maxTimeValue.textContent = `${maxTimeToShow} ${t('common.ticksUnit')}`;
     maxTimeValue.style.cssText = 'text-align: right;';
     
     // Median Time
@@ -3682,7 +3678,7 @@ function showResultsModal(results) {
     medianTimeLabel.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
     
     const medianTimeValue = document.createElement('div');
-    medianTimeValue.textContent = `${Math.round(results.summary.medianTicks)} ${t('mods.boardAnalyzer.ticksSuffix')}`;
+    medianTimeValue.textContent = `${Math.round(results.summary.medianTicks)} ${t('common.ticksUnit')}`;
     medianTimeValue.style.cssText = 'text-align: right;';
     
     // Max Rank Points - Removed as redundant since we show S+ breakdown above
@@ -3775,11 +3771,7 @@ function showResultsModal(results) {
             const newLvl = expToLevel(currentExp + totalXP);
             const gained = newLvl - currentLvl;
             lines.push(
-              t('mods.boardAnalyzer.levelUpTooltipLine')
-                .replace('{name}', name)
-                .replace('{currentLvl}', currentLvl)
-                .replace('{newLvl}', newLvl)
-                .replace('{gained}', gained)
+              t('mods.boardAnalyzer.levelUpTooltipLine', { name, currentLvl, newLvl, gained })
             );
           }
           if (lines.length > 1) {
@@ -3869,9 +3861,9 @@ function showResultsModal(results) {
             if (!replayData) {
               showCopyNotification(t('mods.boardAnalyzer.replayCreateRunFailed'), true);
             } else if (copyToClipboard(`$replay(${JSON.stringify(replayData)})`)) {
-              showCopyNotification(t('mods.boardAnalyzer.copiedRunReplay').replace('{run}', number));
+              showCopyNotification(t('mods.boardAnalyzer.copiedRunReplay', { run: number }));
             } else {
-              showCopyNotification(t('mods.boardAnalyzer.replayCopyFailed'), true);
+              showCopyNotification(t('common.failedToCopyReplayData'), true);
             }
           }
         });
@@ -3980,7 +3972,7 @@ function showResultsModal(results) {
     modalEventManager.addListener(genNameButton, 'click', () => {
       const { success, setupName } = generateSetupName();
       if (success) {
-        showCopyNotification(t('mods.boardAnalyzer.setupNameCopiedNotification').replace('{name}', setupName));
+        showCopyNotification(t('mods.boardAnalyzer.setupNameCopiedNotification', { name: setupName }));
       } else {
         showCopyNotification(t('mods.boardAnalyzer.setupNameCopyFailedNotification'), true);
       }
@@ -3991,7 +3983,7 @@ function showResultsModal(results) {
     // Show the results modal with a callback to clean up when closed
     let modalTitle = t('mods.boardAnalyzer.resultTitle');
     if (currentFloor !== null && currentFloor !== undefined) {
-      modalTitle += ` ${t('mods.boardAnalyzer.resultTitleFloorSuffix').replace('{floor}', currentFloor)}`;
+      modalTitle += ` ${t('mods.boardAnalyzer.resultTitleFloorSuffix', { floor: currentFloor })}`;
     }
     const modalDimensions = getBoardAnalyzerModalDimensions();
     const resultsModal = api.ui.components.createModal({

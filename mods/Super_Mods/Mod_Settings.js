@@ -224,6 +224,7 @@ const REPLAY_MAX_FLOOR_GUARD_MS = 5000;
 let replayMaxFloorGuardUntil = 0;
 let replayFloorGuardHookInstalled = false;
 let autoHideMonstersInProgress = false;
+let autoHideInitCancelled = false;
 const initState = {
   inProgress: false,
   initialized: false
@@ -544,7 +545,7 @@ const SETTINGS_SEARCH_INDEX = {
     [SB + 'disableRunTracker', SB + 'disableRunTrackerWarning'],
     [SB + 'alwaysNavigateMaxFloor', SB + 'alwaysNavigateMaxFloorWarning'],
     [SB + 'enableEasterEggs', SB + 'enableEasterEggsWarning'],
-    ['mods.turbo.configTitle', 'mods.turbo.speedFactor']
+    ['mods.turbo.configTitle', 'common.speedFactor']
   ],
   store: [
     [SB + 'storeAutoBuy', SB + 'storeRealMoney'],
@@ -1128,7 +1129,7 @@ const TIMEOUT_DELAYS = {
 const BESTIARY_SEARCH_INPUT_ID = 'monster-input-id';
 
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // Toast mute list (Mod Settings > Toasts). content/ba-shared.js reads the same localStorage key: it filters by
 // the displayed mod name, so the names are re-resolved from the ids every load (the language may have changed).
@@ -1187,15 +1188,6 @@ function writeMutedToastIds(ids) {
     console.error('[Mod Settings] Could not save the toast mute list:', error);
   }
 }
-
-// Helper for dynamic translation with placeholders
-const tReplace = (key, replacements) => {
-  let text = t(key);
-  Object.entries(replacements).forEach(([placeholder, value]) => {
-    text = text.replace(`{${placeholder}}`, value);
-  });
-  return text;
-};
 
 // Display names of the shared skins/themes (border styles, Hunt Analyzer themes, backgrounds).
 const THEME_NAME_KEYS = {
@@ -2289,7 +2281,7 @@ const RUN_TRACKER_SETTINGS_DISABLED_TITLE_KEY = 'mods.betterUI.runTrackerSetting
 const FIREBASE_RUNS_SETTINGS_DISABLED_TITLE_KEY = 'mods.betterUI.firebaseRunsDisabledTitle';
 const BACKUP_RUN_DATA_DISABLED_TITLE_KEY = 'mods.betterUI.backupRunDataDisabledTitle';
 const BACKUP_HUNT_DATA_DISABLED_TITLE_KEY = 'mods.betterUI.backupHuntDataDisabledTitle';
-const QUESTS_RESET_DISABLED_TITLE_KEY = 'mods.betterUI.questsResetDisabledTitle';
+const QUESTS_RESET_DISABLED_TITLE_KEY = 'mods.betterUI.resetAllQuestsUnavailable';
 
 function updateOtModsSettingsAvailability() {
   const disabled = !isQuestsModEnabled();
@@ -2630,7 +2622,7 @@ function showSetupLoadedFromHotkeyToast(setupName) {
   if (!name) return;
   try {
     createToast({
-      message: `<span class="text-valid">${tReplace('mods.betterUI.hotkeySetupLoaded', {
+      message: `<span class="text-valid">${t('common.successfullyLoaded', {
         name: escapeHtmlForToast(name)
       })}</span>`,
       type: 'success',
@@ -2688,7 +2680,7 @@ const NAV_HOTKEY_ENTRIES = [
     configKey: 'hotkeyOpenArsenal',
     captureId: 'hotkey-open-arsenal-capture-btn',
     resetId: 'hotkey-open-arsenal-reset-btn',
-    labelKey: 'mods.betterUI.hotkeyLabelArsenal',
+    labelKey: 'common.arsenal',
     initialDisplay: 'A',
     open: openArsenalFromHotkey
   },
@@ -2704,7 +2696,7 @@ const NAV_HOTKEY_ENTRIES = [
     configKey: 'hotkeyOpenCodex',
     captureId: 'hotkey-open-codex-capture-btn',
     resetId: 'hotkey-open-codex-reset-btn',
-    labelKey: 'mods.betterUI.hotkeyLabelCodex',
+    labelKey: 'common.codex',
     initialDisplay: '1',
     open: openCodexFromHotkey
   },
@@ -2752,7 +2744,7 @@ const NAV_HOTKEY_ENTRIES = [
     configKey: 'hotkeyOpenInventory',
     captureId: 'hotkey-open-inventory-capture-btn',
     resetId: 'hotkey-open-inventory-reset-btn',
-    labelKey: 'mods.betterUI.hotkeyLabelOpenInventory',
+    labelKey: 'mods.betterUI.inventory',
     initialDisplay: 'I',
     open: openInventoryFromHotkey
   },
@@ -2808,7 +2800,7 @@ const NAV_HOTKEY_ENTRIES = [
     configKey: 'hotkeyOpenStore',
     captureId: 'hotkey-open-store-capture-btn',
     resetId: 'hotkey-open-store-reset-btn',
-    labelKey: 'mods.betterUI.hotkeyLabelOpenStore',
+    labelKey: 'mods.betterUI.menuStore',
     initialDisplay: 'S',
     open: openStoreFromHotkey
   },
@@ -3245,7 +3237,7 @@ function getModsGatedHotkeyLabelHtml(row) {
     case 'hotkeyOpenCyclopedia':
       return `
                   <span id="hotkey-open-cyclopedia-unavailable-warning" hidden style="cursor: help; margin-right: 6px; color: #f0c36d; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
-                  ${t('mods.betterUI.hotkeyLabelCyclopedia')}
+                  ${t('common.cyclopedia')}
                 `;
     case 'hotkeyOpenBetterTeleporter':
       return `
@@ -3337,7 +3329,7 @@ function clearConflictingNavHotkeys(boundId, exceptConfigKey) {
 const HOTKEY_ROW_LABEL_KEYS = {
   hotkeyReturnToMap: 'mods.betterUI.hotkeyLabelReturnToMap',
   hotkeyToggleTurboMode: 'mods.betterUI.hotkeyLabelToggleTurbo',
-  hotkeyOpenCyclopedia: 'mods.betterUI.hotkeyLabelCyclopedia',
+  hotkeyOpenCyclopedia: 'common.cyclopedia',
   hotkeyOpenBetterTeleporter: 'mods.betterUI.hotkeyLabelBetterTeleporter',
   hotkeyAutoSetup: 'common.autoSetup'
 };
@@ -3347,7 +3339,7 @@ function getHotkeyRowLabelText(configKey) {
   const labelKey = row?.labelKey || HOTKEY_ROW_LABEL_KEYS[configKey];
   if (labelKey) return t(labelKey);
   const slot = /^hotkeySetupSlot(\d+)$/.exec(configKey);
-  return slot ? t('mods.betterUI.hotkeySetupLabel').replace('{n}', slot[1]) : configKey;
+  return slot ? t('mods.betterUI.hotkeySetupLabel', { n: slot[1] }) : configKey;
 }
 
 /** Toast telling the player which hotkey rows lost their key to a new binding. */
@@ -3358,7 +3350,7 @@ function notifyHotkeysMoved(boundId, clearedConfigKeys) {
     for (const k of clearedConfigKeys) {
       createToast({
         message: escapeHtmlForToast(
-          tReplace('mods.betterUI.hotkeyMovedFrom', { key, name: getHotkeyRowLabelText(k) })
+          t('mods.betterUI.hotkeyMovedFrom', { key, name: getHotkeyRowLabelText(k) })
         ),
         type: 'info',
         duration: 3000
@@ -3820,9 +3812,8 @@ const PERF_OVERLAY_ID = 'mod-settings-perf-overlay';
 
 // t() returns the raw key until translations load, so fall back to English for that first moment.
 // The overlay re-renders every second, so labels switch to the translation as soon as it is ready.
-function perfT(key, fallback) {
-  const v = t(`mods.betterUI.${key}`);
-  return !v || v === `mods.betterUI.${key}` ? fallback : v;
+function perfT(key, params) {
+  return t(`mods.betterUI.${key}`, params);
 }
 
 // innerHTML only when the markup differs from what was last written (the render runs twice a second).
@@ -3842,24 +3833,24 @@ function perfSetMinimizeButton(btn, minimized) {
     btn.dataset.icon = icon;
     window.BAPanelStyle.setIcon(btn, icon);
   }
-  btn.title = minimized ? perfT('debuggerMaximize', 'Maximize') : perfT('debuggerMinimize', 'Minimize');
+  btn.title = minimized ? perfT('debuggerMaximize') : perfT('debuggerMinimize');
 }
 
 // Static labels (title, Details, Clear All and tooltips). The report text itself stays English: it is pasted to maintainers.
 function perfApplyLabels() {
   const l = perfOverlay.ui && perfOverlay.ui.labels;
   if (!l) return;
-  perfSetText(l.title, perfT('debuggerTitle', 'Debugger'));
+  perfSetText(l.title, perfT('debuggerTitle'));
   perfSetText(l.details, t('common.details') === 'common.details' ? 'Details' : t('common.details'));
   const armed = perfOverlay.clearArmed;
   const confirmReset = t('mods.huntAnalyzer.confirmReset');
   perfSetBtnTone(l.clearBtn, armed ? 'red' : 'gray');
   perfSetText(l.clearBtn, armed
     ? (confirmReset === 'mods.huntAnalyzer.confirmReset' ? 'Confirm reset' : confirmReset)
-    : perfT('debuggerClearAll', 'Clear All'));
-  l.restoreBtn.title = perfT('debuggerMaximize', 'Maximize');
-  l.closeBtn.title = perfT('debuggerCloseTip', 'Turn the debugger off (it can be turned back on in Mod Settings)');
-  l.clearBtn.title = perfT('debuggerClearTip', 'Clear the collected data, including what is saved for after a refresh');
+    : perfT('debuggerClearAll'));
+  l.restoreBtn.title = perfT('debuggerMaximize');
+  l.closeBtn.title = perfT('debuggerCloseTip');
+  l.clearBtn.title = perfT('debuggerClearTip');
 }
 
 // Clear All turns red while armed (second click confirms), like Awaken Tracker's confirm buttons.
@@ -4425,7 +4416,7 @@ async function copyPerfCaptures() {
     ta.remove();
   }
   if (!perfOverlay.ui) return;
-  perfOverlay.ui.copyBtn.textContent = ok ? perfT('debuggerCopied', 'Copied!') : perfT('debuggerCopyFailed', 'Copy failed');
+  perfOverlay.ui.copyBtn.textContent = ok ? perfT('debuggerCopied') : perfT('debuggerCopyFailed');
   clearTimeout(perfOverlay.copyBtnResetTimer);
   perfOverlay.copyBtnResetTimer = setTimeout(() => {
     perfOverlay.copyBtnResetTimer = null;
@@ -4957,7 +4948,7 @@ function renderPerfAdvanced(now) {
       `<b style="${PERF_COL_SCRIPT}white-space:nowrap">${g ? Math.round(g.total) + 'ms' : '–'}</b>` +
       `<b style="${PERF_COL_REQ}white-space:nowrap;opacity:${r.reqs ? 1 : .4}">${r.reqs ? r.reqs + 'r' : '–'}</b>` +
       `<span style="flex:1 1 0;min-width:0;${PERF_LINE_CSS}color:${color}">${perfEscape(r.name)}` +
-      (r.limited ? ` <span style="color:${PERF_C.bad}" title="${perfT('perfTip429', 'Requests that got HTTP 429')}">429×${r.limited}</span>` : '') + `</span>` +
+      (r.limited ? ` <span style="color:${PERF_C.bad}" title="${perfT('perfTip429')}">429×${r.limited}</span>` : '') + `</span>` +
       `<span style="${PERF_COL_LAYOUT}white-space:nowrap;color:${PERF_C.warn}">${g && g.forced >= 5 ? Math.round(g.forced) + 'ms' : ''}</span></div>`
     );
   }).join('');
@@ -4968,10 +4959,10 @@ function renderPerfAdvanced(now) {
   const dim = 'opacity:.6;';
   const stat = (label, value) => `<span style="white-space:nowrap"><span style="${dim}">${label}</span> <b>${value}</b></span>`;
   perfSetHtml(ui.listTitle,
-    `<span style="${PERF_COL_SCRIPT}${dim}" title="${perfT('perfTipScript', 'Script time in slow frames (last {window})').replace('{window}', PERF_CPU_WINDOW_LABEL)}">Script</span>` +
-    `<span style="${PERF_COL_REQ}${dim}" title="${perfT('perfTipReq', 'API requests in the last 10s')}">Req</span>` +
-    `<span style="flex:1 1 0;min-width:0;${dim}" title="${perfT('perfTipName', 'Mod or part of the game. The bar behind a row is its share of all script time.')}">Name</span>` +
-    `<span style="${PERF_COL_LAYOUT}${dim}" title="${perfT('perfTipLayout', 'Forced style/layout time caused by its scripts (shown from 5ms)')}">Layout</span>`);
+    `<span style="${PERF_COL_SCRIPT}${dim}" title="${perfT('perfTipScript', { window: PERF_CPU_WINDOW_LABEL })}">Script</span>` +
+    `<span style="${PERF_COL_REQ}${dim}" title="${perfT('perfTipReq')}">Req</span>` +
+    `<span style="flex:1 1 0;min-width:0;${dim}" title="${perfT('perfTipName')}">Name</span>` +
+    `<span style="${PERF_COL_LAYOUT}${dim}" title="${perfT('perfTipLayout')}">Layout</span>`);
   perfSetHtml(ui.listRows, html || '<div style="opacity:.6;padding:0 3px">nothing slow yet</div>');
   ui.listTotals.title = `${Math.round(agg.scriptMs)}ms of ${Math.round(agg.frameMs)}ms in slow frames was script; the rest was style/layout/paint/GC (last ${PERF_CPU_WINDOW_LABEL}, saved across refreshes).`;
   perfSetHtml(ui.listTotals,
@@ -5001,7 +4992,7 @@ function perfFindSuspect(now, janky, rateHigh, modOnly) {
     const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
     if (top) {
       const [source, name] = top[0].split('|');
-      return { source, name, text: `${top[1]} req/10s`, tip: perfT('perfTipTopRequester', 'Biggest API requester in the last 10s') };
+      return { source, name, text: `${top[1]} req/10s`, tip: perfT('perfTipTopRequester') };
     }
   }
   return null;
@@ -5035,15 +5026,15 @@ function renderPerfOverlay() {
   const rateHigh = rate >= PERF_RATE_LIMIT * 2 / 3;
   let alertHtml = '';
   if (lastCap && Date.now() - lastCap.ts < 60000) {
-    alertHtml = alertRow(PERF_C.bad, `API limit hit ${new Date(lastCap.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, perfT('perfTipLimitReached', 'The request limit was reached in the last minute'));
+    alertHtml = alertRow(PERF_C.bad, `API limit hit ${new Date(lastCap.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, perfT('perfTipLimitReached'));
   } else {
     const s = perfFindSuspect(now, lag, rateHigh, compact);
     if (s) alertHtml = alertRow(PERF_SOURCE_COLOR[s.source], `${perfEscape(s.name)} <span style="color:${PERF_C.text}">${s.text}</span>`, s.tip);
-    else if (lag) alertHtml = alertRow(PERF_C.bad, `Lag: p95 ${fs.p95.toFixed(0)}ms`, perfT('perfTipLag', 'Frame time over the last 10s is high'));
-    else if (heapDelta > 30) alertHtml = alertRow(PERF_C.warn, `Memory +${heapDelta.toFixed(0)}MB/min`, perfT('perfTipHeap', 'JS heap grew quickly over the last minute'));
+    else if (lag) alertHtml = alertRow(PERF_C.bad, `Lag: p95 ${fs.p95.toFixed(0)}ms`, perfT('perfTipLag'));
+    else if (heapDelta > 30) alertHtml = alertRow(PERF_C.warn, `Memory +${heapDelta.toFixed(0)}MB/min`, perfT('perfTipHeap'));
   }
   if (!alertHtml) {
-    alertHtml = `<div style="${PERF_LINE_CSS}line-height:16px;opacity:.7" title="${perfT('perfTipNoIssues', 'No problems detected right now')}">` +
+    alertHtml = `<div style="${PERF_LINE_CSS}line-height:16px;opacity:.7" title="${perfT('perfTipNoIssues')}">` +
       `<span style="color:${PERF_C.good}">✓</span> No issues` +
       (full && perfOverlay.rateLimited ? ` · <span style="color:${PERF_C.bad}">429×${perfOverlay.rateLimited} seen</span>` : '') + `</div>`;
   }
@@ -5069,7 +5060,7 @@ function renderPerfOverlay() {
     cell(L('DOM nodes', 'nodes'), nodes, PERF_C.text, 'DOM nodes on the page', true);
   // Budget bar (maximized only): how much of the 30-per-10s allowance is in use right now.
   const budgetBar = full
-    ? `<div style="height:4px;margin:3px 0;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden" title="${perfT('perfTipBudget', 'Share of the request limit in use right now')}">` +
+    ? `<div style="height:4px;margin:3px 0;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden" title="${perfT('perfTipBudget')}">` +
       `<div style="height:100%;width:${fill}%;background:${rateColor}"></div></div>`
     : '';
   perfSetHtml(ui.body,
@@ -5107,7 +5098,7 @@ function renderPerfOverlay() {
   ui.footer.style.display = compact ? 'none' : 'flex'; // Copy report is the main action: always there when maximized
   perfSetBtnTone(btn, caps ? 'red' : 'gray');
   if (!perfOverlay.copyBtnResetTimer) {
-    perfSetText(btn, caps ? perfT('debuggerCopyReportHits', 'Copy report ({n} hits)').replace('{n}', caps) : perfT('debuggerCopyReport', 'Copy report'));
+    perfSetText(btn, caps ? perfT('debuggerCopyReportHits', { n: caps }) : perfT('debuggerCopyReport'));
   }
   perfApplyLabels();
   // A wider/taller layout (maximize) must not push the panel off-screen.
@@ -5279,7 +5270,7 @@ function startPerfOverlay() {
       minHeight: PERF_MIN_H,
       maxHeight: Math.max(PERF_MIN_H, window.innerHeight - 12)
     }),
-    resizeLabel: perfT('resize', 'Resize'),
+    resizeLabel: perfT('resize'),
     onSave: ({ left, top, width, height }) => {
       config.perfOverlayPos = { x: left, y: top };
       if (width) config.perfOverlaySize = { w: width, h: height };
@@ -5896,12 +5887,12 @@ function parseStaminaValues(parentSpan) {
 // Calculate time until stamina is full
 function calculateStaminaReadyTime(current, max) {
   if (current >= max) {
-    return t('mods.betterUI.staminaFullText');
+    return t('common.full');
   }
   
   const minutesRemaining = max - current;
   if (minutesRemaining <= 0) {
-    return t('mods.betterUI.staminaFullText');
+    return t('common.full');
   }
   
   const readyTime = new Date(Date.now() + minutesRemaining * GAME_CONSTANTS.STAMINA_REGEN_MINUTES * 60000);
@@ -6863,7 +6854,7 @@ async function decryptRunsData(encryptedText, password) {
   }
 }
 
-// Offline / blocked network is the player's connection, not a mod bug: warn (level-gated, never
+// Offline / blocked network, or a server that is down (gateway status), is not a mod bug: warn (level-gated, never
 // stored in the Error Log) instead of error. Timestamp lets callers that only see a generic failure
 // (e.g. auto-upload) tell it apart.
 let lastNetworkFetchErrorAt = 0;
@@ -6871,10 +6862,14 @@ function isNetworkFetchError(error) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
   return error instanceof TypeError && /NetworkError|Failed to fetch|Load failed|network/i.test(error.message || '');
 }
+// 502-504 and Cloudflare's 520-524: the server behind the proxy is unreachable. A plain 500 stays an error.
+function isServerDownError(error) {
+  return /: (?:HTTP )?(?:50[234]|52[0-4])\b/.test(`: ${error?.message || ''}`);
+}
 function reportFetchError(message, error) {
-  if (isNetworkFetchError(error)) {
+  if (isNetworkFetchError(error) || isServerDownError(error)) {
     lastNetworkFetchErrorAt = Date.now();
-    console.warn(`${message} (network unavailable)`, error);
+    console.warn(`${message} (network or server unavailable)`, error);
   } else {
     console.error(message, error);
   }
@@ -7398,7 +7393,7 @@ async function runAutoHideNonShinyAndNonAwakenedMonsters(source = 'manual') {
 
     if (result && result.totalToHide > 0) {
       createToast({
-        message: tReplace('mods.betterUI.autoHideComplete', { hidden: result.hiddenCount, total: result.totalToHide }),
+        message: t('mods.betterUI.autoHideComplete', { hidden: result.hiddenCount, total: result.totalToHide }),
         type: 'success',
         duration: 2500
       });
@@ -7849,13 +7844,13 @@ function initRunsSiteSettings(content) {
       repoInput.value = repo;
       tokenInput.value = '';
       tokenInput.placeholder = t('mods.betterUI.runsSiteTokenSetPlaceholder');
-      updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.runsSiteConnected', { maps, solutions }), '#4ade80');
+      updateFirebaseStatus(statusDiv, t('mods.betterUI.runsSiteConnected', { maps, solutions }), '#4ade80');
       window.dispatchEvent(new CustomEvent('betterSetupsPrivateRunsChanged'));
     } catch (error) {
       config.runsSiteRepo = previous.repo;
       config.runsSiteToken = previous.token;
       runsSiteApi.reset();
-      updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.runsSiteFailed', { error: error.message }), '#dc3545');
+      updateFirebaseStatus(statusDiv, t('mods.betterUI.runsSiteFailed', { error: error.message }), '#dc3545');
     } finally {
       saveBtn.disabled = false;
     }
@@ -9071,12 +9066,12 @@ function generateConfigSummary(data, isImport = false) {
   if (data.localMods && data.localMods.length > 0) {
     const enabledMods = data.localMods.filter(mod => mod.enabled).length;
     const disabledMods = data.localMods.length - enabledMods;
-    summary.push(tReplace('mods.betterUI.summaryMods', { count: data.localMods.length, enabled: enabledMods, disabled: disabledMods }));
+    summary.push(t('mods.betterUI.summaryMods', { count: data.localMods.length, enabled: enabledMods, disabled: disabledMods }));
   }
   
   // Add manual mods if any
   if (data.manualMods && data.manualMods.length > 0) {
-    summary.push(tReplace('mods.betterUI.summaryCustomMods', { count: data.manualMods.length }));
+    summary.push(t('mods.betterUI.summaryCustomMods', { count: data.manualMods.length }));
   }
   
   // Add game data info
@@ -9085,13 +9080,13 @@ function generateConfigSummary(data, isImport = false) {
     if (data.gameLocalStorage['stored-setup-labels']) {
       try {
         const setupLabels = JSON.parse(data.gameLocalStorage['stored-setup-labels']);
-        gameDataItems.push(tReplace('mods.betterUI.summarySetupLabelsCount', { count: setupLabels.length }));
+        gameDataItems.push(t('mods.betterUI.summarySetupLabelsCount', { count: setupLabels.length }));
       } catch (e) {
         gameDataItems.push(t('mods.betterUI.summarySetupLabels'));
       }
     }
     if (data.gameLocalStorage['stored-setups']) {
-      gameDataItems.push(t('mods.betterUI.summarySavedSetups'));
+      gameDataItems.push(t('common.savedSetups'));
     }
     if (data.gameLocalStorage['autoseller-settings']) {
       gameDataItems.push(t('mods.betterUI.summaryAutosellerSettings'));
@@ -9101,9 +9096,9 @@ function generateConfigSummary(data, isImport = false) {
     }
     
     if (gameDataItems.length > 0) {
-      summary.push(tReplace('mods.betterUI.summaryGameData', { items: gameDataItems.join(', ') }));
+      summary.push(t('mods.betterUI.summaryGameData', { items: gameDataItems.join(', ') }));
     } else {
-      summary.push(tReplace('mods.betterUI.summaryGameSettings', { count: Object.keys(data.gameLocalStorage).length }));
+      summary.push(t('mods.betterUI.summaryGameSettings', { count: Object.keys(data.gameLocalStorage).length }));
     }
   }
   
@@ -9112,7 +9107,7 @@ function generateConfigSummary(data, isImport = false) {
     const runStats = data.runData.metadata;
     if (runStats.totalRuns > 0) {
       const estimatedSizeKB = Math.round((runStats.totalRuns * 1115) / 1024);
-      summary.push(tReplace('mods.betterUI.summaryRunData', { runs: runStats.totalRuns, maps: runStats.totalMaps, size: formatStorageSize(estimatedSizeKB) }));
+      summary.push(t('mods.betterUI.summaryRunData', { runs: runStats.totalRuns, maps: runStats.totalMaps, size: formatStorageSize(estimatedSizeKB) }));
     }
   }
   
@@ -9128,19 +9123,10 @@ function generateConfigSummary(data, isImport = false) {
     if (lifetimeBattles > 0 || storedSessions > 0) {
       const estimatedSizeKB = Math.round((JSON.stringify(huntData).length) / 1024);
       const detail = storedSessions > 0 && storedSessions < lifetimeBattles
-        ? tReplace('mods.betterUI.summaryHuntBattlesStored', { count: lifetimeBattles, stored: storedSessions })
-        : tReplace('mods.betterUI.summaryHuntBattles', { count: lifetimeBattles });
-      summary.push(tReplace('mods.betterUI.summaryHuntAnalyzer', { detail, size: formatStorageSize(estimatedSizeKB) }));
+        ? t('mods.betterUI.summaryHuntBattlesStored', { count: lifetimeBattles, stored: storedSessions })
+        : t('mods.betterUI.summaryHuntBattles', { count: lifetimeBattles });
+      summary.push(t('mods.betterUI.summaryHuntAnalyzer', { detail, size: formatStorageSize(estimatedSizeKB) }));
     }
-  }
-  
-  // Add settings info
-  const settings = [];
-  if (data.locale && data.locale !== 'en-US') {
-    settings.push(tReplace('mods.betterUI.summaryLanguage', { locale: data.locale }));
-  }
-  if (settings.length > 0) {
-    summary.push(tReplace('mods.betterUI.summarySettings', { items: settings.join(', ') }));
   }
   
   return summary;
@@ -9264,7 +9250,6 @@ async function exportConfiguration(modal) {
     });
     const manualModsData = allStorageData.manualMods || [];
     const localModsConfigData = allStorageData.localModsConfig || {};
-    const localeData = allStorageData.locale || 'en-US';
      
     // Get run data if checkbox is checked
     let runData = null;
@@ -9361,7 +9346,6 @@ async function exportConfiguration(modal) {
       localMods: localModsData || [],
       manualMods: manualModsData || [],
       localModsConfig: localModsConfigData || {},
-      locale: localeData || 'en-US',
       runData: runData,
       scriptCaches: scriptCaches,
       modLocalStorage: modLocalStorage,
@@ -9439,7 +9423,7 @@ async function exportConfiguration(modal) {
     // Show error message using toast
     try {
       createToast({
-        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupExportFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupExportFailed', { error: error.message })}</span>`,
+        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupExportFailedTitle')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.backupExportFailed', { error: error.message })}</span>`,
         type: 'error',
         duration: 6000
       });
@@ -9575,11 +9559,6 @@ async function importConfiguration(modal) {
               localModsConfig: importData.localModsConfig
             };
             
-            // Add optional settings if they exist
-            if (importData.locale) {
-              basicSettings.locale = importData.locale;
-            }
-            
             await new Promise(resolve => {
               window.browserAPI.storage.local.set(basicSettings, resolve);
             });
@@ -9679,7 +9658,7 @@ async function importConfiguration(modal) {
             // The settings modal closes and the page reloads right after import, so warn with a toast.
             // Type 'error' because muted mods still show those: a partly failed import must not be silenceable.
             createToast({
-              message: `<span class="text-invalid">${window.BANativeIcon.html('exclamationmark', 14)} ${escapeHtmlForToast(tReplace('mods.betterUI.backupGameDataImportWarning', { error: error.message }))}</span>`,
+              message: `<span class="text-invalid">${window.BANativeIcon.html('exclamationmark', 14)} ${escapeHtmlForToast(t('mods.betterUI.backupGameDataImportWarning', { error: error.message }))}</span>`,
               type: 'error',
               duration: 10000
             });
@@ -9758,7 +9737,7 @@ async function importConfiguration(modal) {
         // Show error message using toast
         try {
           createToast({
-            message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupImportFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupImportFailed', { error: error.message })}</span>`,
+            message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupImportFailedTitle')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.backupImportFailed', { error: error.message })}</span>`,
             type: 'error',
             duration: 6000
           });
@@ -9779,7 +9758,7 @@ async function importConfiguration(modal) {
     console.error('[Mod Settings] Error setting up import:', error);
     try {
       createToast({
-        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupImportSetupErrorTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.backupImportSetupFailed', { error: error.message })}</span>`,
+        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.backupImportSetupErrorTitle')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.backupImportSetupFailed', { error: error.message })}</span>`,
         type: 'error',
         duration: 6000
       });
@@ -9874,7 +9853,7 @@ async function resetAllSettings(modal) {
     // Show success message
     try {
       createToast({
-        message: `<span class="text-valid">${window.BANativeIcon.html('yes', 14)} ${t('mods.betterUI.resetAllSuccess')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.resetAllSuccessDetail')}</span><br><span class="text-warning">⚠️ ${tReplace('mods.betterUI.resetAllModsPreserved', { count: preservedManualMods.length + preservedLocalMods.length })}</span><br><br><span class="text-warning">🔄 ${t('mods.betterUI.backupRefreshingSoon')}</span>`,
+        message: `<span class="text-valid">${window.BANativeIcon.html('yes', 14)} ${t('mods.betterUI.resetAllSuccess')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.resetAllSuccessDetail')}</span><br><span class="text-warning">⚠️ ${t('mods.betterUI.resetAllModsPreserved', { count: preservedManualMods.length + preservedLocalMods.length })}</span><br><br><span class="text-warning">🔄 ${t('mods.betterUI.backupRefreshingSoon')}</span>`,
         type: 'success',
         duration: 10000
       });
@@ -9913,7 +9892,7 @@ async function resetAllSettings(modal) {
     // Show error message
     try {
       createToast({
-        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.resetAllFailedTitle')}</span><br><span class="text-whiteHighlight">${tReplace('mods.betterUI.resetAllFailed', { error: error.message })}</span>`,
+        message: `<span class="text-invalid">${window.BANativeIcon.html('no', 14)} ${t('mods.betterUI.resetAllFailedTitle')}</span><br><span class="text-whiteHighlight">${t('mods.betterUI.resetAllFailed', { error: error.message })}</span>`,
         type: 'error',
         duration: 6000
       });
@@ -10457,14 +10436,14 @@ function showSettingsModal() {
     
     // Create menu items for left column
     let menuItems = [
-      { id: 'creatures', label: t('mods.betterUI.menuCreatures'), selected: true },
+      { id: 'creatures', label: t('common.creatures'), selected: true },
       { id: 'depot-manager', label: t('mods.depot.title'), selected: false, requiresMod: true },
       { id: 'ui', label: t('mods.betterUI.menuUI'), selected: false },
       { id: 'gameplay', label: t('mods.betterUI.menuGameplay'), selected: false },
       { id: 'hotkeys', label: t('mods.betterUI.menuHotkeys'), selected: false },
-      { id: 'hunt-analyzer', label: t('mods.betterUI.menuHuntAnalyzer'), selected: false, requiresMod: true },
-      { id: 'vip-list', label: t('mods.betterUI.menuVipList'), selected: false, requiresMod: true },
-      { id: 'ot-mods', label: t('mods.betterUI.menuOtMods'), selected: false, requiresMod: true },
+      { id: 'hunt-analyzer', label: t('mods.huntAnalyzer.buttonText'), selected: false, requiresMod: true },
+      { id: 'vip-list', label: t('common.vipList'), selected: false, requiresMod: true },
+      { id: 'ot-mods', label: t('common.otMods'), selected: false, requiresMod: true },
       { id: 'mod-coordination', label: t('mods.betterUI.menuModCoordination'), selected: false },
       { id: 'toasts', label: t('mods.betterUI.menuToasts'), selected: false },
       ...(window.SuperModLink?.isAvailable() ? [{ id: 'remote', label: t('mods.betterUI.menuRemote'), selected: false }] : []),
@@ -10476,7 +10455,7 @@ function showSettingsModal() {
     // Global settings search. Declared before selectModSettingsCategory: the menu-visibility
     // update can call it while the modal is still being built (temporal dead zone otherwise).
     const { bar: searchBar, input: searchInput, clearButton: searchClear } = window.BAPanelStyle.searchInput({
-      clearTitle: t('mods.betterUI.settingsSearchClear'),
+      clearTitle: t('common.clearSearch'),
       onInput: (query) => runSettingsSearch(query)
     });
     Object.assign(searchBar.style, { flex: '0 0 auto', marginBottom: '8px' });
@@ -10651,7 +10630,7 @@ function showSettingsModal() {
             <div style="${uiOptionStyle}">
               <span style="color: #ccc; font-size: 13px; display: block; margin-bottom: 6px;">${t('mods.betterUI.customBackgroundPresetsLabel')}</span>
               <div id="custom-background-preset-list" style="display: flex; flex-wrap: wrap; gap: 8px;">
-                <div class="custom-background-preset-swatch" data-preset-key="none" title="${t('mods.betterUI.customBackgroundPresetNone')}" style="width: 48px; height: 48px; border-radius: 4px; cursor: pointer; box-sizing: border-box; border: 2px solid transparent; background: #222; display: flex; align-items: center; justify-content: center; color: #888; font-size: 9px; text-align: center; line-height: 1.1; pointer-events: auto;">${t('mods.betterUI.customBackgroundPresetNone')}</div>
+                <div class="custom-background-preset-swatch" data-preset-key="none" title="${t('common.none')}" style="width: 48px; height: 48px; border-radius: 4px; cursor: pointer; box-sizing: border-box; border: 2px solid transparent; background: #222; display: flex; align-items: center; justify-content: center; color: #888; font-size: 9px; text-align: center; line-height: 1.1; pointer-events: auto;">${t('common.none')}</div>
                 ${getCustomBackgroundThemePresets().map((preset) => `
                 <div class="custom-background-preset-swatch" data-preset-key="${preset.key}" data-preset-url="${preset.url.replace(/"/g, '&quot;')}" title="${translateThemeName(preset.name).replace(/"/g, '&quot;')}" style="width: 48px; height: 48px; border-radius: 4px; cursor: pointer; box-sizing: border-box; border: 2px solid transparent; background-image: url('${preset.url}'); background-repeat: repeat; pointer-events: auto;"></div>
                 `).join('')}
@@ -10733,13 +10712,13 @@ function showSettingsModal() {
               <option value="magicresist">MR</option>
               <option value="speed">SPD</option>
               <option value="star">${t('mods.betterUI.favoriteSymbolStar')}</option>
-              <option value="shinystar">${t('mods.betterUI.favoriteSymbolShiny')}</option>
-              <option value="raid">${t('mods.betterUI.favoriteSymbolRaid')}</option>
-              <option value="enemy">${t('mods.betterUI.favoriteSymbolEnemy')}</option>
+              <option value="shinystar">${t('common.shiny')}</option>
+              <option value="raid">${t('common.raid')}</option>
+              <option value="enemy">${t('common.enemy')}</option>
               <option value="trophy">${t('mods.betterUI.favoriteSymbolTrophy')}</option>
-              <option value="stamina">${t('mods.betterUI.favoriteSymbolStamina')}</option>
-              <option value="gold">${t('mods.betterUI.favoriteSymbolGold')}</option>
-              <option value="dust">${t('mods.betterUI.favoriteSymbolDust')}</option>
+              <option value="stamina">${t('common.stamina')}</option>
+              <option value="gold">${t('common.gold')}</option>
+              <option value="dust">${t('common.dust')}</option>
               <option value="check">${t('mods.betterUI.favoriteSymbolCheck')}</option>
               <option value="cross">${t('mods.betterUI.favoriteSymbolCross')}</option>
             </select>
@@ -10833,7 +10812,7 @@ function showSettingsModal() {
               <span style="color: #ccc;">${t('mods.betterUI.hotkeySetupSource')}</span>
               <select id="hotkey-setup-source-select" ${settingsSelectAttrs}>
                 <option value="betterSetups">${t('mods.betterUI.hotkeySetupSourceBetterSetups')}</option>
-                <option value="setupManager">${t('mods.betterUI.hotkeySetupSourceSetupManager')}</option>
+                <option value="setupManager">${t('common.setupManager')}</option>
               </select>
             </div>
             <div id="hotkeys-setups-section">${setupHotkeyRowsHtml}</div>
@@ -10912,11 +10891,11 @@ function showSettingsModal() {
             <h4 style="${settingsSectionTitleStyle} display: flex; align-items: center; gap: 6px;">
               <span id="turbo-speed-settings-unavailable-warning" hidden style="cursor: help; color: #f0c36d; font-size: 12px;">${window.BANativeIcon.html('exclamationmark', 14)}</span>
               ${t('mods.turbo.configTitle')}
-              ${warningLabelSpanHtml('', { title: tReplace('mods.betterUI.turboSpeedTooltip', { ms: TURBO_DEFAULT_TICK_INTERVAL_MS }) })}
+              ${warningLabelSpanHtml('', { title: t('mods.betterUI.turboSpeedTooltip', { ms: TURBO_DEFAULT_TICK_INTERVAL_MS }) })}
             </h4>
             <div style="display: flex; flex-direction: column; margin-bottom: 12px;">
               <div style="display: flex; justify-content: space-between; margin-bottom: 5px; color: #ccc;">
-                <span>${t('mods.turbo.speedFactor')}</span>
+                <span>${t('common.speedFactor')}</span>
                 <span id="turbo-speed-value">${turboSpeedupFactor}x</span>
               </div>
               <input type="range" id="turbo-speed-slider" min="2" max="10" step="1" value="${turboSpeedupFactor}" style="width: 100%; pointer-events: auto;" onclick="event.stopPropagation();">
@@ -11093,7 +11072,7 @@ function showSettingsModal() {
             <select id="hunt-analyzer-sort-selector" ${settingsSelectAttrs}>
               <option value="quantity">${t('mods.betterUI.huntSortQuantity')}</option>
               <option value="rarity">${t('mods.betterUI.huntSortRarity')}</option>
-              <option value="default">${t('mods.betterUI.huntSortDefault')}</option>
+              <option value="default">${t('common.name')}</option>
             </select>
           </div>
 
@@ -12343,9 +12322,9 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             uploadBestRuns({ forceFull: true }).then(result => {
               if (result.success) {
                 const date = formatEUDateTime(config.lastFirebaseRunsUpload);
-                updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsPasswordChangedReuploaded', { date }), '#4ade80');
+                updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsPasswordChangedReuploaded', { date }), '#4ade80');
               } else {
-                updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsPasswordSavedReuploadFailed', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#ffaa00');
+                updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsPasswordSavedReuploadFailed', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#ffaa00');
               }
             }).catch(error => {
               console.error('[Mod Settings] Error re-uploading after password change:', error);
@@ -12399,13 +12378,13 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             const result = await uploadBestRuns({ forceFull: true });
             if (result.success) {
               const date = formatEUDateTime(config.lastFirebaseRunsUpload);
-              updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsLastUploaded', { date }), '#4ade80');
+              updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsLastUploaded', { date }), '#4ade80');
             } else {
-              updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
+              updateFirebaseStatus(statusDiv, t('common.errorDetail', { error: result.error || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
             }
           } catch (error) {
             console.error('[Mod Settings] Firebase runs upload failed:', error);
-            updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: error?.message || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
+            updateFirebaseStatus(statusDiv, t('common.errorDetail', { error: error?.message || t('mods.betterUI.firebaseRunsUploadFailed') }), '#dc3545');
           }
         });
       }
@@ -12455,11 +12434,11 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             if (result.success) {
               updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsDownloadedSuccessfully'), '#4ade80');
             } else {
-              updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: result.error || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
+              updateFirebaseStatus(statusDiv, t('common.errorDetail', { error: result.error || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
             }
           } catch (error) {
             console.error('[Mod Settings] Firebase runs download failed:', error);
-            updateFirebaseStatus(statusDiv, tReplace('common.errorDetail', { error: error?.message || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
+            updateFirebaseStatus(statusDiv, t('common.errorDetail', { error: error?.message || t('mods.betterUI.firebaseRunsDownloadFailed') }), '#dc3545');
           }
         });
       }
@@ -12517,7 +12496,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
       // Update status on load
       if (statusDiv && config.lastFirebaseRunsUpload) {
         const date = formatEUDateTime(config.lastFirebaseRunsUpload);
-        updateFirebaseStatus(statusDiv, tReplace('mods.betterUI.firebaseRunsLastUploaded', { date }), '#4ade80');
+        updateFirebaseStatus(statusDiv, t('mods.betterUI.firebaseRunsLastUploaded', { date }), '#4ade80');
       }
 
       const guildSkillAdminSection = content.querySelector('#guild-skill-admin-section');
@@ -12707,7 +12686,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             const label = document.createElement('span');
             label.style.cssText = 'flex: 1; min-width: 0; overflow-wrap: anywhere;';
             const used = phone.connected ? t('mods.betterUI.remoteConnected')
-              : phone.lastUsed ? tReplace('mods.betterUI.remoteLastUsed', { date: new Date(phone.lastUsed).toLocaleString() }) : t('mods.betterUI.remoteNeverUsed');
+              : phone.lastUsed ? t('mods.betterUI.remoteLastUsed', { date: new Date(phone.lastUsed).toLocaleString() }) : t('mods.betterUI.remoteNeverUsed');
             label.textContent = phone.name + ' - ' + used;
             const remove = document.createElement('button');
             remove.type = 'button';
@@ -12722,7 +12701,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           el('pairing').style.display = pairing ? '' : 'none';
           if (!pairing) return;
           el('pairing-text').textContent = pairing.request
-            ? tReplace('mods.betterUI.remoteAsk', { name: pairing.request })
+            ? t('mods.betterUI.remoteAsk', { name: pairing.request })
             : t('mods.betterUI.remoteEnterCode') + ' ' + pairing.link.split('#')[0].replace('https://', '');
           el('code').textContent = pairing.request ? '' : pairing.code;
           yesBtn.textContent = t('mods.betterUI.' + (pairing.request ? 'remoteAllow' : 'remoteCopyLink'));
@@ -12778,7 +12757,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
         const renderStore = () => {
           const info = store.getInfo();
           const problemKey = { reload: 'storeReload', 'no-coins': 'storeNoCoins' }[store.getBlocker()];
-          const setText = (id, key, values) => { content.querySelector(id).textContent = tReplace('mods.betterUI.' + key, values); };
+          const setText = (id, key, values) => { content.querySelector(id).textContent = t('mods.betterUI.' + key, values); };
           autoBuyBox.checked = info.autoBuy;
           limitInput.max = info.maxLimit;
           if (limitInput !== document.activeElement) limitInput.value = info.dailyLimit;
@@ -12798,7 +12777,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           autoBuyBox.checked = false; // stays off until confirmed
           const { price, dailyLimit } = store.getInfo();
           const confirmed = await confirmInSettingsModal(autoBuyBox, {
-            text: tReplace('mods.betterUI.storeAutoConfirm', { price, limit: dailyLimit, max: price * dailyLimit }),
+            text: t('mods.betterUI.storeAutoConfirm', { price, limit: dailyLimit, max: price * dailyLimit }),
             confirmLabel: t('mods.betterUI.storeAutoConfirmButton')
           });
           if (confirmed) {
@@ -12815,8 +12794,8 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           limitInput.value = limit;
           if (autoBuy && limit > dailyLimit) {
             const confirmed = await confirmInSettingsModal(limitInput, {
-              text: tReplace('mods.betterUI.storeAutoConfirm', { price, limit, max: price * limit }),
-              confirmLabel: tReplace('mods.betterUI.storeLimitConfirmButton', { limit })
+              text: t('mods.betterUI.storeAutoConfirm', { price, limit, max: price * limit }),
+              confirmLabel: t('mods.betterUI.storeLimitConfirmButton', { limit })
             });
             if (!confirmed) {
               limitInput.value = store.getInfo().dailyLimit;
@@ -12999,7 +12978,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
           const runStats = runData?.metadata;
           if (runStats?.totalRuns > 0) {
             const estimatedSizeKB = Math.round((runStats.totalRuns * 1115) / 1024);
-            showBackupInfo(runDataInfo, tReplace('mods.betterUI.backupFoundRuns', {
+            showBackupInfo(runDataInfo, t('mods.betterUI.backupFoundRuns', {
               runs: runStats.totalRuns,
               maps: runStats.totalMaps,
               size: formatStorageSize(estimatedSizeKB)
@@ -13053,7 +13032,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
             const hasTime = parsed.timeTracking?.accumulatedTimeMs > 0;
             if (lifetimeBattles > 0 || hasTotals || hasTime) {
               const estimatedSizeKB = Math.round(huntData.length / 1024);
-              showBackupInfo(huntAnalyzerInfo, tReplace('mods.betterUI.backupFoundSessions', {
+              showBackupInfo(huntAnalyzerInfo, t('mods.betterUI.backupFoundSessions', {
                 sessions: lifetimeBattles,
                 size: formatStorageSize(estimatedSizeKB)
               }));
@@ -13099,7 +13078,7 @@ ${huntAnalyzerVisibilitySectionsHtml()}
     
     // Create modal using the API
     modalRef = api.ui.components.createModal({
-      title: t('mods.betterUI.settingsTitle'),
+      title: t('mods.betterUI.modName'),
       width: modalDimensions.width,
       height: modalDimensions.height,
       content: content,
@@ -14862,84 +14841,6 @@ function getAbilityInfoForGameId(gameId) {
   }
 }
 
-// One grouped console line per ability-tooltip render when hover debug is on —
-// see isAdvancedHoverDebugEnabled(). Explains the EN/PT localisation state.
-function hoverI18nDebug(...args) {
-  if (!isAdvancedHoverDebugEnabled()) return;
-  try { console.info('[Mod Settings][hover-i18n]', ...args); } catch (e) { /* noop */ }
-}
-
-// "en" | "pt" — matches how the game's locale context keys off `"en" === locale`.
-function detectGameLocale() {
-  try {
-    const lang = (document.documentElement.getAttribute('lang') || '').toLowerCase();
-    if (lang.startsWith('pt')) return 'pt';
-    if (lang.startsWith('en')) return 'en';
-    if (location.pathname.includes('/pt/') || location.pathname.startsWith('/pt')) return 'pt';
-  } catch (e) { /* noop */ }
-  return 'en';
-}
-
-// The game localises ability tooltips through a React context Provider mounted
-// high in ITS component tree. globalThis.state.utils.createUIComponent renders
-// into a brand-new, detached React root with no Provider above it, so the game's
-// useI18n() hook falls back to its DEFAULT context ({ isEn: true, translate: x=>x })
-// and every ability description comes out English regardless of /pt/. Pull the
-// Provider (and the game's React) out of the webpack registry so we can wrap the
-// component in it ourselves. IDs are from the current game build and may change —
-// every failure path is logged and we fall back to the plain (English) render.
-const GAME_I18N_PROVIDER_MODULE_ID = 27468;
-const GAME_REACT_MODULE_IDS = [67294, 72408];
-let gameI18nBridge = null;          // set once, on success — { React, LocaleProvider }
-let cachedWebpackRequire = null;
-let gameI18nBridgeFailLogged = false;
-
-function getWebpackRequire() {
-  if (typeof cachedWebpackRequire === 'function') return cachedWebpackRequire;
-  const registry = typeof window !== 'undefined' ? window.webpackChunk_N_E : null;
-  if (!Array.isArray(registry) || typeof registry.push !== 'function') return null;
-  try {
-    registry.push([['ba-mod-settings-i18n-probe'], {}, (req) => { cachedWebpackRequire = req; }]);
-  } catch (e) { /* noop */ }
-  return typeof cachedWebpackRequire === 'function' ? cachedWebpackRequire : null;
-}
-
-// Returns { React, LocaleProvider } on success, else null (retries next call —
-// webpack may not be ready the first time). Only the first failure is logged.
-function getGameI18nBridge() {
-  if (gameI18nBridge) return gameI18nBridge;
-  const fail = (why) => {
-    if (!gameI18nBridgeFailLogged) { gameI18nBridgeFailLogged = true; hoverI18nDebug('bridge unavailable:', why); }
-    return null;
-  };
-  try {
-    const webpackRequire = getWebpackRequire();
-    if (!webpackRequire) return fail('__webpack_require__ not reachable (webpack not ready or global renamed)');
-
-    const tryRequire = (id) => { try { return webpackRequire(id); } catch (e) { return null; } };
-
-    const i18nMod = tryRequire(GAME_I18N_PROVIDER_MODULE_ID);
-    const LocaleProvider = i18nMod && i18nMod.$;
-    if (typeof LocaleProvider !== 'function' || !/["']en["']\s*===/.test(String(LocaleProvider))) {
-      return fail(`locale Provider not at module ${GAME_I18N_PROVIDER_MODULE_ID} (game build changed?)`);
-    }
-
-    let React = null;
-    for (const id of GAME_REACT_MODULE_IDS) {
-      const mod = tryRequire(id);
-      const candidate = mod && (typeof mod.createElement === 'function' ? mod : mod.default);
-      if (candidate && typeof candidate.createElement === 'function') { React = candidate; break; }
-    }
-    if (!React) return fail('game React not resolved from webpack');
-
-    gameI18nBridge = { React, LocaleProvider };
-    hoverI18nDebug('bridge ready — game i18n Provider + React resolved from webpack');
-    return gameI18nBridge;
-  } catch (err) {
-    return fail('extraction threw: ' + (err && err.message));
-  }
-}
-
 function createEquipmentIconForTooltip(equipment) {
   if (!equipment?.spriteId) return null;
   const options = {
@@ -15022,35 +14923,15 @@ function buildAdvancedStatsTooltip(info) {
 
         const createUIComponent = globalThis.state?.utils?.createUIComponent;
         if (typeof createUIComponent !== 'function' || !abilityInfo.TooltipContent) {
-          root.textContent = t('mods.betterUI.hoverAbilityUnavailable');
+          root.textContent = t('common.abilityDetailsUnavailable');
           root.className = 'pixel-font-14 text-whiteDark';
-          hoverI18nDebug('ability block: createUIComponent / TooltipContent unavailable');
           return;
         }
 
         const props = awaken ? { awaken: true } : undefined;
-        const gameLocale = detectGameLocale();
-        // Wrap the game's TooltipContent in its own locale Provider so its
-        // useI18n() hook sees the real locale instead of the detached-root default
-        // (which is always English). Only needed off the English locale.
-        let renderComponent = abilityInfo.TooltipContent;
-        let localeWrapped = false;
-        if (gameLocale !== 'en') {
-          const bridge = getGameI18nBridge();
-          if (bridge) {
-            const { React, LocaleProvider } = bridge;
-            const Inner = abilityInfo.TooltipContent;
-            renderComponent = (innerProps) =>
-              React.createElement(LocaleProvider, { locale: gameLocale },
-                React.createElement(Inner, innerProps));
-            localeWrapped = true;
-          }
-        }
 
         try {
-          const component = props
-            ? createUIComponent(root, renderComponent, props)
-            : createUIComponent(root, renderComponent);
+          const component = createUIComponent(root, window.BAGameText.localize(abilityInfo.TooltipContent), props);
           if (component && typeof component.mount === 'function') {
             component.mount();
             mountedComponents.push(component);
@@ -15059,31 +14940,13 @@ function buildAdvancedStatsTooltip(info) {
               bq.style.setProperty('font-size', '10px', 'important');
             });
           } else {
-            root.textContent = t('mods.betterUI.hoverAbilityUnavailable');
+            root.textContent = t('common.abilityDetailsUnavailable');
             root.className = 'pixel-font-14 text-whiteDark';
           }
         } catch (error) {
-          root.textContent = t('mods.betterUI.hoverAbilityUnavailable');
+          root.textContent = t('common.abilityDetailsUnavailable');
           root.className = 'pixel-font-14 text-whiteDark';
-          hoverI18nDebug('ability block: render threw —', error && error.message);
-        }
-
-        if (isAdvancedHoverDebugEnabled()) {
-          // React 18 createRoot().render() is async — read the text on the next
-          // tick so the sample reflects what actually rendered.
-          setTimeout(() => {
-            const sample = (root.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140);
-            hoverI18nDebug({
-              gameId: info.gameId,
-              gameLocale,
-              localeWrapped,
-              bridge: gameLocale === 'en'
-                ? 'not needed (English)'
-                : (getGameI18nBridge() ? 'active' : 'UNAVAILABLE — ability text falls back to English'),
-              looksPortuguese: /\b(habilidade|alvo|inimig|ataqu|caus\w+ dano|cura\w*|adaga|torna|fica|aliad)/i.test(sample),
-              renderedTextSample: sample
-            });
-          }, 50);
+          console.warn('[Mod Settings] Ability text failed to render:', error);
         }
       };
 
@@ -15166,7 +15029,7 @@ function buildEquipmentEffectTooltip(gameId, tier = 1) {
       root.className = 'pixel-font-14 text-whiteDark';
     }
   } else {
-    root.textContent = t('mods.betterUI.hoverNoDescription');
+    root.textContent = t('common.noDescriptionAvailable');
     root.className = 'pixel-font-14 text-whiteDark';
   }
 
@@ -19636,8 +19499,8 @@ function updateTimerDisplay(readyTime) {
     window.BAPanelStyle.setIcon(icon, 'clock', 12);
     el.replaceChildren(icon, document.createTextNode(text));
   };
-  if (readyTime === t('mods.betterUI.staminaFullText')) {
-    setStaminaTimerText(timerState.element, t('mods.betterUI.staminaFullText'));
+  if (readyTime === t('common.full')) {
+    setStaminaTimerText(timerState.element, t('common.full'));
   } else {
     setStaminaTimerText(timerState.element, readyTime);
   }
@@ -21211,7 +21074,7 @@ function maybeShowPlayerOnlineRecordToast(count) {
 
   try {
     createToast({
-      message: `<span class="text-valid">${tReplace('mods.betterUI.playerOnlineRecordToast', {
+      message: `<span class="text-valid">${t('mods.betterUI.playerOnlineRecordToast', {
         record: formatPlayerOnlineRecordPeak(count)
       })}</span>`,
       type: 'success',
@@ -21276,7 +21139,7 @@ function buildPlayerCountTooltip() {
     ? formatPlayerOnlineRecordTimestamp(record.achievedAt)
     : null;
 
-  return tReplace('mods.betterUI.playerOnlineRecordTooltip', {
+  return t('mods.betterUI.playerOnlineRecordTooltip', {
     record: formatPlayerOnlineRecordPeak(record.peak),
     when: when || t('mods.betterUI.playerOnlineRecordUnknownTime')
   });
@@ -21942,7 +21805,18 @@ function initBetterUI() {
 
     if (config.autoHideNonShinyNonAwakenedMonsters) {
       scheduleTimeout(() => {
-        runAutoHideNonShinyAndNonAwakenedMonsters('init');
+        // Player data can arrive late on a slow load, and Battle Helper swaps it while it runs: wait for both.
+        window.BAWait.gameState(() => {
+          if (autoHideInitCancelled || !config.autoHideNonShinyNonAwakenedMonsters) return;
+          runAutoHideNonShinyAndNonAwakenedMonsters('init');
+        }, {
+          label: 'Mod Settings auto-hide',
+          ready: (state) => autoHideInitCancelled ||
+            (Array.isArray(state?.player?.getSnapshot?.()?.context?.monsters) &&
+              !window.ModCoordination?.isModActive('Battle Helper')),
+          slowRetries: 60,
+          buildAnyway: false
+        });
       }, 1200);
     }
     
@@ -22047,6 +21921,7 @@ window.betterUIConfig = config;
 
 function cleanupBetterUI() {
   console.log('[Mod Settings] Cleanup called');
+  autoHideInitCancelled = true;
   try {
     teardownAnalysisModCoordination();
     const openModal = modSettingsModalInstance;
@@ -22592,7 +22467,7 @@ const updateLastMapButton = () => {
       const roomNames = globalThis.state?.utils?.ROOM_NAME || {};
       roomName = roomNames[targetMap.roomId] || targetMap.roomId;
     }
-    lastMapButton.title = tReplace('mods.betterUI.mapHistoryReturnTo', { room: roomName });
+    lastMapButton.title = t('mods.betterUI.mapHistoryReturnTo', { room: roomName });
     lastMapButton.style.opacity = '1';
   } else {
     lastMapButton.title = t('mods.betterUI.mapHistoryNoOtherShort');
@@ -22668,7 +22543,7 @@ const addLastMapNavButton = () => {
           const roomNames = globalThis.state?.utils?.ROOM_NAME || {};
           roomName = roomNames[targetMap.roomId] || targetMap.roomId;
         }
-        tooltipText = tReplace('mods.betterUI.mapHistoryReturnTo', { room: roomName });
+        tooltipText = t('mods.betterUI.mapHistoryReturnTo', { room: roomName });
       } else {
         tooltipText = t('mods.betterUI.mapHistoryNoOtherShort');
       }
@@ -23045,7 +22920,7 @@ async function runExtensionUpdateCheck() {
   } catch (_) { /* storage unavailable: toast on every check */ }
   window.BAToast?.show({
     mod: t('mods.betterUI.modName'),
-    message: tReplace('mods.betterUI.extensionUpdateToast', { version: latest }),
+    message: t('mods.betterUI.extensionUpdateToast', { version: latest }),
     type: 'info',
     duration: 15000,
     onClick: () => {

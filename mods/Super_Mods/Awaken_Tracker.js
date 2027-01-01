@@ -18,18 +18,7 @@
     const TITLE_ID = 'mod-awaken-tracker-title';
 
     function t(key, params) {
-        let text = key;
-        if (typeof api !== 'undefined' && api.i18n?.t) {
-            text = api.i18n.t(key);
-        } else if (typeof context !== 'undefined' && context.api?.i18n?.t) {
-            text = context.api.i18n.t(key);
-        }
-        if (params && typeof text === 'string') {
-            for (const [paramKey, value] of Object.entries(params)) {
-                text = text.replaceAll(`{${paramKey}}`, String(value));
-            }
-        }
-        return text;
+        return api.i18n.t(key, params);
     }
 
     function getSkipReasonLabel(reason) {
@@ -2343,11 +2332,11 @@
 
         const floorOptions = [{ value: 'auto', label: t('mods.awakenTracker.farmerMapFloorAuto') }];
         for (let f = AWAKEN_FARM_MIN_FLOOR; f <= Math.min(AWAKEN_FARM_MAX_FLOOR, maxUnlocked); f++) {
-            floorOptions.push({ value: String(f), label: `${t('mods.awakenTracker.farmerFloor')} ${f}` });
+            floorOptions.push({ value: String(f), label: `${t('common.floor')} ${f}` });
         }
         const floorValid = floorOptions.some((o) => o.value === currentFloor);
-        const floorSelect = makeDropdown(t('mods.awakenTracker.farmerMapFloor'), floorOptions, floorValid ? currentFloor : 'auto');
-        menu.appendChild(makeField(t('mods.awakenTracker.farmerMapFloor'), floorSelect));
+        const floorSelect = makeDropdown(t('common.floor'), floorOptions, floorValid ? currentFloor : 'auto');
+        menu.appendChild(makeField(t('common.floor'), floorSelect));
 
         const setupOptions = [
             { value: 'default', label: t('mods.awakenTracker.farmerMapSetupDefault') },
@@ -2362,7 +2351,7 @@
         const refillSelect = makeDropdown(t('mods.awakenTracker.farmerMapRefill'), [
             { value: 'default', label: t('mods.awakenTracker.farmerMapRefillDefault') },
             { value: 'on', label: t('mods.awakenTracker.farmerMapRefillOn') },
-            { value: 'off', label: t('mods.awakenTracker.farmerMapRefillOff') }
+            { value: 'off', label: t('common.offWord') }
         ], currentRefill);
         menu.appendChild(makeField(t('mods.awakenTracker.farmerMapRefill'), refillSelect));
 
@@ -3367,7 +3356,7 @@
         footerActions.className = 'at-footer-actions';
 
         const clearMapBtn = makeConfirmButton(
-            t('mods.awakenTracker.clearMap'),
+            t('common.clearMap'),
             t('mods.awakenTracker.confirmClearMap'),
             t('mods.awakenTracker.clearMapTooltip'),
             () => {
@@ -3681,8 +3670,8 @@
         function updateFarmerToggleButton(enabled) {
             const on = enabled === true;
             farmerToggleBtn.className = `at-farmer-toggle ${on ? PS.buttonPrimary : PS.button}`;
-            const full = on ? t('mods.awakenTracker.farmerAutomationOn') : t('mods.awakenTracker.farmerAutomationOff');
-            const short = on ? t('mods.awakenTracker.farmerAutomationOnShort') : t('mods.awakenTracker.farmerAutomationOffShort');
+            const full = on ? t('mods.awakenTracker.farmerAutomationOn') : t('mods.awakenTracker.farmerEnableAutomation');
+            const short = on ? t('common.on') : t('common.off');
             farmerToggleBtn.replaceChildren();
             for (const [cls, text] of [['at-toggle-full', full], ['at-toggle-short', short]]) {
                 const span = document.createElement('span');
@@ -4014,7 +4003,7 @@
             const isFiltered = !(view === 'all' && !q);
             overviewVisibleCounter.textContent = isFiltered
                 ? t('mods.awakenTracker.visibleCount', { visible, total })
-                : t('mods.awakenTracker.totalCount', { total });
+                : t('common.totalCount', { total });
             if (farmSection.style.display !== 'none') renderFarmMaps();
         }
 
@@ -4282,7 +4271,7 @@
         if (typeof api !== 'undefined' && api && api.ui && api.ui.addButton) {
             api.ui.addButton({
                 id: BUTTON_ID,
-                text: t('mods.awakenTracker.buttonText'),
+                text: t('mods.awakenTracker.modName'),
                 tooltip: t('mods.awakenTracker.buttonTooltip'),
                 primary: loadFarmerSettings().enabled,
                 onClick: togglePanel

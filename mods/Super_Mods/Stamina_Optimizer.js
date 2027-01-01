@@ -44,12 +44,7 @@ const AUTOMATION_ENABLED = true;
 const AUTOMATION_DISABLED = false;
 
 // Translation helper using shared API
-const t = (key) => {
-    if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-        return api.i18n.t(key);
-    }
-    return key;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 const STAMINA_REGEN_MS = 60000;
 const STAMINA_READY_TIMER_MAX_MS = 5 * 60 * 1000;
@@ -2068,9 +2063,9 @@ function createButton() {
     }
     api.ui.addButton({
         id: BUTTON_ID,
-        text: t('mods.staminaOptimizer.buttonText'),
+        text: t('mods.staminaOptimizer.modName'),
         modId: MOD_ID,
-        tooltip: t('mods.staminaOptimizer.buttonTooltip'),
+        tooltip: t('mods.staminaOptimizer.settingsTitle'),
         primary: isAutomationEnabled,
         onClick: () => {
             toggleSettingsPanel();
@@ -2164,7 +2159,7 @@ function createSettingsPanel() {
 
     const floorSelect = field('select', 'floor');
     for (let floor = 0; floor <= 15; floor++) {
-        floorSelect.append(new Option(t('common.floorN').replace('{n}', floor), floor));
+        floorSelect.append(new Option(t('common.floorN', { n: floor }), floor));
     }
     floorSelect.value = settings.floor;
 

@@ -108,6 +108,9 @@ The API includes internationalization support:
 // Translate a key to the current locale
 const translatedText = api.i18n.t('key.to.translate');
 
+// Fill the {placeholders} of the text (never chain .replace(): a name containing $ would corrupt the text)
+api.i18n.t('mods.yourMod.sold', { count: 3, gold: api.i18n.formatNumber(1200) });
+
 // Get the current locale
 const currentLocale = api.i18n.getLocale();
 
@@ -119,6 +122,12 @@ api.i18n.formatNumber(29677);  // '29,677' (English), '29.677' (Portuguese)
 api.i18n.formatNumber(1.7, 1); // '1.7' / '1,7': a number as second argument means exactly that many decimals
 api.i18n.formatNumber(1.234, { maximumFractionDigits: 2 }); // or any Intl.NumberFormat options
 ```
+
+`t` returns the key itself when a text is missing, so a `|| 'English'` fallback never runs. Mods define one helper,
+`const t = (key, params) => api.i18n.t(key, params);`, and reuse the shared `common.*` texts before adding a key.
+
+Game text components (`skill.TooltipContent`, `EffectComponent`) render in English when mounted with
+`state.utils.createUIComponent`. Pass `window.BAGameText.localize(Component)` instead to show them in the page language.
 
 Use `formatNumber` for every number a player sees. Bare `toLocaleString()` follows the browser's language and
 `toFixed()` always writes a dot. Never parse the result back, store it or put it in CSS; logs keep plain numbers.

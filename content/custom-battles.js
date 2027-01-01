@@ -4150,7 +4150,7 @@ if (window.CustomBattles) {
                         
                         if (showToastCallback) {
                             showToastCallback({
-                                message: `Max ${this.config.allyLimit} creatures allowed`,
+                                message: window.BestiaryModAPI.i18n.t('common.battleRules.maxCreatures', { count: this.config.allyLimit }),
                                 duration: 3000
                             });
                         }
@@ -4364,7 +4364,7 @@ if (window.CustomBattles) {
                         console.log(`[Custom Battles][${this.config.name || 'Battle'}] Removed ${removed} duplicate ally creature(s) from board`);
                         if (showToastCallback) {
                             showToastCallback({
-                                message: 'Each creature can only be on the board once.',
+                                message: window.BestiaryModAPI.i18n.t('common.battleRules.uniqueCreatures'),
                                 type: 'warning',
                                 duration: 3000
                             });
@@ -4420,7 +4420,7 @@ if (window.CustomBattles) {
                         console.log(`[Custom Battles][${this.config.name || 'Battle'}] Removed ${removed} ally creature(s) overlapping villain tiles`);
                         if (showToastCallback) {
                             showToastCallback({
-                                message: 'Ally creatures cannot be placed on villain tiles!',
+                                message: window.BestiaryModAPI.i18n.t('common.battleRules.villainTiles'),
                                 type: 'warning',
                                 duration: 3000
                             });
@@ -4468,7 +4468,7 @@ if (window.CustomBattles) {
                         console.log(`[Custom Battles][${this.config.name || 'Battle'}] Removed ${removed} ally creature(s) overlapping locked ally tiles`);
                         if (showToastCallback) {
                             showToastCallback({
-                                message: 'Ally creatures cannot be placed on locked ally tiles!',
+                                message: window.BestiaryModAPI.i18n.t('common.battleRules.lockedAllyTiles'),
                                 type: 'warning',
                                 duration: 3000
                             });
@@ -4511,7 +4511,7 @@ if (window.CustomBattles) {
                         console.log(`[Custom Battles][${this.config.name || 'Battle'}] Removed ${removed} ally creature(s) outside allowed tiles`);
                         if (showToastCallback) {
                             showToastCallback({
-                                message: this.config.tileRestrictions.message || 'Ally creatures can only be placed on specific tiles!',
+                                message: this.config.tileRestrictions.message || window.BestiaryModAPI.i18n.t('common.battleRules.specificTiles'),
                                 type: 'warning',
                                 duration: 3000
                             });
@@ -4556,7 +4556,7 @@ if (window.CustomBattles) {
                             showToastCallback({
                                 message: this.config.tileRestrictions.blockedMessage
                                     || this.config.tileRestrictions.message
-                                    || 'Ally creatures cannot be placed on those tiles!',
+                                    || window.BestiaryModAPI.i18n.t('common.battleRules.blockedTiles'),
                                 type: 'warning',
                                 duration: 3000
                             });

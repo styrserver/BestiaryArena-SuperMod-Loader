@@ -25,18 +25,7 @@
     showFloor: true
   };
 
-  const t = (key, params) => {
-    let value = key;
-    if (typeof context !== 'undefined' && context.api && context.api.i18n && context.api.i18n.t) {
-      value = context.api.i18n.t(key);
-    }
-    if (params && typeof value === 'string') {
-      Object.entries(params).forEach(([paramKey, paramValue]) => {
-        value = value.replace(new RegExp(`\\{${paramKey}\\}`, 'g'), String(paramValue));
-      });
-    }
-    return value;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
 
   function normalizeSettings(settings) {
     const normalized = Object.assign({}, DEFAULT_SETTINGS, settings || {});
@@ -515,7 +504,7 @@
     ));
 
     body.appendChild(createSettingsSliderRow(
-      t('mods.betterUI.betterHighscoresScale'),
+      t('common.modButtonsSize'),
       50,
       150,
       Math.round(modSettings.scale * 100),
@@ -670,7 +659,7 @@
     restoreButton.type = 'button';
     restoreButton.className = `better-highscores-restore-btn ${window.BAPanelStyle.classes.button}`;
     restoreButton.title = t('mods.betterUI.betterHighscoresShowPanel');
-    restoreButton.innerHTML = `<img src="https://bestiaryarena.com/assets/icons/achievement.png" alt="${t('mods.betterUI.betterHighscoresButton')}" width="12" height="12" class="pixelated"><span>${t('mods.betterUI.betterHighscoresShowPanel')}</span>`;
+    restoreButton.innerHTML = `<img src="https://bestiaryarena.com/assets/icons/achievement.png" alt="${t('common.highscores')}" width="12" height="12" class="pixelated"><span>${t('mods.betterUI.betterHighscoresShowPanel')}</span>`;
     restoreButton.style.cursor = 'pointer';
     restoreButton.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -756,7 +745,7 @@
     time: {
       title: 'Ticks',
       displayName: 'Time',
-      displayKey: 'mods.betterHighscores.sectionTime',
+      displayKey: 'common.time',
       titleColor: UI_CONFIG.COLORS.TICK_TITLE,
       isRank: false,
       isFloor: false
@@ -1152,7 +1141,7 @@
         const rankText = data?.you ? t('mods.betterHighscores.rankSuffix', { rank: data.you.rank }) : '';
         parts.you.style.display = 'flex';
         parts.you.replaceChildren(createWorldRaidEntry(
-          ASSETS.ACHIEVEMENT_ICON, t('mods.betterHighscores.you'), active.player?.valueText || '-', 'white',
+          ASSETS.ACHIEVEMENT_ICON, t('common.youLabel'), active.player?.valueText || '-', 'white',
           `${active.player?.detail || ''}${rankText}`
         ));
       }
@@ -2573,7 +2562,7 @@
     } else {
       userEntrySpan.appendChild(createScoreIcon(
         ASSETS.ACHIEVEMENT_ICON,
-        t('mods.betterHighscores.you'),
+        t('common.youLabel'),
         t('mods.betterHighscores.personalBest')
       ));
     }
@@ -2605,7 +2594,7 @@
 
     entrySpan.appendChild(createScoreIcon(
       formattedEntry.isCurrentUser ? ASSETS.ACHIEVEMENT_ICON : ASSETS.HIGHSCORE_ICON,
-      formattedEntry.isCurrentUser ? t('mods.betterHighscores.you') : t('mods.betterHighscores.top'),
+      formattedEntry.isCurrentUser ? t('common.youLabel') : t('mods.betterHighscores.top'),
       formattedEntry.isCurrentUser ? t('mods.betterHighscores.personalBest') : t('mods.betterHighscores.worldRecordHolder')
     ));
 
@@ -3074,7 +3063,7 @@
 
       const btn = document.createElement('button');
       btn.className = 'better-highscores-nav-btn focus-style-visible pixel-font-16 relative my-px flex items-center gap-1.5 border border-solid border-transparent px-1 py-0.5 active:frame-pressed-1 data-[selected="true"]:frame-pressed-1 hover:text-whiteExp data-[selected="true"]:text-whiteExp sm:px-2 sm:py-0.5';
-      btn.innerHTML = `<img src="https://bestiaryarena.com/assets/icons/achievement.png" alt="${t('mods.betterUI.betterHighscoresButton')}" width="12" height="12" class="pixelated"><span class="hidden sm:inline">${t('mods.betterUI.betterHighscoresButton')}</span>`;
+      btn.innerHTML = `<img src="https://bestiaryarena.com/assets/icons/achievement.png" alt="${t('common.highscores')}" width="12" height="12" class="pixelated"><span class="hidden sm:inline">${t('common.highscores')}</span>`;
       btn.onclick = toggleHighscoresFromNavButton;
 
       li.appendChild(btn);

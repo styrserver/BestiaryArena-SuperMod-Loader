@@ -58,7 +58,7 @@ const USAGE_TAB_ICONS = {
 // 2. Global State
 // =======================
 
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 const USAGE_MUTED_COLOR = '#A9B0BC';
 
 let activeUsageListModal = null;
@@ -263,7 +263,7 @@ function buildUsageTooltipHtml(name, entry, stat = '') {
       ${statHtml}
       <span>T${entry.tier}</span>
     </div>
-    <div style="color:rgb(248, 200, 16);">${t('mods.usageList.usedTimes').replace('{count}', entry.count)}</div>
+    <div style="color:rgb(248, 200, 16);">${t('mods.usageList.usedTimes', { count: entry.count })}</div>
     <div role="none" class="separator" style="margin:6px 0;"></div>
     <div style="color:${USAGE_MUTED_COLOR};">${t('mods.usageList.usedOn')}</div>
     ${formatUsedOnHtml(entry.regionGroups)}
@@ -432,7 +432,7 @@ function groupRoomCodesByRegion(roomCodes, roomRegionLookup, roomNames) {
   }
 
   return orderedRegionIds.map((regionId) => ({
-    regionName: regionId === UNKNOWN_REGION ? t('mods.usageList.regionOther') : getUsageListRegionDisplayName(regionId),
+    regionName: regionId === UNKNOWN_REGION ? t('common.other') : getUsageListRegionDisplayName(regionId),
     rooms: groups.get(regionId)
       .slice()
       .sort(compareRoomCodesByGameOrder)
@@ -464,7 +464,7 @@ function buildUsageTab({ list, emptyText, totalLines, createPortrait }) {
     if (entries.length === 0) return;
 
     const { header, title } = window.BAPanelStyle.titledSeparator('shrink-0 text-whiteHighlight');
-    title.textContent = `${t('mods.usageList.tierPrefix')} ${USAGE_TIER_LABELS[idx]}`;
+    title.textContent = `${t('common.tier')} ${USAGE_TIER_LABELS[idx]}`;
     listEl.appendChild(header);
 
     const grid = document.createElement('div');
@@ -566,8 +566,8 @@ function buildCreaturesTabContent() {
     list,
     emptyText: t('mods.usageList.emptyCreatures'),
     totalLines: [
-      t('mods.usageList.distinctCreatures').replace('{count}', list.length),
-      t('mods.usageList.totalCreaturePlacements').replace('{count}', total)
+      t('mods.usageList.distinctCreatures', { count: list.length }),
+      t('mods.usageList.totalCreaturePlacements', { count: total })
     ],
     createPortrait: (monster) => {
       let monsterName = `Monster #${monster.gameId}`;
@@ -649,8 +649,8 @@ function buildEquipmentTabContent() {
     list,
     emptyText: t('mods.usageList.emptyEquipment'),
     totalLines: [
-      t('mods.usageList.distinctEquipment').replace('{count}', list.length),
-      t('mods.usageList.totalEquipmentPlacements').replace('{count}', total)
+      t('mods.usageList.distinctEquipment', { count: list.length }),
+      t('mods.usageList.totalEquipmentPlacements', { count: total })
     ],
     createPortrait: (item) => {
       let spriteId = '';
@@ -682,8 +682,8 @@ function createUsageListTabs(creaturesPanel, equipmentPanel) {
 
   const panels = { creatures: creaturesPanel, equipment: equipmentPanel };
   const { bar, buttons, setActive } = window.BAPanelStyle.tabBar([
-    { id: 'creatures', label: t('mods.usageList.tabCreatures') },
-    { id: 'equipment', label: t('mods.usageList.tabEquipment') }
+    { id: 'creatures', label: t('common.creatures') },
+    { id: 'equipment', label: t('common.equipment') }
   ], { onSelect: activateTab });
 
   function activateTab(id) {
@@ -763,7 +763,7 @@ if (api) {
 
   window.usageListButton = api.ui.addButton({
     id: USAGE_LIST_BUTTON_ID,
-    text: t('mods.usageList.buttonText'),
+    text: t('mods.usageList.title'),
     tooltip: t('mods.usageList.buttonTooltip'),
     primary: false,
     onClick: showUsageListModal

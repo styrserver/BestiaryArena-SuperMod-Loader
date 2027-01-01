@@ -357,71 +357,43 @@ function createCyclopediaWidgetTitle(text, extraStyle = {}) {
   return titleEl;
 }
 
-/** English UI copy (Cyclopedia modal is English-only). */
-const CYCLOPEDIA_UI = {
-  loadingTitle: 'Loading Cyclopedia...',
-  loadingSubtitle: 'Fetching your profile data',
-  errorTitle: 'Failed to Load Profile Data',
-  retry: 'Retry',
-  errorAbort: 'Request timed out. Please check your internet connection and try again.',
-  errorPlayerName: 'Player name not available. Please ensure you are logged into the game.',
-  errorHttp: 'Failed to fetch profile data. Please try again.',
-  errorUnexpected: 'An unexpected error occurred while loading the profile data.',
-  errorConnectionHint: 'Please check your internet connection and try again.',
-  seasonStatsSeason: (n) => `Season ${n}`,
-  viewFullSeasonsLeaderboard: 'Season leaderboards',
-  notAvailable: 'N/A',
-  searchTitle: 'Search',
-  searchTooltip: [
-    'Finds names, roles, regions, map spawns, equipment, inventory, ability and effect texts',
-    getCyclopediaSearchHelp('mage minotaur', 'orc OR troll', 'Goblin'),
-    'Filters: role:mage, tag:poison, is:event, has:summon, not:shiny',
-    'Stats: hp>500, speed:100-200 (hp, ad, ap, armor, mr, speed, range)'
-  ].join('\n'),
-  emptyStateMinChars: 'Type at least 2 characters to search.',
-  indexingAbility: 'Indexing ability text... Results will appear shortly.',
-  noResults: 'No results found.',
-  noProfileData: 'No profile data found.',
-  playerInformation: 'Player information',
-  playerFallback: 'Player',
-  level: 'Level',
-  loyaltyPoints: 'Loyalty',
-  currentTotal: 'Current total',
-  progress: 'Progress',
-  codex: 'Codex',
-  codexAllTitle: 'Exclusive cards are not counted',
-  codexExclusiveTitle: 'Exclusive cards owned (not counted in the total)',
-  codexSparesTitle: 'Duplicate pack cards that can be sharded or traded',
-  rankings: 'Rankings',
-  playerIconAlt: 'Player Icon',
-  statusPremium: 'Premium',
-  statusFree: 'Free',
-  stats: {
-    shell: 'Daily Seashell',
-    tasks: 'Hunting tasks',
-    playCount: 'Total runs',
-    perfectCreatures: 'Perfect Creatures',
-    shinyCreatures: 'Shiny Creatures',
-    bisEquipments: 'BIS Equipments',
-    raids: 'Completed raids',
-    exploredMaps: 'Explored maps',
-    codexAll: 'All cards',
-    codexOutfits: 'Outfits',
-    codexMounts: 'Mounts',
-    codexCreatures: 'Creatures',
-    codexEquipment: 'Equipment',
-    codexMaps: 'Maps',
-    codexBackpacks: 'Backpacks',
-    codexSpares: 'Spare cards',
-    rankPoints: 'Rank points',
-    timeSum: 'Time sum',
-    floorsSum: 'Floors sum',
-    createdAt: 'Created',
-    xp: 'XP',
-    name: 'Player',
-    premium: 'Status'
-  }
+/**
+ * Text of the window in the game language: `mods.cyclopedia.<key>` from the locale files, `{name}` filled in from `params`.
+ * Call it while drawing: the locale files are not loaded yet when this file runs. Names used to find or compare things
+ * (boxes, lists, regions, item groups) stay English inside; see getCyclopediaListText.
+ */
+function ui(key, params = null) {
+  return api.i18n.t(`mods.cyclopedia.${key}`, params);
+}
+
+const CYCLOPEDIA_LIST_TEXTS = {
+  Categories: () => ui('lists.categories'),
+  Characters: () => ui('tabs.characters'),
+  Creatures: () => api.i18n.t('common.creatures'),
+  Equipment: () => api.i18n.t('common.equipment'),
+  Leaderboards: () => ui('lists.leaderboards'),
+  Maps: () => ui('tabs.maps'),
+  'Player Information': () => ui('playerInformation'),
+  Rankings: () => ui('rankings'),
+  Regions: () => ui('lists.regions'),
+  Summary: () => api.i18n.t('common.summary'),
+  Unobtainable: () => ui('unobtainable')
 };
+
+/** What a list box or a row of it shows for its internal (English) name. */
+function getCyclopediaListText(name) {
+  return CYCLOPEDIA_LIST_TEXTS[name]?.() ?? localizeCyclopediaItemText(name);
+}
+
+/** An item, group or category name, or an item text, of inventory-database.js in the game language. */
+function localizeCyclopediaItemText(text) {
+  return inventoryDatabase.localize(text);
+}
+
+/** A chance between 0 and 1 as a percentage in the game's number format. */
+function formatCyclopediaChance(chance, decimals) {
+  return `${api.i18n.formatNumber(chance * 100, decimals)}%`;
+}
 
 // Configuration constants - inventory data now imported from inventory-database.js
 const INVENTORY_CONFIG = inventoryDatabase;
@@ -1263,7 +1235,7 @@ function buildCyclopediaSceneApSlider(sl, D) {
     left.textContent = `${ap} AP`;
     left.style.color = colors.ap;
     const right = document.createElement('span');
-    right.textContent = `+${window.BestiaryModAPI.i18n.formatNumber(bonus, { maximumFractionDigits: 1 })}% attack speed${atCap ? ' (max)' : ''}`;
+    right.textContent = `+${window.BestiaryModAPI.i18n.formatNumber(bonus, { maximumFractionDigits: 1 })}% attack speed${atCap ? ` (${ui('max')})` : ''}`;
     right.style.color = atCap ? '#ffffff' : colors.bonus;
     row.append(left, right);
     readout.appendChild(row);
@@ -3776,7 +3748,7 @@ function attachCyclopediaAbilityScenePreview(iconFrame, getSceneData, monsterId,
     hint.src = 'https://bestiaryarena.com/assets/icons/info.png';
     hint.alt = '';
     hint.setAttribute('data-ability-scene-hint', 'true');
-    hint.title = 'Hover, tap or focus to preview (beta)';
+    hint.title = ui('scenePreview');
     hint.style.cssText = 'position:absolute;right:2px;top:2px;width:11px;height:11px;image-rendering:pixelated;pointer-events:none;';
     iconFrame.appendChild(hint);
   }
@@ -4024,25 +3996,21 @@ function renderCyclopediaProfileLoadingHtml() {
   return `
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1 1 0; width: 100%; min-width: 0; min-height: 0; color: ${COLOR_CONSTANTS.TEXT}; text-align: center; padding: 20px; box-sizing: border-box;">
         <div style="font-size: 24px; margin-bottom: 16px;">${window.BANativeIcon.html('codex', 24)}</div>
-        <div class="${FONT_CONSTANTS.SIZES.TITLE}" style="margin-bottom: 8px;">${CYCLOPEDIA_UI.loadingTitle}</div>
-        <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="color: ${COLOR_CONSTANTS.WARNING};">${CYCLOPEDIA_UI.loadingSubtitle}</div>
+        <div class="${FONT_CONSTANTS.SIZES.TITLE}" style="margin-bottom: 8px;">${ui('loadingTitle')}</div>
+        <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="color: ${COLOR_CONSTANTS.WARNING};">${ui('loadingSubtitle')}</div>
       </div>`;
 }
 
 function renderCyclopediaProfileErrorHtml(message, options = {}) {
-  const { showRetry = false, showConnectionHint = false } = options;
+  const { showRetry = false } = options;
   const retryBtn = showRetry
-    ? `<button id="retry-profile-load" type="button" class="focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] ${FONT_CONSTANTS.SIZES.SMALL}" style="cursor: pointer;">${CYCLOPEDIA_UI.retry}</button>`
-    : '';
-  const hint = showConnectionHint
-    ? `<div class="${FONT_CONSTANTS.SIZES.SMALL}" style="color: ${COLOR_CONSTANTS.UNOWNED};">${CYCLOPEDIA_UI.errorConnectionHint}</div>`
+    ? `<button id="retry-profile-load" type="button" class="focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] ${FONT_CONSTANTS.SIZES.SMALL}" style="cursor: pointer;">${ui('retry')}</button>`
     : '';
   return `
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: ${COLOR_CONSTANTS.ERROR}; text-align: center; padding: 20px;">
         <div style="font-size: 48px; margin-bottom: 16px;">${window.BANativeIcon.html('exclamationmark', 48)}</div>
-        <div class="${FONT_CONSTANTS.SIZES.TITLE}" style="margin-bottom: 8px;">${CYCLOPEDIA_UI.errorTitle}</div>
+        <div class="${FONT_CONSTANTS.SIZES.TITLE}" style="margin-bottom: 8px;">${ui('errorTitle')}</div>
         <div class="${FONT_CONSTANTS.SIZES.SMALL}" style="margin-bottom: 16px; color: ${COLOR_CONSTANTS.WARNING};">${message}</div>
-        ${hint}
         ${retryBtn}
       </div>`;
 }
@@ -4078,7 +4046,7 @@ const CYCLOPEDIA_SEARCH_CONTROL_STYLE = 'background: rgba(255, 255, 255, 0.1); c
  * @returns {{ row: HTMLDivElement, input: HTMLInputElement }}
  */
 function createCyclopediaSearchRow({ placeholder = '', value = '', attrs = null, onClear = null } = {}) {
-  const { bar, input } = window.BAPanelStyle.searchInput({ placeholder, value, clearTitle: 'Clear search' });
+  const { bar, input } = window.BAPanelStyle.searchInput({ placeholder, value, clearTitle: api.i18n.t('common.clearSearch') });
   if (attrs) Object.assign(input, attrs);
   if (onClear) {
     // Only the clear button and Escape send a scripted event; typing is trusted
@@ -4099,28 +4067,38 @@ function createCyclopediaSearchRow({ placeholder = '', value = '', attrs = null,
  */
 // `icons` (names under /assets/icons) replace the label on the chip; the tooltip still names it.
 // 'T5' is drawn as text in the tier 5 rarity colour: the star-tier-5 gem reads as "sealed".
-const CYCLOPEDIA_CREATURE_CHIPS = [
-  { flag: 'owned', label: 'Owned', hint: 'Sealed creatures do not count' },
-  { flag: 'normal', label: 'Normal' },
-  { flag: 'shiny', label: 'Shiny', icons: ['shiny-star'] },
-  { flag: 'perfect-normal', label: 'Perfect normal', icons: ['star-tier-hundo'], hint: 'Awakened, level 99 and all five genes at 20' },
-  { flag: 'perfect-shiny', label: 'Perfect shiny', icons: ['star-tier-hundo', 'shiny-star'], hint: 'Awakened, level 99 and all five genes at 20' },
-  { flag: 'awakened', label: 'Awakened', icons: ['star-tier-awaken'] },
-  { flag: 'event', label: 'Event', icons: ['event-mini-icon'] }
+const getCyclopediaCreatureChips = () => [
+  { flag: 'owned', label: ui('chips.owned'), hint: ui('chips.ownedHint') },
+  { flag: 'normal', label: ui('chips.normal') },
+  { flag: 'shiny', label: api.i18n.t('common.shiny'), icons: ['shiny-star'] },
+  { flag: 'perfect-normal', label: ui('chips.perfectNormal'), icons: ['star-tier-hundo'], hint: ui('chips.perfectHint') },
+  { flag: 'perfect-shiny', label: ui('chips.perfectShiny'), icons: ['star-tier-hundo', 'shiny-star'], hint: ui('chips.perfectHint') },
+  { flag: 'awakened', label: api.i18n.t('common.awakened'), icons: ['star-tier-awaken'] },
+  { flag: 'event', label: ui('tags.event'), icons: ['event-mini-icon'] }
 ];
 
-const CYCLOPEDIA_EQUIPMENT_CHIPS = [
-  { flag: 'owned', label: 'Owned' },
-  { flag: 'complete', label: 'Complete T5', icons: ['T5', 'heal', 'attackdamage', 'abilitypower'], hint: 'T5 in HP, AD and AP' },
+const getCyclopediaEquipmentChips = () => [
+  { flag: 'owned', label: ui('chips.ownedEquipment') },
+  { flag: 'complete', label: ui('chips.completeT5'), icons: ['T5', 'heal', 'attackdamage', 'abilitypower'], hint: ui('chips.completeT5Hint') },
   { flag: 't5hp', label: 'T5 HP', icons: ['T5', 'heal'] },
   { flag: 't5ad', label: 'T5 AD', icons: ['T5', 'attackdamage'] },
   { flag: 't5ap', label: 'T5 AP', icons: ['T5', 'abilitypower'] },
-  { flag: 'event', label: 'Event', icons: ['event-mini-icon'] }
+  { flag: 'event', label: ui('tags.event'), icons: ['event-mini-icon'] }
 ];
 
 /** First lines of every search tooltip, with examples that fit what is searched. */
 function getCyclopediaSearchHelp(words, either, wholeName) {
-  return `Words in any order: ${words}\nCombine: ${either}\nWhole name: "${wholeName}"`;
+  return ui('searchHelp.syntax', { words, either, wholeName });
+}
+
+/** Hover help of the Home search; the search words themselves are English. */
+function getCyclopediaHomeSearchTooltip() {
+  return [
+    ui('searchTooltip'),
+    getCyclopediaSearchHelp('mage minotaur', 'orc OR troll', 'Goblin'),
+    ui('searchHelp.flags', { filters: 'role:mage, tag:poison, is:event, has:summon, not:shiny' }),
+    api.i18n.t('common.statsList', { stats: 'hp>500, speed:100-200 (hp, ad, ap, armor, mr, speed, range)' })
+  ].join('\n');
 }
 
 /** Plain words an equipment search reads as filters. */
@@ -4156,7 +4134,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = window.BAPanelStyle.classes.button;
-  toggle.title = 'Sort and filter';
+  toggle.title = ui('sortAndFilter');
   toggle.setAttribute('aria-expanded', 'false');
 
   const panel = document.createElement('div');
@@ -4194,7 +4172,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
-    button.title = `Sort by ${label.toLowerCase()}`;
+    button.title = ui('sortBy', { label: label.toLowerCase() });
     button.style.cssText = `${CYCLOPEDIA_SEARCH_CONTROL_STYLE} flex: 1 1 0; min-width: 0;`;
     button.addEventListener('click', () => {
       sortMode = mode;
@@ -4209,7 +4187,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
     const button = document.createElement('button');
     button.type = 'button';
     button.style.cssText = `${chipStyle} display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 32px; min-height: 20px;`;
-    button.title = `${label}. ${hint ? `${hint}. ` : ''}Click: with, without, any`;
+    button.title = [label, hint, ui('filterCycle')].filter(Boolean).join('. ');
     button.addEventListener('click', () => {
       const state = readState(flag);
       write([flag], state === 'any' ? flag : state === 'with' ? `not:${flag}` : null);
@@ -4220,7 +4198,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
 
   const reset = document.createElement('button');
   reset.type = 'button';
-  reset.textContent = 'Reset';
+  reset.textContent = api.i18n.t('common.reset');
   reset.style.cssText = `${chipStyle} background: rgba(200, 50, 50, 0.6); border-color: #ff6666; text-align: center;`;
   reset.addEventListener('click', () => write(chips.map((chip) => chip.flag)));
   panel.appendChild(reset);
@@ -4249,7 +4227,7 @@ function createCyclopediaViewMenu(searchInput, chips, words, sortModes) {
       button.replaceChildren(...content);
       const texture = state === 'with' ? 'background-green' : state === 'without' ? 'background-red' : 'background-regular';
       button.style.background = `${window.BAAssets.css(texture)} repeat`;
-      button.setAttribute('aria-label', state === 'any' ? label : `${label}, ${state}`);
+      button.setAttribute('aria-label', state === 'any' ? label : `${label}, ${ui(`filterStates.${state}`)}`);
     });
     const sortLabel = sortModes.find((entry) => entry.mode === sortMode).label;
     toggle.textContent = `${sortLabel}${active ? ` (${active})` : ''} ▾`;
@@ -4572,8 +4550,8 @@ function formatCyclopediaUsagePercent(mapCount, totalMaps) {
 
 /** "Used on 12 maps (15%)", the Player usage line of a creature or item. */
 function formatCyclopediaUsageLine(mapCount, totalMaps) {
-  if (!totalMaps) return 'No saved configurations found.';
-  return `Used on ${mapCount} ${mapCount === 1 ? 'map' : 'maps'} (${formatCyclopediaUsagePercent(mapCount, totalMaps)})`;
+  if (!totalMaps) return ui('usageNone');
+  return ui(mapCount === 1 ? 'usedOnMap' : 'usedOnMaps', { count: mapCount, percent: formatCyclopediaUsagePercent(mapCount, totalMaps) });
 }
 
 /** Creature usage in the player's saved boards (see collectCyclopediaUsage). */
@@ -4642,7 +4620,7 @@ const FormatUtils = {
   },
 
   ticks: function(ticks) {
-    if (!ticks || isNaN(ticks)) return 'N/A';
+    if (!ticks || isNaN(ticks)) return api.i18n.t('common.notAvailable');
     return `${ticks.toString()} ticks`;
   },
 
@@ -4664,7 +4642,7 @@ const FormatUtils = {
   date: function(ts) {
     if (!ts) return '-';
     try {
-      return new Date(Number(ts)).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      return new Date(Number(ts)).toLocaleDateString(api.i18n.pick('en-GB', 'pt-BR'), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
     } catch (e) { return '-'; }
   },
 
@@ -4819,7 +4797,7 @@ function getLatestProfileSeason(profileData, fallbackSeason = getCurrentGameSeas
 }
 
 function cyclopediaSeasonNA() {
-  return CYCLOPEDIA_UI.notAvailable;
+  return api.i18n.t('common.notAvailable');
 }
 
 function getActiveProfileSeasonNumber() {
@@ -5328,8 +5306,6 @@ function getEquipmentCollectionFlags(equipmentName) {
 
 // =======================
 const CYCLOPEDIA_REFRESH_ON_OPEN_MS = 60000;
-
-const CYCLOPEDIA_TOO_MANY_REQUESTS = 'Too many requests. Try again in a moment.';
 
 function isCyclopediaRateLimited() {
   return Date.now() < (cyclopediaState.rateLimitedUntil || 0);
@@ -5849,7 +5825,7 @@ function createCyclopediaMapRow({ mapName, roomId, floors = null, right = null, 
   const row = document.createElement('button');
   row.type = 'button';
   row.className = `cyclopedia-map-row focus-style-visible ${FONT_CONSTANTS.SIZES.SMALL}`;
-  row.title = 'Go to this map';
+  row.title = ui('goToMap');
   Object.assign(row.style, {
     ...CYCLOPEDIA_ROW_TEXT_STYLE,
     gridTemplateColumns: right ? 'minmax(0, 1fr) auto' : 'minmax(0, 1fr)',
@@ -6239,12 +6215,12 @@ function shouldCompareCyclopediaFloorRunTicks(run, benchmarkFloor) {
 
 function getCyclopediaRunWarningReasons(run, options = {}) {
   const reasons = [];
-  if (options.isTimeInvalid) reasons.push('faster than your best time');
-  if (options.isWorldRecordInvalid) reasons.push('faster than world record');
-  if (options.isRankInvalid) reasons.push('higher than your profile best');
-  if (options.isFloorTimeInvalid) reasons.push('faster than your best floor time');
-  if (options.isFloorWorldRecordInvalid) reasons.push('faster than floor world record');
-  if (runSetupHasLevel1Creature(run)) reasons.push('has level 1 creatures');
+  if (options.isTimeInvalid) reasons.push(ui('runWarnings.time'));
+  if (options.isWorldRecordInvalid) reasons.push(ui('runWarnings.worldRecord'));
+  if (options.isRankInvalid) reasons.push(ui('runWarnings.rank'));
+  if (options.isFloorTimeInvalid) reasons.push(ui('runWarnings.floorTime'));
+  if (options.isFloorWorldRecordInvalid) reasons.push(ui('runWarnings.floorWorldRecord'));
+  if (runSetupHasLevel1Creature(run)) reasons.push(ui('runWarnings.levelOne'));
   return reasons;
 }
 
@@ -6354,7 +6330,7 @@ function cyclopediaNormalizeSearchText(value) {
   return window.BASearch.normalize(value);
 }
 function cyclopediaGetInventoryDisplayName(itemKey) {
-  return inventoryTooltips?.[itemKey]?.displayName || 'Unknown Item';
+  return localizeCyclopediaItemText(inventoryTooltips?.[itemKey]?.displayName) || ui('unknownItem');
 }
 // =======================
 
@@ -6362,9 +6338,6 @@ const CyclopediaHomeSearch = (() => {
   const MAX_RESULTS = 200;
   const SCORE = {
     exactName: 100, nameStart: 80, namePhrase: 70, nameWords: 60, details: 40, description: 20, related: 10
-  };
-  const KIND_LABELS = {
-    creature: 'Creature', ability: 'Ability', equipment: 'Equipment', inventoryCategory: 'Inventory', inventoryItem: 'Item', map: 'Map'
   };
   const KIND_ORDER = { creature: 0, equipment: 1, map: 2, inventoryCategory: 3, inventoryItem: 3, ability: 4 };
 
@@ -6572,7 +6545,7 @@ const CyclopediaHomeSearch = (() => {
 
   function mountTooltip(root, Component, props) {
     const createUIComponent = globalThis.state.utils.createUIComponent;
-    const component = props ? createUIComponent(root, Component, props) : createUIComponent(root, Component);
+    const component = createUIComponent(root, window.BAGameText.localize(Component), props || undefined);
     component?.mount?.();
     return component;
   }
@@ -6717,9 +6690,10 @@ const CyclopediaHomeSearch = (() => {
       subtitle: regionName,
       meta: [
         { text: regionName },
-        { text: isRaid && 'raid', why: `${regionName} · Raid` },
-        { text: isEvent && 'event', why: `${regionName} · Event` },
-        { text: difficulty && `difficulty ${difficulty}`, why: `${regionName} · Difficulty ${difficulty}` }
+        { text: isRaid && `raid ${api.i18n.t('common.raid')}`, why: `${regionName} · ${api.i18n.t('common.raid')}` },
+        { text: isEvent && `event ${ui('tags.event')}`, why: `${regionName} · ${ui('tags.event')}` },
+        { text: difficulty && `difficulty ${difficulty}`, why: `${regionName} · ${ui('difficulty', { n: difficulty })}` },
+        { text: difficulty && ui('difficulty', { n: difficulty }), why: `${regionName} · ${ui('difficulty', { n: difficulty })}` }
       ],
       source: { flags: new Set([isEvent && 'event', isRaid && 'raid'].filter(Boolean)) },
       target: { type: 'map', regionId: regionId || null, regionName, mapId: roomId, mapName }
@@ -6731,12 +6705,13 @@ const CyclopediaHomeSearch = (() => {
 
     // Creatures — gazers live under Inventory → Gazers
     new Set([...getCyclopediaBestiaryCreatures(), ...(GAME_DATA.UNOBTAINABLE_CREATURES || [])]).forEach((name) => {
-      const roles = (getCreatureRoles(name) || []).join(', ');
+      const roles = getCreatureRoles(name) || [];
+      const shownRoles = roles.map((role) => creatureDbRef.localizeRole(role)).join(', ');
       entries.push(makeEntry({
         kind: 'creature',
         label: name,
-        subtitle: roles,
-        meta: [{ text: roles }],
+        subtitle: shownRoles,
+        meta: [{ text: roles.join(', '), why: shownRoles }, { text: shownRoles }],
         source: createCreatureSearchSource(name),
         target: { type: 'creature', name }
       }));
@@ -6745,7 +6720,7 @@ const CyclopediaHomeSearch = (() => {
     (GAME_DATA.ALL_EQUIPMENT || []).forEach((name) => {
       const wiki = GAME_DATA.HARDCODED_BOOSTED_MAP?.[name];
       const boosted = typeof wiki === 'string' && wiki.trim() ? wiki.trim() : '';
-      const why = boosted && `Boosted: ${boosted}`;
+      const why = boosted && ui('boostedOn', { name: boosted });
       entries.push(makeEntry({
         kind: 'equipment',
         label: name,
@@ -6760,9 +6735,9 @@ const CyclopediaHomeSearch = (() => {
     Object.entries(getCyclopediaInventoryCategories()).forEach(([categoryName, itemKeys]) => {
       entries.push(makeEntry({
         kind: 'inventoryCategory',
-        label: categoryName,
-        subtitle: 'Category',
-        meta: [{ text: 'inventory' }],
+        label: getCyclopediaListText(categoryName),
+        subtitle: ui('category'),
+        meta: [{ text: `inventory ${categoryName} ${ui('tabs.inventory')}` }],
         target: { type: 'inventoryCategory', categoryName }
       }));
       if (!Array.isArray(itemKeys)) return;
@@ -6771,7 +6746,7 @@ const CyclopediaHomeSearch = (() => {
         itemKeys.forEach((name) => entries.push(makeEntry({
           kind: 'inventoryItem',
           label: name,
-          subtitle: categoryName,
+          subtitle: getCyclopediaListText(categoryName),
           meta: [{ text: `${(getCreatureRoles(name) || []).join(' ')} ${categoryName} creature` }],
           source: createCreatureSearchSource(name),
           target: { type: 'inventoryItem', categoryName, catalogLabel: name, itemDisplayName: name, itemKey: name }
@@ -6783,13 +6758,20 @@ const CyclopediaHomeSearch = (() => {
         cyclopediaGetInventoryKeysForCatalogLabel(catalogLabel, categoryName).forEach((itemKey) => {
           if (categoryName === CYCLOPEDIA_STORE_CATEGORY && !isCyclopediaStoreOnlyItem(itemKey)) return;
           const displayName = cyclopediaGetInventoryDisplayName(itemKey);
-          const obtain = inventoryTooltips?.[itemKey]?.obtain || '';
+          const tip = inventoryTooltips?.[itemKey];
+          const obtain = tip?.obtain || '';
+          const shownObtain = inventoryDatabase.localizeSources(obtain);
           entries.push(makeEntry({
             kind: 'inventoryItem',
             label: displayName,
             itemKey,
-            subtitle: categoryName,
-            meta: [{ text: `${catalogLabel} ${categoryName}` }, { text: obtain, why: obtain }],
+            subtitle: getCyclopediaListText(categoryName),
+            // Both languages find it
+            meta: [
+              { text: `${tip?.displayName} ${catalogLabel} ${categoryName} ${getCyclopediaListText(catalogLabel)} ${getCyclopediaListText(categoryName)}` },
+              { text: obtain, why: shownObtain },
+              { text: shownObtain, why: shownObtain }
+            ],
             target: { type: 'inventoryItem', categoryName, catalogLabel, itemDisplayName: displayName, itemKey }
           }));
         });
@@ -6807,8 +6789,8 @@ const CyclopediaHomeSearch = (() => {
       entries.push(makeEntry({
         kind: 'map',
         label: regionName,
-        subtitle: 'Region',
-        meta: [{ text: `${regionId} region` }],
+        subtitle: ui('region'),
+        meta: [{ text: `${regionId} region ${ui('region')}` }],
         target: { type: 'region', regionId, regionName }
       }));
       (Array.isArray(region.rooms) ? region.rooms : []).forEach((room) => {
@@ -6822,7 +6804,7 @@ const CyclopediaHomeSearch = (() => {
     Object.entries(roomNameMap).forEach(([roomId, mapName]) => {
       if (addedRooms.has(roomId)) return;
       const regionId = roomIdToRegionId.get(roomId);
-      entries.push(makeMapEntry(roomId, mapName || roomId, regionId, regionId ? getRegionDisplayName(regionId) : 'Other Maps'));
+      entries.push(makeMapEntry(roomId, mapName || roomId, regionId, regionId ? getRegionDisplayName(regionId) : ui('otherMaps')));
     });
 
     return entries;
@@ -6839,7 +6821,7 @@ const CyclopediaHomeSearch = (() => {
   }
 
   function toResult({ kind, label, target, itemKey, subtitle }, score) {
-    return { kind, kindLabel: KIND_LABELS[kind], label, target, itemKey, subtitle, score };
+    return { kind, kindLabel: ui(`kinds.${kind}`), label, target, itemKey, subtitle, score };
   }
 
   function scoreName(name, phrases) {
@@ -6904,12 +6886,12 @@ const CyclopediaHomeSearch = (() => {
     const roomIdToRegionId = buildRoomIdToRegionId();
     const addMap = (roomId, reason) => {
       const regionId = roomIdToRegionId.get(roomId);
-      const regionName = regionId ? getRegionDisplayName(regionId) : 'Other Maps';
+      const regionName = regionId ? getRegionDisplayName(regionId) : ui('otherMaps');
       const mapName = roomNameMap[roomId] || roomId;
       add('map', mapName, { type: 'map', regionId: regionId || null, regionName, mapId: roomId, mapName }, `${regionName} · ${reason}`);
     };
     const addCreaturesOfRoom = (roomId) => roomCreatureIndex?.get(roomId)?.forEach((name) => {
-      add('creature', name, { type: 'creature', name }, `Spawns in: ${roomNameMap[roomId] || roomId}`);
+      add('creature', name, { type: 'creature', name }, ui('related.spawnsIn', { name: roomNameMap[roomId] || roomId }));
     });
 
     ensureRoomCreatureIndex();
@@ -6924,19 +6906,19 @@ const CyclopediaHomeSearch = (() => {
     });
     strong.filter((r) => r.target.type === 'creature').forEach((r) => {
       const key = cyclopediaNormalizeSearchText(r.label);
-      creatureToRoomIds?.get(key)?.forEach((roomId) => addMap(roomId, `Contains ${r.label}`));
-      creatureToEquipmentNames?.get(key)?.forEach((name) => add('equipment', name, { type: 'equipment', name }, `On ${r.label}`));
+      creatureToRoomIds?.get(key)?.forEach((roomId) => addMap(roomId, ui('related.contains', { name: r.label })));
+      creatureToEquipmentNames?.get(key)?.forEach((name) => add('equipment', name, { type: 'equipment', name }, ui('related.usedBy', { name: r.label })));
     });
     strong.filter((r) => r.kind === 'equipment').forEach((r) => {
-      equipmentToRoomIds?.get(cyclopediaNormalizeSearchText(r.label))?.forEach((roomId) => addMap(roomId, `Has ${r.label}`));
-      getBoostedRooms(r.label).forEach((roomId) => addMap(roomId, `Boosted: ${r.label}`));
+      equipmentToRoomIds?.get(cyclopediaNormalizeSearchText(r.label))?.forEach((roomId) => addMap(roomId, ui('related.has', { name: r.label })));
+      getBoostedRooms(r.label).forEach((roomId) => addMap(roomId, ui('boostedOn', { name: r.label })));
     });
     // e.g. the Knight's ability mentions "Cranial Basher"
     const equipment = getBaseEntries().filter((entry) => entry.kind === 'equipment');
     results.filter((r) => r.kind === 'ability').forEach((r) => {
       const description = abilityTexts.get(r.label);
       equipment.filter((entry) => description.includes(entry.name)).forEach((entry) => {
-        add('equipment', entry.label, entry.target, `Referenced in ${r.label} ability`);
+        add('equipment', entry.label, entry.target, ui('related.mentionedBy', { name: r.label }));
       });
     });
     return related;
@@ -6946,7 +6928,7 @@ const CyclopediaHomeSearch = (() => {
     || (KIND_ORDER[a.kind] - KIND_ORDER[b.kind])
     || a.label.localeCompare(b.label);
 
-  /** Best results first. `type` is a value of CYCLOPEDIA_HOME_SEARCH_TYPE_OPTIONS ('' for all). */
+  /** Best results first. `type` is a value of getCyclopediaSearchTypeOptions ('' for all). */
   function search(rawQuery, type = '') {
     const query = parseCyclopediaSearchQuery(rawQuery, CYCLOPEDIA_HOME_BARE_FLAGS);
     if (!query.terms.some((term) => term.type !== 'text' || term.value.length >= 2)) return [];
@@ -7358,18 +7340,18 @@ function getCyclopediaListItemLook(type, name, id, ownedRooms) {
   if (type === 'creature') {
     if (isCyclopediaCreatureUnobtainable(name)) return { status: null, icons: [] };
     const status = getCreatureDisplayStatus(name);
-    const tierIcon = status.shinyTier ? icon(CYCLOPEDIA_ASSETS.starTierShiny, 'Has level 99 max-genes shiny creature')
-      : status.hundoTier ? icon(CYCLOPEDIA_ASSETS.starTierHundo, 'Has level 99 max-genes creature')
-      : status.awakened ? icon(CYCLOPEDIA_ASSETS.starTierAwaken, 'Has awakened creature') : null;
-    return { status, icons: [status.shiny && icon(CYCLOPEDIA_ASSETS.shinyStar, 'Has shiny variant'), tierIcon].filter(Boolean) };
+    const tierIcon = status.shinyTier ? icon(CYCLOPEDIA_ASSETS.starTierShiny, ui('listIcons.perfectShiny'))
+      : status.hundoTier ? icon(CYCLOPEDIA_ASSETS.starTierHundo, ui('listIcons.perfect'))
+      : status.awakened ? icon(CYCLOPEDIA_ASSETS.starTierAwaken, ui('listIcons.awakened')) : null;
+    return { status, icons: [status.shiny && icon(CYCLOPEDIA_ASSETS.shinyStar, ui('listIcons.shiny')), tierIcon].filter(Boolean) };
   }
   if (type === 'equipment') {
     const flags = getEquipmentCollectionFlags(name);
     return { status: { owned: !!flags?.has('owned'), perfect: !!flags?.has('complete') }, icons: [] };
   }
   if (type === 'map') {
-    const mapIcon = isDynamicEventMap(id) ? icon(CYCLOPEDIA_ASSETS.eventMini, 'Event map')
-      : isMapRaid(id) ? icon(CYCLOPEDIA_ASSETS.raid, 'Raid map') : null;
+    const mapIcon = isDynamicEventMap(id) ? icon(CYCLOPEDIA_ASSETS.eventMini, ui('listIcons.eventMap'))
+      : isMapRaid(id) ? icon(CYCLOPEDIA_ASSETS.raid, api.i18n.t('common.raidMap')) : null;
     return { status: { owned: ownedRooms[id] !== undefined }, icons: mapIcon ? [mapIcon] : [] };
   }
   if (type === 'region') {
@@ -7380,6 +7362,7 @@ function getCyclopediaListItemLook(type, name, id, ownedRooms) {
 
 /**
  * Titled, scrolling list. A click marks the row and calls `onSelect(name)`; `selected` is the row marked at first.
+ * `title` and the names of a 'plain' list are internal English names: they show as getCyclopediaListText gives them.
  * @param {'creature'|'equipment'|'map'|'region'|'plain'} [options.type] - what the row colours and icons are about
  * @param {string[]} [options.ids] - the map or region id of each item
  * @param {HTMLElement} [options.selectionRoot] - element whose lists share one mark (default: this box)
@@ -7387,7 +7370,9 @@ function getCyclopediaListItemLook(type, name, id, ownedRooms) {
 function createBox({ title, items, type = 'plain', ids = [], selected = null, selectionRoot = null, onSelect }) {
   const box = document.createElement('div');
   box.style.cssText = 'display: flex; flex-direction: column; margin: 0; padding: 0; min-height: 0; height: 100%;';
-  box.appendChild(createCyclopediaWidgetTitle(title, { width: '100%' }));
+  const titleEl = createCyclopediaWidgetTitle(getCyclopediaListText(title), { width: '100%' });
+  box.dataset.cyclopediaBox = title; // cyclopediaFindBoxByTitle
+  box.appendChild(titleEl);
 
   const list = api.ui.components.createScrollContainer({ height: '100%', padding: false, content: null });
   Object.assign(list.element.style, { flex: '1 1 0', minHeight: '0', overflowY: 'scroll' });
@@ -7400,14 +7385,16 @@ function createBox({ title, items, type = 'plain', ids = [], selected = null, se
     item.className = `cyclopedia-list-item focus-style-visible ${FONT_CONSTANTS.SIZES.SMALL}`;
     Object.assign(item.style, resolveCyclopediaListItemColors(status));
     if (status && !status.owned) item.dataset.unowned = '';
-    // A div on purpose: VIP List and Guilds open the leaderboards by clicking the div with that text
+    item.dataset.cyclopediaItem = name; // VIP List and Guilds open the leaderboards by this
+    const label = createCyclopediaText(type === 'plain' ? getCyclopediaListText(name) : name);
+    label.dataset.baseLabel = name; // what searches, sorting and navigation compare
     const row = document.createElement('div');
     row.append(...icons.map(({ src, title: hint }) => {
       const img = document.createElement('img');
       img.src = src;
       img.alt = img.title = hint;
       return img;
-    }), createCyclopediaText(name));
+    }), label);
     item.appendChild(row);
     item.classList.toggle('cyclopedia-selected', name === selected);
     item.addEventListener('click', () => {
@@ -7879,9 +7866,7 @@ function closeDialogsForCyclopedia() {
 
 function cyclopediaFindBoxByTitle(tabRoot, titleText) {
   if (!tabRoot) return null;
-  const titles = Array.from(tabRoot.querySelectorAll('h2.cyclopedia-title'));
-  const h2 = titles.find((el) => (el.textContent || '').trim() === titleText);
-  return h2 ? h2.closest('div') : null;
+  return tabRoot.querySelector(`[data-cyclopedia-box="${CSS.escape(titleText)}"]`);
 }
 
 /** Scrolls the list of `item` (only that list, not the page) so the row is in view. */
@@ -7899,7 +7884,7 @@ function cyclopediaClickListItem(root, desiredText) {
   if (!want || !root) return false;
   const rows = [...root.querySelectorAll('.cyclopedia-list-item')].map((item) => {
     const label = item.querySelector('span');
-    // baseLabel: the name without the "80% " that a sort mode puts in front
+    // baseLabel: the internal name, without the "80% " that a sort mode puts in front
     return { item, text: cyclopediaNormalizeSearchText(label.dataset.baseLabel || label.textContent) };
   });
   const item = (rows.find(({ text }) => text === want) ?? rows.find(({ text }) => text.includes(want)))?.item;
@@ -8007,9 +7992,10 @@ function createStartPageManager() {
   };
 
   const ERROR_MESSAGES = {
-    'AbortError': CYCLOPEDIA_UI.errorAbort,
-    'Player name not available': CYCLOPEDIA_UI.errorPlayerName,
-    'HTTP': CYCLOPEDIA_UI.errorHttp
+    'AbortError': () => ui('errorAbort'),
+    'Request timed out': () => ui('errorAbort'),
+    'Player name not available': () => ui('errorPlayerName'),
+    'HTTP': () => ui('errorHttp')
   };
 
   class StartPageManager {
@@ -8059,11 +8045,11 @@ function createStartPageManager() {
     }
 
     getErrorMessage(error) {
-      if (isRateLimitError(error)) return CYCLOPEDIA_TOO_MANY_REQUESTS;
-      for (const [key, message] of Object.entries(ERROR_MESSAGES)) {
-        if (error.name === key || error.message.includes(key)) return message;
+      if (isRateLimitError(error)) return ui('tooManyRequests');
+      for (const [key, getMessage] of Object.entries(ERROR_MESSAGES)) {
+        if (error.name === key || error.message.includes(key)) return getMessage();
       }
-      return CYCLOPEDIA_UI.errorUnexpected;
+      return ui('errorUnexpected');
     }
 
     showError(message, retryFunction) {
@@ -8203,17 +8189,19 @@ function getDerivedStatTitle(statKey, value, baseStats) {
   if (!Number.isFinite(value)) return '';
   if (statKey === 'armor' || statKey === 'magicResist') {
     const taken = 100 / (100 + Math.max(value, 0));
-    const kind = statKey === 'armor' ? 'physical' : 'magic';
-    return `Takes ${formatCombatNumber(taken * 100, 1)}% of ${kind} damage (${formatCombatNumber((1 - taken) * 100, 1)}% less)`;
+    return ui('statHints.taken', {
+      taken: formatCombatNumber(taken * 100, 1),
+      less: formatCombatNumber((1 - taken) * 100, 1),
+      kind: ui(statKey === 'armor' ? 'statHints.physical' : 'statHints.magic')
+    });
   }
   if (statKey === 'speed') {
     const stepTicks = creatureDbRef.walkStepTicks(value);
-    return `${formatCombatTicks(stepTicks)} per step (${formatCombatTicks(stepTicks * 2)} diagonally)`;
+    return ui('statHints.step', { step: formatCombatTicks(stepTicks), diagonal: formatCombatTicks(stepTicks * 2) });
   }
   if (statKey === 'ad') {
     const delayTicks = getBaseAttackDelayTicks(baseStats);
-    return `Attack delay ${formatCombatTicks(delayTicks)}, `
-      + `about ${formatCombatNumber(getBaseDps(value, baseStats), 1)} DPS before armor`;
+    return ui('statHints.attack', { delay: formatCombatTicks(delayTicks), dps: formatCombatNumber(getBaseDps(value, baseStats), 1) });
   }
   return '';
 }
@@ -8223,27 +8211,21 @@ function hasCreatureCombatData(gameId) {
   return !!creatureDbRef.getCreatureCombatData?.(gameId);
 }
 
-/**
- * Text of the combat panel from the locale files (`mods.cyclopedia.combat.*`), `fallback` (English) when a language lacks it.
- * Stat and game terms (HP, Armor, Range, Attack delay, AP ...) stay English like in the game itself.
- */
-function combatText(key, fallback, params) {
-  const full = `mods.cyclopedia.combat.${key}`;
-  let text = null;
-  try { text = api?.i18n?.t?.(full); } catch (_) { /* no i18n: English */ }
-  if (typeof text !== 'string' || !text || text === full) text = fallback;
-  return params ? Object.entries(params).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), text) : text;
-}
-
 /** Shows `mods.cyclopedia.toasts.<key>` in the shared toast stack; returns its handle. */
 function showCyclopediaToast(key, type) {
   return window.BAToast?.show({ mod: api.i18n.t('mods.cyclopedia.modName'), message: api.i18n.t(`mods.cyclopedia.toasts.${key}`), type });
 }
 
 const CYCLOPEDIA_UNLIMITED_RANGE = 99; // the game's own number for "reaches everything"
-const COMBAT_SECTION_TEXT = { Basics: ['basics', 'Basics'], Ability: ['ability', 'Ability'], Timing: ['timing', 'Timing'], Awakened: ['awakened', 'Awakened'] };
-const combatSectionTitle = (title) => (COMBAT_SECTION_TEXT[title] ? combatText(...COMBAT_SECTION_TEXT[title]) : title);
-const combatRangeText = (range, ranged) => (ranged == null ? String(range) : `${range} (${ranged ? combatText('ranged', 'ranged') : combatText('reach', 'reach')})`);
+/** Titles of the combat sections. */
+const COMBAT_SECTION_TEXTS = {
+  Basics: () => ui('combat.basics'),
+  Ability: () => ui('kinds.ability'),
+  Timing: () => ui('combat.timing'),
+  Awakened: () => ui('combat.awakened')
+};
+const combatSectionTitle = (title) => COMBAT_SECTION_TEXTS[title]?.() ?? title;
+const combatRangeText = (range, ranged) => (ranged == null ? String(range) : `${range} (${ranged ? ui('combat.ranged') : ui('combat.reach')})`);
 
 /** Rows of one summon's block in the combat panel: base stats, then range and first cast when the game defines them. */
 function getSummonCombatRows(summon, formatTicks) {
@@ -8253,7 +8235,7 @@ function getSummonCombatRows(summon, formatTicks) {
     ...stat('HP', 'hp'), ...stat('Attack damage', 'ad'), ...stat('Ability power', 'ap'),
     ...stat('Armor', 'armor'), ...stat('Magic resist', 'magicResist'), ...stat('Speed', 'speed'),
     ...(Number.isFinite(summon.r) ? [{ label: 'Range', value: combatRangeText(summon.r, summon.rc) }] : []),
-    ...(Number.isFinite(summon.ic) ? [{ label: combatText('firstCast', 'First cast'), value: formatTicks(Math.round(0.016 * summon.ic)) }] : [])
+    ...(Number.isFinite(summon.ic) ? [{ label: ui('combat.firstCast'), value: formatTicks(Math.round(0.016 * summon.ic)) }] : [])
   ];
 }
 
@@ -8277,9 +8259,9 @@ function getCreatureCombatRows(gameId, stats) {
       { label: 'Attack delay', value: formatCombatTicks(getBaseAttackDelayTicks(stats)) },
       ...(stats?.ad > 0 ? [{ label: 'Damage per second', value: formatCombatNumber(getBaseDps(stats.ad, stats), 1) }] : []),
       ...(Number.isFinite(range)
-        ? [{ label: 'Range', value: range >= CYCLOPEDIA_UNLIMITED_RANGE ? combatText('unlimited', 'Unlimited') : combatRangeText(range, ranged) }]
+        ? [{ label: 'Range', value: range >= CYCLOPEDIA_UNLIMITED_RANGE ? ui('combat.unlimited') : combatRangeText(range, ranged) }]
         : []),
-      ...(Number.isFinite(initialCooldownMs) ? [{ label: combatText('firstCast', 'First cast'), value: formatCombatTicks(Math.round(0.016 * initialCooldownMs)) }] : []),
+      ...(Number.isFinite(initialCooldownMs) ? [{ label: ui('combat.firstCast'), value: formatCombatTicks(Math.round(0.016 * initialCooldownMs)) }] : []),
       ...(Number.isFinite(stats?.hp) ? [
         { label: 'Effective HP, physical', value: effectiveHp('armor') },
         { label: 'Effective HP, magic', value: effectiveHp('magicResist') }
@@ -8287,10 +8269,14 @@ function getCreatureCombatRows(gameId, stats) {
     ]],
     ...abilitySections.map(([title, rows]) => [title, rows.filter(({ key }) => !ownerKeys.has(key))]),
     ...summonSections.flatMap(({ summon, ownerRows }) => [
-      [`${combatText('summon', 'Summon')}: ${summon.n}`, getSummonCombatRows(summon, formatCombatTicks)],
-      [combatText('fromOwner', '{name} from owner', { name: summon.n }), ownerRows]
+      [`${ui('tags.summon')}: ${summon.n}`, getSummonCombatRows(summon, formatCombatTicks)],
+      [ui('combat.fromOwner', { name: summon.n }), ownerRows]
     ])
-  ].filter(([, rows]) => rows.length);
+  ].filter(([, rows]) => rows.length).map(([title, rows]) => [title, rows.map(({ label, value, formula }) => ({
+    label: creatureDbRef.localizeCombatLabel(label),
+    value: creatureDbRef.localizeCombatValue(value),
+    formula: creatureDbRef.localizeCombatValue(formula)
+  }))]);
 }
 
 /** Seconds / ticks switch of the combat numbers; `onToggle` redraws them. */
@@ -8298,8 +8284,8 @@ function createCombatUnitButton(onToggle) {
   const inTicks = cyclopediaState.combatTimeUnit === 'ticks';
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = inTicks ? combatText('ticks', 'Ticks') : combatText('seconds', 'Seconds');
-  button.title = inTicks ? combatText('showingTicks', 'Showing ticks. Click for seconds.') : combatText('showingSeconds', 'Showing seconds. Click for ticks.');
+  button.textContent = inTicks ? api.i18n.t('common.ticks') : ui('combat.seconds');
+  button.title = inTicks ? ui('combat.showingTicks') : ui('combat.showingSeconds');
   button.addEventListener('click', (e) => {
     e.stopPropagation();
     cyclopediaState.combatTimeUnit = inTicks ? 'seconds' : 'ticks';
@@ -8408,7 +8394,7 @@ function createOwnedCreatureTile(copy, selected, onClick) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'focus-style-visible relative';
-  button.setAttribute('aria-label', ['Level ' + level, isShiny && 'shiny', isAwakened ? 'awakened' : tier > 0 && `tier ${tier}`].filter(Boolean).join(', '));
+  button.setAttribute('aria-label', [`${api.i18n.t('common.level')} ${level}`, isShiny && 'shiny', isAwakened ? api.i18n.t('common.awakened').toLowerCase() : tier > 0 && `tier ${tier}`].filter(Boolean).join(', '));
   button.setAttribute('aria-pressed', String(selected));
   button.style.cssText = 'width: 34px; height: 34px; padding: 0; border: none; background: none; cursor: pointer;';
 
@@ -8619,7 +8605,7 @@ function renderMonsterStats(baseStats) {
     const row = document.createElement('div');
     row.title = [
       getDerivedStatTitle(stat.key, value, baseStats),
-      maxValue && `Bar: ${formatCombatNumber(value, 0)} of ${formatCombatNumber(maxValue, 0)}`
+      maxValue && ui('statHints.bar', { value: formatCombatNumber(value, 0), max: formatCombatNumber(maxValue, 0) })
     ].filter(Boolean).join('\n');
 
     const line = document.createElement('div');
@@ -8666,23 +8652,24 @@ function createCyclopediaSlider(label, { min, max, onInput }) {
 }
 
 // The game's search tags worth showing, one label per meaning. Left out: translations, typos and tags that repeat a role.
+/** Search keys of each tag button; the first one also names its text (`tags.<key>`). */
 const CYCLOPEDIA_CREATURE_TAGS = [
-  ['Ranged', 'ranged'], ['Area damage', 'aoe'], ['True damage', 'truedamage'], ['% HP damage', 'hppercent'],
-  ['Heal', 'heal', 'healer'], ['Lifesteal', 'lifesteal'], ['Less healing', 'healreduction'], ['Summon', 'summon'], ['Revive', 'revive'],
-  ['Crowd control', 'cc', 'crowd control'], ['Stun', 'stun'], ['Slow', 'slow'], ['Immobile', 'immobile'], ['Silence', 'silence'], ['Taunt', 'taunt'],
-  ['Debuff', 'debuff'], ['Poison', 'poison', 'poisonous'], ['Flees', 'flee'], ['Invisible', 'invisible'], ['Speed', 'speed'],
-  ['Attack speed', 'attackspeed', 'atkspeed'], ['Cooldown', 'cooldown'], ['Friendly fire', 'friendlyfire'],
-  ['Vermin', 'vermin'], ['Elf', 'elf', 'elven'], ['Goblin', 'goblin'], ['Skeleton', 'skeleton'], ['Lupine', 'lupine'], ['Event', 'event']
+  ['ranged'], ['aoe'], ['truedamage'], ['hppercent'],
+  ['heal', 'healer'], ['lifesteal'], ['healreduction'], ['summon'], ['revive'],
+  ['cc', 'crowd control'], ['stun'], ['slow'], ['immobile'], ['silence'], ['taunt'],
+  ['debuff'], ['poison', 'poisonous'], ['flee'], ['invisible'], ['speed'],
+  ['attackspeed', 'atkspeed'], ['cooldown'], ['friendlyfire'],
+  ['vermin'], ['elf', 'elven'], ['goblin'], ['skeleton'], ['lupine'], ['event']
 ];
 
 /** Row of the creature's roles and tags; a click searches the list for it. Null when it has none. */
 function createCreatureTagRow(name) {
   const tags = getCreatureSearchFacts(name).tags;
   const entries = [
-    ...(getCreatureRoles(name) || []).map((role) => ({ label: role, query: buildRoleSearchQuery(role), isRole: true })),
+    ...(getCreatureRoles(name) || []).map((role) => ({ label: creatureDbRef.localizeRole(role), query: buildRoleSearchQuery(role), isRole: true })),
     ...CYCLOPEDIA_CREATURE_TAGS
-      .filter(([, ...keys]) => keys.some((key) => tags.includes(key)))
-      .map(([label, ...keys]) => ({ label, query: keys.map((key) => (/\s/.test(key) ? `tag:"${key}"` : `tag:${key}`)).join(' OR ') }))
+      .filter((keys) => keys.some((key) => tags.includes(key)))
+      .map((keys) => ({ label: ui(`tags.${keys[0]}`), query: keys.map((key) => (/\s/.test(key) ? `tag:"${key}"` : `tag:${key}`)).join(' OR ') }))
   ];
   if (!entries.length) return null;
   const row = document.createElement('div');
@@ -8691,7 +8678,7 @@ function createCreatureTagRow(name) {
     const tag = createCyclopediaButton(label, () => cyclopediaState.setBestiarySearchQuery?.(query));
     tag.classList.add('cyclopedia-tag');
     if (isRole) tag.classList.add('cyclopedia-gold');
-    tag.title = `Show all creatures with the ${label} ${isRole ? 'role' : 'tag'}`;
+    tag.title = ui(isRole ? 'showRole' : 'showTag', { label });
     row.appendChild(tag);
   });
   return row;
@@ -8879,7 +8866,7 @@ function createCreaturePortrait({ monster, monsterId, codexInfo, oldSprites, shi
   const element = document.createElement('div');
   element.className = 'cyclopedia-creature-art';
   if (!monster) {
-    element.textContent = 'No picture';
+    element.textContent = ui('noPicture');
     return { element, show() {} };
   }
   if (oldSprites) {
@@ -8996,7 +8983,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
     monsterId,
     codexInfo: monster ? cyclopediaGetCodexInfo(monsterId, monster.metadata) : null,
     oldSprites: showOldSprites,
-    shinyTitle: isForcedShiny ? 'Albino (shiny Mystic Gazer)' : 'Shiny'
+    shinyTitle: isForcedShiny ? ui('albinoTitle') : 'Shiny'
   });
   const showPortrait = (marked) => (marked
     ? portrait.show(marked, marked.monster.shiny === true)
@@ -9013,7 +9000,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
   if (abilityIconSrc) {
     const abilityImg = document.createElement('img');
     abilityImg.src = abilityIconSrc;
-    abilityImg.alt = 'Ability Icon';
+    abilityImg.alt = ui('abilityIcon');
     abilityImg.className = 'pixelated';
     abilityIconFrame.appendChild(abilityImg);
   }
@@ -9032,7 +9019,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
 
   const renderStats = () => {
     if (!speciesStats) {
-      statsHost.replaceChildren(createCyclopediaText('Stats not available', 'cyclopedia-muted'));
+      statsHost.replaceChildren(createCyclopediaText(ui('statsUnavailable'), 'cyclopedia-muted'));
       return;
     }
     const stats = { ...speciesStats, ...mapStats };
@@ -9060,16 +9047,16 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
     renderStats();
   };
 
-  const resetLink = createCyclopediaLink('Reset', 'Back to the marked copy, or to the standard stats', resetStats, 'cyclopedia-muted');
-  const { panel: statsPanel, body: statsBody } = createCyclopediaPanel('Stats', { note: canScale ? resetLink : null });
+  const resetLink = createCyclopediaLink(api.i18n.t('common.reset'), ui('resetStatsTitle'), resetStats, 'cyclopedia-muted');
+  const { panel: statsPanel, body: statsBody } = createCyclopediaPanel(api.i18n.t('common.stats'), { note: canScale ? resetLink : null });
   const statsTop = document.createElement('div');
   statsTop.className = 'cyclopedia-creature-top';
   statsTop.append(portrait.element, statsHost);
   statsBody.appendChild(statsTop);
   if (canScale) {
-    levelSlider = createCyclopediaSlider('Level', { min: 1, max: maxLevel, onInput: (value) => { level = value; renderStats(); } });
-    geneSlider = createCyclopediaSlider('Genes', { min: 1, max: OWNED_GENE_MAX, onInput: (value) => { genes = value; renderStats(); } });
-    geneSlider.row.title = 'Each of the five genes. A marked copy shows its own genes as a total.';
+    levelSlider = createCyclopediaSlider(api.i18n.t('common.level'), { min: 1, max: maxLevel, onInput: (value) => { level = value; renderStats(); } });
+    geneSlider = createCyclopediaSlider(api.i18n.t('common.genes'), { min: 1, max: OWNED_GENE_MAX, onInput: (value) => { genes = value; renderStats(); } });
+    geneSlider.row.title = ui('genesTitle');
     statsBody.append(createCyclopediaDivider(), levelSlider.row, geneSlider.row);
   }
 
@@ -9084,7 +9071,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
     const unitNote = document.createElement('span');
     unitNote.appendChild(unitButton);
     const panels = (getCreatureCombatRows(monsterId, stats) || []).map(([title, rows], i) => {
-      const { panel, body } = createCyclopediaPanel(combatSectionTitle(title === 'Ability' ? 'Numbers' : title), { className: 'cyclopedia-lined', note: i ? null : unitNote });
+      const { panel, body } = createCyclopediaPanel(title === 'Ability' ? ui('combat.numbers') : combatSectionTitle(title), { className: 'cyclopedia-lined', note: i ? null : unitNote });
       body.append(...rows.map(({ label, value, formula }) => {
         const row = createCyclopediaFactRow(label, value);
         if (formula) row.insertBefore(createCyclopediaText(formula, 'cyclopedia-muted'), row.lastChild);
@@ -9097,10 +9084,10 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
   }
 
   // --- Ability
-  const awakenButton = creatureCanAwaken ? createCyclopediaTitleToggle(CYCLOPEDIA_ASSETS.starTierAwaken, 'Show awakened ability') : null;
+  const awakenButton = creatureCanAwaken ? createCyclopediaTitleToggle(CYCLOPEDIA_ASSETS.starTierAwaken, ui('showAwakenedAbility')) : null;
   const awakenNote = awakenButton ? document.createElement('span') : null;
   awakenNote?.appendChild(awakenButton);
-  const { panel: abilityPanel, body: abilityBody } = createCyclopediaPanel('Effect', { note: awakenNote });
+  const { panel: abilityPanel, body: abilityBody } = createCyclopediaPanel(ui('effect'), { note: awakenNote });
   abilityBody.classList.add('cyclopedia-effect');
   const isAwakenedShown = () => creatureCanAwaken && !!cyclopediaState.creatureDetailShowAwakenedAbility;
   const renderAbility = () => {
@@ -9112,14 +9099,16 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
     abilityBody.replaceChildren(...(abilityIconSrc ? [abilityIconFrame] : []), text);
     const createComponent = globalThis.state?.utils?.createUIComponent;
     if (!skill?.TooltipContent || typeof createComponent !== 'function') {
-      text.textContent = 'No ability data available';
+      text.textContent = ui('abilityUnavailable');
       return;
     }
     try {
       // The game's component belongs to its root element, so every switch mounts a new one.
-      cyclopediaAbilityTooltip = awakened
-        ? createComponent(text, skill.TooltipContent, { awaken: true })
-        : createComponent(text, skill.TooltipContent);
+      cyclopediaAbilityTooltip = createComponent(
+        text,
+        window.BAGameText.localize(skill.TooltipContent),
+        awakened ? { awaken: true } : undefined
+      );
       cyclopediaAbilityTooltip?.mount?.();
       // Some tooltip content renders asynchronously; run cleanup more than once.
       const removeLoreBlocks = () => removeLoreBlocksKeepingOnlyContent(text);
@@ -9128,7 +9117,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
       setTimeout(removeLoreBlocks, 40);
     } catch (error) {
       console.error('[Cyclopedia] Error rendering ability tooltip:', error);
-      text.textContent = 'Error loading ability data';
+      text.textContent = ui('abilityError');
     }
   };
   const setAwakened = (awakened, byMark = false) => {
@@ -9158,7 +9147,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
   monsterLocations.forEach(({ roomId, roomName, positions, floors }) => {
     const region = resolveCyclopediaRoomRegionName(roomId);
     // Some event maps are in no region
-    const regionName = region === cyclopediaGetRegionDisplayName('Unknown Region') ? 'Other maps' : region;
+    const regionName = region === cyclopediaGetRegionDisplayName('Unknown Region') ? ui('otherMaps') : region;
     if (!regionPanels.has(regionName)) regionPanels.set(regionName, createCyclopediaPanel(regionName, { className: 'cyclopedia-lined' }));
     // "×N" is how many appear together on one board. Multi-floor rooms list the creature once
     // per floor, so count within each floor, not across floors: "×2-3" when the floors it is on differ.
@@ -9191,7 +9180,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
   };
   const locationPanels = regionPanels.size
     ? [...regionPanels.values()].map(({ panel }) => panel)
-    : [createNotePanel('Location', 'No locations found')];
+    : [createNotePanel(ui('location'), ui('locationsNone'))];
 
   // --- Owned copies and player usage
   const lastPanels = [];
@@ -9199,10 +9188,10 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
     // Boss aliases (e.g. Hemorrhage) describe their special ability here
     const abilityNote = displayQuery.abilityNote;
     lastPanels.push(abilityNote
-      ? createNotePanel('Special ability', ...abilityNote.split('\n'))
-      : createNotePanel('Unobtainable', 'This creature is unobtainable.'));
+      ? createNotePanel(ui('specialAbility'), ...abilityNote.split('\n'))
+      : createNotePanel(ui('unobtainableOne'), ui('creatureUnobtainable')));
   } else {
-    const { panel: ownedPanel, body: ownedBody } = createCyclopediaPanel('Copies');
+    const { panel: ownedPanel, body: ownedBody } = createCyclopediaPanel(ui('copies'));
     if (ownedCopies.length) {
       ownedBody.appendChild(renderOwnedCreatureList(ownedCopies, markedCopy, (selected) => {
         markedCopy = selected;
@@ -9212,11 +9201,11 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
         setAwakened(selected?.status.isAwakened === true, true);
       }));
     } else {
-      ownedBody.appendChild(createCyclopediaText('You do not own this creature.', 'cyclopedia-map-note', 'div'));
+      ownedBody.appendChild(createCyclopediaText(ui('creatureNotOwned'), 'cyclopedia-map-note', 'div'));
     }
     const { mapsByGameId, totalMaps } = getCyclopediaCreatureUsage();
     const usedOnMaps = mapsByGameId.get(monsterId);
-    const { panel: usagePanel, body: usageBody } = createCyclopediaPanel('Player usage', { className: 'cyclopedia-lined' });
+    const { panel: usagePanel, body: usageBody } = createCyclopediaPanel(ui('playerUsage'), { className: 'cyclopedia-lined' });
     usageBody.append(
       createCyclopediaText(formatCyclopediaUsageLine(usedOnMaps?.size ?? 0, totalMaps), 'cyclopedia-map-note', 'div'),
       ...createCyclopediaUsageMapRows(usedOnMaps)
@@ -9227,7 +9216,7 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
   resetStats();
   renderAbility();
 
-  const title = createCyclopediaWidgetTitle(name || 'Creature Information');
+  const title = createCyclopediaWidgetTitle(name || ui('creatureInformation'));
   const tagRow = createCreatureTagRow(name);
   const container = document.createElement('div');
   container.style.cssText = 'display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0;';
@@ -9241,12 +9230,12 @@ function renderCreatureTemplate(name, showShinyPortraits = false, showOldSprites
       basicsHost
     ),
     createCyclopediaColumn(
-      createCyclopediaColumnTitle('Ability'),
+      createCyclopediaColumnTitle(ui('kinds.ability')),
       createCyclopediaGrid(abilityPanel),
       combatHost
     ),
     createCyclopediaColumn(
-      createCyclopediaColumnTitle(isUnobtainable ? 'Info' : 'Owned', isUnobtainable ? null : FormatUtils.number(ownedCopies.length)),
+      createCyclopediaColumnTitle(isUnobtainable ? ui('info') : ui('chips.owned'), isUnobtainable ? null : FormatUtils.number(ownedCopies.length)),
       createCyclopediaGrid(...lastPanels.slice(0, 1), ...locationPanels, ...lastPanels.slice(1))
     )
   );
@@ -9265,7 +9254,7 @@ function createCyclopediaSeasonsLeaderboardLink() {
   seasonLink.href = 'https://bestiaryarena.com/seasons';
   seasonLink.target = '_blank';
   seasonLink.rel = 'noopener noreferrer';
-  seasonLink.textContent = CYCLOPEDIA_UI.viewFullSeasonsLeaderboard;
+  seasonLink.textContent = ui('viewFullSeasonsLeaderboard');
   seasonLink.className = window.BAPanelStyle.classes.button;
   seasonLink.style.cssText = 'flex: 0 0 25px; box-sizing: border-box;';
   return seasonLink;
@@ -9299,8 +9288,8 @@ function createCyclopediaSeasonTabs(onSeasonChange) {
   const { bar, setActive } = window.BAPanelStyle.tabBar(
     getCyclopediaProfileSeasons().map((season) => ({
       id: String(season),
-      label: CYCLOPEDIA_UI.seasonStatsSeason(season),
-      title: season === Number(currentSeason) ? 'Current season' : ''
+      label: ui('seasonNumber', { n: season }),
+      title: season === Number(currentSeason) ? ui('currentSeason') : ''
     })),
     {
       active: String(cyclopediaState.profileSeason || 1),
@@ -9368,13 +9357,13 @@ function focusCyclopediaHomeSearchInput() {
 }
 
 /** Type filter options: "All types" first, then alphabetical by label. */
-const CYCLOPEDIA_HOME_SEARCH_TYPE_OPTIONS = [
-  ['', 'All types'],
-  ['ability', 'Abilities'],
-  ['creature', 'Creatures'],
-  ['equipment', 'Equipment'],
-  ['inventory', 'Inventory'],
-  ['map', 'Maps']
+const getCyclopediaSearchTypeOptions = () => [
+  ['', ui('types.all')],
+  ['ability', ui('types.abilities')],
+  ['creature', api.i18n.t('common.creatures')],
+  ['equipment', api.i18n.t('common.equipment')],
+  ['inventory', ui('tabs.inventory')],
+  ['map', ui('tabs.maps')]
 ];
 
 /** Catalog group label for an item key (e.g. summonScroll6 → "Summon Scrolls"). */
@@ -9703,7 +9692,7 @@ function cyclopediaCreateInventoryPortrait(itemKey, sizePx = CYCLOPEDIA_HOME_SEA
       wrap.style.cssText = `width: ${px}; height: ${px}; flex: none; display: inline-flex; align-items: center; justify-content: center;`;
       const img = document.createElement('img');
       img.src = '/assets/ITEM/23488.webp';
-      img.alt = 'Surprise Cube';
+      img.alt = localizeCyclopediaItemText('Surprise Cube');
       img.className = 'pixelated';
       img.width = sizePx;
       img.height = sizePx;
@@ -9800,7 +9789,7 @@ function appendCyclopediaBoostedEquipmentOverlay(picture, roomId, roomName) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'focus-style-visible';
-    button.title = `Boosted map item: ${equipmentName}`;
+    button.title = ui('boostedMapItem', { name: equipmentName });
     button.append(cyclopediaCreateBoostedMapEquipmentPortrait(equipmentName, CYCLOPEDIA_HOME_SEARCH_ICON_PX) || '?');
     button.addEventListener('click', () => cyclopediaOpenPage('equipment', equipmentName));
     overlay.appendChild(button);
@@ -9913,7 +9902,7 @@ function renderCyclopediaSearchColumn() {
   const { row: searchRow, input: searchInput } = createCyclopediaSearchRow({
     attrs: {
       id: CYCLOPEDIA_HOME_SEARCH_INPUT_ID,
-      title: CYCLOPEDIA_UI.searchTooltip,
+      title: getCyclopediaHomeSearchTooltip(),
       autocomplete: 'off',
       autocapitalize: 'off',
       spellcheck: false,
@@ -9924,10 +9913,10 @@ function renderCyclopediaSearchColumn() {
 
   let kindFilter = '';
   const kindDropdown = window.BAPanelStyle.dropdown({
-    tooltip: 'Type',
-    getOptions: () => CYCLOPEDIA_HOME_SEARCH_TYPE_OPTIONS.map(([value, label]) => ({ value, label })),
+    tooltip: api.i18n.t('common.type'),
+    getOptions: () => getCyclopediaSearchTypeOptions().map(([value, label]) => ({ value, label })),
     getSelected: () => kindFilter,
-    getLabel: (value) => CYCLOPEDIA_HOME_SEARCH_TYPE_OPTIONS.find(([option]) => option === value)?.[1] ?? '',
+    getLabel: (value) => getCyclopediaSearchTypeOptions().find(([option]) => option === value)?.[1] ?? '',
     onSelect: (value) => {
       kindFilter = value;
       kindDropdown.syncLabel();
@@ -9937,13 +9926,13 @@ function renderCyclopediaSearchColumn() {
   kindDropdown.element.style.width = '104px';
   registerModalHandler(document, 'click', () => kindDropdown.close());
   searchRow.appendChild(kindDropdown.element);
-  searchBox.append(createCyclopediaWidgetTitle(CYCLOPEDIA_UI.searchTitle, { width: '100%' }), searchRow);
+  searchBox.append(createCyclopediaWidgetTitle(ui('search'), { width: '100%' }), searchRow);
 
   const resultsBox = document.createElement('div');
   resultsBox.className = `cyclopedia-results ${CYCLOPEDIA_COL_CLASS}`;
   const header = document.createElement('div');
   header.className = 'cyclopedia-result cyclopedia-muted pixel-font-14';
-  header.append(...['Entry', 'Type', 'Details'].map((label) => {
+  header.append(...[ui('entry'), api.i18n.t('common.type'), api.i18n.t('common.details')].map((label) => {
     const cell = document.createElement('span');
     cell.textContent = label;
     return cell;
@@ -10024,7 +10013,7 @@ function renderCyclopediaSearchColumn() {
   function renderResults(query) {
     const qTrim = query.trim();
     if (qTrim.length < 2) {
-      setTableMessage(CYCLOPEDIA_UI.emptyStateMinChars);
+      setTableMessage(ui('emptyStateMinChars'));
       return;
     }
 
@@ -10039,7 +10028,7 @@ function renderCyclopediaSearchColumn() {
 
     const results = CyclopediaHomeSearch.search(query, kindFilter);
     if (results.length) renderTableRows(results);
-    else setTableMessage(isIndexing ? CYCLOPEDIA_UI.indexingAbility : CYCLOPEDIA_UI.noResults);
+    else setTableMessage(isIndexing ? ui('indexingAbility') : ui('noResults'));
   }
 
   const recompute = () => renderResults(searchInput.value || '');
@@ -10057,7 +10046,7 @@ function renderCyclopediaSearchColumn() {
       list.querySelector('[data-home-search-result="true"]')?.click();
     }
   });
-  setTableMessage(CYCLOPEDIA_UI.emptyStateMinChars);
+  setTableMessage(ui('emptyStateMinChars'));
 
   CyclopediaHomeSearch.startEquipmentIndexing();
 
@@ -10364,17 +10353,17 @@ const CYCLOPEDIA_PROFILE_VALUE = {
   level: { value: d => (typeof d.exp === 'number' ? Math.floor(d.exp / 400) + 1 : '?') },
   xp: { value: d => d.exp },
   name: { value: d => d.name },
-  premium: { value: d => (d.premium ? CYCLOPEDIA_UI.statusPremium : CYCLOPEDIA_UI.statusFree) },
+  premium: { value: d => (d.premium ? ui('statusPremium') : ui('statusFree')) },
   loyaltyPoints: { value: d => d.loyaltyPoints }
 };
 
 function renderCyclopediaPlayerInfo(profileData, options = {}) {
   try {
-    const { showShinyCreatures = true, seasonTabs = null, titleEl = createCyclopediaWidgetTitle(CYCLOPEDIA_UI.playerInformation) } = options;
+    const { showShinyCreatures = true, seasonTabs = null, titleEl = createCyclopediaWidgetTitle(ui('playerInformation')) } = options;
     if (profileData && profileData.json) profileData = profileData.json;
     if (!profileData) {
       const div = document.createElement('div');
-      div.innerHTML = `<span style="color: #ff6666;">${CYCLOPEDIA_UI.noProfileData}</span>`;
+      div.innerHTML = `<span style="color: #ff6666;">${ui('noProfileData')}</span>`;
       return div;
     }
 
@@ -10441,7 +10430,7 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
   avatarWrap.className = 'relative z-1 h-sprite w-sprite';
   const avatarImg = document.createElement('img');
   avatarImg.src = 'https://bestiaryarena.com/assets/logo.png';
-  avatarImg.alt = CYCLOPEDIA_UI.playerIconAlt;
+  avatarImg.alt = ui('playerIconAlt');
   const avatarSize = 32;
   avatarImg.width = avatarSize;
   avatarImg.height = avatarSize;
@@ -10469,7 +10458,7 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
         if (!drawn || !avatarWrap.isConnected) return;
         // Native size, like the game's own outfit canvas: the 64px sprite sits bottom-right and overflows the 32px slot.
         canvas.className = 'pixelated absolute bottom-0 right-0';
-        canvas.setAttribute('aria-label', CYCLOPEDIA_UI.playerIconAlt);
+        canvas.setAttribute('aria-label', ui('playerIconAlt'));
         avatarImg.replaceWith(canvas);
       });
     }
@@ -10478,14 +10467,14 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
   nameCol.className = 'truncate pb-px pr-0.5';
   const nameP = document.createElement('p');
   nameP.className = 'line-clamp-1 text-whiteExp animate-in fade-in';
-  nameP.textContent = getProfileValue('name') || CYCLOPEDIA_UI.playerFallback;
+  nameP.textContent = getProfileValue('name') || ui('stats.name');
   nameCol.appendChild(nameP);
   const levelRow = document.createElement('div');
   levelRow.className = 'flex justify-between gap-2';
       levelRow.title = FormatUtils.number(getProfileValue('xp')) + ' exp';
   const levelLabel = document.createElement('span');
   levelLabel.className = 'pixel-font-14 text-whiteRegular';
-  levelLabel.textContent = CYCLOPEDIA_UI.level;
+  levelLabel.textContent = api.i18n.t('common.level');
   const levelValue = document.createElement('span');
   levelValue.className = 'text-whiteExp animate-in fade-in';
       levelValue.textContent = FormatUtils.number(getProfileValue('level'));
@@ -10521,9 +10510,9 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
   const facts = document.createElement('div');
   facts.className = 'cyclopedia-profile-facts pixel-font-14';
   facts.append(...[
-    [CYCLOPEDIA_UI.stats.createdAt, getProfileValue('createdAt'), 'text-whiteExp'],
-    [CYCLOPEDIA_UI.stats.premium, getProfileValue('premium'), profileData.premium ? 'text-ally' : 'text-villain'],
-    [CYCLOPEDIA_UI.loyaltyPoints, FormatUtils.number(loyaltyPoints), 'text-whiteExp']
+    [ui('stats.createdAt'), getProfileValue('createdAt'), 'text-whiteExp'],
+    [api.i18n.t('common.status'), getProfileValue('premium'), profileData.premium ? 'text-ally' : 'text-villain'],
+    [ui('loyaltyPoints'), FormatUtils.number(loyaltyPoints), 'text-whiteExp']
   ].map(([label, value, valueClass]) => {
     const fact = document.createElement('div');
     fact.className = 'frame-pressed-1 surface-darker';
@@ -10539,12 +10528,12 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
   infoContent.appendChild(facts);
   container.append(infoContent, stats);
 
-  addSection(CYCLOPEDIA_UI.currentTotal);
-  addRow({ label: CYCLOPEDIA_UI.stats.shell, icon: '/assets/icons/shell-count.png', value: (getProfileValue('shell') !== undefined ? FormatUtils.number(getProfileValue('shell')) + 'x' : '-') });
-  addRow({ label: CYCLOPEDIA_UI.stats.tasks, icon: '/assets/icons/task-count.png', value: (getProfileValue('tasks') !== undefined ? FormatUtils.number(getProfileValue('tasks')) + 'x' : '-') });
-  addRow({ label: CYCLOPEDIA_UI.stats.playCount, icon: '/assets/icons/match-count.png', value: (getProfileValue('playCount') !== undefined ? FormatUtils.number(getProfileValue('playCount')) + 'x' : '-') });
+  addSection(ui('currentTotal'));
+  addRow({ label: ui('stats.shell'), icon: '/assets/icons/shell-count.png', value: (getProfileValue('shell') !== undefined ? FormatUtils.number(getProfileValue('shell')) + 'x' : '-') });
+  addRow({ label: ui('stats.tasks'), icon: '/assets/icons/task-count.png', value: (getProfileValue('tasks') !== undefined ? FormatUtils.number(getProfileValue('tasks')) + 'x' : '-') });
+  addRow({ label: ui('stats.playCount'), icon: '/assets/icons/match-count.png', value: (getProfileValue('playCount') !== undefined ? FormatUtils.number(getProfileValue('playCount')) + 'x' : '-') });
 
-  addSection(CYCLOPEDIA_UI.progress);
+  addSection(ui('progress'));
   const progressStats = showShinyCreatures
     ? CYCLOPEDIA_PROGRESS_STATS
     : CYCLOPEDIA_PROGRESS_STATS.filter((stat) => stat.key !== 'shinyCreatures');
@@ -10572,7 +10561,7 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
       }
     }
     addRow({
-      label: CYCLOPEDIA_UI.stats[stat.key] ?? stat.key,
+      label: ui(`stats.${stat.key}`),
       icon: stat.icon,
       value: valueStr,
       valueSuffix,
@@ -10582,35 +10571,35 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
 
   const codexProgress = getCyclopediaCodexProgress(profileData);
   if (codexProgress) {
-    addSection(CYCLOPEDIA_UI.codex);
+    addSection(api.i18n.t('common.codex'));
     [codexProgress.all, ...codexProgress.rows].filter(Boolean).forEach((row) => {
       addRow({
-        label: CYCLOPEDIA_UI.stats[row.key],
+        label: ui(`stats.${row.key}`),
         icon: row.icon,
         value: `${FormatUtils.number(row.owned)}/${FormatUtils.number(row.total)}`,
-        valueSuffix: row.exclusive > 0 ? { text: ` (+${FormatUtils.number(row.exclusive)})`, title: CYCLOPEDIA_UI.codexExclusiveTitle } : undefined,
-        title: row.key === 'codexAll' ? CYCLOPEDIA_UI.codexAllTitle : undefined,
+        valueSuffix: row.exclusive > 0 ? { text: ` (+${FormatUtils.number(row.exclusive)})`, title: ui('codexExclusiveTitle') } : undefined,
+        title: row.key === 'codexAll' ? ui('codexAllTitle') : undefined,
         maxed: row.owned >= row.total
       });
     });
     if (codexProgress.spares !== null) {
       addRow({
-        label: CYCLOPEDIA_UI.stats.codexSpares,
+        label: ui('stats.codexSpares'),
         icon: '/assets/icons/codex.png',
         value: FormatUtils.number(codexProgress.spares),
-        title: CYCLOPEDIA_UI.codexSparesTitle
+        title: ui('codexSparesTitle')
       });
     }
   }
 
-  addSection(CYCLOPEDIA_UI.rankings);
+  addSection(ui('rankings'));
   if (seasonTabs) section.appendChild(seasonTabs);
   for (const [rankingKey, icon] of [
     ['rankPoints', '/assets/icons/star-tier.png'],
     ['timeSum', '/assets/icons/speed.png'],
     ['floorsSum', '/assets/icons/floors.png']
   ]) {
-    addRow({ label: CYCLOPEDIA_UI.stats[rankingKey], icon, rankingKey, ...getCyclopediaRankingRowDisplay(profileData, rankingKey) });
+    addRow({ label: ui(`stats.${rankingKey}`), icon, rankingKey, ...getCyclopediaRankingRowDisplay(profileData, rankingKey) });
   }
   return container;
   } catch (error) {
@@ -10618,7 +10607,7 @@ function renderCyclopediaPlayerInfo(profileData, options = {}) {
     const fallbackDiv = document.createElement('div');
     fallbackDiv.style.padding = '24px';
     fallbackDiv.style.color = '#ff6666';
-    fallbackDiv.textContent = CYCLOPEDIA_UI.noProfileData;
+    fallbackDiv.textContent = ui('noProfileData');
     return fallbackDiv;
   }
 }
@@ -10638,7 +10627,7 @@ function getMapMechanicGroups(roomId) {
   const notes = mapsDbRef.getRoomScriptNotes?.(roomId) ?? [];
   return notes.map(({ text, firstFloor, lastFloor }) => ({
     label: firstFloor == null ? null
-      : (firstFloor === lastFloor ? `Floor ${firstFloor}` : `Floors ${firstFloor}-${lastFloor}`),
+      : (firstFloor === lastFloor ? `${api.i18n.t('common.floor')} ${firstFloor}` : ui('floorRange', { from: firstFloor, to: lastFloor })),
     firstFloor,
     lastFloor,
     rows: text.split('\n')
@@ -10656,16 +10645,16 @@ const ENEMY_BASE_GENE = 20;
 /** Enemies are awakened from this floor on. Checked by tools/check-database-names.mjs. */
 const ENEMY_AWAKEN_FLOOR = 11;
 
-const CYCLOPEDIA_RUN_KINDS = [
-  { id: 'speedrun', title: 'Top 5 Speedruns', columns: ['Time'] },
-  { id: 'rank', title: 'Top 5 Ranks', columns: ['Rank', 'Time'] },
-  { id: 'floor', title: 'Top Floors', columns: ['Floor', 'Time'] }
+const getCyclopediaRunKinds = () => [
+  { id: 'speedrun', title: ui('runTables.speedrun'), columns: [api.i18n.t('common.time')] },
+  { id: 'rank', title: ui('runTables.rank'), columns: [ui('rank'), api.i18n.t('common.time')] },
+  { id: 'floor', title: ui('runTables.floor'), columns: [api.i18n.t('common.floor'), api.i18n.t('common.time')] }
 ];
 /** Record columns of the Maps tab. `title` says what the numbers from formatCyclopediaRoomBests() are. */
-const MAP_RECORD_BLOCKS = [
-  { key: 'time', label: 'Speedrun', icon: '/assets/icons/speed.png', title: 'Speedrun, in ticks' },
-  { key: 'rank', label: 'Rank points', icon: '/assets/icons/grade.png', title: 'Rank points (ticks)' },
-  { key: 'floor', label: 'Floors', icon: '/assets/icons/floors.png', title: 'Highest floor (ticks)' }
+const getMapRecordBlocks = () => [
+  { key: 'time', label: ui('speedrun'), icon: '/assets/icons/speed.png', title: ui('recordTitles.time') },
+  { key: 'rank', label: ui('stats.rankPoints'), icon: '/assets/icons/grade.png', title: ui('recordTitles.rank') },
+  { key: 'floor', label: api.i18n.t('common.floors'), icon: '/assets/icons/floors.png', title: ui('recordTitles.floor') }
 ];
 const CYCLOPEDIA_RUNS_SHOWN = 5;
 
@@ -10799,7 +10788,7 @@ function getCyclopediaWorldBests(mapId, records) {
   return { ticks: records?.best?.[mapId]?.ticks, rank: rank?.rank, rankTicks: rank?.ticks, floor, floorTicks };
 }
 
-/** Names of the world record holders on one map, by MAP_RECORD_BLOCKS key. */
+/** Names of the world record holders on one map, by getMapRecordBlocks key. */
 function getCyclopediaRecordHolders(mapId, records) {
   return {
     time: records?.best?.[mapId]?.userName,
@@ -10822,14 +10811,14 @@ function createCyclopediaRecordCard(map, { note, bests, top, onOpen }) {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = 'cyclopedia-leaderboard-row cyclopedia-leaderboard-card focus-style-visible';
-  card.title = `Open ${map.name}`;
+  card.title = ui('openPage', { name: map.name });
   card.addEventListener('click', onOpen);
   const name = document.createElement('span');
   name.className = 'cyclopedia-leaderboard-name';
   name.append(createCyclopediaText(map.name), createCyclopediaText(note, 'cyclopedia-muted'));
   const values = document.createElement('span');
   values.className = 'cyclopedia-leaderboard-values';
-  CYCLOPEDIA_LEADERBOARD_STATS.forEach(({ key, label, icon }) => {
+  getCyclopediaLeaderboardStats().forEach(({ key, label, icon }) => {
     values.append(
       createCyclopediaIcon(icon, label),
       ...bests.map((best) => createCyclopediaText(best[key], best[key] !== '-' && best[key] === top[key] ? 'text-ally' : 'text-whiteExp')),
@@ -10847,7 +10836,7 @@ function createCyclopediaRecordLabels(labels) {
   const values = document.createElement('span');
   values.className = 'cyclopedia-leaderboard-values';
   values.append(createCyclopediaText(''), ...labels.map((label) => addCyclopediaCutOffTitle(createCyclopediaText(label))));
-  row.append(createCyclopediaText('Map'), createCyclopediaText(''), values);
+  row.append(createCyclopediaText(ui('kinds.map')), createCyclopediaText(''), values);
   return row;
 }
 
@@ -10899,19 +10888,20 @@ function createCyclopediaEnemyCard({ actor, count, name }, floor) {
     frame.className = 'rarity-awaken absolute inset-0 z-1 opacity-80';
     const star = document.createElement('img');
     star.src = '/assets/icons/star-tier-awaken.png';
-    star.alt = 'Awakened';
+    star.alt = api.i18n.t('common.awakened');
     star.className = 'cyclopedia-enemy-star pixelated absolute right-0 top-0 z-2';
     portrait.append(frame, star);
-    portrait.title = 'Awakened';
+    portrait.title = api.i18n.t('common.awakened');
   }
 
   // A room can nickname its enemy (Hemorrhage is a Clot); the link goes to the species.
-  const label = actor.nickname ? `${actor.nickname} (${name})` : name;
+  const shownName = name === 'Unknown' ? api.i18n.t('common.unknown') : name;
+  const label = actor.nickname ? `${actor.nickname} (${shownName})` : shownName;
   const text = count > 1 ? `${label} x${count}` : label;
   const info = document.createElement('span');
   info.className = 'cyclopedia-enemy-name';
   info.append(
-    name === 'Unknown' ? createCyclopediaText(text) : createCyclopediaLink(text, `Open ${name} in Bestiary`, () => cyclopediaOpenPage('creature', name)),
+    name === 'Unknown' ? createCyclopediaText(text) : createCyclopediaLink(text, ui('openInBestiary', { name }), () => cyclopediaOpenPage('creature', name)),
     createCyclopediaText(`Lv ${actor.level || 1}`, 'cyclopedia-muted')
   );
   card.append(portrait, info);
@@ -10922,7 +10912,7 @@ function createCyclopediaEnemyCard({ actor, count, name }, floor) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'cyclopedia-enemy-equip focus-style-visible';
-    button.title = `Open ${equipment.name} (tier ${tier})`;
+    button.title = ui('openWithTier', { name: equipment.name, tier });
     button.append(cyclopediaCreateItemPortrait(equipment.spriteId, { stat, tier, sizePx: 32 }) || `T${tier}`);
     button.addEventListener('click', () => cyclopediaOpenPage('equipment', equipment.name));
     card.appendChild(button);
@@ -10956,10 +10946,10 @@ function getCyclopediaEquipmentById(gameId) {
 /** Rows of the drop panel on a floor. */
 function createCyclopediaDropRows(room, floor, isBoosted) {
   const drops = mapsDbRef.getMapDropChances?.(room.id, floor, isBoosted, mapsDbRef.getKingDropPool?.(room.id, floor) ?? null);
-  if (!drops) return [createCyclopediaText('Drop chances could not be read from the game yet.', 'cyclopedia-map-note cyclopedia-muted', 'div')];
+  if (!drops) return [createCyclopediaText(ui('dropsUnreadable'), 'cyclopedia-map-note cyclopedia-muted', 'div')];
   const rows = [];
   const add = (icon, label, chance) => {
-    if (chance > 0) rows.push(createCyclopediaFactRow(label, `${(chance * 100).toFixed(3)}%`, { icon }));
+    if (chance > 0) rows.push(createCyclopediaFactRow(label, formatCyclopediaChance(chance, 3), { icon }));
   };
   drops.runes.forEach(({ rune, chance }) => {
     add(cyclopediaCreateInventoryPortrait(rune, 16), cyclopediaGetInventoryDisplayName(rune), chance);
@@ -10969,20 +10959,20 @@ function createCyclopediaDropRows(room, floor, isBoosted) {
     add(
       equipment ? cyclopediaCreateEquipmentPortrait(equipment.name, 20) : createCyclopediaIcon('/assets/icons/equips.png'),
       equipment
-        ? createCyclopediaLink(equipment.name, `Open ${equipment.name}`, () => cyclopediaOpenPage('equipment', equipment.name))
-        : (isBoosted ? 'Boosted item' : 'Equipment'),
+        ? createCyclopediaLink(equipment.name, ui('openPage', { name: equipment.name }), () => cyclopediaOpenPage('equipment', equipment.name))
+        : (isBoosted ? ui('boostedItem') : api.i18n.t('common.equipment')),
       chance
     );
   });
-  add(createCyclopediaIcon('/assets/icons/enemy.png'), 'Sealed creature', drops.sealed);
-  add(createCyclopediaIcon('/assets/icons/shiny-star.png'), 'Shiny creature', drops.shiny);
+  add(createCyclopediaIcon('/assets/icons/enemy.png'), ui('sealedCreature'), drops.sealed);
+  add(createCyclopediaIcon('/assets/icons/shiny-star.png'), ui('shinyCreature'), drops.shiny);
   drops.cards.forEach(({ category, chance }) => {
-    add(createCyclopediaIcon('/assets/icons/codex.png'), category === 'mount' ? 'Mount card' : 'Backpack card', chance);
+    add(createCyclopediaIcon('/assets/icons/codex.png'), category === 'mount' ? ui('mountCard') : ui('backpackCard'), chance);
   });
   if (isKingOfTheHillRoom(room) && drops.sealed === null) {
-    rows.push(createCyclopediaText("Other drops depend on the king's team. Go to this map first to see them.", 'cyclopedia-map-note cyclopedia-muted', 'div'));
+    rows.push(createCyclopediaText(ui('kingDropsUnknown'), 'cyclopedia-map-note cyclopedia-muted', 'div'));
   }
-  if (drops.tokens > 0) rows.push(createCyclopediaFactRow('Event tokens, average', drops.tokens.toFixed(1)));
+  if (drops.tokens > 0) rows.push(createCyclopediaFactRow(ui('eventTokens'), api.i18n.formatNumber(drops.tokens, 1)));
   return rows;
 }
 
@@ -11012,7 +11002,7 @@ function formatCyclopediaRunFloors(run) {
     if (last && floor === last[1] + 1) last[1] = floor;
     else ranges.push([floor, floor]);
   });
-  return ranges.map(([from, to]) => (from === to ? `${from}` : `${from}-${to}`)).join(',') || 'N/A';
+  return ranges.map(([from, to]) => (from === to ? `${from}` : `${from}-${to}`)).join(',') || api.i18n.t('common.notAvailable');
 }
 
 /** Why a saved run cannot be right, compared with the player's own and the world's bests. */
@@ -11057,7 +11047,7 @@ function createMapsTabPage() {
   const hasWorldRecords = () => Number(cyclopediaState.profileSeason || 1) === getCurrentGameSeason();
   const createNote = (text, className = 'cyclopedia-muted') => createCyclopediaText(text, `cyclopedia-map-note ${className}`, 'div');
 
-  const getSeasonNote = () => CYCLOPEDIA_UI.seasonStatsSeason(getActiveProfileSeasonNumber());
+  const getSeasonNote = () => ui('seasonNumber', { n: getActiveProfileSeasonNumber() });
   const createHeading = (text) => createCyclopediaText(text, 'cyclopedia-map-heading pixel-font-16 text-whiteExp', 'h3');
 
   /** What to draw before loadRecords() answers: the last records, or `{ loading }` so the page keeps room for them. */
@@ -11078,7 +11068,7 @@ function createMapsTabPage() {
   }
 
   const createRecordsError = ({ error }) => createNote(
-    error === 'rate_limited' ? CYCLOPEDIA_TOO_MANY_REQUESTS : 'World records are unavailable right now.',
+    error === 'rate_limited' ? ui('tooManyRequests') : ui('recordsUnavailable'),
     'text-villain'
   );
 
@@ -11090,7 +11080,7 @@ function createMapsTabPage() {
     const normal = maps.filter(({ id }) => !isMapRaid(id));
     const createTotals = (label, icon, unit, getTotals, isDone) => {
       const { panel, body } = createCyclopediaPanel(label, { icon, className: 'cyclopedia-panel-center' });
-      [[normal, ''], [raids, 'Raids: ']].filter(([list]) => list.length).forEach(([list, prefix]) => {
+      [[normal, ''], [raids, `${ui('raids')}: `]].filter(([list]) => list.length).forEach(([list, prefix]) => {
         const [value, max] = getTotals(list);
         body.appendChild(createCyclopediaText(
           `${prefix}${FormatUtils.number(value)} / ${max > 0 ? FormatUtils.number(max) : '-'} ${unit}`,
@@ -11102,16 +11092,16 @@ function createMapsTabPage() {
     };
     const isReached = (value, max) => value >= max;
     return [
-      createTotals('Explored Maps', '/assets/icons/match-count.png', 'maps', (list) => [list.filter(({ id }) => yourRooms[id] !== undefined).length, list.length], isReached),
-      createTotals('Speedrun', '/assets/icons/speed.png', 'ticks', (list) => [
+      createTotals(ui('stats.exploredMaps'), '/assets/icons/match-count.png', api.i18n.t('common.mapsUnit'), (list) => [list.filter(({ id }) => yourRooms[id] !== undefined).length, list.length], isReached),
+      createTotals(ui('speedrun'), '/assets/icons/speed.png', api.i18n.t('common.ticksUnit'), (list) => [
         sum(list, ({ id }) => yourRooms[id]?.ticks),
         sum(list, ({ id }) => records?.best?.[id]?.ticks)
       ], (value, max) => value > 0 && value <= max),
-      createTotals('Rank points', '/assets/icons/grade.png', 'points', (list) => [
+      createTotals(ui('stats.rankPoints'), '/assets/icons/grade.png', ui('units.points'), (list) => [
         sum(list, ({ id }) => yourRooms[id]?.rank),
         sum(list, ({ id }) => mapsDbRef.getMaxRankPoints?.(id) ?? 1)
       ], isReached),
-      createTotals('Floors', '/assets/icons/floors.png', 'floors', (list) => [sum(list, ({ id }) => yourRooms[id]?.floor), list.length * CYCLOPEDIA_MAX_FLOOR], isReached)
+      createTotals(api.i18n.t('common.floors'), '/assets/icons/floors.png', ui('units.floors'), (list) => [sum(list, ({ id }) => yourRooms[id]?.floor), list.length * CYCLOPEDIA_MAX_FLOOR], isReached)
     ];
   }
 
@@ -11121,7 +11111,7 @@ function createMapsTabPage() {
     card.type = 'button';
     card.className = 'cyclopedia-map-card focus-style-visible frame-1 surface-regular';
     card.classList.toggle('cyclopedia-map-unexplored', own === undefined);
-    card.title = `Open ${map.name}`;
+    card.title = ui('openPage', { name: map.name });
     card.addEventListener('click', () => {
       selectMap(map.id);
       renderMapsBox();
@@ -11131,11 +11121,11 @@ function createMapsTabPage() {
     const holders = getCyclopediaRecordHolders(map.id, records);
     const leader = peekMapRecordLeader(map.id);
     const columns = [
-      ...MAP_RECORD_BLOCKS.map(({ key, label, icon }) => ({
+      ...getMapRecordBlocks().map(({ key, label, icon }) => ({
         label, icon, world: records?.loading ? '...' : top[key], holder: holders[key], yourBest: yours[key]
       })),
       {
-        label: 'Victories',
+        label: ui('victories'),
         icon: '/assets/icons/match-count.png',
         world: leader ? FormatUtils.compact(leader.count) : (isLoadingLeaders && leader === undefined ? '...' : '-'),
         holder: leader?.name,
@@ -11150,10 +11140,10 @@ function createMapsTabPage() {
       createCyclopediaText('WR', 'cyclopedia-gold'),
       ...columns.map(({ world, holder }) => {
         const cell = createCyclopediaText(world, 'text-whiteExp');
-        if (holder && holder !== 'Unknown') cell.title = `Held by ${holder}`;
+        if (holder && holder !== 'Unknown') cell.title = ui('heldBy', { name: holder });
         return cell;
       }),
-      createCyclopediaText('You', 'cyclopedia-muted'),
+      createCyclopediaText(api.i18n.t('common.youLabel'), 'cyclopedia-muted'),
       // Green only when the record is the player's own: the same time as the record is not holding it
       ...columns.map(({ yourBest, holder }) => createCyclopediaText(yourBest, isOwnRecordHolder(holder) ? 'text-ally' : 'text-whiteExp'))
     );
@@ -11169,7 +11159,7 @@ function createMapsTabPage() {
     const regionName = cyclopediaGetRegionDisplayName(selectedRegion);
     const maps = getCyclopediaMapsInRegion(selectedRegion).filter((map) => !isDynamicEventMap(map.id));
     if (!maps.length) {
-      showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(createCyclopediaColumnTitle(regionName), createNote('Pick a map from the list.')));
+      showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(createCyclopediaColumnTitle(regionName), createNote(ui('pickMap'))));
       return;
     }
     const show = (records, isLoadingLeaders) => {
@@ -11177,9 +11167,9 @@ function createMapsTabPage() {
       showCyclopediaColumns(
         rightCol,
         '',
-        createCyclopediaColumn(createCyclopediaColumnTitle('Statistics', getSeasonNote()), createCyclopediaGrid(...createRegionSummary(maps, yourRooms, records))),
+        createCyclopediaColumn(createCyclopediaColumnTitle(api.i18n.t('common.statistics'), getSeasonNote()), createCyclopediaGrid(...createRegionSummary(maps, yourRooms, records))),
         createCyclopediaColumn(
-          createCyclopediaColumnTitle('Map Information', getSeasonNote()),
+          createCyclopediaColumnTitle(ui('mapInformation'), getSeasonNote()),
           createHeading(regionName),
           ...(records?.error ? [createRecordsError(records)] : []),
           ...maps.map((map) => createRegionMapCard(map, yourRooms[map.id], records, isLoadingLeaders))
@@ -11227,7 +11217,7 @@ function createMapsTabPage() {
     const setFloor = () => {
       const cost = mapsDbRef.getMapStaminaCost?.(room.id, selectedFloor) ?? getCyclopediaRoomStaminaLabel(room.id);
       stamina.hidden = cost == null;
-      stamina.title = `Stamina per fight on floor ${selectedFloor}`;
+      stamina.title = ui('staminaPerFight', { floor: selectedFloor });
       stamina.replaceChildren(createCyclopediaText(String(cost), 'cyclopedia-gold'), createIcon('stamina', 'Stamina'));
     };
 
@@ -11239,20 +11229,20 @@ function createMapsTabPage() {
       const rows = [];
       if (leader && !(isOwn && count)) {
         const row = document.createElement('div');
-        row.title = `Most victories: ${leader.name}, ${FormatUtils.number(leader.count)}`;
+        row.title = ui('mostVictoriesBy', { name: leader.name, count: FormatUtils.number(leader.count) });
         row.append(
-          createIcon('highscore', 'Most victories'),
-          createCyclopediaLink(leader.name, `View the profile of ${leader.name}`, () => NavigationHandler.navigateToProfile(leader.name), isOwn ? 'text-ally' : ''),
-          createIcon('match-count', 'Victories'),
+          createIcon('highscore', ui('mostVictories')),
+          createCyclopediaLink(leader.name, ui('viewProfileOf', { name: leader.name }), () => NavigationHandler.navigateToProfile(leader.name), isOwn ? 'text-ally' : ''),
+          createIcon('match-count', ui('victories')),
           FormatUtils.compact(leader.count)
         );
         rows.push(row);
       }
       if (count) {
         const row = document.createElement('div');
-        row.title = isOwn ? 'You hold the record for most victories' : 'Your victories';
+        row.title = isOwn ? ui('ownMostVictories') : ui('yourVictories');
         row.classList.toggle('text-ally', isOwn);
-        row.append(...(isOwn ? [createIcon('highscore', 'Record')] : []), `${FormatUtils.compact(count)} victories`);
+        row.append(...(isOwn ? [createIcon('highscore', ui('record'))] : []), ui('victoryCount', { count: FormatUtils.compact(count) }));
         rows.push(row);
       }
       rows.forEach((row) => row.classList.add('frame-1', 'surface-regular'));
@@ -11265,7 +11255,7 @@ function createMapsTabPage() {
 
     const root = document.createElement('div');
     root.className = 'cyclopedia-map-info frame-1 surface-regular pixel-font-14 text-whiteRegular';
-    root.append(picture, createCyclopediaDivider(), createCyclopediaLink(roomName, 'Go to this map', () => NavigationHandler.navigateToMapByRoomId(room.id), 'cyclopedia-map-name pixel-font-16 text-whiteExp'));
+    root.append(picture, createCyclopediaDivider(), createCyclopediaLink(roomName, ui('goToMap'), () => NavigationHandler.navigateToMapByRoomId(room.id), 'cyclopedia-map-name pixel-font-16 text-whiteExp'));
     return { root, setFloor };
   }
 
@@ -11275,16 +11265,16 @@ function createMapsTabPage() {
     const picture = createMapPicture(room, roomName);
     const list = document.createElement('div');
     list.className = 'cyclopedia-map-rows';
-    const creaturesTitle = createCyclopediaColumnTitle(isKing ? "King's Team" : 'Creature Information');
+    const creaturesTitle = createCyclopediaColumnTitle(isKing ? ui('king.team') : ui('creaturesInformation'));
     const column = createCyclopediaColumn(creaturesTitle, list);
-    column.prepend(createCyclopediaColumnTitle('Map Information', isKing ? '' : getSeasonNote()), picture.root);
+    column.prepend(createCyclopediaColumnTitle(ui('mapInformation'), isKing ? '' : getSeasonNote()), picture.root);
     /** @param {Array} actors - enemies on the chosen floor */
     const update = (actors) => {
       picture.setFloor();
       const groups = groupCyclopediaEnemies(actors);
       list.replaceChildren(...(groups.length
-        ? [...groups.map((group) => createCyclopediaEnemyCard(group, selectedFloor)), createNote('Stats are without equipment bonus.')]
-        : [createNote('No creatures found on this map.')]));
+        ? [...groups.map((group) => createCyclopediaEnemyCard(group, selectedFloor)), createNote(ui('statsWithoutEquipment'))]
+        : [createNote(ui('mapCreaturesNone'))]));
     };
     return { column, update, addPicker: (picker) => creaturesTitle.after(picker) };
   }
@@ -11322,18 +11312,18 @@ function createMapsTabPage() {
       button.setAttribute('aria-label', label);
       return button;
     };
-    const lower = createFloorButton('-', 'Lower floor', -1);
-    const higher = createFloorButton('+', 'Higher floor', 1);
+    const lower = createFloorButton('-', ui('lowerFloor'), -1);
+    const higher = createFloorButton('+', ui('higherFloor'), 1);
     const controls = document.createElement('div');
     controls.className = 'cyclopedia-map-floor frame-1 surface-regular pixel-font-14';
-    controls.title = 'Changes the creature stats, drops and rules';
-    controls.append(createCyclopediaText('Floor', 'text-whiteExp'), lower, floorValue, higher);
-    const boost = canBoost ? createCyclopediaButton('Daily boosted', () => {
+    controls.title = ui('floorTitle');
+    controls.append(createCyclopediaText(api.i18n.t('common.floor'), 'text-whiteExp'), lower, floorValue, higher);
+    const boost = canBoost ? createCyclopediaButton(ui('dailyBoosted'), () => {
       isBoosted = !isBoosted;
       update();
     }) : null;
     if (boost) {
-      boost.title = 'Preview the drops on a day when this is the daily boosted map.\nThis changes nothing in the game.';
+      boost.title = ui('boostPreviewTitle');
     }
     const dropsTitle = createCyclopediaText('');
     let boostSlot = null;
@@ -11342,7 +11332,7 @@ function createMapsTabPage() {
       boostSlot.appendChild(boost);
     }
     const drops = createCyclopediaPanel(dropsTitle, { note: boostSlot, span: 3, className: 'cyclopedia-lined' });
-    const rules = createCyclopediaPanel('Rules', { span: 3, className: 'cyclopedia-lined' });
+    const rules = createCyclopediaPanel(api.i18n.t('common.rules'), { span: 3, className: 'cyclopedia-lined' });
     const ruleGroups = getMapMechanicGroups(room.id);
 
     /** Team size, then every rule; rules of other floors are dimmed. */
@@ -11350,14 +11340,14 @@ function createMapsTabPage() {
       const rows = [];
       const teamSize = room.floorRules?.[selectedFloor]?.maxTeamSize ?? room.maxTeamSize;
       // King of the Hill has its own panel for this
-      if (teamSize > 0 && !isKingOfTheHillRoom(room)) rows.push(createCyclopediaFactRow('Team size', `Up to ${teamSize}`));
+      if (teamSize > 0 && !isKingOfTheHillRoom(room)) rows.push(createCyclopediaFactRow(ui('teamSize'), ui('upTo', { n: teamSize })));
       ruleGroups.forEach(({ label, rows: texts, firstFloor, lastFloor: groupLastFloor }) => {
         const isActive = firstFloor == null || (selectedFloor >= firstFloor && selectedFloor <= groupLastFloor);
         const group = [...(label ? [createNote(label, 'cyclopedia-gold')] : []), ...texts.map((text) => createNote(text, 'text-whiteRegular'))];
         group.forEach((row) => row.classList.toggle('cyclopedia-map-rule-off', !isActive));
         rows.push(...group);
       });
-      if (!ruleGroups.length) rows.push(createNote('No special rules on this map.'));
+      if (!ruleGroups.length) rows.push(createNote(ui('rulesNone')));
       return rows;
     };
 
@@ -11371,8 +11361,8 @@ function createMapsTabPage() {
         boost.className = isBoosted ? buttonPrimary : button;
         boost.setAttribute('aria-pressed', String(isBoosted));
       }
-      dropsTitle.textContent = `Drops on floor ${selectedFloor}`;
-      dropsTitle.title = 'Chance per win';
+      dropsTitle.textContent = ui('dropsOnFloor', { floor: selectedFloor });
+      dropsTitle.title = ui('chancePerWin');
       drops.body.replaceChildren(...createCyclopediaDropRows(room, selectedFloor, isBoosted));
       rules.body.replaceChildren(...createRuleRows());
       onFloorChange();
@@ -11425,7 +11415,7 @@ function createMapsTabPage() {
       return button;
     };
     const createDeleteButton = (run, kind, index) => {
-      const button = createIconButton('🗑️', 'Delete this run', (event) => {
+      const button = createIconButton('🗑️', ui('deleteRun'), (event) => {
         if (button.dataset.confirming) {
           deleteRun(run, kind, index);
           return;
@@ -11434,12 +11424,12 @@ function createMapsTabPage() {
         resetConfirm?.();
         button.dataset.confirming = 'true';
         button.innerHTML = window.BANativeIcon.html('no', 14);
-        button.title = 'Click again to delete';
+        button.title = ui('deleteRunConfirm');
         const toast = showCyclopediaToast('runDeleteConfirm', 'warning');
         resetConfirm = () => {
           delete button.dataset.confirming;
           button.textContent = '🗑️';
-          button.title = 'Delete this run';
+          button.title = ui('deleteRun');
           toast?.remove();
           resetConfirm = null;
         };
@@ -11455,23 +11445,23 @@ function createMapsTabPage() {
       if (warning.shouldWarn) {
         row.classList.replace('text-whiteExp', 'text-villain');
         mark.innerHTML = window.BANativeIcon.html('exclamationmark', 14);
-        mark.title = `This run might be invalid (${warning.reasons.join(', ')})`;
+        mark.title = ui('runInvalid', { reasons: warning.reasons.join(', ') });
       }
       const time = String((kind === 'floor' ? getCyclopediaRunFloorCompareTicks(run) : run.time) || '-');
       const first = { rank: () => String(run.points), floor: () => formatCyclopediaRunFloors(run) }[kind]?.();
       const firstCell = first === undefined ? [] : [createCyclopediaText(first, 'cyclopedia-run-value')];
-      if (kind === 'floor') firstCell[0].title = `Floors cleared with this setup: ${first}`;
+      if (kind === 'floor') firstCell[0].title = ui('runFloors', { floors: first });
       row.append(
         mark,
         ...firstCell,
         createCyclopediaText(time, 'cyclopedia-run-value'),
-        run.seed ? createIconButton('🔗', 'Copy the $replay command', () => copyRun(run)) : createCyclopediaText(''),
+        run.seed ? createIconButton('🔗', ui('copyReplay'), () => copyRun(run)) : createCyclopediaText(''),
         createDeleteButton(run, kind, index)
       );
       return row;
     };
 
-    const tables = CYCLOPEDIA_RUN_KINDS.map(({ id: kind, title, columns }) => {
+    const tables = getCyclopediaRunKinds().map(({ id: kind, title, columns }) => {
       const { panel, body } = createCyclopediaPanel(title, { span: 2, className: `cyclopedia-run-${kind}` });
       const header = document.createElement('div');
       header.className = 'cyclopedia-run cyclopedia-muted';
@@ -11479,9 +11469,9 @@ function createMapsTabPage() {
       const rows = document.createElement('div');
       rows.className = 'cyclopedia-run-rows cyclopedia-lined frame-pressed-1 surface-dark';
       // Only on phones, where the list does not scroll on its own
-      const more = createCyclopediaButton('Show all', () => {
+      const more = createCyclopediaButton(ui('showAll'), () => {
         const isOpen = rows.classList.toggle('cyclopedia-run-all');
-        more.textContent = isOpen ? 'Show less' : 'Show all';
+        more.textContent = isOpen ? api.i18n.t('common.showLess') : ui('showAll');
       });
       more.classList.add('cyclopedia-run-more');
       more.hidden = true;
@@ -11495,10 +11485,10 @@ function createMapsTabPage() {
         try {
           const runs = await getCyclopediaSortedRuns(room.id, kind);
           const bests = getBests();
-          return runs.length ? runs.map((run, index) => createRunRow(run, kind, index, bests)) : [createNote('No saved runs yet.')];
+          return runs.length ? runs.map((run, index) => createRunRow(run, kind, index, bests)) : [createNote(ui('runsNone'))];
         } catch (error) {
           console.error('[Cyclopedia] Error loading saved runs:', error);
-          return [createNote('Could not load your runs.', 'text-villain')];
+          return [createNote(ui('runsFailed'), 'text-villain')];
         }
       }));
       if (id !== loadId) return;
@@ -11512,7 +11502,7 @@ function createMapsTabPage() {
 
   /** Right column of a normal map: world records and your bests, saved runs, then drops by floor. */
   function createStatisticsColumn(room, id, floorSection) {
-    const blocks = MAP_RECORD_BLOCKS.map(({ key, label, icon, title }) => {
+    const blocks = getMapRecordBlocks().map(({ key, label, icon, title }) => {
       const block = createStatBlock(icon, label);
       block.panel.firstElementChild.title = title;
       return { key, ...block };
@@ -11532,17 +11522,17 @@ function createMapsTabPage() {
       errorSlot.replaceChildren(...(records?.error ? [createRecordsError(records)] : []));
       blocks.forEach(({ key, show }) => {
         const holder = holders[key];
-        const world = records?.loading ? [['World Record', 'cyclopedia-gold'], ['...', 'cyclopedia-muted'], ['...', 'cyclopedia-muted']] : top[key] === '-' ? [] : [
-          ['World Record', 'cyclopedia-gold'],
+        const world = records?.loading ? [[ui('worldRecord'), 'cyclopedia-gold'], ['...', 'cyclopedia-muted'], ['...', 'cyclopedia-muted']] : top[key] === '-' ? [] : [
+          [ui('worldRecord'), 'cyclopedia-gold'],
           [top[key]],
           ...(holder && holder !== 'Unknown' ? [[createCyclopediaLink(
             holder,
-            `View the profile of ${holder}`,
+            ui('viewProfileOf', { name: holder }),
             () => NavigationHandler.navigateToProfile(holder),
             isOwnRecordHolder(holder) ? 'text-ally' : 'cyclopedia-muted'
           )]] : [])
         ];
-        show(...world, ...(world.length ? [null] : []), ['Your Best', 'text-ally'], [yours[key]]);
+        show(...world, ...(world.length ? [null] : []), [ui('yourBest'), 'text-ally'], [yours[key]]);
       });
     };
     showRecords();
@@ -11560,7 +11550,7 @@ function createMapsTabPage() {
       runs.update();
     });
     return createCyclopediaColumn(
-      createCyclopediaColumnTitle('Statistics', getSeasonNote()),
+      createCyclopediaColumnTitle(api.i18n.t('common.statistics'), getSeasonNote()),
       errorSlot,
       createCyclopediaGrid(...blocks.map(({ panel }) => panel), ...runs.panels, ...floorSection.panels)
     );
@@ -11571,15 +11561,15 @@ function createMapsTabPage() {
    * Returns `getActors()`, the reigning king's team; `onReign` runs when the reign changes.
    */
   function createKingColumn(room, floorSection, onReign) {
-    const king = createStatBlock('/assets/icons/king-banner-mini.png', 'Current King');
-    const next = createStatBlock('/assets/icons/hourglass.png', 'Next King In');
-    const beaten = createStatBlock('/assets/icons/match-count.png', 'Reigns Beaten');
+    const king = createStatBlock('/assets/icons/king-banner-mini.png', ui('king.current'));
+    const next = createStatBlock('/assets/icons/hourglass.png', ui('king.next'));
+    const beaten = createStatBlock('/assets/icons/match-count.png', ui('king.reignsBeaten'));
     const stamina = createStatBlock('/assets/icons/stamina.png', 'Stamina');
-    const teamSize = createStatBlock('/assets/icons/creature.png', 'Team Size');
-    const scores = createStatBlock('/assets/icons/highscore.png', 'Highscores');
-    stamina.show([room.staminaCost > 0 ? FormatUtils.number(room.staminaCost) : '-'], ['Per fight', 'cyclopedia-muted']);
-    teamSize.show([room.maxTeamSize > 0 ? `Up to ${room.maxTeamSize}` : '-'], ['Full team can win the crown', 'cyclopedia-muted']);
-    scores.show(['None'], ['Reigns instead', 'cyclopedia-muted']);
+    const teamSize = createStatBlock('/assets/icons/creature.png', ui('teamSize'));
+    const scores = createStatBlock('/assets/icons/highscore.png', api.i18n.t('common.highscores'));
+    stamina.show([room.staminaCost > 0 ? FormatUtils.number(room.staminaCost) : '-'], [ui('king.perFight'), 'cyclopedia-muted']);
+    teamSize.show([room.maxTeamSize > 0 ? ui('upTo', { n: room.maxTeamSize }) : '-'], [ui('king.fullTeam'), 'cyclopedia-muted']);
+    scores.show([api.i18n.t('common.none')], [ui('king.reignsInstead'), 'cyclopedia-muted']);
 
     const outfit = document.createElement('div');
     outfit.className = 'cyclopedia-king-outfit';
@@ -11617,14 +11607,14 @@ function createMapsTabPage() {
         king.show(
           [outfit],
           [name
-            ? createCyclopediaLink(name, `View the profile of ${name}`, () => NavigationHandler.navigateToProfile(name))
-            : (reign ? 'Gamemaster' : 'The hill is closed')],
-          ...(reign ? [[isBeaten ? 'Current reign beaten' : 'Current reign not beaten', isBeaten ? 'text-ally' : 'text-villain']] : [])
+            ? createCyclopediaLink(name, ui('viewProfileOf', { name }), () => NavigationHandler.navigateToProfile(name))
+            : (reign ? 'Gamemaster' : ui('king.closed'))],
+          ...(reign ? [[isBeaten ? ui('king.beaten') : ui('king.notBeaten'), isBeaten ? 'text-ally' : 'text-villain']] : [])
         );
       }
       const msLeft = reign ? +new Date(reign.endsAt) - Date.now() : NaN;
       let timeText = '-';
-      if (Number.isFinite(msLeft)) timeText = msLeft > 0 ? FormatUtils.time(msLeft) : 'Crowning...';
+      if (Number.isFinite(msLeft)) timeText = msLeft > 0 ? FormatUtils.time(msLeft) : ui('king.crowning');
       next.show([timeText]);
       beaten.show([FormatUtils.number(Number(defeated?.count) || 0)]);
     };
@@ -11638,7 +11628,7 @@ function createMapsTabPage() {
     TimerManager.add(timerId);
 
     const column = createCyclopediaColumn(
-      createCyclopediaColumnTitle('King of the Hill'),
+      createCyclopediaColumnTitle(ui('king.title')),
       createCyclopediaGrid(...[king, next, beaten, stamina, teamSize, scores].map(({ panel }) => panel), ...floorSection.panels)
     );
     return { column, update, getActors: () => getReign()?.holder?.actors || getCyclopediaRoomActors(room, 0) };
@@ -11649,7 +11639,7 @@ function createMapsTabPage() {
     const roomName = globalThis.state?.utils?.ROOM_NAME?.[selectedMap] || selectedMap;
     cyclopediaState.refreshLocalRunTables = null;
     if (!room) {
-      showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(createCyclopediaColumnTitle(roomName), createNote('This map could not be loaded.', 'text-villain')));
+      showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(createCyclopediaColumnTitle(roomName), createNote(ui('mapFailed'), 'text-villain')));
       return;
     }
     const map = createMapColumn(room, roomName);
@@ -11677,7 +11667,7 @@ function createMapsTabPage() {
       else renderRegion(renderId);
     } catch (error) {
       console.error('[Cyclopedia] Error showing the map page:', error);
-      showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(createCyclopediaColumnTitle('Maps'), createNote('Could not show this page.', 'text-villain')));
+      showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(createCyclopediaColumnTitle(ui('tabs.maps')), createNote(ui('pageFailed'), 'text-villain')));
     }
   }
 
@@ -11766,8 +11756,8 @@ function createBestiaryTabPage(selectedCreature) {
       rightCol.appendChild(renderCreatureTemplate(selectedCreature, showShinyPortraits, showOldSprites, { onShinyChange: onMarkedShinyChange, shinyCopies }));
     } else {
       showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(
-        createCyclopediaColumnTitle('Creature Details'),
-        createCyclopediaText('Pick a creature from the list.', 'cyclopedia-map-note', 'div')
+        createCyclopediaColumnTitle(ui('creatureDetails')),
+        createCyclopediaText(ui('pickCreature'), 'cyclopedia-map-note', 'div')
       ));
     }
   }
@@ -11791,10 +11781,10 @@ function createBestiaryTabPage(selectedCreature) {
     if (title === 'Creatures') {
       const titleEl = box.querySelector('h2.cyclopedia-title');
       if (titleEl) {
-        const titleContainer = createCyclopediaTitleRow(createCyclopediaWidgetTitle('Creatures'));
+        const titleContainer = createCyclopediaTitleRow(createCyclopediaWidgetTitle(api.i18n.t('common.creatures')));
 
-        shinyToggleButton = createCyclopediaTitleToggle(CYCLOPEDIA_ASSETS.shinyStar, 'Show shiny');
-        oldSpritesButton = createCyclopediaTitleToggle(CYCLOPEDIA_ASSETS.enemy, 'Show old sprites', ' filter: grayscale(1);');
+        shinyToggleButton = createCyclopediaTitleToggle(CYCLOPEDIA_ASSETS.shinyStar, ui('showShiny'));
+        oldSpritesButton = createCyclopediaTitleToggle(CYCLOPEDIA_ASSETS.enemy, ui('showOldSprites'), ' filter: grayscale(1);');
         setShinyMode(showShinyPortraits);
         setOldSpritesMode(showOldSprites);
 
@@ -11820,19 +11810,19 @@ function createBestiaryTabPage(selectedCreature) {
     return box;
   };
 
-  const { searchContainer: bestiarySearchContainer, searchInput: bestiarySearchInput, getSortMode: getBestiarySortMode } = createCyclopediaSearchBar(CYCLOPEDIA_CREATURE_CHIPS, CYCLOPEDIA_BARE_FLAGS, [
-    { mode: 'name', label: 'Name' }, { mode: 'tier', label: 'Tier' }, { mode: 'usage', label: 'Usage' }
+  const { searchContainer: bestiarySearchContainer, searchInput: bestiarySearchInput, getSortMode: getBestiarySortMode } = createCyclopediaSearchBar(getCyclopediaCreatureChips(), CYCLOPEDIA_BARE_FLAGS, [
+    { mode: 'name', label: api.i18n.t('common.name') }, { mode: 'tier', label: api.i18n.t('common.tier') }, { mode: 'usage', label: ui('usage') }
   ]);
   bestiarySearchInput.title = [
     getCyclopediaSearchHelp('mage minotaur', 'orc OR troll', 'Orc'),
-    'Filters (combine freely):',
+    ui('searchHelp.filters'),
     'event  unobtainable  ranged  melee  summon',
     'owned  normal  shiny  perfect-normal  perfect-shiny  awakened',
-    'not:shiny  (without)',
+    `not:shiny  (${ui('filterStates.without')})`,
     'role:mage  tag:poison  is:event  is:unobtainable',
     'is:ranged  is:melee  has:summon',
     'hp:>500  ad:30-60  mr:<=20  range:>=4',
-    '(also ap, armor, speed; base stats)'
+    ui('searchHelp.moreStats')
   ].join(String.fromCharCode(10));
   const creaturesBox = createCreatureBox('Creatures', getCyclopediaBestiaryCreatures());
   const unobtainableBox = createCreatureBox('Unobtainable', GAME_DATA.UNOBTAINABLE_CREATURES);
@@ -11922,8 +11912,8 @@ function createBestiaryTabPage(selectedCreature) {
     });
   }
 
-  const noResultsCreatures = createNoResultsMessage('No results in Creatures');
-  const noResultsUnobtainable = createNoResultsMessage('No results in Unobtainable');
+  const noResultsCreatures = createNoResultsMessage(ui('resultsNoneCreatures'));
+  const noResultsUnobtainable = createNoResultsMessage(ui('resultsNoneUnobtainable'));
   mountNoResultsInsideList(creaturesBox, noResultsCreatures);
   mountNoResultsInsideList(unobtainableBox, noResultsUnobtainable);
 
@@ -12026,7 +12016,7 @@ function createEquipmentTabPage(selectedEquipment) {
 
     const mountWithProps = (props) => {
       try {
-        const component = createUIComponent(root, effectComponent, props);
+        const component = createUIComponent(root, window.BAGameText.localize(effectComponent), props);
         if (component && typeof component.mount === 'function') component.mount();
         return component || null;
       } catch {
@@ -12198,7 +12188,7 @@ function createEquipmentTabPage(selectedEquipment) {
   const formatPerDrop = (perDrop) => FormatUtils.number(Math.round(perDrop));
 
   const createMapLink = (roomId, floors = null) => {
-    const link = createCyclopediaLink(getCyclopediaRoomDisplayName(roomId), 'Go to this map', () => NavigationHandler.navigateToMapByRoomId(roomId), 'text-whiteExp');
+    const link = createCyclopediaLink(getCyclopediaRoomDisplayName(roomId), ui('goToMap'), () => NavigationHandler.navigateToMapByRoomId(roomId), 'text-whiteExp');
     appendFloorPercentBadge(link, floors, getCyclopediaRoomByMapId(roomId)?.floorFiles?.length);
     return link;
   };
@@ -12237,7 +12227,7 @@ function createEquipmentTabPage(selectedEquipment) {
         ? mountEquipmentPreviewEffect(text, metadata.EffectComponent, tier, effectHost)
         : null;
       if (component) effectHost._effectTooltipComponent = component;
-      else text.textContent = 'No description available.';
+      else text.textContent = api.i18n.t('common.noDescriptionAvailable');
     }
     const row = document.createElement('div');
     row.className = 'cyclopedia-effect';
@@ -12246,12 +12236,12 @@ function createEquipmentTabPage(selectedEquipment) {
   }
 
   function createEffectPanel(equipment) {
-    const { panel, body } = createCyclopediaPanel('Effect');
+    const { panel, body } = createCyclopediaPanel(ui('effect'));
     const { bar, setActive } = window.BAPanelStyle.tabBar(
       Array.from({ length: EQUIPMENT_PREVIEW_TIER_MAX }, (_, i) => ({
         id: String(i + 1),
         label: `T${i + 1}`,
-        title: i + 1 === EQUIPMENT_PREVIEW_TIER_MAX ? 'Awaken Cyclops upgrade (in-battle)' : `Tier ${i + 1}`
+        title: i + 1 === EQUIPMENT_PREVIEW_TIER_MAX ? ui('awakenCyclopsTier') : api.i18n.t('common.tierNumber', { n: i + 1 })
       })),
       {
         active: String(equipmentPreviewTier),
@@ -12274,7 +12264,7 @@ function createEquipmentTabPage(selectedEquipment) {
     const name = document.createElement('div');
     name.className = 'cyclopedia-farm-name';
     name.appendChild(createMapLink(roomId, floors));
-    if (isRaid) name.appendChild(createIcon('raid', 'Raid', 'Raid: only while it is open'));
+    if (isRaid) name.appendChild(createIcon('raid', api.i18n.t('common.raid'), ui('raidOnly')));
     const details = document.createElement('div');
     details.className = 'cyclopedia-muted';
     // Some event maps are in no region
@@ -12283,11 +12273,11 @@ function createEquipmentTabPage(selectedEquipment) {
     details.append(region);
     [...creatures].sort().forEach((creature, i) => {
       if (i || region) details.append(i ? ', ' : ': ');
-      details.append(createCyclopediaLink(creature, `Open ${creature} in Bestiary`, () => cyclopediaOpenPage('creature', creature)));
+      details.append(createCyclopediaLink(creature, ui('openInBestiary', { name: creature }), () => cyclopediaOpenPage('creature', creature)));
     });
     name.appendChild(details);
-    const chance = createCyclopediaText(offer ? `${(offer.chance * 100).toFixed(2)}%` : '-');
-    if (offer) chance.title = `Per win on floor ${offer.floor}`;
+    const chance = createCyclopediaText(offer ? formatCyclopediaChance(offer.chance, 2) : '-');
+    if (offer) chance.title = ui('perWinOnFloor', { floor: offer.floor });
     row.append(
       cyclopediaCreateMapThumbnail(roomId, '', 32),
       name,
@@ -12300,8 +12290,8 @@ function createEquipmentTabPage(selectedEquipment) {
 
   /** Maps that drop the item, the least stamina per drop first. */
   function createFarmPanel(equipId) {
-    const { panel, body } = createCyclopediaPanel('Where to farm', {
-      note: createCyclopediaText('At the best floor', 'cyclopedia-muted'), className: 'cyclopedia-lined cyclopedia-farm'
+    const { panel, body } = createCyclopediaPanel(ui('whereToFarm'), {
+      note: createCyclopediaText(ui('atBestFloor'), 'cyclopedia-muted'), className: 'cyclopedia-lined cyclopedia-farm'
     });
     const order = globalThis.mapsDatabase.buildMapOrderIndex();
     const place = ({ roomId }) => order.get(roomId) ?? Number.MAX_SAFE_INTEGER;
@@ -12310,15 +12300,15 @@ function createEquipmentTabPage(selectedEquipment) {
     const sources = [...(getEquipmentSources().get(equipId)?.values() ?? [])]
       .sort((a, b) => Math.round(cost(a)) - Math.round(cost(b)) || place(a) - place(b));
     if (!sources.length) {
-      body.appendChild(createNote('No map drops this item.'));
+      body.appendChild(createNote(ui('farmNone')));
       return panel;
     }
     const header = document.createElement('div');
     header.className = 'cyclopedia-farm-row cyclopedia-muted';
-    header.append(createCyclopediaText('Map'), createCyclopediaText(''), ...[
-      ['Chance', 'Chance per win, any stat'],
-      ['Fight', 'Stamina per fight'],
-      ['Drop', 'Average stamina for one drop, any stat']
+    header.append(createCyclopediaText(ui('kinds.map')), createCyclopediaText(''), ...[
+      [ui('chance'), ui('chanceTitle')],
+      [api.i18n.t('common.fight'), ui('fightTitle')],
+      [ui('drop'), ui('dropTitle')]
     ].map(([label, title], i) => {
       const cell = createCyclopediaText(label);
       cell.title = title;
@@ -12346,13 +12336,13 @@ function createEquipmentTabPage(selectedEquipment) {
     let note = null;
     const perDrop = maps.map(getPerDrop).find(Boolean);
     if (perDrop) {
-      note = createCyclopediaText('Drop ', 'cyclopedia-muted cyclopedia-boosted-note');
-      note.title = 'Average stamina for one drop while the map is boosted';
+      note = createCyclopediaText(`${ui('drop')} `, 'cyclopedia-muted cyclopedia-boosted-note');
+      note.title = ui('boostedDropTitle');
       note.append(createCyclopediaText(formatPerDrop(perDrop), 'text-whiteExp'), createIcon('stamina', 'Stamina'));
     }
-    const { panel, body } = createCyclopediaPanel('When daily boosted', { note, className: maps.length ? 'cyclopedia-item-rows-wide' : '' });
+    const { panel, body } = createCyclopediaPanel(ui('whenBoosted'), { note, className: maps.length ? 'cyclopedia-item-rows-wide' : '' });
     if (!maps.length) {
-      body.appendChild(createNote(wiki === false ? 'Never the daily boosted item.' : 'No boosted map known for this item.'));
+      body.appendChild(createNote(wiki === false ? ui('boostedNever') : ui('boostedUnknown')));
       return panel;
     }
     body.append(...maps.map(({ name, roomId }) => {
@@ -12371,16 +12361,16 @@ function createEquipmentTabPage(selectedEquipment) {
   // ---- Owned copies
 
   const EQUIPMENT_STATS = [
-    { stat: 'hp', label: 'Health Points', icon: 'heal' },
+    { stat: 'hp', label: 'Hitpoints', icon: 'heal' },
     { stat: 'ad', label: 'Attack Damage', icon: 'attackdamage' },
     { stat: 'ap', label: 'Ability Power', icon: 'abilitypower' }
   ];
 
   /** Copies per stat (columns) and tier (rows). */
   function createOwnedPanel(owned, equipment) {
-    const { panel, body } = createCyclopediaPanel('Copies', { className: owned.length ? 'cyclopedia-owned' : '' });
+    const { panel, body } = createCyclopediaPanel(ui('copies'), { className: owned.length ? 'cyclopedia-owned' : '' });
     if (!owned.length) {
-      body.appendChild(createNote('You do not own this item.'));
+      body.appendChild(createNote(ui('itemNotOwned')));
       return panel;
     }
     const createCell = (count, title, picture) => {
@@ -12396,7 +12386,7 @@ function createEquipmentTabPage(selectedEquipment) {
       body.append(...EQUIPMENT_STATS.map(({ stat, label }) => {
         let portrait = api.ui.components.createItemPortrait({ itemId: equipment?.metadata?.spriteId, stat, tier });
         if (portrait.tagName === 'BUTTON' && portrait.firstChild) portrait = portrait.firstChild;
-        return createCell(countOf(stat, tier), `Tier ${tier}, ${label}`, portrait);
+        return createCell(countOf(stat, tier), `${api.i18n.t('common.tierNumber', { n: tier })}, ${label}`, portrait);
       }));
     }
     return panel;
@@ -12405,7 +12395,7 @@ function createEquipmentTabPage(selectedEquipment) {
   function createUsagePanel(equipId) {
     const { mapsByGameId, statCounts, totalMaps } = getEquipmentUsage();
     const usedOnMaps = mapsByGameId.get(equipId);
-    const { panel, body } = createCyclopediaPanel('Player usage', { className: 'cyclopedia-lined' });
+    const { panel, body } = createCyclopediaPanel(ui('playerUsage'), { className: 'cyclopedia-lined' });
     body.appendChild(createNote(formatCyclopediaUsageLine(usedOnMaps?.size ?? 0, totalMaps)));
     if (!usedOnMaps?.size) return panel;
     const order = globalThis.mapsDatabase.buildMapOrderIndex();
@@ -12426,8 +12416,8 @@ function createEquipmentTabPage(selectedEquipment) {
     const equipId = equipName ? resolveCyclopediaEquipmentGameId(equipName) : null;
     if (equipId == null) {
       showCyclopediaColumns(rightCol, 'cyclopedia-map-single', createCyclopediaColumn(
-        createCyclopediaColumnTitle(equipName || 'Equipment Details'),
-        createNote(equipName ? 'This item was not found in the game.' : 'Pick an item from the list.')
+        createCyclopediaColumnTitle(equipName || ui('equipmentDetails')),
+        createNote(equipName ? ui('itemNotFound') : ui('pickItem'))
       ));
       return;
     }
@@ -12441,20 +12431,20 @@ function createEquipmentTabPage(selectedEquipment) {
         createCyclopediaGrid(createEffectPanel(equipment), createFarmPanel(equipId), createBoostedPanel(equipName))
       ),
       createCyclopediaColumn(
-        createCyclopediaColumnTitle('Owned', FormatUtils.number(owned.length)),
+        createCyclopediaColumnTitle(ui('chips.ownedEquipment'), FormatUtils.number(owned.length)),
         createCyclopediaGrid(createOwnedPanel(owned, equipment), createUsagePanel(equipId))
       )
     );
   }
 
-  const { searchContainer: equipmentSearchContainer, searchInput: equipmentSearchInput, getSortMode: getEquipmentSortMode } = createCyclopediaSearchBar(CYCLOPEDIA_EQUIPMENT_CHIPS, CYCLOPEDIA_EQUIPMENT_FLAGS, [
-    { mode: 'name', label: 'Name' }, { mode: 'usage', label: 'Usage' }
+  const { searchContainer: equipmentSearchContainer, searchInput: equipmentSearchInput, getSortMode: getEquipmentSortMode } = createCyclopediaSearchBar(getCyclopediaEquipmentChips(), CYCLOPEDIA_EQUIPMENT_FLAGS, [
+    { mode: 'name', label: api.i18n.t('common.name') }, { mode: 'usage', label: ui('usage') }
   ]);
   equipmentSearchInput.title = [
     getCyclopediaSearchHelp('haste boots', 'sword OR axe', 'Epee'),
-    'Filters (combine freely):',
+    ui('searchHelp.filters'),
     'event  owned  unowned  complete  t5  t5hp  t5ad  t5ap',
-    'not:owned  (without)'
+    `not:owned  (${ui('filterStates.without')})`
   ].join('\n');
 
   const equipmentBox = createBox({
@@ -12507,7 +12497,7 @@ function createEquipmentTabPage(selectedEquipment) {
     });
   }
 
-  const noResultsEquipment = createNoResultsMessage('No results in Equipment');
+  const noResultsEquipment = createNoResultsMessage(ui('resultsNoneEquipment'));
   mountNoResultsInsideList(equipmentBox, noResultsEquipment);
 
   const applyEquipmentSearch = debounce(() => {
@@ -12578,7 +12568,7 @@ function ownsCyclopediaCodexEntry(category, ids, context) {
 /** Upgrades with too many steps for a card each show how far the player is instead of "Owned". */
 const CYCLOPEDIA_UPGRADE_PROGRESS = {
   extraStaminaPoints: (context) => `${context?.extraStaminaPoints || 0}/120`,
-  bestiaryContainer: (context) => `${FormatUtils.number(40 + getCyclopediaBestiaryContainerSteps(context) * 10)} slots`
+  bestiaryContainer: (context) => ui('slotCount', { n: FormatUtils.number(40 + getCyclopediaBestiaryContainerSteps(context) * 10) })
 };
 
 function getCyclopediaBestiaryContainerSteps(context) {
@@ -12597,43 +12587,43 @@ function hasCyclopediaSPlusRank(roomId, context) {
   return maxTeamSize > 0 && rank >= (maxTeamSize <= 1 ? 1 : maxTeamSize + 1);
 }
 
-/** Why the store does not offer an upgrade right now, or '' if it does. The price is not considered. */
+/** Why the store does not offer an upgrade right now, or '' if it does, as the key of its text (`upgrade.<key>`, `upgradeShort.<key>`). The price is not considered. */
 function getCyclopediaUpgradeBlocker(itemKey, context) {
   const owns = (key) => isCyclopediaUpgradeOwned(key, context);
   const [, event, vip] = itemKey.match(/^(halloween|christmas)Pass(Vip)?$/) || [];
   if (event) {
     const raids = globalThis.state?.raids?.getSnapshot?.()?.context?.list || [];
-    if (!raids.some((raid) => raid.roomId === CYCLOPEDIA_EVENT_RAID_ROOMS[event])) return 'Event not live';
-    return vip && !owns(`${event}Pass`) ? 'Needs the free pass' : '';
+    if (!raids.some((raid) => raid.roomId === CYCLOPEDIA_EVENT_RAID_ROOMS[event])) return 'eventNotLive';
+    return vip && !owns(`${event}Pass`) ? 'needsFreePass' : '';
   }
   switch (itemKey) {
-    case 'autoplay': return 'Needs Premium';
-    case 'staminaRefiller': return owns('autoplay') ? '' : 'Needs Autoplay';
-    case 'creatureAwakening': return owns('mountainFortress') ? '' : 'Needs Mountain Fortress';
+    case 'autoplay': return 'needsPremium';
+    case 'staminaRefiller': return owns('autoplay') ? '' : 'needsAutoplay';
+    case 'creatureAwakening': return owns('mountainFortress') ? '' : 'needsMountainFortress';
     case 'gazerBundle': {
       const unlocked = ['creatureAwakening', 'starterBundle', 'drMephistopheles'].some(owns);
-      return unlocked || context?.exp >= CYCLOPEDIA_GAZER_BUNDLE_MIN_EXP ? '' : 'Needs level 100';
+      return unlocked || context?.exp >= CYCLOPEDIA_GAZER_BUNDLE_MIN_EXP ? '' : 'needsLevel';
     }
-    case 'ofDlc': return ['ofbed', 'offire'].every((id) => hasCyclopediaSPlusRank(id, context)) ? '' : 'Needs S+ rank';
-    case 'kazDlc': return hasCyclopediaSPlusRank('klab', context) ? '' : 'Needs S+ rank';
+    case 'ofDlc': return ['ofbed', 'offire'].every((id) => hasCyclopediaSPlusRank(id, context)) ? '' : 'needsSPlus';
+    case 'kazDlc': return hasCyclopediaSPlusRank('klab', context) ? '' : 'needsSPlus';
   }
   // The daycare slots and plant levels are bought in order
   const steps = Object.values(INVENTORY_CONFIG?.storeTabs || {}).flat();
   const previous = /^(dragonPlant|daycareSlot)/.test(itemKey) && steps[steps.indexOf(itemKey) - 1];
-  return previous && !owns(previous) ? 'Needs the previous step' : '';
+  return previous && !owns(previous) ? 'needsPreviousStep' : '';
 }
 
-/** Second line of an upgrade's status: '' once there is nothing left to buy. */
+/** Second line of an upgrade's status, as the key of its text: '' once there is nothing left to buy. */
 function getCyclopediaUpgradeAvailability(itemKey, context) {
   const canBuyMore = itemKey === 'bestiaryContainer' || (itemKey === 'extraStaminaPoints' && !(context?.extraStaminaPoints >= 120));
   if (isCyclopediaUpgradeOwned(itemKey, context) && !canBuyMore) return '';
-  return getCyclopediaUpgradeBlocker(itemKey, context) || 'Available now';
+  return getCyclopediaUpgradeBlocker(itemKey, context) || 'available';
 }
 
 function getCyclopediaUpgradeStatus(itemKey, context) {
   const progress = CYCLOPEDIA_UPGRADE_PROGRESS[itemKey];
   if (progress) return progress(context);
-  return isCyclopediaUpgradeOwned(itemKey, context) ? 'Owned' : 'Not owned';
+  return isCyclopediaUpgradeOwned(itemKey, context) ? ui('upgrade.owned') : ui('upgrade.notOwned');
 }
 
 function isCyclopediaUpgradeOwned(itemKey, context) {
@@ -12713,7 +12703,7 @@ function createInventoryTabPage(pendingGazerSelection = null) {
   };
 
   /** The maps an expansion unlocks; a click opens the map on the Maps tab. */
-  const createExpansionMapList = (maps) => createItemRowList('Maps you get:', Object.entries(maps).map(([roomId, level]) => {
+  const createExpansionMapList = (maps) => createItemRowList(ui('mapsYouGet'), Object.entries(maps).map(([roomId, level]) => {
     const mapName = globalThis.state?.utils?.ROOM_NAME?.[roomId] || roomId;
     return createItemRow({
       portrait: cyclopediaCreateMapThumbnail(roomId, '', 32),
@@ -12728,7 +12718,7 @@ function createInventoryTabPage(pendingGazerSelection = null) {
   }));
 
   /** What a bundle holds; a click on an item or gazer opens its page. */
-  const createBundleRewardList = (rewards) => createItemRowList('Includes:', rewards.map(({ itemKey, creature, name, icon, amount }) => {
+  const createBundleRewardList = (rewards) => createItemRowList(ui('includes'), rewards.map(({ itemKey, creature, name, icon, amount }) => {
     let portrait;
     if (itemKey) portrait = cyclopediaCreateInventoryPortrait(itemKey, 32);
     else if (icon) portrait = createIconImage(icon, 32);
@@ -12736,7 +12726,7 @@ function createInventoryTabPage(pendingGazerSelection = null) {
     let onOpen = null;
     if (itemKey) onOpen = () => openItem(itemKey);
     else if (creature) onOpen = () => openFromSummary(CYCLOPEDIA_GAZERS_CATEGORY, CYCLOPEDIA_GAZERS_CATEGORY, icon ? null : creature);
-    return createItemRow({ portrait, text: `${amount}x ${name || creature || cyclopediaGetInventoryDisplayName(itemKey)}`, onOpen });
+    return createItemRow({ portrait, text: `${amount}x ${localizeCyclopediaItemText(name || creature) || cyclopediaGetInventoryDisplayName(itemKey)}`, onOpen });
   }), true);
 
   const createIconImage = (src, sizePx) => {
@@ -12786,13 +12776,13 @@ function createInventoryTabPage(pendingGazerSelection = null) {
     const line = document.createElement('div');
     line.className = 'cyclopedia-item-source cyclopedia-muted';
     // Prices: the coin's picture instead of its name
-    const parts = `From: ${source || 'Unknown'}`.split(/(?<=\d) (gold|Beast Coins)\b/);
+    const parts = ui('from', { source: inventoryDatabase.localizeSources(source) || api.i18n.t('common.unknown') }).split(/(?<=\d) (gold|Beast Coins)\b/);
     line.append(...parts.map((part, i) => {
       if (i % 2 === 0) return part;
       const coin = document.createElement('img');
       coin.src = part === 'gold' ? '/assets/icons/goldpile.png' : '/assets/icons/beastcoin.png';
       coin.alt = ` ${part}`;
-      coin.title = part === 'gold' ? 'Gold' : part;
+      coin.title = part === 'gold' ? localizeCyclopediaItemText('Gold') : part;
       coin.className = 'cyclopedia-coin pixelated';
       return coin;
     }));
@@ -12802,7 +12792,7 @@ function createInventoryTabPage(pendingGazerSelection = null) {
   /** "Owned N" in a card's status, kept up to date. */
   const addOwnedCount = (status, countOwned, format = FormatUtils.number) => {
     const count = document.createElement('span');
-    status.append('Owned', count);
+    status.append(ui('chips.ownedEquipment'), count);
     countUpdaters.push((context) => {
       const owned = countOwned(context);
       count.textContent = format(owned);
@@ -12824,7 +12814,7 @@ function createInventoryTabPage(pendingGazerSelection = null) {
     for (const paragraph of [...text.split('\n\n'), note].filter(Boolean)) {
       const line = document.createElement('div');
       if (paragraph.startsWith('"')) line.className = 'cyclopedia-muted';
-      line.innerHTML = paragraph; // fixed text from inventory-database.js, may hold an icon
+      line.innerHTML = localizeCyclopediaItemText(paragraph); // fixed text from inventory-database.js, may hold an icon
       body.appendChild(line);
     }
     body.appendChild(createSourceLine(obtain));
@@ -12851,13 +12841,13 @@ function createInventoryTabPage(pendingGazerSelection = null) {
         check.style.display = isOwned ? '' : 'none';
         const ownedStatus = getCyclopediaUpgradeStatus(itemKey, context);
         const offer = getCyclopediaUpgradeAvailability(itemKey, context);
-        const isAvailable = offer === 'Available now';
+        const isAvailable = offer === 'available';
         // The second part says enough when nothing is owned
-        ownedText.textContent = ownedStatus === 'Not owned' && offer ? '' : ownedStatus;
+        ownedText.textContent = !isOwned && offer && !CYCLOPEDIA_UPGRADE_PROGRESS[itemKey] ? '' : ownedStatus;
         ownedText.classList.toggle('text-whiteExp', isOwned);
         availabilityIcon.src = isAvailable ? '/assets/icons/store.png' : '/assets/icons/lock-red.png';
-        availabilityText.textContent = isAvailable ? 'Available' : offer.replace(/^Needs (the )?/, '').replace(/^./, (letter) => letter.toUpperCase());
-        availability.title = offer;
+        availabilityText.textContent = offer ? ui(`upgradeShort.${offer}`) : '';
+        availability.title = offer ? ui(`upgrade.${offer}`) : '';
         availability.classList.toggle('text-expBar', isAvailable);
       });
     } else if (!GAME_KEYS.COIN_PACK.includes(itemKey)) {
@@ -12882,9 +12872,10 @@ function createInventoryTabPage(pendingGazerSelection = null) {
     tile.addEventListener('click', onOpen);
     const update = (context) => {
       const owned = countOwned(context);
+      const offer = isUpgrade ? getCyclopediaUpgradeAvailability(itemKey, context) : '';
       if (!isUpgrade) count.textContent = formatOwnedCount(itemKey, owned);
       const status = isUpgrade
-        ? [getCyclopediaUpgradeStatus(itemKey, context), getCyclopediaUpgradeAvailability(itemKey, context)].filter(Boolean).join(', ')
+        ? [getCyclopediaUpgradeStatus(itemKey, context), offer && ui(`upgrade.${offer}`)].filter(Boolean).join(', ')
         : FormatUtils.number(owned);
       tile.title = `${name}: ${status}`;
       tile.setAttribute('aria-label', tile.title);
@@ -12949,11 +12940,11 @@ function createInventoryTabPage(pendingGazerSelection = null) {
       })));
 
     const note = createCyclopediaText('', 'cyclopedia-muted');
-    const { panel, body } = createCyclopediaPanel(category, { note, className: 'cyclopedia-summary-grid' });
+    const { panel, body } = createCyclopediaPanel(getCyclopediaListText(category), { note, className: 'cyclopedia-summary-grid' });
     body.append(...tiles.map(({ tile }) => tile));
     countUpdaters.push((context) => {
       const owned = tiles.filter(({ update }) => update(context)).length;
-      note.textContent = `${owned}/${tiles.length} owned`;
+      note.textContent = ui('ownedOf', { owned, total: tiles.length });
     });
     return panel;
   };
@@ -12973,7 +12964,7 @@ function createInventoryTabPage(pendingGazerSelection = null) {
     const list = document.createElement('div');
     list.className = 'cyclopedia-items';
     list.appendChild(createCyclopediaGrid(...Object.entries(inventoryCategories).map(([category, items]) => createSummarySection(category, items))));
-    rightCol.append(createCyclopediaWidgetTitle(CYCLOPEDIA_INVENTORY_SUMMARY), list);
+    rightCol.append(createCyclopediaWidgetTitle(getCyclopediaListText(CYCLOPEDIA_INVENTORY_SUMMARY)), list);
     refreshOwnedCounts();
   };
 
@@ -12989,11 +12980,11 @@ function createInventoryTabPage(pendingGazerSelection = null) {
     if (!selectedItem) return;
     const isGazers = selectedCategory === CYCLOPEDIA_GAZERS_CATEGORY;
     const itemKeys = isGazers ? inventoryCategories[selectedCategory] : cyclopediaGetInventoryKeysForCatalogLabel(selectedItem, selectedCategory);
-    const title = createCyclopediaWidgetTitle(selectedItem);
+    const title = createCyclopediaWidgetTitle(getCyclopediaListText(selectedItem));
     if (itemKeys.length > 1) {
       const variants = document.createElement('span');
       variants.className = 'cyclopedia-title-note pixel-font-14 cyclopedia-muted';
-      variants.textContent = `${itemKeys.length} items`;
+      variants.textContent = ui('itemCount', { n: itemKeys.length });
       title.appendChild(variants);
     }
     const list = document.createElement('div');
@@ -13070,26 +13061,26 @@ const CYCLOPEDIA_CHARACTER_VIEWS = ['Player Information', 'Leaderboards', 'Ranki
 const CYCLOPEDIA_COMPARE_MIN_WIDTH = 560;
 
 /** Columns of the Rankings table; `key` is the API field and what a click on the header sorts by. */
-const CYCLOPEDIA_RANKING_COLUMNS = [
-  { key: 'rank', label: 'Rank', sortable: false },
-  { key: 'name', label: 'Player' },
-  { key: 'level', label: 'Level' },
-  { key: 'successfulRuns', label: 'Total runs', icon: '/assets/icons/match-count.png', compact: true },
-  { key: 'rankPoints', label: 'Rank points', icon: '/assets/icons/star-tier.png' },
-  { key: 'timeSum', label: 'Time sum', icon: '/assets/icons/speed.png' },
-  { key: 'floors', label: 'Floors sum', icon: '/assets/icons/floors.png' },
-  { key: 'dailySeashell', label: 'Daily Seashell', icon: '/assets/icons/shell-count.png' },
-  { key: 'huntingTasks', label: 'Hunting tasks', icon: '/assets/icons/task-count.png' },
-  { key: 'raids', label: 'Completed raids', icon: CYCLOPEDIA_ASSETS.raid },
-  { key: 'perfectCreatures', label: 'Perfect Creatures', icon: '/assets/icons/enemy.png' },
-  { key: 'bisEquipment', label: 'BIS Equipments', icon: '/assets/icons/equips.png' },
-  { key: 'allCards', label: 'All cards', icon: '/assets/icons/codex.png' }
+const getCyclopediaRankingColumns = () => [
+  { key: 'rank', label: ui('rank'), sortable: false },
+  { key: 'name', label: ui('stats.name') },
+  { key: 'level', label: api.i18n.t('common.level') },
+  { key: 'successfulRuns', label: ui('stats.playCount'), icon: '/assets/icons/match-count.png', compact: true },
+  { key: 'rankPoints', label: ui('stats.rankPoints'), icon: '/assets/icons/star-tier.png' },
+  { key: 'timeSum', label: ui('stats.timeSum'), icon: '/assets/icons/speed.png' },
+  { key: 'floors', label: ui('stats.floorsSum'), icon: '/assets/icons/floors.png' },
+  { key: 'dailySeashell', label: ui('stats.shell'), icon: '/assets/icons/shell-count.png' },
+  { key: 'huntingTasks', label: ui('stats.tasks'), icon: '/assets/icons/task-count.png' },
+  { key: 'raids', label: ui('stats.raids'), icon: CYCLOPEDIA_ASSETS.raid },
+  { key: 'perfectCreatures', label: ui('stats.perfectCreatures'), icon: '/assets/icons/enemy.png' },
+  { key: 'bisEquipment', label: ui('stats.bisEquipments'), icon: '/assets/icons/equips.png' },
+  { key: 'allCards', label: ui('stats.codexAll'), icon: '/assets/icons/codex.png' }
 ];
 
-const CYCLOPEDIA_LEADERBOARD_STATS = [
-  { key: 'time', label: 'Speedrun', icon: '/assets/icons/speed.png' },
-  { key: 'rank', label: 'Rank points', icon: '/assets/icons/star-tier.png' },
-  { key: 'floor', label: 'Floors', icon: '/assets/icons/floors.png' }
+const getCyclopediaLeaderboardStats = () => [
+  { key: 'time', label: ui('speedrun'), icon: '/assets/icons/speed.png' },
+  { key: 'rank', label: ui('stats.rankPoints'), icon: '/assets/icons/star-tier.png' },
+  { key: 'floor', label: api.i18n.t('common.floors'), icon: '/assets/icons/floors.png' }
 ];
 
 /** A player's or the world's bests on one map as `{ time, rank, floor }` texts; '-' where there is none. */
@@ -13116,7 +13107,7 @@ function getCyclopediaLeaderboardRegions() {
       .map((room) => ({ id: room.id, name: roomNames[room.id] }))
   }));
   const others = Object.keys(roomNames).filter((id) => !listed.has(id)).sort().map((id) => ({ id, name: roomNames[id] }));
-  return [...groups, { name: 'Other maps', maps: others }].filter((group) => group.maps.length > 0);
+  return [...groups, { name: ui('otherMaps'), maps: others }].filter((group) => group.maps.length > 0);
 }
 
 function createCharactersTabPage() {
@@ -13155,24 +13146,25 @@ function createCharactersTabPage() {
     label.textContent = text;
     message.appendChild(label);
     if (onRetry) {
-      message.appendChild(createCyclopediaButton(CYCLOPEDIA_UI.retry, onRetry));
+      message.appendChild(createCyclopediaButton(ui('retry'), onRetry));
     }
     return message;
   };
 
-  const createErrorMessage = (what, error) => {
-    const text = isRateLimitError(error) ? CYCLOPEDIA_TOO_MANY_REQUESTS : `Could not load ${what}.`;
+  /** `key` names the text under `loadFailed`. */
+  const createErrorMessage = (key, error) => {
+    const text = isRateLimitError(error) ? ui('tooManyRequests') : ui(`loadFailed.${key}`);
     return createMessage(text, { error: true, onRetry: () => render() });
   };
 
   const createSeasonNote = () => {
     const note = document.createElement('span');
     note.className = 'cyclopedia-title-note pixel-font-14 cyclopedia-muted';
-    note.textContent = CYCLOPEDIA_UI.seasonStatsSeason(getSeason());
+    note.textContent = ui('seasonNumber', { n: getSeason() });
     return note;
   };
 
-  const createProfileButton = (playerName) => createCyclopediaButton('View profile', () => NavigationHandler.navigateToProfile(playerName));
+  const createProfileButton = (playerName) => createCyclopediaButton(ui('viewProfile'), () => NavigationHandler.navigateToProfile(playerName));
 
   const createPanel = (...children) => {
     const panel = document.createElement('div');
@@ -13233,9 +13225,9 @@ function createCharactersTabPage() {
     const page = document.createElement('div');
     page.className = 'cyclopedia-compare';
 
-    const addColumn = (title, what, load, createContent) => {
+    const addColumn = (title, what, errorKey, load, createContent) => {
       const showPanel = (message) => createPanel(createCyclopediaTitleRow(createCyclopediaWidgetTitle(title)), message);
-      let current = showPanel(createMessage(load ? 'Loading...' : 'Search for a player to compare.'));
+      let current = showPanel(createMessage(load ? api.i18n.t('common.loading') : ui('searchToCompare')));
       page.appendChild(current);
       if (!load) return;
       const show = (next) => {
@@ -13245,24 +13237,25 @@ function createCharactersTabPage() {
       };
       load().then((profile) => show(profile
         ? createContent(profile)
-        : showPanel(createMessage(`Player not found: ${cyclopediaState.searchedUsername}`, { error: true }))
+        : showPanel(createMessage(ui('playerNotFound', { name: cyclopediaState.searchedUsername }), { error: true }))
       )).catch((error) => {
         if (isFetchAborted(error) && !d.isConnected) return;
         logCyclopediaLoadError(what, error);
-        show(showPanel(createErrorMessage(what, error)));
+        show(showPanel(createErrorMessage(errorKey, error)));
       });
     };
 
-    addColumn('You', 'your profile', loadOwnProfile, (profile) => createProfileCard(
+    addColumn(api.i18n.t('common.youLabel'), 'your profile', 'ownProfile', loadOwnProfile, (profile) => createProfileCard(
       profile,
-      createCyclopediaTitleRow(createCyclopediaWidgetTitle('You'))
+      createCyclopediaTitleRow(createCyclopediaWidgetTitle(api.i18n.t('common.youLabel')))
     ));
     addColumn(
-      'Searched player',
+      ui('searchedPlayer'),
       'this player',
+      'searchedProfile',
       cyclopediaState.searchedUsername ? loadSearchedProfile : null,
       (profile) => createProfileCard(profile, createCyclopediaTitleRow(
-        createCyclopediaWidgetTitle('Searched player'),
+        createCyclopediaWidgetTitle(ui('searchedPlayer')),
         createProfileButton(profile.name)
       ))
     );
@@ -13288,19 +13281,19 @@ function createCharactersTabPage() {
     panel.appendChild(grid);
     getCyclopediaLeaderboardRegions().forEach((region) => {
       const { panel: regionPanel, body } = createCyclopediaPanel(region.name, {
-        note: createCyclopediaText(`${region.maps.length} ${region.maps.length === 1 ? 'map' : 'maps'}`, 'cyclopedia-muted'),
+        note: createCyclopediaText(ui(region.maps.length === 1 ? 'mapCountOne' : 'mapCount', { n: region.maps.length }), 'cyclopedia-muted'),
         className: 'cyclopedia-lined'
       });
       // Name and column labels stay in view while the region scrolls
       const head = document.createElement('div');
       head.className = 'cyclopedia-leaderboard-head surface-dark';
-      head.append(regionPanel.firstElementChild, createCyclopediaRecordLabels([...players.map(({ label }) => label), 'Top']));
+      head.append(regionPanel.firstElementChild, createCyclopediaRecordLabels([...players.map(({ label }) => label), ui('top')]));
       regionPanel.prepend(head);
       grid.appendChild(regionPanel);
 
       region.maps.forEach((map) => {
         body.appendChild(createCyclopediaRecordCard(map, {
-          note: `${players.map(({ rooms }) => FormatUtils.compact(rooms[map.id]?.count)).join(' / ')} wins`,
+          note: ui('winCount', { counts: players.map(({ rooms }) => FormatUtils.compact(rooms[map.id]?.count)).join(' / ') }),
           bests: players.map(({ rooms }) => formatCyclopediaPlayerBests(rooms[map.id])),
           top: formatCyclopediaRoomBests(getCyclopediaWorldBests(map.id, records)),
           onOpen: () => openMap(map)
@@ -13311,10 +13304,10 @@ function createCharactersTabPage() {
   }
 
   async function renderLeaderboards(id) {
-    rightCol.replaceChildren(createPanel(createMessage('Loading leaderboards...')));
+    rightCol.replaceChildren(createPanel(createMessage(ui('loadingLeaderboards'))));
     const searchedName = cyclopediaState.searchedUsername;
     let other = null;
-    let otherMessage = createMessage('Search for a player to compare.');
+    let otherMessage = createMessage(ui('searchToCompare'));
     try {
       const [records] = await Promise.all([
         loadWorldRecords(),
@@ -13322,10 +13315,10 @@ function createCharactersTabPage() {
         cyclopediaState.lastStartupProfileData ? null : loadOwnProfile().catch((error) => logCyclopediaLoadError('your profile', error)),
         searchedName ? loadSearchedProfile().then((profile) => {
           if (profile) other = profile;
-          else otherMessage = createMessage(`Player not found: ${searchedName}`, { error: true });
+          else otherMessage = createMessage(ui('playerNotFound', { name: searchedName }), { error: true });
         }, (error) => {
           logCyclopediaLoadError('this player', error);
-          otherMessage = createErrorMessage('this player', error);
+          otherMessage = createErrorMessage('searchedProfile', error);
         }) : null
       ]);
       if (id !== renderId) return;
@@ -13334,8 +13327,8 @@ function createCharactersTabPage() {
       // Read by Mod Settings when it checks runs before an upload
       window.currentSpeedrunRankData = { yourRooms };
 
-      const you = { name: 'You', label: 'You', rooms: yourRooms };
-      const them = other && { name: other.name, label: 'Player', rooms: narrowProfilePageDataForSeason(other, getSeason()).rooms || {} };
+      const you = { name: api.i18n.t('common.youLabel'), label: api.i18n.t('common.youLabel'), rooms: yourRooms };
+      const them = other && { name: other.name, label: ui('stats.name'), rooms: narrowProfilePageDataForSeason(other, getSeason()).rooms || {} };
       const createTitle = (text, ...notes) => {
         const title = createCyclopediaWidgetTitle(text);
         title.append(...notes);
@@ -13347,15 +13340,15 @@ function createCharactersTabPage() {
         page.className = 'cyclopedia-compare';
         if (isNarrow) {
           // One list with a column per player, instead of two long lists below each other
-          const list = createLeaderboardList(createTitle(them ? `You and ${them.name}` : 'You', createSeasonNote()), them ? [you, them] : [you], records);
+          const list = createLeaderboardList(createTitle(them ? ui('youAnd', { name: them.name }) : api.i18n.t('common.youLabel'), createSeasonNote()), them ? [you, them] : [you], records);
           page.replaceChildren(...(searchedName && !them ? [createPanel(otherMessage), list] : [list]));
           return;
         }
         page.replaceChildren(
-          createLeaderboardList(createTitle('You', createSeasonNote()), [you], records),
+          createLeaderboardList(createTitle(api.i18n.t('common.youLabel'), createSeasonNote()), [you], records),
           them
             ? createLeaderboardList(createTitle(them.name, createSeasonNote()), [them], records)
-            : createPanel(createTitle('Searched player'), otherMessage)
+            : createPanel(createTitle(ui('searchedPlayer')), otherMessage)
         );
       };
       showLists();
@@ -13364,7 +13357,7 @@ function createCharactersTabPage() {
     } catch (error) {
       if (id !== renderId || (isFetchAborted(error) && !d.isConnected)) return;
       logCyclopediaLoadError('the leaderboards', error);
-      rightCol.replaceChildren(createPanel(createErrorMessage('the leaderboards', error)));
+      rightCol.replaceChildren(createPanel(createErrorMessage('leaderboards', error)));
     }
   }
 
@@ -13385,6 +13378,8 @@ function createCharactersTabPage() {
     return cyclopediaState.rankingsState;
   }
 
+  const rankingColumns = getCyclopediaRankingColumns();
+
   function createRankingsRow(ranking, rank, sort) {
     const isOwn = isSameName(ranking.name, getPlayer()?.name);
     const isSearched = !!cyclopediaState.searchedUsername && isSameName(ranking.name, cyclopediaState.searchedUsername);
@@ -13392,11 +13387,11 @@ function createCharactersTabPage() {
     row.className = 'cyclopedia-ranking-row';
     if (isSearched) row.classList.add('cyclopedia-ranking-searched');
     else if (isOwn) row.classList.add('cyclopedia-ranking-own');
-    row.append(...CYCLOPEDIA_RANKING_COLUMNS.map(({ key, compact }) => {
+    row.append(...rankingColumns.map(({ key, compact }) => {
       if (key === 'name') {
         return createCyclopediaLink(
           ranking.name,
-          `View the profile of ${ranking.name}`,
+          ui('viewProfileOf', { name: ranking.name }),
           () => NavigationHandler.navigateToProfile(ranking.name),
           'cyclopedia-ranking-name'
         );
@@ -13412,7 +13407,7 @@ function createCharactersTabPage() {
   function createRankingsHeader(state, onSort) {
     const header = document.createElement('div');
     header.className = 'cyclopedia-ranking-row cyclopedia-ranking-head frame-1 surface-dark cyclopedia-muted';
-    header.append(...CYCLOPEDIA_RANKING_COLUMNS.map(({ key, label, icon, sortable = true }) => {
+    header.append(...rankingColumns.map(({ key, label, icon, sortable = true }) => {
       const cell = document.createElement(sortable ? 'button' : 'span');
       if (icon) {
         cell.title = label;
@@ -13424,7 +13419,7 @@ function createCharactersTabPage() {
       cell.type = 'button';
       cell.className = 'focus-style-visible';
       if (key === state.sort) {
-        cell.setAttribute('aria-label', `${label}, sorted ${state.order === 'desc' ? 'high to low' : 'low to high'}`);
+        cell.setAttribute('aria-label', ui(state.order === 'desc' ? 'sortedDescending' : 'sortedAscending', { label }));
         cell.appendChild(createCyclopediaText(state.order === 'desc' ? '▼' : '▲', 'cyclopedia-gold'));
       }
       cell.addEventListener('click', () => onSort(key));
@@ -13441,11 +13436,11 @@ function createCharactersTabPage() {
     const footer = document.createElement('div');
     footer.className = 'cyclopedia-ranking-footer frame-1 surface-regular pixel-font-14';
     rightCol.replaceChildren(createPanel(
-      createCyclopediaTitleRow(createCyclopediaWidgetTitle(CYCLOPEDIA_UI.rankings), seasonTabs),
+      createCyclopediaTitleRow(createCyclopediaWidgetTitle(ui('rankings')), seasonTabs),
       table,
       footer
     ));
-    table.appendChild(createMessage('Loading rankings...'));
+    table.appendChild(createMessage(ui('loadingRankings')));
 
     const query = { ...state };
     const show = (change) => {
@@ -13463,7 +13458,7 @@ function createCharactersTabPage() {
         findSearchedPlayer = false;
         searchedRank = index + 1;
         if (index >= 0) query.offset = state.offset = Math.floor(index / state.limit) * state.limit;
-        else note = `${searchedName} is not in these rankings.`;
+        else note = ui('notInRankings', { name: searchedName });
       }
       const { rankings = [], total = rankings.length, timestamp } = await CyclopediaApi.fetchRankings(query);
       if (id !== renderId) return;
@@ -13475,7 +13470,7 @@ function createCharactersTabPage() {
           order: key === query.sort && query.order === 'desc' ? 'asc' : 'desc',
           offset: 0
         })),
-        ...(rows.length ? rows : [createMessage('No rankings for this season yet.')])
+        ...(rows.length ? rows : [createMessage(ui('rankingsNone'))])
       );
       const markedRow = searchedRank ? rows[searchedRank - 1 - query.offset] : null;
 
@@ -13490,16 +13485,16 @@ function createCharactersTabPage() {
       source.target = '_blank';
       source.rel = 'noopener noreferrer';
       source.className = 'cyclopedia-muted underline focus-style-visible';
-      source.textContent = 'Source';
+      source.textContent = ui('source');
       source.title = [
         'Bestiary Arena Rankings API',
-        `Players with at least ${getExploredMapsMaxFromDatabase()} explored maps`,
-        timestamp ? `Updated: ${new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : ''
+        ui('rankingsQualified', { n: getExploredMapsMaxFromDatabase() }),
+        timestamp ? ui('updatedAt', { date: new Date(timestamp).toLocaleString(api.i18n.pick(undefined, 'pt-BR'), { dateStyle: 'medium', timeStyle: 'short' }) }) : ''
       ].filter(Boolean).join('\n');
       footer.replaceChildren(
-        createPageButton('Prev', Math.max(0, query.offset - query.limit), query.offset > 0),
-        createCyclopediaText(rows.length ? `${FormatUtils.number(query.offset + 1)} to ${FormatUtils.number(end)} of ${FormatUtils.number(total)}` : '0', 'cyclopedia-muted'),
-        createPageButton('Next', query.offset + query.limit, rows.length > 0 && end < total),
+        createPageButton(ui('previous'), Math.max(0, query.offset - query.limit), query.offset > 0),
+        createCyclopediaText(rows.length ? ui('rowRange', { from: FormatUtils.number(query.offset + 1), to: FormatUtils.number(end), total: FormatUtils.number(total) }) : '0', 'cyclopedia-muted'),
+        createPageButton(ui('next'), query.offset + query.limit, rows.length > 0 && end < total),
         source
       );
       if (note) footer.prepend(createCyclopediaText(note, 'cyclopedia-ranking-note text-villain'));
@@ -13507,7 +13502,7 @@ function createCharactersTabPage() {
     } catch (error) {
       if (id !== renderId || (isFetchAborted(error) && !d.isConnected)) return;
       logCyclopediaLoadError('the rankings', error);
-      table.replaceChildren(createErrorMessage('the rankings', error));
+      table.replaceChildren(createErrorMessage('rankings', error));
     }
   }
 
@@ -13529,24 +13524,25 @@ function createCharactersTabPage() {
     render();
   }
 
-  // VIP List and Guilds open a comparison from outside: they click the "Leaderboards" item, find the field by the
-  // "Player search" title or its "Compare with..." hint, fill it in and press Enter.
+  // VIP List and Guilds open a comparison from outside: they click the "Leaderboards" item ([data-cyclopedia-item]),
+  // fill in this field ([data-cyclopedia-player-search]) and press Enter.
   const searchBox = document.createElement('div');
   searchBox.className = CYCLOPEDIA_COL_CLASS;
   searchBox.style.cssText = 'display: flex; flex-direction: column; flex: 0 0 auto;';
   const { row: searchRow, input: searchInput } = createCyclopediaSearchRow({
-    placeholder: 'Compare with...',
+    placeholder: ui('compareWith'),
     value: cyclopediaState.searchedUsername || '',
     onClear: search
   });
+  searchInput.dataset.cyclopediaPlayerSearch = '';
   searchInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     search();
   });
   searchRow.classList.add('cyclopedia-character-search');
-  searchRow.appendChild(createCyclopediaButton('Search', search));
-  searchBox.append(createCyclopediaWidgetTitle('Player search'), searchRow);
+  searchRow.appendChild(createCyclopediaButton(ui('search'), search));
+  searchBox.append(createCyclopediaWidgetTitle(ui('playerSearch')), searchRow);
 
   const viewsBox = createBox({
     title: 'Characters',
@@ -13610,15 +13606,14 @@ function openCyclopediaModal(options) {
     const equipment = findName(GAME_DATA.ALL_EQUIPMENT, options.equipment);
     const regionName = options.region || options.regionName;
 
-    const tabNames = ['Home', 'Bestiary', 'Arsenal', 'Inventory', 'Maps', 'Characters'];
-    const tabIds = tabNames.map((name) => name.toLowerCase());
+    const tabIds = ['home', 'bestiary', 'arsenal', 'inventory', 'maps', 'characters'];
     let firstTab = 0;
     if (creature) firstTab = isGazer ? 3 : 1;
     if (equipment) firstTab = 2;
     if (options.map && regionName) firstTab = 4;
 
     // Pages are built when their tab is first shown
-    const tabPages = new Array(tabNames.length).fill(null);
+    const tabPages = new Array(tabIds.length).fill(null);
     const tabFactories = [
       () => createStartPage(),
       () => createBestiaryTabPage(isGazer ? null : creature),
@@ -13629,7 +13624,7 @@ function openCyclopediaModal(options) {
     ];
 
     const { bar: tabNav, buttons: tabButtons, setActive: setActiveTabButton } = window.BAPanelStyle.tabBar(
-      [...tabNames.map((label, i) => ({ id: tabIds[i], label })), { id: 'wiki', label: 'Wiki', title: 'Open the wiki' }],
+      [...tabIds.map((id) => ({ id, label: ui(`tabs.${id}`) })), { id: 'wiki', label: 'Wiki', title: ui('openWiki') }],
       {
         className: 'cyclopedia-tabs',
         active: 'home',
@@ -13643,7 +13638,7 @@ function openCyclopediaModal(options) {
       tabButtons[id].setAttribute('aria-label', label);
       tabButtons[id].innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
     };
-    setTabIcon('home', 'Home', '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/>');
+    setTabIcon('home', ui('tabs.home'), '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/>');
     setTabIcon('wiki', 'Wiki', '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>');
 
     const content = document.createElement('div');

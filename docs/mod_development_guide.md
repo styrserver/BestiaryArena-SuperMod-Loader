@@ -1283,7 +1283,7 @@ window.SuperModRemote?.unregisterMod('myMod');
 
 Field types: `bool`, `select`, `number`, `text`, `boolmap`, `split` (Keep / Sell columns), `queue` (portraits in
 order), `stat`, `gauge` (0-100 bar with a needle), `slots`, `heading`, `note`. Layout: `tab` (tab inside the mod), `row` (several numbers on one
-line), `as: 'switch' | 'buttons'`. `confirm: { text }` asks before a change that cannot be undone (`number`: only when it is raised).
+line), `beside: '<bool key>'` (a number on that checkbox's line), `as: 'switch' | 'buttons'`. `confirm: { text }` asks before a change that cannot be undone (`number`: only when it is raised).
 
 New labels and messages need a Brazilian Portuguese entry in `PT` / `PT_RULES` on the phone page.
 
@@ -1369,6 +1369,8 @@ The content script runs every mod through `executeLocalMod()` / `executeModsInOr
 6. **`content/local-mods.js`** — mod discovery, batch execution, completion signal
 
 `injector.js` also loads `ba-sandbox-utils.mjs` once the DOM is ready (same IIFE / non-module rule), and `mod-registry.js` right before `local-mods.js`.
+
+**Speedrun window.** (A used guest is logged out with the game's own `/logout`, only in a private tab. The top 10 checks every run against the guest's `serverSide.profilePageData`.) The Speedrun tab of Challenges opens a private window at `/game#speedrun=<category>/<player name>`. The categories are in `window.BASpeedrun` (`ba-shared.js`); a new one also needs a Firebase rule for `challenges/speedrun/<id>`. The timer script can run before the page has a `<body>`. There `injector.js` (`SPEEDRUN_ONLY`) loads only `ba-shared.js` and `content/speedrun.js` (the timer, which also saves the finished run to Firebase) and refuses every request that could start a mod. The flag is in the private session's own `localStorage`, so it covers every game tab of that session and is gone when its windows close. It is never set in a normal window.
 
 **On-demand scripts.** `custom-battles.js` (327 KB, `window.CustomBattles`) and `event-competition.js` (213 KB, `window.EventCompetition`) are not part of the startup chain. `local-mods.js` injects one right before it runs a mod that needs it (`MOD_SCRIPT_DEPENDENCIES`: Quests, Challenges and Map Editor need `custom-battles.js`; Better Highscores needs `event-competition.js`). It asks `injector.js` with the `injectContentScript` message, waits for the global, then runs the mod, also when the mod is enabled later from the popup. `injector.js` only accepts the files in `ON_DEMAND_CONTENT_SCRIPTS`. To make a new mod depend on one of them, add it to `MOD_SCRIPT_DEPENDENCIES`; to add a new on-demand script, add it to both lists (and to `web_accessible_resources` in both manifests).
 

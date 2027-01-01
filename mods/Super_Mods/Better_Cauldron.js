@@ -5,10 +5,7 @@
 (function() {
     'use strict';
 
-    const t = (key) => {
-        const a = (typeof api !== 'undefined' && api) ? api : window.BestiaryModAPI;
-        return (a && a.i18n && typeof a.i18n.t === 'function') ? a.i18n.t(key) : key;
-    };
+    const t = (key, params) => api.i18n.t(key, params);
 
     const STYLE_ID = 'better-cauldron-style';
     const CONTROLS_CLASS = 'better-cauldron-controls';
@@ -26,11 +23,11 @@
     const CAULDRON_SPRITE_SELECTOR = '.sprite.item.id-43670, .sprite.item.id-43671, .sprite.item.id-43672';
 
     const COLOR_OPTIONS = [
-        { value: '1', textKey: 'mods.betterCauldron.rarityGrey' },
-        { value: '2', textKey: 'mods.betterCauldron.rarityGreen' },
-        { value: '3', textKey: 'mods.betterCauldron.rarityBlue' },
-        { value: '4', textKey: 'mods.betterCauldron.rarityPurple' },
-        { value: '5', textKey: 'mods.betterCauldron.rarityYellow' }
+        { value: '1', textKey: 'common.grey' },
+        { value: '2', textKey: 'common.green' },
+        { value: '3', textKey: 'common.blue' },
+        { value: '4', textKey: 'common.purple' },
+        { value: '5', textKey: 'common.yellow' }
     ];
     const TAB_CONFIG = {
         creatures: {
@@ -335,7 +332,7 @@
         const keys = previous ? soldKeys : waitingKeys;
         window.BAToast?.show({
             mod: t('mods.betterCauldron.modName'),
-            message: t(keys[items.length === 1 ? 0 : 1]).replace('{name}', getName(items[0]) || '').replace('{count}', items.length),
+            message: t(keys[items.length === 1 ? 0 : 1], { name: getName(items[0]) || '', count: items.length }),
             type: 'warning',
             icon
         });

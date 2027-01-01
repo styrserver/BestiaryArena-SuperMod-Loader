@@ -28,23 +28,7 @@ if (!config.enabled) {
   };
 } else {
 
-const t = (key) => {
-  if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-    return api.i18n.t(key);
-  }
-  if (typeof context !== 'undefined' && context.api && context.api.i18n && context.api.i18n.t) {
-    return context.api.i18n.t(key);
-  }
-  return key;
-};
-
-const tReplace = (key, replacements) => {
-  let text = t(key);
-  Object.entries(replacements).forEach(([placeholder, value]) => {
-    text = text.replace(new RegExp(`\\{${placeholder}\\}`, 'g'), value);
-  });
-  return text;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 function getDefaultLabels() {
   return [
@@ -59,7 +43,7 @@ function getDefaultLabels() {
 function getSetupNoun(count) {
   return count === 1
     ? t('mods.betterSetups.setupNoun.singular')
-    : t('mods.betterSetups.setupNoun.plural');
+    : t('common.savedSetups');
 }
 
 function isSetupShortcutsAndHoverEnabled() {
@@ -284,7 +268,7 @@ function activateSetups() {
     console.log('[Better Setups] Setup labels activated successfully');
     
     showSetupNotification(
-      tReplace('mods.betterSetups.toast.labelsActivated', {
+      t('mods.betterSetups.toast.labelsActivated', {
         labels: t('mods.betterSetups.defaultLabelsList')
       }),
       'success'
@@ -564,7 +548,7 @@ function updateMissingEquipmentWarningBadge(button, label) {
 function formatMissingEquipmentSetupCount(count) {
   return count === 1
     ? t('mods.betterSetups.auditMissingCountOne')
-    : tReplace('mods.betterSetups.auditMissingCountMany', { n: String(count) });
+    : t('mods.betterSetups.auditMissingCountMany', { n: String(count) });
 }
 
 // Function to process setup interface and inject buttons
@@ -1129,7 +1113,7 @@ function parseSetupScriptErrorPayload(message) {
 function formatSetupMonsterMissingDetails(monster) {
   const parts = [];
   if (monster.level != null) {
-    parts.push(tReplace('mods.betterSetups.toast.monsterLevel', { level: String(monster.level) }));
+    parts.push(t('mods.betterSetups.toast.monsterLevel', { level: String(monster.level) }));
   }
   if (monster.awakened) {
     parts.push(t('mods.betterSetups.toast.monsterAwakened'));
@@ -1139,7 +1123,7 @@ function formatSetupMonsterMissingDetails(monster) {
 }
 
 function formatMissingEquipmentDescription(equipment) {
-  return tReplace('mods.betterSetups.toast.missingEquipmentListItem', {
+  return t('mods.betterSetups.toast.missingEquipmentListItem', {
     name: titleCaseSetupName(equipment.name),
     stat: formatSetupEquipmentStatLabel(equipment.stat),
     tier: String(equipment.tier ?? '?')
@@ -1147,7 +1131,7 @@ function formatMissingEquipmentDescription(equipment) {
 }
 
 function formatEquipmentSubstitutionDescription(substitution) {
-  return tReplace('mods.betterSetups.toast.equipmentSubstitutionListItem', {
+  return t('mods.betterSetups.toast.equipmentSubstitutionListItem', {
     usedName: titleCaseSetupName(substitution.used.name),
     usedStat: formatSetupEquipmentStatLabel(substitution.used.stat),
     usedTier: String(substitution.used.tier ?? '?'),
@@ -1160,12 +1144,12 @@ function formatEquipmentSubstitutionDescription(substitution) {
 function formatSetupLoadEquipmentNotice({ missingEquipment, substitutedEquipment }) {
   const parts = [];
   if (substitutedEquipment.length > 0) {
-    parts.push(tReplace('mods.betterSetups.toast.setupLoadedWithSubstitutedEquipment', {
+    parts.push(t('mods.betterSetups.toast.setupLoadedWithSubstitutedEquipment', {
       items: substitutedEquipment.map(formatEquipmentSubstitutionDescription).join(', ')
     }));
   }
   if (missingEquipment.length > 0) {
-    parts.push(tReplace('mods.betterSetups.toast.setupLoadedWithMissingEquipment', {
+    parts.push(t('mods.betterSetups.toast.setupLoadedWithMissingEquipment', {
       items: missingEquipment.map(formatMissingEquipmentDescription).join(', ')
     }));
   }
@@ -1189,7 +1173,7 @@ function getLoadSetupErrorMessage(error) {
   if (message.startsWith('No equipment found matching ')) {
     const equipment = parseSetupScriptErrorPayload(message);
     if (equipment?.name) {
-      return tReplace('mods.betterSetups.toast.missingEquipment', {
+      return t('mods.betterSetups.toast.missingEquipment', {
         name: titleCaseSetupName(equipment.name),
         stat: formatSetupEquipmentStatLabel(equipment.stat),
         tier: String(equipment.tier ?? '?')
@@ -1200,7 +1184,7 @@ function getLoadSetupErrorMessage(error) {
   const awakenedMatch = message.match(/^No awakened (.+?) found matching /);
   if (awakenedMatch) {
     const monster = parseSetupScriptErrorPayload(message);
-    return tReplace('mods.betterSetups.toast.missingAwakenedMonster', {
+    return t('mods.betterSetups.toast.missingAwakenedMonster', {
       name: titleCaseSetupName(awakenedMatch[1]),
       details: monster ? formatSetupMonsterMissingDetails(monster) : ''
     });
@@ -1209,7 +1193,7 @@ function getLoadSetupErrorMessage(error) {
   if (message.startsWith('No monster found matching ')) {
     const monster = parseSetupScriptErrorPayload(message);
     if (monster?.name) {
-      return tReplace('mods.betterSetups.toast.missingMonster', {
+      return t('mods.betterSetups.toast.missingMonster', {
         name: titleCaseSetupName(monster.name),
         details: formatSetupMonsterMissingDetails(monster)
       });
@@ -1303,7 +1287,7 @@ function showLoadSetupModal() {
     content.appendChild(applyButton);
 
     modalRef = api.ui.components.createModal({
-      title: t('mods.betterSetups.loadSetupTitle'),
+      title: t('mods.betterSetups.loadSetup'),
       content: content,
       width: modalDimensions.width,
       height: modalDimensions.height,
@@ -1518,7 +1502,7 @@ function renameSetupLabel(oldLabel, newLabel, refreshPanel) {
   if (oldLabelIndex === -1) return false;
 
   if (currentLabels.includes(trimmedLabel) && trimmedLabel !== oldLabel) {
-    showSetupNotification(tReplace('mods.betterSetups.toast.labelExists', { label: trimmedLabel }), 'warning');
+    showSetupNotification(t('mods.betterSetups.toast.labelExists', { label: trimmedLabel }), 'warning');
     return false;
   }
 
@@ -1528,7 +1512,7 @@ function renameSetupLabel(oldLabel, newLabel, refreshPanel) {
   updateButtonText(oldLabel, trimmedLabel);
   refreshSetupInterface();
   if (refreshPanel) refreshPanel();
-  showSetupNotification(tReplace('mods.betterSetups.toast.labelUpdated', {
+  showSetupNotification(t('mods.betterSetups.toast.labelUpdated', {
     oldLabel,
     newLabel: trimmedLabel
   }), 'success');
@@ -1547,14 +1531,14 @@ function deleteSetupDataForLabel(label) {
 
 function getRemoveLabelConfirmationText(label, setupCount) {
   if (setupCount > 0) {
-    return tReplace('mods.betterSetups.removeConfirm.withSetups', {
+    return t('mods.betterSetups.removeConfirm.withSetups', {
       label,
       count: setupCount,
       setupNoun: getSetupNoun(setupCount)
     });
   }
 
-  return tReplace('mods.betterSetups.removeConfirm.noSetups', { label });
+  return t('mods.betterSetups.removeConfirm.noSetups', { label });
 }
 
 function performRemoveSetupLabel(label, refreshPanel) {
@@ -1580,13 +1564,13 @@ function performRemoveSetupLabel(label, refreshPanel) {
   if (refreshPanel) refreshPanel();
 
   const successMessage = deletedSetupCount > 0
-    ? tReplace(
+    ? t(
       deletedSetupCount === 1
         ? 'mods.betterSetups.toast.labelRemovedWithOneDeletion'
         : 'mods.betterSetups.toast.labelRemovedWithManyDeletions',
       { label, count: deletedSetupCount }
     )
-    : tReplace('mods.betterSetups.toast.labelRemoved', { label });
+    : t('mods.betterSetups.toast.labelRemoved', { label });
   showSetupNotification(successMessage, 'success');
   return true;
 }
@@ -1794,7 +1778,7 @@ function addSetupLabel(newLabel, refreshPanel) {
 
   const currentLabels = getCurrentLabels();
   if (currentLabels.includes(trimmedLabel)) {
-    showSetupNotification(tReplace('mods.betterSetups.toast.labelExists', { label: trimmedLabel }), 'warning');
+    showSetupNotification(t('mods.betterSetups.toast.labelExists', { label: trimmedLabel }), 'warning');
     return false;
   }
 
@@ -1802,7 +1786,7 @@ function addSetupLabel(newLabel, refreshPanel) {
   saveSetupLabels(currentLabels);
   refreshSetupInterface();
   if (refreshPanel) refreshPanel();
-  showSetupNotification(tReplace('mods.betterSetups.toast.labelAdded', { label: trimmedLabel }), 'success');
+  showSetupNotification(t('mods.betterSetups.toast.labelAdded', { label: trimmedLabel }), 'success');
   return true;
 }
 
@@ -2082,7 +2066,7 @@ function navigateToSetupMapFromAudit(entry) {
   try {
     globalThis.state.board.send({ type: 'selectRoomById', roomId: mapId });
     const mapName = globalThis.state?.utils?.ROOM_NAME?.[mapId] || mapId;
-    showSetupNotification(tReplace('mods.betterSetups.auditNavigated', { map: mapName }), 'success');
+    showSetupNotification(t('mods.betterSetups.auditNavigated', { map: mapName }), 'success');
   } catch (error) {
     console.error('[Better Setups] Failed to navigate to setup map:', error);
     showSetupNotification(t('mods.betterSetups.auditNavigateFailed'), 'error');
@@ -2091,7 +2075,7 @@ function navigateToSetupMapFromAudit(entry) {
 
 function formatMissingEquipmentAuditItem(item) {
   if (item.reason === 'missingById') {
-    return tReplace('mods.betterSetups.auditUnknownEquipment', { id: String(item.equipId) });
+    return t('mods.betterSetups.auditUnknownEquipment', { id: String(item.equipId) });
   }
 
   const statLabel = formatSetupEquipmentStatLabel(item.stat);
@@ -2099,7 +2083,7 @@ function formatMissingEquipmentAuditItem(item) {
   if (item.name) {
     return `${titleCaseSetupName(item.name)} ${statLabel} T${tierLabel}`;
   }
-  return `${tReplace('mods.betterSetups.auditEquipmentById', { id: String(item.gameId) })} ${statLabel} T${tierLabel}`;
+  return `${t('mods.betterSetups.auditEquipmentById', { id: String(item.gameId) })} ${statLabel} T${tierLabel}`;
 }
 
 function findSetupsWithMissingEquipment() {
@@ -2138,7 +2122,7 @@ function showMissingEquipmentAuditModal() {
 
     const description = document.createElement('p');
     description.style.margin = '0';
-    description.textContent = tReplace('mods.betterSetups.auditSummary', {
+    description.textContent = t('mods.betterSetups.auditSummary', {
       scanned: String(totalScanned),
       found: String(results.length)
     });
@@ -2163,7 +2147,7 @@ function showMissingEquipmentAuditModal() {
         title.className = 'focus-style-visible';
         title.style.cssText = 'text-align: left; color: #61afef; text-decoration: underline; cursor: pointer;';
         title.textContent = entry.mapId ? entry.mapName : entry.key;
-        title.title = tReplace('mods.betterSetups.auditNavigateTooltip', { map: entry.mapName });
+        title.title = t('mods.betterSetups.auditNavigateTooltip', { map: entry.mapName });
         title.onclick = () => navigateToSetupMapFromAudit(entry);
 
         const label = document.createElement('div');
@@ -2171,7 +2155,7 @@ function showMissingEquipmentAuditModal() {
 
         const missingLine = document.createElement('div');
         missingLine.style.color = TEXT_WARNING;
-        missingLine.textContent = tReplace('mods.betterSetups.auditMissingLine', { items: entry.missingItems.map(formatMissingEquipmentAuditItem).join(', ') });
+        missingLine.textContent = t('mods.betterSetups.auditMissingLine', { items: entry.missingItems.map(formatMissingEquipmentAuditItem).join(', ') });
 
         row.append(title, label, missingLine);
         list.appendChild(row);
@@ -3250,7 +3234,7 @@ function getPrivateRunsTitle(category, best) {
   if (!best) return t(`mods.betterSetups.privateRuns.none${category[0].toUpperCase()}${category.slice(1)}`);
   // Mod_Settings RUNS_SITE_NO_TICKS (999999) marks a stored run with no tick count: show "?", not the placeholder.
   const ticks = best.run.ticks >= 999999 ? '?' : best.run.ticks;
-  return tReplace(`mods.betterSetups.privateRuns.${category}`, { ticks, points: best.run.rankPoints, floor: best.floor });
+  return t(`mods.betterSetups.privateRuns.${category}`, { ticks, points: best.run.rankPoints, floor: best.floor });
 }
 
 function applyPrivateRunsTitle(button, title) {

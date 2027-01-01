@@ -1,7 +1,7 @@
 // DOM Turbo with Ticks mod for Bestiary Arena
 
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // Constants
 const DEFAULT_TICK_INTERVAL_MS = 62.5;
@@ -224,7 +224,7 @@ function subscribeToGameTimer() {
       turboState.lastKnownTick = context.currentTick;
       
       // Update DOM every tick but use more efficient textContent assignment
-      turboState.tickDisplayElement.textContent = t('mods.turbo.display.withTicks').replace('{ticks}', context.currentTick);
+      turboState.tickDisplayElement.textContent = t('mods.turbo.display.withTicks', { ticks: context.currentTick });
       turboState.tickDisplayElement.style.color = '#00ff00';
       
       // If we get here, we're definitely subscribed

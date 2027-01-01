@@ -95,7 +95,7 @@
   const SESSION_OVERLAY_TOGGLES = [
     {
       key: 'showDepot',
-      labelKey: 'mods.betterBestiary.cosmetics.depot.label',
+      labelKey: 'common.depot',
       tooltipKey: 'mods.betterBestiary.cosmetics.depot.tooltip',
     },
   ];
@@ -670,18 +670,7 @@
   }
 
   function t(key, params) {
-    let text = key;
-    if (typeof api !== 'undefined' && api.i18n?.t) {
-      text = api.i18n.t(key);
-    } else if (typeof context !== 'undefined' && context.api?.i18n?.t) {
-      text = context.api.i18n.t(key);
-    }
-    if (params && typeof text === 'string') {
-      for (const [paramKey, value] of Object.entries(params)) {
-        text = text.replaceAll(`{${paramKey}}`, String(value));
-      }
-    }
-    return text;
+    return api.i18n.t(key, params);
   }
 
   function getPresetLabel(presetKey) {

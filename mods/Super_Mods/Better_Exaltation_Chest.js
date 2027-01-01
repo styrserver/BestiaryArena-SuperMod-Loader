@@ -3,10 +3,7 @@
 // =======================
 (function() {
   // Translation helper (use api from loader, context, or BestiaryModAPI)
-  const t = (key) => {
-    const a = (typeof api !== 'undefined' && api) ? api : (typeof context !== 'undefined' && context && context.api) ? context.api : window.BestiaryModAPI;
-    return (a && a.i18n && typeof a.i18n.t === 'function') ? a.i18n.t(key) : key;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
 
   // =======================
   // 1. Configuration & Constants
@@ -923,7 +920,7 @@
     
     // Create Auto button (toggle button)
     const autoButton = document.createElement('button');
-    autoButton.textContent = t('mods.betterExaltationChest.buttonAuto');
+    autoButton.textContent = t('common.auto');
     autoButton.id = 'better-exaltation-auto-btn';
     
     // Create Settings button
@@ -1014,7 +1011,7 @@
         }
         if (btn) {
           btn.disabled = false;
-          btn.title = t('mods.betterExaltationChest.tooltipDisenchant');
+          btn.title = t('common.disenchant');
           updateDisenchantButtonConfirmMode();
         }
       })
@@ -1024,7 +1021,7 @@
         updateStatusDisplay();
         if (btn) {
           btn.disabled = false;
-          btn.title = t('mods.betterExaltationChest.tooltipDisenchant');
+          btn.title = t('common.disenchant');
         }
       });
   }
@@ -1070,7 +1067,7 @@
     disenchantBtn.type = 'button';
     disenchantBtn.id = 'better-exaltation-disenchant-btn';
     disenchantBtn.className = 'focus-style-visible flex items-center justify-center frame-1 active:frame-pressed-1 surface-regular size-[34px] shrink-0';
-    disenchantBtn.title = t('mods.betterExaltationChest.tooltipDisenchant');
+    disenchantBtn.title = t('common.disenchant');
     disenchantBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-gavel" aria-hidden="true"><path d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381"></path><path d="m16 16 6-6"></path><path d="m21.5 10.5-8-8"></path><path d="m8 8 6-6"></path><path d="m8.5 7.5 8 8"></path></svg>`;
     addManagedEventListener(disenchantBtn, 'click', handleDisenchantButtonClick);
     container.insertBefore(disenchantBtn, container.firstChild);
@@ -2939,7 +2936,7 @@
     saveSetting(STORAGE_KEYS.EQUIPMENT_SETUP, equipmentSetup);
     if (container) loadEquipmentSetupRows(container);
 
-    showFeedbackMessage(t('mods.betterExaltationChest.copyAutosellerDone').replace('{count}', equipmentSetup.length), 'success');
+    showFeedbackMessage(t('mods.betterExaltationChest.copyAutosellerDone', { count: equipmentSetup.length }), 'success');
     console.log(`[Better Exaltation Chest] Copied ${equipmentSetup.length} rule(s) from Autoseller Autoduster keep settings`);
   }
   

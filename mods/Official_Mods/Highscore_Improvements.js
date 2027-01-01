@@ -68,7 +68,7 @@ const HIGHSCORE_TAB_ICONS = {
 // 2. Global State
 // =======================
 
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 let ROOM_NAMES;
 let activeHighscoresModal = null;
@@ -482,7 +482,7 @@ function formatNoWrStatHtml(unit, youValue, youSubTicks) {
 }
 
 function formatOwnWrStatHtml(unit, youValue, youSubTicks) {
-  return `<span style="color:#8f8;">${formatRecordValue(unit, youValue, unit !== 'ticks' ? youSubTicks : null)} ${t('mods.highscore.youSuffix')}</span>`;
+  return `<span style="color:#8f8;">${formatRecordValue(unit, youValue, unit !== 'ticks' ? youSubTicks : null)} ${t('common.you')}</span>`;
 }
 
 function buildWorldRecordOnlyHtml(unit, playerName, theirValue, theirTicks) {
@@ -516,13 +516,13 @@ function formatSummaryStatHtml(unit, youValue, youSubTicks, bestRecord, you, you
 
   if (missingYou) {
     if (isOwnHighscoreRecord(bestRecord, you, yourName)) {
-      return `<span style="color:#8f8;">${formatRecordValue(unit, theirValue, unit !== 'ticks' ? theirTicks : null)} ${t('mods.highscore.youSuffix')}</span>`;
+      return `<span style="color:#8f8;">${formatRecordValue(unit, theirValue, unit !== 'ticks' ? theirTicks : null)} ${t('common.you')}</span>`;
     }
     return buildWorldRecordOnlyHtml(unit, bestRecord.userName, theirValue, theirTicks);
   }
 
   if (isOwnHighscoreRecord(bestRecord, you, yourName)) {
-    return `<span style="color:#8f8;">${formatRecordValue(unit, youValue, unit !== 'ticks' ? youSubTicks : null)} ${t('mods.highscore.youSuffix')}</span>`;
+    return `<span style="color:#8f8;">${formatRecordValue(unit, youValue, unit !== 'ticks' ? youSubTicks : null)} ${t('common.you')}</span>`;
   }
 
   return buildRecordComparisonHtml(
@@ -685,7 +685,7 @@ function formatTickImprovementText(tickDelta, yourTicks) {
     return `+${tickDelta} ticks (${pct}%)`;
   }
   if (tickDelta < 0) {
-    return t('mods.highscore.ticksAhead').replace('{ticks}', Math.abs(tickDelta));
+    return t('mods.highscore.ticksAhead', { ticks: Math.abs(tickDelta) });
   }
   return t('mods.highscore.tiedTicks');
 }
@@ -723,7 +723,7 @@ function buildImprovementSummaryStats(tickOpportunities, rankOpportunities, floo
 
 function formatImprovementSummaryLine(stats) {
   const ticksText = stats.tickImprovement === 0 ? '0' : String(stats.tickImprovement);
-  return t('mods.highscore.improvementsLine').replace('{ticks}', ticksText).replace('{rank}', stats.rankImprovement).replace('{floor}', stats.floorImprovement);
+  return t('mods.highscore.improvementsLine', { ticks: ticksText, rank: stats.rankImprovement, floor: stats.floorImprovement });
 }
 
 // =======================
@@ -878,7 +878,7 @@ function decorateImprovementMapName(itemEl, code) {
   const icon = document.createElement('img');
   icon.src = HIGHSCORE_RAID_ICON;
   icon.alt = 'raid';
-  icon.title = t('mods.highscore.raidMap');
+  icon.title = t('common.raidMap');
   icon.className = 'pixelated';
   icon.style.cssText = 'width:11px;height:11px;flex-shrink:0;';
 
@@ -1037,9 +1037,9 @@ function createSummaryContent(entries, you, yourName, improvementStats) {
   const rankWrCount = entries.filter((e) => e.ownsRankWr).length;
   const floorWrCount = entries.filter((e) => e.ownsFloorWr).length;
   statsContainer.innerHTML = `
-    <div>${t('mods.highscore.mapsWithRoom').replace('{count}', improvementStats.mapsWithRoomToImprove).replace('{incomplete}', incompleteMapCount)}</div>
+    <div>${t('mods.highscore.mapsWithRoom', { count: improvementStats.mapsWithRoomToImprove, incomplete: incompleteMapCount })}</div>
     <div>${formatImprovementSummaryLine(improvementStats)}</div>
-    <div>${t('mods.highscore.yourWrs').replace('{ticks}', tickWrCount).replace('{rank}', rankWrCount).replace('{floor}', floorWrCount)}</div>
+    <div>${t('mods.highscore.yourWrs', { ticks: tickWrCount, rank: rankWrCount, floor: floorWrCount })}</div>
   `;
 
   return {
@@ -1099,7 +1099,7 @@ function copyTextToClipboard(text) {
 }
 
 function notifyRunsSite(key, type, duration, items = '') {
-  window.BAToast?.show({ mod: t('mods.highscore.modName'), message: t(`mods.highscore.${key}`).replace('{items}', items), type, duration });
+  window.BAToast?.show({ mod: t('mods.highscore.modName'), message: t(`mods.highscore.${key}`, { items }), type, duration });
 }
 
 // Prefix chip of a run's headline: rank points or floor percentage where they matter.
@@ -1206,15 +1206,15 @@ function createRunsSiteRunRow(runsSite, code, category, run) {
   const reliable = runsSite.isReliable(run);
   const substituted = check.ok ? [...new Set(check.substituted)] : [];
   const problem = !check.ok
-    ? t('mods.highscore.runsSiteMissing').replace('{items}', check.missing.join(', '))
-    : substituted.length ? t('mods.highscore.runsSiteSubstituted').replace('{items}', substituted.join(', ')) : '';
+    ? t('mods.highscore.runsSiteMissing', { items: check.missing.join(', ') })
+    : substituted.length ? t('mods.highscore.runsSiteSubstituted', { items: substituted.join(', ') }) : '';
 
   const pieces = document.createElement('div');
   pieces.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto;min-width:0;';
   pieces.append(...run.board.map(createRunsSiteBoardPiece));
 
-  const winrate = t('mods.highscore.runsSiteWinrate').replace('{rate}', formatRunsSiteChance(run.winrate));
-  const tickChance = t('mods.highscore.runsSiteTickChance').replace('{rate}', formatRunsSiteChance(run.tickChance));
+  const winrate = t('mods.highscore.runsSiteWinrate', { rate: formatRunsSiteChance(run.winrate) });
+  const tickChance = t('mods.highscore.runsSiteTickChance', { rate: formatRunsSiteChance(run.tickChance) });
   const headline = createRunsSiteText(runsSiteHeadline(run, category), '#fff', 'white-space:nowrap;');
   const rate = createRunsSiteText(winrate, reliable ? '#8f8' : '#fc6', 'white-space:nowrap;');
   const topLine = document.createElement('div');
@@ -1251,11 +1251,11 @@ function renderRunsSiteRuns(runsSite, code, category, runs, box) {
     const extra = document.createElement('div');
     extra.style.cssText = 'display:none;gap:3px;grid-template-columns:1fr;';
     extra.append(...rows.slice(1));
-    const moreLabel = t('mods.highscore.runsSiteMore').replace('{count}', rows.length - 1);
+    const moreLabel = t('mods.highscore.runsSiteMore', { count: rows.length - 1 });
     const toggle = createRunsSiteButton(moreLabel, () => {
       const open = extra.style.display === 'none';
       extra.style.display = open ? 'grid' : 'none';
-      toggle.textContent = open ? t('mods.highscore.runsSiteLess') : moreLabel;
+      toggle.textContent = open ? t('common.showLess') : moreLabel;
     });
     toggle.style.cssText += 'justify-self:start;';
     wrap.append(toggle, extra);
@@ -1265,7 +1265,7 @@ function renderRunsSiteRuns(runsSite, code, category, runs, box) {
 
 async function loadRunsSiteSuggestions(runsSite, box, button, code, category) {
   button.disabled = true;
-  button.textContent = t('mods.highscore.runsSiteLoading');
+  button.textContent = t('common.loading');
   try {
     const suggestions = await runsSite.suggest(code, getYourBestForRunsSite(code));
     box.replaceChildren();
@@ -1386,9 +1386,9 @@ function createTickContent(opportunities, minTheo, hasTickWrData) {
   const totalTicksImprovement = opportunities.reduce((sum, o) => sum + (o.ownsWr || o.hasWr === false ? 0 : o.diff), 0);
   const tickImprovementRooms = opportunities.filter((o) => !o.ownsWr && o.hasWr !== false).length;
   statsContainer.innerHTML = `
-    <div>${t('mods.highscore.roomsTicksImprovement').replace('{count}', tickImprovementRooms)}</div>
-    <div>${t('mods.highscore.totalTicksImprovement').replace('{count}', totalTicksImprovement)}</div>
-    <div>${t('mods.highscore.theoreticalMinimumLine').replace('{value}', minTheo)}</div>
+    <div>${t('mods.highscore.roomsTicksImprovement', { count: tickImprovementRooms })}</div>
+    <div>${t('mods.highscore.totalTicksImprovement', { count: totalTicksImprovement })}</div>
+    <div>${t('mods.highscore.theoreticalMinimumLine', { value: minTheo })}</div>
   `;
   
   return {
@@ -1449,9 +1449,9 @@ function createRankContent(opportunities, hasRankWrData) {
   const tickGain = opportunities.reduce((sum, o) => sum + (o.ownsWr || o.hasWr === false ? 0 : Math.max(0, Number(o.tickDiff) || 0)), 0);
   const rankImprovementRooms = opportunities.filter((o) => !o.ownsWr && o.hasWr !== false).length;
   statsContainer.innerHTML = `
-    <div>${t('mods.highscore.roomsRankImprovement').replace('{count}', rankImprovementRooms)}</div>
-    <div>${t('mods.highscore.totalRankPoints').replace('{count}', rankPointGain)}</div>
-    <div>${t('mods.highscore.sameRankTickGain').replace('{ticks}', tickGain)}</div>
+    <div>${t('mods.highscore.roomsRankImprovement', { count: rankImprovementRooms })}</div>
+    <div>${t('mods.highscore.totalRankPoints', { count: rankPointGain })}</div>
+    <div>${t('mods.highscore.sameRankTickGain', { ticks: tickGain })}</div>
   `;
   
   return {
@@ -1509,9 +1509,9 @@ function createFloorContent(opportunities, hasFloorWrData) {
   const tickGain = opportunities.reduce((sum, o) => sum + (o.ownsWr || o.hasWr === false ? 0 : Math.max(0, Number(o.tickDiff) || 0)), 0);
   const floorImprovementRooms = opportunities.filter((o) => !o.ownsWr && o.hasWr !== false).length;
   statsContainer.innerHTML = `
-    <div>${t('mods.highscore.roomsFloorImprovement').replace('{count}', floorImprovementRooms)}</div>
-    <div>${t('mods.highscore.totalFloorGain').replace('{count}', floorGain)}</div>
-    <div>${t('mods.highscore.sameFloorTickGain').replace('{ticks}', tickGain)}</div>
+    <div>${t('mods.highscore.roomsFloorImprovement', { count: floorImprovementRooms })}</div>
+    <div>${t('mods.highscore.totalFloorGain', { count: floorGain })}</div>
+    <div>${t('mods.highscore.sameFloorTickGain', { ticks: tickGain })}</div>
   `;
   
   return {
@@ -1599,7 +1599,7 @@ function createTabs(summaryContent, tickContent, rankContent, floorContent) {
   tabButtons.className = 'flex mb-2';
 
   const tabDefs = [
-    { label: t('mods.highscore.tabSummary'), icon: HIGHSCORE_TAB_ICONS.summary, content: summaryContent },
+    { label: t('common.summary'), icon: HIGHSCORE_TAB_ICONS.summary, content: summaryContent },
     { label: 'Ticks', icon: HIGHSCORE_TAB_ICONS.ticks, content: tickContent },
     { label: 'Rank', icon: HIGHSCORE_TAB_ICONS.rank, content: rankContent },
     { label: 'Floor', icon: HIGHSCORE_TAB_ICONS.floor, content: floorContent }
@@ -1683,7 +1683,7 @@ async function showImprovementsModal() {
     ROOM_NAMES = globalThis.state.utils.ROOM_NAME;
 
     dismissLoading = api.showModal({
-      title: t('mods.highscore.title'),
+      title: t('common.highscores'),
       content: `<div style="text-align: center; padding: 20px;">${t('mods.highscore.loadingData')}</div>`,
       buttons: []
     });
@@ -1812,7 +1812,7 @@ async function showImprovementsModal() {
       const improvementText = ownsWr
         ? t('mods.highscore.youHoldWr')
         : rankDiff > 0
-          ? t('mods.highscore.rankPointsGain').replace('{count}', rankDiff)
+          ? t('mods.highscore.rankPointsGain', { count: rankDiff })
           : formatTickImprovementText(sameRankTickDelta, yourRankTicks);
 
       return [{
@@ -1923,7 +1923,7 @@ async function showImprovementsModal() {
       const improvementText = ownsWr
         ? t('mods.highscore.youHoldWr')
         : floorDiff > 0
-          ? t('mods.highscore.floorsGain').replace('{count}', floorDiff)
+          ? t('mods.highscore.floorsGain', { count: floorDiff })
           : formatTickImprovementText(sameFloorTickDelta, yourFloorTicks);
 
       return [{
@@ -1976,7 +1976,7 @@ async function showImprovementsModal() {
 
     const modalDimensions = getHighscoresModalDimensions();
     const modalRef = api.ui.components.createModal({
-      title: t('mods.highscore.title'),
+      title: t('common.highscores'),
       width: modalDimensions.width,
       content: tabbedContent.element,
       buttons: [
@@ -1999,7 +1999,7 @@ async function showImprovementsModal() {
 
     api.showModal({
       title: t('common.error'),
-      content: `<p>${t('mods.highscore.loadFailed')}</p><p style="color: #999; font-size: 12px;">${t('common.errorDetail').replace('{error}', error.message)}</p>`,
+      content: `<p>${t('mods.highscore.loadFailed')}</p><p style="color: #999; font-size: 12px;">${t('common.errorDetail', { error: error.message })}</p>`,
       buttons: [
         {
           text: 'OK',
@@ -2023,7 +2023,7 @@ if (api) {
 
   window.highscoreButton = api.ui.addButton({
     id: HIGHSCORE_BUTTON_ID,
-    text: t('mods.highscore.buttonText'),
+    text: t('common.highscores'),
     tooltip: t('mods.highscore.buttonTooltip'),
     primary: false,
     onClick: showImprovementsModal

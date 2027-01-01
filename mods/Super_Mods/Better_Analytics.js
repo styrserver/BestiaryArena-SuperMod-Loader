@@ -1195,21 +1195,7 @@
     const PANEL_ID = 'mod-better-sandbox-panel';
     const BUTTON_ID = 'mod-better-sandbox-button';
 
-    const t = (key) => {
-        if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-            return api.i18n.t(key);
-        }
-        return key;
-    };
-
-    const tReplace = (key, replacements) => {
-        let text = t(key);
-        if (typeof text !== 'string') return key;
-        for (const [placeholder, value] of Object.entries(replacements)) {
-            text = text.split(`{${placeholder}}`).join(String(value));
-        }
-        return text;
-    };
+    const t = (key, params) => api.i18n.t(key, params);
 
     function getModDisplayName() {
         return t('mods.betterAnalytics.modName');
@@ -1221,8 +1207,8 @@
 
     function getLogMarkerText(entry) {
         if (entry.marker === 'start') return t('mods.betterAnalytics.logMarkerStart');
-        if (entry.endState === 'victory') return t('mods.betterAnalytics.logMarkerVictory');
-        if (entry.endState === 'defeat') return t('mods.betterAnalytics.logMarkerDefeat');
+        if (entry.endState === 'victory') return t('mods.betterAnalytics.statusVictory');
+        if (entry.endState === 'defeat') return t('mods.betterAnalytics.statusDefeat');
         return t('mods.betterAnalytics.logMarkerEnd');
     }
     const UNITS_BODY_ID = 'mod-better-sandbox-units-body';
@@ -1340,7 +1326,7 @@
         { key: 'hpMax', label: 'HP max', labelKey: 'mods.betterAnalytics.statLabelHpMax' },
         { key: 'level', label: 'Lvl', labelKey: 'mods.betterAnalytics.statLabelLevel' },
         { key: 'attackDelayTicks', label: 'Atk delay', labelKey: 'mods.betterAnalytics.statLabelAtkDelay' },
-        { key: 'abilityCdTicks', label: 'Ability CD', labelKey: 'mods.betterAnalytics.statLabelAbilityCd' }
+        { key: 'abilityCdTicks', label: 'Ability CD', labelKey: 'common.abilityCooldown' }
     ];
     const TICK_STAT_TRACK_KEYS = new Set(['attackDelayTicks', 'abilityCdTicks']);
     const STAT_LOWER_IS_BETTER = new Set(['attackDelayTicks', 'abilityCdTicks']);
@@ -3202,26 +3188,26 @@
         if (!total) {
             parts.push(t('mods.betterAnalytics.subtitleNoEvents'));
         } else if (showAll && !logSearchQuery) {
-            parts.push(tReplace('mods.betterAnalytics.subtitleEventsCount', {
+            parts.push(t('mods.betterAnalytics.subtitleEventsCount', {
                 count: visible,
                 plural: visible === 1 ? '' : 's'
             }));
             parts.push(t('mods.betterAnalytics.subtitleAllEventTypes'));
         } else {
-            parts.push(tReplace('mods.betterAnalytics.subtitleShown', { visible, total }));
+            parts.push(t('mods.betterAnalytics.subtitleShown', { visible, total }));
             if (!showAll) {
                 const activeCount = LOG_FILTER_ORDER.filter((key) => logFilters[key] === true).length;
                 const active = LOG_FILTER_ORDER
                     .filter((key) => logFilters[key] === true)
                     .map((key) => getLogFilterLabel(key));
-                parts.push(tReplace('mods.betterAnalytics.subtitleFilters', {
+                parts.push(t('mods.betterAnalytics.subtitleFilters', {
                     activeCount,
                     total: LOG_FILTER_ORDER.length
                 }));
                 if (active.length) parts.push(active.join(', '));
             }
             if (logSearchQuery) {
-                parts.push(tReplace('mods.betterAnalytics.subtitleSearch', { query: logSearchQuery }));
+                parts.push(t('mods.betterAnalytics.subtitleSearch', { query: logSearchQuery }));
             }
         }
 
@@ -3280,20 +3266,20 @@
         const lines = [];
         const entries = buildDisplayBattleLogEntries(battleLog);
         perf?.mark('displayEntries');
-        lines.push(t('mods.betterAnalytics.battleLogTitle'));
+        lines.push(t('mods.betterAnalytics.tabBattleLog'));
         const activeFilters = getActiveLogFilterLabels();
-        lines.push(tReplace('mods.betterAnalytics.exportTotalEntries', { count: entries.length }));
-        lines.push(tReplace('mods.betterAnalytics.copyLogFilters', {
+        lines.push(t('mods.betterAnalytics.exportTotalEntries', { count: entries.length }));
+        lines.push(t('mods.betterAnalytics.copyLogFilters', {
             filters: activeFilters.length ? activeFilters.join(', ') : t('mods.betterAnalytics.exportNoFilters')
         }));
         if ((logSearchQuery || '').trim()) {
-            lines.push(tReplace('mods.betterAnalytics.subtitleSearch', { query: logSearchQuery.trim() }));
+            lines.push(t('mods.betterAnalytics.subtitleSearch', { query: logSearchQuery.trim() }));
         }
         lines.push('');
         if (!entries.length) {
             lines.push(
                 (logSearchQuery || '').trim()
-                    ? tReplace('mods.betterAnalytics.emptyNoSearchMatch', { query: logSearchQuery.trim() })
+                    ? t('mods.betterAnalytics.emptyNoSearchMatch', { query: logSearchQuery.trim() })
                     : (!battleLog.length
                         ? t('mods.betterAnalytics.emptyNoBattleEvents')
                         : t('mods.betterAnalytics.emptyNoFilterMatch'))
@@ -3373,7 +3359,7 @@
 
     function getLogTeamTag(villain) {
         return villain === true
-            ? t('mods.betterAnalytics.exportSummaryTeamEnemy')
+            ? t('common.enemy')
             : t('mods.betterAnalytics.exportSummaryTeamAlly');
     }
 
@@ -7466,7 +7452,7 @@
     }
 
     function formatDuplicateInstanceName(name, index) {
-        return tReplace('mods.betterAnalytics.unitDuplicateInstance', {
+        return t('mods.betterAnalytics.exportSummarySummonInstance', {
             name,
             index: index + 1
         });
@@ -8554,12 +8540,14 @@
     // Portuguese phrases are mapped to it first. For matching only: never write the result to the page.
     const ABILITY_TEXT_PT_TO_EN = [
         [/\b(?:a|por) cada\b/gi, 'per'],
+        [/%\s+por(?=\s+\d)/gi, '% per'],
         [/\b(?:tempo|cooldown) e reduzido em\b/gi, 'cooldown is reduced by'],
         [/\be reduzido em\b/gi, 'is reduced by'],
         [/\blimitado a\b/gi, 'capped at'],
         [/\bdano verdadeiro\b/gi, 'true damage'],
         [/\bdano\b/gi, 'damage'],
-        [/\b(?:cura|curam|curar|curara|curando|regenera|regeneram|regenerando|restaura|restaurar)\b/gi, 'heals'],
+        [/\b(?:cura|curam|curar|curara|regenera|regeneram|restaura|restaurar)\b/gi, 'heals'],
+        [/\b(?:curando|regenerando)\b/gi, 'healing'],
         [/\b(?:explosao|explode|explodir)\b/gi, 'explosion']
     ];
 
@@ -10732,7 +10720,7 @@
         const minSpan = document.createElement('span');
         minSpan.className = 'text-cooldown bs-scaled-min-cd';
         minSpan.textContent = `${value}${suffix}`;
-        minSpan.title = t('mods.betterAnalytics.minAbilityCooldown').replace('{ticks}', formatTicks(minTicks));
+        minSpan.title = t('mods.betterAnalytics.minAbilityCooldown', { ticks: formatTicks(minTicks) });
         paragraph.appendChild(minSpan);
         paragraph.appendChild(document.createTextNode('.'));
     }
@@ -11146,11 +11134,14 @@
         let baseSpan = container.querySelector('.text-lifesteal, .text-attackSpeed');
         if (!baseSpan || baseSpan === span || baseSpan.classList.contains('bs-scaled-value')) {
             baseSpan = null;
+            // The ratio belongs to the percentage right before it; a sentence can start with another one
             for (const candidate of container.querySelectorAll('span')) {
                 if (candidate === span || candidate.classList.contains('bs-scaled-value')) continue;
+                const isBefore = span.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_PRECEDING;
+                if (baseSpan && !isBefore) break;
                 if (parseTooltipLabeledPercentText(candidate.textContent?.trim()) != null) {
                     baseSpan = candidate;
-                    break;
+                    if (!isBefore) break;
                 }
             }
         }
@@ -11381,8 +11372,8 @@
             document.body.appendChild(host);
 
             const component = awaken
-                ? createUIComponent(root, TooltipContent, { awaken: true })
-                : createUIComponent(root, TooltipContent);
+                ? createUIComponent(root, window.BAGameText.localize(TooltipContent), { awaken: true })
+                : createUIComponent(root, window.BAGameText.localize(TooltipContent));
             if (component?.mount) component.mount();
             if (unit) {
                 enhanceAbilityTooltipScaledValues(root, unit);
@@ -11565,8 +11556,8 @@
 
         try {
             const component = resolvedUnit.awaken
-                ? createUIComponent(root, abilityInfo.TooltipContent, { awaken: true })
-                : createUIComponent(root, abilityInfo.TooltipContent);
+                ? createUIComponent(root, window.BAGameText.localize(abilityInfo.TooltipContent), { awaken: true })
+                : createUIComponent(root, window.BAGameText.localize(abilityInfo.TooltipContent));
             if (component?.mount) component.mount();
             details._abilityComponent = component;
             syncAbilityDetailsDataset(details, scalingUnit);
@@ -11574,7 +11565,7 @@
             subscribeAbilityScalingRefresh(details, resolvedUnit);
             return true;
         } catch {
-            mount.textContent = t('mods.betterAnalytics.abilityDetailsUnavailable');
+            mount.textContent = t('common.abilityDetailsUnavailable');
             return false;
         }
     }
@@ -11910,13 +11901,13 @@
         unmountUnitAbilityDetails(details);
         const abilityInfo = getAbilityInfo(resolvedUnit.gameId);
         if (!abilityInfo?.TooltipContent) {
-            mount.textContent = t('mods.betterAnalytics.abilityDetailsUnavailable');
+            mount.textContent = t('common.abilityDetailsUnavailable');
             return;
         }
 
         const createUIComponent = globalThis.state?.utils?.createUIComponent;
         if (typeof createUIComponent !== 'function') {
-            mount.textContent = t('mods.betterAnalytics.abilityDetailsUnavailable');
+            mount.textContent = t('common.abilityDetailsUnavailable');
             return;
         }
 
@@ -11927,8 +11918,8 @@
 
         try {
             const component = resolvedUnit.awaken
-                ? createUIComponent(root, abilityInfo.TooltipContent, { awaken: true })
-                : createUIComponent(root, abilityInfo.TooltipContent);
+                ? createUIComponent(root, window.BAGameText.localize(abilityInfo.TooltipContent), { awaken: true })
+                : createUIComponent(root, window.BAGameText.localize(abilityInfo.TooltipContent));
             if (component?.mount) component.mount();
             details._abilityComponent = component;
             if (scalingKey) details.dataset.abilityMountKey = scalingKey;
@@ -11938,7 +11929,7 @@
             scheduleAbilityTooltipEnhance(root, scalingUnit, details, component);
             subscribeAbilityScalingRefresh(details, resolvedUnit);
         } catch {
-            mount.textContent = t('mods.betterAnalytics.abilityDetailsUnavailable');
+            mount.textContent = t('common.abilityDetailsUnavailable');
         }
     }
 
@@ -12931,12 +12922,12 @@
                     stats.displayName = stats.name;
                     return;
                 }
-                stats.displayName = tReplace('mods.betterAnalytics.exportSummarySummonInstance', {
+                stats.displayName = t('mods.betterAnalytics.exportSummarySummonInstance', {
                     name: stats.name,
                     index: index + 1
                 });
                 if (stats.spawnTile != null) {
-                    stats.displayName += tReplace('mods.betterAnalytics.exportSummarySummonTile', {
+                    stats.displayName += t('mods.betterAnalytics.exportSummarySummonTile', {
                         tile: stats.spawnTile
                     });
                 }
@@ -12995,7 +12986,7 @@
                 if (!/#\d+/.test(String(stats.displayName || ''))) {
                     stats.displayName = formatDuplicateInstanceName(stats.name, index);
                     if (stats.isSummon && stats.spawnTile != null) {
-                        stats.displayName += tReplace('mods.betterAnalytics.exportSummarySummonTile', {
+                        stats.displayName += t('mods.betterAnalytics.exportSummarySummonTile', {
                             tile: stats.spawnTile
                         });
                     }
@@ -13006,7 +12997,7 @@
 
     function formatBattleLogDeathsLabel(deaths) {
         if (!deaths) return '';
-        return ` ${tReplace('mods.betterAnalytics.exportSummaryDied', { count: deaths })}`;
+        return ` ${t('mods.betterAnalytics.exportSummaryDied', { count: deaths })}`;
     }
 
     function formatBattleLogDamageDealtLine(stats, fightTicks) {
@@ -13018,7 +13009,7 @@
                 'DPS'
             );
             if (stats.overkill > 0) {
-                line += tReplace('mods.betterAnalytics.exportSummaryOverkillSuffix', {
+                line += t('mods.betterAnalytics.exportSummaryOverkillSuffix', {
                     raw: stats.rawDamageDealt,
                     overkill: stats.overkill
                 });
@@ -13076,7 +13067,7 @@
     function formatBattleLogDamageShare(amount, teamTotal) {
         if (!amount || !teamTotal) return '';
         const pct = Math.round((amount / teamTotal) * 1000) / 10;
-        return tReplace('mods.betterAnalytics.exportSummaryDamageShare', { percent: window.BestiaryModAPI.i18n.formatNumber(pct) });
+        return t('mods.betterAnalytics.exportSummaryDamageShare', { percent: window.BestiaryModAPI.i18n.formatNumber(pct) });
     }
 
     function splitBattleLogCreatureStats(statsMap) {
@@ -13196,7 +13187,7 @@
 
         const fightTicks = getFightTick();
         if (fightTicks != null && fightTicks > 0) {
-            lines.push(tReplace('mods.betterAnalytics.exportSummaryFightDuration', { ticks: fightTicks }));
+            lines.push(t('mods.betterAnalytics.exportSummaryFightDuration', { ticks: fightTicks }));
         }
 
         const statsMap = prepareBattleLogSummaryStats(aggregateBattleLogCreatureStats());
@@ -13209,13 +13200,13 @@
 
         appendBattleLogTeamSummaryExportLines(
             lines,
-            t('mods.betterAnalytics.exportSummaryAlliesHeader'),
+            t('common.allies'),
             allies,
             fightTicks
         );
         appendBattleLogTeamSummaryExportLines(
             lines,
-            t('mods.betterAnalytics.exportSummaryEnemiesHeader'),
+            t('mods.betterAnalytics.sectionEnemies'),
             enemies,
             fightTicks
         );
@@ -13314,7 +13305,7 @@
                 'DPS'
             );
             if (model.overkill > 0) {
-                body += `<div class="bs-log-summary-stat bs-log-summary-overkill">${escapeHtml(tReplace('mods.betterAnalytics.exportSummaryOverkillSuffix', {
+                body += `<div class="bs-log-summary-stat bs-log-summary-overkill">${escapeHtml(t('mods.betterAnalytics.exportSummaryOverkillSuffix', {
                     raw: model.rawDamageDealt,
                     overkill: model.overkill
                 }).trim())}</div>`;
@@ -13387,7 +13378,7 @@
         const title = escapeHtml(t('mods.betterAnalytics.panelBattleLogSummaryTitle'));
         let duration = '';
         if (fightTicks != null && fightTicks > 0) {
-            duration = `<div class="bs-log-summary-duration">${escapeHtml(tReplace('mods.betterAnalytics.exportSummaryFightDuration', { ticks: fightTicks }))}</div>`;
+            duration = `<div class="bs-log-summary-duration">${escapeHtml(t('mods.betterAnalytics.exportSummaryFightDuration', { ticks: fightTicks }))}</div>`;
         }
         if (!allies.length && !enemies.length) {
             return `<div class="bs-log-summary-inner">` +
@@ -13397,13 +13388,13 @@
             `</div>`;
         }
         const alliesHtml = buildBattleLogSummaryTeamHtml(
-            t('mods.betterAnalytics.exportSummaryAlliesHeader'),
+            t('common.allies'),
             allies,
             fightTicks,
             'ally'
         );
         const enemiesHtml = buildBattleLogSummaryTeamHtml(
-            t('mods.betterAnalytics.exportSummaryEnemiesHeader'),
+            t('mods.betterAnalytics.sectionEnemies'),
             enemies,
             fightTicks,
             'enemy'
@@ -13490,7 +13481,7 @@
                         cls: defCls,
                         label: defLabel,
                         value: fmtCalcNum(def),
-                        sub: tReplace('mods.betterAnalytics.advReduces', { pct: fmtCalcNum(100 - takes) })
+                        sub: t('mods.betterAnalytics.advReduces', { pct: fmtCalcNum(100 - takes) })
                     },
                     {
                         cls: 'calc',
@@ -13500,7 +13491,7 @@
                 if (expected !== applied && !(entry.overkill > 0)) {
                     chips.push({
                         cls: 'warn',
-                        value: tReplace('mods.betterAnalytics.advOther', { expected, applied })
+                        value: t('mods.betterAnalytics.advOther', { expected, applied })
                     });
                 }
             } else if (raw !== applied && applied > 0) {
@@ -13511,7 +13502,7 @@
                     cls: `${defCls} implied`,
                     label: defLabel,
                     value: `≈ ${fmtCalcNum(lo)}–${fmtCalcNum(hi)}`,
-                    sub: t('mods.betterAnalytics.advImplied')
+                    sub: t('common.estimated')
                 });
             } else {
                 chips.push(rawChip, { cls: 'muted', value: t('mods.betterAnalytics.advNoReduction') });
@@ -13520,7 +13511,7 @@
         if (entry.overkill > 0) {
             chips.push({
                 cls: 'overkill',
-                value: tReplace('mods.betterAnalytics.advOverkill', { n: entry.overkill })
+                value: t('mods.betterAnalytics.advOverkill', { n: entry.overkill })
             });
         }
         return chips;
@@ -13550,7 +13541,7 @@
     function buildPanelExportText() {
         const lines = [];
         lines.push(t('mods.betterAnalytics.exportHeader'));
-        lines.push(tReplace('mods.betterAnalytics.exportExported', { timestamp: new Date().toISOString() }));
+        lines.push(t('mods.betterAnalytics.exportExported', { timestamp: new Date().toISOString() }));
         lines.push('');
         lines.push(t('mods.betterAnalytics.exportStatusSection'));
         lines.push(...buildStatusTextForExport());
@@ -13563,9 +13554,9 @@
         // Warm summary before unit blocks so summon display names (#1 · tile) resolve.
         if (battleLog.length) getPreparedBattleLogSummary();
 
-        lines.push(`${t('mods.betterAnalytics.sectionAllies')} (${allies.length})`);
+        lines.push(`${t('common.allies')} (${allies.length})`);
         if (!allies.length) {
-            lines.push(`  ${t('mods.betterAnalytics.exportNoAllies')}`);
+            lines.push(`  ${t('mods.betterAnalytics.sectionEmptyAllies')}`);
         } else {
             for (const unit of allies) {
                 lines.push('');
@@ -13576,7 +13567,7 @@
         lines.push('');
         lines.push(`${t('mods.betterAnalytics.sectionEnemies')} (${enemies.length})`);
         if (!enemies.length) {
-            lines.push(`  ${t('mods.betterAnalytics.exportNoEnemies')}`);
+            lines.push(`  ${t('mods.betterAnalytics.sectionEmptyEnemies')}`);
         } else {
             for (const unit of enemies) {
                 lines.push('');
@@ -13587,16 +13578,16 @@
         lines.push('');
         lines.push(t('mods.betterAnalytics.exportBattleLogSection'));
         const activeFilters = getActiveLogFilterLabels();
-        lines.push(tReplace('mods.betterAnalytics.exportPanelFilters', {
+        lines.push(t('mods.betterAnalytics.exportPanelFilters', {
             filters: activeFilters.length ? activeFilters.join(', ') : t('mods.betterAnalytics.exportNoFilters')
         }));
 
         if (!battleLog.length) {
-            lines.push(tReplace('mods.betterAnalytics.exportTotalEntries', { count: 0 }));
+            lines.push(t('mods.betterAnalytics.exportTotalEntries', { count: 0 }));
             lines.push(t('mods.betterAnalytics.emptyNoBattleEvents'));
         } else {
             const displayEntries = consolidateBattleLogEntries(battleLog);
-            lines.push(tReplace('mods.betterAnalytics.exportTotalEntries', { count: displayEntries.length }));
+            lines.push(t('mods.betterAnalytics.exportTotalEntries', { count: displayEntries.length }));
             for (const entry of displayEntries) {
                 lines.push(formatBattleLogEntryForExport(entry));
             }
@@ -14656,7 +14647,7 @@
         }
         if (unit.range != null) {
             mechanicsHtml += `<div class="bs-row" data-bs-mech="range" title="${escapeHtml(getStatTooltip('range'))}">` +
-                `<span class="bs-label">${escapeHtml(t('mods.betterAnalytics.mechRange'))}</span> ${escapeHtml(t('mods.betterAnalytics.mechRangeTiles').replace('{range}', formatUnitStatDisplay('range', unit.range)))}</div>`;
+                `<span class="bs-label">${escapeHtml(t('mods.betterAnalytics.mechRange'))}</span> ${escapeHtml(t('mods.betterAnalytics.mechRangeTiles', { range: formatUnitStatDisplay('range', unit.range) }))}</div>`;
         }
         const cooldownTicks = resolveUnitCooldownTicks(unit);
         if (cooldownTicks != null) {
@@ -14667,7 +14658,7 @@
                 )
                 : null;
             const initialCd = !liveMechanics && unit.previewInitialCooldownTicks != null
-                ? ` · <span style="color:var(--bs-info)" title="${escapeHtml(t('mods.betterAnalytics.mechFirstCastTooltip'))}">${escapeHtml(t('mods.betterAnalytics.mechStarts').replace('{ticks}', formatTicks(unit.previewInitialCooldownTicks)))}</span>`
+                ? ` · <span style="color:var(--bs-info)" title="${escapeHtml(t('mods.betterAnalytics.mechFirstCastTooltip'))}">${escapeHtml(t('mods.betterAnalytics.mechStarts', { ticks: formatTicks(unit.previewInitialCooldownTicks) }))}</span>`
                 : '';
             const meditatingLabel = unit.isMeditating ? ` <span style="color:var(--bs-muted)">${escapeHtml(t('mods.betterAnalytics.mechMeditating'))}</span>` : '';
             mechanicsHtml += `<div class="bs-row" data-bs-mech="ability-cd"><span class="bs-label">${escapeHtml(t('mods.betterAnalytics.mechAbilityCd'))}</span> ${formatTicks(cooldownTicks)}` +
@@ -14968,15 +14959,15 @@
             const endLabel = panelFightEndState === 'victory'
                 ? t('mods.betterAnalytics.statusVictory')
                 : t('mods.betterAnalytics.statusDefeat');
-            const endParts = [endLabel, tReplace('mods.betterAnalytics.statusTick', { tick: tick ?? panelFightTickFrozen })];
-            if (seed != null) endParts.push(tReplace('mods.betterAnalytics.statusSeed', { seed }));
+            const endParts = [endLabel, t('mods.betterAnalytics.statusTick', { tick: tick ?? panelFightTickFrozen })];
+            if (seed != null) endParts.push(t('mods.betterAnalytics.statusSeed', { seed }));
             statusParts.push(endParts.join(' '));
         } else if (fighting) {
-            const fightParts = [t('mods.betterAnalytics.statusFight')];
-            if (tick != null) fightParts.push(tReplace('mods.betterAnalytics.statusTick', { tick }));
-            if (seed != null) fightParts.push(tReplace('mods.betterAnalytics.statusSeed', { seed }));
+            const fightParts = [t('common.fight')];
+            if (tick != null) fightParts.push(t('mods.betterAnalytics.statusTick', { tick }));
+            if (seed != null) fightParts.push(t('mods.betterAnalytics.statusSeed', { seed }));
             if (sandbox && slowMotionEnabled) {
-                fightParts.push(tReplace('mods.betterAnalytics.statusSlow', { percent: gameSpeedPercent }));
+                fightParts.push(t('mods.betterAnalytics.statusSlow', { percent: gameSpeedPercent }));
             } else if (!slowMotionEnabled && window.__turboState?.active) {
                 fightParts.push(t('mods.betterAnalytics.statusTurbo'));
             }
@@ -15080,7 +15071,7 @@
         const { allies, enemies } = splitByTeam(units);
         body.innerHTML =
             `<div class="bs-units-columns">` +
-            renderSection(t('mods.betterAnalytics.sectionAllies'), 'ally', allies) +
+            renderSection(t('common.allies'), 'ally', allies) +
             renderSection(t('mods.betterAnalytics.sectionEnemies'), 'enemy', enemies) +
             `</div>`;
         hydrateAllUnitPortraits(body, units);
@@ -15346,7 +15337,7 @@
 
         if (!visible.length) {
             const emptyMsg = logSearchQuery
-                ? tReplace('mods.betterAnalytics.emptyNoSearchMatch', { query: logSearchQuery })
+                ? t('mods.betterAnalytics.emptyNoSearchMatch', { query: logSearchQuery })
                 : t('mods.betterAnalytics.emptyNoFilterMatch');
             list.innerHTML = `<div class="bs-empty">${escapeHtml(emptyMsg)}</div>`;
             lastRenderedVisibleCount = 0;
@@ -15658,7 +15649,7 @@
         const { bar: tabBar } = window.BAPanelStyle.tabBar([
             { id: 'units', label: t('mods.betterAnalytics.tabUnits'), buttonId: 'mod-better-sandbox-tab-units', className: 'bs-tab-btn' },
             { id: 'log', label: t('mods.betterAnalytics.tabBattleLog'), buttonId: 'mod-better-sandbox-tab-log', className: 'bs-tab-btn' },
-            { id: 'summary', label: t('mods.betterAnalytics.tabSummary'), buttonId: 'mod-better-sandbox-tab-summary', className: 'bs-tab-btn' }
+            { id: 'summary', label: t('common.summary'), buttonId: 'mod-better-sandbox-tab-summary', className: 'bs-tab-btn' }
         ], { className: 'bs-tab-bar', onSelect: switchTab });
 
         const unitsBody = document.createElement('div');
@@ -15686,7 +15677,7 @@
         logToolbarText.className = 'bs-log-toolbar-text';
         const logTitle = document.createElement('div');
         logTitle.className = 'bs-log-title';
-        logTitle.textContent = t('mods.betterAnalytics.battleLogTitle');
+        logTitle.textContent = t('mods.betterAnalytics.tabBattleLog');
         const logSubtitle = document.createElement('div');
         logSubtitle.id = LOG_SUBTITLE_ID;
         logSubtitle.className = 'bs-log-subtitle';

@@ -2,7 +2,7 @@
 console.log('Hero Editor Mod initializing...');
 
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // Configuration
 const defaultConfig = {
@@ -945,7 +945,7 @@ function applyHeroChangesFromControls(originalBoardData, controls, equipMap, opt
     if (!silent) {
       api.ui.components.createModal({
         title: t('common.error'),
-        content: t('mods.heroEditor.updateFailed').replace('{error}', error.message || error),
+        content: t('mods.heroEditor.updateFailed', { error: error.message || error }),
         buttons: [{ text: 'OK', primary: true }]
       });
     }
@@ -2184,7 +2184,7 @@ function showHeroEditorModal(options) {
       selectHero(selectedHeroIndex);
     }
 
-    col1.append(createColumnHeader(t('mods.heroEditor.alliesHeader')), window.BAPanelStyle.insetList(heroList));
+    col1.append(createColumnHeader(t('common.allies')), window.BAPanelStyle.insetList(heroList));
     col2.append(createColumnHeader(t('common.details')), window.BAPanelStyle.insetList(detailHost));
     columnsContainer.appendChild(col1);
     columnsContainer.appendChild(col2);
@@ -2224,7 +2224,7 @@ function showHeroEditorModal(options) {
     // Show error message
     api.ui.components.createModal({
       title: t('common.error'),
-      content: t('mods.heroEditor.openFailed').replace('{error}', error.message),
+      content: t('mods.heroEditor.openFailed', { error: error.message }),
       buttons: [{ text: 'OK', primary: true }]
     });
   }

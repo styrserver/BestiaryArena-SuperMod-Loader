@@ -5,7 +5,7 @@
 // =======================
 
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // =======================
 // 1.0. Text colours
@@ -494,8 +494,8 @@ function getClearButtonLabel() {
     if (HuntAnalyzerState.ui.selectedMapFilter === 'ALL') {
         return t('common.clearAll');
     }
-    const localizedClearMap = t('mods.huntAnalyzer.clearMap');
-    return localizedClearMap === 'mods.huntAnalyzer.clearMap' ? 'Clear Map' : localizedClearMap;
+    const localizedClearMap = t('common.clearMap');
+    return localizedClearMap === 'common.clearMap' ? 'Clear Map' : localizedClearMap;
 }
 
 function getGoToMapLabel() {
@@ -1129,55 +1129,16 @@ function rebuildAggregatesFromSessionsWithMerge() {
     syncSessionCountFromPersistence();
 }
 
-/** Localized via mods.huntAnalyzer.storagePrunedWarning ({kept}, {total}) and storageResetDismissHint. */
 function getStoragePrunedWarning(kept, total) {
-    try {
-        if (typeof api !== 'undefined' && api?.i18n?.t) {
-            const msg = api.i18n.t('mods.huntAnalyzer.storagePrunedWarning');
-            if (msg && msg !== 'mods.huntAnalyzer.storagePrunedWarning') {
-                return msg.replace(/\{kept\}/g, String(kept)).replace(/\{total\}/g, String(total))
-                    + getHuntAnalyzerStorageResetDismissHint();
-            }
-        }
-    } catch (_e) { /* fall through */ }
-    return `Battle history capped at ${formatLocaleNumber(MAX_SESSIONS_TO_KEEP)}: kept ${kept} of ${total} battles. Totals and playtime are unchanged.${getHuntAnalyzerStorageResetDismissHint()}`;
+    return t('mods.huntAnalyzer.storagePrunedWarning', { kept, total }) + getHuntAnalyzerStorageResetDismissHint();
 }
 
-/** Localized via mods.huntAnalyzer.storageQuotaWarning and storageResetDismissHint. */
 function getStorageQuotaWarning() {
-    try {
-        if (typeof api !== 'undefined' && api?.i18n?.t) {
-            const msg = api.i18n.t('mods.huntAnalyzer.storageQuotaWarning');
-            if (msg && msg !== 'mods.huntAnalyzer.storageQuotaWarning') {
-                return msg + getHuntAnalyzerStorageResetDismissHint();
-            }
-        }
-    } catch (_e) { /* fall through */ }
-    return `Could not save analyzer data (storage quota). Totals and playtime may be saved; use Export to back up.${getHuntAnalyzerStorageResetDismissHint()}`;
+    return t('mods.huntAnalyzer.storageQuotaWarning') + getHuntAnalyzerStorageResetDismissHint();
 }
 
-/** Localized via mods.huntAnalyzer.storageResetDismissHint ({clearAll}) and clearAll. */
 function getHuntAnalyzerStorageResetDismissHint() {
-    let clearLabel = 'Clear All';
-    try {
-        if (typeof api !== 'undefined' && api?.i18n?.t) {
-            const lbl = api.i18n.t('common.clearAll');
-            if (lbl && typeof lbl === 'string' && lbl !== 'common.clearAll') {
-                clearLabel = lbl;
-            }
-        }
-    } catch (_e) { /* keep default */ }
-
-    try {
-        if (typeof api !== 'undefined' && api?.i18n?.t) {
-            const hintT = api.i18n.t('mods.huntAnalyzer.storageResetDismissHint');
-            if (hintT && hintT !== 'mods.huntAnalyzer.storageResetDismissHint') {
-                return ' ' + hintT.replace(/\{clearAll\}/g, clearLabel);
-            }
-        }
-    } catch (_e) { /* fall through */ }
-
-    return ` Use ${clearLabel} to reset the analyzer—the warning stops once storage has room.`;
+    return ' ' + t('mods.huntAnalyzer.storageResetDismissHint', { clearAll: t('common.clearAll') });
 }
 
 // =======================
@@ -4277,7 +4238,7 @@ function updateLootLuckMeter(meter, luck = getFilteredLootLuck()) {
     meter.querySelector('.ha-luck-bar').style.opacity = level ? '1' : '0.35';
     meter._haTipLines = !hasData ? [{ text: levelText }] : [
         ...(levelInfo ? [{ text: levelInfo, color: level.color }] : []),
-        ...(parts.length ? [{ text: t('mods.huntAnalyzer.lootLuckTooltip').replace('{battles}', formatExactInt(luck.battles)) }] : []),
+        ...(parts.length ? [{ text: t('mods.huntAnalyzer.lootLuckTooltip', { battles: formatExactInt(luck.battles) }) }] : []),
         ...parts
     ].flatMap(({ text, color }) => text.split('\n').map((line) => ({ text: line, color })));
 }
@@ -4320,9 +4281,7 @@ function createRateBadge(rate, tooltip, { corner = 'right' } = {}) {
 
 // Badge for one grid entry: share of the filtered battles it dropped in.
 function getDropRateTooltip(dropBattles, battles) {
-    return t('mods.huntAnalyzer.dropRateTooltip')
-        .replace('{drops}', String(dropBattles))
-        .replace('{battles}', String(battles));
+    return t('mods.huntAnalyzer.dropRateTooltip', { drops: dropBattles, battles });
 }
 
 // What a rate badge shows (text + colour). Grid cells are only rebuilt when this changes.
@@ -5470,7 +5429,7 @@ function calculateRawHourlyRates(timeHours, stats) {
 }
 
 function calculateEfficiencyMetrics(stats) {
-    const notAvailable = t('mods.huntAnalyzer.notAvailable');
+    const notAvailable = t('common.notAvailable');
     return {
         goldPerStamina: stats.staminaSpent > 0 ? formatLocaleNumber(stats.gold / stats.staminaSpent, 2) : notAvailable,
         sessionsPerStamina: stats.staminaSpent > 0 ? formatLocaleNumber(stats.sessions / stats.staminaSpent, 3) : notAvailable
@@ -5479,9 +5438,9 @@ function calculateEfficiencyMetrics(stats) {
 
 function getSummaryRoomDisplayName(sessions) {
     const uniqueMaps = new Set(sessions.map((s) => s.roomName));
-    if (uniqueMaps.size === 0) return t('mods.huntAnalyzer.notAvailable');
+    if (uniqueMaps.size === 0) return t('common.notAvailable');
     if (uniqueMaps.size === 1) return Array.from(uniqueMaps)[0];
-    return `${t('mods.huntAnalyzer.allMaps')} (${uniqueMaps.size} ${t('mods.huntAnalyzer.maps')})`;
+    return `${t('mods.huntAnalyzer.allMaps')} (${uniqueMaps.size} ${t('common.mapsUnit')})`;
 }
 
 function formatFloorSessionBreakdown(sessions) {
@@ -6233,7 +6192,7 @@ function formatMapFloorBreakdownLines(mapName, floors) {
         lines += `    ${getFloorFilterLabel(floorKey)}: `
             + `${t('mods.huntAnalyzer.sessions')} ${floorData.sessions}`
             + ` | ${t('mods.huntAnalyzer.winLoss')} ${floorData.wins}/${floorData.losses} (${floorWinRate}%)`
-            + ` | ${t('mods.huntAnalyzer.time')} ${floorTime.text}`
+            + ` | ${t('common.time')} ${floorTime.text}`
             + ` | ${t('mods.huntAnalyzer.gold')} ${floorData.totalGold}${goldRate}`
             + ` | ${t('mods.huntAnalyzer.experience')} ${formatExpValue(floorData.totalExperience)}${expRate}`
             + ` | ${t('mods.huntAnalyzer.stamina')} ${floorData.totalStamina}`
@@ -6299,7 +6258,7 @@ function appendMapAnalysisSection(summary, mapGroups, sessions) {
                 summary += formatMapDropLines(mapData);
                 return;
             }
-            summary += `  ${t('mods.huntAnalyzer.sessions')}: ${mapData.sessions} | ${t('mods.huntAnalyzer.winLoss')}: ${mapData.wins}/${mapData.losses} (${mapWinRate}%) | ${t('mods.huntAnalyzer.time')}: ${mapTime.text}${mapData.hasTimestamps ? '' : ` (${t('mods.huntAnalyzer.estimated')})`}\n`;
+            summary += `  ${t('mods.huntAnalyzer.sessions')}: ${mapData.sessions} | ${t('mods.huntAnalyzer.winLoss')}: ${mapData.wins}/${mapData.losses} (${mapWinRate}%) | ${t('common.time')}: ${mapTime.text}${mapData.hasTimestamps ? '' : ` (${t('common.estimated')})`}\n`;
             summary += `  ${t('mods.huntAnalyzer.gold')}: ${mapData.totalGold} | ${t('mods.huntAnalyzer.dust')}: ${mapData.totalDust} | ${t('mods.huntAnalyzer.stamina')}: ${mapData.totalStamina} | ${t('mods.huntAnalyzer.experience')}: ${formatExpValue(mapData.totalExperience)}\n`;
             summary += `  ${t('mods.huntAnalyzer.goldSources')}: ${t('mods.huntAnalyzer.loot')} ${mapData.totalLootGold} | ${t('mods.huntAnalyzer.creatures')} ${mapData.totalCreatureSellGold}\n`;
             summary += formatDustSourcesLine('  ', mapData.totalLootDust, mapData.totalDisenchantDust, mapData.totalCreatureSqueezeDust, HuntAnalyzerState.settings.includeDisenchantedEquipments !== false);
@@ -6357,7 +6316,7 @@ function generateSummaryLogText() {
     const overallIdleMs = getFilteredIdleMs();
     summary += overallIdleMs == null
         ? `${t('mods.huntAnalyzer.timeElapsed')}: ${formatTime(filteredTimeHours * 60 * 60 * 1000)}\n`
-        : `${t('mods.huntAnalyzer.time')}: ${formatTotalWithBattleAndIdle(filteredTimeHours * 60 * 60 * 1000, overallIdleMs, ':')}\n`;
+        : `${t('common.time')}: ${formatTotalWithBattleAndIdle(filteredTimeHours * 60 * 60 * 1000, overallIdleMs, ':')}\n`;
     summary += `${t('mods.huntAnalyzer.gold')}: ${goldBreakdown.total} | ${t('mods.huntAnalyzer.dust')}: ${dustBreakdown.total}\n`;
     let goldSourcesLine = `${t('mods.huntAnalyzer.loot')} ${goldBreakdown.baseGold} | ${t('mods.huntAnalyzer.creatures')} ${goldBreakdown.creatureSellGold}`;
     if (goldBreakdown.includeDragonPlantCollect && goldBreakdown.dragonPlantBonusGold > 0) {
@@ -6721,7 +6680,7 @@ function createPartsTable(kind, parts) {
     const formatRate = (rate) => (rate == null ? null : formatCompactInt(rate));
     const rows = sortBreakdownParts(kind, parts).map(([name, part]) => {
         const isUnknownMap = isMap && name === 'UNKNOWN';
-        const label = isUnknownMap ? t('mods.huntAnalyzer.notAvailable') : isMap ? name : getFloorFilterLabel(name);
+        const label = isUnknownMap ? t('common.notAvailable') : isMap ? name : getFloorFilterLabel(name);
         const tr = createBreakdownRow('td', [
             label,
             formatCompactInt(part.battles),
@@ -6873,7 +6832,7 @@ function updateStyleButtonState(styleButton, mode) {
         styleButton.title = t('mods.huntAnalyzer.switchToHorizontalLayout');
     } else if (mode === LAYOUT_MODES.HORIZONTAL) {
         setHuntIcon(styleButton, 'rows');
-        styleButton.title = t('mods.huntAnalyzer.switchToVerticalLayout');
+        styleButton.title = t('common.modButtonsSwitchVertical');
     }
 }
 
@@ -7115,7 +7074,7 @@ function createSearchInput() {
     const { bar } = window.BAPanelStyle.searchInput({
         id: 'mod-search-input',
         title: t('mods.huntAnalyzer.searchHelp'),
-        clearTitle: t('mods.huntAnalyzer.searchClear'),
+        clearTitle: t('common.clearSearch'),
         value: HuntAnalyzerState.ui.searchQuery,
         onInput: applySearchQuery
     });

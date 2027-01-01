@@ -2,7 +2,8 @@
  * ba-shared.js — Bestiary Arena SuperMod Loader
  *
  * Small page (MAIN) world helpers shared by databases and mods: window.BAAssets, window.BAWait, window.BASearch,
- * window.BAToast, window.BAQuantityInput, window.BAAutomation, window.BAStore, window.BASetupBar and window.BAPanel, in that order (some of the later
+ * window.BAToast, window.BAQuantityInput, window.BAAutomation, window.BAStore, window.BASetupBar, window.BAPanel and
+ * window.BASpeedrun, in that order (some of the later
  * ones use BAAssets at load).
  * Injected first by injector.js.
  */
@@ -1590,4 +1591,46 @@
   }
 
   window.BAPanel = { attach: attach };
+})();
+
+/**
+ * `window.BASpeedrun`: what can be raced in the Speedrun tab of Challenges, for that tab and for the timer
+ * (content/speedrun.js). `maps` are in playing order.
+ * Without `limitMs` a run ends with the last map and the shortest time wins. With `limitMs` it ends when that time is up:
+ * the most maps win, and between equals the one who won the last of them first.
+ * The runs are saved under `challenges/speedrun/<id>`, which needs its own Firebase rule first. An id has only a-z, 0-9
+ * and "-".
+ */
+(function () {
+  if (window.BASpeedrun) return;
+
+  // The maps that every account can play, in unlock order: each one unlocks the next. No raids, events or paid maps.
+  const ROOKGAARD = {
+    rkswrs: 'Sewers', rkwht: 'Wheat Field', rkevgr: 'Evergreen Fields', rkwlf: "Wolf's Den", rkhny: 'Honeyflower Tower',
+    rkspdr: 'Spider Lair', rkgblnb: 'Goblin Bridge', rkgblnt: 'Goblin Temple', rkminom: 'Minotaur Mage Room',
+    rksklt: 'Rotten Graveyard', rkktn: 'Katana Quest'
+  };
+  const CARLIN = {
+    crbrd: 'City Boardgames', crswrs: 'Carlin Sewers', crmnks: 'Isle of Kings', crghst1: 'Ghostlands Surface',
+    crghst2: 'Ghostlands Library', crghst3: 'Ghostlands Ritual Site', crdhll: 'Demon Skeleton Hell',
+    crzth: "Zathroth's Throne", crdmn: 'Demonrage Seal', crbnsh: "Banshee's Last Room"
+  };
+  const FOLDA = {
+    fboat: 'Folda Boat', fentr: 'Cave Entrance', fwater: 'Frozen Aquifer', fawar: "Alawar's Vault", fvega: 'Vega Mountain',
+    fsant: 'Santa Claus Home'
+  };
+
+  window.BASpeedrun = {
+    categories: [
+      { id: 'rookgaard', name: 'Rookgaard', maps: ROOKGAARD },
+      { id: 'banshee', name: "Banshee's Last Room", maps: { ...ROOKGAARD, ...CARLIN } },
+      { id: 'minutes10', name: '10 min', limitMs: 10 * 60 * 1000, maps: { ...ROOKGAARD, ...CARLIN, ...FOLDA } }
+    ],
+    /** One number that ranks the runs of a category with a limit, higher is better. The Firebase rule checks it. */
+    score: (category, maps, time) => maps * category.limitMs - time,
+    /** For sort(): the better run first. */
+    compare: (category) => (category.limitMs ? (a, b) => b.score - a.score : (a, b) => a.time - b.time),
+    /** The best 100 runs. One player can hold several of them, so more are read than shown. */
+    query: (category) => (category.limitMs ? '?orderBy=%22score%22&limitToLast=100' : '?orderBy=%22time%22&limitToFirst=100')
+  };
 })();

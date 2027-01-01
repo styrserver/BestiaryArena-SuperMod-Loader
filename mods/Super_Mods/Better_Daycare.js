@@ -6,7 +6,7 @@
 
   const MOD_NAME = 'Better Daycare';
   const SETTINGS_BUTTON_ID = 'better-daycare-settings-button';
-  const t = (key) => api?.i18n?.t(key) || key;
+  const t = (key, params) => api.i18n.t(key, params);
 
   // =======================
   // 1. Configuration
@@ -643,7 +643,7 @@
     statusP.appendChild(statusLabel);
     const statusBtn = document.createElement('button');
     statusBtn.type = 'button';
-    statusBtn.textContent = config.autoHandleDaycare ? t('mods.betterDaycare.statusActive') : t('mods.betterDaycare.statusInactive');
+    statusBtn.textContent = config.autoHandleDaycare ? t('common.active') : t('common.inactive');
     statusBtn.title = t('mods.betterDaycare.statusButtonTitle');
     const statusColorClass = config.autoHandleDaycare
       ? 'frame-1-green active:frame-pressed-1-green surface-green'

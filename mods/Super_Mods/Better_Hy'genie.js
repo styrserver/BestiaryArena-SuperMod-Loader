@@ -4,10 +4,7 @@
 (function() {
   console.log('[Better Hy\'genie] initializing...');
 
-  const t = (key) => {
-    const a = (typeof api !== 'undefined' && api) ? api : (typeof context !== 'undefined' && context && context.api) ? context.api : window.BestiaryModAPI;
-    return (a && a.i18n && typeof a.i18n.t === 'function') ? a.i18n.t(key) : key;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
 
 // =======================
 // 1. Configuration & Constants
@@ -420,7 +417,7 @@
       });
 
       const itemName = getItemDisplayName(itemKey);
-      msgElem.textContent = t('mods.betterHygenie.confirmFuse').replace('{quantity}', quantity).replace('{item}', itemName);
+      msgElem.textContent = t('mods.betterHygenie.confirmFuse', { quantity, item: itemName });
       msgElem.style.color = MESSAGE_ERROR_COLOR;
       fuseButton.dataset.confirm = 'pending';
       setFuseButtonLook(fuseButton, true);
@@ -680,14 +677,14 @@
       if (currentQuantity < quantity) {
         handleError(new Error(`Insufficient items for fusion. Requested: ${quantity}, Available: ${currentQuantity}`), { requested: quantity, available: currentQuantity });
         removeConfirmationPrompt();
-        showTooltipMessage(t('mods.betterHygenie.notEnoughItems').replace('{count}', currentQuantity));
+        showTooltipMessage(t('mods.betterHygenie.notEnoughItems', { count: currentQuantity }));
         return;
       }
       
       const fusionRatio = getFusionRatio(itemKey);
       if (quantity < fusionRatio) {
         removeConfirmationPrompt();
-        showTooltipMessage(t('mods.betterHygenie.needAtLeast').replace('{count}', fusionRatio));
+        showTooltipMessage(t('mods.betterHygenie.needAtLeast', { count: fusionRatio }));
         return;
       }
       
@@ -707,7 +704,7 @@
       try {
         await performFusion(itemKey, quantity);
         removeConfirmationPrompt();
-        showTooltipMessage(t('mods.betterHygenie.fusedSuccess').replace('{quantity}', quantity), MESSAGE_SUCCESS_COLOR, 1500);
+        showTooltipMessage(t('mods.betterHygenie.fusedSuccess', { quantity }), MESSAGE_SUCCESS_COLOR, 1500);
       } catch (error) {
         handleError(error, `${itemKey} fusion failed`);
         
@@ -716,7 +713,7 @@
           errorMessage = t('mods.betterHygenie.notEnoughInventory');
         }
         
-        fuseButton.innerHTML = t('mods.betterHygenie.errorButton');
+        fuseButton.innerHTML = t('common.errorExclaim');
         removeConfirmationPrompt();
         showTooltipMessage(errorMessage);
         setTimeout(() => {

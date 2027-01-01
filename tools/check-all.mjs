@@ -28,6 +28,7 @@ const FIXES = {
   'check-database-names.mjs': 'fix the STALE/RENAMED list entries in database/',
   'check-room-scripts.mjs': 'review ROOM_SCRIPT_NOTES, then node tools/check-room-scripts.mjs --update',
   'check-outfits-mounts.mjs': 'node tools/check-outfits-mounts.mjs --update (Outfiter.js snapshot)',
+  'check-game-pt.mjs': 'copy the game text into pt-BR.json (or INVENTORY_TEXT_PT), or add the key to DELIBERATE in the tool',
   'check-patch-notes.mjs': 'add/fix the top entry in docs/patch-notes.json so it matches the manifest version',
   'check-media-hashes.mjs': 'update FALLBACK in content/ba-shared.js; replace each HARDCODED url with window.BAAssets.url(name); add new names to FALLBACK; for PAGE put the new file name in rc-page/index.html, raise PAGE_VERSION and push that repo',
   'check-fast-simulation.mjs': 'update getNativeCombat()/createFastRunner() in Board_Analyzer.js, bump FAST_ENGINE_REVISION, re-run',

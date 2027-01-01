@@ -6278,20 +6278,7 @@ function createNPCCooldownManager() {
   // =======================
 
   // Translation helpers (same pattern as Mod Settings.js)
-  const t = (key) => {
-    if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-      return api.i18n.t(key);
-    }
-    return key;
-  };
-
-  const tReplace = (key, replacements) => {
-    let text = t(key);
-    Object.entries(replacements).forEach(([placeholder, value]) => {
-      text = text.replace(`{${placeholder}}`, value);
-    });
-    return text;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
 
   // React owns board tile sprites — hide visually instead of .remove() to avoid map-change crashes.
   const QUEST_BOARD_HIDDEN_ATTR = 'data-quests-board-hidden';
@@ -11003,7 +10990,7 @@ function createNPCCooldownManager() {
       this.showCard({
         heading: t('mods.quests.questCompleted'),
         message: mission.title,
-        detail: rewardCoins != null ? tReplace('mods.quests.guildCoinsReceived', { coins: rewardCoins }) : productName,
+        detail: rewardCoins != null ? t('mods.quests.guildCoinsReceived', { coins: rewardCoins }) : productName,
         productName,
         done: true,
         variant: 'completed',

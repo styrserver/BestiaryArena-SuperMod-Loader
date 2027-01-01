@@ -105,13 +105,13 @@ const FAVORITE_SYMBOLS = {
   magicresist: { name: 'MR', icon: 'https://bestiaryarena.com/assets/icons/magicresist.png' },
   speed: { name: 'SPD', icon: 'https://bestiaryarena.com/assets/icons/speed.png' },
   star: { labelKey: 'mods.betterUI.favoriteSymbolStar', icon: 'https://bestiaryarena.com/assets/icons/grade.png' },
-  shinystar: { labelKey: 'mods.betterUI.favoriteSymbolShiny', icon: 'https://bestiaryarena.com/assets/icons/shiny-star.png' },
-  raid: { labelKey: 'mods.betterUI.favoriteSymbolRaid', icon: 'https://bestiaryarena.com/assets/icons/raid.png' },
-  enemy: { labelKey: 'mods.betterUI.favoriteSymbolEnemy', icon: 'https://bestiaryarena.com/assets/icons/enemy.png' },
+  shinystar: { labelKey: 'common.shiny', icon: 'https://bestiaryarena.com/assets/icons/shiny-star.png' },
+  raid: { labelKey: 'common.raid', icon: 'https://bestiaryarena.com/assets/icons/raid.png' },
+  enemy: { labelKey: 'common.enemy', icon: 'https://bestiaryarena.com/assets/icons/enemy.png' },
   trophy: { labelKey: 'mods.betterUI.favoriteSymbolTrophy', icon: 'https://bestiaryarena.com/assets/icons/highscore.png' },
-  stamina: { labelKey: 'mods.betterUI.favoriteSymbolStamina', icon: 'https://bestiaryarena.com/assets/icons/stamina.png' },
-  gold: { labelKey: 'mods.betterUI.favoriteSymbolGold', icon: 'https://bestiaryarena.com/assets/icons/goldpile.png' },
-  dust: { labelKey: 'mods.betterUI.favoriteSymbolDust', icon: 'https://bestiaryarena.com/assets/icons/dust.png' },
+  stamina: { labelKey: 'common.stamina', icon: 'https://bestiaryarena.com/assets/icons/stamina.png' },
+  gold: { labelKey: 'common.gold', icon: 'https://bestiaryarena.com/assets/icons/goldpile.png' },
+  dust: { labelKey: 'common.dust', icon: 'https://bestiaryarena.com/assets/icons/dust.png' },
   check: { labelKey: 'mods.betterUI.favoriteSymbolCheck', icon: 'https://bestiaryarena.com/assets/icons/yes.png' },
   cross: { labelKey: 'mods.betterUI.favoriteSymbolCross', icon: 'https://bestiaryarena.com/assets/icons/no.png' },
   none: { name: '(none)', icon: null, isNone: true }
@@ -179,7 +179,7 @@ const fallbackConsumedDepotEquipmentIds = new Set();
 let lastDepotEquipmentIdsHash = '';
 let lastArsenalButtonsForFallback = 0;
 
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 // =======================
 // 2. Logging & Debug
@@ -2200,7 +2200,7 @@ function showDepotModal() {
     renderEquipmentRows();
     renderInventoryItemRows();
     const modalInstance = api.ui.components.createModal({
-      title: t('mods.depot.modalTitle'),
+      title: t('common.depot'),
       width: modalDimensions.width,
       height: modalDimensions.height,
       content,

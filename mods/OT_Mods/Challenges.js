@@ -15,32 +15,129 @@ const CHALLENGES_MODAL_CONFIG = {
   minWidth: 280,
   minHeight: 360
 };
-const MODAL_WIDTH = CHALLENGES_MODAL_CONFIG.width;
-const MODAL_HEIGHT = CHALLENGES_MODAL_CONFIG.height;
-// Three-column layout (reference: Cyclopedia.js LAYOUT_CONSTANTS)
-const COLUMN_WIDTH = 270;
-const COL1_WIDTH = COLUMN_WIDTH - 30;
-const COL3_WIDTH = COLUMN_WIDTH + 30;
-// UI theming (reference: Cyclopedia.js COLOR_CONSTANTS)
-const CHALLENGE_COLORS = { TEXT: '#fff', PRIMARY: '#ffe066', SECONDARY: '#e6d7b0', BORDER: '#444' };
-const CHALLENGE_GREEN_BG = '' + window.BAAssets.url('background-green') + '';
-const CHALLENGE_BLUE_BG = '' + window.BAAssets.url('background-blue') + '';
-const CHALLENGE_RED_BG = '' + window.BAAssets.url('background-red') + '';
+const CHALLENGE_GOLD = 'rgb(248, 200, 16)';
+const CHALLENGE_GREEN = '#98c379';
+const CHALLENGE_RED = '#ff6b6b';
 
-/** Shared styles for framed widget boxes (placeholder box, matchmaking panel, etc.) */
-const CHALLENGES_FRAME_BOX_STYLE = 'display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; border: 4px solid transparent; border-image: url("' + window.BAAssets.url('4-frame') + '") 6 fill stretch; border-radius: 6px; overflow: hidden;';
+/** Layout of the Challenges window. Frames, buttons, tabs and scrollbars come from window.BAPanelStyle. */
+const CHALLENGES_CSS = `
+  .challenges-head { display: flex; justify-content: space-between; align-items: center; margin: 2px; padding: 3px 4px 3px 8px; flex: 0 0 auto; }
+  .challenges-head p { font-weight: 400; }
+  .challenges-dialog-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .challenges-foot { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: 2px; padding: 4px; flex: 0 0 auto; }
+  .challenges-foot button { min-width: 90px; height: 25px; }
+  .challenges-modal-content { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; line-height: 17px; container-type: inline-size; }
+  .challenges-modal-content p { margin: 0; }
+  .challenges-modal-content .ba-panel-tab[data-tab="2"] { flex: 0 0 34px; min-width: 34px; }
+  .challenges-content { flex: 1 1 0; min-height: 0; margin: 2px; display: flex; flex-direction: column; }
+  .challenges-view { flex: 1 1 0; min-height: 0; gap: 2px; }
+  .challenges-col { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .challenges-col-left { flex: 0 0 236px; }
+  .challenges-col-right { flex: 0 0 338px; }
+  .challenges-box { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .challenges-box-fit { flex: 0 0 auto; }
+  .challenges-box-title { margin: 0; padding: 3px 8px 4px; text-align: center; font-weight: 400; flex: 0 0 auto; }
+  .challenges-box-body { padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+  .challenges-muted { color: #a9b0bc; }
+  .challenges-gold { color: ${CHALLENGE_GOLD}; }
+  .challenges-good { color: ${CHALLENGE_GREEN}; }
+  .challenges-bad { color: ${CHALLENGE_RED}; }
+  .challenges-empty { padding: 24px 12px; text-align: center; }
+  .challenges-switch { display: flex; justify-content: space-between; }
+  .challenges-switch button { color: #a9b0bc; margin-left: 8px; }
+  .challenges-switch button[aria-pressed="true"] { color: ${CHALLENGE_GOLD}; }
+  .challenges-summary { display: flex; align-items: center; gap: 8px; }
+  .challenges-summary > img { width: 68px; height: 68px; flex: 0 0 auto; object-fit: cover; }
+  .challenges-summary > div { flex: 1 1 0; min-width: 0; }
+  .challenges-facts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; margin: 0; }
+  .challenges-facts dt { color: #a9b0bc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .challenges-facts dd { margin: 0; text-align: right; }
+  .challenges-slot { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 34px; height: 34px; overflow: hidden; }
+  /* Only a picture of its own: inside an item portrait the image is a strip with all animation frames */
+  .challenges-slot > img { max-width: 32px; max-height: 32px; object-fit: contain; }
+  .challenges-slot-big, .challenges-slot-big > img { width: 42px; height: 42px; max-width: none; max-height: none; }
+  .challenges-slots { display: flex; flex-wrap: wrap; gap: 2px; }
+  .challenges-list { display: flex; flex-direction: column; gap: 3px; }
+  .challenges-card { display: flex; align-items: center; gap: 5px; padding: 3px 6px 3px 3px; min-height: 50px; }
+  .challenges-card-who { flex: 0 0 104px; min-width: 0; }
+  .challenges-card-who img { display: inline; width: 10px; height: 10px; }
+  .challenges-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .challenges-stats { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .challenges-stat { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; row-gap: 3px; }
+  .challenges-stat img { width: 9px; height: 9px; }
+  .challenges-bar { flex: none; width: 100%; height: 3px; background: #000; }
+  .challenges-bar > span { display: block; height: 100%; }
+  .challenges-table { width: 100%; border-collapse: collapse; }
+  .challenges-table th { text-align: left; font-weight: 400; color: #a9b0bc; }
+  .challenges-table th, .challenges-table td { padding: 4px; max-width: 102px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .challenges-table .challenges-number { text-align: right; }
+  .challenges-table tr.challenges-me td { color: ${CHALLENGE_GOLD}; background: rgba(255, 255, 255, 0.07); }
+  .challenges-table .ba-panel-button { height: 19px; padding: 0 6px; margin-left: auto; }
+  .challenges-switch + * :is(th, td) { max-width: 78px; padding: 4px 3px; }
+  .challenges-route td { max-width: 150px; }
+  .challenges-route tr:nth-child(even) td { background: rgba(255, 255, 255, 0.03); }
+  .challenges-route img { width: 24px; height: 24px; max-width: none; }
+  .challenges-category { display: flex; align-items: center; gap: 6px; padding: 3px; text-align: left; }
+  .challenges-category img { width: 24px; height: 24px; flex: none; }
+  .challenges-category .challenges-clip { flex: 1 1 0; min-width: 0; }
+  .challenges-category[aria-pressed="true"] { background: rgba(255, 255, 255, 0.07); color: ${CHALLENGE_GOLD}; }
+  .challenges-steps { margin: 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 5px; }
+  .challenges-clock { font-size: 32px; line-height: 36px; text-align: center; }
+  @container (max-width: 760px) {
+    .challenges-view { flex-direction: column; overflow-y: auto; }
+    .challenges-col, .challenges-box { flex: 0 0 auto !important; }
+    .challenges-box > *, .challenges-box > * > .relative { flex: 0 0 auto !important; }
+  }
+`;
 
-function applyChallengesCol1BoxLayout(box, flexGrow) {
-  box.style.flex = (flexGrow != null ? flexGrow : 1) + ' 1 0';
-  box.style.minHeight = '0';
+/** One game button in its current state: `look` is a button class of BAPanelStyle ('button', 'buttonPrimary', ...). */
+function setChallengesButton(button, look, { label, disabled = false, hidden = false } = {}) {
+  button.className = window.BAPanelStyle.classes[look];
+  button.disabled = disabled;
+  button.style.display = hidden ? 'none' : '';
+  if (label != null) button.textContent = label;
 }
-const CHALLENGES_WIDGET_TITLE_STYLE = 'margin: 0; padding: 2px 8px; text-align: center; color: ' + CHALLENGE_COLORS.TEXT + ';';
-const CHALLENGES_WIDGET_BODY_STYLE = 'flex: 1 1 0; overflow-y: auto; padding: 8px 12px; color: ' + CHALLENGE_COLORS.SECONDARY + '; font-size: 14px; line-height: 1.4; min-height: 0; background: url("' + window.BAAssets.url('background-dark') + '") repeat;';
 
-/** Subnav styling (Cyclopedia-like). Injected when opening Challenges modal so subnav works without opening Cyclopedia first. */
-const CHALLENGES_SUBNAV_CSS = '.challenges-subnav { display: flex; gap: 0; margin-bottom: 0; width: 100%; } nav.challenges-subnav > button.challenges-btn, nav.challenges-subnav > button.challenges-btn:hover, nav.challenges-subnav > button.challenges-btn:focus { background: url(\'' + window.BAAssets.url('background-regular') + '\') repeat !important; border: 6px solid transparent !important; border-color: #ffe066 !important; border-image: url(\'' + window.BAAssets.url('4-frame') + '\') 6 fill stretch !important; color: var(--theme-text, #e6d7b0) !important; font-weight: 700 !important; border-radius: 0 !important; box-sizing: border-box !important; transition: color 0.2s, border-image 0.1s !important; font-family: \'Trebuchet MS\', \'Arial Black\', Arial, sans-serif !important; outline: none !important; position: relative !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; font-size: 16px !important; padding: 7px 24px !important; cursor: pointer; flex: 1 1 0; min-width: 0; } nav.challenges-subnav > button.challenges-btn.active { border-image: url(\'' + window.BAAssets.url('1-frame-pressed') + '\') 6 fill stretch !important; } nav.challenges-subnav > button.challenges-btn[data-tab="help"] { width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important; max-width: 42px !important; max-height: 42px !important; flex: 0 0 42px !important; padding: 0 !important; margin-left: 20px !important; }';
-const OBSERVER_DEBOUNCE_DELAY = 250;
-const OBSERVER_MIN_INTERVAL = 100;
+function createChallengesElement(tag, className, text) {
+  var el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+/**
+ * Leaderboard table. headers: [text | { text, number: true }]; number columns are right-aligned.
+ * rows: [{ cells: [text | Node | { text, title }], own, onContextMenu }]; `own` marks the player's row.
+ */
+function createChallengesTable(headers, rows) {
+  var table = createChallengesElement('table', 'challenges-table');
+  var columnClass = function(index) { return headers[index].number ? 'challenges-number' : ''; };
+  var head = createChallengesElement('tr');
+  headers.forEach(function(header, index) {
+    head.appendChild(createChallengesElement('th', columnClass(index), header.text != null ? header.text : header));
+  });
+  table.appendChild(head);
+  rows.forEach(function(row) {
+    var tr = createChallengesElement('tr', row.own ? 'challenges-me' : '');
+    row.cells.forEach(function(cell, index) {
+      var td = createChallengesElement('td', columnClass(index));
+      if (isChallengeDomNode(cell)) {
+        td.appendChild(cell);
+      } else if (cell && typeof cell === 'object') {
+        td.textContent = cell.text;
+        td.title = cell.title || '';
+        if (cell.title) td.style.cursor = 'help';
+      } else {
+        td.textContent = cell;
+      }
+      tr.appendChild(td);
+    });
+    if (row.onContextMenu) tr.addEventListener('contextmenu', row.onContextMenu);
+    table.appendChild(tr);
+  });
+  return table;
+}
+
 const HEADER_BUTTON_CHECK_INTERVAL = 1000;
 
 // Challenge start logic (random map + creatures + CustomBattle)
@@ -58,6 +155,9 @@ const CHALLENGE_EQUIP_TIER_MIN = 1;
 const CHALLENGE_EQUIP_TIER_MAX = 5;
 const CHALLENGE_EQUIP_GAMEID_MAX = 300;
 const CHALLENGE_LEADERBOARD_TOP = 10;
+const CHALLENGE_LEADERBOARD_SAVE_ATTEMPTS = 5;
+const CHALLENGE_LEADERBOARD_RETRY_MS = 500;
+const CHALLENGE_FIREBASE_TIMEOUT_MS = 15 * 1000;
 /** Max villain creatures per challenge roll (1 to this value, inclusive). */
 const CHALLENGE_MAX_VILLAINS = 10;
 /** Player arsenal for solo/PvPvE challenges: count, level, and gene value per stat. */
@@ -124,18 +224,8 @@ function getCurrentPlayerName() {
   return 'Unknown';
 }
 
-function challengesModTranslate(key, fallback) {
-  try {
-    if (typeof context !== 'undefined' && context.api && context.api.i18n && typeof context.api.i18n.t === 'function') {
-      var s = context.api.i18n.t(key);
-      if (s && typeof s === 'string' && s !== key && s.indexOf('mods.') !== 0) return s;
-    }
-  } catch (e) {}
-  return fallback != null ? fallback : key;
-}
-
-function challengesText(key) {
-  return challengesModTranslate(key);
+function challengesText(key, params) {
+  return context.api.i18n.t(key, params);
 }
 
 var CHALLENGE_PROFILE_URL_BASE = 'https://bestiaryarena.com/profile/';
@@ -163,12 +253,12 @@ function createChallengePlayerProfileLink(playerName, options) {
     el.target = '_blank';
     el.rel = 'noopener noreferrer';
     el.textContent = name;
-    el.title = challengesText('mods.challenges.openProfileTitle').replace('{name}', name);
+    el.title = challengesText('mods.challenges.openProfileTitle', { name });
   } else {
     el = document.createElement('span');
     el.textContent = name || (options.emptyText != null ? options.emptyText : '—');
   }
-  el.style.cssText = options.style || ('color:' + CHALLENGE_COLORS.PRIMARY + '; text-decoration:none; cursor:pointer;');
+  el.style.cssText = options.style || ('color:' + CHALLENGE_GOLD + '; text-decoration:none; cursor:pointer;');
   if (!isChallengeLinkablePlayerName(name)) el.style.cursor = 'default';
   if (options.className) el.className = options.className;
   return el;
@@ -200,43 +290,26 @@ function isChallengeDomNode(value) {
   return !!(value && typeof value === 'object' && value.nodeType);
 }
 
+/** Every call rejects when Firebase does not answer with success: a failed read must never look like an empty database. */
 var ChallengeFirebaseService = {
-  get: function(path, defaultReturn) {
-    defaultReturn = defaultReturn !== undefined ? defaultReturn : null;
-    return fetch(path + '.json').then(function(r) {
-      if (!r.ok) return r.status === 404 ? defaultReturn : Promise.reject(new Error('GET ' + r.status));
-      return r.json();
-    }).catch(function(err) {
-      console.warn('[Challenges Mod] Firebase GET error:', err);
-      return defaultReturn;
-    });
+  request: async function(path, method, data) {
+    var options = { method: method, signal: AbortSignal.timeout(CHALLENGE_FIREBASE_TIMEOUT_MS) };
+    if (data !== undefined) {
+      options.headers = { 'Content-Type': 'application/json' };
+      options.body = JSON.stringify(data);
+    }
+    var response = await fetch(path + '.json', options);
+    if (!response.ok) throw new Error(method + ' ' + response.status);
+    return response.json();
   },
-  put: function(path, data) {
-    return fetch(path + '.json', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    }).then(function(r) {
-      if (!r.ok) return Promise.reject(new Error('PUT ' + r.status));
-      return r.json();
-    });
+  /** defaultReturn is for a path that holds nothing. */
+  get: async function(path, defaultReturn) {
+    var value = await this.request(path, 'GET');
+    return value != null ? value : (defaultReturn !== undefined ? defaultReturn : null);
   },
-  delete: function(path) {
-    return fetch(path + '.json', { method: 'DELETE' }).then(function(r) {
-      if (!r.ok) return Promise.reject(new Error('DELETE ' + r.status));
-      return undefined;
-    });
-  },
-  patch: function(path, data) {
-    return fetch(path + '.json', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    }).then(function(r) {
-      if (!r.ok) return Promise.reject(new Error('PATCH ' + r.status));
-      return r.json();
-    });
-  }
+  put: function(path, data) { return this.request(path, 'PUT', data); },
+  patch: function(path, data) { return this.request(path, 'PATCH', data); },
+  delete: function(path) { return this.request(path, 'DELETE'); }
 };
 
 /** Firebase keys cannot contain . $ # [ ] / — sanitize for queue paths */
@@ -258,23 +331,37 @@ function getMultiplayerQueuePath() { return CHALLENGE_MULTIPLAYER_BASE + '/queue
 function getMultiplayerMatchesPath() { return CHALLENGE_MULTIPLAYER_BASE + '/matches'; }
 function getMultiplayerPlayerMatchesPath() { return CHALLENGE_MULTIPLAYER_BASE + '/playerMatches'; }
 function getMultiplayerRatingsPath() { return CHALLENGE_MULTIPLAYER_BASE + '/ratings'; }
+function getMultiplayerMatchPath(matchId) { return getMultiplayerMatchesPath() + '/' + matchId; }
 
-/** Delete match document and both playerMatches entries so neither player sees a stale match when re-joining queue. */
-function deleteCompletedMatchFromFirebase(matchId) {
-  if (!matchId || typeof matchId !== 'string') return;
-  var keys = getMatchPlayerKeys(matchId);
-  var matchPath = CHALLENGE_MULTIPLAYER_BASE + '/matches/' + matchId;
-  var pmPath = getMultiplayerPlayerMatchesPath();
-  function doDelete() {
-    ChallengeFirebaseService.delete(matchPath).catch(function() {});
-    if (keys[0]) ChallengeFirebaseService.delete(pmPath + '/' + keys[0]).catch(function() {});
-    if (keys[1]) ChallengeFirebaseService.delete(pmPath + '/' + keys[1]).catch(function() {});
-  }
-  if (CHALLENGE_MP_MATCH_DELETE_DELAY_MS > 0 && typeof setTimeout === 'function') {
-    setTimeout(doDelete, CHALLENGE_MP_MATCH_DELETE_DELAY_MS);
-  } else {
-    doDelete();
-  }
+/** Deletes without waiting for the answer; a failure is only logged. */
+function removeMultiplayerPath(path) {
+  return ChallengeFirebaseService.delete(path).catch(function(err) {
+    console.warn('[Challenges MP] delete failed', path, err);
+  });
+}
+
+/** Deletes a match and both playerMatches entries that point to it. */
+function deleteMatchRecords(matchId) {
+  removeMultiplayerPath(getMultiplayerMatchPath(matchId));
+  getMatchPlayerKeys(matchId).forEach(function(key) {
+    removeMultiplayerPath(getMultiplayerPlayerMatchesPath() + '/' + key);
+  });
+}
+
+/**
+ * After a finished match: this player's own pointer goes at once, so joining the queue again cannot find the old match.
+ * The match itself stays a while for the other player's last poll. A rematch has the same id, so it is only deleted
+ * when it is still the same match.
+ */
+function deleteCompletedMatchFromFirebase(matchId, myKey, createdAt) {
+  removeMultiplayerPath(getMultiplayerPlayerMatchesPath() + '/' + myKey);
+  setTimeout(function() {
+    ChallengeFirebaseService.get(getMultiplayerMatchPath(matchId)).then(function(match) {
+      if (match && match.createdAt === createdAt) deleteMatchRecords(matchId);
+    }).catch(function(err) {
+      console.warn('[Challenges MP] could not delete the finished match', err);
+    });
+  }, CHALLENGE_MP_MATCH_DELETE_DELAY_MS);
 }
 
 /** Build result payload from cached match scores (both players must have numeric scores). */
@@ -293,19 +380,7 @@ function buildMultiplayerResultDataFromContext(ctx) {
 function finishMultiplayerMatch(ctx, resultData, ratingsUpdate) {
   if (!ctx || ctx.resultShown) return;
   ctx.resultShown = true;
-  if (challengeMultiplayerScorePollIntervalId != null) {
-    clearInterval(challengeMultiplayerScorePollIntervalId);
-    challengeMultiplayerScorePollIntervalId = null;
-  }
-  if (challengeMultiplayerToastIntervalId != null) {
-    clearInterval(challengeMultiplayerToastIntervalId);
-    challengeMultiplayerToastIntervalId = null;
-  }
-  if (challengeMultiplayerTimerId != null) {
-    clearTimeout(challengeMultiplayerTimerId);
-    challengeMultiplayerTimerId = null;
-  }
-  removeChallengesPersistentToast();
+  stopMultiplayerChallengeToast();
   if (resultData) {
     if (ratingsUpdate) {
       updateMultiplayerRatingsAfterMatch(resultData.key1, resultData.key2, resultData.name1, resultData.name2, resultData.score1, resultData.score2).then(function() {
@@ -402,43 +477,114 @@ function loadMultiplayerRatingLeaderboard() {
   });
 }
 
-/** Persistent multiplayer state across modal close/reopen. clientToken identifies this tab; matchId/myAccepted/bothAccepted for match acceptance flow. */
-var challengesMultiplayerPersisted = { inQueue: false, myKey: null, matchedOpponent: null, joinedAt: null, queueCount: 0, clientToken: null, matchId: null, myAccepted: false, bothAccepted: false, matchCreatedAt: null };
-function syncMultiplayerStateToPersisted(state) {
-  challengesMultiplayerPersisted.inQueue = state.inQueue;
-  challengesMultiplayerPersisted.myKey = state.myKey;
-  challengesMultiplayerPersisted.matchedOpponent = state.matchedOpponent;
-  challengesMultiplayerPersisted.joinedAt = state.joinedAt;
-  challengesMultiplayerPersisted.queueCount = state.queueCount != null ? state.queueCount : 0;
-  challengesMultiplayerPersisted.clientToken = state.clientToken != null ? state.clientToken : null;
-  challengesMultiplayerPersisted.matchId = state.matchId != null ? state.matchId : null;
-  challengesMultiplayerPersisted.myAccepted = state.myAccepted === true;
-  challengesMultiplayerPersisted.bothAccepted = state.bothAccepted === true;
-  challengesMultiplayerPersisted.matchCreatedAt = state.matchCreatedAt != null ? state.matchCreatedAt : null;
-  updateChallengesNavHeaderMatchAlert();
-  if (typeof window !== 'undefined' && typeof window.__challengesSyncFooter === 'function') {
-    window.__challengesSyncFooter();
-  }
-}
+/**
+ * This player's queue and match state. It lives outside the window, so the queue goes on when the window is closed.
+ * clientToken identifies this tab. Change it, then call onMultiplayerStateChanged().
+ */
+var multiplayerState = {};
+clearMultiplayerStateFields(multiplayerState);
+/** Locale key: why the player is not in the queue (error, expired match). */
+var multiplayerNotice = null;
+var multiplayerJoining = false;
+/** The queue or match toast of this state; another challenge toast may have replaced it. */
+var multiplayerStateToast = null;
+/** The one poll that runs while in the queue or while a match waits to be accepted. */
+var multiplayerPollIntervalId = null;
+var multiplayerPollPending = false;
+/** Map, enemies and arsenal of the accepted match until its battle starts; shown when the window is opened in between. */
+var multiplayerRoll = null;
+var multiplayerResultModal = null;
+
 function generateMultiplayerClientToken() {
   return 'ct_' + Date.now() + '_' + Math.random().toString(36).slice(2, 12);
 }
 
-/** Clear all queue/match state on a state object (does not stop timers or touch Firebase). */
+/** Clear all queue/match fields (does not stop timers or touch Firebase). */
 function clearMultiplayerStateFields(state) {
-  if (!state) return;
-  state.myKey = null;
-  state.inQueue = false;
-  state.matchedOpponent = null;
-  state.joinedAt = null;
-  state.queueCount = 0;
-  state.clientToken = null;
-  state.matchId = null;
-  state.myAccepted = false;
-  state.bothAccepted = false;
-  state.matchCreatedAt = null;
-  if (state === challengesMultiplayerPersisted) {
-    updateChallengesNavHeaderMatchAlert();
+  Object.assign(state, {
+    myKey: null, inQueue: false, matchedOpponent: null, joinedAt: null, queueCount: 0, clientToken: null,
+    matchId: null, myAccepted: false, bothAccepted: false, matchCreatedAt: null
+  });
+}
+
+/** Shows the current state in the top nav, the toast and the open window. */
+function onMultiplayerStateChanged() {
+  updateChallengesNavHeaderMatchAlert();
+  updateMultiplayerStateToast();
+  if (challengesWindow) challengesWindow.refresh();
+}
+
+/** Back to "not in the queue". noticeKey: why, shown in the window. */
+function resetMultiplayerState(noticeKey) {
+  stopMultiplayerPoll();
+  clearMultiplayerStateFields(multiplayerState);
+  multiplayerJoining = false;
+  multiplayerNotice = noticeKey || null;
+  onMultiplayerStateChanged();
+}
+
+function stopMultiplayerPoll() {
+  clearInterval(multiplayerPollIntervalId);
+  multiplayerPollIntervalId = null;
+}
+
+/** Runs poll() now and every second. A slow answer delays the next request instead of piling up. */
+function startMultiplayerPoll(poll) {
+  stopMultiplayerPoll();
+  function tick() {
+    onMultiplayerStateChanged();
+    if (multiplayerPollPending) return;
+    multiplayerPollPending = true;
+    poll().catch(function(err) {
+      console.warn('[Challenges MP] poll failed, trying again', err);
+    }).finally(function() {
+      multiplayerPollPending = false;
+    });
+  }
+  multiplayerPollIntervalId = setInterval(tick, CHALLENGE_MP_QUEUE_POLL_MS);
+  tick();
+}
+
+function getMultiplayerAcceptSecondsLeft() {
+  var elapsed = Date.now() - (multiplayerState.matchCreatedAt || Date.now());
+  return Math.max(0, Math.ceil((CHALLENGE_MP_ACCEPT_DEADLINE_MS - elapsed) / 1000));
+}
+
+function getMultiplayerWaitTime() {
+  return formatTimeRemainingMs(Date.now() - (multiplayerState.joinedAt || Date.now()));
+}
+
+/** Keeps the queue or match toast in step with the state. */
+function updateMultiplayerStateToast() {
+  var state = multiplayerState;
+  var message = null;
+  var needsAccept = false;
+  if (state.matchId && state.bothAccepted) {
+    message = challengesText('mods.challenges.multiplayer.matchAccepted');
+  } else if (state.matchId) {
+    needsAccept = !state.myAccepted;
+    message = buildChallengeTemplateWithProfileName(
+      challengesText(needsAccept ? 'mods.challenges.multiplayer.acceptMatchPromptWithin' : 'mods.challenges.multiplayer.waitingForAcceptWithin'),
+      state.matchedOpponent,
+      { n: getMultiplayerAcceptSecondsLeft() }
+    );
+  } else if (state.inQueue) {
+    message = challengesText('mods.challenges.multiplayer.queueStatus', { count: state.queueCount, time: getMultiplayerWaitTime() });
+  }
+  var shown = multiplayerStateToast && multiplayerStateToast === challengesPersistentToastHandle;
+  if (!message) {
+    if (shown) removeChallengesPersistentToast();
+    multiplayerStateToast = null;
+  } else if (shown) {
+    multiplayerStateToast.updateMessage(message);
+    multiplayerStateToast.setAcceptVisible(needsAccept);
+  } else if (!challengesPersistentToastHandle || state.matchId) {
+    // While only waiting, the toast of a running solo challenge keeps its place
+    multiplayerStateToast = showChallengesToast(message, {
+      showAccept: needsAccept,
+      acceptLabel: challengesText('mods.challenges.multiplayer.acceptMatch'),
+      onClose: leaveMultiplayerQueue
+    });
   }
 }
 
@@ -474,15 +620,16 @@ function syncCachedMatchPlayersFromMatch(cachedMatch, match, matchId) {
   return cm;
 }
 
-/** Set state when matched with an opponent (creator or non-creator). matchCreatedAt optional (for accept countdown; see CHALLENGE_MP_ACCEPT_DEADLINE_MS). */
-function setMatchedState(state, opponent, matchId, matchCreatedAt) {
-  if (!state) return;
-  state.matchedOpponent = opponent;
-  state.matchId = matchId != null ? matchId : null;
-  state.myAccepted = false;
-  state.bothAccepted = false;
-  state.inQueue = false;
-  state.matchCreatedAt = (matchCreatedAt != null && typeof matchCreatedAt === 'number') ? matchCreatedAt : null;
+/** A match was found or created: poll it until both players accept or the time is up. */
+function startMultiplayerMatch(opponent, matchId, createdAt) {
+  console.log('[Challenges MP] matched with', opponent, matchId);
+  challengeMpRollStartedForMatchId = null;
+  challengeMpRollWriteStartedForMatchId = null;
+  Object.assign(multiplayerState, {
+    inQueue: false, matchedOpponent: opponent, matchId: matchId, myAccepted: false, bothAccepted: false,
+    matchCreatedAt: typeof createdAt === 'number' ? createdAt : Date.now()
+  });
+  startMultiplayerPoll(pollMultiplayerAcceptance);
 }
 
 var CHALLENGE_MP_ROLL_DELAY_MS = 5000;
@@ -493,10 +640,9 @@ var challengeMpRollStartedForMatchId = null;
 var challengeMpRollWriteStartedForMatchId = null;
 var CHALLENGE_MP_TIME_LIMIT_MS = 3 * 60 * 1000; // 3 minutes
 var CHALLENGE_MP_ACCEPT_DEADLINE_MS = 30 * 1000; // time to accept match; after that remove from queue / re-queue if one accepted
-var CHALLENGE_MP_QUEUE_POLL_MS = 1000; // Firebase GET /queue while in matchmaking (1s; e.g. after toast Join)
-var CHALLENGE_MP_QUEUE_UI_TICK_MS = 1000; // refresh wait time (m:ss) every second while in queue
-/** While matched (accept phase): poll Firebase match doc every 1s so countdown + accept state stay current. */
-var CHALLENGE_MP_ACCEPT_POLL_MS = 1000;
+var CHALLENGE_MP_QUEUE_POLL_MS = 1000; // poll while in the queue or while a match waits to be accepted
+/** How often the PvPvE tab counts the waiting players while this player is not in the queue. */
+var CHALLENGE_MP_WAITING_COUNT_MS = 5000;
 var CHALLENGE_MP_SCORE_POLL_MS = 2000;
 var CHALLENGE_MP_TOAST_UPDATE_MS = 1000; // live toast (vs opponent · countdown) refresh every 1s
 /** Delay before deleting completed match so the other client can poll final scores. */
@@ -517,95 +663,59 @@ var challengeMultiplayerQueueWatchFirstTimeoutId = null;
 /** True when Firebase queue has other player(s) waiting (updated by queue watch poll). */
 var challengesNavOthersInQueue = false;
 
-function isMultiplayerQueueWatchDebug() {
-  return typeof window !== 'undefined' && window.__challengesQueueWatchDebug === true;
+/** Waiting players, longest wait first: [{ key, playerName, joinedAt, clientToken }]. */
+function collectMultiplayerQueueEntries(queueData) {
+  return Object.entries(queueData || {})
+    .filter(function([, entry]) { return entry && entry.playerName != null && entry.joinedAt != null; })
+    .map(function([key, entry]) {
+      return { key: key, playerName: String(entry.playerName), joinedAt: entry.joinedAt, clientToken: entry.clientToken };
+    })
+    .sort(function(a, b) { return a.joinedAt - b.joinedAt; });
 }
 
-function shouldQueueWatchIncludeSelf() {
-  return typeof window !== 'undefined' && window.__challengesQueueWatchIncludeSelf === true;
+function collectOtherPlayersInQueue(queueData) {
+  var myKey = sanitizeFirebaseKeyForChallenges((getCurrentPlayerName() || '').trim());
+  return collectMultiplayerQueueEntries(queueData).filter(function(entry) { return entry.key !== myKey; });
 }
 
-/** Other players waiting in the multiplayer queue (excludes self unless debug include-self). */
-function collectMultiplayerQueueWatcherEntries(queueData) {
-  var myName = (getCurrentPlayerName() || '').trim();
-  var myKey = myName && myName !== 'Unknown' ? sanitizeFirebaseKeyForChallenges(myName) : null;
-  var includeSelf = shouldQueueWatchIncludeSelf();
-  var entries = [];
-  if (queueData && typeof queueData === 'object') {
-    Object.keys(queueData).forEach(function(k) {
-      var v = queueData[k];
-      if (!v || v.playerName == null || v.joinedAt == null) return;
-      if (!includeSelf && myKey && k === myKey) return;
-      entries.push({ key: k, playerName: String(v.playerName), joinedAt: v.joinedAt, clientToken: v.clientToken != null ? String(v.clientToken) : '' });
-    });
-  }
-  entries.sort(function(a, b) { return (a.joinedAt || 0) - (b.joinedAt || 0); });
-  return entries;
-}
-
-function syncChallengesNavOthersInQueueFromEntries(entries) {
-  challengesNavOthersInQueue = entries.length > 0;
-  updateChallengesNavHeaderMatchAlert();
-}
-
-/** Background check: toast when other players are in the multiplayer queue. Same snapshot = no repeat toast.
- *  Debug: set window.__challengesQueueWatchDebug = true for console logs each poll.
- *  Solo test toast: window.__challengesQueueWatchIncludeSelf = true (count yourself as "others").
- *  Manual poll: window.__challengesPollMultiplayerQueueWatch && window.__challengesPollMultiplayerQueueWatch()
- */
+/** Background check: toast when other players wait in the queue, once per set of waiting players. Paused in a hidden tab. */
 function pollMultiplayerQueueForToast() {
-  if (typeof ChallengeFirebaseService === 'undefined' || typeof ChallengeFirebaseService.get !== 'function') {
-    if (isMultiplayerQueueWatchDebug()) console.log('[Challenges MP]', 'queueWatch: skipped (ChallengeFirebaseService missing)');
-    return;
-  }
-  var queuePath = getMultiplayerQueuePath();
-  ChallengeFirebaseService.get(queuePath, {}).then(function(queueData) {
-    var myName = (getCurrentPlayerName() || '').trim();
-    var myKey = myName && myName !== 'Unknown' ? sanitizeFirebaseKeyForChallenges(myName) : null;
-    var includeSelf = shouldQueueWatchIncludeSelf();
-    var entries = collectMultiplayerQueueWatcherEntries(queueData);
-    var rawKeyCount = queueData && typeof queueData === 'object' ? Object.keys(queueData).length : 0;
-    syncChallengesNavOthersInQueueFromEntries(entries);
-    if (entries.length === 0) {
-      lastMultiplayerQueueToastFingerprint = null;
-      if (isMultiplayerQueueWatchDebug()) {
-        console.log('[Challenges MP]', 'queueWatch: poll', queuePath, { rawKeys: rawKeyCount, others: 0, includeSelf: includeSelf, myKey: myKey || null, resetFingerprint: true });
-      }
-      return;
-    }
+  if (document.hidden || multiplayerState.inQueue || multiplayerState.matchId) return;
+  ChallengeFirebaseService.get(getMultiplayerQueuePath(), {}).then(function(queueData) {
+    var entries = collectOtherPlayersInQueue(queueData);
+    challengesNavOthersInQueue = entries.length > 0;
+    updateChallengesNavHeaderMatchAlert();
     var fingerprint = entries.map(function(e) { return e.key + ':' + e.joinedAt + ':' + e.clientToken; }).join('|');
-    var sameAsLast = fingerprint === lastMultiplayerQueueToastFingerprint;
-    if (sameAsLast) {
-      if (isMultiplayerQueueWatchDebug()) {
-        console.log('[Challenges MP]', 'queueWatch: poll', queuePath, { rawKeys: rawKeyCount, others: entries.length, sameFingerprint: true, noToast: true });
-      }
-      return;
+    if (fingerprint && fingerprint !== lastMultiplayerQueueToastFingerprint) {
+      showChallengesToast('', { duration: CHALLENGE_QUEUE_WATCH_TOAST_MS, withJoinLink: true });
     }
     lastMultiplayerQueueToastFingerprint = fingerprint;
-    if (isMultiplayerQueueWatchDebug()) {
-      console.log('[Challenges MP]', 'queueWatch: poll', queuePath, { rawKeys: rawKeyCount, others: entries.length, toast: true, withJoinLink: true });
-    }
-    showChallengesToast('', { duration: CHALLENGE_QUEUE_WATCH_TOAST_MS, withJoinLink: true });
   }).catch(function(err) {
-    console.warn('[Challenges MP]', 'queueWatch: error', queuePath, err);
+    console.warn('[Challenges MP] queue watch failed', err);
   });
 }
 
 function startMultiplayerQueueWatchInterval() {
-  if (typeof setInterval === 'undefined') return;
-  if (challengeMultiplayerQueueWatchIntervalId != null) {
-    clearInterval(challengeMultiplayerQueueWatchIntervalId);
-    challengeMultiplayerQueueWatchIntervalId = null;
-  }
-  if (challengeMultiplayerQueueWatchFirstTimeoutId != null) {
-    clearTimeout(challengeMultiplayerQueueWatchFirstTimeoutId);
-    challengeMultiplayerQueueWatchFirstTimeoutId = null;
-  }
+  stopMultiplayerQueueWatch();
   challengeMultiplayerQueueWatchIntervalId = setInterval(pollMultiplayerQueueForToast, CHALLENGE_MP_QUEUE_WATCH_MS);
-  challengeMultiplayerQueueWatchFirstTimeoutId = setTimeout(function() {
-    challengeMultiplayerQueueWatchFirstTimeoutId = null;
-    pollMultiplayerQueueForToast();
-  }, CHALLENGE_MP_QUEUE_WATCH_FIRST_MS);
+  challengeMultiplayerQueueWatchFirstTimeoutId = setTimeout(pollMultiplayerQueueForToast, CHALLENGE_MP_QUEUE_WATCH_FIRST_MS);
+}
+
+function stopMultiplayerQueueWatch() {
+  clearInterval(challengeMultiplayerQueueWatchIntervalId);
+  clearTimeout(challengeMultiplayerQueueWatchFirstTimeoutId);
+}
+
+/** Placed creatures of the player in the running challenge. */
+function countPlacedChallengeAllies() {
+  try {
+    if (challengeBattle && typeof challengeBattle.countPlayerAllyCreatures === 'function') {
+      return challengeBattle.countPlayerAllyCreatures();
+    }
+    return getCreaturesAliveFromBoardState() || 0;
+  } catch (e) {
+    return 0;
+  }
 }
 
 function formatTimeRemainingMs(ms) {
@@ -625,26 +735,13 @@ function buildMultiplayerLiveToastMessage(ctx) {
   var s1 = (ctx.cachedMatch && ctx.cachedMatch.scores && typeof ctx.cachedMatch.scores[keys[0]] === 'number') ? ctx.cachedMatch.scores[keys[0]] : '—';
   var s2 = (ctx.cachedMatch && ctx.cachedMatch.scores && typeof ctx.cachedMatch.scores[keys[1]] === 'number') ? ctx.cachedMatch.scores[keys[1]] : '—';
   var alliesAllowedText = (ctx && typeof ctx.alliesAllowed === 'number')
-    ? (function() {
-        var placed = 0;
-        try {
-          if (challengeBattle && typeof challengeBattle.countPlayerAllyCreatures === 'function') {
-            placed = challengeBattle.countPlayerAllyCreatures();
-          } else {
-            var fromBoard = getCreaturesAliveFromBoardState();
-            placed = typeof fromBoard === 'number' ? fromBoard : 0;
-          }
-        } catch (e) {
-          placed = 0;
-        }
-        return placed + '/' + ctx.alliesAllowed;
-      })()
+    ? countPlacedChallengeAllies() + '/' + ctx.alliesAllowed
     : '—';
   var wrap = document.createElement('div');
   wrap.style.whiteSpace = 'pre-line';
   wrap.appendChild(document.createTextNode(
-    challengesText('mods.challenges.multiplayer.liveToastTime').replace('{time}', timeStr) + '\n' +
-    challengesText('mods.challenges.creaturesAllowed').replace('{n}', alliesAllowedText) + '\n'
+    challengesText('mods.challenges.multiplayer.liveToastTime', { time: timeStr }) + '\n' +
+    challengesText('mods.challenges.creaturesAllowed', { n: alliesAllowedText }) + '\n'
   ));
   wrap.appendChild(createChallengePlayerProfileLink(name1));
   wrap.appendChild(document.createTextNode(': ' + s1 + '\n'));
@@ -654,19 +751,7 @@ function buildMultiplayerLiveToastMessage(ctx) {
 }
 
 function buildSoloCreaturesAllowedToastMessage(alliesAllowed) {
-  var max = typeof alliesAllowed === 'number' ? alliesAllowed : 0;
-  var placed = 0;
-  try {
-    if (challengeBattle && typeof challengeBattle.countPlayerAllyCreatures === 'function') {
-      placed = challengeBattle.countPlayerAllyCreatures();
-    } else {
-      var fromBoard = getCreaturesAliveFromBoardState();
-      placed = typeof fromBoard === 'number' ? fromBoard : 0;
-    }
-  } catch (e) {
-    placed = 0;
-  }
-  return challengesText('mods.challenges.creaturesAllowed').replace('{n}', placed + '/' + max);
+  return challengesText('mods.challenges.creaturesAllowed', { n: countPlacedChallengeAllies() + '/' + (alliesAllowed || 0) });
 }
 
 var soloChallengeAlliesAllowed = null;
@@ -718,16 +803,8 @@ function startSoloChallengeLiveToast(alliesAllowed) {
 }
 
 function stopSoloChallengeToast() {
-  if (soloChallengeToastBoardUnsub) {
-    try {
-      if (typeof soloChallengeToastBoardUnsub.unsubscribe === 'function') {
-        soloChallengeToastBoardUnsub.unsubscribe();
-      } else if (typeof soloChallengeToastBoardUnsub === 'function') {
-        soloChallengeToastBoardUnsub();
-      }
-    } catch (e) {}
-    soloChallengeToastBoardUnsub = null;
-  }
+  context.api.util.unsubscribe(soloChallengeToastBoardUnsub);
+  soloChallengeToastBoardUnsub = null;
   soloChallengeAlliesAllowed = null;
   removeChallengesPersistentToast();
 }
@@ -749,46 +826,19 @@ function pollMultiplayerMatchScores() {
   var matchPath = CHALLENGE_MULTIPLAYER_BASE + '/matches/' + ctx.matchId;
   ChallengeFirebaseService.get(matchPath, null).then(function(match) {
     if (!challengeMultiplayerContext || challengeMultiplayerContext.matchId !== ctx.matchId) return;
+    var keys = getMatchPlayerKeys(ctx.matchId);
     if (!match) {
       var resultFromCache = buildMultiplayerResultDataFromContext(ctx);
       if (resultFromCache) {
         finishMultiplayerMatch(ctx, resultFromCache, false);
-        if (typeof window !== 'undefined' && window.__challengesRefreshMultiplayerLeaderboard) window.__challengesRefreshMultiplayerLeaderboard();
+        reloadShownScores();
         return;
       }
-      if (ctx.submittedAt) {
-        /* We finished; match was removed after normal completion — not a forfeit. */
-        if (challengeMultiplayerScorePollIntervalId != null) {
-          clearInterval(challengeMultiplayerScorePollIntervalId);
-          challengeMultiplayerScorePollIntervalId = null;
-        }
-        if (challengeMultiplayerToastIntervalId != null) {
-          clearInterval(challengeMultiplayerToastIntervalId);
-          challengeMultiplayerToastIntervalId = null;
-        }
-        if (challengeMultiplayerTimerId != null) {
-          clearTimeout(challengeMultiplayerTimerId);
-          challengeMultiplayerTimerId = null;
-        }
-        removeChallengesPersistentToast();
-        if (typeof window !== 'undefined' && window.__challengesRefreshMultiplayerLeaderboard) window.__challengesRefreshMultiplayerLeaderboard();
-        challengeMultiplayerContext = null;
-        return;
-      }
-      var keys = getMatchPlayerKeys(ctx.matchId);
-      if (challengeMultiplayerScorePollIntervalId != null) {
-        clearInterval(challengeMultiplayerScorePollIntervalId);
-        challengeMultiplayerScorePollIntervalId = null;
-      }
-      if (challengeMultiplayerToastIntervalId != null) {
-        clearInterval(challengeMultiplayerToastIntervalId);
-        challengeMultiplayerToastIntervalId = null;
-      }
-      if (challengeMultiplayerTimerId != null) {
-        clearTimeout(challengeMultiplayerTimerId);
-        challengeMultiplayerTimerId = null;
-      }
-      removeChallengesPersistentToast();
+      stopMultiplayerChallengeToast();
+      challengeMultiplayerContext = null;
+      reloadShownScores();
+      // We finished and the match was removed after its normal end: not a forfeit
+      if (ctx.submittedAt) return;
       var oppKey = (keys.length >= 2 && ctx.myKey) ? (keys[0] === ctx.myKey ? keys[1] : keys[0]) : null;
       var oppName = oppKey ? (getMatchPlayerNameForKey(ctx.cachedMatch, oppKey) || (ctx.opponentName && String(ctx.opponentName).trim()) || oppKey) : challengesText('mods.challenges.opponentFallback');
       var winByForfeitTemplate = challengesText('mods.challenges.multiplayer.winByForfeitWithOpponent');
@@ -797,12 +847,9 @@ function pollMultiplayerMatchScores() {
         String(oppName).trim() || challengesText('mods.challenges.opponentFallback')
       );
       showChallengesToast(winByForfeitMsg, { duration: 10000 });
-      if (typeof window !== 'undefined' && window.__challengesRefreshMultiplayerLeaderboard) window.__challengesRefreshMultiplayerLeaderboard();
-      challengeMultiplayerContext = null;
       return;
     }
     var scores = (match && match.scores && typeof match.scores === 'object') ? match.scores : {};
-    var keys = getMatchPlayerKeys(ctx.matchId);
     if (keys.length < 2) return;
     ctx.cachedMatch = syncCachedMatchPlayersFromMatch(ctx.cachedMatch, match, ctx.matchId);
     ctx.cachedMatch.scores = { [keys[0]]: scores[keys[0]], [keys[1]]: scores[keys[1]] };
@@ -814,100 +861,41 @@ function pollMultiplayerMatchScores() {
       if (!name1) name1 = keys[0];
       if (!name2) name2 = keys[1];
       var resultData = { score1: scores[keys[0]], score2: scores[keys[1]], key1: keys[0], key2: keys[1], name1: name1, name2: name2 };
-      var completedMatchId = ctx.matchId;
       var ratingsAlreadyApplied = !!(match && match.ratingsApplied);
       if (!ratingsAlreadyApplied) {
         ChallengeFirebaseService.patch(matchPath, { ratingsApplied: true }).catch(function() {});
       }
       finishMultiplayerMatch(ctx, resultData, !ratingsAlreadyApplied);
-      deleteCompletedMatchFromFirebase(completedMatchId);
+      deleteCompletedMatchFromFirebase(ctx.matchId, ctx.myKey, match.createdAt);
       return;
     }
     if (ctx.startTime && (Date.now() - ctx.startTime) >= CHALLENGE_MP_TIME_LIMIT_MS) {
-      var timeUpMatchId = ctx.matchId;
       finishMultiplayerMatch(ctx, null, false);
-      deleteCompletedMatchFromFirebase(timeUpMatchId);
+      deleteCompletedMatchFromFirebase(ctx.matchId, ctx.myKey, match.createdAt);
       return;
     }
     updateMultiplayerChallengeToast();
+  }).catch(function(err) {
+    // No answer is not a forfeit: the next poll tries again
+    console.warn('[Challenges MP] could not read the match', err);
   });
 }
 
+/** Shows new highscores and ratings in the open window. */
+function reloadShownScores() {
+  if (challengesWindow) challengesWindow.reloadScores();
+}
+
+/** Ends the live part of a match: score poll, countdown and toast. */
 function stopMultiplayerChallengeToast() {
   challengeMpRollStartedForMatchId = null;
-  if (challengeMultiplayerToastIntervalId != null) {
-    clearInterval(challengeMultiplayerToastIntervalId);
-    challengeMultiplayerToastIntervalId = null;
-  }
-  if (challengeMultiplayerScorePollIntervalId != null) {
-    clearInterval(challengeMultiplayerScorePollIntervalId);
-    challengeMultiplayerScorePollIntervalId = null;
-  }
+  clearInterval(challengeMultiplayerToastIntervalId);
+  clearInterval(challengeMultiplayerScorePollIntervalId);
+  clearTimeout(challengeMultiplayerTimerId);
+  challengeMultiplayerToastIntervalId = null;
+  challengeMultiplayerScorePollIntervalId = null;
+  challengeMultiplayerTimerId = null;
   removeChallengesPersistentToast();
-}
-
-function ensureChallengesModalOpenOnMultiplayerTab(onReady) {
-  function finish() {
-    if (typeof window !== 'undefined' && window.__challengesSetActiveTab) {
-      window.__challengesSetActiveTab(1);
-    }
-    if (typeof onReady === 'function') {
-      setTimeout(onReady, 0);
-    }
-  }
-  if (!isChallengesModalOpen()) {
-    if (typeof openChallengesModal === 'function') openChallengesModal(1);
-    setTimeout(finish, 50);
-  } else {
-    finish();
-  }
-}
-
-function waitForChallengesMpUiReady(onReady, maxAttempts) {
-  var attempts = 0;
-  var limit = maxAttempts != null ? maxAttempts : 80;
-  function tryReady() {
-    if (typeof window !== 'undefined'
-        && typeof window.__challengesRunMultiplayerRoll === 'function'
-        && typeof window.__challengesMpSetRollResult === 'function') {
-      onReady();
-      return;
-    }
-    attempts++;
-    if (attempts >= limit) {
-      console.warn('[Challenges MP] MP UI not ready after wait; continuing without reel animation');
-      onReady();
-      return;
-    }
-    setTimeout(tryReady, 50);
-  }
-  ensureChallengesModalOpenOnMultiplayerTab(tryReady);
-}
-
-function openChallengesModalMultiplayerAndJoinQueue() {
-  try {
-    function tabAndJoin() {
-      if (typeof window !== 'undefined' && window.__challengesSetActiveTab) window.__challengesSetActiveTab(1);
-      var attempts = 0;
-      function tryJoin() {
-        if (typeof window !== 'undefined' && typeof window.__challengesMultiplayerDoJoin === 'function') {
-          window.__challengesMultiplayerDoJoin();
-          return;
-        }
-        attempts++;
-        if (attempts < 40) setTimeout(tryJoin, 50);
-      }
-      setTimeout(tryJoin, 0);
-    }
-    if (!isChallengesModalOpen()) {
-      if (typeof openChallengesModal === 'function') openChallengesModal();
-      setTimeout(tabAndJoin, 250);
-    } else {
-      tabAndJoin();
-    }
-  } catch (e) {
-    console.warn('[Challenges Mod] openChallengesModalMultiplayerAndJoinQueue', e);
-  }
 }
 
 function normalizeVillainSpecsArray(specs) {
@@ -919,28 +907,16 @@ function normalizeVillainSpecsArray(specs) {
 }
 
 function runMultiplayerRollThenStart(roomId, roomName, villainSpecs, matchId, myKey, opponentName, allyGameIds, allyEquips) {
-  var specs = normalizeVillainSpecsArray(villainSpecs);
-  if (!roomId || !specs.length) {
-    showChallengeToastNotification(challengesText('mods.challenges.toast.invalidRoll'), undefined, 'error');
-    return;
-  }
-  if (matchId) challengeMpRollStartedForMatchId = matchId;
-  villainSpecs = specs;
-  console.log('[Challenges MP] runMultiplayerRollThenStart', roomId, villainSpecs.length, 'villains', matchId);
+  multiplayerRoll = { roomId: roomId, roomName: roomName, villains: villainSpecs, allyGameIds: allyGameIds, allyEquips: allyEquips };
 
   function doAfterRoll() {
     var diff = computeChallengeDifficulty(villainSpecs);
-    var expectedScore = computeChallengeExpectedScore(diff.difficulty, 'A', 500, allyGameIds, allyEquips, villainSpecs);
-    if (typeof window !== 'undefined' && window.__challengesMpSetRollResult) {
-      window.__challengesMpSetRollResult(roomId, roomName, villainSpecs, diff, expectedScore, allyGameIds, allyEquips);
-    }
     setTimeout(function() {
-      clearMultiplayerStateFields(challengesMultiplayerPersisted);
+      if (!multiplayerRoll) return; // the mod was turned off meanwhile
+      multiplayerRoll = null;
+      resetMultiplayerState();
       if (matchId && myKey) {
-        if (challengeMultiplayerTimerId != null) {
-          clearTimeout(challengeMultiplayerTimerId);
-          challengeMultiplayerTimerId = null;
-        }
+        clearTimeout(challengeMultiplayerTimerId);
         var startTime = Date.now();
         challengeMultiplayerContext = {
           matchId: matchId,
@@ -985,13 +961,8 @@ function runMultiplayerRollThenStart(roomId, roomName, villainSpecs, matchId, my
     }, CHALLENGE_MP_ROLL_DELAY_MS);
   }
 
-  waitForChallengesMpUiReady(function() {
-    if (typeof window !== 'undefined' && window.__challengesRunMultiplayerRoll) {
-      window.__challengesRunMultiplayerRoll(roomId, roomName, specs, doAfterRoll, allyGameIds, allyEquips);
-    } else {
-      doAfterRoll();
-    }
-  });
+  showMultiplayerTab();
+  challengesWindow.playMultiplayerRoll(multiplayerRoll).then(doAfterRoll);
 }
 
 /** Submit multiplayer score. Live toast stays visible; pollMultiplayerMatchScores will detect both scores and show result. scoreOverride: if a number (including 0), use it; otherwise compute from current board (for time-up). */
@@ -1007,14 +978,14 @@ function onMultiplayerTimeLimitReached(scoreOverride) {
     score = computeMultiplayerScoreFromBoardState(alliesAllowed, difficulty);
   }
   var matchPath = CHALLENGE_MULTIPLAYER_BASE + '/matches/' + ctx.matchId;
-  var t = (typeof context !== 'undefined' && context.api && context.api.i18n && typeof context.api.i18n.t === 'function') ? context.api.i18n.t.bind(context.api.i18n) : function(k) { return k; };
-  ChallengeFirebaseService.get(matchPath, null).then(function(match) {
+  const t = (key, params) => context.api.i18n.t(key, params);
+  ChallengeFirebaseService.get(matchPath).catch(function() {
+    return null; // only the names are missing then; the score can still be sent
+  }).then(function(match) {
     ctx.cachedMatch = syncCachedMatchPlayersFromMatch(ctx.cachedMatch, match, ctx.matchId);
     ctx.cachedMatch.scores = ctx.cachedMatch.scores || {};
-    var scores = (match && match.scores && typeof match.scores === 'object') ? Object.assign({}, match.scores) : {};
-    scores[ctx.myKey] = score;
     console.log('[Challenges MP] submit score', { matchId: ctx.matchId, myKey: ctx.myKey, score: score });
-    return ChallengeFirebaseService.patch(matchPath, { scores: scores });
+    return ChallengeFirebaseService.patch(matchPath + '/scores', { [ctx.myKey]: score });
   }).then(function() {
     ctx.submittedAt = ctx.submittedAt || Date.now();
     ctx.cachedMatch = ctx.cachedMatch || {};
@@ -1024,7 +995,7 @@ function onMultiplayerTimeLimitReached(scoreOverride) {
   }).catch(function(err) {
     console.warn('[Challenges MP] submit score error', err);
     stopMultiplayerChallengeToast();
-    showChallengeToastNotification(t('mods.challenges.multiplayer.submitError') || 'Could not submit score.', undefined, 'error');
+    showChallengeToastNotification(t('mods.challenges.multiplayer.submitError'), undefined, 'error');
     challengeMultiplayerContext = null;
   });
 }
@@ -1042,18 +1013,21 @@ function showMultiplayerResult(ctx, data) {
   var resultTitle = myScore > otherScore ? challengesText('mods.challenges.multiplayer.youWin')
     : myScore < otherScore ? challengesText('mods.challenges.multiplayer.youLose')
     : challengesText('mods.challenges.multiplayer.draw');
-  var resultColor = myScore > otherScore ? '#22c55e' : myScore < otherScore ? '#ef4444' : '#e6d7b0';
+  var resultColor = myScore > otherScore ? CHALLENGE_GREEN : myScore < otherScore ? CHALLENGE_RED : CHALLENGE_GOLD;
 
   var wrap = document.createElement('div');
-  wrap.style.cssText = 'padding: 12px 16px; text-align: center;';
+  wrap.className = window.BAPanelStyle.classes.inset;
+  wrap.style.cssText = 'padding: 10px 14px; text-align: center;';
   var headline = document.createElement('p');
   headline.textContent = resultTitle;
-  headline.style.cssText = 'margin: 0 0 16px 0; font-size: 20px; font-weight: bold; color: ' + resultColor + ';';
+  headline.className = 'pixel-font-16';
+  headline.style.cssText = 'margin: 0 0 12px 0; color: ' + resultColor + ';';
   wrap.appendChild(headline);
 
   function scoreRow(name, score) {
     var p = document.createElement('p');
-    p.style.cssText = 'margin: 8px 0; font-size: 15px; color: #e6d7b0;';
+    p.className = 'pixel-font-14';
+    p.style.margin = '6px 0';
     p.appendChild(createChallengePlayerProfileLink(name));
     p.appendChild(document.createTextNode(': ' + score));
     return p;
@@ -1062,20 +1036,20 @@ function showMultiplayerResult(ctx, data) {
   wrap.appendChild(scoreRow(name2, data.score2));
 
   var api = (typeof context !== 'undefined' && context && context.api) ? context.api : (typeof window !== 'undefined' && window.BestiaryModAPI) ? window.BestiaryModAPI : null;
-  var opened = openModal(api, {
-    title: challengesText('mods.challenges.title'),
+  multiplayerResultModal = openModal(api, {
+    title: challengesText('mods.challenges.modName'),
     content: wrap,
     buttons: [{
       text: challengesText('common.close'),
       primary: true,
       onClick: function() {
-        if (typeof window !== 'undefined' && window.__challengesRefreshMultiplayerLeaderboard) window.__challengesRefreshMultiplayerLeaderboard();
-        ensureChallengesModalOpenOnMultiplayerTab();
+        // After this dialog has closed: opening the window would close it a second time
+        setTimeout(showMultiplayerTab, 0);
       }
     }]
   });
 
-  if (!opened) {
+  if (!multiplayerResultModal) {
     var scoresAndResult = document.createElement('div');
     scoresAndResult.style.whiteSpace = 'pre-line';
     scoresAndResult.appendChild(createChallengePlayerProfileLink(name1));
@@ -1083,14 +1057,10 @@ function showMultiplayerResult(ctx, data) {
     scoresAndResult.appendChild(createChallengePlayerProfileLink(name2));
     scoresAndResult.appendChild(document.createTextNode(': ' + data.score2 + '\n' + resultTitle));
     showChallengesToast(scoresAndResult, { duration: 6000, messageColor: resultColor });
-    if (typeof window !== 'undefined') {
-      window.setTimeout(function() {
-        ensureChallengesModalOpenOnMultiplayerTab();
-      }, 5000);
-    }
+    setTimeout(showMultiplayerTab, 5000);
   }
 
-  if (typeof window !== 'undefined' && window.__challengesRefreshMultiplayerLeaderboard) window.__challengesRefreshMultiplayerLeaderboard();
+  reloadShownScores();
 }
 
 /** When both players accepted: chooser writes roll to Firebase; both poll until complete then run the same synced reel animation. */
@@ -1106,9 +1076,8 @@ function handleMultiplayerMatchReady(matchId, myKey) {
   }
   var keysPreview = getMatchPlayerKeys(matchId);
   console.log('[Challenges MP] handleMultiplayerMatchReady', matchId, myKey, 'chooser=', myKey === keysPreview[0]);
-  ensureChallengesModalOpenOnMultiplayerTab(function() {
-    startMultiplayerMatchRollSync(matchId, myKey);
-  });
+  showMultiplayerTab();
+  startMultiplayerMatchRollSync(matchId, myKey);
 }
 
 function startMultiplayerMatchRollSync(matchId, myKey) {
@@ -1125,6 +1094,14 @@ function startMultiplayerMatchRollSync(matchId, myKey) {
       clearInterval(pollTimer);
       pollTimer = null;
     }
+  }
+
+  /** The roll cannot happen: say why and end the match, so the player can join the queue again. */
+  function abortRoll(message) {
+    stopPoll();
+    resetMultiplayerState();
+    deleteMatchRecords(matchId);
+    showChallengeToastNotification(message, undefined, 'error');
   }
 
   function opponentFromMatch(match) {
@@ -1160,61 +1137,42 @@ function startMultiplayerMatchRollSync(matchId, myKey) {
   function chooserWriteFullRoll(match) {
     if (challengeMpRollWriteStartedForMatchId === matchId) return;
     challengeMpRollWriteStartedForMatchId = matchId;
-    var allRooms = getAllRoomsForReel();
-    if (!allRooms || !allRooms.length) {
-      challengeMpRollWriteStartedForMatchId = null;
-      showChallengeToastNotification(challengesText('mods.challenges.toast.noMaps'), undefined, 'error');
-      return;
-    }
-    var picked = pickRandomFromArray(allRooms, 1)[0];
-    var roomId = picked.roomId;
-    var roomName = picked.roomName || roomId;
-    var villainSpecs = pickRandomCreatureSpecsForRoom(roomId);
-    if (!villainSpecs || !villainSpecs.length) {
-      challengeMpRollWriteStartedForMatchId = null;
-      showChallengeToastNotification(challengesText('mods.challenges.toast.rollCreaturesFailed'), undefined, 'error');
-      return;
-    }
-    var arsenalCount = getChallengePlayerArsenalCount(villainSpecs);
-    var allyGameIds = pickRandomUniqueChallengePlayerGameIds(arsenalCount);
-    if (!allyGameIds.length) {
-      challengeMpRollWriteStartedForMatchId = null;
-      showChallengeToastNotification(challengesText('mods.challenges.toast.rollPlayerCreaturesFailed'), undefined, 'error');
-      return;
-    }
-    var allyEquips = pickRandomChallengePlayerEquips(arsenalCount);
-    if (!allyEquips.length) {
-      challengeMpRollWriteStartedForMatchId = null;
-      showChallengeToastNotification(challengesText('mods.challenges.toast.rollPlayerEquipmentFailed'), undefined, 'error');
+    var roll;
+    try {
+      var rooms = getAllRoomsForReel();
+      if (!rooms.length) throw new Error(challengesText('mods.challenges.toast.noMaps'));
+      roll = rollChallengeForRoom(pickRandomFromArray(rooms, 1)[0].roomId);
+    } catch (error) {
+      console.error('[Challenges MP] chooser roll failed', error);
+      abortRoll(error.message);
       return;
     }
     var chosenAt = Date.now();
-    console.log('[Challenges MP] chooser writing full roll', roomId, villainSpecs.length, 'villains', arsenalCount, 'arsenal slots');
+    console.log('[Challenges MP] chooser writing full roll', roll.roomId, roll.villains.length, 'villains', roll.allyGameIds.length, 'arsenal slots');
     ChallengeFirebaseService.patch(matchPath, {
-      chosenRoomId: roomId,
-      chosenRoomName: roomName,
-      chosenVillainSpecs: villainSpecs,
-      chosenAllyGameIds: allyGameIds,
-      chosenAllyEquips: allyEquips,
+      chosenRoomId: roll.roomId,
+      chosenRoomName: roll.roomName,
+      chosenVillainSpecs: roll.villains,
+      chosenAllyGameIds: roll.allyGameIds,
+      chosenAllyEquips: roll.allyEquips,
       chosenAt: chosenAt
     }).then(function() {
       startRollFromSync(match, {
-        specs: villainSpecs,
-        arsenalCount: arsenalCount,
-        rawIdCount: allyGameIds.length,
-        rawEquipCount: allyEquips.length,
-        allyIds: allyGameIds,
-        allyEquips: allyEquips,
+        specs: roll.villains,
+        arsenalCount: roll.allyGameIds.length,
+        rawIdCount: roll.allyGameIds.length,
+        rawEquipCount: roll.allyEquips.length,
+        allyIds: roll.allyGameIds,
+        allyEquips: roll.allyEquips,
         complete: true,
         stale: false,
-        roomId: roomId,
-        roomName: roomName,
+        roomId: roll.roomId,
+        roomName: roll.roomName,
         chosenAt: chosenAt
       });
     }).catch(function(err) {
-      challengeMpRollWriteStartedForMatchId = null;
       console.warn('[Challenges MP] chooser PATCH full roll failed', err);
-      showChallengeToastNotification(challengesText('mods.challenges.toast.syncRollFailed'), undefined, 'error');
+      abortRoll(challengesText('mods.challenges.toast.syncRollFailed'));
     });
   }
 
@@ -1281,166 +1239,215 @@ function startMultiplayerMatchRollSync(matchId, myKey) {
         sync.stale ? '(stale — chooser will re-roll)' : '');
     }
     if (pollCount >= maxPolls) {
-      stopPoll();
       console.warn('[Challenges MP] timed out waiting for chooser roll from Firebase');
-      showChallengeToastNotification(challengesText('mods.challenges.toast.opponentRollTimeout'), undefined, 'error');
+      abortRoll(challengesText('mods.challenges.toast.opponentRollTimeout'));
     }
   }
 
-  ChallengeFirebaseService.get(matchPath, null).then(function(match) {
-    onMatchPoll(match || {});
-    if (challengeMpRollStartedForMatchId === matchId) return;
-    pollTimer = setInterval(function() {
-      if (challengeMpRollStartedForMatchId === matchId) {
-        stopPoll();
-        return;
-      }
-      ChallengeFirebaseService.get(matchPath, null).then(function(m) {
-        onMatchPoll(m || {});
-      });
-    }, CHALLENGE_MP_ROLL_POLL_MS);
+  var pollPending = false;
+  function poll() {
+    if (challengeMpRollStartedForMatchId === matchId) {
+      stopPoll();
+      return;
+    }
+    if (pollPending) return;
+    pollPending = true;
+    ChallengeFirebaseService.get(matchPath, {}).then(onMatchPoll).catch(function(err) {
+      console.warn('[Challenges MP] could not read the roll', err);
+    }).finally(function() {
+      pollPending = false;
+    });
+  }
+  pollTimer = setInterval(poll, CHALLENGE_MP_ROLL_POLL_MS);
+  poll();
+}
+
+// =======================
+// 2b. Multiplayer queue: join, leave, find a match, accept it
+// =======================
+
+function joinMultiplayerQueue() {
+  if (multiplayerJoining || multiplayerState.inQueue || multiplayerState.matchId) return;
+  var name = (getCurrentPlayerName() || '').trim();
+  if (!name || name === 'Unknown') {
+    resetMultiplayerState('mods.challenges.multiplayer.needPlayerName');
+    return;
+  }
+  var key = sanitizeFirebaseKeyForChallenges(name);
+  var joinedAt = Date.now();
+  var clientToken = generateMultiplayerClientToken();
+  resetMultiplayerState();
+  multiplayerJoining = true;
+  onMultiplayerStateChanged();
+  // A pointer left from an earlier match would be taken for a new one
+  ChallengeFirebaseService.delete(getMultiplayerPlayerMatchesPath() + '/' + key).then(function() {
+    return ChallengeFirebaseService.put(getMultiplayerQueuePath() + '/' + key, { playerName: name, joinedAt: joinedAt, clientToken: clientToken });
+  }).then(function() {
+    console.log('[Challenges MP] joined the queue as', name);
+    multiplayerJoining = false;
+    Object.assign(multiplayerState, { myKey: key, inQueue: true, joinedAt: joinedAt, clientToken: clientToken, queueCount: 1 });
+    ensureMultiplayerRating(key, name);
+    startMultiplayerPoll(pollMultiplayerQueue);
+  }).catch(function(err) {
+    console.warn('[Challenges MP] could not join the queue', err);
+    resetMultiplayerState('mods.challenges.multiplayer.queueError');
   });
 }
 
-// Matchmaking toasts use the unified showChallengesToast (same container as other challenge toasts).
-function showChallengesMatchmakingToast(message, options) {
-  options = options || {};
-  return showChallengesToast(message, {
-    showAccept: options.showAccept === true,
-    acceptLabel: options.acceptLabel,
-    onClose: function() {
-      if (typeof window !== 'undefined' && window.__challengesMultiplayerDoLeave) window.__challengesMultiplayerDoLeave();
-      removeChallengesPersistentToast();
+/** Leaves the queue, or declines a match that is not accepted by both yet. */
+function leaveMultiplayerQueue() {
+  var key = multiplayerState.myKey;
+  var matchId = multiplayerState.bothAccepted ? null : multiplayerState.matchId;
+  console.log('[Challenges MP] leaving the queue', key, matchId);
+  resetMultiplayerState();
+  if (key) removeMultiplayerPath(getMultiplayerQueuePath() + '/' + key);
+  if (matchId) deleteMatchRecords(matchId);
+}
+
+function pollMultiplayerQueue() {
+  var token = multiplayerState.clientToken;
+  var myKey = multiplayerState.myKey;
+  return Promise.all([
+    ChallengeFirebaseService.get(getMultiplayerQueuePath(), {}),
+    ChallengeFirebaseService.get(getMultiplayerPlayerMatchesPath() + '/' + myKey)
+  ]).then(function([queue, myMatch]) {
+    if (!multiplayerState.inQueue || multiplayerState.clientToken !== token) return;
+    if (myMatch && myMatch.matchId && myMatch.opponent) {
+      startMultiplayerMatch(myMatch.opponent, myMatch.matchId, myMatch.createdAt);
+      return;
+    }
+    if (queue[myKey] && queue[myKey].clientToken && queue[myKey].clientToken !== token) {
+      console.log('[Challenges MP] another tab took over the place in the queue');
+      resetMultiplayerState('mods.challenges.multiplayer.alreadyInQueueElsewhere');
+      return;
+    }
+    var entries = collectMultiplayerQueueEntries(queue);
+    multiplayerState.queueCount = entries.length;
+    if (entries.length >= 2) return createMultiplayerMatch(entries[0], entries[1]);
+  });
+}
+
+/** Any waiting player pairs the two who wait longest. */
+function createMultiplayerMatch(a, b) {
+  var players = [a, b].sort(function(x, y) { return x.key < y.key ? -1 : 1; });
+  var matchId = players[0].key + '_' + players[1].key;
+  var now = Date.now();
+  var playerMatchesPath = getMultiplayerPlayerMatchesPath();
+  console.log('[Challenges MP] creating match', matchId);
+  return ChallengeFirebaseService.put(getMultiplayerMatchPath(matchId), {
+    player1: players[0].playerName,
+    player2: players[1].playerName,
+    player1Key: players[0].key,
+    player2Key: players[1].key,
+    createdAt: now
+  }).then(function() {
+    return Promise.all([
+      ChallengeFirebaseService.put(playerMatchesPath + '/' + a.key, { matchId: matchId, opponent: b.playerName, createdAt: now }),
+      ChallengeFirebaseService.put(playerMatchesPath + '/' + b.key, { matchId: matchId, opponent: a.playerName, createdAt: now })
+    ]);
+  }).then(function() {
+    removeMultiplayerPath(getMultiplayerQueuePath() + '/' + a.key);
+    removeMultiplayerPath(getMultiplayerQueuePath() + '/' + b.key);
+    var opponent = multiplayerState.myKey === a.key ? b : multiplayerState.myKey === b.key ? a : null;
+    if (opponent && multiplayerState.inQueue) startMultiplayerMatch(opponent.playerName, matchId, now);
+  });
+}
+
+function acceptMultiplayerMatch() {
+  var matchId = multiplayerState.matchId;
+  var myKey = multiplayerState.myKey;
+  if (!matchId || multiplayerState.myAccepted) return;
+  ChallengeFirebaseService.get(getMultiplayerMatchPath(matchId)).then(function(match) {
+    // Gone: the other player declined. The poll sees it too and ends this match.
+    if (!match) return;
+    return ChallengeFirebaseService.patch(getMultiplayerMatchPath(matchId) + '/acceptances', { [myKey]: true }).then(function() {
+      if (multiplayerState.matchId !== matchId) return;
+      console.log('[Challenges MP] accepted match', matchId);
+      multiplayerState.myAccepted = true;
+      onMultiplayerStateChanged();
+    });
+  }).catch(function(err) {
+    console.warn('[Challenges MP] could not accept the match', err);
+    showChallengeToastNotification(challengesText('mods.challenges.multiplayer.acceptError'), undefined, 'error');
+  });
+}
+
+function pollMultiplayerAcceptance() {
+  var matchId = multiplayerState.matchId;
+  var myKey = multiplayerState.myKey;
+  return ChallengeFirebaseService.get(getMultiplayerMatchPath(matchId)).then(function(match) {
+    if (multiplayerState.matchId !== matchId || multiplayerState.bothAccepted) return;
+    var acceptances = (match && match.acceptances) || {};
+    if (getMatchPlayerKeys(matchId).every(function(key) { return acceptances[key]; })) {
+      console.log('[Challenges MP] both players accepted', matchId);
+      stopMultiplayerPoll();
+      multiplayerState.bothAccepted = true;
+      onMultiplayerStateChanged();
+      handleMultiplayerMatchReady(matchId, myKey);
+    } else if (!match || getMultiplayerAcceptSecondsLeft() === 0) {
+      endUnacceptedMultiplayerMatch(matchId);
     }
   });
 }
-if (typeof window !== 'undefined') {
-  window.__challengesMultiplayerDoLeave = function() {
-    var key = challengesMultiplayerPersisted.myKey;
-    if (!key) return;
-    clearMultiplayerStateFields(challengesMultiplayerPersisted);
-    ChallengeFirebaseService.delete(getMultiplayerQueuePath() + '/' + key).catch(function() {});
-    ChallengeFirebaseService.delete(getMultiplayerPlayerMatchesPath() + '/' + key).catch(function() {});
-    removeChallengesPersistentToast();
-  };
+
+/** The time is up or the match is gone. A player who accepted goes back to the queue. */
+function endUnacceptedMultiplayerMatch(matchId) {
+  var requeue = multiplayerState.myAccepted;
+  console.log('[Challenges MP] match was not accepted by both', matchId, 'requeue:', requeue);
+  resetMultiplayerState('mods.challenges.multiplayer.matchExpired');
+  deleteMatchRecords(matchId);
+  if (requeue) {
+    joinMultiplayerQueue();
+    showChallengeToastNotification(challengesText('mods.challenges.multiplayer.matchExpiredRequeued'));
+  }
 }
 
 /**
- * Reset local multiplayer state and clear this player's queue/match from Firebase so the mod
- * starts on a clean slate. Called on script init, then retried at 500ms/2000ms in case the
- * player name isn't resolved yet on the first attempt - multiplayerSlateClearedForCurrentPlayer
- * short-circuits those retries once an earlier call already did the Firebase cleanup, so a normal
- * load (name available immediately) doesn't repeat the same get+delete cycle two extra times.
+ * Clears what an earlier page load of this player left in Firebase: the queue entry and a match that never ended.
+ * A match that was already rolled counts as lost. Retried because the player name may not be known at once.
  */
 var multiplayerSlateClearedForCurrentPlayer = false;
 function clearMultiplayerSlateForCurrentPlayer() {
   if (multiplayerSlateClearedForCurrentPlayer) return;
-  clearMultiplayerStateFields(challengesMultiplayerPersisted);
   var name = (getCurrentPlayerName() || '').trim();
-  if (!name || name === 'Unknown') {
-    console.log('[Challenges MP]','clearSlate: no player name, skipped Firebase');
-    if (typeof console !== 'undefined' && console.log) {
-      console.log('[Challenges Mod] Multiplayer slate: local state reset. Player name not set yet — Firebase cleanup will retry.');
-    }
-    return;
-  }
+  if (!name || name === 'Unknown') return;
   multiplayerSlateClearedForCurrentPlayer = true;
   var key = sanitizeFirebaseKeyForChallenges(name);
-  var queuePath = getMultiplayerQueuePath() + '/' + key;
-  var playerMatchPath = getMultiplayerPlayerMatchesPath() + '/' + key;
-  var matchesPath = CHALLENGE_MULTIPLAYER_BASE + '/matches';
-  if (typeof console !== 'undefined' && console.log) {
-    console.log('[Challenges Mod] Multiplayer slate: clearing Firebase for', name, '(queue + playerMatch + match).');
-  }
-  function doDeleteMatchAndPlayerMatches(matchId, opponentKey) {
-    var matchDocPath = matchesPath + '/' + matchId;
-    var opponentMatchPath = getMultiplayerPlayerMatchesPath() + '/' + opponentKey;
-    console.log('[Challenges MP]','clearSlate: removing match', matchId, 'and both playerMatch entries');
-    ChallengeFirebaseService.delete(matchDocPath).catch(function() {});
-    ChallengeFirebaseService.delete(opponentMatchPath).catch(function() {});
-  }
-  ChallengeFirebaseService.get(playerMatchPath, null).then(function(myMatch) {
-    if (myMatch && myMatch.matchId && myMatch.opponent) {
-      var opponentKey = sanitizeFirebaseKeyForChallenges(myMatch.opponent);
-      var matchDocPathForGet = matchesPath + '/' + myMatch.matchId;
-      ChallengeFirebaseService.get(matchDocPathForGet, null).then(function(match) {
-        if (match && (match.chosenRoomId || (match.scores && typeof match.scores === 'object'))) {
-          var keys = getMatchPlayerKeys(myMatch.matchId);
-          var oppKey = (keys[0] === key) ? keys[1] : keys[0];
-          var oppName = (match.player1Key === oppKey) ? (match.player1 || oppKey) : (match.player2 || oppKey);
-          var scores = (match.scores && typeof match.scores === 'object') ? Object.assign({}, match.scores) : {};
-          scores[key] = 0;
-          if (typeof console !== 'undefined' && console.log) {
-            console.log('[Challenges MP] forfeit (clearSlate)', { matchId: myMatch.matchId, refresherKey: key, refresherName: name, opponentKey: oppKey, opponentName: oppName, ratingsUpdate: { key1: oppKey, name1: oppName, key2: key, name2: name, score1: 1, score2: 0 } });
-          }
-          ChallengeFirebaseService.patch(matchDocPathForGet, { scores: scores }).then(function() {
-            return updateMultiplayerRatingsAfterMatch(oppKey, key, oppName, name, 1, 0);
-          }).then(function() {
-            doDeleteMatchAndPlayerMatches(myMatch.matchId, opponentKey);
-            ChallengeFirebaseService.delete(queuePath).catch(function() {});
-            ChallengeFirebaseService.delete(playerMatchPath).catch(function() {});
-          }).catch(function(err) {
-            console.warn('[Challenges MP] clearSlate: forfeit failed', err);
-            doDeleteMatchAndPlayerMatches(myMatch.matchId, opponentKey);
-            ChallengeFirebaseService.delete(queuePath).catch(function() {});
-            ChallengeFirebaseService.delete(playerMatchPath).catch(function() {});
-          });
-        } else {
-          doDeleteMatchAndPlayerMatches(myMatch.matchId, opponentKey);
-          ChallengeFirebaseService.delete(queuePath).catch(function() {});
-          ChallengeFirebaseService.delete(playerMatchPath).catch(function() {});
-        }
-      }).catch(function() {
-        doDeleteMatchAndPlayerMatches(myMatch.matchId, opponentKey);
-        ChallengeFirebaseService.delete(queuePath).catch(function() {});
-        ChallengeFirebaseService.delete(playerMatchPath).catch(function() {});
-      });
-    } else {
-      ChallengeFirebaseService.get(matchesPath, {}).then(function(matchesData) {
-        if (matchesData && typeof matchesData === 'object') {
-          Object.keys(matchesData).forEach(function(matchId) {
-            var m = matchesData[matchId];
-            if (!m || (m.player1 !== name && m.player2 !== name)) return;
-            var other = (m.player1 === name ? m.player2 : m.player1);
-            var opponentKey = sanitizeFirebaseKeyForChallenges(other);
-            console.log('[Challenges MP]','clearSlate: found orphan match via matches scan', matchId);
-            doDeleteMatchAndPlayerMatches(matchId, opponentKey);
-          });
-        }
-      });
-    }
-    ChallengeFirebaseService.delete(queuePath).catch(function() {});
-    ChallengeFirebaseService.delete(playerMatchPath).catch(function() {});
-  }).catch(function() {
-    ChallengeFirebaseService.get(matchesPath, {}).then(function(matchesData) {
-      if (matchesData && typeof matchesData === 'object') {
-        Object.keys(matchesData).forEach(function(matchId) {
-          var m = matchesData[matchId];
-          if (!m || (m.player1 !== name && m.player2 !== name)) return;
-          var other = (m.player1 === name ? m.player2 : m.player1);
-          var opponentKey = sanitizeFirebaseKeyForChallenges(other);
-          doDeleteMatchAndPlayerMatches(matchId, opponentKey);
-        });
-      }
+  removeMultiplayerPath(getMultiplayerQueuePath() + '/' + key);
+  ChallengeFirebaseService.get(getMultiplayerPlayerMatchesPath() + '/' + key).then(function(myMatch) {
+    if (!myMatch || !myMatch.matchId) return;
+    return ChallengeFirebaseService.get(getMultiplayerMatchPath(myMatch.matchId)).then(function(match) {
+      return match ? forfeitUnfinishedMatch(myMatch.matchId, match, key, name) : null;
+    }).catch(function(err) {
+      console.warn('[Challenges MP] could not forfeit the unfinished match', err);
+    }).then(function() {
+      // Joined the queue meanwhile and got a new match: that one stays
+      if (multiplayerState.matchId !== myMatch.matchId) deleteMatchRecords(myMatch.matchId);
     });
-    ChallengeFirebaseService.delete(queuePath).catch(function() {});
-    ChallengeFirebaseService.delete(playerMatchPath).catch(function() {});
+  }).catch(function(err) {
+    console.warn('[Challenges MP] could not look for an unfinished match', err);
+  });
+}
+
+function forfeitUnfinishedMatch(matchId, match, myKey, myName) {
+  var scores = match.scores || {};
+  var keys = getMatchPlayerKeys(matchId);
+  var finished = match.ratingsApplied || keys.every(function(key) { return typeof scores[key] === 'number'; });
+  if (finished || !(match.chosenRoomId || match.scores)) return null;
+  var opponentKey = keys[0] === myKey ? keys[1] : keys[0];
+  console.log('[Challenges MP] forfeiting the unfinished match', matchId);
+  return ChallengeFirebaseService.patch(getMultiplayerMatchPath(matchId), { ['scores/' + myKey]: 0, ratingsApplied: true }).then(function() {
+    return updateMultiplayerRatingsAfterMatch(opponentKey, myKey, getMatchPlayerNameForKey(match, opponentKey), myName, 1, 0);
   });
 }
 
 clearMultiplayerSlateForCurrentPlayer();
-if (typeof setTimeout !== 'undefined') {
-  setTimeout(clearMultiplayerSlateForCurrentPlayer, 500);
-  setTimeout(clearMultiplayerSlateForCurrentPlayer, 2000);
-}
-if (typeof window !== 'undefined') {
-  window.__challengesPollMultiplayerQueueWatch = pollMultiplayerQueueForToast;
-  window.__challengesOpenMultiplayerAndJoin = openChallengesModalMultiplayerAndJoinQueue;
-}
+setTimeout(clearMultiplayerSlateForCurrentPlayer, 500);
+setTimeout(clearMultiplayerSlateForCurrentPlayer, 2000);
 startMultiplayerQueueWatchInterval();
 
 /**
- * Save a challenge run: if it makes global top 10, update Firebase; otherwise save locally only.
+ * Saves a finished run as a personal record and, when it is good enough, in the global top 10.
  * @param {{ name: string, mapName: string, difficulty: number, score: number, replay: string, ticks?: number, grade?: string }} run
  */
 function saveChallengeRunToLeaderboard(run) {
@@ -1457,37 +1464,65 @@ function saveChallengeRunToLeaderboard(run) {
     playerArsenalMapMax: run.playerArsenalMapMax,
     playerArsenalItems: Array.isArray(run.playerArsenalItems) ? run.playerArsenalItems : []
   };
-  var path = getChallengeLeaderboardPath();
-  ChallengeFirebaseService.get(path, []).then(function(list) {
-    var arr = Array.isArray(list) ? list.slice() : [];
-    var merged = arr.concat([runEntry]);
-    merged.sort(function(a, b) { return (b.score - a.score); });
-    var top10 = merged.slice(0, CHALLENGE_LEADERBOARD_TOP);
-    var ourIndex = merged.findIndex(function(r) {
-      return r.name === runEntry.name && r.score === runEntry.score && (r.map || '') === (runEntry.map || '');
-    });
-    savePersonalRecordToStorage(runEntry);
-    if (ourIndex >= 0 && ourIndex < CHALLENGE_LEADERBOARD_TOP) {
-      return ChallengeFirebaseService.put(path, top10).then(function() {
-        console.log('[Challenges Mod] Global leaderboard updated with run:', run.name, run.score);
-      });
-    }
-    return Promise.resolve();
+  savePersonalRecordToStorage(runEntry);
+  return saveToGlobalTop10(runEntry).then(function(saved) {
+    if (saved) console.log('[Challenges Mod] Global leaderboard updated with run:', runEntry.name, runEntry.score);
   }).catch(function(err) {
     console.warn('[Challenges Mod] Failed to save to leaderboard:', err);
-    savePersonalRecordToStorage(runEntry);
-  });
+  }).then(reloadShownScores);
 }
 
 /**
- * Load leaderboard entries from Firebase.
+ * The top 10 is one list, so it is only written when nobody changed it since it was read (ETag); otherwise read again.
+ * Nothing is written when the read fails. Resolves to false when the run is not in the top 10.
+ */
+async function saveToGlobalTop10(runEntry) {
+  var url = getChallengeLeaderboardPath() + '.json';
+  var lastError;
+  for (var attempt = 0; attempt < CHALLENGE_LEADERBOARD_SAVE_ATTEMPTS; attempt++) {
+    if (attempt) await new Promise(function(resolve) { setTimeout(resolve, CHALLENGE_LEADERBOARD_RETRY_MS * attempt); });
+    try {
+      var read = await fetch(url, { headers: { 'X-Firebase-ETag': 'true' }, signal: AbortSignal.timeout(CHALLENGE_FIREBASE_TIMEOUT_MS) });
+      if (!read.ok) throw new Error('GET ' + read.status);
+      var etag = read.headers.get('ETag');
+      if (!etag) throw new Error('No ETag');
+      var entries = toLeaderboardEntries(await read.json());
+      // An earlier attempt was saved, but its answer got lost
+      var alreadySaved = entries.some(function(entry) {
+        return entry.name === runEntry.name && entry.score === runEntry.score && entry.replay === runEntry.replay;
+      });
+      if (attempt && alreadySaved) return true;
+      var top10 = entries
+        .concat([runEntry])
+        .sort(function(a, b) { return b.score - a.score; })
+        .slice(0, CHALLENGE_LEADERBOARD_TOP);
+      if (top10.indexOf(runEntry) < 0) return false;
+      var write = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'if-match': etag },
+        body: JSON.stringify(top10),
+        signal: AbortSignal.timeout(CHALLENGE_FIREBASE_TIMEOUT_MS)
+      });
+      if (write.ok) return true;
+      throw new Error('PUT ' + write.status);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+/** Firebase returns a list with gaps as an object. */
+function toLeaderboardEntries(value) {
+  return Object.values(value || {}).filter(Boolean);
+}
+
+/**
+ * Load leaderboard entries from Firebase, best first. Rejects when it cannot be read.
  * @returns {Promise<Array<{ name: string, map: string, difficulty: number, score: number, replay: string }>>}
  */
 function loadChallengeLeaderboard() {
-  var path = getChallengeLeaderboardPath();
-  return ChallengeFirebaseService.get(path, []).then(function(list) {
-    return Array.isArray(list) ? list : [];
-  });
+  return ChallengeFirebaseService.get(getChallengeLeaderboardPath()).then(toLeaderboardEntries);
 }
 
 /**
@@ -1568,24 +1603,14 @@ function deletePersonalRecordFromStorage(entry) {
 /** Reference to open context menu for Challenges (overlay, menu, closeMenu) - only one at a time. */
 var challengesOpenContextMenu = null;
 
-/**
- * Show a right-click context menu with "Delete run" for a personal leaderboard row.
- * @param {number} x - Client X position
- * @param {number} y - Client Y position
- * @param {{ map: string, difficulty: number, score: number, replay: string }} entry - Row data
- * @param {Function} onDelete - Called when user chooses Delete run
- * @param {Function} onClose - Called when menu closes (e.g. to refresh list)
- */
-function createDeleteRunContextMenu(x, y, entry, onDelete, onClose) {
-  if (challengesOpenContextMenu && challengesOpenContextMenu.closeMenu) {
-    challengesOpenContextMenu.closeMenu();
-  }
+/** Right-click menu with "Delete run" for a personal run. */
+function createDeleteRunContextMenu(x, y, onDelete) {
+  if (challengesOpenContextMenu) challengesOpenContextMenu.closeMenu();
   var menu = window.BAPanelStyle.contextMenu({
     x: x,
     y: y,
     onClose: function() {
       challengesOpenContextMenu = null;
-      if (onClose) onClose();
     }
   });
   menu.button(challengesText('mods.challenges.deleteRun'), function() {
@@ -1597,2623 +1622,860 @@ function createDeleteRunContextMenu(x, y, entry, onDelete, onClose) {
 }
 
 // =======================
-// 3. Modal
+// 3. Window
 // =======================
 
-function getChallengesOpenDialog() {
-  return document.querySelector('div[role="dialog"][data-challenges-dialog="1"]') ||
-    document.querySelector('div[role="dialog"][data-state="open"]') ||
-    document.querySelector('div[role="dialog"]');
-}
-
-function getChallengesDialog(modalRef) {
-  if (modalRef && modalRef.element) return modalRef.element;
-  if (modalRef instanceof HTMLElement) return modalRef;
-  return getChallengesOpenDialog();
-}
-
 let activeChallengesModal = null;
-let challengesModalLayoutCleanup = null;
-let challengesModalChromeInitialized = false;
+/** The open window, or null: { setTab(index), refresh(), playMultiplayerRoll(roll), reloadScores() } */
+var challengesWindow = null;
+
+const SOLO_TAB_INDEX = 0;
+const MULTIPLAYER_TAB_INDEX = 1;
+const HELP_TAB_INDEX = 2;
+const SPEEDRUN_TAB_INDEX = 3;
+
+const CHALLENGE_PLACEHOLDER_MAP_URL = 'https://bestiaryarena.com/assets/icons/minotaurstatue.png';
+const CHALLENGE_EMPTY_EQUIP_URL = 'https://bestiaryarena.com/assets/icons/empty-equip.png';
+const CHALLENGE_STAT_MAX = 50;
+const CHALLENGE_STATS = [
+  { key: 'hp', label: 'Hitpoints', icon: '/assets/icons/heal.png', color: 'rgb(96, 192, 96)' },
+  { key: 'ad', label: 'Attack Damage', icon: '/assets/icons/attackdamage.png', color: 'rgb(255, 128, 96)' },
+  { key: 'ap', label: 'Ability Power', icon: '/assets/icons/abilitypower.png', color: 'rgb(128, 128, 255)' },
+  { key: 'armor', label: 'Armor', icon: '/assets/icons/armor.png', color: 'rgb(224, 224, 128)' },
+  { key: 'magicResist', label: 'Magic Resist', icon: '/assets/icons/magicresist.png', color: 'rgb(192, 128, 255)' }
+];
 
 function getChallengesModalDimensions() {
   const pad = CHALLENGES_MODAL_CONFIG.viewportPadding * 2;
   return {
-    width: Math.max(
-      CHALLENGES_MODAL_CONFIG.minWidth,
-      Math.min(CHALLENGES_MODAL_CONFIG.width, window.innerWidth - pad)
-    ),
-    height: Math.max(
-      CHALLENGES_MODAL_CONFIG.minHeight,
-      Math.min(CHALLENGES_MODAL_CONFIG.height, window.innerHeight - pad)
-    )
+    width: Math.max(CHALLENGES_MODAL_CONFIG.minWidth, Math.min(CHALLENGES_MODAL_CONFIG.width, window.innerWidth - pad)),
+    height: Math.max(CHALLENGES_MODAL_CONFIG.minHeight, Math.min(CHALLENGES_MODAL_CONFIG.height, window.innerHeight - pad))
   };
 }
 
-function getChallengesColumnWidths(modalWidth) {
-  const contentWidth = Math.max(200, modalWidth - 24);
-  const desktopTotal = COL1_WIDTH + COLUMN_WIDTH + COL3_WIDTH;
-  if (contentWidth >= desktopTotal) {
-    return { col1: COL1_WIDTH, col3: COL3_WIDTH, soloOverflowX: 'hidden' };
-  }
-  const scale = contentWidth / desktopTotal;
-  return {
-    col1: Math.max(72, Math.round(COL1_WIDTH * scale)),
-    col3: Math.max(90, Math.round(COL3_WIDTH * scale)),
-    soloOverflowX: 'auto'
-  };
+function applyChallengesModalLayout() {
+  if (!activeChallengesModal) return;
+  const { width, height } = getChallengesModalDimensions();
+  Object.assign(activeChallengesModal.element.style, {
+    width: `${width}px`, minWidth: '0', maxWidth: `${width}px`,
+    height: `${height}px`, minHeight: '0', maxHeight: `${height}px`,
+    boxSizing: 'border-box'
+  });
 }
 
-function clearChallengesModalLayoutCleanup() {
-  if (challengesModalLayoutCleanup) {
-    challengesModalLayoutCleanup();
-    challengesModalLayoutCleanup = null;
-  }
-}
-
-function applyChallengesModalLayout(modalRef, contentRoot, dimensions) {
-  const dialog = getChallengesDialog(modalRef);
-  if (!dialog) return;
-
-  const { width, height } = dimensions;
-
-  dialog.style.width = `${width}px`;
-  dialog.style.minWidth = '0';
-  dialog.style.maxWidth = `${width}px`;
-  dialog.style.height = `${height}px`;
-  dialog.style.minHeight = '0';
-  dialog.style.maxHeight = `${height}px`;
-  dialog.style.boxSizing = 'border-box';
-  dialog.classList.remove('max-w-[300px]', 'w-full');
+/** Turns the loader's plain dialog into the game's panel look. Returns the two footer buttons that each tab fills. */
+function applyChallengesPanelLook(dialog) {
+  const PS = window.BAPanelStyle;
+  PS.ensureStyles();
+  const panel = dialog.firstElementChild;
+  const header = panel.querySelector(':scope > h2');
+  const body = header.nextElementSibling;
+  const footer = body.querySelector(':scope > .flex.justify-end');
   dialog.setAttribute('data-challenges-dialog', '1');
-
-  const innerWrapper = dialog.querySelector(':scope > div') || dialog.firstElementChild;
-  if (innerWrapper) {
-    Object.assign(innerWrapper.style, {
-      display: 'flex',
-      flexDirection: 'column',
-      height: '100%',
-      minHeight: '0',
-      flex: '1 1 0'
-    });
-  }
-
-  const widgetBottom = dialog.querySelector('.widget-bottom');
-  if (widgetBottom) {
-    Object.assign(widgetBottom.style, {
-      flex: '1 1 auto',
-      minHeight: '0',
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      overflow: 'hidden'
-    });
-  }
-
-  if (contentRoot) {
-    Object.assign(contentRoot.style, {
-      flex: '1 1 auto',
-      minHeight: '0',
-      height: '100%',
-      maxHeight: 'none',
-      width: '100%',
-      boxSizing: 'border-box',
-      overflow: 'hidden',
-      display: 'flex',
-      flexDirection: 'column'
-    });
-  }
-
-  const tabContent = dialog.querySelector('[data-challenges-content]');
-  if (tabContent) {
-    Object.assign(tabContent.style, {
-      flex: '1 1 0',
-      minHeight: '0',
-      overflow: 'hidden',
-      display: 'flex',
-      flexDirection: 'column'
-    });
-  }
-
-  const { col1, col3, soloOverflowX } = getChallengesColumnWidths(width);
-  dialog.querySelectorAll('.challenges-col-left').forEach(function(col) {
-    col.style.width = `${col1}px`;
-    col.style.minWidth = `${col1}px`;
-    col.style.flex = `0 0 ${col1}px`;
-  });
-  dialog.querySelectorAll('.challenges-col-right').forEach(function(col) {
-    col.style.width = `${col3}px`;
-    col.style.minWidth = `${col3}px`;
-    col.style.flex = `0 0 ${col3}px`;
-  });
-  dialog.querySelectorAll('.challenges-solo-panel, .challenges-mp-panel').forEach(function(panel) {
-    panel.style.overflowX = soloOverflowX;
-  });
+  dialog.classList.add(PS.classes.shell);
+  panel.className = PS.classes.frame;
+  header.className = `challenges-head ${PS.classes.inset} pixel-font-16 text-whiteBrightest`;
+  body.className = 'challenges-dialog-body';
+  body.style.marginTop = '0';
+  footer.previousElementSibling.remove();
+  footer.className = `challenges-foot ${PS.classes.inset}`;
+  const [secondary, primary, close] = footer.querySelectorAll('button');
+  secondary.setAttribute('data-challenges-btn', 'secondary');
+  primary.setAttribute('data-challenges-btn', 'primary');
+  close.setAttribute('data-challenges-btn', 'close');
+  setChallengesButton(close, 'button');
+  header.appendChild(PS.closeButton({ title: close.textContent, onClick: () => close.click() }));
+  return { secondary, primary };
 }
 
-function setupChallengesModalResponsiveLayout(modalRef, contentRoot, initChromeFn) {
-  clearChallengesModalLayoutCleanup();
-  activeChallengesModal = modalRef;
-  challengesModalChromeInitialized = false;
-  const apply = () => {
-    applyChallengesModalLayout(modalRef, contentRoot, getChallengesModalDimensions());
-    if (!challengesModalChromeInitialized) {
-      challengesModalChromeInitialized = true;
-      const dialog = getChallengesDialog(modalRef);
-      if (dialog && typeof initChromeFn === 'function') {
-        initChromeFn(dialog);
-      }
-    }
-  };
-  requestAnimationFrame(() => apply());
-  const onResize = () => apply();
-  window.addEventListener('resize', onResize);
-  challengesModalLayoutCleanup = () => {
-    window.removeEventListener('resize', onResize);
-    if (activeChallengesModal === modalRef) {
-      activeChallengesModal = null;
-    }
-    challengesModalChromeInitialized = false;
-    if (window.__challengesFooterQueueIntervalId) {
-      clearInterval(window.__challengesFooterQueueIntervalId);
-      window.__challengesFooterQueueIntervalId = null;
-    }
-    if (typeof window !== 'undefined') window.__challengesSyncFooter = null;
-    if (typeof window !== 'undefined') {
-      window.__challengesRunMultiplayerRoll = null;
-      window.__challengesMpSetRollResult = null;
-    }
-  };
+function openModal(challengesApi, options) {
+  return challengesApi.ui.components.createModal({ buttons: [], ...options });
 }
 
-function openModal(challengesApi, { title, width, height, content, buttons }) {
-  const options = { title, content, buttons: buttons || [] };
-  if (width != null) options.width = width;
-  if (height != null && height !== undefined) options.height = height;
-
-  if (challengesApi && challengesApi.ui && challengesApi.ui.components && challengesApi.ui.components.createModal) {
-    return challengesApi.ui.components.createModal(options);
-  }
-  if (challengesApi && typeof challengesApi.showModal === 'function') {
-    return challengesApi.showModal(options);
-  }
-  return null;
+/** Opens the window on the PvPvE tab, or switches the open window to it. */
+function showMultiplayerTab() {
+  if (challengesWindow) challengesWindow.setTab(MULTIPLAYER_TAB_INDEX);
+  else openChallengesModal(MULTIPLAYER_TAB_INDEX);
 }
 
+function openChallengesModalMultiplayerAndJoinQueue() {
+  showMultiplayerTab();
+  joinMultiplayerQueue();
+}
+
+/**
+ * Each tab is built when it is first shown. Its fill function returns
+ * { buttons() -> { secondary, primary }, onShow(), onHide(), refresh(), onClose() }; all but buttons are optional.
+ * A button is { label, onClick, disabled, look }.
+ */
 function openChallengesModal(initialTabIndex) {
-  if (!context.api || (
-    typeof context.api.showModal !== 'function' &&
-    (!context.api.ui || !context.api.ui.components)
-  )) {
-    console.error('[Challenges Mod] API not available');
-    return;
-  }
-  const api = context.api;
-  const t = function (k) {
-    return challengesModTranslate(k);
-  };
-
-  // Inject subnav styles (Cyclopedia-like) if not already present
-  if (typeof document !== 'undefined' && !document.getElementById('challenges-subnav-css')) {
-    var styleEl = document.createElement('style');
-    styleEl.id = 'challenges-subnav-css';
-    styleEl.textContent = CHALLENGES_SUBNAV_CSS;
+  const PS = window.BAPanelStyle;
+  const t = challengesText;
+  if (!document.getElementById('challenges-css')) {
+    const styleEl = createChallengesElement('style', '', CHALLENGES_CSS);
+    styleEl.id = 'challenges-css';
     document.head.appendChild(styleEl);
   }
 
-  // Outer wrapper: subnav at top, then tab content area (reference: Cyclopedia.js subnav)
-  const wrapper = document.createElement('div');
-  wrapper.className = 'challenges-modal-content';
-  Object.assign(wrapper.style, {
-    display: 'flex',
-    flexDirection: 'column',
-    width: '100%',
-    height: '100%',
-    minHeight: '0',
-    overflow: 'hidden'
-  });
-  // Stop propagation so clicks inside modal don't reach game React (prevents removeChild crash).
-  function isLoadSetupButton(target) {
-    var el = target && target.nodeType === 1 ? target : (target && target.parentElement);
-    if (!el) return false;
-    if (el.tagName === 'BUTTON' && el.getAttribute('data-challenges-action') === 'load-setup') return true;
-    if (el.closest && el.closest('button[data-challenges-action="load-setup"]')) return true;
-    return false;
-  }
-  function shouldAllowEventToTarget(e) {
-    var el = e.target && e.target.nodeType === 1 ? e.target : null;
-    if (!el) return false;
-    if (isLoadSetupButton(el)) return true;
-    if (el.closest && el.closest('.challenges-subnav')) return true;
-    if (el.closest && el.closest('[data-challenges-content]')) return true;
-    return false;
-  }
-  wrapper.addEventListener('click', function(e) {
-    if (!shouldAllowEventToTarget(e)) e.stopPropagation();
-  }, true);
-  wrapper.addEventListener('mousedown', function(e) {
-    if (!shouldAllowEventToTarget(e)) e.stopPropagation();
-  }, true);
-  wrapper.addEventListener('mouseup', function(e) {
-    if (!shouldAllowEventToTarget(e)) e.stopPropagation();
-  }, true);
-  wrapper.addEventListener('click', function(e) {
-    e.stopPropagation();
-  }, false);
+  const fillTab = {
+    [SOLO_TAB_INDEX]: fillSoloTab,
+    [MULTIPLAYER_TAB_INDEX]: fillMultiplayerTab,
+    [HELP_TAB_INDEX]: fillHelpTab,
+    [SPEEDRUN_TAB_INDEX]: fillSpeedrunTab
+  };
+  const tabs = {};
+  let activeTab = null;
+  let footerButtons = null;
 
-  // Helper: create framed box with title and body container (shared by placeholder box and matchmaking panel)
-  function createChallengesFramedBox(titleText) {
-    const box = document.createElement('div');
-    box.style.cssText = CHALLENGES_FRAME_BOX_STYLE;
-    const titleEl = document.createElement('h2');
-    titleEl.className = 'widget-top widget-top-text pixel-font-16';
-    titleEl.style.cssText = CHALLENGES_WIDGET_TITLE_STYLE;
-    const titleP = document.createElement('p');
-    titleP.style.cssText = 'margin: 0; padding: 0; text-align: center; color: ' + CHALLENGE_COLORS.TEXT + ';';
-    titleP.textContent = titleText;
-    titleEl.appendChild(titleP);
-    box.appendChild(titleEl);
-    const body = document.createElement('div');
-    body.className = 'widget-bottom pixel-font-16';
-    body.style.cssText = CHALLENGES_WIDGET_BODY_STYLE;
-    box.appendChild(body);
-    return { box: box, body: body };
-  }
-  function createPlaceholderBox(titleText, bodyHtml) {
-    const framed = createChallengesFramedBox(titleText);
-    framed.body.innerHTML = bodyHtml;
-    return framed.box;
-  }
+  const wrapper = createChallengesElement('div', 'challenges-modal-content');
+  // Clicks must not reach the game's React handlers (removeChild crash)
+  wrapper.addEventListener('click', (event) => event.stopPropagation());
+  const tabBar = PS.tabBar([
+    { id: SPEEDRUN_TAB_INDEX, label: t('mods.challenges.speedrun.title') },
+    { id: SOLO_TAB_INDEX, label: t('mods.challenges.helpPanel.soloTitle') },
+    { id: MULTIPLAYER_TAB_INDEX, label: t('mods.challenges.helpPanel.mpTitle') },
+    { id: HELP_TAB_INDEX, label: '?', title: t('mods.challenges.help') }
+  ], { onSelect: (id) => setTab(id) });
+  const content = createChallengesElement('div', 'challenges-content');
+  wrapper.append(tabBar.bar, content);
 
-  // Multiplayer queue UI and Firebase pairing (buttons live in header; this panel shows matchmaking title only)
-  function createMultiplayerQueuePanel() {
-    const framed = createChallengesFramedBox(t('mods.challenges.multiplayer.matchmaking'));
-    const box = framed.box;
-    const body = framed.body;
-    var statusEl = { style: {}, textContent: '' };
-    var joinBtn = { style: {}, textContent: '', disabled: false };
-    var leaveBtn = { style: {} };
-    var hintEl = document.createElement('p');
-    hintEl.style.cssText = 'margin: 0; font-size: 14px; color: ' + (CHALLENGE_COLORS.SECONDARY || '#888') + ';';
-    hintEl.textContent = t('mods.challenges.multiplayer.joinQueueHint');
-    body.appendChild(hintEl);
-    var matchmakingAcceptPanelBtn = document.createElement('button');
-    matchmakingAcceptPanelBtn.type = 'button';
-    matchmakingAcceptPanelBtn.className = 'challenges-btn';
-    matchmakingAcceptPanelBtn.style.cssText = 'display: none; margin-top: 10px; align-self: flex-start;';
-    matchmakingAcceptPanelBtn.textContent = t('mods.challenges.multiplayer.acceptMatch');
-    body.appendChild(matchmakingAcceptPanelBtn);
-
-    function formatWaitTime(ms) {
-      var sec = Math.floor(ms / 1000);
-      var m = Math.floor(sec / 60);
-      var s = sec % 60;
-      return m + ':' + (s < 10 ? '0' : '') + s;
-    }
-    var p = challengesMultiplayerPersisted;
-    var state = { inQueue: p.inQueue, myKey: p.myKey, pollTimer: null, acceptPollTimer: null, matchedOpponent: p.matchedOpponent, joinedAt: p.joinedAt, queueCount: p.queueCount != null ? p.queueCount : 0, clientToken: p.clientToken, matchId: p.matchId, myAccepted: p.myAccepted, bothAccepted: p.bothAccepted, matchCreatedAt: p.matchCreatedAt != null ? p.matchCreatedAt : null };
-    function stopAcceptPolling() {
-      if (state.acceptPollTimer != null) {
-        clearInterval(state.acceptPollTimer);
-        state.acceptPollTimer = null;
-        console.log('[Challenges MP]','acceptPoll: stopped');
-      }
-    }
-    function requeueAfterAcceptTimeout() {
-      var hadAccepted = state.myAccepted;
-      var keys = getMatchPlayerKeys(state.matchId);
-      var matchPath = CHALLENGE_MULTIPLAYER_BASE + '/matches/' + state.matchId;
-      var queuePath = getMultiplayerQueuePath();
-      var playerMatchPath = getMultiplayerPlayerMatchesPath();
-      ChallengeFirebaseService.delete(matchPath).catch(function() {});
-      if (keys.length >= 2) {
-        ChallengeFirebaseService.delete(playerMatchPath + '/' + keys[0]).catch(function() {});
-        ChallengeFirebaseService.delete(playerMatchPath + '/' + keys[1]).catch(function() {});
-      }
-      state.matchId = null;
-      state.matchedOpponent = null;
-      state.myAccepted = false;
-      state.bothAccepted = false;
-      state.matchCreatedAt = null;
-      if (hadAccepted && state.myKey) {
-        var name = (getCurrentPlayerName() || '').trim();
-        if (name && name !== 'Unknown') {
-          state.clientToken = state.clientToken || generateMultiplayerClientToken();
-          state.inQueue = true;
-          state.joinedAt = Date.now();
-          state.queueCount = 0;
-          var payload = { playerName: name, joinedAt: state.joinedAt, clientToken: state.clientToken };
-          ChallengeFirebaseService.put(queuePath + '/' + state.myKey, payload).then(function() {
-            stopAcceptPolling();
-            syncMultiplayerStateToPersisted(state);
-            updateUI();
-            state.pollTimer = setInterval(pollQueue, CHALLENGE_MP_QUEUE_POLL_MS);
-            startQueueUiTick();
-            pollQueue();
-            showChallengesMatchmakingToast((t('mods.challenges.multiplayer.matchExpiredRequeued') || 'Match expired. You\'ve been re-queued.'), { acceptLabel: t('mods.challenges.multiplayer.acceptMatch') });
-          }).catch(function() {
-            stopAcceptPolling();
-            syncMultiplayerStateToPersisted(state);
-            updateUI();
-            statusEl.textContent = t('mods.challenges.multiplayer.queueError') || 'Queue error';
-          });
-          return;
-        }
-      }
-      stopAcceptPolling();
-      syncMultiplayerStateToPersisted(state);
-      updateUI();
-      if (hadAccepted) {
-        showChallengesMatchmakingToast((t('mods.challenges.multiplayer.matchExpired') || 'Match expired.'), { acceptLabel: t('mods.challenges.multiplayer.acceptMatch') });
-      }
-    }
-    function startAcceptPolling() {
-      stopAcceptPolling();
-      if (!state.matchId || !state.matchedOpponent) return;
-      console.log('[Challenges MP]','acceptPoll: start matchId=', state.matchId);
-      function acceptPollTick() {
-        var matchPath = CHALLENGE_MULTIPLAYER_BASE + '/matches/' + state.matchId;
-        ChallengeFirebaseService.get(matchPath, null).then(function(matchData) {
-          var keys = getMatchPlayerKeys(state.matchId);
-          if (keys.length < 2) return;
-          if (!matchData) {
-            if (state.matchId) {
-              console.log('[Challenges MP]','acceptPoll: match gone (deleted or expired)');
-              requeueAfterAcceptTimeout();
-            }
-            return;
-          }
-          if (state.matchCreatedAt == null) state.matchCreatedAt = typeof matchData.createdAt === 'number' ? matchData.createdAt : Date.now();
-          updateUI();
-          var elapsed = Date.now() - (state.matchCreatedAt != null ? state.matchCreatedAt : matchData.createdAt || 0);
-          if (elapsed >= CHALLENGE_MP_ACCEPT_DEADLINE_MS) {
-            var a1 = !!(matchData.acceptances && matchData.acceptances[keys[0]]);
-            var a2 = !!(matchData.acceptances && matchData.acceptances[keys[1]]);
-            if (!(a1 && a2)) {
-              console.log('[Challenges MP]','acceptPoll: accept deadline passed, cleaning up and re-queuing accepter if any');
-              requeueAfterAcceptTimeout();
-              return;
-            }
-          }
-          if (!matchData.acceptances) return;
-          var k1 = keys[0];
-          var k2 = keys[1];
-          var a1 = !!matchData.acceptances[k1];
-          var a2 = !!matchData.acceptances[k2];
-          var both = a1 && a2;
-          console.log('[Challenges MP]','acceptPoll: acceptances', { k1: a1, k2: a2, both: both });
-          if (both) {
-            state.bothAccepted = true;
-            stopAcceptPolling();
-            syncMultiplayerStateToPersisted(state);
-            updateUI();
-            console.log('[Challenges MP]','acceptPoll: both accepted, done');
-            handleMultiplayerMatchReady(state.matchId, state.myKey);
-          } else {
-            updateUI();
-          }
-        });
-      }
-      acceptPollTick();
-      state.acceptPollTimer = setInterval(acceptPollTick, CHALLENGE_MP_ACCEPT_POLL_MS);
-    }
-    function updateUI() {
-      syncMultiplayerStateToPersisted(state);
-      if (state.matchedOpponent) {
-        leaveBtn.style.display = 'none';
-        var acceptMessage;
-        var showAcceptInToast = false;
-        var createdAt = state.matchCreatedAt != null ? state.matchCreatedAt : 0;
-        var acceptSecondsLeft = createdAt ? Math.max(0, Math.ceil((CHALLENGE_MP_ACCEPT_DEADLINE_MS - (Date.now() - createdAt)) / 1000)) : Math.ceil(CHALLENGE_MP_ACCEPT_DEADLINE_MS / 1000);
-        if (state.bothAccepted) {
-          statusEl.textContent = t('mods.challenges.multiplayer.matchAccepted');
-          matchmakingAcceptPanelBtn.style.display = 'none';
-          joinBtn.style.display = 'inline-block';
-          joinBtn.textContent = t('mods.challenges.multiplayer.joinQueue');
-          joinBtn.disabled = true;
-          if (joinBtn.style) joinBtn.style.opacity = '0.5';
-          acceptMessage = t('mods.challenges.multiplayer.matchAccepted');
-        } else if (state.myAccepted) {
-          joinBtn.style.display = 'none';
-          var waitingAcceptNode = buildChallengeTemplateWithProfileName(
-            t('mods.challenges.multiplayer.waitingForAcceptWithin') || 'Waiting for {name} to accept within {n}s...',
-            state.matchedOpponent,
-            { n: String(acceptSecondsLeft) }
-          );
-          statusEl.textContent = waitingAcceptNode.textContent || '';
-          matchmakingAcceptPanelBtn.style.display = 'none';
-          acceptMessage = waitingAcceptNode;
-        } else {
-          joinBtn.style.display = 'none';
-          var acceptPromptNode = buildChallengeTemplateWithProfileName(
-            t('mods.challenges.multiplayer.acceptMatchPromptWithin') || 'Matched with {name}. Accept within {n}s...',
-            state.matchedOpponent,
-            { n: String(acceptSecondsLeft) }
-          );
-          statusEl.textContent = acceptPromptNode.textContent || '';
-          matchmakingAcceptPanelBtn.style.display = 'inline-block';
-          acceptMessage = acceptPromptNode;
-          showAcceptInToast = true;
-        }
-        if (challengesPersistentToastHandle) {
-          challengesPersistentToastHandle.updateMessage(acceptMessage);
-          challengesPersistentToastHandle.setAcceptVisible(showAcceptInToast);
-        } else {
-          showChallengesMatchmakingToast(acceptMessage, { showAccept: showAcceptInToast, acceptLabel: t('mods.challenges.multiplayer.acceptMatch') });
-        }
-        if (typeof window !== 'undefined' && window.__challengesMultiplayerUpdateHeaderButton) window.__challengesMultiplayerUpdateHeaderButton();
-        return;
-      }
-      if (state.inQueue) {
-        matchmakingAcceptPanelBtn.style.display = 'none';
-        var timeStr = state.joinedAt != null ? formatWaitTime(Date.now() - state.joinedAt) : '0:00';
-        var count = state.queueCount != null ? state.queueCount : 0;
-        var queueStatusText = t('mods.challenges.multiplayer.queueStatus').replace('{count}', String(count)).replace('{time}', timeStr);
-        statusEl.textContent = queueStatusText;
-        joinBtn.style.display = 'none';
-        leaveBtn.style.display = 'inline-block';
-        if (challengesPersistentToastHandle) {
-          challengesPersistentToastHandle.updateMessage(queueStatusText);
-        } else {
-          showChallengesMatchmakingToast(queueStatusText, { acceptLabel: t('mods.challenges.multiplayer.acceptMatch') });
-        }
-      } else {
-        matchmakingAcceptPanelBtn.style.display = 'none';
-        removeChallengesPersistentToast();
-        statusEl.textContent = t('mods.challenges.multiplayer.joinQueueHint');
-        joinBtn.textContent = t('mods.challenges.multiplayer.joinQueue');
-        joinBtn.disabled = false;
-        joinBtn.style.display = 'inline-block';
-        leaveBtn.style.display = 'none';
-      }
-      if (typeof window !== 'undefined' && window.__challengesMultiplayerUpdateHeaderButton) window.__challengesMultiplayerUpdateHeaderButton();
-    }
-    var queueUiTickTimer = null;
-    function stopQueueUiTick() {
-      if (queueUiTickTimer != null) {
-        clearInterval(queueUiTickTimer);
-        queueUiTickTimer = null;
-      }
-    }
-    function startQueueUiTick() {
-      stopQueueUiTick();
-      if (!state.inQueue || state.matchedOpponent) return;
-      queueUiTickTimer = setInterval(function() {
-        if (!state.inQueue || state.matchedOpponent) {
-          stopQueueUiTick();
-          return;
-        }
-        updateUI();
-      }, CHALLENGE_MP_QUEUE_UI_TICK_MS);
-    }
-    function stopPolling() {
-      if (state.pollTimer != null) {
-        clearInterval(state.pollTimer);
-        state.pollTimer = null;
-      }
-      stopQueueUiTick();
-    }
-    function pollQueue() {
-      var queuePath = getMultiplayerQueuePath();
-      var myKey = state.myKey;
-      console.log('[Challenges MP]','poll: GET queue', queuePath);
-      ChallengeFirebaseService.get(queuePath, {}).then(function(queueData) {
-        if (!queueData || typeof queueData !== 'object') {
-          console.log('[Challenges MP]','poll: queueData empty or invalid');
-          // Still check playerMatches when in queue so we discover the match after the other player created it (queue may be empty now)
-          if (myKey && state.inQueue) {
-            state.queueCount = 0;
-            syncMultiplayerStateToPersisted(state);
-            updateUI();
-            console.log('[Challenges MP]','poll: GET playerMatches (queue empty)', myKey);
-            ChallengeFirebaseService.get(getMultiplayerPlayerMatchesPath() + '/' + myKey, null).then(function(myMatch) {
-              console.log('[Challenges MP]','poll: playerMatches result', myMatch ? { matchId: myMatch.matchId, opponent: myMatch.opponent } : null);
-              if (!myMatch || !myMatch.opponent) return;
-              console.log('[Challenges MP]','poll: matched (non-creator) with', myMatch.opponent);
-              setMatchedState(state, myMatch.opponent, myMatch.matchId);
-              stopPolling();
-              syncMultiplayerStateToPersisted(state);
-              updateUI();
-              startAcceptPolling();
-            });
-          }
-          return;
-        }
-        if (globalThis.BestiaryLogger?.isEnabled('log')) {
-          console.log('[Challenges MP]','poll: queueData', JSON.stringify(queueData));
-        }
-        if (myKey && state.inQueue && state.clientToken) {
-          var myEntry = queueData[myKey];
-          if (myEntry && myEntry.clientToken && myEntry.clientToken !== state.clientToken) {
-            console.log('[Challenges MP]','poll: replaced by other tab — myKey', myKey, 'entryToken', myEntry.clientToken, 'myToken', state.clientToken);
-            clearMultiplayerStateFields(state);
-            stopPolling();
-            stopAcceptPolling();
-            syncMultiplayerStateToPersisted(state);
-            statusEl.textContent = t('mods.challenges.multiplayer.alreadyInQueueElsewhere');
-            updateUI();
-            return;
-          }
-        }
-        var entries = [];
-        Object.keys(queueData).forEach(function(k) {
-          var v = queueData[k];
-          if (v && v.playerName != null && v.joinedAt != null) entries.push({ key: k, playerName: v.playerName, joinedAt: v.joinedAt });
-        });
-        entries.sort(function(a, b) { return (a.joinedAt || 0) - (b.joinedAt || 0); });
-        console.log('[Challenges MP]','poll: entries', entries.length, entries);
-        if (entries.length >= 2) {
-          var a = entries[0];
-          var b = entries[1];
-          var sortedKeys = [a.key, b.key].sort();
-          var matchId = sortedKeys.join('_');
-          var now = Date.now();
-          var matchPayload = {
-            player1: a.key === sortedKeys[0] ? a.playerName : b.playerName,
-            player2: a.key === sortedKeys[0] ? b.playerName : a.playerName,
-            player1Key: sortedKeys[0],
-            player2Key: sortedKeys[1],
-            createdAt: now,
-            acceptances: {},
-            chosenRoomId: null,
-            chosenRoomName: null,
-            chosenVillainSpecs: null,
-            chosenAllyGameIds: null,
-            chosenAllyEquips: null,
-            chosenAt: null
-          };
-          var base = CHALLENGE_MULTIPLAYER_BASE;
-          var isCreator = (a.key === myKey || b.key === myKey);
-          var creatorOpponent = (a.key === myKey ? b.playerName : a.playerName);
-          console.log('[Challenges MP]','poll: creating match', matchId, matchPayload, 'isCreator=', isCreator);
-          ChallengeFirebaseService.put(base + '/matches/' + matchId, matchPayload).then(function() {
-            return Promise.all([
-              ChallengeFirebaseService.put(base + '/playerMatches/' + a.key, { matchId: matchId, opponent: b.playerName, createdAt: now }),
-              ChallengeFirebaseService.put(base + '/playerMatches/' + b.key, { matchId: matchId, opponent: a.playerName, createdAt: now })
-            ]);
-          }).then(function() {
-            console.log('[Challenges MP]','poll: playerMatches written, deleting queue', a.key);
-            return ChallengeFirebaseService.delete(queuePath + '/' + a.key);
-          }).then(function() {
-            console.log('[Challenges MP]','poll: queue delete', a.key, 'ok, deleting', b.key);
-            return ChallengeFirebaseService.delete(queuePath + '/' + b.key);
-          }).then(function() {
-            console.log('[Challenges MP]','poll: queue deletes done, isCreator=', isCreator);
-            if (isCreator) {
-              console.log('[Challenges MP]','poll: matched as creator with', creatorOpponent);
-              setMatchedState(state, creatorOpponent, matchId, now);
-              stopPolling();
-              syncMultiplayerStateToPersisted(state);
-              updateUI();
-              startAcceptPolling();
-            }
-          }).catch(function(err) {
-            console.log('[Challenges MP]','poll: create match error', err);
-            console.warn('[Challenges Mod] Create match error:', err);
-          });
-        }
-        if (myKey && state.inQueue) {
-          state.queueCount = entries.length;
-          syncMultiplayerStateToPersisted(state);
-          updateUI();
-          console.log('[Challenges MP]','poll: GET playerMatches', myKey, 'entries.length=', entries.length);
-          // Check playerMatches every poll so we discover the match even if queue GET is stale (replication delay)
-          ChallengeFirebaseService.get(getMultiplayerPlayerMatchesPath() + '/' + myKey, null).then(function(myMatch) {
-            console.log('[Challenges MP]','poll: playerMatches result', myMatch ? { matchId: myMatch.matchId, opponent: myMatch.opponent } : null);
-            if (!myMatch || !myMatch.opponent) return;
-            console.log('[Challenges MP]','poll: matched (non-creator) with', myMatch.opponent);
-            setMatchedState(state, myMatch.opponent, myMatch.matchId);
-            stopPolling();
-            syncMultiplayerStateToPersisted(state);
-            updateUI();
-            startAcceptPolling();
-          });
-        }
+  function refreshFooter() {
+    const wanted = activeTab.buttons();
+    for (const id of ['secondary', 'primary']) {
+      const spec = wanted[id];
+      setChallengesButton(footerButtons[id], spec?.look || (id === 'primary' ? 'buttonPrimary' : 'button'), {
+        label: spec?.label, disabled: !!spec?.disabled, hidden: !spec
       });
     }
-    function leaveQueue() {
-      if (!state.myKey) return;
-      var key = state.myKey;
-      console.log('[Challenges MP]','leaveQueue', key);
-      clearMultiplayerStateFields(state);
-      stopPolling();
-      syncMultiplayerStateToPersisted(state);
-      ChallengeFirebaseService.delete(getMultiplayerQueuePath() + '/' + key).catch(function(err) {
-        console.log('[Challenges MP]','leaveQueue: DELETE error', err);
-        console.warn('[Challenges Mod] Leave queue DELETE error:', err);
-      });
-      removeChallengesPersistentToast();
-      stopAcceptPolling();
-      syncMultiplayerStateToPersisted(state);
-      updateUI();
-    }
-    function acceptMatch() {
-      if (!state.matchId || !state.myKey || state.myAccepted) return;
-      console.log('[Challenges MP]','acceptMatch: matchId=', state.matchId, 'myKey=', state.myKey);
-      var matchPath = CHALLENGE_MULTIPLAYER_BASE + '/matches/' + state.matchId;
-      ChallengeFirebaseService.get(matchPath, null).then(function(matchData) {
-        var acceptances = (matchData && matchData.acceptances) ? Object.assign({}, matchData.acceptances) : {};
-        acceptances[state.myKey] = true;
-        console.log('[Challenges MP]','acceptMatch: PATCH acceptances', acceptances);
-        return ChallengeFirebaseService.patch(matchPath, { acceptances: acceptances });
-      }).then(function() {
-        state.myAccepted = true;
-        console.log('[Challenges MP]','acceptMatch: PATCH ok, myAccepted=true');
-        syncMultiplayerStateToPersisted(state);
-        updateUI();
-        startAcceptPolling();
-      }).catch(function(err) {
-        console.log('[Challenges MP]','acceptMatch: error', err);
-        console.warn('[Challenges Mod] Accept match error:', err);
-      });
-    }
-    matchmakingAcceptPanelBtn.addEventListener('click', function() {
-      acceptMatch();
-    });
-    function joinQueue() {
-      var name = (getCurrentPlayerName() || '').trim();
-      if (!name || name === 'Unknown') {
-        statusEl.textContent = t('mods.challenges.multiplayer.needPlayerName');
-        return;
-      }
-      joinBtn.disabled = true;
-      joinBtn.textContent = t('mods.challenges.multiplayer.joining');
-      var key = sanitizeFirebaseKeyForChallenges(name);
-      var now = Date.now();
-      state.clientToken = generateMultiplayerClientToken();
-      state.myKey = key;
-      state.inQueue = true;
-      state.matchedOpponent = null;
-      state.joinedAt = now;
-      state.queueCount = 1;
-      var queuePath = getMultiplayerQueuePath();
-      var payload = { playerName: name, joinedAt: now, clientToken: state.clientToken };
-      console.log('[Challenges MP]','joinQueue', name, 'key=', key, 'payload=', payload);
-      ChallengeFirebaseService.put(queuePath + '/' + key, payload).then(function() {
-        console.log('[Challenges MP]','joinQueue: PUT ok, starting poll');
-        ensureMultiplayerRating(key, name);
-        joinBtn.disabled = false;
-        syncMultiplayerStateToPersisted(state);
-        updateUI();
-        state.pollTimer = setInterval(pollQueue, CHALLENGE_MP_QUEUE_POLL_MS);
-        startQueueUiTick();
-        pollQueue();
-      }).catch(function(err) {
-        console.log('[Challenges MP]','joinQueue: PUT error', err);
-        console.warn('[Challenges Mod] Join queue error:', err);
-        joinBtn.disabled = false;
-        joinBtn.textContent = t('mods.challenges.multiplayer.joinQueue');
-        clearMultiplayerStateFields(state);
-        statusEl.textContent = t('mods.challenges.multiplayer.queueError');
-        updateUI();
-      });
-    }
-
-    if (typeof window !== 'undefined') {
-      window.__challengesMultiplayerDoLeave = leaveQueue;
-      window.__challengesMultiplayerDoAccept = acceptMatch;
-      window.__challengesMultiplayerDoJoin = joinQueue;
-      window.__challengesMultiplayerDispatch = function() {
-        if (state.bothAccepted && state.matchId) return;
-        if (state.matchedOpponent && !state.bothAccepted) return;
-        else if (state.inQueue) leaveQueue();
-        else joinQueue();
-      };
-    }
-    box.appendChild(body);
-    updateUI();
-    if (state.inQueue && state.myKey) {
-      console.log('[Challenges MP]','panel open: restoring inQueue, myKey=', state.myKey, 'starting poll');
-      state.pollTimer = setInterval(pollQueue, CHALLENGE_MP_QUEUE_POLL_MS);
-      startQueueUiTick();
-      pollQueue();
-    } else if (state.matchedOpponent && state.matchId && !state.bothAccepted) {
-      console.log('[Challenges MP]','panel open: restoring matched state, starting acceptPoll');
-      startAcceptPolling();
-    } else if (state.bothAccepted && state.matchId && !challengeMultiplayerContext) {
-      console.log('[Challenges MP]','panel open: both accepted, resuming match roll');
-      challengeMpRollStartedForMatchId = null;
-      challengeMpRollWriteStartedForMatchId = null;
-      handleMultiplayerMatchReady(state.matchId, state.myKey);
-    }
-    return box;
   }
 
-  // Subnav: Solo | Multiplayer | Help (icon button, wiki-style)
-  const tabNav = document.createElement('nav');
-  tabNav.className = 'challenges-subnav';
-  const tabButtons = [];
-  [t('mods.challenges.tabs.solo'), t('mods.challenges.tabs.multiplayer')].forEach(function(tab, i) {
-    var btn = document.createElement('button');
-    btn.className = 'challenges-btn';
-    if (i === 0) btn.classList.add('active');
-    btn.type = 'button';
-    btn.textContent = tab;
-    tabButtons.push(btn);
-    tabNav.appendChild(btn);
-  });
-  var helpBtn = document.createElement('button');
-  helpBtn.className = 'challenges-btn';
-  helpBtn.setAttribute('data-tab', 'help');
-  helpBtn.type = 'button';
-  helpBtn.title = t('mods.challenges.help');
-  helpBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
-  tabButtons.push(helpBtn);
-  tabNav.appendChild(helpBtn);
-  wrapper.appendChild(tabNav);
-
-  // Content area holds the three tab panels (data attribute so clicks inside are allowed)
-  const contentArea = document.createElement('div');
-  contentArea.setAttribute('data-challenges-content', 'true');
-  Object.assign(contentArea.style, {
-    flex: '1 1 0',
-    minHeight: '0',
-    overflow: 'hidden',
-    display: 'flex',
-    flexDirection: 'column'
-  });
-
-  // Solo panel: three-column layout (current challenge UI)
-  const soloPanel = document.createElement('div');
-  soloPanel.className = 'challenges-solo-panel';
-  Object.assign(soloPanel.style, {
-    display: 'flex',
-    flexDirection: 'row',
-    width: '100%',
-    height: '100%',
-    alignItems: 'stretch',
-    justifyContent: 'center',
-    gap: '0',
-    minHeight: '0',
-    flex: '1 1 0'
-  });
-
-  // Multiplayer panel: same three-column layout as solo (DOM built after shared column helpers)
-  const multiplayerPanel = document.createElement('div');
-  multiplayerPanel.className = 'challenges-mp-panel';
-  Object.assign(multiplayerPanel.style, {
-    display: 'none',
-    flexDirection: 'row',
-    width: '100%',
-    height: '100%',
-    alignItems: 'stretch',
-    justifyContent: 'center',
-    gap: '0',
-    minHeight: '0',
-    flex: '1 1 0'
-  });
-  var mpLeaderboardBody;
-  var mpCreaturesListEl;
-  function buildMultiplayerRatingTable(entries) {
-    var currentName = (getCurrentPlayerName() || '').trim();
-    var table = document.createElement('div');
-    table.style.cssText = 'display:table; width:100%; font-size:12px; border-collapse:collapse;';
-    var thead = document.createElement('div');
-    thead.style.cssText = 'display:table-row; font-weight:bold; color:' + CHALLENGE_COLORS.PRIMARY + ';';
-    [t('mods.challenges.multiplayer.leaderboardRank'), t('mods.challenges.labels.name'), t('mods.challenges.multiplayer.matches'), t('mods.challenges.multiplayer.rating')].forEach(function(label) {
-      var th = document.createElement('div');
-      th.style.cssText = 'display:table-cell; padding:4px 6px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + ';';
-      th.textContent = label;
-      thead.appendChild(th);
-    });
-    table.appendChild(thead);
-    entries.forEach(function(row, index) {
-      var tr = document.createElement('div');
-      tr.style.cssText = 'display:table-row; color:' + CHALLENGE_COLORS.SECONDARY + ';';
-      var rankCell = document.createElement('div');
-      rankCell.style.cssText = 'display:table-cell; padding:4px 6px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + ';';
-      rankCell.textContent = index + 1;
-      tr.appendChild(rankCell);
-      var nameCell = createChallengePlayerProfileLink(row.name || row.key || '', {
-        emptyText: '—',
-        style: 'display:table-cell; padding:4px 6px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + '; max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:' + CHALLENGE_COLORS.PRIMARY + '; text-decoration:none;'
-      });
-      tr.appendChild(nameCell);
-      var matchesCell = document.createElement('div');
-      matchesCell.style.cssText = 'display:table-cell; padding:4px 6px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + ';';
-      matchesCell.textContent = row.matches != null ? row.matches : '0';
-      tr.appendChild(matchesCell);
-      var ratingCell = document.createElement('div');
-      ratingCell.style.cssText = 'display:table-cell; padding:4px 6px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + ';';
-      ratingCell.textContent = row.rating != null ? row.rating : '—';
-      tr.appendChild(ratingCell);
-      if (currentName && (row.name || row.key || '').trim() === currentName) {
-        var blueBg = '' + window.BAAssets.url('background-blue') + '';
-        [rankCell, nameCell, matchesCell, ratingCell].forEach(function(c) {
-          c.style.backgroundImage = 'url(' + blueBg + ')';
-          c.style.backgroundSize = 'cover';
-          c.style.backgroundPosition = 'center';
-          c.style.color = CHALLENGE_COLORS.TEXT;
-        });
-      }
-      table.appendChild(tr);
-    });
-    return table;
+  function refresh() {
+    activeTab.refresh?.();
+    refreshFooter();
   }
-  function refreshMultiplayerLeaderboard() {
-    if (!mpLeaderboardBody) return;
-    mpLeaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + t('mods.challenges.loading') + '</p>';
-    loadMultiplayerRatingLeaderboard().then(function(entries) {
-      if (!mpLeaderboardBody) return;
-      mpLeaderboardBody.innerHTML = '';
-      if (!entries || entries.length === 0) {
-        mpLeaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + (t('mods.challenges.multiplayer.noPlayersYet') || 'No players yet. Complete a match to appear here.') + '</p>';
-        return;
-      }
-      mpLeaderboardBody.appendChild(buildMultiplayerRatingTable(entries));
-    }).catch(function() {
-      if (mpLeaderboardBody) mpLeaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + (t('mods.challenges.loadingError') || 'Could not load leaderboard.') + '</p>';
-    });
+
+  function setTab(index) {
+    if (!tabs[index]) {
+      const view = createChallengesElement('div', 'challenges-view ba-scroll-native');
+      content.appendChild(view);
+      tabs[index] = { ...fillTab[index](view, refreshFooter), view };
+    }
+    if (activeTab !== tabs[index]) activeTab?.onHide?.();
+    activeTab = tabs[index];
+    for (const tab of Object.values(tabs)) tab.view.style.display = tab === activeTab ? 'flex' : 'none';
+    tabBar.setActive(String(index));
+    activeTab.onShow?.();
+    refresh();
   }
-  if (typeof window !== 'undefined') window.__challengesRefreshMultiplayerLeaderboard = refreshMultiplayerLeaderboard;
 
-  // Help panel: two columns (Solo left, Multiplayer right)
-  const pointsPanel = document.createElement('div');
-  Object.assign(pointsPanel.style, {
-    display: 'none',
-    flex: '1 1 0',
-    minHeight: '0',
-    overflow: 'hidden',
-    flexDirection: 'row',
-    padding: '6px',
-    gap: '8px'
-  });
-  var hp = 'mods.challenges.helpPanel.';
-  var helpTitleP = 'margin:0 0 4px 0; color:' + CHALLENGE_COLORS.PRIMARY + '; font-weight:bold; font-size:14px; line-height:1.25;';
-  var helpBlockP = 'margin:0 0 6px 0; font-size:13px; line-height:1.3;';
-  var helpSubP = 'margin:0 0 3px 0; font-size:13px; line-height:1.3;';
-  var helpEndP = 'margin:0; font-size:13px; line-height:1.3;';
-  var helpList = 'margin:0 0 6px 0; padding-left:16px; font-size:13px; line-height:1.25;';
-  var soloBodyHtml = [
-    '<p style="' + helpTitleP + '">' + t(hp + 'howToPlayTitle') + '</p>',
-    '<p style="' + helpBlockP + '">' + t(hp + 'howToPlayText') + '</p>',
-    '<p style="' + helpTitleP + '">' + t(hp + 'playerArsenalTitle') + '</p>',
-    '<p style="' + helpBlockP + '">' + t(hp + 'playerArsenalText') + '</p>',
-    '<p style="' + helpTitleP + '">' + t(hp + 'title') + '</p>',
-    '<p style="' + helpSubP + '"><strong>' + t(hp + 'formula') + '</strong></p>',
-    '<p style="' + helpBlockP + '">' + t(hp + 'formulaText') + '</p>',
-    '<p style="' + helpSubP + '"><strong>' + t(hp + 'gradeBonus') + '</strong></p>',
-    '<p style="' + helpBlockP + '">' + t(hp + 'gradeDescription') + '</p>',
-    '<ul style="' + helpList + '">',
-    '<li style="margin:0;">' + t(hp + 'gradeSPlus') + '</li>',
-    '<li style="margin:0;">' + t(hp + 'gradeS') + '</li>',
-    '<li style="margin:0;">' + t(hp + 'gradeA') + '</li>',
-    '<li style="margin:0;">' + t(hp + 'gradeB') + '</li>',
-    '<li style="margin:0;">' + t(hp + 'gradeC') + '</li>',
-    '<li style="margin:0;">' + t(hp + 'gradeD') + '</li>',
-    '<li style="margin:0;">' + t(hp + 'gradeF') + '</li>',
-    '</ul>',
-    '<p style="' + helpSubP + '"><strong>' + t(hp + 'arsenalBonusTitle') + '</strong></p>',
-    '<p style="' + helpBlockP + '">' + t(hp + 'arsenalBonusText') + '</p>',
-    '<p style="' + helpSubP + '"><strong>' + t(hp + 'difficultyMultiplier') + '</strong></p>',
-    '<p style="' + helpEndP + '">' + t(hp + 'difficultyMultiplierDescription').replace('^{power}', '^' + CHALLENGE_DIFFICULTY_POWER) + '</p>'
-  ].join('');
-  var mpBodyHtml = [
-    '<p style="' + helpTitleP + '">' + t(hp + 'mpHowToPlayTitle') + '</p>',
-    '<p style="' + helpBlockP + '">' + t(hp + 'mpHowToPlayText') + '</p>',
-    '<p style="' + helpTitleP + '">' + t(hp + 'mpSharedArsenalTitle') + '</p>',
-    '<p style="' + helpBlockP + '">' + t(hp + 'mpSharedArsenalText') + '</p>',
-    '<p style="' + helpTitleP + '">' + t(hp + 'mpRatingTitle') + '</p>',
-    '<p style="' + helpEndP + '">' + t(hp + 'mpRatingText') + '</p>'
-  ].join('');
-  var soloHelpBox = createPlaceholderBox(t(hp + 'soloTitle'), soloBodyHtml);
-  var mpHelpBox = createPlaceholderBox(t(hp + 'mpTitle'), mpBodyHtml);
-  var helpBodyCompact = 'padding: 6px 10px; font-size: 12px; line-height: 1.25;';
-  [soloHelpBox, mpHelpBox].forEach(function(box) {
-    var body = box.querySelector('.widget-bottom');
-    if (body) body.style.cssText = helpBodyCompact + ' flex: 1 1 0; overflow-y: auto; color: ' + CHALLENGE_COLORS.SECONDARY + '; min-height: 0; background: url("' + window.BAAssets.url('background-dark') + '") repeat;';
-    var title = box.querySelector('.widget-top');
-    if (title) title.style.padding = '1px 6px';
-  });
-  Object.assign(soloHelpBox.style, { flex: '1 1 0', minWidth: '0', minHeight: '0', overflow: 'auto' });
-  Object.assign(mpHelpBox.style, { flex: '1 1 0', minWidth: '0', minHeight: '0', overflow: 'auto' });
-  pointsPanel.appendChild(soloHelpBox);
-  pointsPanel.appendChild(mpHelpBox);
-
-  contentArea.appendChild(soloPanel);
-  contentArea.appendChild(multiplayerPanel);
-  contentArea.appendChild(pointsPanel);
-  wrapper.appendChild(contentArea);
-
-  var challengesActiveTabIndex = 0;
-  var syncChallengesFooterForActiveTab = function() {};
-  function setActiveTab(idx) {
-    challengesActiveTabIndex = idx;
-    tabButtons.forEach(function(btn, i) {
-      btn.classList.toggle('active', i === idx);
-    });
-    soloPanel.style.display = idx === 0 ? 'flex' : 'none';
-    multiplayerPanel.style.display = idx === 1 ? 'flex' : 'none';
-    pointsPanel.style.display = idx === 2 ? 'flex' : 'none';
-    if (idx === 1 && typeof window !== 'undefined' && window.__challengesRefreshMultiplayerLeaderboard) window.__challengesRefreshMultiplayerLeaderboard();
-    syncChallengesFooterForActiveTab();
+  function multiplayerTab() {
+    setTab(MULTIPLAYER_TAB_INDEX);
+    return tabs[MULTIPLAYER_TAB_INDEX];
   }
-  if (typeof window !== 'undefined') window.__challengesSetActiveTab = setActiveTab;
-  tabButtons.forEach(function(btn, i) {
-    btn.addEventListener('click', function() { setActiveTab(i); });
-  });
 
-  // Three-column layout lives inside Solo panel (reference: Cyclopedia.js createBestiaryTabPage)
-  const container = document.createElement('div');
-  Object.assign(container.style, {
-    display: 'flex',
-    flexDirection: 'row',
-    width: '100%',
-    height: '100%',
-    alignItems: 'stretch',
-    justifyContent: 'center',
-    gap: '0',
-    minHeight: '0'
-  });
-
-  // Summary elements – created first so Col1/Col2 roll handlers can update them
-  const summaryCreaturesEl = document.createElement('p');
-  summaryCreaturesEl.style.margin = '0';
-  summaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-  const summaryDifficultyEl = document.createElement('p');
-  summaryDifficultyEl.style.margin = '0';
-  summaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
-  summaryDifficultyEl.appendChild(document.createTextNode(t('mods.challenges.difficultyLabel')));
-  const summaryDifficultyValueSpan = document.createElement('span');
-  summaryDifficultyValueSpan.textContent = '— (— v —)';
-  summaryDifficultyEl.appendChild(summaryDifficultyValueSpan);
-  const summaryExpectedScoreEl = document.createElement('p');
-  summaryExpectedScoreEl.style.margin = '0';
-  summaryExpectedScoreEl.title = t('mods.challenges.expectedScoreTitle');
-  summaryExpectedScoreEl.appendChild(document.createTextNode(t('mods.challenges.expectedScoreLabel')));
-  const summaryExpectedScoreValueSpan = document.createElement('span');
-  summaryExpectedScoreValueSpan.textContent = '—';
-  summaryExpectedScoreEl.appendChild(summaryExpectedScoreValueSpan);
-
-  // Col1: Summary (map + stats), then player arsenal
-  const leftCol = document.createElement('div');
-  leftCol.className = 'challenges-col-left';
-  Object.assign(leftCol.style, {
-    width: COL1_WIDTH + 'px',
-    minWidth: COL1_WIDTH + 'px',
-    flex: '0 0 ' + COL1_WIDTH + 'px',
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '8px',
-    gap: '8px',
-    overflow: 'hidden',
-    minHeight: '0'
-  });
-
-  var PLACEHOLDER_ICONS = {
-    map: 'https://bestiaryarena.com/assets/icons/minotaurstatue.png',
-    creature: 'https://bestiaryarena.com/assets/icons/minotaurstatue.png',
-    equip: 'https://bestiaryarena.com/assets/icons/empty-equip.png',
-    stats: 'https://bestiaryarena.com/assets/icons/spellbook.png'
+  const thisWindow = {
+    setTab,
+    refresh,
+    playMultiplayerRoll: (roll) => multiplayerTab().playRoll(roll),
+    reloadScores: () => activeTab.onShow?.()
   };
 
-  const mapResultContainer = document.createElement('div');
-  mapResultContainer.style.cssText = 'margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px;';
-
-  function setMapPlaceholder() {
-    mapResultContainer.innerHTML = '';
-    var thumb = document.createElement('div');
-    thumb.style.cssText = 'width: 128px; height: 128px; background: rgba(68,68,68,0.5); border: 1px solid #555; border-radius: 4px; display: flex; align-items: center; justify-content: center;';
-    var thumbImg = document.createElement('img');
-    thumbImg.src = PLACEHOLDER_ICONS.map;
-    thumbImg.alt = '';
-    thumbImg.className = 'pixelated';
-    thumbImg.style.cssText = 'width: 80px; height: 80px; object-fit: contain; opacity: 0.7;';
-    thumb.appendChild(thumbImg);
-    mapResultContainer.appendChild(thumb);
-    var nameEl = document.createElement('p');
-    nameEl.style.cssText = 'margin: 0; text-align: center; font-size: 14px; color: #888;';
-    nameEl.textContent = '—';
-    mapResultContainer.appendChild(nameEl);
-  }
-  setMapPlaceholder();
-
-  const summaryBox = createPlaceholderBox(t('mods.challenges.summary'), '');
-  applyChallengesCol1BoxLayout(summaryBox, 11);
-  const summaryBody = summaryBox.querySelector('.widget-bottom');
-  summaryBody.innerHTML = '';
-  summaryBody.style.display = 'flex';
-  summaryBody.style.flexDirection = 'column';
-  summaryBody.style.gap = '6px';
-  summaryBody.appendChild(mapResultContainer);
-  summaryBody.appendChild(summaryCreaturesEl);
-  summaryBody.appendChild(summaryDifficultyEl);
-  summaryBody.appendChild(summaryExpectedScoreEl);
-  leftCol.appendChild(summaryBox);
-
-  const playerArsenalContainer = document.createElement('div');
-  playerArsenalContainer.style.cssText = 'margin: 0; display: flex; flex-direction: column; gap: 4px;';
-  const playerArsenalBox = createPlaceholderBox(t('mods.challenges.playerArsenal'), '');
-  applyChallengesCol1BoxLayout(playerArsenalBox, 9);
-  playerArsenalBox.querySelector('.widget-bottom').appendChild(playerArsenalContainer);
-  renderPlayerArsenalPanel(playerArsenalContainer, null, null);
-  leftCol.appendChild(playerArsenalBox);
-
-  function getRoomThumbnailUrl(roomId) {
-    return '/assets/room-thumbnails/' + (roomId || '') + '.png';
-  }
-
-  function setMapResultToRolled(roomId, roomName) {
-    mapResultContainer.innerHTML = '';
-    var img = document.createElement('img');
-    img.src = getRoomThumbnailUrl(roomId);
-    img.alt = roomName;
-    img.className = 'pixelated';
-    img.style.cssText = 'width: 128px; height: 128px; object-fit: cover; border: 1px solid #666; border-radius: 4px;';
-    mapResultContainer.appendChild(img);
-    var nameEl = document.createElement('p');
-    nameEl.style.cssText = 'margin: 0; text-align: center; font-size: 14px;';
-    nameEl.textContent = roomName || roomId;
-    mapResultContainer.appendChild(nameEl);
-  }
-
-  function setMapResultText(text) {
-    mapResultContainer.innerHTML = '';
-    mapResultContainer.textContent = text;
-  }
-
-  var rollState = { isRolling: false, skipRequested: false };
-
-  function delay(ms) {
-    if (rollState.skipRequested) return Promise.resolve();
-    return new Promise(function(resolve) { setTimeout(resolve, ms); });
-  }
-
-  /** Compute map roll only; sets rolledRegionId, rolledRoomId, rolledRoomName, etc. Does not update DOM. */
-  function computeMapRoll() {
-    var regions = getRegions();
-    if (!regions.length) throw new Error('No regions loaded');
-    var region = pickRandomFromArray(regions, 1)[0];
-    var rooms = getRoomsInRegion(region);
-    if (!rooms.length) throw new Error(region.name || region.id || 'No rooms');
-    var room = pickRandomFromArray(rooms, 1)[0];
-    rolledRegionId = region.id;
-    rolledRegionName = region.name || region.id || '';
-    rolledRoomId = room.id;
-    rolledRoomName = getRoomName(room.id) || room.id;
-    hasNavigatedWithCurrentRoll = false;
-  }
-
-  /** Compute creature specs only; uses rolledRoomId. Sets rolledCreatureSpecs. Does not update DOM. */
-  function computeCreaturesRoll() {
-    var creatureIds = getAllCreatureGameIds();
-    if (!creatureIds.length) throw new Error('No creatures loaded');
-    var maxAttempts = 50;
-    var attempt = 0;
-    var walkable = rolledRoomId ? getWalkableTileIndicesForRoom(rolledRoomId) : null;
-    var walkableCount = (walkable && walkable.length) ? walkable.length : 0;
-    do {
-      attempt++;
-      var count = Math.min(CHALLENGE_MAX_VILLAINS, Math.max(1, Math.floor(Math.random() * CHALLENGE_MAX_VILLAINS) + 1));
-      var gameIds = [];
-      for (var g = 0; g < count; g++) {
-        gameIds.push(creatureIds[Math.floor(Math.random() * creatureIds.length)]);
-      }
-      rolledCreatureSpecs = gameIds.map(function(gameId) {
-        return rollRandomCreatureSpec(gameId);
-      });
-      var diff = computeChallengeDifficulty(rolledCreatureSpecs);
-      if (walkableCount <= 0) break;
-      var villainsToPlace = Math.min(rolledCreatureSpecs.length, walkableCount);
-      if (villainsToPlace + diff.alliesAllowed <= walkableCount) break;
-    } while (attempt < maxAttempts);
-    clearChallengePlayerArsenalRoll();
-    return rolledCreatureSpecs;
-  }
-
-  // Col2: Roll creature count (1 to CHALLENGE_MAX_VILLAINS) + creatures
-  const middleCol = document.createElement('div');
-  Object.assign(middleCol.style, {
-    flex: '1 1 0',
-    minHeight: '0',
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '8px',
-    gap: '8px',
-    overflowY: 'auto'
-  });
-  const creaturesBox = createPlaceholderBox(t('mods.challenges.creatures'), '');
-  const creaturesListEl = document.createElement('div');
-  creaturesListEl.style.cssText = 'margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;';
-  creaturesBox.querySelector('.widget-bottom').innerHTML = '';
-  creaturesBox.querySelector('.widget-bottom').appendChild(creaturesListEl);
-
-  /** One blank creature card (same layout as real cards) for placeholder state. */
-  function buildBlankCreatureCard() {
-    var card = document.createElement('div');
-    card.style.cssText = 'display: flex; flex-direction: row; align-items: stretch; gap: 6px; padding: 4px; border: 1px solid #444; border-radius: 4px; background: rgba(0,0,0,0.15); flex-wrap: nowrap;';
-    var creatureCol = document.createElement('div');
-    creatureCol.style.cssText = 'display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: 130px; min-width: 130px; max-width: 130px;';
-    var portrait = document.createElement('div');
-    portrait.style.cssText = 'width: 48px; height: 48px; background: rgba(68,68,68,0.5); border-radius: 4px; border: 1px solid #555; display: flex; align-items: center; justify-content: center;';
-    var portraitImg = document.createElement('img');
-    portraitImg.src = PLACEHOLDER_ICONS.creature;
-    portraitImg.alt = '';
-    portraitImg.className = 'pixelated';
-    portraitImg.style.cssText = 'width: 40px; height: 40px; object-fit: contain; opacity: 0.7;';
-    portrait.appendChild(portraitImg);
-    creatureCol.appendChild(portrait);
-    var nameP = document.createElement('p');
-    nameP.style.cssText = 'margin: 0; font-size: 11px; color: #666; text-align: center; line-height: 1.2;';
-    nameP.textContent = '—';
-    creatureCol.appendChild(nameP);
-    var levelP = document.createElement('p');
-    levelP.style.cssText = 'margin: 0; font-size: 10px; color: #555; line-height: 1.2;';
-    levelP.textContent = 'Lv —';
-    creatureCol.appendChild(levelP);
-    var equipSlot = document.createElement('div');
-    equipSlot.style.cssText = 'width: 40px; height: 40px; background: rgba(68,68,68,0.3); border-radius: 4px; display: flex; align-items: center; justify-content: center;';
-    var equipImg = document.createElement('img');
-    equipImg.src = PLACEHOLDER_ICONS.equip;
-    equipImg.alt = '';
-    equipImg.className = 'pixelated';
-    equipImg.style.cssText = 'width: 32px; height: 32px; object-fit: contain; opacity: 0.7;';
-    equipSlot.appendChild(equipImg);
-    creatureCol.appendChild(equipSlot);
-    card.appendChild(creatureCol);
-    var statsPlaceholder = document.createElement('div');
-    statsPlaceholder.style.cssText = 'width: 160px; min-width: 160px; height: 80px; background: rgba(68,68,68,0.2); border-radius: 4px; display: flex; align-items: center; justify-content: center;';
-    var statsImg = document.createElement('img');
-    statsImg.src = PLACEHOLDER_ICONS.stats;
-    statsImg.alt = '';
-    statsImg.className = 'pixelated';
-    statsImg.style.cssText = 'width: 48px; height: 48px; object-fit: contain; opacity: 0.5;';
-    statsPlaceholder.appendChild(statsImg);
-    card.appendChild(statsPlaceholder);
-    return card;
-  }
-
-  var CREATURES_PLACEHOLDER_COUNT = 1;
-  for (var i = 0; i < CREATURES_PLACEHOLDER_COUNT; i++) {
-    creaturesListEl.appendChild(buildBlankCreatureCard());
-  }
-
-  middleCol.appendChild(creaturesBox);
-
-  function getCreaturePortraitUrl(gameId) {
-    return '/assets/portraits/' + (gameId != null ? gameId : '') + '.png';
-  }
-
-  var CHALLENGE_STATS_CONFIG = [
-    { key: 'hp', label: 'Hitpoints', icon: '/assets/icons/heal.png', max: 50, barColor: 'rgb(96, 192, 96)' },
-    { key: 'ad', label: 'Attack Damage', icon: '/assets/icons/attackdamage.png', max: 50, barColor: 'rgb(255, 128, 96)' },
-    { key: 'ap', label: 'Ability Power', icon: '/assets/icons/abilitypower.png', max: 50, barColor: 'rgb(128, 128, 255)' },
-    { key: 'armor', label: 'Armor', icon: '/assets/icons/armor.png', max: 50, barColor: 'rgb(224, 224, 128)' },
-    { key: 'magicResist', label: 'Magic Resist', icon: '/assets/icons/magicresist.png', max: 50, barColor: 'rgb(192, 128, 255)' }
-  ];
-
-  function buildChallengeStatsPanel(genes) {
-    var g = genes || {};
-    var statsDiv = document.createElement('div');
-    statsDiv.className = 'frame-pressed-1 surface-dark flex shrink-0 flex-col gap-0.5 px-1.5 py-0.5 pb-1 revert-pixel-font-spacing whitespace-nowrap';
-    Object.assign(statsDiv.style, {
-      flex: '1 1 0',
-      textAlign: 'left',
-      margin: '2px',
-      width: '160px',
-      minWidth: '160px',
-      height: 'auto',
-      minHeight: '0',
-      alignSelf: 'center',
-      padding: '4px 6px',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      boxSizing: 'border-box'
-    });
-    CHALLENGE_STATS_CONFIG.forEach(function(stat) {
-      var value = g[stat.key] !== undefined ? g[stat.key] : 0;
-      var maxValue = stat.max || 50;
-      var percent = Math.max(0, Math.min(1, value / maxValue));
-      var barWidth = Math.round(percent * 100);
-
-      var statRow = document.createElement('div');
-      statRow.setAttribute('data-transparent', 'false');
-      statRow.className = 'pixel-font-16 whitespace-nowrap text-whiteRegular data-[transparent=\'true\']:opacity-25';
-      statRow.style.fontSize = '13px';
-      statRow.style.lineHeight = '1.25';
-
-      var topRow = document.createElement('div');
-      topRow.className = 'flex justify-between items-center';
-
-      var left = document.createElement('span');
-      left.className = 'flex items-center';
-      left.style.gap = '2px';
-      var icon = document.createElement('img');
-      icon.src = stat.icon;
-      icon.alt = stat.label;
-      icon.style.cssText = 'width: 12px; height: 12px; margin-right: 2px;';
-      left.appendChild(icon);
-      var nameSpan = document.createElement('span');
-      nameSpan.textContent = stat.label;
-      left.appendChild(nameSpan);
-
-      var valueSpan = document.createElement('span');
-      valueSpan.textContent = value;
-      valueSpan.className = 'text-right text-whiteExp';
-      valueSpan.style.cssText = 'text-align: right; min-width: 3.5ch; max-width: 5ch; margin-left: 6px; overflow: hidden; white-space: nowrap; display: inline-block;';
-      topRow.appendChild(left);
-      topRow.appendChild(valueSpan);
-
-      var barRow = document.createElement('div');
-      barRow.className = 'relative';
-      var barOuter = document.createElement('div');
-      barOuter.className = 'h-1 w-full border border-solid border-black bg-black frame-pressed-1 relative overflow-hidden duration-300 fill-mode-forwards gene-stats-bar-filled';
-      barOuter.style.animationDelay = '700ms';
-      var barFillWrap = document.createElement('div');
-      barFillWrap.className = 'absolute left-0 top-0 flex h-full w-full';
-      var barFill = document.createElement('div');
-      barFill.className = 'h-full shrink-0';
-      barFill.style.width = barWidth + '%';
-      barFill.style.background = stat.barColor || '#666';
-      barFillWrap.appendChild(barFill);
-      barOuter.appendChild(barFillWrap);
-      var barRight = document.createElement('div');
-      barRight.className = 'absolute left-full top-1/2 -translate-y-1/2';
-      barRight.style.display = 'block';
-      var skillBar = document.createElement('div');
-      skillBar.className = 'relative text-skillBar';
-      var spill1 = document.createElement('div');
-      spill1.className = 'spill-particles absolute left-full h-px w-0.5 bg-current';
-      var spill2 = document.createElement('div');
-      spill2.className = 'spill-particles-2 absolute left-full h-px w-0.5 bg-current';
-      skillBar.appendChild(spill1);
-      skillBar.appendChild(spill2);
-      barRight.appendChild(skillBar);
-      barRow.appendChild(barOuter);
-      barRow.appendChild(barRight);
-      statRow.appendChild(topRow);
-      statRow.appendChild(barRow);
-      statsDiv.appendChild(statRow);
-    });
-    return statsDiv;
-  }
-
-  /** Appends the equipment portrait to an existing creature card (creatureCol is first child of card). */
-  function addEquipmentToCreatureCard(card, spec) {
-    if (!spec.equip || !api || !api.ui || !api.ui.components || typeof api.ui.components.createItemPortrait !== 'function') return;
-    var creatureCol = card.firstElementChild;
-    if (!creatureCol) return;
-    try {
-      var eqData = getState() && getState().utils && getState().utils.getEquipment ? getState().utils.getEquipment(spec.equip.gameId) : null;
-      var itemId = (eqData && eqData.metadata && eqData.metadata.spriteId) ? eqData.metadata.spriteId : spec.equip.gameId;
-      var equipPortrait = api.ui.components.createItemPortrait({
-        itemId: itemId,
-        tier: spec.equip.tier || 1,
-        stat: spec.equip.stat || 'ad'
-      });
-      if (equipPortrait && equipPortrait.nodeType === 1) {
-        var portraitEl = equipPortrait.tagName === 'BUTTON' && equipPortrait.firstChild ? equipPortrait.firstChild : equipPortrait;
-        var wrap = document.createElement('div');
-        wrap.style.cssText = 'display: flex; justify-content: center; align-items: center; width: 40px; height: 40px; flex-shrink: 0;';
-        portraitEl.style.position = 'relative';
-        wrap.appendChild(portraitEl);
-        creatureCol.appendChild(wrap);
-      }
-    } catch (e) {
-      console.warn('[Challenges Mod] createItemPortrait failed:', e);
+  function onClose() {
+    window.removeEventListener('resize', applyChallengesModalLayout);
+    window.removeEventListener('focus', reloadShownScores);
+    for (const tab of Object.values(tabs)) tab.onClose?.();
+    if (challengesWindow === thisWindow) {
+      challengesWindow = null;
+      activeChallengesModal = null;
     }
   }
 
-  /** opts.showEquipment: if false, creature card is built without the equipment portrait (for slot reveal). Default true. */
-  function buildCreatureCard(spec, opts) {
-    var showEquipment = opts && opts.hasOwnProperty('showEquipment') ? opts.showEquipment : true;
-    var name = getCreatureName(spec.gameId);
-    var difficultyContrib = getCreatureDifficultyContribution(spec);
-    var creatureMult = getCreatureDifficultyMultiplier(name);
-    var equipMult = (spec.equip && spec.equip.gameId != null) ? getEquipmentDifficultyMultiplier(getEquipmentName(spec.equip.gameId)) : 1;
-    var awakenMult = spec.awakened === true ? CHALLENGE_AWAKEN_DIFFICULTY_MULT : 1;
-    var difficultyTooltip = challengesText('mods.challenges.difficultyTooltip').replace('{value}', difficultyContrib);
-    if (creatureMult !== 1) difficultyTooltip += challengesText('mods.challenges.difficultyCreatureMult').replace('{n}', creatureMult);
-    if (equipMult !== 1) difficultyTooltip += challengesText('mods.challenges.difficultyEquipMult').replace('{n}', equipMult);
-    if (awakenMult !== 1) difficultyTooltip += challengesText('mods.challenges.difficultyAwakenMult').replace('{n}', awakenMult);
-
-    var card = document.createElement('div');
-    card.style.cssText = 'display: flex; flex-direction: row; align-items: stretch; gap: 6px; padding: 4px; border: 1px solid #555; border-radius: 4px; background: rgba(0,0,0,0.2); flex-wrap: nowrap;';
-    card.title = difficultyTooltip;
-
-    var creatureCol = document.createElement('div');
-    creatureCol.style.cssText = 'display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: 130px; min-width: 130px; max-width: 130px;';
-    var img = document.createElement('img');
-    img.src = getCreaturePortraitUrl(spec.gameId);
-    img.alt = name;
-    img.className = 'pixelated';
-    img.style.cssText = 'width: 48px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid #555;';
-    creatureCol.appendChild(img);
-    var nameP = document.createElement('p');
-    nameP.style.cssText = 'margin: 0; font-size: 11px; font-weight: bold; text-align: center; line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: wrap;';
-    nameP.textContent = name;
-    if (spec.awakened === true) {
-      var awakenImg = document.createElement('img');
-      awakenImg.src = CHALLENGE_AWAKEN_ICON_URL;
-      awakenImg.alt = 'Awakened';
-      awakenImg.title = challengesText('mods.challenges.awakenedAbility');
-      awakenImg.className = 'pixelated';
-      awakenImg.style.cssText = 'width: 10px; height: 10px; flex-shrink: 0;';
-      nameP.appendChild(awakenImg);
-    }
-    creatureCol.appendChild(nameP);
-    var levelP = document.createElement('p');
-    levelP.style.cssText = 'margin: 0; font-size: 10px; line-height: 1.2;';
-    levelP.textContent = 'Lv ' + (spec.level != null ? spec.level : '?');
-    creatureCol.appendChild(levelP);
-    if (showEquipment && spec.equip && api && api.ui && api.ui.components && typeof api.ui.components.createItemPortrait === 'function') {
-      try {
-        var eqData = getState() && getState().utils && getState().utils.getEquipment ? getState().utils.getEquipment(spec.equip.gameId) : null;
-        var itemId = (eqData && eqData.metadata && eqData.metadata.spriteId) ? eqData.metadata.spriteId : spec.equip.gameId;
-        var equipPortrait = api.ui.components.createItemPortrait({
-          itemId: itemId,
-          tier: spec.equip.tier || 1,
-          stat: spec.equip.stat || 'ad'
-        });
-        if (equipPortrait && equipPortrait.nodeType === 1) {
-          var portraitEl = equipPortrait.tagName === 'BUTTON' && equipPortrait.firstChild ? equipPortrait.firstChild : equipPortrait;
-          var wrap = document.createElement('div');
-          wrap.style.cssText = 'display: flex; justify-content: center; align-items: center; width: 40px; height: 40px; flex-shrink: 0;';
-          portraitEl.style.position = 'relative';
-          wrap.appendChild(portraitEl);
-          creatureCol.appendChild(wrap);
-        }
-      } catch (e) {
-        console.warn('[Challenges Mod] createItemPortrait failed:', e);
-      }
-    }
-    card.appendChild(creatureCol);
-
-    var statsCol = buildChallengeStatsPanel(spec.genes);
-    card.appendChild(statsCol);
-    return card;
-  }
-
-  function buildCompactEquipPortrait(equipSpec) {
-    var wrap = document.createElement('div');
-    wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:1px; width:44px;';
-    var eqName = getEquipmentName(equipSpec.gameId);
-    var eqPoints = getPlayerArsenalEquipmentScorePoints(equipSpec);
-    wrap.title = eqName + ' T' + (equipSpec.tier || 1);
-    if (api && api.ui && api.ui.components && typeof api.ui.components.createItemPortrait === 'function') {
-      try {
-        var eqData = getState() && getState().utils && getState().utils.getEquipment ? getState().utils.getEquipment(equipSpec.gameId) : null;
-        var itemId = (eqData && eqData.metadata && eqData.metadata.spriteId) ? eqData.metadata.spriteId : equipSpec.gameId;
-        var equipPortrait = api.ui.components.createItemPortrait({
-          itemId: itemId,
-          tier: equipSpec.tier || 1,
-          stat: equipSpec.stat || 'ad'
-        });
-        if (equipPortrait && equipPortrait.nodeType === 1) {
-          var portraitEl = equipPortrait.tagName === 'BUTTON' && equipPortrait.firstChild ? equipPortrait.firstChild : equipPortrait;
-          var portraitWrap = document.createElement('div');
-          portraitWrap.style.cssText = 'width:32px; height:32px; display:flex; align-items:center; justify-content:center;';
-          portraitEl.style.position = 'relative';
-          portraitWrap.appendChild(portraitEl);
-          wrap.appendChild(portraitWrap);
-        }
-      } catch (e) {
-        console.warn('[Challenges Mod] buildCompactEquipPortrait failed:', e);
-      }
-    }
-    if (!wrap.firstChild) {
-      var ph = document.createElement('div');
-      ph.style.cssText = 'width:32px; height:32px; background:rgba(68,68,68,0.5); border:1px solid #555; border-radius:4px;';
-      wrap.appendChild(ph);
-    }
-    var scoreEl = document.createElement('span');
-    scoreEl.style.cssText = 'font-size:9px; line-height:1.1; color:' + CHALLENGE_COLORS.SECONDARY + '; text-align:center;';
-    scoreEl.textContent = formatChallengePlayerArsenalItemScore(eqPoints);
-    scoreEl.title = t('mods.challenges.arsenalItemScoreLabel') + ': ' + formatChallengePlayerArsenalItemScore(eqPoints);
-    wrap.appendChild(scoreEl);
-    return wrap;
-  }
-
-  function buildCompactPlayerCreatureRow(gameId) {
-    var name = getCreatureName(gameId);
-    var points = getPlayerArsenalCreatureScorePoints(gameId);
-    var row = document.createElement('div');
-    row.style.cssText = 'display:flex; align-items:center; gap:6px; padding:2px 0; min-width:0;';
-    row.title = name;
-    var img = document.createElement('img');
-    img.src = getCreaturePortraitUrl(gameId);
-    img.alt = name;
-    img.className = 'pixelated';
-    img.style.cssText = 'width:28px; height:28px; object-fit:cover; border-radius:3px; border:1px solid #555; flex-shrink:0;';
-    row.appendChild(img);
-    var label = document.createElement('span');
-    label.style.cssText = 'font-size:11px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0;';
-    label.textContent = name;
-    row.appendChild(label);
-    var scoreEl = document.createElement('span');
-    scoreEl.style.cssText = 'font-size:10px; line-height:1.2; color:' + CHALLENGE_COLORS.SECONDARY + '; flex-shrink:0;';
-    scoreEl.textContent = formatChallengePlayerArsenalItemScore(points);
-    scoreEl.title = t('mods.challenges.arsenalItemScoreLabel') + ': ' + formatChallengePlayerArsenalItemScore(points);
-    row.appendChild(scoreEl);
-    return row;
-  }
-
-  function renderPlayerArsenalPanel(container, gameIds, equipSpecs, villainSpecs) {
-    container.innerHTML = '';
-    var specs = villainSpecs;
-    if (!specs || !specs.length) specs = rolledCreatureSpecs;
-    var arsenalCount = getChallengePlayerArsenalCount(specs);
-    var enemyCount = specs && specs.length ? specs.length : 0;
-    var ids = normalizeChallengeAllyGameIds(gameIds, arsenalCount);
-    var equips = normalizeChallengeAllyEquips(equipSpecs, arsenalCount);
-    if (!ids.length && !equips.length) {
-      var empty = document.createElement('p');
-      empty.style.cssText = 'margin:0; font-size:12px; color:#888; text-align:center;';
-      empty.textContent = t('mods.challenges.playerArsenalEmpty');
-      container.appendChild(empty);
-      return;
-    }
-    var slotsEl = document.createElement('p');
-    slotsEl.style.cssText = 'margin:0 0 6px 0; font-size:10px; color:' + CHALLENGE_COLORS.SECONDARY + '; text-align:center;';
-    slotsEl.textContent = t('mods.challenges.playerArsenalSlots')
-      .replace('{n}', String(arsenalCount))
-      .replace('{enemies}', String(enemyCount));
-    container.appendChild(slotsEl);
-    if (ids.length) {
-      var creaturesHeader = document.createElement('p');
-      creaturesHeader.style.cssText = 'margin:0 0 4px 0; font-size:11px; font-weight:bold; color:' + CHALLENGE_COLORS.PRIMARY + ';';
-      creaturesHeader.textContent = t('mods.challenges.playerArsenalCreatures') + ' (' + ids.length + ')';
-      container.appendChild(creaturesHeader);
-      var creaturesList = document.createElement('div');
-      creaturesList.style.cssText = 'display:flex; flex-direction:column; gap:2px; margin-bottom:8px;';
-      ids.forEach(function(gid) {
-        creaturesList.appendChild(buildCompactPlayerCreatureRow(gid));
-      });
-      container.appendChild(creaturesList);
-    }
-    if (equips.length) {
-      var equipHeader = document.createElement('p');
-      equipHeader.style.cssText = 'margin:0 0 4px 0; font-size:11px; font-weight:bold; color:' + CHALLENGE_COLORS.PRIMARY + ';';
-      equipHeader.textContent = t('mods.challenges.playerArsenalEquipment') + ' (' + equips.length + ')';
-      container.appendChild(equipHeader);
-      var equipGrid = document.createElement('div');
-      equipGrid.style.cssText = 'display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px;';
-      equips.forEach(function(spec) {
-        equipGrid.appendChild(buildCompactEquipPortrait(spec));
-      });
-      container.appendChild(equipGrid);
-    }
-  }
-
-  function preparePlayerArsenalRollLayout(container, villainSpecs) {
-    container.innerHTML = '';
-    var specs = (villainSpecs && villainSpecs.length) ? villainSpecs : (rolledCreatureSpecs || []);
-    var arsenalCount = getChallengePlayerArsenalCount(specs);
-    var enemyCount = specs.length ? specs.length : 0;
-    var slotsEl = document.createElement('p');
-    slotsEl.style.cssText = 'margin:0 0 4px 0; font-size:10px; color:' + CHALLENGE_COLORS.SECONDARY + '; text-align:center;';
-    slotsEl.textContent = t('mods.challenges.playerArsenalSlots')
-      .replace('{n}', String(arsenalCount))
-      .replace('{enemies}', String(enemyCount));
-    container.appendChild(slotsEl);
-    var rollingEl = document.createElement('p');
-    rollingEl.style.cssText = 'margin:0 0 6px 0; font-size:11px; color:#888; text-align:center;';
-    rollingEl.textContent = t('mods.challenges.playerArsenalRolling');
-    rollingEl.dataset.role = 'arsenal-rolling-label';
-    container.appendChild(rollingEl);
-    var creaturesHeader = document.createElement('p');
-    creaturesHeader.style.cssText = 'margin:0 0 4px 0; font-size:11px; font-weight:bold; color:' + CHALLENGE_COLORS.PRIMARY + ';';
-    creaturesHeader.dataset.role = 'arsenal-creatures-header';
-    creaturesHeader.textContent = t('mods.challenges.playerArsenalCreatures') + ' (0/' + arsenalCount + ')';
-    container.appendChild(creaturesHeader);
-    var creaturesList = document.createElement('div');
-    creaturesList.style.cssText = 'display:flex; flex-direction:column; gap:2px; margin-bottom:8px;';
-    creaturesList.dataset.role = 'arsenal-creatures-list';
-    container.appendChild(creaturesList);
-    var equipHeader = document.createElement('p');
-    equipHeader.style.cssText = 'margin:0 0 4px 0; font-size:11px; font-weight:bold; color:' + CHALLENGE_COLORS.PRIMARY + '; display:none;';
-    equipHeader.dataset.role = 'arsenal-equip-header';
-    equipHeader.textContent = t('mods.challenges.playerArsenalEquipment') + ' (0/' + arsenalCount + ')';
-    container.appendChild(equipHeader);
-    var equipGrid = document.createElement('div');
-    equipGrid.style.cssText = 'display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px;';
-    equipGrid.dataset.role = 'arsenal-equip-grid';
-    container.appendChild(equipGrid);
-    return {
-      specs: specs,
-      arsenalCount: arsenalCount,
-      creaturesHeader: creaturesHeader,
-      creaturesList: creaturesList,
-      equipHeader: equipHeader,
-      equipGrid: equipGrid,
-      rollingEl: rollingEl
-    };
-  }
-
-  function spinArsenalCreatureSlot(listEl, poolIds, finalGameId, durationMs) {
-    if (rollState.skipRequested || !poolIds.length) {
-      listEl.appendChild(buildCompactPlayerCreatureRow(finalGameId));
-      return Promise.resolve();
-    }
-    var spinRow = document.createElement('div');
-    spinRow.style.cssText = 'display:flex; align-items:center; gap:6px; padding:2px 0; min-width:0; opacity:0.85;';
-    var img = document.createElement('img');
-    img.className = 'pixelated';
-    img.style.cssText = 'width:28px; height:28px; object-fit:cover; border-radius:3px; border:1px solid #555; flex-shrink:0;';
-    var label = document.createElement('span');
-    label.style.cssText = 'font-size:11px; line-height:1.2; color:#888; flex:1; min-width:0;';
-    label.textContent = '…';
-    spinRow.appendChild(img);
-    spinRow.appendChild(label);
-    listEl.appendChild(spinRow);
-    return new Promise(function(resolve) {
-      var interval = setInterval(function() {
-        if (rollState.skipRequested) {
-          clearInterval(interval);
-          clearTimeout(timeoutId);
-          spinRow.replaceWith(buildCompactPlayerCreatureRow(finalGameId));
-          resolve();
-          return;
-        }
-        var spinId = poolIds[Math.floor(Math.random() * poolIds.length)];
-        img.src = getCreaturePortraitUrl(spinId);
-        label.textContent = getCreatureName(spinId);
-      }, ROLL_REEL_TICK_MS);
-      var timeoutId = setTimeout(function() {
-        clearInterval(interval);
-        spinRow.replaceWith(buildCompactPlayerCreatureRow(finalGameId));
-        resolve();
-      }, durationMs);
-    });
-  }
-
-  function spinArsenalEquipSlot(gridEl, poolIds, finalSpec, durationMs) {
-    if (rollState.skipRequested) {
-      gridEl.appendChild(buildCompactEquipPortrait(finalSpec));
-      return Promise.resolve();
-    }
-    var spinWrap = document.createElement('div');
-    spinWrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:2px; width:40px; opacity:0.85;';
-    var ph = document.createElement('div');
-    ph.style.cssText = 'width:32px; height:32px; background:rgba(68,68,68,0.5); border:1px solid #555; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:14px; color:#888;';
-    ph.textContent = '?';
-    spinWrap.appendChild(ph);
-    gridEl.appendChild(spinWrap);
-    if (!poolIds.length) {
-      spinWrap.replaceWith(buildCompactEquipPortrait(finalSpec));
-      return Promise.resolve();
-    }
-    return new Promise(function(resolve) {
-      var interval = setInterval(function() {
-        if (rollState.skipRequested) {
-          clearInterval(interval);
-          clearTimeout(timeoutId);
-          spinWrap.replaceWith(buildCompactEquipPortrait(finalSpec));
-          resolve();
-          return;
-        }
-        ph.textContent = ph.textContent === '?' ? '…' : '?';
-      }, ROLL_REEL_TICK_MS);
-      var timeoutId = setTimeout(function() {
-        clearInterval(interval);
-        spinWrap.replaceWith(buildCompactEquipPortrait(finalSpec));
-        resolve();
-      }, durationMs);
-    });
-  }
-
-  /** Roll (or reveal pre-rolled) player arsenal after villain specs are final. Animated unless skip. */
-  function runPlayerArsenalRollSequence(container, villainSpecs, preRolledGameIds, preRolledEquips) {
-    var specs = (villainSpecs && villainSpecs.length) ? villainSpecs : (rolledCreatureSpecs || []);
-    if (!specs.length) {
-      renderPlayerArsenalPanel(container, null, null, specs);
-      return Promise.resolve();
-    }
-    var arsenalCount = getChallengePlayerArsenalCount(specs);
-    var gameIds;
-    var equips;
-    if (preRolledGameIds != null && preRolledEquips != null) {
-      gameIds = normalizeChallengeAllyGameIds(preRolledGameIds, arsenalCount);
-      equips = normalizeChallengeAllyEquips(preRolledEquips, arsenalCount);
-      rolledMapMaxCreatureMult = getMapMaxCreatureDifficultyMultiplier(specs);
-      rolledAllyArsenalCount = arsenalCount;
-      rolledAllyGameIds = gameIds;
-      rolledAllyEquips = equips;
-    } else {
-      var rolled = rollChallengePlayerArsenal(specs);
-      gameIds = rolled.gameIds;
-      equips = rolled.equips;
-    }
-    if (rollState.skipRequested) {
-      renderPlayerArsenalPanel(container, gameIds, equips, specs);
-      return Promise.resolve();
-    }
-    var layout = preparePlayerArsenalRollLayout(container, specs);
-    var creaturePool = getChallengePlayerArsenalCreatureGameIds();
-    var equipPool = getAllEquipmentGameIds();
-    function runCreatureSlots(index) {
-      if (index >= gameIds.length) {
-        layout.rollingEl.textContent = t('mods.challenges.playerArsenalEquipment') + '…';
-        layout.equipHeader.style.display = '';
-        return runEquipSlots(0);
-      }
-      return spinArsenalCreatureSlot(layout.creaturesList, creaturePool, gameIds[index], ARSENAL_ROLL_SLOT_DELAY_MS)
-        .then(function() {
-          layout.creaturesHeader.textContent = t('mods.challenges.playerArsenalCreatures') + ' (' + (index + 1) + '/' + gameIds.length + ')';
-          return runCreatureSlots(index + 1);
-        });
-    }
-    function runEquipSlots(index) {
-      if (index >= equips.length) {
-        if (layout.rollingEl.parentNode) layout.rollingEl.remove();
-        renderPlayerArsenalPanel(container, gameIds, equips, specs);
-        return Promise.resolve();
-      }
-      return spinArsenalEquipSlot(layout.equipGrid, equipPool, equips[index], ARSENAL_ROLL_SLOT_DELAY_MS)
-        .then(function() {
-          layout.equipHeader.textContent = t('mods.challenges.playerArsenalEquipment') + ' (' + (index + 1) + '/' + equips.length + ')';
-          return runEquipSlots(index + 1);
-        });
-    }
-    return runCreatureSlots(0);
-  }
-
-  function finalizeVillainRollSummary(specs, summaryCreatures, summaryDifficulty) {
-    summaryCreatures.textContent = t('mods.challenges.creaturesLabel') + ' ' + specs.length;
-    var diff = computeChallengeDifficulty(specs);
-    var mult = getDifficultyMultiplier(diff.difficulty);
-    var enemyCount = specs.length;
-    summaryDifficulty.textContent = window.BestiaryModAPI.i18n.formatNumber(mult, 2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
-    summaryDifficulty.style.color = getDifficultyColor(mult) || '';
-  }
-
-  /** Minimal creature card for reel spin (portrait + name + Lv ? + placeholder stats). */
-  function buildReelCreatureCard(gameId) {
-    var name = getCreatureName(gameId);
-    var card = document.createElement('div');
-    card.style.cssText = 'display: flex; flex-direction: row; align-items: stretch; gap: 6px; padding: 4px; border: 1px solid #555; border-radius: 4px; background: rgba(0,0,0,0.2); flex-wrap: nowrap;';
-    var creatureCol = document.createElement('div');
-    creatureCol.style.cssText = 'display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: 130px; min-width: 130px; max-width: 130px;';
-    var img = document.createElement('img');
-    img.src = getCreaturePortraitUrl(gameId);
-    img.alt = name;
-    img.className = 'pixelated';
-    img.style.cssText = 'width: 48px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid #555;';
-    creatureCol.appendChild(img);
-    var nameP = document.createElement('p');
-    nameP.style.cssText = 'margin: 0; font-size: 11px; font-weight: bold; text-align: center; line-height: 1.2;';
-    nameP.textContent = name;
-    creatureCol.appendChild(nameP);
-    var levelP = document.createElement('p');
-    levelP.style.cssText = 'margin: 0; font-size: 10px; line-height: 1.2;';
-    levelP.textContent = 'Lv ?';
-    creatureCol.appendChild(levelP);
-    card.appendChild(creatureCol);
-    var statsPlaceholder = document.createElement('div');
-    statsPlaceholder.style.cssText = 'width: 160px; min-width: 160px; height: 80px; display: flex; align-items: center; justify-content: center; color: #666; font-size: 12px;';
-    statsPlaceholder.textContent = '…';
-    card.appendChild(statsPlaceholder);
-    return card;
-  }
-
-  /** Spin map reel then land on final room. Optional setRolledFn(roomId, roomName) for alternate target (e.g. multiplayer). */
-  function spinMapReel(allRooms, finalRoomId, finalRoomName, durationMs, setRolledFn) {
-    var setRolled = typeof setRolledFn === 'function' ? setRolledFn : setMapResultToRolled;
-    if (!allRooms.length) {
-      setRolled(finalRoomId, finalRoomName);
-      return Promise.resolve();
-    }
-    if (rollState.skipRequested) {
-      setRolled(finalRoomId, finalRoomName);
-      return Promise.resolve();
-    }
-    return new Promise(function(resolve) {
-      var interval = setInterval(function() {
-        if (rollState.skipRequested) {
-          clearInterval(interval);
-          clearTimeout(timeoutId);
-          setRolled(finalRoomId, finalRoomName);
-          resolve();
-          return;
-        }
-        var r = allRooms[Math.floor(Math.random() * allRooms.length)];
-        setRolled(r.roomId, r.roomName);
-      }, ROLL_REEL_TICK_MS);
-      var timeoutId = setTimeout(function() {
-        clearInterval(interval);
-        setRolled(finalRoomId, finalRoomName);
-        resolve();
-      }, durationMs);
-    });
-  }
-
-  /** Spin creature reel then land on final spec. Appends final card to parentEl. Returns Promise. */
-  function spinCreatureReel(creatureIds, finalSpec, parentEl, durationMs) {
-    if (!creatureIds.length) {
-      var card = buildCreatureCard(finalSpec, { showEquipment: false });
-      parentEl.appendChild(card);
-      return Promise.resolve(card);
-    }
-    if (rollState.skipRequested) {
-      var card = buildCreatureCard(finalSpec, { showEquipment: false });
-      parentEl.appendChild(card);
-      return Promise.resolve(card);
-    }
-    return new Promise(function(resolve) {
-      var reelCard = buildReelCreatureCard(creatureIds[0]);
-      parentEl.appendChild(reelCard);
-      var interval = setInterval(function() {
-        if (rollState.skipRequested) {
-          clearInterval(interval);
-          clearTimeout(timeoutId);
-          reelCard.remove();
-          var card = buildCreatureCard(finalSpec, { showEquipment: false });
-          parentEl.appendChild(card);
-          resolve(card);
-          return;
-        }
-        var nextId = creatureIds[Math.floor(Math.random() * creatureIds.length)];
-        var next = buildReelCreatureCard(nextId);
-        reelCard.replaceWith(next);
-        reelCard = next;
-      }, ROLL_REEL_TICK_MS);
-      var timeoutId = setTimeout(function() {
-        clearInterval(interval);
-        reelCard.remove();
-        var card = buildCreatureCard(finalSpec, { showEquipment: false });
-        parentEl.appendChild(card);
-        resolve(card);
-      }, durationMs);
-    });
-  }
-
-  /** Spin equipment placeholder then reveal real equipment on card. Returns Promise. */
-  function spinEquipmentReel(card, spec, durationMs) {
-    var creatureCol = card && card.firstElementChild;
-    if (!creatureCol) {
-      addEquipmentToCreatureCard(card, spec);
-      return Promise.resolve();
-    }
-    if (rollState.skipRequested) {
-      addEquipmentToCreatureCard(card, spec);
-      return Promise.resolve();
-    }
-    var placeholder = document.createElement('div');
-    placeholder.style.cssText = 'display: flex; justify-content: center; align-items: center; width: 40px; height: 40px; flex-shrink: 0; color: #888; font-size: 18px;';
-    placeholder.textContent = '?';
-    creatureCol.appendChild(placeholder);
-    return new Promise(function(resolve) {
-      var ticks = 0;
-      var interval = setInterval(function() {
-        if (rollState.skipRequested) {
-          clearInterval(interval);
-          clearTimeout(timeoutId);
-          placeholder.remove();
-          addEquipmentToCreatureCard(card, spec);
-          resolve();
-          return;
-        }
-        placeholder.textContent = ticks % 2 === 0 ? '?' : '…';
-        ticks++;
-      }, ROLL_REEL_TICK_MS);
-      var timeoutId = setTimeout(function() {
-        clearInterval(interval);
-        placeholder.remove();
-        addEquipmentToCreatureCard(card, spec);
-        resolve();
-      }, durationMs);
-    });
-  }
-
-  function getChallengesRollButton() {
-    var dialogs = document.querySelectorAll('div[role="dialog"]');
-    for (var d = 0; d < dialogs.length; d++) {
-      var btn = dialogs[d].querySelector('[data-challenges-btn="randomize"]');
-      if (btn) return btn;
-    }
-    return null;
-  }
-
-  function getChallengesStartButton() {
-    var dialogs = document.querySelectorAll('div[role="dialog"]');
-    for (var d = 0; d < dialogs.length; d++) {
-      var startBtn = dialogs[d].querySelector('[data-challenges-btn="start"]');
-      if (startBtn && dialogs[d].querySelector('[data-challenges-btn="randomize"]')) return startBtn;
-    }
-    return null;
-  }
-
-  function updateChallengesStartButtonState() {
-    var startBtn = getChallengesStartButton();
-    if (!startBtn) return;
-    if (challengesActiveTabIndex !== 0) {
-      startBtn.style.display = (challengesActiveTabIndex === 1) ? 'none' : '';
-      startBtn.disabled = true;
-      startBtn.style.opacity = '0.5';
-      startBtn.style.pointerEvents = 'none';
-      startBtn.style.cursor = 'not-allowed';
-      return;
-    }
-    startBtn.style.display = '';
-    var canStart = !!(rolledRoomId && rolledCreatureSpecs && rolledCreatureSpecs.length && !hasNavigatedWithCurrentRoll);
-    startBtn.disabled = !canStart;
-    startBtn.style.pointerEvents = ''; // clear grey-out from Multiplayer/Help tab
-    if (canStart) {
-      startBtn.style.backgroundImage = 'url(' + CHALLENGE_GREEN_BG + ')';
-      startBtn.style.backgroundSize = 'cover';
-      startBtn.style.backgroundPosition = 'center';
-      startBtn.style.color = (CHALLENGE_COLORS && CHALLENGE_COLORS.TEXT) || '#fff';
-      startBtn.style.opacity = '1';
-      startBtn.style.cursor = 'pointer';
-    } else {
-      startBtn.style.backgroundImage = 'none';
-      startBtn.style.backgroundColor = '#555';
-      startBtn.style.color = '#999';
-      startBtn.style.opacity = '0.7';
-      startBtn.style.cursor = 'not-allowed';
-    }
-  }
-
-  function finishRollState() {
-    rollState.isRolling = false;
-    rollState.skipRequested = false;
-    syncChallengesFooterForActiveTab();
-  }
-
-  /** Run the same map + creature reel animation as Randomize, but land on predetermined roomId, roomName, specs. Calls onDone() when finished. */
-  function runPredeterminedRoll(roomId, roomName, specs, onDone) {
-    if (!specs || !Array.isArray(specs)) specs = [];
-    rollState.isRolling = true;
-    rollState.skipRequested = false;
-    var rollBtn = getChallengesRollButton();
-    if (rollBtn) {
-      rollBtn.textContent = t('mods.challenges.skip');
-      rollBtn.disabled = false;
-    }
-    setMapResultText(t('mods.challenges.rolling'));
-    creaturesListEl.innerHTML = '';
-    creaturesListEl.textContent = t('mods.challenges.rolling');
-    creaturesListEl.style.textAlign = 'center';
-    summaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-    summaryDifficultyValueSpan.textContent = '— (— v —)';
-    summaryDifficultyValueSpan.style.color = '';
-    summaryExpectedScoreValueSpan.textContent = '—';
-    renderPlayerArsenalPanel(playerArsenalContainer, null, null);
-    var allRooms = getAllRoomsForReel();
-    var creatureIds = getAllCreatureGameIds();
-    function runCreatureSequence(index) {
-      if (index >= specs.length) {
-        return delay(ROLL_SLOT_DELAY_MS).then(function() {
-          summaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
-          finalizeVillainRollSummary(specs, summaryCreaturesEl, summaryDifficultyValueSpan);
-          summaryExpectedScoreValueSpan.textContent = '—';
-          return runPlayerArsenalRollSequence(playerArsenalContainer, specs).then(function() {
-            summaryExpectedScoreValueSpan.textContent = '~' + computeChallengeExpectedScore(
-              computeChallengeDifficulty(specs).difficulty,
-              'A',
-              500,
-              rolledAllyGameIds,
-              rolledAllyEquips,
-              specs
-            );
-            finishRollState();
-            if (typeof onDone === 'function') onDone();
-          });
-        });
-      }
-      return spinCreatureReel(creatureIds, specs[index], creaturesListEl, ROLL_SLOT_DELAY_MS)
-        .then(function(card) { return spinEquipmentReel(card, specs[index], ROLL_SLOT_DELAY_MS); })
-        .then(function() { return runCreatureSequence(index + 1); });
-    }
-    spinMapReel(allRooms, roomId, roomName || roomId, ROLL_SLOT_DELAY_MS).then(function() {
-      creaturesListEl.textContent = '';
-      creaturesListEl.style.textAlign = '';
-      if (specs.length === 0) {
-        summaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-        summaryDifficultyValueSpan.textContent = '— (— v —)';
-        summaryExpectedScoreValueSpan.textContent = '—';
-        renderPlayerArsenalPanel(playerArsenalContainer, null, null);
-        finishRollState();
-        if (typeof onDone === 'function') onDone();
-        return;
-      }
-      runCreatureSequence(0);
-    });
-  }
-
-  if (typeof window !== 'undefined') window.__challengesRunPredeterminedRoll = runPredeterminedRoll;
-
-  var mpPlayerArsenalContainer;
-
-  /** Run predetermined roll animation inside the Multiplayer panel (same flow as solo). Calls onDone() when finished. */
-  function runMultiplayerPredeterminedRoll(roomId, roomName, specs, onDone, allyGameIds, allyEquips) {
-    if (!specs || !Array.isArray(specs)) specs = [];
-    var allRooms = getAllRoomsForReel();
-    var creatureIds = getAllCreatureGameIds();
-    mpSetMapResultText(t('mods.challenges.rolling'));
-    mpCreaturesListEl.innerHTML = '';
-    mpCreaturesListEl.textContent = t('mods.challenges.rolling');
-    mpCreaturesListEl.style.textAlign = 'center';
-    mpSummaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-    mpSummaryDifficultyValueSpan.textContent = '— (— v —)';
-    mpSummaryDifficultyValueSpan.style.color = '';
-    mpSummaryExpectedScoreValueSpan.textContent = '—';
-    renderPlayerArsenalPanel(mpPlayerArsenalContainer, null, null);
-    function runCreatureSequence(index) {
-      if (index >= specs.length) {
-        return delay(ROLL_SLOT_DELAY_MS).then(function() {
-          mpSummaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
-          finalizeVillainRollSummary(specs, mpSummaryCreaturesEl, mpSummaryDifficultyValueSpan);
-          mpSummaryExpectedScoreValueSpan.textContent = '—';
-          return runPlayerArsenalRollSequence(mpPlayerArsenalContainer, specs, allyGameIds, allyEquips).then(function() {
-            mpSummaryExpectedScoreValueSpan.textContent = '~' + computeChallengeExpectedScore(
-              computeChallengeDifficulty(specs).difficulty,
-              'A',
-              500,
-              rolledAllyGameIds,
-              rolledAllyEquips,
-              specs
-            );
-            if (typeof onDone === 'function') onDone();
-          });
-        });
-      }
-      return spinCreatureReel(creatureIds, specs[index], mpCreaturesListEl, ROLL_SLOT_DELAY_MS)
-        .then(function(card) { return spinEquipmentReel(card, specs[index], ROLL_SLOT_DELAY_MS); })
-        .then(function() { return runCreatureSequence(index + 1); });
-    }
-    spinMapReel(allRooms, roomId, roomName || roomId, ROLL_SLOT_DELAY_MS, mpSetMapResultToRolled).then(function() {
-      mpCreaturesListEl.textContent = '';
-      mpCreaturesListEl.style.textAlign = '';
-      if (specs.length === 0) {
-        mpSummaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-        mpSummaryDifficultyValueSpan.textContent = '— (— v —)';
-        mpSummaryExpectedScoreValueSpan.textContent = '—';
-        renderPlayerArsenalPanel(mpPlayerArsenalContainer, null, null);
-        if (typeof onDone === 'function') onDone();
-        return;
-      }
-      runCreatureSequence(0);
-    });
-  }
-
-  if (typeof window !== 'undefined') window.__challengesRunMultiplayerRoll = runMultiplayerPredeterminedRoll;
-
-  function rollMapAndCreaturesHandler() {
-    if (rollState.isRolling) {
-      rollState.skipRequested = true;
-      return;
-    }
-    var rollBtn = getChallengesRollButton();
-    rollState.isRolling = true;
-    rollState.skipRequested = false;
-    if (rollBtn) {
-      rollBtn.textContent = t('mods.challenges.skip');
-      rollBtn.disabled = false;
-    }
-    setMapResultText(t('mods.challenges.rolling'));
-    creaturesListEl.innerHTML = '';
-    creaturesListEl.textContent = t('mods.challenges.rolling');
-    creaturesListEl.style.textAlign = 'center';
-    summaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-    summaryDifficultyValueSpan.textContent = '— (— v —)';
-    summaryDifficultyValueSpan.style.color = '';
-    summaryExpectedScoreValueSpan.textContent = '—';
-    renderPlayerArsenalPanel(playerArsenalContainer, null, null);
-
-    (function runSlotRoll() {
-      var roomId, roomName, specs;
-      try {
-        computeMapRoll();
-        roomId = rolledRoomId;
-        roomName = rolledRoomName;
-        specs = computeCreaturesRoll();
-      } catch (e) {
-        console.error('[Challenges Mod] slot roll error:', e);
-        var errMsg = (e && e.message ? e.message : t('mods.challenges.rollFailed'));
-        setMapResultText(challengesText('common.errorDetail').replace('{error}', errMsg));
-        creaturesListEl.textContent = challengesText('common.errorDetail').replace('{error}', errMsg);
-        creaturesListEl.style.textAlign = '';
-        finishRollState();
-        return;
-      }
-
-      var allRooms = getAllRoomsForReel();
-      var creatureIds = getAllCreatureGameIds();
-
-      function runCreatureEquipmentSequence(index) {
-        if (index >= specs.length) {
-          return delay(ROLL_SLOT_DELAY_MS).then(function() {
-            summaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
-            finalizeVillainRollSummary(specs, summaryCreaturesEl, summaryDifficultyValueSpan);
-            summaryExpectedScoreValueSpan.textContent = '—';
-            return runPlayerArsenalRollSequence(playerArsenalContainer, specs).then(function() {
-              summaryExpectedScoreValueSpan.textContent = '~' + computeChallengeExpectedScore(
-                computeChallengeDifficulty(specs).difficulty,
-                'A',
-                500,
-                rolledAllyGameIds,
-                rolledAllyEquips,
-                specs
-              );
-              finishRollState();
-            });
-          });
-        }
-        return spinCreatureReel(creatureIds, specs[index], creaturesListEl, ROLL_SLOT_DELAY_MS)
-          .then(function(card) {
-            return spinEquipmentReel(card, specs[index], ROLL_SLOT_DELAY_MS);
-          })
-          .then(function() {
-            return runCreatureEquipmentSequence(index + 1);
-          });
-      }
-
-      spinMapReel(allRooms, roomId, roomName, ROLL_SLOT_DELAY_MS).then(function() {
-        creaturesListEl.textContent = '';
-        creaturesListEl.style.textAlign = '';
-        if (specs.length === 0) {
-          summaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-          summaryDifficultyValueSpan.textContent = '— (— v —)';
-          summaryDifficultyValueSpan.style.color = '';
-          summaryExpectedScoreValueSpan.textContent = '—';
-          renderPlayerArsenalPanel(playerArsenalContainer, null, null);
-          finishRollState();
-          return;
-        }
-        runCreatureEquipmentSequence(0);
-      });
-    })();
-  }
-
-  // Col3: Global top 10 + Personal top 10 (two boxes)
-  const rightCol = document.createElement('div');
-  rightCol.className = 'challenges-col-right';
-  Object.assign(rightCol.style, {
-    width: COL3_WIDTH + 'px',
-    minWidth: COL3_WIDTH + 'px',
-    flex: '0 0 ' + COL3_WIDTH + 'px',
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '8px',
-    gap: '8px',
-    overflowY: 'auto',
-    minHeight: '0'
-  });
-  const globalLeaderboardBox = createPlaceholderBox(t('mods.challenges.globalTop10'), '');
-  const leaderboardBody = globalLeaderboardBox.querySelector('.widget-bottom');
-  leaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + t('mods.challenges.loading') + '</p>';
-  rightCol.appendChild(globalLeaderboardBox);
-
-  const personalLeaderboardBox = createPlaceholderBox(t('mods.challenges.personalTop10'), '');
-  const personalLeaderboardBody = personalLeaderboardBox.querySelector('.widget-bottom');
-  personalLeaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + t('mods.challenges.loading') + '</p>';
-  rightCol.appendChild(personalLeaderboardBox);
-
-  var CHALLENGE_BLUE_BG_URL = '' + window.BAAssets.url('background-blue') + '';
-
-  function buildLeaderboardTable(entries, showNameColumn, highlightCurrentUser, onDeleteRun) {
-    highlightCurrentUser = highlightCurrentUser && showNameColumn;
-    var currentName = highlightCurrentUser ? (getCurrentPlayerName() || '').trim() : '';
-    var table = document.createElement('div');
-    table.style.cssText = 'display:table; width:100%; font-size:12px; border-collapse: collapse;';
-    var thead = document.createElement('div');
-    thead.style.cssText = 'display:table-row; font-weight:bold; color:' + CHALLENGE_COLORS.PRIMARY + ';';
-    var headers = showNameColumn ? [t('mods.challenges.labels.name'), t('mods.challenges.labels.map'), t('mods.challenges.labels.diff'), t('mods.challenges.labels.score'), ''] : [t('mods.challenges.labels.map'), t('mods.challenges.labels.diff'), t('mods.challenges.labels.score'), ''];
-    headers.forEach(function(label) {
-      var th = document.createElement('div');
-      th.style.cssText = 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + ';';
-      th.textContent = label;
-      thead.appendChild(th);
-    });
-    table.appendChild(thead);
-    entries.forEach(function(row) {
-      var tr = document.createElement('div');
-      tr.style.cssText = 'display:table-row; color:' + CHALLENGE_COLORS.SECONDARY + ';';
-      if (onDeleteRun) {
-        tr.addEventListener('contextmenu', function(e) {
-          e.preventDefault();
-          createDeleteRunContextMenu(e.clientX, e.clientY, row, function() {
-            if (deletePersonalRecordFromStorage(row)) {
-              var updated = getPersonalRecordsFromStorage().slice(0, 10);
-              renderPersonalLeaderboard(updated);
-            }
-          }, function() {});
-        });
-      }
-      if (showNameColumn) {
-        var nameCell = createChallengePlayerProfileLink(row.name || '', {
-          emptyText: '—',
-          style: 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + '; max-width:70px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:' + CHALLENGE_COLORS.PRIMARY + '; text-decoration:none;'
-        });
-        tr.appendChild(nameCell);
-      }
-      var mapCell = document.createElement('div');
-      mapCell.style.cssText = 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + '; max-width:70px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
-      mapCell.textContent = row.map || '—';
-      mapCell.title = row.map || '';
-      tr.appendChild(mapCell);
-      var diffCell = document.createElement('div');
-      diffCell.style.cssText = 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + ';';
-      diffCell.textContent = row.difficulty != null ? window.BestiaryModAPI.i18n.formatNumber(getDifficultyMultiplier(row.difficulty), 2) + '×' : '—';
-      tr.appendChild(diffCell);
-      var scoreCell = document.createElement('div');
-      scoreCell.style.cssText = 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + '; cursor:help;';
-      scoreCell.textContent = row.score != null ? row.score : '—';
-      scoreCell.title = getScoreBreakdownText(row);
-      tr.appendChild(scoreCell);
-      var replayCell = document.createElement('div');
-      replayCell.style.cssText = 'display:table-cell; padding:2px 4px; border-bottom:1px solid ' + CHALLENGE_COLORS.BORDER + '; text-align:center;';
-      if (row.replay && row.replay.length > 0) {
-        var replayBtn = document.createElement('button');
-        replayBtn.type = 'button';
-        replayBtn.setAttribute('data-challenges-action', 'load-setup');
-        replayBtn.title = t('mods.challenges.loadSetupTitle');
-        replayBtn.innerHTML = '▶';
-        replayBtn.style.cssText = 'background:none; border:none; color:' + CHALLENGE_COLORS.PRIMARY + '; cursor:pointer; padding:0 4px; font-size:14px;';
-        replayBtn.addEventListener('click', function() {
-          var text = row.replay;
-          if (!text) return;
-          try {
-            var parsed = JSON.parse(text);
-            if (parsed && parsed.roomId && parsed.villains && Array.isArray(parsed.villains) && parsed.villains.length > 0) {
-              startChallengeWithVillainConfig(parsed);
-            } else {
-              copyReplayToClipboard(text);
-            }
-          } catch (e) {
-            copyReplayToClipboard(text);
-          }
-        });
-        replayCell.appendChild(replayBtn);
-      } else {
-        replayCell.textContent = '—';
-      }
-      tr.appendChild(replayCell);
-      if (highlightCurrentUser && (row.name || '').trim() === currentName) {
-        for (var c = 0; c < tr.children.length; c++) {
-          tr.children[c].style.backgroundImage = 'url(' + CHALLENGE_BLUE_BG_URL + ')';
-          tr.children[c].style.backgroundSize = 'cover';
-          tr.children[c].style.backgroundPosition = 'center';
-          tr.children[c].style.color = CHALLENGE_COLORS.TEXT;
-        }
-      }
-      table.appendChild(tr);
-    });
-    return table;
-  }
-
-  function renderChallengeLeaderboard(entries) {
-    leaderboardBody.innerHTML = '';
-    if (!entries || entries.length === 0) {
-      leaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + t('mods.challenges.noRunsYet') + '</p>';
-      return;
-    }
-    var globalTop10 = entries.slice(0, CHALLENGE_LEADERBOARD_TOP);
-    leaderboardBody.appendChild(buildLeaderboardTable(globalTop10, true, true));
-  }
-
-  function renderPersonalLeaderboard(personalEntries) {
-    personalLeaderboardBody.innerHTML = '';
-    if (!personalEntries || !personalEntries.length) {
-      personalLeaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + t('mods.challenges.noPersonalRunsYet') + '</p>';
-      return;
-    }
-    personalLeaderboardBody.appendChild(buildLeaderboardTable(personalEntries, false, false, true));
-  }
-
-  loadChallengeLeaderboard().then(function(entries) {
-    renderChallengeLeaderboard(entries || []);
-  }).catch(function() {
-    leaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + t('mods.challenges.loadingError') + '</p>';
-  });
-  // Personal: only locally saved runs (localStorage), top 10
-  var personalEntries = getPersonalRecordsFromStorage().slice(0, 10);
-  renderPersonalLeaderboard(personalEntries);
-
-  container.appendChild(leftCol);
-  container.appendChild(middleCol);
-  container.appendChild(rightCol);
-  soloPanel.appendChild(container);
-
-  // Multiplayer panel — same three-column layout as solo
-  const mpContainer = document.createElement('div');
-  Object.assign(mpContainer.style, {
-    display: 'flex',
-    flexDirection: 'row',
-    width: '100%',
-    height: '100%',
-    alignItems: 'stretch',
-    justifyContent: 'center',
-    gap: '0',
-    minHeight: '0'
-  });
-  const mpSummaryCreaturesEl = document.createElement('p');
-  mpSummaryCreaturesEl.style.margin = '0';
-  mpSummaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' —';
-  const mpSummaryDifficultyEl = document.createElement('p');
-  mpSummaryDifficultyEl.style.margin = '0';
-  mpSummaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
-  mpSummaryDifficultyEl.appendChild(document.createTextNode(t('mods.challenges.difficultyLabel')));
-  const mpSummaryDifficultyValueSpan = document.createElement('span');
-  mpSummaryDifficultyValueSpan.textContent = '— (— v —)';
-  mpSummaryDifficultyEl.appendChild(mpSummaryDifficultyValueSpan);
-  const mpSummaryExpectedScoreEl = document.createElement('p');
-  mpSummaryExpectedScoreEl.style.margin = '0';
-  mpSummaryExpectedScoreEl.title = t('mods.challenges.expectedScoreTitle');
-  mpSummaryExpectedScoreEl.appendChild(document.createTextNode(t('mods.challenges.expectedScoreLabel')));
-  const mpSummaryExpectedScoreValueSpan = document.createElement('span');
-  mpSummaryExpectedScoreValueSpan.textContent = '—';
-  mpSummaryExpectedScoreEl.appendChild(mpSummaryExpectedScoreValueSpan);
-  const mpMapResultContainer = document.createElement('div');
-  mpMapResultContainer.setAttribute('data-mp-map-result', '1');
-  mpMapResultContainer.style.cssText = 'margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px;';
-  function mpSetMapPlaceholder() {
-    mpMapResultContainer.innerHTML = '';
-    var thumb = document.createElement('div');
-    thumb.style.cssText = 'width: 128px; height: 128px; background: rgba(68,68,68,0.5); border: 1px solid #555; border-radius: 4px; display: flex; align-items: center; justify-content: center;';
-    var thumbImg = document.createElement('img');
-    thumbImg.src = PLACEHOLDER_ICONS.map;
-    thumbImg.alt = '';
-    thumbImg.className = 'pixelated';
-    thumbImg.style.cssText = 'width: 80px; height: 80px; object-fit: contain; opacity: 0.7;';
-    thumb.appendChild(thumbImg);
-    mpMapResultContainer.appendChild(thumb);
-    var nameEl = document.createElement('p');
-    nameEl.style.cssText = 'margin: 0; text-align: center; font-size: 14px; color: #888;';
-    nameEl.textContent = '—';
-    mpMapResultContainer.appendChild(nameEl);
-  }
-  function mpSetMapResultToRolled(roomId, roomName) {
-    mpMapResultContainer.innerHTML = '';
-    var img = document.createElement('img');
-    img.src = getRoomThumbnailUrl(roomId);
-    img.alt = roomName;
-    img.className = 'pixelated';
-    img.style.cssText = 'width: 128px; height: 128px; object-fit: cover; border: 1px solid #666; border-radius: 4px;';
-    mpMapResultContainer.appendChild(img);
-    var nameEl = document.createElement('p');
-    nameEl.style.cssText = 'margin: 0; text-align: center; font-size: 14px;';
-    nameEl.textContent = roomName || roomId;
-    mpMapResultContainer.appendChild(nameEl);
-  }
-  function mpSetMapResultText(text) {
-    mpMapResultContainer.innerHTML = '';
-    mpMapResultContainer.textContent = text;
-  }
-  mpSetMapPlaceholder();
-  mpPlayerArsenalContainer = document.createElement('div');
-  mpPlayerArsenalContainer.style.cssText = 'margin: 0; display: flex; flex-direction: column; gap: 4px;';
-  const mpLeftCol = document.createElement('div');
-  mpLeftCol.className = 'challenges-col-left';
-  Object.assign(mpLeftCol.style, {
-    width: COL1_WIDTH + 'px',
-    minWidth: COL1_WIDTH + 'px',
-    flex: '0 0 ' + COL1_WIDTH + 'px',
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '8px',
-    gap: '8px',
-    overflow: 'hidden',
-    minHeight: '0'
-  });
-  const mpSummaryBox = createPlaceholderBox(t('mods.challenges.summary'), '');
-  applyChallengesCol1BoxLayout(mpSummaryBox, 11);
-  const mpSummaryBody = mpSummaryBox.querySelector('.widget-bottom');
-  mpSummaryBody.innerHTML = '';
-  mpSummaryBody.style.display = 'flex';
-  mpSummaryBody.style.flexDirection = 'column';
-  mpSummaryBody.style.gap = '6px';
-  mpSummaryBody.appendChild(mpMapResultContainer);
-  mpSummaryBody.appendChild(mpSummaryCreaturesEl);
-  mpSummaryBody.appendChild(mpSummaryDifficultyEl);
-  mpSummaryBody.appendChild(mpSummaryExpectedScoreEl);
-  mpLeftCol.appendChild(mpSummaryBox);
-  const mpPlayerArsenalBox = createPlaceholderBox(t('mods.challenges.playerArsenal'), '');
-  applyChallengesCol1BoxLayout(mpPlayerArsenalBox, 9);
-  mpPlayerArsenalBox.querySelector('.widget-bottom').appendChild(mpPlayerArsenalContainer);
-  renderPlayerArsenalPanel(mpPlayerArsenalContainer, null, null);
-  mpLeftCol.appendChild(mpPlayerArsenalBox);
-  const mpMiddleCol = document.createElement('div');
-  Object.assign(mpMiddleCol.style, {
-    flex: '1 1 0',
-    minHeight: '0',
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '8px',
-    gap: '8px',
-    overflowY: 'auto'
-  });
-  const mpCreaturesBox = createPlaceholderBox(t('mods.challenges.creatures'), '');
-  mpCreaturesListEl = document.createElement('div');
-  mpCreaturesListEl.setAttribute('data-mp-creatures-list', '1');
-  mpCreaturesListEl.style.cssText = 'margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;';
-  mpCreaturesBox.querySelector('.widget-bottom').innerHTML = '';
-  mpCreaturesBox.querySelector('.widget-bottom').appendChild(mpCreaturesListEl);
-  mpCreaturesListEl.appendChild(buildBlankCreatureCard());
-  mpMiddleCol.appendChild(mpCreaturesBox);
-  const mpRightCol = document.createElement('div');
-  mpRightCol.className = 'challenges-col-right';
-  Object.assign(mpRightCol.style, {
-    width: COL3_WIDTH + 'px',
-    minWidth: COL3_WIDTH + 'px',
-    flex: '0 0 ' + COL3_WIDTH + 'px',
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '8px',
-    gap: '8px',
-    overflowY: 'auto',
-    minHeight: '0'
-  });
-  const mpLeaderboardBox = createPlaceholderBox(t('mods.challenges.multiplayer.leaderboardTitle'), '');
-  mpLeaderboardBody = mpLeaderboardBox.querySelector('.widget-bottom');
-  mpLeaderboardBody.innerHTML = '<p style="margin:0;color:#888;">' + t('mods.challenges.loading') + '</p>';
-  mpRightCol.appendChild(mpLeaderboardBox);
-  mpContainer.appendChild(mpLeftCol);
-  mpContainer.appendChild(mpMiddleCol);
-  mpContainer.appendChild(mpRightCol);
-  multiplayerPanel.appendChild(mpContainer);
-  refreshMultiplayerLeaderboard();
-  if (typeof window !== 'undefined') {
-    window.__challengesMpSetRollResult = function(roomId, roomName, villainSpecs, diff, expectedScore, allyGameIds, allyEquips) {
-      mpSetMapResultToRolled(roomId, roomName || roomId);
-      mpCreaturesListEl.innerHTML = '';
-      if (villainSpecs && villainSpecs.length) {
-        normalizeVillainSpecsArray(villainSpecs).forEach(function(spec) {
-          mpCreaturesListEl.appendChild(buildCreatureCard(spec));
-        });
-      } else {
-        mpCreaturesListEl.appendChild(buildBlankCreatureCard());
-      }
-      mpSummaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' ' + (villainSpecs && villainSpecs.length ? villainSpecs.length : '—');
-      var multStr = (diff && typeof diff.difficulty === 'number') ? window.BestiaryModAPI.i18n.formatNumber(getDifficultyMultiplier(diff.difficulty), 2) : '—';
-      var allies = (diff && diff.alliesAllowed != null) ? diff.alliesAllowed : '—';
-      var nV = (villainSpecs && villainSpecs.length) ? villainSpecs.length : 0;
-      mpSummaryDifficultyValueSpan.textContent = multStr + '× (' + allies + ' v ' + nV + ')';
-      mpSummaryDifficultyValueSpan.style.color = multStr !== '—' ? (getDifficultyColor(getDifficultyMultiplier(diff.difficulty)) || '') : '';
-      mpSummaryExpectedScoreValueSpan.textContent = expectedScore != null ? '~' + expectedScore : '—';
-      renderPlayerArsenalPanel(mpPlayerArsenalContainer, allyGameIds, allyEquips, villainSpecs);
-    };
-  }
-
-  function restoreLastRollInModal() {
-    if (rolledRoomId && rolledRoomName) {
-      setMapResultToRolled(rolledRoomId, rolledRoomName);
-    }
-    if (rolledCreatureSpecs && rolledCreatureSpecs.length) {
-      creaturesListEl.innerHTML = '';
-      rolledCreatureSpecs.forEach(function(spec) {
-        creaturesListEl.appendChild(buildCreatureCard(spec));
-      });
-      summaryCreaturesEl.textContent = t('mods.challenges.creaturesLabel') + ' ' + rolledCreatureSpecs.length;
-      var diff = computeChallengeDifficulty(rolledCreatureSpecs);
-      var mult = getDifficultyMultiplier(diff.difficulty);
-      var enemyCount = rolledCreatureSpecs.length;
-      summaryDifficultyValueSpan.textContent = window.BestiaryModAPI.i18n.formatNumber(mult, 2) + '× (' + diff.alliesAllowed + ' v ' + enemyCount + ')';
-      summaryDifficultyValueSpan.style.color = getDifficultyColor(mult) || '';
-      summaryDifficultyEl.title = t('mods.challenges.alliesVsEnemiesTitle');
-      summaryExpectedScoreValueSpan.textContent = '~' + computeChallengeExpectedScore(diff.difficulty, 'A', 500, rolledAllyGameIds, rolledAllyEquips, rolledCreatureSpecs);
-      renderPlayerArsenalPanel(playerArsenalContainer, rolledAllyGameIds, rolledAllyEquips, rolledCreatureSpecs);
-    }
-  }
-  restoreLastRollInModal();
-  updateChallengesStartButtonState();
-
-  // Roll (map + creatures) / Start as modal footer buttons. Start: close modal then run challenge (sandbox + execute).
-  var CHALLENGE_GREEN_BG = '' + window.BAAssets.url('background-green') + '';
-  var CHALLENGE_BLUE_BG = '' + window.BAAssets.url('background-blue') + '';
-  var CHALLENGE_RED_BG = '' + window.BAAssets.url('background-red') + '';
-
-  function initializeChallengesModalChrome(dialog) {
-    if (!dialog) return;
-    var footer = dialog.querySelector('.flex.justify-end.gap-2');
-    if (footer) {
-      var fb = footer.querySelectorAll('button');
-      if (fb[0]) fb[0].setAttribute('data-challenges-btn', 'randomize');
-      if (fb[1]) fb[1].setAttribute('data-challenges-btn', 'start');
-      if (fb[2]) fb[2].setAttribute('data-challenges-btn', 'close');
-      var queueCountEl = document.createElement('span');
-      queueCountEl.setAttribute('data-challenges-footer-queue-count', '1');
-      queueCountEl.style.cssText = 'margin-right: auto; align-self: center; font-size: 12px; color: ' + ((CHALLENGE_COLORS && CHALLENGE_COLORS.SECONDARY) || '#888') + '; display: none;';
-      queueCountEl.textContent = (t('mods.challenges.multiplayer.footerQueueCount') || '{n} in queue').replace('{n}', '—');
-      footer.insertBefore(queueCountEl, footer.firstChild);
-      function updateFooterQueueCount() {
-        if (!queueCountEl.parentNode) {
-          if (window.__challengesFooterQueueIntervalId) {
-            clearInterval(window.__challengesFooterQueueIntervalId);
-            window.__challengesFooterQueueIntervalId = null;
-          }
-          return;
-        }
-        ChallengeFirebaseService.get(getMultiplayerQueuePath(), {}).then(function(queueData) {
-          if (!queueCountEl.parentNode) return;
-          var n = (queueData && typeof queueData === 'object') ? Object.keys(queueData).length : 0;
-          queueCountEl.textContent = (t('mods.challenges.multiplayer.footerQueueCount') || '{n} in queue').replace('{n}', String(n));
-        }).catch(function() {
-          if (queueCountEl.parentNode) queueCountEl.textContent = (t('mods.challenges.multiplayer.footerQueueCount') || '{n} in queue').replace('{n}', '—');
-        });
-      }
-      updateFooterQueueCount();
-      if (window.__challengesFooterQueueIntervalId) clearInterval(window.__challengesFooterQueueIntervalId);
-      window.__challengesFooterQueueIntervalId = setInterval(updateFooterQueueCount, 5000);
-    }
-    var randomizeBtn = getChallengesRollButton();
-    if (randomizeBtn) {
-      randomizeBtn.style.backgroundImage = 'url(' + CHALLENGE_BLUE_BG + ')';
-      randomizeBtn.style.backgroundSize = 'cover';
-      randomizeBtn.style.backgroundPosition = 'center';
-      randomizeBtn.style.color = (CHALLENGE_COLORS && CHALLENGE_COLORS.TEXT) || '#fff';
-    }
-    if (typeof window !== 'undefined') {
-      window.__challengesMultiplayerUpdateHeaderButton = function() {
-        updateChallengesNavHeaderMatchAlert();
-        var btn = getChallengesRollButton();
-        if (!btn) return;
-        var textColor = (CHALLENGE_COLORS && CHALLENGE_COLORS.TEXT) ? CHALLENGE_COLORS.TEXT : '#fff';
-        if (challengesActiveTabIndex !== 1) {
-          btn.textContent = t('mods.challenges.randomize');
-          btn.style.backgroundImage = 'url(' + CHALLENGE_BLUE_BG + ')';
-          btn.style.backgroundSize = 'cover';
-          btn.style.backgroundPosition = 'center';
-          btn.style.color = textColor;
-          return;
-        }
-        var p = challengesMultiplayerPersisted;
-        if (p.bothAccepted && p.matchId) {
-          btn.textContent = t('mods.challenges.multiplayer.joinQueue');
-          btn.style.backgroundImage = 'url(' + CHALLENGE_BLUE_BG + ')';
-          btn.style.opacity = '0.5';
-          btn.disabled = true;
-          btn.style.cursor = 'not-allowed';
-          btn.style.pointerEvents = 'none';
-          btn.style.color = textColor;
-        } else if (p.matchedOpponent && !p.bothAccepted) {
-          btn.textContent = t('mods.challenges.multiplayer.joinMatch');
-          btn.style.backgroundImage = 'url(' + CHALLENGE_BLUE_BG + ')';
-          btn.style.opacity = '0.45';
-          btn.disabled = true;
-          btn.style.cursor = 'not-allowed';
-          btn.style.pointerEvents = 'none';
-          btn.style.color = '#888888';
-        } else if (p.inQueue) {
-          btn.textContent = t('mods.challenges.multiplayer.leaveQueue');
-          btn.style.backgroundImage = 'url(' + CHALLENGE_RED_BG + ')';
-          btn.style.opacity = '';
-          btn.disabled = false;
-          btn.style.cursor = '';
-          btn.style.pointerEvents = '';
-          btn.style.color = textColor;
-        } else {
-          btn.textContent = t('mods.challenges.multiplayer.joinQueue');
-          btn.style.backgroundImage = 'url(' + CHALLENGE_BLUE_BG + ')';
-          btn.style.opacity = '';
-          btn.disabled = false;
-          btn.style.cursor = '';
-          btn.style.pointerEvents = '';
-          btn.style.color = textColor;
-        }
-        btn.style.backgroundSize = 'cover';
-        btn.style.backgroundPosition = 'center';
-      };
-      syncChallengesFooterForActiveTab = function() {
-        var idx = challengesActiveTabIndex;
-        var randomizeBtn = getChallengesRollButton();
-        var startBtn = getChallengesStartButton();
-        var footerQueueEl = document.querySelector('[data-challenges-footer-queue-count]');
-        if (footerQueueEl) footerQueueEl.style.display = (idx === 1) ? '' : 'none';
-        if (startBtn) {
-          if (idx === 1) {
-            startBtn.style.display = 'none';
-          } else {
-            startBtn.style.display = '';
-            if (idx === 0) {
-              updateChallengesStartButtonState();
-            } else {
-              startBtn.disabled = true;
-              startBtn.style.opacity = '0.5';
-              startBtn.style.pointerEvents = 'none';
-              startBtn.style.cursor = 'not-allowed';
-            }
-          }
-        }
-        if (!randomizeBtn) return;
-        if (idx === 1) {
-          if (window.__challengesMultiplayerUpdateHeaderButton) {
-            window.__challengesMultiplayerUpdateHeaderButton();
-          } else {
-            randomizeBtn.textContent = t('mods.challenges.multiplayer.joinQueue');
-            randomizeBtn.disabled = false;
-            randomizeBtn.style.opacity = '';
-            randomizeBtn.style.pointerEvents = '';
-            randomizeBtn.style.cursor = '';
-          }
-          return;
-        }
-        if (idx === 0 && !rollState.isRolling) {
-          randomizeBtn.textContent = t('mods.challenges.randomize');
-          randomizeBtn.disabled = false;
-          randomizeBtn.style.opacity = '';
-          randomizeBtn.style.pointerEvents = '';
-          randomizeBtn.style.cursor = '';
-          return;
-        }
-        if (idx === 0) return;
-        randomizeBtn.disabled = true;
-        randomizeBtn.style.opacity = '0.5';
-        randomizeBtn.style.pointerEvents = 'none';
-        randomizeBtn.style.cursor = 'not-allowed';
-      };
-      if (typeof window !== 'undefined') window.__challengesSyncFooter = syncChallengesFooterForActiveTab;
-    }
-    setActiveTab(challengesActiveTabIndex);
-  }
-
-  if (initialTabIndex === 1) {
-    challengesActiveTabIndex = 1;
-    soloPanel.style.display = 'none';
-    multiplayerPanel.style.display = 'flex';
-    pointsPanel.style.display = 'none';
-    tabButtons.forEach(function(btn, i) { btn.classList.toggle('active', i === 1); });
-  }
-
-  createMultiplayerQueuePanel();
-
-  const modalDimensions = getChallengesModalDimensions();
-  const modalRef = openModal(api, {
-    title: t('mods.challenges.title'),
-    width: modalDimensions.width,
-    height: modalDimensions.height,
+  const clickFooter = (id) => () => activeTab.buttons()[id]?.onClick();
+  const modal = openModal(context.api, {
+    title: t('mods.challenges.modName'),
+    ...getChallengesModalDimensions(),
     content: wrapper,
+    onClose,
     buttons: [
-      { text: t('mods.challenges.randomize'), primary: false, onClick: function(e, modalObj) {
-        if (challengesActiveTabIndex === 1 && typeof window !== 'undefined' && window.__challengesMultiplayerDispatch) {
-          window.__challengesMultiplayerDispatch();
-        } else {
-          rollMapAndCreaturesHandler(e, modalObj);
-        }
-      }, closeOnClick: false },
-      {
-        text: t('common.start'),
-        primary: true,
-        onClick: function(e, modalObj) {
-          clearChallengesModalLayoutCleanup();
-          if (modalObj && typeof modalObj.close === 'function') modalObj.close();
-          startChallenge();
-        },
-        closeOnClick: false
-      },
-      {
-        text: t('common.close'),
-        primary: false,
-        onClick: function() {
-          clearChallengesModalLayoutCleanup();
-        }
-      }
+      { text: ' ', onClick: clickFooter('secondary'), closeOnClick: false },
+      { text: ' ', onClick: clickFooter('primary'), closeOnClick: false },
+      { text: t('common.close') }
     ]
   });
-
-  setupChallengesModalResponsiveLayout(modalRef, wrapper, initializeChallengesModalChrome);
+  activeChallengesModal = modal;
+  challengesWindow = thisWindow;
+  footerButtons = applyChallengesPanelLook(modal.element);
+  applyChallengesModalLayout();
+  window.addEventListener('resize', applyChallengesModalLayout);
+  // Back from the private window: a finished speedrun is in the list now
+  window.addEventListener('focus', reloadShownScores);
+  setTab(initialTabIndex || SOLO_TAB_INDEX);
 }
 
 // =======================
-// 3b. Challenge Start Logic
+// 3a. Window parts
 // =======================
-// Roll map + roll creatures, then Start executes that challenge (CustomBattle).
+
+/** Titled box. fit: as high as its content; otherwise it fills the column and scrolls. `body` takes the content. */
+function createChallengesFramedBox(titleText, { fit = false } = {}) {
+  const PS = window.BAPanelStyle;
+  const box = createChallengesElement('section', 'challenges-box' + (fit ? ' challenges-box-fit' : ''));
+  const title = createChallengesElement('h3', `challenges-box-title ${PS.classes.inset} pixel-font-14 text-whiteBrightest`, titleText);
+  const body = createChallengesElement('div', 'challenges-box-body');
+  box.appendChild(title);
+  if (fit) {
+    const frame = createChallengesElement('div', PS.classes.inset);
+    frame.appendChild(body);
+    box.appendChild(frame);
+  } else {
+    box.appendChild(PS.insetList(body));
+  }
+  return { box, title, body };
+}
+
+function createChallengesColumn(side, boxes) {
+  const column = createChallengesElement('div', 'challenges-col' + (side ? ' challenges-col-' + side : ''));
+  column.append(...boxes);
+  return column;
+}
+
+function showBoxMessage(body, message) {
+  body.replaceChildren(createChallengesElement('p', 'challenges-muted challenges-empty', message));
+}
+
+/** Two columns of label and value. rows: [[label, title]]. Returns { list, values }, values being the value elements. */
+function createChallengesFacts(rows) {
+  const list = createChallengesElement('dl', 'challenges-facts');
+  const values = rows.map(([label, title]) => {
+    const name = createChallengesElement('dt', '', label.replace(/:\s*$/, ''));
+    name.title = title || '';
+    const value = createChallengesElement('dd', '', '—');
+    list.append(name, value);
+    return value;
+  });
+  return { list, values };
+}
+
+function createPixelImage(src, alt) {
+  const img = createChallengesElement('img', 'pixelated');
+  img.src = src;
+  img.alt = alt || '';
+  return img;
+}
+
+function createSlot(content, big) {
+  const slot = createChallengesElement('span', 'challenges-slot surface-darker frame-pressed-1' + (big ? ' challenges-slot-big' : ''));
+  slot.append(content);
+  return slot;
+}
+
+function getCreaturePortraitUrl(gameId) {
+  return '/assets/portraits/' + gameId + '.png';
+}
+
+function getRoomThumbnailUrl(roomId) {
+  return '/assets/room-thumbnails/' + roomId + '.png';
+}
+
+/** Name link in a table: same colour as the row. */
+function createTablePlayerLink(name) {
+  return createChallengePlayerProfileLink(name, { style: 'color: inherit; text-decoration: none;' });
+}
+
+/** Equipment icon with its tier frame, or the empty icon when the game has no data for it. */
+function createEquipSlot(equip) {
+  let icon;
+  try {
+    const data = getState().utils.getEquipment(equip.gameId);
+    const portrait = context.api.ui.components.createItemPortrait({
+      itemId: data?.metadata?.spriteId || equip.gameId, tier: equip.tier || 1, stat: equip.stat || 'ad'
+    });
+    // The portrait itself, without the button around it
+    icon = portrait.tagName === 'BUTTON' && portrait.firstChild ? portrait.firstChild : portrait;
+  } catch (e) {
+    console.warn('[Challenges Mod] createItemPortrait failed:', e);
+    icon = createPixelImage(CHALLENGE_EMPTY_EQUIP_URL);
+  }
+  const slot = createSlot(icon);
+  slot.title = getEquipmentName(equip.gameId) + ' T' + (equip.tier || 1);
+  return slot;
+}
+
+function withArsenalPoints(slot, name, points) {
+  slot.title = name + '\n' + challengesText('mods.challenges.arsenalItemScoreLabel') + ': ' + formatChallengePlayerArsenalItemScore(points);
+  return slot;
+}
+
+function createArsenalCreatureSlot(gameId) {
+  const name = getCreatureName(gameId);
+  return withArsenalPoints(createSlot(createPixelImage(getCreaturePortraitUrl(gameId), name)), name, getPlayerArsenalCreatureScorePoints(gameId));
+}
+
+function createArsenalEquipSlot(equip) {
+  const slot = createEquipSlot(equip);
+  return withArsenalPoints(slot, slot.title, getPlayerArsenalEquipmentScorePoints(equip));
+}
+
+function getCreatureDifficultyTooltip(spec) {
+  const creatureMult = getCreatureDifficultyMultiplier(getCreatureName(spec.gameId));
+  const equipMult = spec.equip?.gameId != null ? getEquipmentDifficultyMultiplier(getEquipmentName(spec.equip.gameId)) : 1;
+  let text = challengesText('mods.challenges.difficultyTooltip', { value: getCreatureDifficultyContribution(spec) });
+  if (creatureMult !== 1) text += challengesText('mods.challenges.difficultyCreatureMult', { n: creatureMult });
+  if (equipMult !== 1) text += challengesText('mods.challenges.difficultyEquipMult', { n: equipMult });
+  if (spec.awakened) text += challengesText('mods.challenges.difficultyAwakenMult', { n: CHALLENGE_AWAKEN_DIFFICULTY_MULT });
+  return text;
+}
+
+function createCreatureStats(genes) {
+  const stats = createChallengesElement('div', 'challenges-stats');
+  for (const stat of CHALLENGE_STATS) {
+    const value = genes?.[stat.key] || 0;
+    const cell = createChallengesElement('div', 'challenges-stat');
+    cell.title = stat.label;
+    const bar = createChallengesElement('div', 'challenges-bar');
+    const fill = createChallengesElement('span');
+    fill.style.width = Math.max(0, Math.min(100, Math.round(value / CHALLENGE_STAT_MAX * 100))) + '%';
+    fill.style.background = stat.color;
+    bar.appendChild(fill);
+    cell.append(createPixelImage(stat.icon, stat.label), createChallengesElement('span', 'text-whiteExp', value), bar);
+    stats.appendChild(cell);
+  }
+  return stats;
+}
+
+/** One enemy. While rolling, `rolling` is 'creature' (only a portrait and a name) or the text in the equipment slot. */
+function createCreatureRow(spec, rolling) {
+  const name = getCreatureName(spec.gameId);
+  const row = createChallengesElement('div', 'challenges-card frame-1 surface-regular');
+  const who = createChallengesElement('div', 'challenges-card-who');
+  const nameEl = createChallengesElement('p', 'challenges-clip text-whiteBrightest', name);
+  nameEl.title = name;
+  const level = createChallengesElement('p', 'challenges-muted', 'Lv ' + (rolling === 'creature' || spec.level == null ? '?' : spec.level) + ' ');
+  who.append(nameEl, level);
+  row.append(createSlot(createPixelImage(getCreaturePortraitUrl(spec.gameId), name), true), who);
+  if (rolling === 'creature') return row;
+  row.title = getCreatureDifficultyTooltip(spec);
+  if (spec.awakened) {
+    const awakened = createPixelImage(CHALLENGE_AWAKEN_ICON_URL, 'Awakened');
+    awakened.title = challengesText('mods.challenges.awakenedAbility');
+    level.appendChild(awakened);
+  }
+  if (rolling) row.appendChild(createSlot(rolling));
+  else row.appendChild(spec.equip ? createEquipSlot(spec.equip) : createSlot(''));
+  row.appendChild(createCreatureStats(spec.genes));
+  return row;
+}
+
+/**
+ * Map, enemies and arsenal of a roll, the same for Solo and PvPvE. The caller places the boxes `summary`, `arsenal` and
+ * `creatures`. A roll is { roomId, roomName, villains, allyGameIds, allyEquips }.
+ */
+function createChallengeView() {
+  const t = challengesText;
+  const summary = createChallengesFramedBox(t('common.summary'), { fit: true });
+  const arsenal = createChallengesFramedBox(t('mods.challenges.helpPanel.playerArsenalTitle'));
+  const creatures = createChallengesFramedBox(t('common.creatures'));
+  const thumb = createPixelImage(CHALLENGE_PLACEHOLDER_MAP_URL);
+  const mapName = createChallengesElement('p', 'challenges-clip text-whiteBrightest');
+  const facts = createChallengesFacts([
+    [t('common.creatures')],
+    [t('mods.challenges.teamLabel')],
+    [t('mods.challenges.difficultyLabel')],
+    [t('mods.challenges.expectedLabel'), t('mods.challenges.expectedScoreTitle')]
+  ]);
+  const [creatureCount, teamSize, difficulty, expected] = facts.values;
+  const info = createChallengesElement('div');
+  info.append(mapName, facts.list);
+  const summaryRow = createChallengesElement('div', 'challenges-summary');
+  summaryRow.append(thumb, info);
+  summary.body.appendChild(summaryRow);
+  /** The running animation: { skipped, finishReel } */
+  let animation = null;
+
+  function setMap(room) {
+    thumb.src = getRoomThumbnailUrl(room.roomId);
+    mapName.textContent = mapName.title = room.roomName || room.roomId;
+  }
+
+  function resetFacts() {
+    facts.values.forEach((value) => { value.textContent = '—'; });
+    difficulty.style.color = '';
+  }
+
+  function setDifficulty(villains) {
+    const result = computeChallengeDifficulty(villains);
+    const multiplier = getDifficultyMultiplier(result.difficulty);
+    creatureCount.textContent = villains.length;
+    teamSize.textContent = result.alliesAllowed;
+    difficulty.textContent = context.api.i18n.formatNumber(multiplier, 2) + '×';
+    difficulty.style.color = getDifficultyColor(multiplier) || '';
+    return result.difficulty;
+  }
+
+  function addArsenalSlots(label, count) {
+    const title = createChallengesElement('p', 'challenges-muted', label + ' (' + count + ')');
+    const slots = createChallengesElement('div', 'challenges-slots');
+    arsenal.body.append(title, slots);
+    return slots;
+  }
+
+  function showMessage(message, arsenalMessage) {
+    summary.box.style.display = 'none';
+    showBoxMessage(creatures.body, message);
+    showBoxMessage(arsenal.body, arsenalMessage);
+  }
+
+  function show(roll) {
+    const gameIds = roll.allyGameIds || [];
+    const equips = roll.allyEquips || [];
+    summary.box.style.display = '';
+    setMap(roll);
+    const rawDifficulty = setDifficulty(roll.villains);
+    expected.textContent = '~' + computeChallengeExpectedScore(rawDifficulty, 'A', 500, gameIds, equips, roll.villains);
+    const list = createChallengesElement('div', 'challenges-list');
+    list.append(...roll.villains.map((spec) => createCreatureRow(spec)));
+    creatures.body.replaceChildren(list);
+    arsenal.body.replaceChildren();
+    addArsenalSlots(t('common.creatures'), gameIds.length).append(...gameIds.map(createArsenalCreatureSlot));
+    addArsenalSlots(t('common.equipmentItem'), equips.length).append(...equips.map(createArsenalEquipSlot));
+  }
+
+  /** Calls onTick like a slot machine until the time is over or the animation is skipped. */
+  function spinReel(durationMs, onTick) {
+    if (animation.skipped) return Promise.resolve();
+    return new Promise((resolve) => {
+      const interval = setInterval(onTick, ROLL_REEL_TICK_MS);
+      const timeout = setTimeout(finish, durationMs);
+      function finish() {
+        clearInterval(interval);
+        clearTimeout(timeout);
+        resolve();
+      }
+      animation.finishReel = finish;
+    });
+  }
+
+  /** Places a slot in `parent` that changes until it lands on the final one. */
+  async function spinSlot(parent, durationMs, createRandom, createFinal) {
+    let slot = createRandom();
+    parent.appendChild(slot);
+    const replace = (next) => {
+      slot.replaceWith(next);
+      slot = next;
+    };
+    await spinReel(durationMs, () => replace(createRandom()));
+    replace(createFinal());
+    return slot;
+  }
+
+  async function animate(roll) {
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    const creatureIds = getAllCreatureGameIds();
+    const rooms = getAllRoomsForReel();
+    let blink = false;
+    const nextMark = () => ((blink = !blink) ? '?' : '…');
+    summary.box.style.display = '';
+    resetFacts();
+    showBoxMessage(arsenal.body, t('mods.challenges.rolling'));
+    const list = createChallengesElement('div', 'challenges-list');
+    creatures.body.replaceChildren(list);
+
+    await spinReel(ROLL_SLOT_DELAY_MS, () => setMap(pick(rooms)));
+    setMap(roll);
+    for (const spec of roll.villains) {
+      let row = await spinSlot(list, ROLL_SLOT_DELAY_MS,
+        () => createCreatureRow({ gameId: pick(creatureIds) }, 'creature'), () => createCreatureRow(spec, '?'));
+      await spinReel(ROLL_SLOT_DELAY_MS, () => {
+        const next = createCreatureRow(spec, nextMark());
+        row.replaceWith(next);
+        row = next;
+      });
+      row.replaceWith(createCreatureRow(spec));
+    }
+    await spinReel(ROLL_SLOT_DELAY_MS, () => {});
+    setDifficulty(roll.villains);
+    arsenal.body.replaceChildren();
+    const creatureSlots = addArsenalSlots(t('common.creatures'), roll.allyGameIds.length);
+    for (const gameId of roll.allyGameIds) {
+      await spinSlot(creatureSlots, ARSENAL_ROLL_SLOT_DELAY_MS,
+        () => createArsenalCreatureSlot(pick(creatureIds)), () => createArsenalCreatureSlot(gameId));
+    }
+    const equipSlots = addArsenalSlots(t('common.equipmentItem'), roll.allyEquips.length);
+    for (const equip of roll.allyEquips) {
+      await spinSlot(equipSlots, ARSENAL_ROLL_SLOT_DELAY_MS, () => createSlot(nextMark()), () => createArsenalEquipSlot(equip));
+    }
+  }
+
+  /** Shows the roll like a slot machine. Resolves when it is complete, also after skip(). */
+  async function play(roll) {
+    animation = { skipped: false, finishReel: null };
+    try {
+      await animate(roll);
+    } catch (error) {
+      console.warn('[Challenges Mod] Roll animation failed:', error);
+    }
+    animation = null;
+    show(roll);
+  }
+
+  function skip() {
+    if (!animation) return;
+    animation.skipped = true;
+    animation.finishReel?.();
+  }
+
+  return { summary: summary.box, arsenal: arsenal.box, creatures: creatures.box, showMessage, show, play, skip, isPlaying: () => !!animation };
+}
+
+// =======================
+// 3b. Solo tab
+// =======================
+
+/** The last Solo roll: { roomId, roomName, villains, allyGameIds, allyEquips } */
+let rolledChallenge = null;
+
+/** Throws an Error with a message for the player when the game data is not there. */
+function rollSoloChallenge() {
+  const regions = getRegions().filter((region) => getRoomsInRegion(region).length);
+  if (!regions.length) throw new Error(challengesText('mods.challenges.toast.noMaps'));
+  const room = pickRandomFromArray(getRoomsInRegion(pickRandomFromArray(regions, 1)[0]), 1)[0];
+  return rollChallengeForRoom(room.id);
+}
+
+/** Enemies and arsenal for a map. Throws like rollSoloChallenge(). */
+function rollChallengeForRoom(roomId) {
+  const villains = pickRandomCreatureSpecsForRoom(roomId);
+  if (!villains.length) throw new Error(challengesText('mods.challenges.toast.rollCreaturesFailed'));
+  const slots = getChallengePlayerArsenalCount(villains);
+  const allyGameIds = pickRandomUniqueChallengePlayerGameIds(slots);
+  if (!allyGameIds.length) throw new Error(challengesText('mods.challenges.toast.rollPlayerCreaturesFailed'));
+  const allyEquips = pickRandomChallengePlayerEquips(slots);
+  if (!allyEquips.length) throw new Error(challengesText('mods.challenges.toast.rollPlayerEquipmentFailed'));
+  return { roomId, roomName: getRoomName(roomId) || roomId, villains, allyGameIds, allyEquips };
+}
+
+function fillSoloTab(panel, refreshFooter) {
+  const t = challengesText;
+  const view = createChallengeView();
+  const topTen = createSoloTopTen();
+  panel.append(
+    createChallengesColumn('left', [view.summary, view.arsenal]),
+    createChallengesColumn('', [view.creatures]),
+    createChallengesColumn('right', [topTen.box])
+  );
+  if (rolledChallenge) view.show(rolledChallenge);
+  else view.showMessage(t('mods.challenges.rollHint'), t('mods.challenges.playerArsenalEmpty'));
+
+  async function roll() {
+    try {
+      rolledChallenge = rollSoloChallenge();
+    } catch (error) {
+      console.error('[Challenges Mod] Roll failed:', error);
+      rolledChallenge = null;
+      view.showMessage(t('common.errorDetail', { error: error.message }), t('mods.challenges.playerArsenalEmpty'));
+      refreshFooter();
+      return;
+    }
+    const done = view.play(rolledChallenge);
+    refreshFooter();
+    await done;
+    refreshFooter();
+  }
+
+  return {
+    buttons: () => ({
+      secondary: view.isPlaying()
+        ? { label: t('mods.challenges.skip'), onClick: view.skip }
+        : { label: t('mods.challenges.randomize'), onClick: roll },
+      primary: {
+        label: t('common.start'),
+        disabled: !rolledChallenge || view.isPlaying(),
+        onClick: () => startChallengeWithVillainConfig(rolledChallenge)
+      }
+    }),
+    onShow: topTen.load,
+    onClose: view.skip
+  };
+}
+
+function createLoadSetupButton(replay) {
+  const button = createChallengesElement('button', window.BAPanelStyle.classes.button);
+  button.type = 'button';
+  button.title = challengesText('mods.challenges.loadSetupTitle');
+  button.setAttribute('aria-label', button.title);
+  button.innerHTML = '<svg width="9" height="10" viewBox="0 0 9 10" aria-hidden="true"><path d="M0 0l9 5-9 5z" fill="currentColor"/></svg>';
+  button.addEventListener('click', () => {
+    let config = null;
+    try { config = JSON.parse(replay); } catch (e) { /* not a setup: copied below */ }
+    if (config?.roomId && Array.isArray(config.villains) && config.villains.length) startChallengeWithVillainConfig(config);
+    else copyReplayToClipboard(replay);
+  });
+  return button;
+}
+
+/** Top 10 box with a switch between the global list and the runs saved in this browser. */
+function createSoloTopTen() {
+  const t = challengesText;
+  const { box, title, body } = createChallengesFramedBox(null);
+  let personal = false;
+
+  function createTable(entries) {
+    const ownName = (getCurrentPlayerName() || '').trim();
+    const headers = [
+      '#',
+      ...(personal ? [] : [t('common.name')]),
+      t('common.map'),
+      { text: t('mods.challenges.labels.diff'), number: true },
+      { text: t('mods.challenges.arsenalItemScoreLabel'), number: true },
+      ''
+    ];
+    return createChallengesTable(headers, entries.slice(0, CHALLENGE_LEADERBOARD_TOP).map((run, index) => ({
+      own: !personal && (run.name || '').trim() === ownName,
+      cells: [
+        index + 1,
+        ...(personal ? [] : [createTablePlayerLink(run.name)]),
+        { text: run.map || '—', title: run.map },
+        run.difficulty != null ? context.api.i18n.formatNumber(getDifficultyMultiplier(run.difficulty), 2) + '×' : '—',
+        { text: run.score != null ? run.score : '—', title: getScoreBreakdownText(run) },
+        run.replay ? createLoadSetupButton(run.replay) : ''
+      ],
+      onContextMenu: personal && ((event) => {
+        event.preventDefault();
+        createDeleteRunContextMenu(event.clientX, event.clientY, () => {
+          if (deletePersonalRecordFromStorage(run)) load();
+        });
+      })
+    })));
+  }
+
+  async function load() {
+    const forPersonal = personal;
+    let entries;
+    try {
+      if (!forPersonal && !body.firstChild) showBoxMessage(body, t('common.loading'));
+      entries = forPersonal ? getPersonalRecordsFromStorage() : await loadChallengeLeaderboard();
+    } catch (error) {
+      console.warn('[Challenges Mod] Could not load the leaderboard:', error);
+      if (personal === forPersonal) showBoxMessage(body, t('mods.challenges.loadingError'));
+      return;
+    }
+    if (personal !== forPersonal) return;
+    if (entries.length) body.replaceChildren(createTable(entries));
+    else showBoxMessage(body, t(forPersonal ? 'mods.challenges.noPersonalRunsYet' : 'mods.challenges.noRunsYet'));
+  }
+
+  const choices = [[false, t('mods.challenges.globalLabel')], [true, t('mods.challenges.personalLabel')]].map(([value, label]) => {
+    const button = createChallengesElement('button', '', label);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      personal = value;
+      body.replaceChildren();
+      updateSwitch();
+      load();
+    });
+    return { value, button };
+  });
+  function updateSwitch() {
+    choices.forEach(({ value, button }) => button.setAttribute('aria-pressed', String(value === personal)));
+  }
+  updateSwitch();
+  const switcher = createChallengesElement('span');
+  switcher.append(...choices.map((choice) => choice.button));
+  title.classList.add('challenges-switch');
+  title.append(createChallengesElement('span', '', t('mods.challenges.topTen')), switcher);
+  return { box, load };
+}
+
+// =======================
+// 3c. PvPvE tab
+// =======================
+
+/** What the Matchmaking box says now: { title, tone, detail, secondsLeft } */
+function getMultiplayerStatus(waitingCount) {
+  const t = challengesText;
+  const state = multiplayerState;
+  if (state.bothAccepted) return { title: t('mods.challenges.multiplayer.matchAccepted'), tone: 'good' };
+  if (state.matchId) {
+    const secondsLeft = getMultiplayerAcceptSecondsLeft();
+    return {
+      title: t('mods.challenges.multiplayer.matchedWith', { name: state.matchedOpponent }),
+      tone: 'good',
+      detail: state.myAccepted
+        ? t('mods.challenges.multiplayer.waitingForAcceptWithin', { name: state.matchedOpponent, n: secondsLeft })
+        : t('mods.challenges.multiplayer.acceptWithin', { n: secondsLeft }),
+      secondsLeft
+    };
+  }
+  if (multiplayerJoining) return { title: t('mods.challenges.multiplayer.joining'), tone: 'gold' };
+  if (state.inQueue) {
+    return { title: t('mods.challenges.multiplayer.searching', { time: getMultiplayerWaitTime() }), tone: 'gold', detail: t('mods.challenges.multiplayer.searchingHint', { n: state.queueCount }) };
+  }
+  const waiting = waitingCount == null ? '' : t('mods.challenges.multiplayer.footerQueueCount', { n: waitingCount }) + '. ';
+  if (multiplayerNotice) {
+    return { title: t(multiplayerNotice), tone: multiplayerNotice === 'mods.challenges.multiplayer.matchExpired' ? 'gold' : 'bad', detail: waiting };
+  }
+  return { title: t('mods.challenges.multiplayer.notInQueue'), tone: '', detail: waiting + t('mods.challenges.multiplayer.queueHint') };
+}
+
+function fillMultiplayerTab(panel) {
+  const t = challengesText;
+  const view = createChallengeView();
+  const status = createChallengesFramedBox(t('mods.challenges.multiplayer.matchmaking'), { fit: true });
+  const statusTitle = createChallengesElement('p');
+  const statusDetail = createChallengesElement('p', 'challenges-muted');
+  const timeBar = createChallengesElement('div', 'challenges-bar');
+  const timeLeft = createChallengesElement('span');
+  timeLeft.style.background = CHALLENGE_GREEN;
+  timeBar.appendChild(timeLeft);
+  status.body.append(statusTitle, statusDetail, timeBar);
+  status.body.style.minHeight = '92px';
+
+  const own = createChallengesFramedBox(t('common.youLabel'), { fit: true });
+  const facts = createChallengesFacts([
+    [t('mods.challenges.multiplayer.rating')], [t('mods.challenges.rankLabel')], [t('mods.challenges.multiplayer.matches')]
+  ]);
+  own.body.appendChild(facts.list);
+  const rating = createChallengesFramedBox(t('mods.challenges.multiplayer.rating'));
+  panel.append(
+    createChallengesColumn('left', [status.box, own.box, view.summary, view.arsenal]),
+    createChallengesColumn('', [view.creatures]),
+    createChallengesColumn('right', [rating.box])
+  );
+  /** Other players in the queue, null while unknown */
+  let waitingCount = null;
+  let waitingIntervalId = null;
+
+  function showRoll(show) {
+    own.box.style.display = show ? 'none' : '';
+    if (!show) view.showMessage(t('mods.challenges.multiplayer.emptyHint'), t('mods.challenges.multiplayer.sharedArsenalHint'));
+  }
+
+  function refresh() {
+    const { title, tone, detail, secondsLeft } = getMultiplayerStatus(waitingCount);
+    statusTitle.textContent = title;
+    statusTitle.className = 'pixel-font-16 ' + (tone ? 'challenges-' + tone : 'text-whiteBrightest');
+    statusDetail.textContent = detail || '';
+    timeBar.style.display = secondsLeft != null ? '' : 'none';
+    timeLeft.style.width = (secondsLeft || 0) * 1000 / CHALLENGE_MP_ACCEPT_DEADLINE_MS * 100 + '%';
+  }
+
+  /** In the queue the queue poll already counts; otherwise only while this tab is looked at. */
+  async function countWaitingPlayers() {
+    if (document.hidden || multiplayerState.inQueue || multiplayerState.matchId) return;
+    try {
+      waitingCount = collectOtherPlayersInQueue(await ChallengeFirebaseService.get(getMultiplayerQueuePath(), {})).length;
+    } catch (error) {
+      waitingCount = null;
+    }
+    refresh();
+  }
+
+  function stopCounting() {
+    clearInterval(waitingIntervalId);
+    waitingIntervalId = null;
+  }
+
+  async function reloadRating() {
+    try {
+      if (!rating.body.firstChild) showBoxMessage(rating.body, t('common.loading'));
+      const entries = await loadMultiplayerRatingLeaderboard();
+      const ownKey = sanitizeFirebaseKeyForChallenges((getCurrentPlayerName() || '').trim());
+      const ownIndex = entries.findIndex((entry) => entry.key === ownKey);
+      const ownEntry = entries[ownIndex] || { rating: CHALLENGE_MP_DEFAULT_RATING, matches: 0 };
+      facts.values[0].textContent = ownEntry.rating;
+      facts.values[1].textContent = ownIndex < 0 ? '—' : '#' + (ownIndex + 1);
+      facts.values[2].textContent = ownEntry.matches;
+      if (!entries.length) {
+        showBoxMessage(rating.body, t('mods.challenges.multiplayer.noPlayersYet'));
+        return;
+      }
+      rating.body.replaceChildren(createChallengesTable(
+        ['#', t('common.name'), { text: t('mods.challenges.multiplayer.matches'), number: true }, { text: t('mods.challenges.multiplayer.rating'), number: true }],
+        entries.map((entry, index) => ({
+          own: index === ownIndex,
+          cells: [index + 1, createTablePlayerLink(entry.name), entry.matches, entry.rating]
+        }))
+      ));
+    } catch (error) {
+      console.warn('[Challenges MP] Could not load the ratings:', error);
+      showBoxMessage(rating.body, t('mods.challenges.loadingError'));
+    }
+  }
+
+  function getButtons() {
+    const leave = { onClick: leaveMultiplayerQueue };
+    if (multiplayerState.bothAccepted) return {};
+    if (multiplayerState.matchId) {
+      return {
+        secondary: { ...leave, label: t('common.decline') },
+        primary: multiplayerState.myAccepted ? null : { label: t('mods.challenges.multiplayer.acceptMatch'), onClick: acceptMultiplayerMatch }
+      };
+    }
+    if (multiplayerState.inQueue) return { secondary: { ...leave, label: t('mods.challenges.multiplayer.leaveQueue'), look: 'buttonDanger' } };
+    return { primary: { label: t(multiplayerJoining ? 'mods.challenges.multiplayer.joining' : 'mods.challenges.multiplayer.joinQueue'), disabled: multiplayerJoining, onClick: joinMultiplayerQueue } };
+  }
+
+  showRoll(!!multiplayerRoll);
+  if (multiplayerRoll) view.show(multiplayerRoll);
+
+  return {
+    buttons: getButtons,
+    refresh,
+    playRoll(roll) {
+      showRoll(true);
+      return view.play(roll);
+    },
+    onShow() {
+      reloadRating();
+      countWaitingPlayers();
+      stopCounting();
+      waitingIntervalId = setInterval(countWaitingPlayers, CHALLENGE_MP_WAITING_COUNT_MS);
+    },
+    onHide: stopCounting,
+    onClose: stopCounting
+  };
+}
+
+// =======================
+// 3d. Help tab
+// =======================
+
+function fillHelpTab(panel) {
+  const t = challengesText;
+  function addColumn(title, parts) {
+    const { box, body } = createChallengesFramedBox(title);
+    for (const [heading, text] of parts) {
+      body.append(createChallengesElement('p', 'challenges-gold', heading), createChallengesElement('p', '', text));
+    }
+    panel.appendChild(box);
+    return body;
+  }
+  addColumn(t('mods.challenges.speedrun.title'), [
+    [t('mods.challenges.helpPanel.howToPlayTitle'), t('mods.challenges.helpPanel.speedrunHowToPlayText')],
+    [t('mods.challenges.helpPanel.speedrunTimerTitle'), t('mods.challenges.helpPanel.speedrunTimerText')],
+    [t('mods.challenges.helpPanel.speedrunHighscoresTitle'), t('mods.challenges.helpPanel.speedrunHighscoresText')]
+  ]);
+  addColumn(t('mods.challenges.helpPanel.soloTitle'), [
+    [t('mods.challenges.helpPanel.howToPlayTitle'), t('mods.challenges.helpPanel.howToPlayText')],
+    [t('mods.challenges.helpPanel.playerArsenalTitle'), t('mods.challenges.helpPanel.playerArsenalText')],
+    [t('mods.challenges.helpPanel.scoreTitle'), t('mods.challenges.helpPanel.scoreText')],
+    [t('mods.challenges.helpPanel.gradeBonus'), t('mods.challenges.helpPanel.gradeDescription')]
+  ]).appendChild(createChallengesTable(
+    [t('mods.challenges.labels.grade'), { text: t('mods.challenges.helpPanel.gradeBonus'), number: true }],
+    Object.entries(CHALLENGE_GRADE_POINTS).map(([grade, points]) => ({ cells: [grade.toUpperCase(), '+' + points] }))
+  ));
+  addColumn(t('mods.challenges.helpPanel.mpTitle'), [[t('mods.challenges.helpPanel.howToPlayTitle'), t('mods.challenges.helpPanel.mpHowToPlayText')], [t('mods.challenges.helpPanel.mpRatingTitle'), t('mods.challenges.helpPanel.mpRatingText')]]);
+  return { buttons: () => ({}) };
+}
+
+// =======================
+// 3e. Starting a challenge (CustomBattle)
+// =======================
 
 let challengeBattle = null;
 let challengeRoomId = null;
 let challengeSetupDone = false;
 let challengeBoardUnsubscribe = null;
-
-// Rolled challenge settings (set by Roll map / Roll creatures in modal)
-let rolledRegionId = null;
-let rolledRegionName = null;
-let rolledRoomId = null;
-let rolledRoomName = null;
-let rolledCreatureSpecs = null;
-let rolledAllyGameIds = null;
-let rolledAllyEquips = null;
-let rolledMapMaxCreatureMult = null;
-let rolledAllyArsenalCount = null;
-/** True after Start was used for the current roll; cleared when user rolls a new map. */
-let hasNavigatedWithCurrentRoll = false;
 
 function getState() {
   return (typeof globalThis !== 'undefined' && globalThis.state) || (typeof window !== 'undefined' && window.state) || null;
@@ -4465,36 +2727,6 @@ function normalizeChallengeAllyGameIds(raw, maxCount) {
   return out.slice(0, limit);
 }
 
-function clearChallengePlayerArsenalRoll() {
-  rolledAllyGameIds = null;
-  rolledAllyEquips = null;
-  rolledMapMaxCreatureMult = null;
-  rolledAllyArsenalCount = null;
-}
-
-function rollChallengePlayerArsenal(villainSpecs) {
-  var specs = villainSpecs;
-  if (!specs || !specs.length) {
-    if (rolledCreatureSpecs && rolledCreatureSpecs.length) specs = rolledCreatureSpecs;
-  }
-  if (!specs || !specs.length) {
-    clearChallengePlayerArsenalRoll();
-    return { gameIds: [], equips: [], count: 0, mapMax: 1 };
-  }
-  var arsenalCount = getChallengePlayerArsenalCount(specs);
-  rolledMapMaxCreatureMult = getMapMaxCreatureDifficultyMultiplier(specs);
-  rolledAllyArsenalCount = arsenalCount;
-  rolledAllyGameIds = pickRandomUniqueChallengePlayerGameIds(arsenalCount);
-  rolledAllyEquips = pickRandomChallengePlayerEquips(arsenalCount);
-  console.log('[Challenges Mod] player arsenal rolled:', arsenalCount, 'slots (2×', specs.length, 'enemies)');
-  return {
-    gameIds: rolledAllyGameIds,
-    equips: rolledAllyEquips,
-    count: arsenalCount,
-    mapMax: rolledMapMaxCreatureMult
-  };
-}
-
 function pickRandomChallengePlayerEquips(count) {
   var pool = getAllEquipmentGameIds();
   if (!pool.length) return [];
@@ -4699,9 +2931,7 @@ function scheduleChallengePlayerArsenalAfterNavigation() {
     if (!challengeRoomId) return true;
     try {
       var state = getState();
-      var ctx = state && state.board && state.board.getSnapshot && state.board.getSnapshot().context;
-      var currentRoomId = ctx && (ctx.selectedMap && (ctx.selectedMap.selectedRoom && ctx.selectedMap.selectedRoom.id || ctx.selectedMap.roomId));
-      return currentRoomId === challengeRoomId;
+      return getBoardRoomId(state.board.getSnapshot()) === challengeRoomId;
     } catch (e) {
       return false;
     }
@@ -4920,7 +3150,7 @@ function getMapMaxCreatureDifficultyMultiplier(villainSpecs) {
 function getChallengeVillainSpecsForScoring(villainSpecs) {
   if (villainSpecs && villainSpecs.length) return villainSpecs;
   if (challengeActiveVillainSpecs && challengeActiveVillainSpecs.length) return challengeActiveVillainSpecs;
-  if (rolledCreatureSpecs && rolledCreatureSpecs.length) return rolledCreatureSpecs;
+  if (rolledChallenge) return rolledChallenge.villains;
   return [];
 }
 
@@ -4928,7 +3158,7 @@ function getChallengePlayerArsenalCount(villainSpecs) {
   var specs = villainSpecs;
   if (!specs || !specs.length) {
     if (challengeActiveVillainSpecs && challengeActiveVillainSpecs.length) specs = challengeActiveVillainSpecs;
-    else if (rolledCreatureSpecs && rolledCreatureSpecs.length) specs = rolledCreatureSpecs;
+    else if (rolledChallenge) specs = rolledChallenge.villains;
   }
   var enemyCount = specs && specs.length ? specs.length : 1;
   return Math.max(1, Math.round(CHALLENGE_PLAYER_ARSENAL_ENEMY_COUNT_FACTOR * enemyCount));
@@ -5103,15 +3333,13 @@ function getDifficultyMultiplier(rawDifficulty) {
   return 10 * Math.pow(linear / 10, CHALLENGE_DIFFICULTY_POWER);
 }
 
-/** Color for difficulty multiplier (0–15×+): green (low) → yellow → orange → red → dark red. */
+/** Color for difficulty multiplier (0–15×+): green (low) → gold → orange → red. */
 function getDifficultyColor(mult) {
   if (mult <= 0) return undefined;
-  if (mult >= 15) return '#b30000';
-  if (mult >= 12) return '#cc2200';
-  if (mult >= 9) return '#e63900';
-  if (mult >= 6) return '#e6a800';
-  if (mult >= 3) return '#99cc00';
-  return '#4d9900';
+  if (mult >= 9) return CHALLENGE_RED;
+  if (mult >= 6) return '#ff9f43';
+  if (mult >= 3) return CHALLENGE_GOLD;
+  return CHALLENGE_GREEN;
 }
 
 /** Max grade index (0-based) from max team size: 0 if maxTeamSize <= 1, else maxTeamSize + 1. */
@@ -5230,33 +3458,33 @@ function getScoreBreakdownText(row) {
     var base = (1000 - row.ticks) + gradePoints;
     var mapScore = Math.round(base * mult);
     var lines = [
-      challengesText('mods.challenges.breakdown.base').replace('{ticks}', row.ticks).replace('{grade}', gradePoints).replace('{base}', base),
-      challengesText('mods.challenges.breakdown.mapScore').replace('{base}', base).replace('{mult}', multStr.replace('×', '')).replace('{score}', mapScore)
+      challengesText('mods.challenges.breakdown.base', { ticks: row.ticks, grade: gradePoints, base }),
+      challengesText('mods.challenges.breakdown.mapScore', { base, mult: multStr.replace('×', ''), score: mapScore })
     ];
     if (row.playerArsenalItems && row.playerArsenalItems.length) {
       for (var i = 0; i < row.playerArsenalItems.length; i++) {
         var item = row.playerArsenalItems[i];
-        var itemLabel = item.name || (item.type === 'equipment' ? challengesText('mods.challenges.breakdown.equipment') : challengesText('mods.challenges.breakdown.creature'));
+        var itemLabel = item.name || (item.type === 'equipment' ? challengesText('common.equipmentItem') : challengesText('mods.challenges.breakdown.creature'));
         if (item.type === 'equipment' && item.tier != null) itemLabel += ' T' + item.tier;
         var itemPoints = item.points != null ? item.points : 0;
         lines.push(itemLabel + ': ' + formatChallengePlayerArsenalItemScore(itemPoints));
       }
     }
     if (row.playerArsenalAverage != null && row.playerArsenalMapMax != null) {
-      lines.push(challengesText('mods.challenges.breakdown.arsenalAverage').replace('{avg}', Math.round(row.playerArsenalAverage)).replace('{max}', row.playerArsenalMapMax));
+      lines.push(challengesText('mods.challenges.breakdown.arsenalAverage', { avg: Math.round(row.playerArsenalAverage), max: row.playerArsenalMapMax }));
     }
     if (arsenalBonus > 0) {
-      lines.push(challengesText('mods.challenges.breakdown.arsenalBonus').replace('{bonus}', arsenalBonus));
+      lines.push(challengesText('mods.challenges.breakdown.arsenalBonus', { bonus: arsenalBonus }));
     }
-    lines.push(challengesText('mods.challenges.breakdown.score').replace('{map}', mapScore).replace('{bonus}', arsenalBonus).replace('{score}', score));
-    if (row.grade) lines.push(challengesText('mods.challenges.breakdown.grade').replace('{grade}', row.grade).replace('{points}', gradePoints));
+    lines.push(challengesText('mods.challenges.breakdown.score', { map: mapScore, bonus: arsenalBonus, score }));
+    if (row.grade) lines.push(challengesText('mods.challenges.breakdown.grade', { grade: row.grade, points: gradePoints }));
     return lines.join('\n');
   }
   if (row.difficulty != null && score > 0 && mult > 0) {
     var baseApprox = Math.round(score / mult);
-    return challengesText('mods.challenges.breakdown.approx').split('{base}').join(baseApprox).replace('{mult}', multStr).replace('{multNum}', multStr.replace('×', '')).replace('{score}', score);
+    return challengesText('mods.challenges.breakdown.approx', { base: baseApprox, mult: multStr, multNum: multStr.replace('×', ''), score });
   }
-  return challengesText('mods.challenges.breakdown.scoreOnly').replace('{score}', score);
+  return challengesText('mods.challenges.breakdown.scoreOnly', { score });
 }
 
 function getRandomInt(min, max) {
@@ -5362,7 +3590,7 @@ function buildChallengeConfig(roomId, villainSpecs, allyLimit, opts) {
     return villain;
   });
   var config = {
-    name: challengesText('mods.challenges.title'),
+    name: challengesText('mods.challenges.modName'),
     roomId: roomId,
     villains: villains,
     floor: 0,
@@ -5422,23 +3650,25 @@ function buildChallengeConfig(roomId, villainSpecs, allyLimit, opts) {
         var ticks = result.ticks;
         var grade = result.grade;
         var wrap = document.createElement('div');
-        wrap.style.cssText = 'padding: 12px 16px; text-align: left;';
+        wrap.className = window.BAPanelStyle.classes.inset + ' pixel-font-14';
+        wrap.style.cssText = 'padding: 10px 14px; text-align: left;';
         var victoryT = challengesText;
         var titleEl = document.createElement('h2');
         titleEl.textContent = victoryT('mods.challenges.victory');
-        titleEl.style.cssText = 'color: #4CAF50; margin: 0 0 12px 0; font-size: 20px; font-weight: bold; text-align: center;';
+        titleEl.className = 'pixel-font-16';
+        titleEl.style.cssText = 'color: ' + CHALLENGE_GREEN + '; margin: 0 0 8px 0; font-weight: 400; text-align: center;';
         wrap.appendChild(titleEl);
         function row(label, value) {
           var p = document.createElement('p');
-          p.style.cssText = 'margin: 6px 0; font-size: 14px;';
+          p.style.margin = '4px 0';
           p.textContent = label + ': ' + value;
           return p;
         }
-        wrap.appendChild(row(challengesText('mods.challenges.labels.map'), mapName || '—'));
+        wrap.appendChild(row(challengesText('common.map'), mapName || '—'));
         wrap.appendChild(row(challengesText('mods.challenges.difficultyLabel').replace(/:\s*$/, ''), window.BestiaryModAPI.i18n.formatNumber(getDifficultyMultiplier(difficulty), 2) + '×'));
         if (result.playerArsenalItems && result.playerArsenalItems.length) {
           result.playerArsenalItems.forEach(function(item) {
-            var itemLabel = item.name || (item.type === 'equipment' ? challengesText('mods.challenges.breakdown.equipment') : challengesText('mods.challenges.breakdown.creature'));
+            var itemLabel = item.name || (item.type === 'equipment' ? challengesText('common.equipmentItem') : challengesText('mods.challenges.breakdown.creature'));
             if (item.type === 'equipment' && item.tier != null) itemLabel += ' T' + item.tier;
             wrap.appendChild(row(itemLabel, formatChallengePlayerArsenalItemScore(item.points)));
           });
@@ -5448,27 +3678,27 @@ function buildChallengeConfig(roomId, villainSpecs, allyLimit, opts) {
           if (result.playerArsenalAverage != null && result.playerArsenalMapMax != null) {
             bonusDetail += ' (avg ' + Math.round(result.playerArsenalAverage) + ' × ' + result.playerArsenalMapMax + '×)';
           }
-          wrap.appendChild(row(challengesText('mods.challenges.arsenalBonusLabel'), bonusDetail));
+          wrap.appendChild(row(challengesText('mods.challenges.helpPanel.arsenalBonusTitle'), bonusDetail));
         }
-        wrap.appendChild(row(challengesText('mods.challenges.labels.score'), String(score)));
-        wrap.appendChild(row(challengesText('mods.challenges.labels.ticks'), String(ticks)));
+        wrap.appendChild(row(challengesText('mods.challenges.arsenalItemScoreLabel'), String(score)));
+        wrap.appendChild(row(challengesText('common.ticks'), String(ticks)));
         wrap.appendChild(row(challengesText('mods.challenges.labels.grade'), (grade && String(grade).trim()) ? String(grade) + ' (+' + getGradePoints(grade) + ')' : '—'));
         var mpCtx = challengeMultiplayerContext;
         if (mpCtx && mpCtx.matchId && mpCtx.myKey) {
           var oppName = (mpCtx.opponentName && String(mpCtx.opponentName).trim())
             || challengesText('mods.challenges.opponentFallback');
           var oppP = document.createElement('p');
-          oppP.style.cssText = 'margin: 6px 0; font-size: 14px;';
+          oppP.style.margin = '4px 0';
           oppP.appendChild(buildChallengeTemplateWithProfileName(challengesText('mods.challenges.multiplayer.victoryOpponent'), oppName));
           wrap.appendChild(oppP);
           var waitP = document.createElement('p');
-          waitP.style.cssText = 'margin: 12px 0 0 0; font-size: 13px; color: #c9e4a8; font-style: italic; text-align: center;';
+          waitP.style.cssText = 'margin: 10px 0 0 0; color: #a9b0bc; text-align: center;';
           waitP.appendChild(buildChallengeTemplateWithProfileName(challengesText('mods.challenges.multiplayer.victoryWaitingForOpponent'), oppName));
           wrap.appendChild(waitP);
           return wrap;
         }
         var rankP = document.createElement('p');
-        rankP.style.cssText = 'margin: 6px 0; font-size: 14px;';
+        rankP.style.margin = '4px 0';
         rankP.textContent = victoryT('mods.challenges.rankLabel') + ' …';
         wrap.appendChild(rankP);
         loadChallengeLeaderboard().then(function(entries) {
@@ -5507,7 +3737,7 @@ function showChallengeToast(message) {
   try {
     var api = (typeof context !== 'undefined' && context && context.api) ? context.api : (typeof window !== 'undefined' && window.BestiaryModAPI) ? window.BestiaryModAPI : null;
     if (openModal(api, {
-      title: challengesText('mods.challenges.title'),
+      title: challengesText('mods.challenges.modName'),
       content: '<p>' + text + '</p>',
       buttons: [{ text: 'OK', primary: true }]
     })) {
@@ -5517,7 +3747,7 @@ function showChallengeToast(message) {
     console.warn('[Challenges Mod] showChallengeToast:', e);
   }
   if (typeof alert === 'function') {
-    alert(challengesText('mods.challenges.title') + ': ' + (message || 'Unknown'));
+    alert(challengesText('mods.challenges.modName') + ': ' + (message || 'Unknown'));
   }
 }
 
@@ -5566,8 +3796,8 @@ function showChallengesToast(message, options) {
       joinLinkBtn.type = 'button';
       joinLinkBtn.setAttribute('data-challenges-queue-watch-join', '1');
       joinLinkBtn.setAttribute('aria-label', challengesText('mods.challenges.aria.joinQueue'));
-      joinLinkBtn.textContent = challengesText('mods.challenges.multiplayer.queueWatchInviteJoin');
-      joinLinkBtn.style.cssText = 'flex-shrink: 0; padding: 0 0.2em; margin: 0; font-size: inherit; line-height: inherit; color: #ffe066; text-decoration: underline; background: transparent; border: none; cursor: pointer; pointer-events: auto; font-family: inherit; letter-spacing: 0.06em;';
+      joinLinkBtn.textContent = challengesText('common.join');
+      joinLinkBtn.style.cssText = 'flex-shrink: 0; padding: 0 0.2em; margin: 0; font-size: inherit; line-height: inherit; color: ' + CHALLENGE_GOLD + '; text-decoration: underline; background: transparent; border: none; cursor: pointer; pointer-events: auto; font-family: inherit; letter-spacing: 0.06em;';
       joinLinkBtn.addEventListener('click', function(e) {
         e.stopPropagation();
         openChallengesModalMultiplayerAndJoinQueue();
@@ -5586,14 +3816,14 @@ function showChallengesToast(message, options) {
     if (options.showAccept === true || options.acceptLabel !== undefined) {
       acceptToastBtn = document.createElement('button');
       acceptToastBtn.type = 'button';
-      acceptToastBtn.setAttribute('aria-label', challengesText('mods.challenges.aria.acceptMatch'));
-      acceptToastBtn.className = 'challenges-btn';
-      acceptToastBtn.style.cssText = 'flex-shrink: 0; padding: 4px 10px; font-size: 12px; cursor: pointer;';
+      acceptToastBtn.setAttribute('aria-label', challengesText('mods.challenges.multiplayer.acceptMatch'));
+      acceptToastBtn.className = window.BAPanelStyle.classes.buttonPrimary;
+      acceptToastBtn.style.flexShrink = '0';
       acceptToastBtn.textContent = typeof options.acceptLabel === 'string' ? options.acceptLabel : 'Accept match';
-      acceptToastBtn.style.display = options.showAccept === true ? 'inline-block' : 'none';
+      acceptToastBtn.style.display = options.showAccept === true ? '' : 'none';
       acceptToastBtn.addEventListener('click', function(e) {
         e.stopPropagation();
-        if (typeof window !== 'undefined' && window.__challengesMultiplayerDoAccept) window.__challengesMultiplayerDoAccept();
+        acceptMultiplayerMatch();
       });
       content.appendChild(acceptToastBtn);
     }
@@ -5601,8 +3831,8 @@ function showChallengesToast(message, options) {
       var cancelToastBtn = document.createElement('button');
       cancelToastBtn.type = 'button';
       cancelToastBtn.setAttribute('aria-label', challengesText('mods.challenges.aria.cancelChallenge'));
-      cancelToastBtn.className = 'challenges-btn';
-      cancelToastBtn.style.cssText = 'flex-shrink: 0; padding: 4px 10px; font-size: 12px; cursor: pointer; background: url("' + CHALLENGE_RED_BG + '") repeat !important; border: 3px solid transparent !important; border-image: url("' + window.BAAssets.url('4-frame') + '") 4 fill stretch !important; color: #fff !important; font-weight: bold;';
+      cancelToastBtn.className = window.BAPanelStyle.classes.buttonDanger;
+      cancelToastBtn.style.flexShrink = '0';
       cancelToastBtn.textContent = typeof options.cancelLabel === 'string' ? options.cancelLabel : challengesText('common.cancel');
       cancelToastBtn.addEventListener('click', function(e) {
         e.stopPropagation();
@@ -5611,16 +3841,14 @@ function showChallengesToast(message, options) {
       content.appendChild(cancelToastBtn);
     }
     if (typeof options.onClose === 'function') {
-      var closeBtn = document.createElement('button');
-      closeBtn.type = 'button';
-      closeBtn.setAttribute('aria-label', challengesText('mods.challenges.aria.leaveQueue'));
-      closeBtn.className = 'flex-shrink-0';
-      closeBtn.style.cssText = 'width: 24px; height: 24px; padding: 0; border: none; background: transparent; cursor: pointer; color: #e74c3c; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; border-radius: 4px;';
-      closeBtn.innerHTML = '&times;';
-      closeBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        options.onClose();
+      var closeBtn = window.BAPanelStyle.closeButton({
+        title: challengesText('mods.challenges.multiplayer.leaveQueue'),
+        onClick: function(e) {
+          e.stopPropagation();
+          options.onClose();
+        }
       });
+      closeBtn.style.cssText = 'height: 19px; padding: 0 6px; flex-shrink: 0;';
       content.appendChild(closeBtn);
     }
 
@@ -5640,7 +3868,7 @@ function showChallengesToast(message, options) {
         if (shown) shown.relayout();
       },
       setAcceptVisible: acceptToastBtn ? function(visible) {
-        acceptToastBtn.style.display = visible ? 'inline-block' : 'none';
+        acceptToastBtn.style.display = visible ? '' : 'none';
         if (shown) shown.relayout();
       } : function() {},
       remove: function() {
@@ -5690,7 +3918,6 @@ function copyReplayToClipboard(text) {
 }
 
 function cleanupChallengeBattle() {
-  hasNavigatedWithCurrentRoll = false;
   clearChallengePlayerArsenalNavigationHook();
   if (challengeBoardUnsubscribe) {
     try { globalThis.BestiaryModAPI.util.unsubscribe(challengeBoardUnsubscribe); } catch (e) {}
@@ -5710,10 +3937,6 @@ function cleanupChallengeBattle() {
   // In multiplayer, keep context/timer/toast until match result; still restore board UI on modal close.
   if (!challengeMultiplayerContext) {
     stopSoloChallengeToast();
-    if (challengeMultiplayerTimerId != null) {
-      clearTimeout(challengeMultiplayerTimerId);
-      challengeMultiplayerTimerId = null;
-    }
     stopMultiplayerChallengeToast();
     challengeMultiplayerContext = null;
   }
@@ -5857,284 +4080,113 @@ function waitForCustomBattles() {
   });
 }
 
-function isChallengesModalOpen() {
-  try {
-    var dialog = document.querySelector('div[role="dialog"][data-challenges-dialog="1"]');
-    if (dialog) return true;
-    var fallback = document.querySelector('div[role="dialog"]');
-    if (!fallback) return false;
-    var titleP = fallback.querySelector('.widget-top p, h2.widget-top-text p');
-    return titleP && titleP.textContent.trim() === challengesText('mods.challenges.title');
-  } catch (e) {
-    return false;
-  }
-}
-
 function closeChallengesModalIfOpen() {
+  if (activeChallengesModal) activeChallengesModal();
+}
+
+function getBoardRoomId(snapshot) {
+  var map = snapshot.context.selectedMap;
+  return map && ((map.selectedRoom && map.selectedRoom.id) || map.roomId);
+}
+
+/** The player went to another map: give the board and the arsenal back. */
+function onChallengeRoomLeft() {
+  var battle = challengeBattle;
+  challengeBattle = null;
+  challengeRoomId = null;
+  challengeSetupDone = false;
+  if (challengeMultiplayerContext) {
+    stopMultiplayerChallengeToast();
+    challengeMultiplayerContext = null;
+  } else {
+    stopSoloChallengeToast();
+  }
+  restoreChallengePlayerArsenal();
   try {
-    var dialog = document.querySelector('div[role="dialog"][data-challenges-dialog="1"]') || document.querySelector('div[role="dialog"]');
-    if (!dialog) return;
-    var isChallengesModal = dialog.getAttribute('data-challenges-dialog') === '1';
-    if (!isChallengesModal) {
-      var titleP = dialog.querySelector('.widget-top p, h2.widget-top-text p');
-      if (!titleP || titleP.textContent.trim() !== challengesText('mods.challenges.title')) return;
-    }
-    var overlay = dialog.previousElementSibling;
-    if (overlay && overlay.nodeType === 1 && String(overlay.style.position) === 'fixed') {
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    }
-    if (dialog.parentNode) dialog.parentNode.removeChild(dialog);
+    battle.cleanup(undefined, showChallengesOverlaysAndButtons);
   } catch (e) {
-    console.warn('[Challenges Mod] closeChallengesModalIfOpen:', e);
+    console.warn('[Challenges Mod] cleanup on map change:', e);
   }
 }
 
-function startChallenge() {
-  console.log('[Challenges Mod] startChallenge() called');
-  closeChallengesModalIfOpen();
-  var api = (typeof context !== 'undefined' && context && context.api) ? context.api : (typeof window !== 'undefined' && window.BestiaryModAPI) ? window.BestiaryModAPI : null;
-  var state = getState();
-
-  try {
-    if (!rolledRoomId || !rolledCreatureSpecs || !rolledCreatureSpecs.length) {
-      showChallengeToastNotification(challengesText('mods.challenges.toast.rollFirst'));
-      return;
-    }
-
-    if (!state) {
-      console.log('[Challenges Mod] startChallenge: no state, aborting');
-      showChallengeToast(challengesText('mods.challenges.toast.gameStateUnavailableLong'));
-      return;
-    }
-    console.log('[Challenges Mod] startChallenge: state OK');
-    if (!challengeBattle) {
-      try {
-        var stateForOrig = getState();
-        if (stateForOrig && stateForOrig.board && typeof stateForOrig.board.getSnapshot === 'function') {
-          var boardCtx = stateForOrig.board.getSnapshot().context;
-          var currentRoom = boardCtx && (boardCtx.selectedMap && (boardCtx.selectedMap.selectedRoom && boardCtx.selectedMap.selectedRoom.id || boardCtx.selectedMap.roomId));
-          if (currentRoom && currentRoom !== rolledRoomId) {
-            soloChallengeOriginalRoomId = currentRoom;
-          }
-        }
-      } catch (e) {}
-    }
-    hasNavigatedWithCurrentRoll = true;
-
-    setSandboxAndHideChallengeUI();
-    hideChallengesOverlaysAndButtons();
-    setChallengePendingPlayerArsenal(rolledAllyGameIds, rolledAllyEquips, rolledCreatureSpecs);
-
-    var roomId = rolledRoomId;
-    var specs = rolledCreatureSpecs.slice();
-    var n = specs.length;
-    var walkable = getWalkableTileIndicesForRoom(roomId);
-    var tiles;
-    if (walkable && walkable.length > 0) {
-      n = Math.min(n, walkable.length);
-      tiles = pickRandomFromArray(walkable, n);
-      specs = specs.slice(0, n);
-    } else {
-      tiles = pickRandomTiles(n, CHALLENGE_TILE_INDEX_MAX);
-    }
-    var villainSpecs = specs.map(function(spec, i) {
-      return {
-        gameId: spec.gameId,
-        tileIndex: tiles[i],
-        level: spec.level,
-        genes: spec.genes,
-        equip: spec.equip,
-        awakened: spec.awakened === true
-      };
-    });
-
-    var diff = computeChallengeDifficulty(rolledCreatureSpecs);
-    var alliesAllowed = diff.alliesAllowed;
-    if (walkable && walkable.length > 0) {
-      alliesAllowed = Math.min(alliesAllowed, Math.max(0, walkable.length - n));
-    }
-    var config = buildChallengeConfig(roomId, villainSpecs, alliesAllowed, {
-      mapName: rolledRoomName,
-      difficulty: diff.difficulty
-    });
-    console.log('[Challenges Mod] startChallenge: config built, roomId =', roomId, 'villains =', n);
-
-    setTimeout(function() {
-      console.log('[Challenges Mod] startChallenge: waiting for CustomBattles...');
-      waitForCustomBattles().then(function(CustomBattles) {
-        if (!CustomBattles) {
-          console.log('[Challenges Mod] startChallenge: CustomBattles not available after wait');
-          restoreChallengePlayerArsenal();
-          showChallengeToast(challengesText('mods.challenges.toast.customBattlesUnavailableRetry'));
-          return;
-        }
-        console.log('[Challenges Mod] startChallenge: CustomBattles ready');
-
-        state = getState();
-        if (!state || !state.board) {
-          console.log('[Challenges Mod] startChallenge: no state/board in then');
-          restoreChallengePlayerArsenal();
-          showChallengeToast(challengesText('mods.challenges.toast.boardStateUnavailable'));
-          return;
-        }
-
-        cleanupChallengeBattle();
-        challengeActiveVillainSpecs = villainSpecs && villainSpecs.length ? villainSpecs.slice() : null;
-        console.log('[Challenges Mod] startChallenge: creating battle');
-
-        var battle = CustomBattles.create(config);
-        battle.setup(
-          function() { return true; },
-          function(toastData) {
-            if (toastData && toastData.message) {
-              showChallengeToastNotification(toastData.message, toastData.duration || CHALLENGE_TOAST_DURATION);
-            }
-          }
-        );
-
-        challengeBattle = battle;
-        challengeRoomId = roomId;
-        challengeSetupDone = false;
-
-        console.log('[Challenges Mod] startChallenge: subscribing to board');
-        challengeBoardUnsubscribe = state.board.subscribe(function(snapshot) {
-          var ctx = snapshot && snapshot.context;
-          var currentRoomId = ctx && (ctx.selectedMap && (ctx.selectedMap.selectedRoom && ctx.selectedMap.selectedRoom.id || ctx.selectedMap.roomId));
-          if (challengeBattle && challengeRoomId && currentRoomId !== challengeRoomId) {
-            var battleToClean = challengeBattle;
-            challengeBattle = null;
-            challengeRoomId = null;
-            challengeSetupDone = false;
-            stopSoloChallengeToast();
-            restoreChallengePlayerArsenal();
-            try {
-              battleToClean.cleanup(undefined, showChallengesOverlaysAndButtons);
-            } catch (e) {
-              console.warn('[Challenges Mod] cleanup on map change:', e);
-            }
-            return;
-          }
-          if (currentRoomId !== challengeRoomId || !challengeBattle) return;
-          if (challengeSetupDone) return;
-          challengeSetupDone = true;
-          setTimeout(function() {
-            if (!challengeBattle || !challengeRoomId) return;
-            try {
-              challengeBattle.removeOriginalVillains();
-              // Lets CustomBattles put the villains back when Auto-setup rebuilds the board from the room file
-              challengeBattle.markCustomVillainPlacementReady(true);
-            } catch (e) {
-              console.warn('[Challenges Mod] removeOriginalVillains:', e);
-            }
-          }, 350);
-        });
-
-        showChallengeToastNotification(challengesText('mods.challenges.toast.navigatingToChallenge'));
-        startSoloChallengeLiveToast(alliesAllowed);
-        scheduleChallengePlayerArsenalAfterNavigation();
-        console.log('[Challenges Mod] startChallenge: sending selectRoomById', roomId);
-        state.board.send({ type: 'selectRoomById', roomId: roomId });
-        console.log('[Challenges Mod] startChallenge: done, navigating to room:', roomId);
-      }).catch(function(err) {
-        console.error('[Challenges Mod] startChallenge promise error:', err);
-        restoreChallengePlayerArsenal();
-        showChallengeToast(challengesText('mods.challenges.toast.errorStartingChallenge').replace('{error}', (err && err.message ? err.message : challengesText('mods.challenges.unknownError'))));
-      });
-    }, CHALLENGE_SANDBOX_DELAY_MS);
-  } catch (err) {
-    console.error('[Challenges Mod] startChallenge error:', err);
-    restoreChallengePlayerArsenal();
-    showChallengeToast(challengesText('common.errorDetail').replace('{error}', (err && err.message ? err.message : challengesText('mods.challenges.unknownError'))));
+function onChallengeBoardChanged(snapshot) {
+  if (!challengeBattle || !challengeRoomId) return;
+  if (getBoardRoomId(snapshot) !== challengeRoomId) {
+    onChallengeRoomLeft();
+    return;
   }
+  if (challengeSetupDone) return;
+  challengeSetupDone = true;
+  setTimeout(function() {
+    if (!challengeBattle || !challengeRoomId) return;
+    try {
+      challengeBattle.removeOriginalVillains();
+      // Lets CustomBattles put the villains back when Auto-setup rebuilds the board from the room file
+      challengeBattle.markCustomVillainPlacementReady(true);
+    } catch (e) {
+      console.warn('[Challenges Mod] removeOriginalVillains:', e);
+    }
+  }, 350);
 }
 
 /**
- * Start a challenge from a saved villain config (roomId, roomName, villains). Closes modal and navigates to map with villains.
+ * Closes the window, goes to the map and starts the battle. Used for a Solo roll, a PvPvE roll and a saved setup.
  * @param {{ roomId: string, roomName: string, villains: Array, allyGameIds?: Array<number>, allyEquips?: Array<{gameId:number, stat:string, tier:number}> }} config
  */
 function startChallengeWithVillainConfig(config) {
-  console.log('[Challenges Mod] startChallengeWithVillainConfig called', { roomId: config && config.roomId, roomName: config && config.roomName, villains: config && config.villains && config.villains.length });
-  if (!config || !config.roomId || !config.villains || !Array.isArray(config.villains) || config.villains.length === 0) {
-    console.log('[Challenges Mod] startChallengeWithVillainConfig: invalid config, showing toast');
+  if (!config || !config.roomId || !Array.isArray(config.villains) || !config.villains.length) {
     showChallengeToastNotification(challengesText('mods.challenges.toast.invalidSetupConfig'), undefined, 'error');
     return;
   }
-  try {
-    var path = (typeof window !== 'undefined' && window.location && window.location.pathname) ? window.location.pathname : '';
-    if (path.indexOf('inventory') !== -1) {
-      console.log('[Challenges Mod] startChallengeWithVillainConfig: on inventory, storing config and redirecting to /game');
-      sessionStorage.setItem('challengesLoadConfig', JSON.stringify(config));
-      window.location.href = '/game';
-      return;
-    }
-  } catch (e) {
-    console.warn('[Challenges Mod] startChallengeWithVillainConfig: path/redirect check', e);
+  if (window.location.pathname.indexOf('inventory') !== -1) {
+    // Continues after the page has loaded, see the end of this file
+    sessionStorage.setItem('challengesLoadConfig', JSON.stringify(config));
+    window.location.href = '/game';
+    return;
   }
   var state = getState();
   if (!state || !state.board) {
-    console.log('[Challenges Mod] startChallengeWithVillainConfig: no state/board, aborting');
     showChallengeToast(challengesText('mods.challenges.toast.gameStateUnavailable'));
     return;
   }
+  var roomId = config.roomId;
+  var villainSpecs = config.villains;
+  console.log('[Challenges Mod] starting challenge', roomId, villainSpecs.length, 'villains');
   if (!challengeBattle) {
-    try {
-      var stateForOrigConfig = getState();
-      if (stateForOrigConfig && stateForOrigConfig.board && typeof stateForOrigConfig.board.getSnapshot === 'function') {
-        var boardCtxConfig = stateForOrigConfig.board.getSnapshot().context;
-        var currentRoomConfig = boardCtxConfig && (boardCtxConfig.selectedMap && (boardCtxConfig.selectedMap.selectedRoom && boardCtxConfig.selectedMap.selectedRoom.id || boardCtxConfig.selectedMap.roomId));
-        if (currentRoomConfig && currentRoomConfig !== config.roomId) {
-          soloChallengeOriginalRoomId = currentRoomConfig;
-        }
-      }
-    } catch (e) {}
+    var currentRoomId = getBoardRoomId(state.board.getSnapshot());
+    if (currentRoomId && currentRoomId !== roomId) soloChallengeOriginalRoomId = currentRoomId;
   }
-  console.log('[Challenges Mod] startChallengeWithVillainConfig: closing modal, hiding UI');
   closeChallengesModalIfOpen();
   setSandboxAndHideChallengeUI();
   hideChallengesOverlaysAndButtons();
-  setChallengePendingPlayerArsenal(config.allyGameIds, config.allyEquips, config.villains);
+  setChallengePendingPlayerArsenal(config.allyGameIds, config.allyEquips, villainSpecs);
 
-  var roomId = config.roomId;
-  var villainSpecs = config.villains;
   var diff = computeChallengeDifficulty(villainSpecs);
   var alliesAllowed = diff.alliesAllowed;
   var walkable = getWalkableTileIndicesForRoom(roomId);
-  if (walkable && walkable.length > 0) {
-    var nVillains = villainSpecs.length;
-    var capped = Math.min(alliesAllowed, Math.max(0, walkable.length - nVillains));
-    if (capped !== alliesAllowed) {
-      console.log('[Challenges Mod] startChallengeWithVillainConfig: allies capped for walkable', { walkableCount: walkable.length, nVillains: nVillains, alliesRequested: alliesAllowed, alliesCapped: capped });
-    }
-    alliesAllowed = capped;
-  } else {
-    console.log('[Challenges Mod] startChallengeWithVillainConfig: no walkable data for room', roomId);
+  if (walkable && walkable.length) {
+    alliesAllowed = Math.min(alliesAllowed, Math.max(0, walkable.length - villainSpecs.length));
   }
   var battleConfig = buildChallengeConfig(roomId, villainSpecs, alliesAllowed, {
-    mapName: config.roomName || config.roomId,
+    mapName: config.roomName || roomId,
     difficulty: diff.difficulty
   });
-  console.log('[Challenges Mod] startChallengeWithVillainConfig: scheduling in', CHALLENGE_SANDBOX_DELAY_MS, 'ms');
+
+  function fail(messageKey, params) {
+    restoreChallengePlayerArsenal();
+    showChallengesOverlaysAndButtons();
+    showChallengeToast(challengesText(messageKey, params));
+  }
 
   setTimeout(function() {
-    console.log('[Challenges Mod] startChallengeWithVillainConfig: waiting for CustomBattles');
     waitForCustomBattles().then(function(CustomBattles) {
       if (!CustomBattles) {
-        console.log('[Challenges Mod] startChallengeWithVillainConfig: CustomBattles not available');
-        restoreChallengePlayerArsenal();
-        showChallengeToast(challengesText('mods.challenges.toast.customBattlesUnavailable'));
+        fail('mods.challenges.toast.customBattlesUnavailable');
         return;
       }
-      console.log('[Challenges Mod] startChallengeWithVillainConfig: CustomBattles ready, creating battle');
-      state = getState();
-      if (!state || !state.board) {
-        console.log('[Challenges Mod] startChallengeWithVillainConfig: no state/board after wait');
-        restoreChallengePlayerArsenal();
-        showChallengeToast(challengesText('mods.challenges.toast.boardStateUnavailable'));
-        return;
-      }
-        cleanupChallengeBattle();
-        challengeActiveVillainSpecs = villainSpecs && villainSpecs.length ? villainSpecs.slice() : null;
-        var battle = CustomBattles.create(battleConfig);
+      cleanupChallengeBattle();
+      challengeActiveVillainSpecs = villainSpecs.slice();
+      var battle = CustomBattles.create(battleConfig);
       battle.setup(
         function() { return true; },
         function(toastData) {
@@ -6146,58 +4198,16 @@ function startChallengeWithVillainConfig(config) {
       challengeBattle = battle;
       challengeRoomId = roomId;
       challengeSetupDone = false;
-      challengeBoardUnsubscribe = state.board.subscribe(function(snapshot) {
-        var ctx = snapshot && snapshot.context;
-        var currentRoomId = ctx && (ctx.selectedMap && (ctx.selectedMap.selectedRoom && ctx.selectedMap.selectedRoom.id || ctx.selectedMap.roomId));
-        if (challengeBattle && challengeRoomId && currentRoomId !== challengeRoomId) {
-          var battleToClean = challengeBattle;
-          challengeBattle = null;
-          challengeRoomId = null;
-          challengeSetupDone = false;
-          if (challengeMultiplayerContext) {
-            stopMultiplayerChallengeToast();
-            challengeMultiplayerContext = null;
-          } else {
-            stopSoloChallengeToast();
-          }
-          restoreChallengePlayerArsenal();
-          try {
-            battleToClean.cleanup(undefined, showChallengesOverlaysAndButtons);
-          } catch (e) {
-            console.warn('[Challenges Mod] cleanup on map change:', e);
-          }
-          return;
-        }
-        if (currentRoomId !== challengeRoomId || !challengeBattle) return;
-        if (challengeSetupDone) return;
-        challengeSetupDone = true;
-        var delayMs = 350;
-        setTimeout(function() {
-          if (!challengeBattle || !challengeRoomId) return;
-          try {
-            challengeBattle.removeOriginalVillains();
-            challengeBattle.markCustomVillainPlacementReady(true); // see startChallenge
-          } catch (e) {
-            console.warn('[Challenges Mod] removeOriginalVillains:', e);
-          }
-        }, delayMs);
-      });
+      challengeBoardUnsubscribe = state.board.subscribe(onChallengeBoardChanged);
       if (!challengeMultiplayerContext) {
         showChallengeToastNotification(challengesText('mods.challenges.toast.loadingSetup'));
         startSoloChallengeLiveToast(alliesAllowed);
       }
       scheduleChallengePlayerArsenalAfterNavigation();
-      // Match Start flow: send selectRoomById immediately so the board loads the room the same way
-      if (state && state.board && typeof state.board.send === 'function') {
-        console.log('[Challenges Mod] startChallengeWithVillainConfig: sending selectRoomById', roomId);
-        state.board.send({ type: 'selectRoomById', roomId: roomId });
-      } else {
-        console.log('[Challenges Mod] startChallengeWithVillainConfig: cannot send selectRoomById, state.board missing');
-      }
+      state.board.send({ type: 'selectRoomById', roomId: roomId });
     }).catch(function(err) {
-      console.error('[Challenges Mod] startChallengeWithVillainConfig error:', err);
-      restoreChallengePlayerArsenal();
-      showChallengeToast(challengesText('mods.challenges.toast.errorLoadingSetup').replace('{error}', (err && err.message ? err.message : challengesText('mods.challenges.unknownError'))));
+      console.error('[Challenges Mod] could not start the challenge:', err);
+      fail('mods.challenges.toast.errorLoadingSetup', { error: err && err.message ? err.message : challengesText('common.unknownError') });
     });
   }, CHALLENGE_SANDBOX_DELAY_MS);
 }
@@ -6208,8 +4218,6 @@ function startChallengeWithVillainConfig(config) {
 
 let headerObserver = null;
 let headerButtonCheckInterval = null;
-let headerObserverDebounceTimeout = null;
-let lastHeaderObserverCheck = 0;
 
 const CHALLENGES_HEADER_MATCH_CSS = '@keyframes challenges-header-match-colors{0%,100%{color:#ffe066;text-shadow:0 0 10px rgba(255,224,102,.85)}25%{color:#4ade80;text-shadow:0 0 10px rgba(74,222,128,.85)}50%{color:#38bdf8;text-shadow:0 0 10px rgba(56,189,248,.85)}75%{color:#f472b6;text-shadow:0 0 10px rgba(244,114,182,.85)}}header .challenges-header-btn.challenges-header-match-found{animation:challenges-header-match-colors 1.4s ease-in-out infinite;font-weight:700}@keyframes challenges-header-queue-pulse{0%,100%{color:#d4c4a0;text-shadow:none}33%{color:#ffe066;text-shadow:0 0 6px rgba(255,224,102,.5)}66%{color:#c9e4a8;text-shadow:0 0 5px rgba(168,212,120,.4)}}header .challenges-header-btn.challenges-header-queue-waiting{animation:challenges-header-queue-pulse 2.8s ease-in-out infinite}';
 
@@ -6228,13 +4236,13 @@ function injectChallengesHeaderStyles() {
 function updateChallengesNavHeaderMatchAlert() {
   var btn = document.querySelector('.challenges-header-btn');
   if (!btn) return;
-  var p = challengesMultiplayerPersisted;
+  var p = multiplayerState;
   var matchPending = !!(p.matchedOpponent && p.matchId && !p.bothAccepted);
   if (matchPending) {
     btn.classList.add('challenges-header-match-found');
     btn.classList.remove('challenges-header-queue-waiting');
     var opponent = String(p.matchedOpponent || '').trim() || challengesText('mods.challenges.opponentFallback');
-    btn.title = challengesText('mods.challenges.multiplayer.matchedWith').replace('{name}', opponent);
+    btn.title = challengesText('mods.challenges.multiplayer.matchedWith', { name: opponent });
   } else if (challengesNavOthersInQueue && !p.inQueue) {
     btn.classList.remove('challenges-header-match-found');
     btn.classList.add('challenges-header-queue-waiting');
@@ -6248,20 +4256,18 @@ function updateChallengesNavHeaderMatchAlert() {
 
 /** True when nav pulse indicates multiplayer queue activity (others waiting or match pending). */
 function shouldOpenChallengesOnMultiplayerTab() {
-  var p = challengesMultiplayerPersisted;
+  var p = multiplayerState;
   var matchPending = !!(p.matchedOpponent && p.matchId && !p.bothAccepted);
   return matchPending || (challengesNavOthersInQueue && !p.inQueue);
 }
 
 function openChallengesModalFromHeader() {
   var openMultiplayer = shouldOpenChallengesOnMultiplayerTab();
-  if (isChallengesModalOpen()) {
-    if (openMultiplayer && typeof window !== 'undefined' && window.__challengesSetActiveTab) {
-      window.__challengesSetActiveTab(1);
-    }
+  if (challengesWindow) {
+    if (openMultiplayer) challengesWindow.setTab(MULTIPLAYER_TAB_INDEX);
     return;
   }
-  openChallengesModal(openMultiplayer ? 1 : 0);
+  openChallengesModal(openMultiplayer ? MULTIPLAYER_TAB_INDEX : SOLO_TAB_INDEX);
 }
 
 function addChallengesHeaderButton() {
@@ -6271,7 +4277,7 @@ function addChallengesHeaderButton() {
     if (existingLi) existingLi.style.display = '';
     // Write only on change: rewriting textContent is a childList mutation that
     // re-triggers headerObserver (and every other body observer) in a loop.
-    var title = challengesText('mods.challenges.title');
+    var title = challengesText('mods.challenges.modName');
     if (existingBtn.textContent !== title) existingBtn.textContent = title;
     updateChallengesNavHeaderMatchAlert();
     existingBtn.onclick = function(e) {
@@ -6292,7 +4298,7 @@ function addChallengesHeaderButton() {
   var li = document.createElement('li');
   li.className = 'hover:text-whiteExp';
   var btn = document.createElement('button');
-  btn.textContent = challengesText('mods.challenges.title');
+  btn.textContent = challengesText('mods.challenges.modName');
   btn.className = 'challenges-header-btn';
   btn.addEventListener('click', function(e) {
     e.preventDefault();
@@ -6315,10 +4321,6 @@ function addChallengesHeaderButton() {
   return true;
 }
 
-function processHeaderMutations() {
-  addChallengesHeaderButton();
-}
-
 function observeHeader() {
   if (headerObserver) {
     try { headerObserver.disconnect(); } catch (e) {}
@@ -6328,10 +4330,6 @@ function observeHeader() {
     clearInterval(headerButtonCheckInterval);
     headerButtonCheckInterval = null;
   }
-  if (headerObserverDebounceTimeout) {
-    clearTimeout(headerObserverDebounceTimeout);
-    headerObserverDebounceTimeout = null;
-  }
 
   headerButtonCheckInterval = setInterval(function() {
     addChallengesHeaderButton();
@@ -6340,7 +4338,7 @@ function observeHeader() {
   // No throttle: addChallengesHeaderButton() returns early once the button exists, and a
   // throttled/debounced add made the header button appear late after a header re-render.
   headerObserver = new MutationObserver(function() {
-    processHeaderMutations();
+    addChallengesHeaderButton();
   });
 
   headerObserver.observe(document.body, {
@@ -6355,15 +4353,230 @@ function observeHeader() {
 }
 
 // =======================
+// 4b. Guest speedrun: played on a new guest account in a private window, where only content/speedrun.js runs
+// =======================
+
+const SPEEDRUN_TOP = 10;
+/** Same as in the Firebase rule for `challenges/speedrun`. */
+const SPEEDRUN_SAVE_SLACK_MS = 30 * 1000;
+/** The category chosen in the Speedrun tab, from window.BASpeedrun (content/ba-shared.js). */
+let speedrunCategory = window.BASpeedrun.categories[0];
+
+/**
+ * { runs, ownBest } of a category: the best run of each player, best first, and the best run of `ownName` (null when there is none).
+ * Rejects when Firebase cannot be read.
+ */
+async function loadSpeedrunLeaderboard(category, ownName) {
+  const url = CHALLENGE_FIREBASE_CONFIG.firebaseUrl + '/challenges/speedrun/' + category.id + '.json' + window.BASpeedrun.query(category);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('GET ' + response.status);
+  const runs = Object.values(await response.json() || {})
+    .filter((run) => run && run.name && run.time > 0)
+    .sort(window.BASpeedrun.compare(category));
+  const names = new Set();
+  const verified = [];
+  const unknown = [];
+  for (let i = 0; i < runs.length && verified.length < SPEEDRUN_TOP; i += SPEEDRUN_TOP) {
+    const group = runs.slice(i, i + SPEEDRUN_TOP);
+    const checks = await Promise.all(group.map((run) => checkSpeedrun(run, category)));
+    group.forEach((run, index) => {
+      if (checks[index] === 'verified' && !names.has(run.name)) {
+        names.add(run.name);
+        verified.push(run);
+      } else if (checks[index] === 'unknown') {
+        unknown.push({ ...run, unverified: true });
+      }
+    });
+  }
+  const top = verified
+    .concat(unknown.filter((run) => !names.has(run.name) && names.add(run.name)))
+    .slice(0, SPEEDRUN_TOP);
+  let ownBest = top.find((run) => run.name === ownName) || null;
+  for (const run of ownBest ? [] : runs.filter((run) => run.name === ownName)) {
+    if (await checkSpeedrun(run, category) === 'fake') continue;
+    ownBest = run;
+    break;
+  }
+  return { runs: top, ownBest };
+}
+
+/**
+ * Compares a saved run with the guest's public profile, which comes from the game's server and not from the player:
+ * 'verified', 'fake' (not shown) or 'unknown' when the game no longer has the guest or does not answer.
+ */
+async function checkSpeedrun(run, category) {
+  // savedAt is Firebase's clock, createdAt the game's: a shortened time does not fit between them
+  const age = run.savedAt - run.createdAt;
+  if (!((category.limitMs || run.time) >= age - SPEEDRUN_SAVE_SLACK_MS)) return 'fake';
+  try {
+    const input = encodeURIComponent(JSON.stringify({ 0: { json: run.guest } }));
+    const response = await fetch('/api/trpc/serverSide.profilePageData?batch=1&input=' + input);
+    if (!response.ok) return 'unknown';
+    const profile = (await response.json())[0]?.result?.data?.json;
+    if (!profile) return 'unknown';
+    const maps = Object.keys(category.maps);
+    const wonAll = (category.limitMs ? maps.slice(0, run.maps) : maps).every((id) => profile.rooms?.[id]?.count > 0);
+    return +new Date(profile.createdAt) === run.createdAt && wonAll ? 'verified' : 'fake';
+  } catch (error) {
+    console.warn('[Challenges Mod][Speedrun] Could not check a run:', error);
+    return 'unknown';
+  }
+}
+
+/** mm:ss:cc, as on the speedrun timer. */
+function formatSpeedrunTime(ms) {
+  const total = Math.floor(ms / 10);
+  const pad = (n) => String(n).padStart(2, '0');
+  return pad(Math.floor(total / 6000)) + ':' + pad(Math.floor(total / 100) % 60) + ':' + pad(total % 100);
+}
+
+/** Speedrun tab: the categories, how it works, the player's best run with its splits, and the top 10. The footer button opens the private window. */
+function fillSpeedrunTab(panel, refreshFooter) {
+  const t = challengesText;
+  const categories = createChallengesFramedBox(t('mods.challenges.speedrun.category'), { fit: true });
+  const info = createChallengesFramedBox(t('mods.challenges.speedrun.howItWorks'));
+  const best = createChallengesFramedBox(t('mods.challenges.speedrun.personalBest'), { fit: true });
+  const route = createChallengesFramedBox(t('mods.challenges.speedrun.bestRun'));
+  const top = createChallengesFramedBox(t('mods.challenges.globalTop10'));
+  panel.append(
+    createChallengesColumn('left', [categories.box, info.box, best.box]),
+    createChallengesColumn('', [route.box]),
+    createChallengesColumn('right', [top.box])
+  );
+
+  const message = createChallengesElement('p', 'challenges-gold');
+  message.style.whiteSpace = 'pre-line';
+  const steps = createChallengesElement('ol', 'challenges-steps');
+  info.body.append(
+    message, steps,
+    createChallengesElement('p', 'challenges-muted', t('mods.challenges.speedrun.noMods')),
+    createChallengesElement('p', 'challenges-muted', t('mods.challenges.speedrun.again')),
+    createChallengesElement('p', 'challenges-good', t('mods.challenges.speedrun.safe'))
+  );
+  const bestTime = createChallengesElement('p', 'challenges-clock challenges-gold');
+  const bestRank = createChallengesElement('p', 'challenges-muted text-center');
+  best.body.append(bestTime, bestRank);
+  let opening = false;
+
+  const categoryButtons = window.BASpeedrun.categories.map((category) => {
+    const maps = Object.keys(category.maps);
+    const button = createChallengesElement('button', 'challenges-category');
+    button.type = 'button';
+    button.append(
+      createPixelImage(getRoomThumbnailUrl(maps[maps.length - 1])),
+      createChallengesElement('span', 'challenges-clip', category.name),
+      createChallengesElement('span', 'challenges-muted', category.limitMs ? t('mods.challenges.speedrun.mostMaps') : t('mods.challenges.speedrun.mapCount', { n: maps.length }))
+    );
+    button.addEventListener('click', () => selectCategory(category));
+    return { category, button };
+  });
+  categories.body.append(...categoryButtons.map(({ button }) => button));
+  showCategory();
+
+  function showCategory() {
+    const maps = Object.keys(speedrunCategory.maps);
+    categoryButtons.forEach(({ category, button }) => button.setAttribute('aria-pressed', String(category === speedrunCategory)));
+    steps.replaceChildren(...[
+      t('mods.challenges.speedrun.step1'),
+      ...(speedrunCategory.limitMs
+        ? [t('mods.challenges.speedrun.limitStep2', { n: speedrunCategory.limitMs / 60000 }), t('mods.challenges.speedrun.limitStep3')]
+        : [t('mods.challenges.speedrun.step2', { n: maps.length }), t('mods.challenges.speedrun.step3', { map: getRoomName(maps[maps.length - 1]) })])
+    ].map((text) => createChallengesElement('li', '', text)));
+    top.body.replaceChildren();
+    showBest(null, 0);
+  }
+
+  function selectCategory(category) {
+    if (category === speedrunCategory) return;
+    speedrunCategory = category;
+    showCategory();
+    load();
+  }
+
+  function showBest(run, rank) {
+    bestTime.textContent = run ? formatSpeedrunTime(run.time) : '--:--:--';
+    bestRank.textContent = run
+      ? [rank && '#' + rank, speedrunCategory.limitMs && t('mods.challenges.speedrun.mapCount', { n: run.maps })].filter(Boolean).join(' - ')
+      : t('mods.challenges.speedrun.noRunYet');
+    let previous = 0;
+    const table = createChallengesTable(
+      ['', t('common.map'), { text: t('mods.challenges.speedrun.mapTime'), number: true }, { text: t('mods.challenges.speedrun.split'), number: true }],
+      Object.keys(speedrunCategory.maps).map((roomId) => {
+        const split = run?.splits?.[roomId];
+        const cells = [
+          createPixelImage(getRoomThumbnailUrl(roomId)),
+          getRoomName(roomId) || roomId,
+          split ? formatSpeedrunTime(split - previous) : '—',
+          split ? formatSpeedrunTime(split) : '—'
+        ];
+        if (split) previous = split;
+        return { cells };
+      })
+    );
+    table.classList.add('challenges-route');
+    route.body.replaceChildren(table);
+  }
+
+  async function openPrivateWindow() {
+    opening = true;
+    message.textContent = '';
+    refreshFooter();
+    try {
+      const name = getCurrentPlayerName();
+      const result = await context.api.util.openPrivateGame(name === 'Unknown' ? '' : name, speedrunCategory.id);
+      message.textContent = { opened: t('mods.challenges.speedrun.opened'), notAllowed: t('mods.challenges.speedrun.notAllowed'), unsupported: t('mods.challenges.speedrun.unsupported') }[result];
+    } catch (error) {
+      console.warn('[Challenges Mod][Speedrun] Could not open the private window:', error);
+      message.textContent = t('mods.challenges.speedrun.openFailed');
+    }
+    opening = false;
+    refreshFooter();
+  }
+
+  async function load() {
+    const category = speedrunCategory;
+    try {
+      if (!top.body.firstChild) showBoxMessage(top.body, t('common.loading'));
+      const own = getCurrentPlayerName();
+      const { runs, ownBest } = await loadSpeedrunLeaderboard(category, own);
+      if (category !== speedrunCategory) return;
+      showBest(ownBest, runs.findIndex((run) => run.name === own) + 1);
+      if (!runs.length) {
+        showBoxMessage(top.body, t('mods.challenges.speedrun.noRunsYet'));
+        return;
+      }
+      top.body.replaceChildren(createChallengesTable(
+        ['#', t('common.name'), ...(category.limitMs ? [{ text: t('mods.challenges.speedrun.maps'), number: true }] : []), { text: t('mods.challenges.speedrun.time'), number: true }],
+        runs.map((run, index) => ({
+          own: run.name === own,
+          cells: [index + 1, createTablePlayerLink(run.name), ...(category.limitMs ? [run.maps] : []), formatSpeedrunTime(run.time) + (run.unverified ? ' ' + t('mods.challenges.speedrun.unverified') : '')]
+        }))
+      ));
+    } catch (error) {
+      console.warn('[Challenges Mod][Speedrun] Could not load the leaderboard:', error);
+      if (category === speedrunCategory) showBoxMessage(top.body, t('mods.challenges.loadingError'));
+    }
+  }
+
+  return {
+    buttons: () => ({ primary: { label: t('mods.challenges.speedrun.open'), disabled: opening, onClick: openPrivateWindow } }),
+    onShow: load
+  };
+}
+
+// =======================
 // 5. Cleanup & Exports
 // =======================
 
 function cleanupChallenges() {
-  clearChallengesModalLayoutCleanup();
-  if (headerObserverDebounceTimeout) {
-    clearTimeout(headerObserverDebounceTimeout);
-    headerObserverDebounceTimeout = null;
-  }
+  closeChallengesModalIfOpen();
+  if (multiplayerResultModal) multiplayerResultModal.close();
+  if (challengesOpenContextMenu) challengesOpenContextMenu.closeMenu();
+  // Leave the queue, or other players would be matched with someone who cannot answer
+  if (multiplayerState.inQueue || multiplayerState.matchId) leaveMultiplayerQueue();
+  else resetMultiplayerState();
+  multiplayerRoll = null;
+  document.getElementById('challenges-css')?.remove();
   if (headerButtonCheckInterval) {
     clearInterval(headerButtonCheckInterval);
     headerButtonCheckInterval = null;
@@ -6385,19 +4598,7 @@ function cleanupChallenges() {
     if (activeChallengeRoomId) getState().board.send({ type: 'selectRoomById', roomId: activeChallengeRoomId });
   } catch (e) {}
   restoreChallengePlayerArsenal();
-  if (challengeMultiplayerQueueWatchIntervalId != null) {
-    clearInterval(challengeMultiplayerQueueWatchIntervalId);
-    challengeMultiplayerQueueWatchIntervalId = null;
-  }
-  if (challengeMultiplayerQueueWatchFirstTimeoutId != null) {
-    clearTimeout(challengeMultiplayerQueueWatchFirstTimeoutId);
-    challengeMultiplayerQueueWatchFirstTimeoutId = null;
-  }
-  if (typeof window !== 'undefined' && window.__challengesFooterQueueIntervalId) {
-    clearInterval(window.__challengesFooterQueueIntervalId);
-    window.__challengesFooterQueueIntervalId = null;
-  }
-  try { closeChallengesModalIfOpen(); } catch (e) {}
+  stopMultiplayerQueueWatch();
 
   // Hide the nav <li> in place — never removeChild from the React-rendered nav
   // <ul> (see .claude/CLAUDE.md). addChallengesHeaderButton() re-shows it.

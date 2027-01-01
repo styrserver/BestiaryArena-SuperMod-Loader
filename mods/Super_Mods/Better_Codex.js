@@ -48,7 +48,7 @@
   // The footer button that opens the game's own Trades window (only on your own Codex).
   const TRADES_BUTTON = '.justify-end button[aria-haspopup="dialog"]:has(svg.lucide-handshake)';
 
-  const t = (key) => api?.i18n?.t(`mods.betterCodex.${key}`) || key;
+  const t = (key, params) => api.i18n.t(`mods.betterCodex.${key}`, params);
 
   let titleNode = null;
   let originalTitle = '';
@@ -174,7 +174,7 @@
     if (!total) return;
     const left = Math.max(0, total - owned);
     const text = left
-      ? ` · ${t('progress').replace('{percent}', Math.floor((owned / total) * 100)).replace('{count}', left)}`
+      ? ` · ${t('progress', { percent: Math.floor((owned / total) * 100), count: left })}`
       : ` · ${t('complete')}`;
     let progress = heading.querySelector(':scope > [data-better-codex-progress]');
     if (!progress) {
@@ -202,7 +202,7 @@
   // =======================
 
   function toast(key, name) {
-    window.BAToast?.show({ mod: MOD_NAME, type: 'warning', message: t(key).replace('{name}', name) });
+    window.BAToast?.show({ mod: MOD_NAME, type: 'warning', message: t(key, { name }) });
   }
 
   // Resolves with the first truthy find() result, or null after 10s / on cleanup.
@@ -1047,7 +1047,7 @@
       list.appendChild(element('div', 'pixel-font-14 text-whiteDark', t('cardsFailed')));
       return list;
     }
-    const heading = (key, count) => t(key).replace('{name}', player.name).replace('{count}', count);
+    const heading = (key, count) => t(key, { name: player.name, count });
     const give = cards.missing.filter((card) => card.canGive);
     const others = cards.missing.filter((card) => !card.canGive);
     if (cards.gettable.length) {
@@ -2343,9 +2343,9 @@
   function paintSearchButton(button, idleColor = null) {
     const looking = partners?.all && nextLookup(partners);
     const text = partners?.running ? looking
-      ? t('partnersLooking').replace('{count}', partners.cards - partners.queue.length).replace('{total}', partners.cards)
-      : t('partnersChecking').replace('{count}', partners.checked).replace('{total}', partners.all
-        ? Math.min(PARTNERS_MAX, partners.checked + [...partners.candidates.keys()].filter((id) => !partners.tried.has(id)).length) : PARTNERS_MAX)
+      ? t('partnersLooking', { count: partners.cards - partners.queue.length, total: partners.cards })
+      : t('partnersChecking', { count: partners.checked, total: partners.all
+        ? Math.min(PARTNERS_MAX, partners.checked + [...partners.candidates.keys()].filter((id) => !partners.tried.has(id)).length) : PARTNERS_MAX })
       : t(partnersView !== 'list' ? 'findPartners' : partnersLeft() ? 'partnersMore' : 'partnersAgain');
     // Written only on change, as writing it is itself a DOM mutation.
     if (button.textContent === text) return;
@@ -2363,9 +2363,9 @@
     portrait.appendChild(canvas);
     const text = element('div', 'grid min-w-0');
     text.style.width = '130px';
-    const need = element('span', 'pixel-font-14', t('youNeed').replace('{count}', gettable.length));
+    const need = element('span', 'pixel-font-14', t('youNeed', { count: gettable.length }));
     need.style.color = CAN_GET;
-    const want = element('span', 'pixel-font-14 text-whiteDark', wants ? t('partnersWant').replace('{count}', wants) : t('partnersWantNone'));
+    const want = element('span', 'pixel-font-14 text-whiteDark', wants ? t('partnersWant', { count: wants }) : t('partnersWantNone'));
     if (wants) want.style.color = CAN_GIVE;
     // Their cards, not their profile: that is linked from the page with their cards.
     const name = element('button', 'action-link truncate text-left', player.name);
@@ -2435,7 +2435,7 @@
     const tooMany = missing.size > PARTNER_LOOKUPS_MAX && trackAll.getAttribute('aria-pressed') !== 'true';
     trackAll.disabled = !missing.size || tooMany;
     trackAll.style.opacity = trackAll.disabled ? '0.5' : '';
-    trackAll.title = tooMany ? t('trackAllLimit').replace('{count}', PARTNER_LOOKUPS_MAX) : t('trackHint');
+    trackAll.title = tooMany ? t('trackAllLimit', { count: PARTNER_LOOKUPS_MAX }) : t('trackHint');
   }
 
   // Takes the place of the game's list, with the missing cards in its preview column, or below the list where the
@@ -2475,8 +2475,7 @@
     const heading = element('div', 'flex flex-wrap items-center gap-x-2 gap-y-1 px-1');
     heading.append(
       element('span', 'text-whiteBrightest', t('partnersTitle')),
-      element('span', 'pixel-font-14 text-whiteDark', t('partnersCover')
-        .replace('{count}', coveredCards().size).replace('{total}', missingTradable().length)),
+      element('span', 'pixel-font-14 text-whiteDark', t('partnersCover', { count: coveredCards().size, total: missingTradable().length })),
       view.betterCodexSearch
     );
     const nodes = [heading, ...rows.map((entry) => (entry.node ||= buildPartnerRow(entry, dialog)))];
@@ -2533,7 +2532,7 @@
     const text = element('div', 'grid min-w-0');
     text.append(
       shortProfileLink(holder.name),
-      element('span', 'pixel-font-14 text-whiteDark', t('youNeed').replace('{count}', holder.sparesPlayerMisses))
+      element('span', 'pixel-font-14 text-whiteDark', t('youNeed', { count: holder.sparesPlayerMisses }))
     );
     const button = blueButton(dialog, t('trade'), () => openTradeWith(holder, [card]));
     button.classList.add('ml-auto');
@@ -2589,7 +2588,7 @@
 
   // The tracked-card toast, with the card name in its rarity color (plain text when the rarity is unknown).
   function availableMessage(name, rarity, players) {
-    const text = t('available').replace('{players}', players);
+    const text = t('available', { players });
     if (!RARITY_COLORS[rarity]) return text.replace('{card}', name);
     const root = element('span', '');
     text.split('{card}').forEach((part, index) => {
@@ -3366,7 +3365,7 @@
       });
       const shown = matches.slice(0, limit);
       const loading = historyLoading && !historyComplete;
-      count.textContent = loading ? t('historyLoading') : t('historyCount').replace('{shown}', shown.length).replace('{total}', matches.length);
+      count.textContent = loading ? t('historyLoading') : t('historyCount', { shown: shown.length, total: matches.length });
       // Emptying the list resets its scroll position.
       const viewport = scroll.firstElementChild;
       const { scrollTop } = viewport;
@@ -3435,14 +3434,13 @@
 
   function describe(offer, verdict) {
     const names = (cards) => (cards || []).map((card) => (card.amount > 1 ? `${card.amount}x ${card.name}` : card.name)).join(', ');
-    return t('offerText').replace('{name}', offer.partner?.name || '?')
-      .replace('{give}', names(verdict.give) || '?').replace('{get}', names(verdict.get) || '?');
+    return t('offerText', { name: offer.partner?.name || '?', give: names(verdict.give) || '?', get: names(verdict.get) || '?' });
   }
 
   // The toast of one offer: a title, then your side and theirs in two columns, cards in rarity colors.
   function offerSummary(key, offer, verdict) {
     const root = element('div', 'grid gap-1');
-    root.appendChild(element('div', '', t(key).replace('{name}', offer.partner?.name || '?')));
+    root.appendChild(element('div', '', t(key, { name: offer.partner?.name || '?' })));
     const columns = element('div', 'grid grid-cols-2 gap-3');
     [['giveHeader', 'text-invalid', verdict.give], ['getHeader', 'text-valid', verdict.get]].forEach(([header, color, cards]) => {
       const column = element('div', '');
@@ -3474,7 +3472,7 @@
     if (!fresh.length) return;
     fresh.forEach((offer) => announced.add(offerKey(offer)));
     const names = [...new Set(fresh.map((offer) => offer.partner?.name || '?'))].slice(0, 3).join(', ');
-    tradeToast('info', t('pendingToast').replace('{count}', fresh.length).replace('{players}', names));
+    tradeToast('info', t('pendingToast', { count: fresh.length, players: names }));
   }
 
   // Tells you of waiting offers, and auto-accepts when switched on: at most one per check, and none
@@ -3576,7 +3574,7 @@
       if (done || declined.length) refreshGameTrades();
       if (!done && declined.length) {
         const names = [...new Set(declined.map((offer) => offer.partner.name))].slice(0, 3).join(', ');
-        done = { type: 'warning', message: t('declinedToast').replace('{count}', declined.length).replace('{players}', names) };
+        done = { type: 'warning', message: t('declinedToast', { count: declined.length, players: names }) };
       }
       announceOffers(received.filter((offer) => !declined.includes(offer)), done);
     } catch (error) {
@@ -3708,7 +3706,7 @@
         name.style.cssText = 'min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;';
         // Accept trades without asking and a trade cannot be undone, so it is confirmed first, in the row.
         if (pendingAccept === index) {
-          name.append(remove, element('span', '', t('confirmPlayerAccept').replace('{name}', player.name)));
+          name.append(remove, element('span', '', t('confirmPlayerAccept', { name: player.name })));
           const choice = (label, color, tip, onClick) => {
             const button = paintButton(element('button', buttonClass), color);
             button.appendChild(iconSvg(label));
@@ -3782,7 +3780,7 @@
       try {
         const player = await fetchPlayer(typed);
         if (disposed) return;
-        if (!player) return showNotice(t('noSuchPlayer').replace('{name}', typed));
+        if (!player) return showNotice(t('noSuchPlayer', { name: typed }));
         showNotice('');
         addEntries([{ name: player.name, id: player.id, mode: 'ignore', checkedAt: Date.now() }]);
         name.field.value = '';
@@ -3808,7 +3806,7 @@
         renderPlayers();
         removed.push(gone.name);
         console.log('[Better Codex] Removed from the player list, name no longer exists:', gone.name);
-        showNotice(t('namesRemoved').replace('{names}', removed.join(', ')), '#ffc107');
+        showNotice(t('namesRemoved', { names: removed.join(', ') }), '#ffc107');
         notice.title = notice.textContent;
       },
       (checked) => writeAuto({
@@ -4135,8 +4133,8 @@
   // "<Pack> opened, new: <names in their rarity colour>", or the no-new-cards line.
   function packToastMessage(pack, fresh) {
     const packName = t(pack.nameKey);
-    if (!fresh.length) return t('packsNoNew').replace('{pack}', packName);
-    const [before, after] = t('packsDone').replace('{pack}', packName).split('{cards}');
+    if (!fresh.length) return t('packsNoNew', { pack: packName });
+    const [before, after] = t('packsDone', { pack: packName }).split('{cards}');
     const message = document.createElement('span');
     message.append(before);
     fresh.slice(0, PACK_TOAST_NAMES).forEach((card, index) => {
@@ -4248,7 +4246,7 @@
     closeButton.style.order = '-2';
     partnersButton.style.order = '-1';
     partnersButton.addEventListener('click', openPartners);
-    const backButton = element('button', close.className, api?.i18n?.t('common.back') || 'Back');
+    const backButton = element('button', close.className, api.i18n.t('common.back'));
     backButton.type = 'button';
     backButton.addEventListener('click', leavePartners);
     const group = element('div', 'flex flex-wrap');

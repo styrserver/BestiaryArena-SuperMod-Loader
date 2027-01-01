@@ -16,6 +16,26 @@ if (typeof window.BESTIARY_DEBUG === 'undefined') {
 // Match upstream Chrome: inject only in the top frame (game document), not ad/utility iframes.
 const IS_TOP_FRAME = window === window.top;
 
+// The private window of the Speedrun tab (Challenges) opens the game with #speedrun=<category>/<player name>. Every game tab of that
+// private session then gets only the timer (content/speedrun.js) and no mods. localStorage of a private session is
+// its own and is gone when its windows close, so the normal window never gets this flag. A browser that does not tell
+// whether the tab is private only marks this one tab.
+const SPEEDRUN_ONLY = (() => {
+  const isPrivate = browserAPI?.extension?.inIncognitoContext;
+  if (isPrivate === false) return false;
+  const store = isPrivate ? localStorage : sessionStorage;
+  const match = window.location.hash.match(/^#speedrun(?:=([a-z0-9-]*)\/(.*))?$/);
+  if (match) {
+    let name = '';
+    try { name = decodeURIComponent(match[2] || ''); } catch { /* broken link: save under the guest's name */ }
+    store.setItem('ba-speedrun', JSON.stringify({ name: name.slice(0, 60), category: match[1] || '', fresh: true }));
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  }
+  return store.getItem('ba-speedrun') !== null;
+})();
+// What the extension may still ask of a speedrun tab; everything else could start a mod there.
+const SPEEDRUN_ACTIONS = new Set(['checkAPI', 'getDeviceInfo', 'updateLogLevel']);
+
 const LOADER_ERROR_STORAGE_KEY = 'ba-loader-errors';
 const MAX_LOADER_ERRORS = 300;
 // Drop an identical error (same source + message + detail) if one was already
@@ -554,6 +574,9 @@ if (IS_TOP_FRAME) {
 // Then inject platform.js (loader behavior) and client.js which contains the API
 if (!IS_TOP_FRAME) {
   console.log('Bestiary Arena Mod Loader - Subframe skipped');
+} else if (SPEEDRUN_ONLY) {
+  console.log('[Injector] Speedrun window: only the timer runs here, no mods');
+  injectScript('content/ba-shared.js').addEventListener('load', () => injectScript('content/speedrun.js'));
 } else {
 function startInjectionChain() {
 const clientScript = injectScript('content/client.js');
@@ -714,6 +737,7 @@ const PAGE_ACTIONS = new Set([
   'getVersion',
   'injectContentScript',
   'openExtensionPopup',
+  'openPrivateGame',
   'registerLocalMods',
   'setTabMuted',
   'updateScriptConfig'
@@ -831,6 +855,10 @@ window.addEventListener('message', function(event) {
 });
 
 browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (SPEEDRUN_ONLY && !SPEEDRUN_ACTIONS.has(message.action)) {
+    sendResponse({ success: false, error: 'Speedrun window: mods are off' });
+    return false;
+  }
 
   if (message.action === 'checkAPI') {
     // Use postMessage instead of inline script to work around CSP

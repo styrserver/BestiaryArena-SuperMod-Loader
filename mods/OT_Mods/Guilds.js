@@ -679,7 +679,7 @@ function showSkillIncreaseNotification(skillType, oldLevel, newLevel, equipment)
   const skillConfig = TIBIA_SKILLS_CONFIG.find(config => config.key === skillType);
   window.BAToast?.show({
     mod: t('mods.guilds.modName'),
-    message: tReplace('mods.guilds.skillAdvanced', { old: oldLevel, new: newLevel }),
+    message: t('mods.guilds.skillAdvanced', { old: oldLevel, new: newLevel }),
     type: 'success',
     icon: skillConfig?.icon ? getSkillAssetUrl(skillConfig.icon) : undefined,
     duration: 10000
@@ -792,21 +792,7 @@ async function initializeSkillBattleTracking() {
 // =======================
 
 // Use shared translation system via API
-const t = (key) => {
-  if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-    return api.i18n.t(key);
-  }
-  return key;
-};
-
-const tReplace = (key, replacements) => {
-  let text = t(key);
-  Object.entries(replacements).forEach(([placeholder, value]) => {
-    const regex = new RegExp(`\\{${placeholder}\\}`, 'g');
-    text = text.replace(regex, value);
-  });
-  return text;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 // =======================
 // Firebase API Functions
@@ -1458,7 +1444,7 @@ function fillMemberPointsTooltip(tooltip, pointsDisplay, member, pointsData) {
   tooltipContent.style.cssText = 'display: flex; flex-direction: column; gap: 6px;';
 
   const title = document.createElement('div');
-  title.textContent = tReplace('mods.guilds.points.memberTitle', { name: member.username });
+  title.textContent = t('mods.guilds.points.memberTitle', { name: member.username });
   title.style.cssText = `
     font-weight: 600;
     font-size: 12px;
@@ -1492,15 +1478,15 @@ function fillMemberPointsTooltip(tooltip, pointsDisplay, member, pointsData) {
   };
 
   addDetail(t('mods.guilds.points.levelPoints'), `+${pointsData.levelPoints}`, CSS_CONSTANTS.COLORS.SUCCESS);
-  addDetail(tReplace('mods.guilds.points.levelDetail', { level: pointsData.level }), ``, 'rgba(255, 255, 255, 0.6)');
-  addDetail(t('mods.guilds.points.rankPoints'), `+${pointsData.rankPoints}`, '#64b5f6');
+  addDetail(t('mods.guilds.points.levelDetail', { level: pointsData.level }), ``, 'rgba(255, 255, 255, 0.6)');
+  addDetail(t('common.rankPoints'), `+${pointsData.rankPoints}`, '#64b5f6');
   addDetail(`  (${formatNumber(pointsData.rankPointsValue)} total, every ${POINTS_CONFIG.RANK_POINTS_PER_POINT} = 1 pt)`, ``, 'rgba(255, 255, 255, 0.6)');
   if (pointsData.floorPoints > 0) {
-    addDetail(t('mods.guilds.equipment.floorPoints') || 'Floor Points', `+${pointsData.floorPoints}`, '#ba68c8');
-    addDetail(`  (${tReplace('mods.guilds.equipment.floorPointsDescription', { floors: formatNumber(pointsData.floors) }) || `${formatNumber(pointsData.floors)} floors, 1 floor = 1 pt`})`, ``, 'rgba(255, 255, 255, 0.6)');
+    addDetail(t('mods.guilds.equipment.floorPoints'), `+${pointsData.floorPoints}`, '#ba68c8');
+    addDetail(`  (${t('mods.guilds.equipment.floorPointsDescription', { floors: formatNumber(pointsData.floors) })})`, ``, 'rgba(255, 255, 255, 0.6)');
   }
   if (pointsData.equipmentPoints > 0) {
-    addDetail(t('mods.guilds.equipment.equipmentPoints') || 'Equipment Points', `+${pointsData.equipmentPoints}`, '#81c784');
+    addDetail(t('mods.guilds.equipment.equipmentPoints'), `+${pointsData.equipmentPoints}`, '#81c784');
     addDetail(t('mods.guilds.points.equipmentDetail'), ``, 'rgba(255, 255, 255, 0.6)');
   }
   addDetail(t('mods.guilds.points.timePenalty'), `-${pointsData.timeSumPenalty}`, CSS_CONSTANTS.COLORS.ERROR);
@@ -1509,7 +1495,7 @@ function fillMemberPointsTooltip(tooltip, pointsDisplay, member, pointsData) {
   if (pointsData.hasWorldRecord) {
     const wrBonus = (pointsData.worldRecordCount || 1) * POINTS_CONFIG.WORLD_RECORD_BONUS;
     addDetail(t('mods.guilds.points.worldRecordHolder'), `+${wrBonus}`, CSS_CONSTANTS.COLORS.ROLE_LEADER);
-    addDetail(tReplace('mods.guilds.points.worldRecordsDetail', { count: pointsData.worldRecordCount || 1, bonus: POINTS_CONFIG.WORLD_RECORD_BONUS }), ``, 'rgba(255, 255, 255, 0.6)');
+    addDetail(t('mods.guilds.points.worldRecordsDetail', { count: pointsData.worldRecordCount || 1, bonus: POINTS_CONFIG.WORLD_RECORD_BONUS }), ``, 'rgba(255, 255, 255, 0.6)');
   }
 
   const total = document.createElement('div');
@@ -1521,7 +1507,7 @@ function fillMemberPointsTooltip(tooltip, pointsDisplay, member, pointsData) {
     font-size: 12px;
     color: ${CSS_CONSTANTS.COLORS.TEXT_PRIMARY};
   `;
-  total.textContent = tReplace('mods.guilds.points.total', { total: formatNumber(totalWithWR) });
+  total.textContent = t('common.totalCount', { total: formatNumber(totalWithWR) });
   tooltipContent.appendChild(total);
 
   tooltip.innerHTML = '';
@@ -1561,8 +1547,8 @@ function applyGuildPointsBreakdownToUI(ref, breakdown) {
   };
 
   addDetail(t('mods.guilds.points.levelPoints'), `+${breakdown.levelPoints}`, CSS_CONSTANTS.COLORS.SUCCESS);
-  addDetail(tReplace('mods.guilds.points.totalLevelsDetail', { count: formatNumber(breakdown.totalLevels) }), ``, 'rgba(255, 255, 255, 0.6)');
-  addDetail(t('mods.guilds.points.rankPoints'), `+${breakdown.rankPoints}`, '#64b5f6');
+  addDetail(t('mods.guilds.points.totalLevelsDetail', { count: formatNumber(breakdown.totalLevels) }), ``, 'rgba(255, 255, 255, 0.6)');
+  addDetail(t('common.rankPoints'), `+${breakdown.rankPoints}`, '#64b5f6');
   addDetail(`  (${formatNumber(breakdown.totalRankPointsValue)} total)`, ``, 'rgba(255, 255, 255, 0.6)');
   if (breakdown.floorPoints > 0) {
     addDetail(t('mods.guilds.equipment.floorPoints'), `+${breakdown.floorPoints}`, '#ba68c8');
@@ -1577,7 +1563,7 @@ function applyGuildPointsBreakdownToUI(ref, breakdown) {
 
   if (breakdown.worldRecordBonus > 0) {
     addDetail(t('mods.guilds.points.worldRecordBonus'), `+${breakdown.worldRecordBonus}`, CSS_CONSTANTS.COLORS.ROLE_LEADER);
-    addDetail(tReplace('mods.guilds.points.worldRecordsDetail', { count: breakdown.totalWorldRecords || 0, bonus: POINTS_CONFIG.WORLD_RECORD_BONUS }), ``, 'rgba(255, 255, 255, 0.6)');
+    addDetail(t('mods.guilds.points.worldRecordsDetail', { count: breakdown.totalWorldRecords || 0, bonus: POINTS_CONFIG.WORLD_RECORD_BONUS }), ``, 'rgba(255, 255, 255, 0.6)');
   }
 
   const total = document.createElement('div');
@@ -1590,7 +1576,7 @@ function applyGuildPointsBreakdownToUI(ref, breakdown) {
     font-size: 12px;
     font-weight: 700;
   `;
-  total.textContent = tReplace('mods.guilds.points.totalPoints', { total: formatNumber(breakdown.total) });
+  total.textContent = t('mods.guilds.points.totalPoints', { total: formatNumber(breakdown.total) });
   tooltip.appendChild(total);
 }
 
@@ -2519,7 +2505,7 @@ function deterministicRandom(seed, additionalValue = 0) {
 function showGuildCoinNotification(amount) {
   window.BAToast?.show({
     mod: t('mods.guilds.modName'),
-    message: tReplace('mods.guilds.guildCoinObtained', { amount }),
+    message: t('mods.guilds.guildCoinObtained', { amount }),
     icon: getGuildAssetUrl('Guild_Coin.png'),
     duration: 3000
   });
@@ -3974,21 +3960,8 @@ function openCyclopediaForPlayer(playerName) {
       const timeout2 = setTimeout(() => {
         setCyclopediaState(playerName);
         
-        // Find Characters tab button
-        const tabButtons = Array.from(document.querySelectorAll('button')).filter(btn => {
-          const text = btn.textContent?.trim() || '';
-          return text === 'Characters';
-        });
-        
-        // Click Characters tab
-        if (tabButtons.length > 0) {
-          const charactersTab = tabButtons.find((btn) => {
-            const parent = btn.closest('[role="tablist"], .flex, nav');
-            return parent !== null;
-          }) || tabButtons[0];
-          
-          charactersTab.click();
-        }
+        // The Cyclopedia's text is translated, so its parts are found by data attributes
+        document.querySelector('.cyclopedia-tabs [data-tab="characters"]')?.click();
         
         // Wait for Characters tab to load, then click Leaderboards and trigger search
         const timeout3 = setTimeout(() => {
@@ -3999,78 +3972,11 @@ function openCyclopediaForPlayer(playerName) {
             window.selectedCharacterItem = 'Leaderboards';
           }
           
-          // Find and click Leaderboards button
-          const leaderboardsButton = Array.from(document.querySelectorAll('div')).find(div => {
-            const text = div.textContent?.trim() || '';
-            return text === 'Leaderboards';
-          });
-          
-          if (leaderboardsButton) {
-            leaderboardsButton.click();
-          }
+          document.querySelector('[data-cyclopedia-item="Leaderboards"]')?.click();
           
           // Wait for Leaderboards to load, then find search input and trigger search
           const timeout4 = setTimeout(() => {
-            // Try to find the leaderboard search input using multiple strategies
-            let searchInput = null;
-            
-            // Strategy 1: Look for input with placeholder "Compare with..." inside "Player search" widget
-            const playerSearchHeaders = Array.from(document.querySelectorAll('h2, .widget-top-text')).filter(el => {
-              const text = el.textContent?.trim() || '';
-              return text.toLowerCase() === 'player search';
-            });
-            
-            if (playerSearchHeaders.length > 0) {
-              // Find the closest parent container that contains both the header and the input
-              const playerSearchContainer = playerSearchHeaders[0].closest('div[style*="flex-direction: column"]');
-              if (playerSearchContainer) {
-                const inputWithPlaceholder = playerSearchContainer.querySelector('input[placeholder*="Compare with"]');
-                if (inputWithPlaceholder) {
-                  searchInput = inputWithPlaceholder;
-                }
-              }
-            }
-            
-            // Strategy 2: Look for visible input with placeholder "Compare with..."
-            if (!searchInput) {
-              const allInputs = Array.from(document.querySelectorAll('input[type="text"]'));
-              searchInput = allInputs.find(input => {
-                const placeholder = (input.placeholder || '').toLowerCase();
-                const style = window.getComputedStyle(input);
-                return placeholder.includes('compare with') &&
-                       !input.disabled && 
-                       input.offsetParent !== null &&
-                       style.display !== 'none' &&
-                       style.visibility !== 'hidden';
-              });
-            }
-            
-            // Strategy 3: Look for input near a Search button (fallback)
-            if (!searchInput) {
-              const searchButtons = Array.from(document.querySelectorAll('button')).filter(btn => {
-                const text = btn.textContent?.trim().toLowerCase() || '';
-                return text === 'search' && !btn.disabled && btn.offsetParent !== null;
-              });
-              
-              if (searchButtons.length > 0) {
-                // Find the Search button that's in the same container as "Player search" header
-                const playerSearchButton = searchButtons.find(btn => {
-                  const container = btn.closest('div[style*="flex-direction: column"]');
-                  if (container) {
-                    const header = container.querySelector('h2, .widget-top-text');
-                    return header && header.textContent?.trim().toLowerCase() === 'player search';
-                  }
-                  return false;
-                });
-                
-                if (playerSearchButton) {
-                  const buttonParent = playerSearchButton.closest('div');
-                  if (buttonParent) {
-                    searchInput = buttonParent.querySelector('input[type="text"]');
-                  }
-                }
-              }
-            }
+            const searchInput = document.querySelector('[data-cyclopedia-player-search]');
             
             // If found, set the value and trigger search
             if (searchInput) {
@@ -4080,7 +3986,7 @@ function openCyclopediaForPlayer(playerName) {
               // Trigger input event
               searchInput.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
               
-              // Also try Enter key to trigger search
+              // Enter starts the search
               searchInput.dispatchEvent(new KeyboardEvent('keydown', { 
                 bubbles: true, 
                 cancelable: true, 
@@ -4088,18 +3994,6 @@ function openCyclopediaForPlayer(playerName) {
                 code: 'Enter',
                 keyCode: 13
               }));
-              
-              // Look for and click Search button if it exists
-              const searchButton = Array.from(document.querySelectorAll('button')).find(btn => {
-                const text = btn.textContent?.trim() || '';
-                return text.toLowerCase() === 'search' && !btn.disabled && btn.offsetParent !== null;
-              });
-              
-              if (searchButton) {
-                setTimeout(() => {
-                  searchButton.click();
-                }, 100);
-              }
             }
           }, TIMEOUTS.NORMAL);
         }, TIMEOUTS.LONGER);
@@ -4589,21 +4483,21 @@ function addPlayerEquipmentTooltip(slot, slotType, name) {
         // Use stored name or fallback
       }
       
-      addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipEquipped') || 'Equipped', itemName, CSS_CONSTANTS.COLORS.TEXT_WHITE);
+      addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipEquipped'), itemName, CSS_CONSTANTS.COLORS.TEXT_WHITE);
       if (item.tier) {
-        addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipGuildPoints') || 'Guild Points', `+${item.tier}`, CSS_CONSTANTS.COLORS.SUCCESS);
+        addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipGuildPoints'), `+${item.tier}`, CSS_CONSTANTS.COLORS.SUCCESS);
       }
       // Backpacks have no stat
       if (!isSpecialBackpack(item.gameId) && item.stat) {
-        addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipStat') || 'Stat', item.stat.toUpperCase(), '#64b5f6');
+        addTooltipDetail(tooltipContent, t('common.stat'), item.stat.toUpperCase(), '#64b5f6');
       }
       if (item.tier) {
-        addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipTier') || 'Tier', `T${item.tier}`, CSS_CONSTANTS.COLORS.TEXT_WHITE);
+        addTooltipDetail(tooltipContent, t('common.tier'), `T${item.tier}`, CSS_CONSTANTS.COLORS.TEXT_WHITE);
 
         const providesSkill = EQUIPMENT_SKILL_MAPPING[item.name];
         if (providesSkill) {
           const skillName = providesSkill.charAt(0).toUpperCase() + providesSkill.slice(1).replace('Fighting', '').replace('Level', '').toLowerCase();
-          addTooltipDetail(tooltipContent, tReplace('mods.guilds.equipment.skillBonus', { skill: skillName }), `${item.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
+          addTooltipDetail(tooltipContent, t('mods.guilds.equipment.skillBonus', { skill: skillName }), `${item.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
         } else {
           const globalBonusPercent = item.tier * 0.2;
           const displayPercent = window.BestiaryModAPI.i18n.formatNumber(globalBonusPercent, { maximumFractionDigits: 1 });
@@ -4612,7 +4506,7 @@ function addPlayerEquipmentTooltip(slot, slotType, name) {
       }
     } else {
       const emptyMsg = document.createElement('div');
-      emptyMsg.textContent = t('mods.guilds.equipment.tooltipEmptySlot') || 'Empty slot';
+      emptyMsg.textContent = t('mods.guilds.equipment.tooltipEmptySlot');
       emptyMsg.style.cssText = `
         color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE};
         font-size: 11px;
@@ -4882,7 +4776,7 @@ async function showPlayerEquipmentModal(playerName) {
     
     // Row 1: Equipment section (50% height - fixed)
     const equipmentBox = createEquipmentBox({
-      title: t('mods.guilds.equipment.characterEquipmentTitle') || 'Character Equipment',
+      title: t('mods.guilds.equipment.characterEquipmentTitle'),
       content: (() => {
         const container = document.createElement('div');
         container.style.cssText = `
@@ -4946,7 +4840,7 @@ async function showPlayerEquipmentModal(playerName) {
     detailsContainer.appendChild(skillsStatsDiv);
 
     const bottomBox = createEquipmentBox({
-      title: t('mods.guilds.equipment.totalStatsTitle') || 'Total stats',
+      title: t('mods.guilds.equipment.totalStatsTitle'),
       content: detailsContainer
     });
     bottomBox.style.flex = '1 1 auto';
@@ -4964,12 +4858,12 @@ async function showPlayerEquipmentModal(playerName) {
       280
     );
     const modal = openModal({
-      title: tReplace('mods.guilds.equipment.playerEquipmentTitle', { name: playerName }),
+      title: t('mods.guilds.equipment.playerEquipmentTitle', { name: playerName }),
       width: playerEquipModalSize.width,
       height: playerEquipModalSize.height,
       content: contentDiv,
       buttons: [{
-        text: t('common.close') || 'Close',
+        text: t('common.close'),
         primary: true,
         onClick: () => {
           const dialog = getOpenDialog();
@@ -4996,7 +4890,7 @@ async function showPlayerEquipmentModal(playerName) {
     
   } catch (error) {
     console.error('[Guilds] Error showing equipment modal:', error);
-    showWarningModal(t('common.error') || 'Error', t('mods.guilds.equipment.loadFailed'));
+    showWarningModal(t('common.error'), t('mods.guilds.equipment.loadFailed'));
   }
 }
 
@@ -5423,7 +5317,7 @@ async function showInvitesDialog() {
     `;
 
     const invitedBy = document.createElement('div');
-    invitedBy.textContent = tReplace('mods.guilds.invitedBy', { name: invite.invitedBy });
+    invitedBy.textContent = t('mods.guilds.invitedBy', { name: invite.invitedBy });
     invitedBy.style.cssText = `
       color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE};
       font-size: 12px;
@@ -5534,7 +5428,7 @@ async function showGuildBrowser() {
       font-family: ${getFontFamily()};
       animation: guild-members-loading-pulse 1.2s ease-in-out infinite;
     `;
-    loadingGuildsEl.textContent = t('mods.guilds.loadingGuilds') || 'Loading guilds...';
+    loadingGuildsEl.textContent = t('mods.guilds.loadingGuilds');
     guildsList.appendChild(loadingGuildsEl);
     if (!document.getElementById('guild-members-loading-style')) {
       const style = document.createElement('style');
@@ -5598,7 +5492,7 @@ async function showGuildBrowser() {
       font-family: ${getFontFamily()};
       animation: guild-members-loading-pulse 1.2s ease-in-out infinite;
     `;
-    loadingPointsEl.textContent = t('mods.guilds.loadingPoints') || 'Loading points...';
+    loadingPointsEl.textContent = t('mods.guilds.loadingPoints');
     guildsList.appendChild(loadingPointsEl);
 
     const getRankFromPoints = (pointsMap) => {
@@ -5727,7 +5621,7 @@ async function showGuildBrowser() {
       const joinType = guild.joinType || GUILD_JOIN_TYPES.OPEN;
       if (joinType === GUILD_JOIN_TYPES.INVITE_ONLY) {
         const inviteOnlyBadge = document.createElement('span');
-        inviteOnlyBadge.textContent = ` (${t('mods.guilds.inviteOnly')})`;
+        inviteOnlyBadge.textContent = ` (${t('mods.guilds.joinTypeInviteOnly')})`;
         inviteOnlyBadge.style.cssText = `
           color: ${CSS_CONSTANTS.COLORS.TEXT_PRIMARY};
           opacity: 0.6;
@@ -5820,11 +5714,11 @@ async function showGuildBrowser() {
           await openGuildPanel();
         });
       } else if (isAlreadyMember) {
-        actionBtn.textContent = t('mods.guilds.member');
+        actionBtn.textContent = t('mods.guilds.roleMember');
         actionBtn.style.cssText = 'background: rgba(128, 128, 128, 0.3); border-color: rgba(128, 128, 128, 0.5); opacity: 0.6;';
         actionBtn.disabled = true;
       } else if ((guild.memberCount || 0) >= GUILD_CONFIG.maxMembers) {
-        actionBtn.textContent = t('mods.guilds.full');
+        actionBtn.textContent = t('common.full');
         actionBtn.style.cssText = 'background: rgba(128, 128, 128, 0.3); border-color: rgba(128, 128, 128, 0.5); opacity: 0.6;';
         actionBtn.disabled = true;
       } else if (playerGuild && playerGuild.id && playerGuild.id !== guild.id) {
@@ -5839,11 +5733,11 @@ async function showGuildBrowser() {
       } else {
         const joinType = guild.joinType || GUILD_JOIN_TYPES.OPEN;
         if (joinType === GUILD_JOIN_TYPES.INVITE_ONLY) {
-          actionBtn.textContent = t('mods.guilds.inviteOnly');
+          actionBtn.textContent = t('mods.guilds.joinTypeInviteOnly');
           actionBtn.style.cssText = 'background: rgba(128, 128, 128, 0.3); border-color: rgba(128, 128, 128, 0.5); opacity: 0.6;';
           actionBtn.disabled = true;
         } else {
-          actionBtn.textContent = t('mods.guilds.join');
+          actionBtn.textContent = t('common.join');
           actionBtn.style.cssText = 'background: rgba(76, 175, 80, 0.3); border-color: rgba(76, 175, 80, 0.5);';
           actionBtn.addEventListener('click', async (e) => {
             e.stopPropagation();
@@ -5978,7 +5872,7 @@ async function showGuildBrowser() {
   headerRow.appendChild(createHeaderCell(t('mods.guilds.columnName'), '2 1 0%', true, 'name'));
   headerRow.appendChild(createHeaderCell(t('mods.guilds.columnMembers'), '0.8 1 0%', true, 'members'));
   headerRow.appendChild(createHeaderCell(t('mods.guilds.columnPoints'), '0.8 1 0%', true, 'points'));
-  headerRow.appendChild(createHeaderCell(t('mods.guilds.columnLeader'), '1.2 1 0%'));
+  headerRow.appendChild(createHeaderCell(t('mods.guilds.roleLeader'), '1.2 1 0%'));
   headerRow.appendChild(createHeaderCell('', '1 1 0%'));
 
   // Update all sort indicators to reflect default sort (points descending)
@@ -6033,7 +5927,7 @@ async function showGuildBrowser() {
     `;
 
     const createBtn = document.createElement('button');
-    createBtn.textContent = t('mods.guilds.createGuildButton');
+    createBtn.textContent = t('mods.guilds.createGuildTitle');
     createBtn.className = 'focus-style-visible flex items-center justify-center tracking-wide text-whiteRegular disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1 active:frame-pressed-1 surface-regular gap-1 px-2 py-0.5 pb-[3px] pixel-font-14';
     createBtn.style.cssText = 'cursor: pointer; white-space: nowrap; box-sizing: border-box; max-height: 21px; height: 21px; font-size: 14px;';
     createBtn.addEventListener('click', () => {
@@ -6053,7 +5947,7 @@ async function showGuildBrowser() {
 
   const browserModalSize = getGuildsOpenModalSize(MODAL_DIMENSIONS.WIDTH, MODAL_DIMENSIONS.HEIGHT, 240);
   const modal = openModal({
-    title: t('mods.guilds.browserTitle'),
+    title: t('mods.guilds.modName'),
     width: browserModalSize.width,
     height: browserModalSize.height,
     content: contentDiv,
@@ -6100,7 +5994,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
     const transferBtn = createButton(t('mods.guilds.transferLeadership'), async () => {
       showConfirmModal(
         t('mods.guilds.transferLeadership'),
-        tReplace('mods.guilds.transferLeadershipConfirm', { name: targetMember.username }),
+        t('mods.guilds.transferLeadershipConfirm', { name: targetMember.username }),
         async () => {
           try {
             await transferLeadership(guild.id, targetMember.username);
@@ -6123,7 +6017,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
         await promoteMember(guild.id, targetMember.username);
         const dialog = getOpenDialog();
         if (dialog) dialog.remove();
-        showWarningModal(t('mods.guilds.success'), tReplace('mods.guilds.promotedToOfficer', { name: targetMember.username }));
+        showWarningModal(t('mods.guilds.success'), t('mods.guilds.promotedToOfficer', { name: targetMember.username }));
         await openGuildPanel();
       } catch (error) {
         showWarningModal(t('common.error'), error.message);
@@ -6151,7 +6045,7 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
     const kickBtn = createButton(t('mods.guilds.kick'), async () => {
       showConfirmModal(
         t('mods.guilds.kick'),
-        tReplace('mods.guilds.kickConfirm', { name: targetMember.username }),
+        t('mods.guilds.kickConfirm', { name: targetMember.username }),
         async () => {
           try {
             await kickMember(guild.id, targetMember.username);
@@ -6169,18 +6063,18 @@ async function showMemberManagementModal(guild, currentMember, targetMember) {
 
   if (!canTransfer && !canPromote && !canDemote && !canKick) {
     const noActionsMsg = document.createElement('div');
-    noActionsMsg.textContent = t('mods.guilds.noActionsAvailable') || 'No actions available for this member.';
+    noActionsMsg.textContent = t('mods.guilds.noActionsAvailable');
     noActionsMsg.style.cssText = `color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE}; font-size: 12px; opacity: 0.7; text-align: center; padding: 8px;`;
     modalContent.appendChild(noActionsMsg);
   }
 
   const modal = openModal({
-    title: t('mods.guilds.manageMember') || 'Manage Member',
+    title: t('mods.guilds.manageMember'),
     width: 350,
     height: null,
     content: modalContent,
     buttons: [{
-      text: t('common.close') || 'Close',
+      text: t('common.close'),
       onClick: () => {
         const dialog = getOpenDialog();
         if (dialog) dialog.remove();
@@ -6346,7 +6240,7 @@ async function openGuildPanel(viewGuildId = null) {
     font-weight: 600;
     border-bottom: 2px solid rgba(255, 255, 255, 0.2);
   `;
-  membersHeader.textContent = tReplace('mods.guilds.membersHeader', { count: members.length, max: GUILD_CONFIG.maxMembers });
+  membersHeader.textContent = t('mods.guilds.membersHeader', { count: members.length, max: GUILD_CONFIG.maxMembers });
   leftPanel.appendChild(membersHeader);
 
   const membersList = document.createElement('div');
@@ -6422,7 +6316,7 @@ async function openGuildPanel(viewGuildId = null) {
       font-family: ${getFontFamily()};
       animation: guild-members-loading-pulse 1.2s ease-in-out infinite;
     `;
-    loadingPointsEl.textContent = t('mods.guilds.loadingPoints') || 'Loading points...';
+    loadingPointsEl.textContent = t('mods.guilds.loadingPoints');
     membersList.insertBefore(loadingPointsEl, membersList.firstChild);
     if (!document.getElementById('guild-members-loading-style')) {
       const style = document.createElement('style');
@@ -6547,7 +6441,7 @@ async function openGuildPanel(viewGuildId = null) {
     const nameText = member.username;
     const isCurrentPlayer = member.username.toLowerCase() === currentPlayer.toLowerCase();
     const displayText = isCurrentPlayer
-      ? nameText + ' ' + t('mods.guilds.youSuffix')
+      ? nameText + ' ' + t('common.you')
       : nameText;
     memberName.textContent = displayText;
     
@@ -6598,12 +6492,12 @@ async function openGuildPanel(viewGuildId = null) {
       const profileUrl = member.username.toLowerCase();
       
       // Add Profile dropdown item
-      dropdown.appendChild(createDropdownItem(t('mods.vipList.dropdownProfile') || 'Profile', () => {
+      dropdown.appendChild(createDropdownItem(t('mods.vipList.dropdownProfile'), () => {
         window.open(`/profile/${profileUrl}`, '_blank');
       }, dropdown, { fontSize: '13px' }));
       
       // Add Cyclopedia dropdown item (with data attribute to prevent Cyclopedia mod from hiding it)
-      const cyclopediaMenuItem = createDropdownItem(t('mods.vipList.dropdownCyclopedia') || 'Cyclopedia', () => {
+      const cyclopediaMenuItem = createDropdownItem(t('common.cyclopedia'), () => {
         openCyclopediaForPlayer(member.username);
       }, dropdown, {
         fontSize: '13px',
@@ -6615,7 +6509,7 @@ async function openGuildPanel(viewGuildId = null) {
       dropdown.appendChild(cyclopediaMenuItem);
       
       // Add Equipment dropdown item
-      dropdown.appendChild(createDropdownItem(t('mods.guilds.dropdownEquipment') || 'Equipment', () => {
+      dropdown.appendChild(createDropdownItem(t('common.equipmentItem'), () => {
         console.log('[Guilds] Equipment dropdown clicked for player:', member.username);
         showPlayerEquipmentModal(member.username);
       }, dropdown, { fontSize: '13px' }));
@@ -6775,7 +6669,7 @@ async function openGuildPanel(viewGuildId = null) {
       const hasAnyAction = canPromote || canDemote || canKick || canTransfer;
 
       if (hasAnyAction) {
-        const editBtn = createButton(t('common.edit') || 'Edit', async () => {
+        const editBtn = createButton(t('common.edit'), async () => {
           await showMemberManagementModal(guild, currentMember, member);
         }, { background: 'rgba(100, 181, 246, 0.3)', padding: '2px 6px', fontSize: '10px' });
         buttonContainer.appendChild(editBtn);
@@ -6785,7 +6679,7 @@ async function openGuildPanel(viewGuildId = null) {
         const kickBtn = createButton(t('mods.guilds.kick'), async () => {
           showConfirmModal(
             t('mods.guilds.kick'),
-            tReplace('mods.guilds.kickConfirm', { name: member.username }),
+            t('mods.guilds.kickConfirm', { name: member.username }),
             async () => {
               try {
                 await kickMember(guild.id, member.username);
@@ -6868,7 +6762,7 @@ async function openGuildPanel(viewGuildId = null) {
                 }
                 const mainDialog = getOpenDialog();
                 if (mainDialog) mainDialog.remove();
-                showWarningModal(t('mods.guilds.success'), tReplace('mods.guilds.inviteSent', { name: invitedName }));
+                showWarningModal(t('mods.guilds.success'), t('mods.guilds.inviteSent', { name: invitedName }));
                 // Refresh the panel to show the new invite
                 await openGuildPanel();
               } catch (error) {
@@ -6940,7 +6834,7 @@ async function openGuildPanel(viewGuildId = null) {
         playerName.style.cssText = `color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE}; font-size: 11px;`;
         
         const invitedBy = document.createElement('span');
-        invitedBy.textContent = tReplace('mods.guilds.invitedBy', { name: invite.invitedBy });
+        invitedBy.textContent = t('mods.guilds.invitedBy', { name: invite.invitedBy });
         invitedBy.style.cssText = `font-size: 9px; opacity: 0.6; color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE}; margin-top: 2px;`;
         
         playerInfo.appendChild(playerName);
@@ -7677,7 +7571,7 @@ async function openGuildPanel(viewGuildId = null) {
           warningText.style.cssText = `color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE}; font-size: 13px; line-height: 1.5;`;
           warningText.innerHTML = `
             <div style="margin-bottom: 8px; font-weight: 600; color: rgba(255, 107, 107, 1);">${t('mods.guilds.deleteGuildWarning')}</div>
-            <div style="margin-bottom: 8px;">${tReplace('mods.guilds.deleteGuildMessage', { name: guild.name })}</div>
+            <div style="margin-bottom: 8px;">${t('mods.guilds.deleteGuildMessage', { name: guild.name })}</div>
             <div>${t('mods.guilds.deleteGuildWillDelete')}</div>
             <ul style="margin: 8px 0; padding-left: 20px; opacity: 0.9;">
               <li>${t('mods.guilds.deleteGuildData')}</li>
@@ -7976,7 +7870,7 @@ function injectGuildMenuItem(menuElement) {
       <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
       <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
     </svg>
-    <span class="relative">${t('mods.guilds.menuItem')}</span>
+    <span class="relative">${t('mods.guilds.modName')}</span>
   `;
 
   // Check for invites and show badge
@@ -8633,18 +8527,18 @@ function createEquipmentSlot(slotType, x, y, name) {
     const equippedItem = await getEquippedItem(slotType);
     
     if (equippedItem) {
-      addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipEquipped') || 'Equipped', equippedItem.name, CSS_CONSTANTS.COLORS.TEXT_WHITE);
-      addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipGuildPoints') || 'Guild Points', `+${equippedItem.tier}`, CSS_CONSTANTS.COLORS.SUCCESS);
+      addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipEquipped'), equippedItem.name, CSS_CONSTANTS.COLORS.TEXT_WHITE);
+      addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipGuildPoints'), `+${equippedItem.tier}`, CSS_CONSTANTS.COLORS.SUCCESS);
       // Backpacks have no stat
       if (!isSpecialBackpack(equippedItem.gameId) && equippedItem.stat) {
-        addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipStat') || 'Stat', equippedItem.stat.toUpperCase(), '#64b5f6');
+        addTooltipDetail(tooltipContent, t('common.stat'), equippedItem.stat.toUpperCase(), '#64b5f6');
       }
-      addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipTier') || 'Tier', `T${equippedItem.tier}`, CSS_CONSTANTS.COLORS.TEXT_WHITE);
+      addTooltipDetail(tooltipContent, t('common.tier'), `T${equippedItem.tier}`, CSS_CONSTANTS.COLORS.TEXT_WHITE);
 
       const providesSkill = EQUIPMENT_SKILL_MAPPING[equippedItem.name];
       if (providesSkill) {
         const skillName = providesSkill.charAt(0).toUpperCase() + providesSkill.slice(1).replace('Fighting', '').replace('Level', '').toLowerCase();
-        addTooltipDetail(tooltipContent, tReplace('mods.guilds.equipment.skillBonus', { skill: skillName }), `${equippedItem.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
+        addTooltipDetail(tooltipContent, t('mods.guilds.equipment.skillBonus', { skill: skillName }), `${equippedItem.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
       } else {
         const globalBonusPercent = equippedItem.tier * 0.2;
         const displayPercent = window.BestiaryModAPI.i18n.formatNumber(globalBonusPercent, { maximumFractionDigits: 1 });
@@ -8652,7 +8546,7 @@ function createEquipmentSlot(slotType, x, y, name) {
       }
     } else {
       const emptyMsg = document.createElement('div');
-      emptyMsg.textContent = t('mods.guilds.equipment.tooltipEmptySlot') || 'Empty slot';
+      emptyMsg.textContent = t('mods.guilds.equipment.tooltipEmptySlot');
       emptyMsg.style.cssText = `
         color: ${CSS_CONSTANTS.COLORS.TEXT_WHITE};
         font-size: 11px;
@@ -8663,7 +8557,7 @@ function createEquipmentSlot(slotType, x, y, name) {
     }
     
     const instruction = document.createElement('div');
-    instruction.textContent = t('mods.guilds.equipment.tooltipInstruction') || 'Click to select • Right-click to unequip';
+    instruction.textContent = t('mods.guilds.equipment.tooltipInstruction');
     instruction.style.cssText = `
       margin-top: 4px;
       padding-top: 6px;
@@ -9713,7 +9607,7 @@ function applyTierFilter(equipment, tierFilter) {
 function updateFilterButtonText(filterBtn, tierFilter) {
   if (filterBtn && tierFilter) {
     const filterValues = ['all', 't1', 't2', 't3', 't4', 't5'];
-    const filterLabels = [t('common.all') || 'All', 'T1', 'T2', 'T3', 'T4', 'T5'];
+    const filterLabels = [t('common.all'), 'T1', 'T2', 'T3', 'T4', 'T5'];
     const filterIndex = filterValues.findIndex(value => value === tierFilter.toLowerCase());
     if (filterIndex >= 0) {
       filterBtn.textContent = filterLabels[filterIndex];
@@ -9727,7 +9621,7 @@ function createEquipmentSearchBar() {
     searchContainer.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 3px; margin: 0; width: 100%; box-sizing: border-box;';
   
     const searchInput = document.createElement('input');
-    searchInput.placeholder = t('mods.guilds.equipment.searchPlaceholder') || 'Search equipment...';
+    searchInput.placeholder = t('mods.guilds.equipment.searchPlaceholder');
     searchInput.style.cssText = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 6px; border-radius: 2px; font-size: 12px; flex: 1; font-family: inherit; outline: none; box-sizing: border-box;';
     
     searchInput.addEventListener('focus', () => {
@@ -9739,7 +9633,7 @@ function createEquipmentSearchBar() {
     });
     
     const filterBtn = document.createElement('button');
-    filterBtn.textContent = t('common.all') || 'All';
+    filterBtn.textContent = t('common.all');
     filterBtn.style.cssText = 'background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); padding: 3px 8px; border-radius: 2px; font-size: 12px; cursor: pointer; font-family: inherit; outline: none; white-space: nowrap; min-width: 50px;';
     
     filterBtn.addEventListener('mouseenter', () => {
@@ -9996,18 +9890,18 @@ function createEquipmentButton(equipment, onSelect) {
   `;
   tooltipContent.appendChild(title);
   
-  addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipSlot') || 'Slot', equipmentSlot, CSS_CONSTANTS.COLORS.TEXT_WHITE);
-  addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipGuildPoints') || 'Guild Points', `+${equipment.tier}`, CSS_CONSTANTS.COLORS.SUCCESS);
+  addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipSlot'), equipmentSlot, CSS_CONSTANTS.COLORS.TEXT_WHITE);
+  addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipGuildPoints'), `+${equipment.tier}`, CSS_CONSTANTS.COLORS.SUCCESS);
   // Backpacks have no stat
   if (!isSpecialBackpack(equipment.gameId) && equipment.stat) {
-    addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipStat') || 'Stat', equipment.stat.toUpperCase(), '#64b5f6');
+    addTooltipDetail(tooltipContent, t('common.stat'), equipment.stat.toUpperCase(), '#64b5f6');
   }
-  addTooltipDetail(tooltipContent, t('mods.guilds.equipment.tooltipTier') || 'Tier', `T${equipment.tier}`, CSS_CONSTANTS.COLORS.TEXT_WHITE);
+  addTooltipDetail(tooltipContent, t('common.tier'), `T${equipment.tier}`, CSS_CONSTANTS.COLORS.TEXT_WHITE);
 
   const providesSkill = EQUIPMENT_SKILL_MAPPING[equipment.name];
   if (providesSkill) {
     const skillName = providesSkill.charAt(0).toUpperCase() + providesSkill.slice(1).replace('Fighting', '').toLowerCase();
-    addTooltipDetail(tooltipContent, tReplace('mods.guilds.equipment.skillBonus', { skill: skillName }), `${equipment.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
+    addTooltipDetail(tooltipContent, t('mods.guilds.equipment.skillBonus', { skill: skillName }), `${equipment.tier * 2}%`, CSS_CONSTANTS.COLORS.SUCCESS);
   } else {
     const globalBonusPercent = equipment.tier * 0.2;
     const displayPercent = window.BestiaryModAPI.i18n.formatNumber(globalBonusPercent, { maximumFractionDigits: 1 });
@@ -10105,7 +9999,7 @@ function renderEquipmentList(scrollArea, equipmentItems, onSelect) {
   scrollArea.innerHTML = '';
   
   if (!equipmentItems.length) {
-    scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">${t('mods.guilds.equipment.noEquipmentFound') || 'No equipment found.'}</div>`;
+    scrollArea.innerHTML = `<div style="color:#bbb;text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">${t('common.noEquipmentFound')}</div>`;
     return;
   }
   
@@ -10172,7 +10066,7 @@ async function getArsenalContent() {
     let currentSearchTerm = '';
     
     const filterValues = ['all', 't1', 't2', 't3', 't4', 't5'];
-    const filterLabels = [t('common.all') || 'All', 'T1', 'T2', 'T3', 'T4', 'T5'];
+    const filterLabels = [t('common.all'), 'T1', 'T2', 'T3', 'T4', 'T5'];
     let currentFilterIndex = 0;
     
     // Function to refresh the equipment list with current filters
@@ -10466,7 +10360,7 @@ function renderTibiaSkillsStats(skillData, playerName = null) {
               const nextLevel = value + 1;
 
               const tooltipText = document.createElement('div');
-              tooltipText.textContent = tReplace('mods.guilds.equipment.skillProgressTooltip', { percent: percentLeft, skill: stat.label, level: nextLevel });
+              tooltipText.textContent = t('mods.guilds.equipment.skillProgressTooltip', { percent: percentLeft, skill: stat.label, level: nextLevel });
               tooltipText.style.cssText = `
                 color: ${actionsLeft === 0 ? CSS_CONSTANTS.COLORS.SUCCESS : CSS_CONSTANTS.COLORS.TEXT_WHITE};
                 font-size: 11px;
@@ -10500,7 +10394,9 @@ function renderTibiaSkillsStats(skillData, playerName = null) {
               }
 
               if (totalBonusPercent > 0) {
-                bonusText.textContent = `(${window.BestiaryModAPI.i18n.formatNumber(totalBonusPercent)}% bonus)`;
+                bonusText.textContent = t('mods.guilds.equipment.bonusPercent', {
+                  percent: window.BestiaryModAPI.i18n.formatNumber(totalBonusPercent)
+                });
                 bonusText.style.cssText = `
                   color: ${CSS_CONSTANTS.COLORS.SUCCESS};
                   font-size: 10px;
@@ -10650,10 +10546,10 @@ function showEquipmentModal() {
   arsenalHost.setAttribute('data-arsenal-host', 'true');
   arsenalHost.style.cssText = 'width: 100%; height: 100%;';
   arsenalHost.appendChild(createEquipmentLoadingPlaceholder(
-    t('mods.guilds.equipment.loadingArsenal') || 'Loading arsenal...'
+    t('mods.guilds.equipment.loadingArsenal')
   ));
   const arsenalBox = createEquipmentBox({
-    title: t('mods.guilds.equipment.arsenalTitle') || 'Arsenal',
+    title: t('common.arsenal'),
     content: arsenalHost
   });
   col1.appendChild(arsenalBox);
@@ -10662,7 +10558,7 @@ function showEquipmentModal() {
   const col2 = createEquipmentModalColumn('220px');
   
   const equipmentBox = createEquipmentBox({
-    title: t('mods.guilds.equipment.characterEquipmentTitle') || 'Character Equipment',
+    title: t('mods.guilds.equipment.characterEquipmentTitle'),
     content: (() => {
       const container = document.createElement('div');
       container.style.cssText = `
@@ -10693,11 +10589,11 @@ function showEquipmentModal() {
     overflow-y: auto;
   `;
   detailsContainer.appendChild(createEquipmentLoadingPlaceholder(
-    t('mods.guilds.equipment.loadingSkills') || 'Loading skills...'
+    t('mods.guilds.equipment.loadingSkills')
   ));
   
   const bottomBox = createEquipmentBox({
-    title: t('mods.guilds.equipment.totalStatsTitle') || 'Total stats',
+    title: t('mods.guilds.equipment.totalStatsTitle'),
     content: detailsContainer
   });
   bottomBox.style.flex = '1 1 0';
@@ -10709,13 +10605,13 @@ function showEquipmentModal() {
 
   // Open immediately, then fill data
   createStyledModal({
-    title: t('mods.guilds.equipment.modalTitle') || 'Equipment',
+    title: t('common.equipmentItem'),
     width: EQUIPMENT_CONFIG.MODAL_WIDTH,
     height: EQUIPMENT_CONFIG.MODAL_HEIGHT,
     content: contentDiv,
     minHeight: 320,
     buttons: [{
-      text: t('common.close') || 'Close',
+      text: t('common.close'),
       primary: true,
       onClick: () => {
         hideCurrentEquipmentTooltip();
@@ -10796,7 +10692,7 @@ function injectEquipmentMenuItem(guildsMenuItem) {
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield" aria-hidden="true">
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
     </svg>
-    <span class="relative">${t('mods.guilds.equipment.menuItem') || 'Equipment'}</span>
+    <span class="relative">${t('common.equipmentItem')}</span>
   `;
 
   // Add click handler

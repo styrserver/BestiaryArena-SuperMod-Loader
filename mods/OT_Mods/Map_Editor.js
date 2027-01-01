@@ -484,22 +484,22 @@ const CREATURE_COMBAT_FIELDS = [
   {
     formKey: 'abilityCooldownTicks', datasetAttr: 'data-creature-ability-cd', unit: 'ticks',
     storeKey: 'abilityCooldown', villainKey: 'abilityCooldownTicks', liveKey: 'ability',
-    labelKey: 'mods.mapEditor.creatureAbilityCd', labelFallback: 'Ability CD'
+    labelKey: 'common.abilityCooldown'
   },
   {
     formKey: 'attackCooldownTicks', datasetAttr: 'data-creature-attack-cd', unit: 'ticks',
     storeKey: 'attackCooldown', villainKey: 'attackCooldownTicks', liveKey: 'attack',
-    labelKey: 'mods.mapEditor.creatureAttackCd', labelFallback: 'Attack CD'
+    labelKey: 'mods.mapEditor.creatureAttackCd'
   },
   {
     formKey: 'moveSpeed', datasetAttr: 'data-creature-move-spd', unit: 'speed',
     storeKey: 'moveCooldown', villainKey: 'moveCooldownTicks', liveKey: 'move',
-    labelKey: 'mods.mapEditor.creatureMoveSpeed', labelFallback: 'Move speed'
+    labelKey: 'mods.mapEditor.creatureMoveSpeed'
   },
   {
     formKey: 'range', datasetAttr: 'data-creature-range', unit: 'range',
     storeKey: 'rangeOverride', villainKey: 'range', liveKey: 'range',
-    labelKey: 'mods.mapEditor.creatureRange', labelFallback: 'Range'
+    labelKey: 'mods.mapEditor.creatureRange'
   }
 ];
 
@@ -566,22 +566,8 @@ let assetListLoadingMore = false;
 // 4. Utilities
 // =======================
 
-function t(key, fallback) {
-  if (typeof api !== 'undefined' && api.i18n && typeof api.i18n.t === 'function') {
-    const value = api.i18n.t(key);
-    if (value && value !== key) return value;
-  }
-  return fallback;
-}
-
-function tReplace(key, vars, fallback) {
-  let text = t(key, fallback);
-  if (vars && typeof vars === 'object') {
-    for (const [name, value] of Object.entries(vars)) {
-      text = text.replace(`{${name}}`, String(value));
-    }
-  }
-  return text;
+function t(key, params) {
+  return api.i18n.t(key, params);
 }
 
 // Map Editor toasts (Quests/Challenges-style game widgets)
@@ -609,7 +595,7 @@ function showMapEditorToast(message, options = {}) {
     duration: isPersistent ? 0 : options.duration,
     dismissOnClick: !isPersistent,
     action: typeof options.onAction === 'function'
-      ? { label: options.actionLabel || t('mods.mapEditor.workshopLeave', 'Leave'), onClick: options.onAction }
+      ? { label: options.actionLabel || t('mods.mapEditor.workshopLeave'), onClick: options.onAction }
       : undefined
   });
   if (!handle || !isPersistent) return null;
@@ -686,14 +672,13 @@ function leaveWorkshopMapSession() {
 }
 
 function showWorkshopMapSessionToast(label) {
-  const name = label || t('mods.mapEditor.defaultSaveName', 'Untitled');
+  const name = label || t('mods.mapEditor.defaultSaveName');
   showMapEditorToast(
-    t('mods.mapEditor.toastWorkshopLoaded', 'Workshop map loaded. Leave before changing maps.')
-      .replace('{name}', name),
+    t('mods.mapEditor.toastWorkshopLoaded', { name }),
     {
       persistent: true,
       variant: 'warning',
-      actionLabel: t('mods.mapEditor.workshopLeave', 'Leave'),
+      actionLabel: t('mods.mapEditor.workshopLeave'),
       onAction: leaveWorkshopMapSession
     }
   );
@@ -2405,7 +2390,7 @@ function resetTileEdits(tileIndex, options = {}) {
 function cleanMapFromEditor() {
   const room = getCurrentRoom();
   if (!room?.id) {
-    setMapEditorFeedback(t('mods.mapEditor.noRoom', 'No room loaded — open a map first.'), { isError: true });
+    setMapEditorFeedback(t('mods.mapEditor.noRoom'), { isError: true });
     return false;
   }
   if (!guardMapEditorManipulator('clean-map')) return false;
@@ -2491,12 +2476,9 @@ function cleanMapFromEditor() {
     actorsCleared
   });
   setMapEditorFeedback(
-    tReplace(
-      'mods.mapEditor.cleanMapOk',
-      { hidden: hiddenSprites + hiddenFloorBelow, removed: removedAdded, actors: actorsCleared },
-      'Map cleaned — {hidden} sprites hidden, {removed} added sprites removed, {actors} creatures removed; all tiles walkable.'
-    ),
-    { toastMessage: t('mods.mapEditor.toastCleanMapOk', 'Map cleaned.') }
+    t('mods.mapEditor.cleanMapOk',
+      { hidden: hiddenSprites + hiddenFloorBelow, removed: removedAdded, actors: actorsCleared }),
+    { toastMessage: t('mods.mapEditor.toastCleanMapOk') }
   );
   return true;
 }
@@ -2513,7 +2495,7 @@ function isNativeSpritesBulkHidden() {
  */
 function toggleHideNativeMapSprites() {
   if (!getCurrentRoom()?.id) {
-    setMapEditorFeedback(t('mods.mapEditor.noRoom', 'No room loaded — open a map first.'), { isError: true });
+    setMapEditorFeedback(t('mods.mapEditor.noRoom'), { isError: true });
     return false;
   }
   if (!guardMapEditorManipulator('hide-native-sprites')) return false;
@@ -2534,8 +2516,8 @@ function toggleHideNativeMapSprites() {
     refreshInspector();
     logMapEditor('showNativeMapSprites', { restored });
     setMapEditorFeedback(
-      tReplace('mods.mapEditor.showNativeSpritesOk', { count: restored }, 'Restored {count} map sprites.'),
-      { toastMessage: t('mods.mapEditor.toastShowNativeSpritesOk', 'Map sprites restored.') }
+      t('mods.mapEditor.showNativeSpritesOk', { count: restored }),
+      { toastMessage: t('mods.mapEditor.toastShowNativeSpritesOk') }
     );
     return true;
   }
@@ -2578,8 +2560,8 @@ function toggleHideNativeMapSprites() {
   refreshInspector();
   logMapEditor('hideNativeMapSprites', { hidden });
   setMapEditorFeedback(
-    tReplace('mods.mapEditor.hideNativeSpritesOk', { count: hidden }, 'Hid {count} map sprites (custom sprites kept).'),
-    { toastMessage: t('mods.mapEditor.toastHideNativeSpritesOk', 'Map sprites hidden.') }
+    t('mods.mapEditor.hideNativeSpritesOk', { count: hidden }),
+    { toastMessage: t('mods.mapEditor.toastHideNativeSpritesOk') }
   );
   return true;
 }
@@ -2776,10 +2758,8 @@ function toggleTileAllowedPlacement(tileIndex) {
   logMapEditor('togglePlacementTile', { tileIndex: index, allowed: adding });
   setStatusMessage(
     adding
-      ? t('mods.mapEditor.placementTileAllowed', 'Tile {tile} allowed for ally placement.')
-          .replace('{tile}', String(index))
-      : t('mods.mapEditor.placementTileCleared', 'Tile {tile} removed from ally placement.')
-          .replace('{tile}', String(index))
+      ? t('mods.mapEditor.placementTileAllowed', { tile: index })
+      : t('mods.mapEditor.placementTileCleared', { tile: index })
   );
   return adding;
 }
@@ -2789,10 +2769,7 @@ function buildTileRestrictionsForExport() {
   if (!allowedTiles.length) return null;
   return {
     allowedTiles,
-    message: t(
-      'mods.mapEditor.placementRestrictionMessage',
-      'Ally creatures can only be placed on the marked tiles!'
-    )
+    message: t('mods.mapEditor.placementRestrictionMessage')
   };
 }
 
@@ -4304,8 +4281,8 @@ function createSpritePreviewBox(spriteEl, configEntry) {
     ? getSpriteIdsFromElement(spriteEl)[0]
     : configEntry?.id;
   box.title = spriteId != null
-    ? tReplace('mods.mapEditor.spritePreviewId', { id: spriteId }, 'Sprite ID {id}')
-    : t('mods.mapEditor.spritePreview', 'Sprite preview');
+    ? t('mods.mapEditor.spritePreviewId', { id: spriteId })
+    : t('mods.mapEditor.spritePreview');
 
   const domConfig = spriteEl ? compactSpriteConfig(extractSpriteConfig(spriteEl)) : null;
   const config = domConfig
@@ -4589,19 +4566,19 @@ function createCombinedSpriteOffsetStepper(initialX, initialY, onStep) {
 
   const labelSpan = document.createElement('span');
   labelSpan.className = 'me-sprite-offset-value';
-  labelSpan.textContent = t('mods.mapEditor.spriteOffset', 'Offset');
+  labelSpan.textContent = t('mods.mapEditor.spriteOffset');
 
   const minusBtn = document.createElement('button');
   minusBtn.type = 'button';
   minusBtn.className = GAME_BTN + 'me-btn me-btn-compact';
   minusBtn.textContent = '−';
-  minusBtn.title = t('mods.mapEditor.spriteOffsetDecrease', 'Decrease X and Y offset by 8px');
+  minusBtn.title = t('mods.mapEditor.spriteOffsetDecrease');
 
   const plusBtn = document.createElement('button');
   plusBtn.type = 'button';
   plusBtn.className = GAME_BTN + 'me-btn me-btn-compact';
   plusBtn.textContent = '+';
-  plusBtn.title = t('mods.mapEditor.spriteOffsetIncrease', 'Increase X and Y offset by 8px');
+  plusBtn.title = t('mods.mapEditor.spriteOffsetIncrease');
 
   const applyStep = (delta) => {
     offsetX += delta;
@@ -4633,20 +4610,17 @@ function createFloorLevelSelect(currentDepth, onChange) {
 
   const labelSpan = document.createElement('span');
   labelSpan.className = 'me-sprite-offset-value';
-  labelSpan.textContent = t('mods.mapEditor.floorLevel', 'Floor');
+  labelSpan.textContent = t('common.floor');
 
   const select = document.createElement('select');
   select.className = GAME_INPUT + 'me-input me-floor-level-select';
-  select.title = t(
-    'mods.mapEditor.floorLevelHint',
-    'Floor 0 is the tile’s main sprite layer. −1 to −9 render under the walkable floor, deeper each step.'
-  );
+  select.title = t('mods.mapEditor.floorLevelHint');
   for (let depth = 0; depth <= 9; depth += 1) {
     const opt = document.createElement('option');
     opt.value = String(depth);
     opt.textContent = depth === 0
-      ? t('mods.mapEditor.floorLevelMain', 'Floor 0 (main)')
-      : t('mods.mapEditor.floorLevelBelow', 'Floor -{n}').replace('{n}', String(depth));
+      ? t('mods.mapEditor.floorLevelMain')
+      : t('mods.mapEditor.floorLevelBelow', { n: depth });
     if (depth === currentDepth) opt.selected = true;
     select.appendChild(opt);
   }
@@ -5500,7 +5474,7 @@ function updatePlacementOverlay() {
   });
 
   if (!overlayCount) {
-    setStatusMessage(t('mods.mapEditor.placementOverlayNoTiles', 'No battlefield tiles found for placement overlay.'), true);
+    setStatusMessage(t('mods.mapEditor.placementOverlayNoTiles'), true);
     editorState.placementOverlay = false;
     const toggle = document.getElementById('map-editor-placement-toggle');
     if (toggle) toggle.checked = false;
@@ -5509,11 +5483,8 @@ function updatePlacementOverlay() {
 
   const allowedCount = allowed.size;
   setStatusMessage(
-    tReplace(
-      'mods.mapEditor.placementOverlayEnabled',
-      { count: allowedCount },
-      'Ally placement overlay on — {count} allowed tile(s). Click tiles to toggle.'
-    )
+    t('mods.mapEditor.placementOverlayEnabled',
+      { count: allowedCount })
   );
 }
 
@@ -5544,11 +5515,8 @@ function updatePlacementOverlayTile(tileIndex) {
   ].filter(Boolean));
 
   setStatusMessage(
-    tReplace(
-      'mods.mapEditor.placementOverlayEnabled',
-      { count: allowed.size },
-      'Ally placement overlay on — {count} allowed tile(s). Click tiles to toggle.'
-    )
+    t('mods.mapEditor.placementOverlayEnabled',
+      { count: allowed.size })
   );
   return true;
 }
@@ -5559,7 +5527,7 @@ function updateHitboxOverlay() {
 
   const hitboxes = getHitboxes();
   if (!hitboxes?.length) {
-    setStatusMessage(t('mods.mapEditor.hitboxNoData', 'No hitbox data for this room.'), true);
+    setStatusMessage(t('mods.mapEditor.hitboxNoData'), true);
     editorState.hitboxOverlay = false;
     const toggle = document.getElementById('map-editor-hitbox-toggle');
     if (toggle) toggle.checked = false;
@@ -5578,8 +5546,8 @@ function updateHitboxOverlay() {
     const overlay = document.createElement('div');
     overlay.className = HITBOX_OVERLAY_TILE_CLASS;
     overlay.title = blocked
-      ? tReplace('mods.mapEditor.hitboxTileBlocked', { tile: tileId }, 'Tile {tile}: blocked')
-      : tReplace('mods.mapEditor.hitboxTileWalkable', { tile: tileId }, 'Tile {tile}: walkable');
+      ? t('mods.mapEditor.hitboxTileBlocked', { tile: tileId })
+      : t('mods.mapEditor.hitboxTileWalkable', { tile: tileId });
     const bg = blocked ? 'rgba(255,80,80,0.45)' : 'rgba(80,200,120,0.35)';
     overlay.style.cssText = getTileOverlayBoxStyle([
       'pointer-events:none',
@@ -5591,14 +5559,14 @@ function updateHitboxOverlay() {
   });
 
   if (!overlayCount) {
-    setStatusMessage(t('mods.mapEditor.hitboxNoTilesMatched', 'Hitbox data found but no battlefield tiles matched.'), true);
+    setStatusMessage(t('mods.mapEditor.hitboxNoTilesMatched'), true);
     editorState.hitboxOverlay = false;
     const toggle = document.getElementById('map-editor-hitbox-toggle');
     if (toggle) toggle.checked = false;
     return;
   }
 
-  setStatusMessage(tReplace('mods.mapEditor.hitboxOverlayEnabled', { count: overlayCount }, 'Hitbox overlay enabled ({count} tiles).'));
+  setStatusMessage(t('mods.mapEditor.hitboxOverlayEnabled', { count: overlayCount }));
 }
 
 // =======================
@@ -6253,7 +6221,7 @@ function createSaveId() {
 
 function sanitizeSaveName(name) {
   const trimmed = String(name || '').trim();
-  return trimmed || t('mods.mapEditor.defaultSaveName', 'Untitled');
+  return trimmed || t('mods.mapEditor.defaultSaveName');
 }
 
 function normalizeSessionStore(raw, roomId) {
@@ -6268,7 +6236,7 @@ function normalizeSessionStore(raw, roomId) {
       roomName: raw.roomName || null,
       saves: [{
         id: createSaveId(),
-        name: t('mods.mapEditor.defaultSaveName', 'Untitled'),
+        name: t('mods.mapEditor.defaultSaveName'),
         savedAt: raw.savedAt || new Date().toISOString(),
         selectedTileIndex: raw.selectedTileIndex ?? null,
         tiles: raw.tiles
@@ -6302,7 +6270,7 @@ function writeMapSessionStore(store) {
 }
 
 function getAutoSaveName() {
-  return t('mods.mapEditor.autoSaveName', 'Auto save');
+  return t('mods.mapEditor.autoSaveName');
 }
 
 function isAutoSaveSessionEntry(save) {
@@ -6423,13 +6391,13 @@ function autoSaveMapSessionOnClose() {
 function saveMapSession() {
   const room = getCurrentRoom();
   if (!room?.id) {
-    setMapEditorFeedback(t('mods.mapEditor.noRoom', 'No room loaded — open a map first.'), { isError: true });
+    setMapEditorFeedback(t('mods.mapEditor.noRoom'), { isError: true });
     return false;
   }
 
   const payload = buildMapSessionSave();
   if (!payload) {
-    setMapEditorFeedback(t('mods.mapEditor.noRoom', 'No room loaded — open a map first.'), { isError: true });
+    setMapEditorFeedback(t('mods.mapEditor.noRoom'), { isError: true });
     return false;
   }
 
@@ -6441,7 +6409,7 @@ function saveMapSession() {
     { isAutoSave: false }
   );
   if (!saveEntry) {
-    setMapEditorFeedback(t('mods.mapEditor.saveFailed', 'Save failed — storage may be full.'), { isError: true });
+    setMapEditorFeedback(t('mods.mapEditor.saveFailed'), { isError: true });
     return false;
   }
   editorSessionChangeCount = 0;
@@ -6454,16 +6422,10 @@ function saveMapSession() {
 
   const tileLabel = payload.tiles.length === 1 ? 'tile' : 'tiles';
   const message = payload.tiles.length
-    ? t('mods.mapEditor.saveSuccess', 'Saved "{name}" on {map} ({count} changed {tileLabel}).')
-        .replace('{name}', saveName)
-        .replace('{map}', payload.roomName)
-        .replace('{count}', String(payload.tiles.length))
-        .replace('{tileLabel}', tileLabel)
-    : t('mods.mapEditor.saveEmpty', 'Saved "{name}" on {map} (no tile changes yet).')
-        .replace('{name}', saveName)
-        .replace('{map}', payload.roomName);
+    ? t('mods.mapEditor.saveSuccess', { name: saveName, map: payload.roomName, count: payload.tiles.length, tileLabel })
+    : t('mods.mapEditor.saveEmpty', { name: saveName, map: payload.roomName });
   setMapEditorFeedback(message, {
-    toastMessage: t('mods.mapEditor.toastSaveOk', 'Map saved.')
+    toastMessage: t('mods.mapEditor.toastSaveOk')
   });
   logMapEditor('saveSession', { roomId: room.id, saveId: saveEntry.id, name: saveName, tileCount: payload.tiles.length });
   return true;
@@ -7001,28 +6963,22 @@ async function ensureDomSessionRoom(payload) {
   }
 
   setMapEditorFeedback(
-    tReplace(
-      'mods.mapEditor.navigatingToMap',
-      { map: mapLabel },
-      'Opening {map}…'
-    ),
+    t('mods.mapEditor.navigatingToMap',
+      { map: mapLabel }),
     {
       pending: true,
-      toastMessage: t('mods.mapEditor.toastOpeningMap', 'Opening map…')
+      toastMessage: t('mods.mapEditor.toastOpeningMap')
     }
   );
   logMapEditor('loadDomSessionNavigate', { roomId, source: payload?.source });
 
   if (!navigateToRoomById(roomId)) {
     setMapEditorFeedback(
-      tReplace(
-        'mods.mapEditor.workshopOpenMapFirst',
-        { map: mapLabel },
-        'Open {map} first, then load this map.'
-      ),
+      t('mods.mapEditor.workshopOpenMapFirst',
+        { map: mapLabel }),
       {
         isError: true,
-        toastMessage: t('mods.mapEditor.toastOpenMapFirst', 'Open the target map first.')
+        toastMessage: t('mods.mapEditor.toastOpenMapFirst')
       }
     );
     return null;
@@ -7035,14 +6991,11 @@ async function ensureDomSessionRoom(payload) {
   const room = await waitForDomSessionRoom(roomId);
   if (!room) {
     setMapEditorFeedback(
-      tReplace(
-        'mods.mapEditor.navigateToMapFailed',
-        { map: mapLabel },
-        'Could not open {map}.'
-      ),
+      t('mods.mapEditor.navigateToMapFailed',
+        { map: mapLabel }),
       {
         isError: true,
-        toastMessage: t('mods.mapEditor.toastNavigateFailed', 'Could not open map.')
+        toastMessage: t('mods.mapEditor.toastNavigateFailed')
       }
     );
     return null;
@@ -7067,9 +7020,9 @@ function domSessionPayloadHasTileData(payload) {
 async function loadDomSession(payload) {
   if (!payload || !domSessionPayloadHasTileData(payload)) {
     if (payload?.source === 'workshop') {
-      setMapEditorFeedback(t('mods.mapEditor.workshopBundleMissing', 'Could not load workshop map data.'), { isError: true });
+      setMapEditorFeedback(t('mods.mapEditor.workshopBundleMissing'), { isError: true });
     } else {
-      setMapEditorFeedback(t('mods.mapEditor.loadMismatch', 'Saved data does not match the current map.'), { isError: true });
+      setMapEditorFeedback(t('mods.mapEditor.loadMismatch'), { isError: true });
     }
     return false;
   }
@@ -7078,7 +7031,7 @@ async function loadDomSession(payload) {
   scopeHandlingSuspended = true;
   clearDomSessionInspectorState();
   setMapEditorFeedback(
-    t('mods.mapEditor.loadMapPending', 'Loading map…'),
+    t('mods.mapEditor.loadMapPending'),
     { pending: true }
   );
 
@@ -7125,27 +7078,20 @@ async function loadDomSession(payload) {
     editorSessionChangeCount = 0;
     notifyMapEditorOpenChanged();
 
-    const label = payload.label || t('mods.mapEditor.defaultSaveName', 'Untitled');
+    const label = payload.label || t('mods.mapEditor.defaultSaveName');
     setAppliedCustomMapName(room.id, payload.label);
     const savedAt = payload.savedAt
       ? new Date(payload.savedAt).toLocaleString()
       : null;
     const status = savedAt
-      ? t('mods.mapEditor.loadSuccess', 'Loaded "{name}" on {map} ({count} tiles, saved {savedAt}).')
-          .replace('{name}', label)
-          .replace('{map}', payload.roomName || room.id)
-          .replace('{count}', String(applied))
-          .replace('{savedAt}', savedAt)
-      : t('mods.mapEditor.loadSuccessNoDate', 'Loaded "{name}" on {map} ({count} tiles).')
-          .replace('{name}', label)
-          .replace('{map}', payload.roomName || room.id)
-          .replace('{count}', String(applied));
+      ? t('mods.mapEditor.loadSuccess', { name: label, map: payload.roomName || room.id, count: applied, savedAt })
+      : t('mods.mapEditor.loadSuccessNoDate', { name: label, map: payload.roomName || room.id, count: applied });
     if (payload.source === 'workshop') {
       setStatusMessage(status);
       beginWorkshopMapSession(room.id, label);
     } else {
       setMapEditorFeedback(status, {
-        toastMessage: t('mods.mapEditor.toastLoadOk', 'Map loaded.')
+        toastMessage: t('mods.mapEditor.toastLoadOk')
       });
     }
 
@@ -7384,7 +7330,7 @@ function buildLocalSavesBackup() {
 function downloadLocalSavesBackup() {
   const backup = buildLocalSavesBackup();
   if (!backup.saveCount) {
-    setStatusMessage(t('mods.mapEditor.workshopBackupEmpty', 'No saves to back up yet.'), true);
+    setStatusMessage(t('mods.mapEditor.workshopBackupEmpty'), true);
     return false;
   }
   const filename = `map-editor-saves-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -7392,12 +7338,9 @@ function downloadLocalSavesBackup() {
   const downloaded = downloadJsonFile(filename, backup, { compact: true });
   setStatusMessage(
     downloaded
-      ? tReplace(
-        'mods.mapEditor.workshopBackupOk',
-        { count: backup.saveCount, maps: backup.mapCount, file: filename },
-        'Backed up {count} saves from {maps} maps to {file}.'
-      )
-      : t('mods.mapEditor.workshopBackupFail', 'Could not download the backup file.'),
+      ? t('mods.mapEditor.workshopBackupOk',
+        { count: backup.saveCount, maps: backup.mapCount, file: filename })
+      : t('mods.mapEditor.workshopBackupFail'),
     !downloaded
   );
   logMapEditor('backupLocalSaves', { downloaded, saveCount: backup.saveCount, mapCount: backup.mapCount });
@@ -7463,7 +7406,7 @@ function pickAndRestoreLocalSavesBackup() {
     }
     if (!result) {
       setStatusMessage(
-        t('mods.mapEditor.workshopRestoreInvalid', 'Not a Map Editor saves backup file.'),
+        t('mods.mapEditor.workshopRestoreInvalid'),
         true
       );
       return;
@@ -7472,16 +7415,13 @@ function pickAndRestoreLocalSavesBackup() {
     updateSessionControls();
     if (result.failedMaps) {
       setStatusMessage(
-        t('mods.mapEditor.workshopRestoreStorageFull', 'Browser storage is full; some saves could not be restored.'),
+        t('mods.mapEditor.workshopRestoreStorageFull'),
         true
       );
       return;
     }
-    setStatusMessage(tReplace(
-      'mods.mapEditor.workshopRestoreOk',
-      { added: result.added, updated: result.updated, skipped: result.skipped },
-      'Restored {added} new and {updated} newer saves; {skipped} already up to date.'
-    ));
+    setStatusMessage(t('mods.mapEditor.workshopRestoreOk',
+      { added: result.added, updated: result.updated, skipped: result.skipped }));
   }, { once: true });
   input.click();
 }
@@ -7608,7 +7548,7 @@ async function uploadMapToWorkshop() {
   if (workshopUploadInFlight) return false;
   const playerName = getCurrentPlayerName();
   if (!playerName) {
-    setStatusMessage(t('mods.mapEditor.workshopNoPlayer', 'Could not read your player name — log in first.'), true);
+    setStatusMessage(t('mods.mapEditor.workshopNoPlayer'), true);
     return false;
   }
 
@@ -7620,7 +7560,7 @@ async function uploadMapToWorkshop() {
       noVillains: 'mods.mapEditor.workshopNoVillains',
       noBundle: 'mods.mapEditor.workshopNoBundle'
     }[readiness.reason] || 'mods.mapEditor.workshopUploadFailed';
-    setStatusMessage(t(reasonKey, 'Could not upload map.'), true);
+    setStatusMessage(t(reasonKey), true);
     return false;
   }
 
@@ -7628,11 +7568,8 @@ async function uploadMapToWorkshop() {
   const uploadCount = await countAuthorWorkshopUploads(authorHash);
   if (uploadCount >= WORKSHOP_MAX_UPLOADS_PER_PLAYER) {
     setStatusMessage(
-      tReplace(
-        'mods.mapEditor.workshopUploadLimit',
-        { max: WORKSHOP_MAX_UPLOADS_PER_PLAYER },
-        'You can only upload {max} workshop maps. Delete one of yours first.'
-      ),
+      t('mods.mapEditor.workshopUploadLimit',
+        { max: WORKSHOP_MAX_UPLOADS_PER_PLAYER }),
       true
     );
     return false;
@@ -7695,7 +7632,7 @@ async function uploadMapToWorkshop() {
     );
   } catch (error) {
     logMapEditor('workshopUploadFailed', error);
-    setStatusMessage(t('mods.mapEditor.workshopUploadFailed', 'Workshop upload failed.'), true);
+    setStatusMessage(t('mods.mapEditor.workshopUploadFailed'), true);
     return false;
   } finally {
     workshopUploadInFlight = false;
@@ -7709,7 +7646,7 @@ async function uploadMapToWorkshop() {
   editorState.selectedWorkshopMapId = mapId;
   refreshWorkshopTab();
   setStatusMessage(
-    tReplace('mods.mapEditor.workshopUploadOk', { title }, 'Uploaded "{title}" to the workshop.')
+    t('mods.mapEditor.workshopUploadOk', { title })
   );
   logMapEditor('workshopUpload', { mapId, roomId: room.id, authorHash });
   return true;
@@ -7722,7 +7659,7 @@ async function deleteOwnWorkshopMap(mapId, catalogEntry = null) {
   const playerName = getCurrentPlayerName();
   const authorHash = playerName ? await hashPlayerName(playerName) : '';
   if (!authorHash || entry.authorHash !== authorHash) {
-    setStatusMessage(t('mods.mapEditor.workshopDeleteDenied', 'You can only delete your own workshop maps.'), true);
+    setStatusMessage(t('mods.mapEditor.workshopDeleteDenied'), true);
     return false;
   }
 
@@ -7735,7 +7672,7 @@ async function deleteOwnWorkshopMap(mapId, catalogEntry = null) {
     );
   } catch (error) {
     logMapEditor('workshopDeleteFailed', error);
-    setStatusMessage(t('mods.mapEditor.workshopDeleteFailed', 'Could not delete workshop map.'), true);
+    setStatusMessage(t('mods.mapEditor.workshopDeleteFailed'), true);
     return false;
   }
 
@@ -7745,7 +7682,7 @@ async function deleteOwnWorkshopMap(mapId, catalogEntry = null) {
   }
   refreshWorkshopCatalogList();
   setStatusMessage(
-    tReplace('mods.mapEditor.workshopDeleteOk', { title: entry.title }, 'Deleted "{title}" from the workshop.')
+    t('mods.mapEditor.workshopDeleteOk', { title: entry.title })
   );
   return true;
 }
@@ -7754,13 +7691,13 @@ async function testWorkshopMap(catalogEntry) {
   if (!catalogEntry?.id) return false;
   const bundle = await fetchWorkshopBundle(catalogEntry.id);
   if (!bundle) {
-    setStatusMessage(t('mods.mapEditor.workshopBundleMissing', 'Could not load workshop map data.'), true);
+    setStatusMessage(t('mods.mapEditor.workshopBundleMissing'), true);
     return false;
   }
 
   const payload = domSessionPayloadFromWorkshopBundle(bundle, catalogEntry);
   if (!payload) {
-    setStatusMessage(t('mods.mapEditor.workshopBundleMissing', 'Could not load workshop map data.'), true);
+    setStatusMessage(t('mods.mapEditor.workshopBundleMissing'), true);
     return false;
   }
   return loadDomSession(payload);
@@ -7769,7 +7706,7 @@ async function testWorkshopMap(catalogEntry) {
 function loadSelectedLocalSave() {
   const entry = getSelectedLocalSaveEntry();
   if (!entry) {
-    setStatusMessage(t('mods.mapEditor.noSaveSelected', 'Select a save to load.'), true);
+    setStatusMessage(t('mods.mapEditor.noSaveSelected'), true);
     return false;
   }
 
@@ -7821,7 +7758,7 @@ function reloadRoomFromGame(roomId, floor, options = {}) {
   }
 
   if (showStatus) {
-    setMapEditorFeedback(t('mods.mapEditor.restoreMapPending', 'Restoring map…'), { pending: true });
+    setMapEditorFeedback(t('mods.mapEditor.restoreMapPending'), { pending: true });
   }
 
   const finishReload = () => {
@@ -7859,9 +7796,8 @@ function reloadRoomFromGame(roomId, floor, options = {}) {
       if (showStatus) {
         const room = getCurrentRoom();
         setMapEditorFeedback(
-          tReplace('mods.mapEditor.restoreMapOk', { map: getRoomDisplayName(room) },
-            'Map restored — reloaded {map} from game data.'),
-          { toastMessage: t('mods.mapEditor.toastRestoreOk', 'Map restored.') }
+          t('mods.mapEditor.restoreMapOk', { map: getRoomDisplayName(room) }),
+          { toastMessage: t('mods.mapEditor.toastRestoreOk') }
         );
       }
 
@@ -7910,7 +7846,7 @@ function reloadRoomFromGame(roomId, floor, options = {}) {
     scopeHandlingSuspended = false;
     logMapEditor('reloadRoomFailed', { roomId, floor, error: String(e), reason });
     if (showStatus) {
-      setMapEditorFeedback(t('mods.mapEditor.restoreMapFail', 'Could not restore map.'), { isError: true });
+      setMapEditorFeedback(t('mods.mapEditor.restoreMapFail'), { isError: true });
     }
     if (typeof onComplete === 'function') onComplete();
     return false;
@@ -7954,8 +7890,8 @@ function finishMapRestoreSession(roomId, floor, options = {}) {
 
     if (showStatus) {
       setMapEditorFeedback(
-        tReplace(statusMessageKey, { map: getRoomDisplayName(restoredRoom) }, statusMessageDefault),
-        { toastMessage: t('mods.mapEditor.toastRestoreOk', 'Map restored.') }
+        t(statusMessageKey, { map: getRoomDisplayName(restoredRoom) }),
+        { toastMessage: t('mods.mapEditor.toastRestoreOk') }
       );
     }
 
@@ -8097,12 +8033,9 @@ function completeDomRestoreInPlace(roomId, options = {}) {
     endWorkshopMapSession();
     notifyMapEditorOpenChanged();
     setMapEditorFeedback(
-      tReplace(
-        'mods.mapEditor.restoreMapOk',
-        { map: getRoomDisplayName(restoredRoom) },
-        'Map restored — reloaded {map} from game data.'
-      ),
-      { toastMessage: t('mods.mapEditor.toastRestoreOk', 'Map restored.') }
+      t('mods.mapEditor.restoreMapOk',
+        { map: getRoomDisplayName(restoredRoom) }),
+      { toastMessage: t('mods.mapEditor.toastRestoreOk') }
     );
 
     forceCompactBoardConfigInGameState();
@@ -8116,7 +8049,7 @@ function completeDomRestoreInPlace(roomId, options = {}) {
 function restoreMapFromGame() {
   const room = getCurrentRoom();
   if (!room?.id) {
-    setMapEditorFeedback(t('mods.mapEditor.noRoom', 'No room loaded — open a map first.'), { isError: true });
+    setMapEditorFeedback(t('mods.mapEditor.noRoom'), { isError: true });
     return false;
   }
   if (!guardMapEditorManipulator('restore-map')) return false;
@@ -8164,7 +8097,7 @@ function restoreMapFromGame() {
   clearTileSelection();
   discardEphemeralEditorDomState({ keepHiddenSprites: useInPlaceRestore });
 
-  setMapEditorFeedback(t('mods.mapEditor.restoreMapPending', 'Restoring map…'), { pending: true });
+  setMapEditorFeedback(t('mods.mapEditor.restoreMapPending'), { pending: true });
   clearReloadRoomTimers();
   cancelPendingMapEditorRefreshTimers();
   scopeHandlingSuspended = true;
@@ -8245,7 +8178,7 @@ function restoreMapFromGame() {
   if (!reloaded) {
     restoreMapInProgress = false;
     scopeHandlingSuspended = false;
-    setMapEditorFeedback(t('mods.mapEditor.restoreMapFail', 'Could not restore map.'), { isError: true });
+    setMapEditorFeedback(t('mods.mapEditor.restoreMapFail'), { isError: true });
   }
 
   return reloaded;
@@ -8265,7 +8198,7 @@ function refreshWorkshopLocalSavesList() {
   if (!entries.length) {
     list.hidden = true;
     if (nameInput && !nameInput.value.trim()) {
-      nameInput.placeholder = t('mods.mapEditor.saveNamePlaceholder', 'Save name…');
+      nameInput.placeholder = t('mods.mapEditor.saveNamePlaceholder');
     }
     return;
   }
@@ -8342,18 +8275,15 @@ function createWorkshopCatalogCard(entry, authorHash) {
   card.className = GAME_RAISED + 'me-asset-card me-workshop-card' + (isActive ? ' me-workshop-card-active' : '');
   card.setAttribute('role', 'button');
   card.tabIndex = 0;
-  card.title = tReplace(
-    'mods.mapEditor.workshopBattleTooltip',
-    { title, map: mapLabel },
-    'Battle "{title}" on {map}'
-  );
+  card.title = t('mods.mapEditor.workshopBattleTooltip',
+    { title, map: mapLabel });
 
   if (isOwn) {
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'me-workshop-card-delete';
-    deleteBtn.title = t('common.delete', 'Delete');
-    deleteBtn.setAttribute('aria-label', t('common.delete', 'Delete'));
+    deleteBtn.title = t('common.delete');
+    deleteBtn.setAttribute('aria-label', t('common.delete'));
     attachInlineConfirm(deleteBtn, {
       baseText: '×',
       confirmText: '✓',
@@ -8376,10 +8306,7 @@ function createWorkshopCatalogCard(entry, authorHash) {
 
   const subLine = document.createElement('div');
   subLine.className = 'me-workshop-card-sub';
-  subLine.textContent = t('mods.mapEditor.workshopCatalogEntry', '{author} · {map} · {villains} villains')
-    .replace('{author}', entry.authorName || t('common.unknown', 'Unknown'))
-    .replace('{map}', mapLabel)
-    .replace('{villains}', String(entry.battleRules?.villainCount ?? 0));
+  subLine.textContent = t('mods.mapEditor.workshopCatalogEntry', { author: entry.authorName || t('common.unknown'), map: mapLabel, villains: entry.battleRules?.villainCount ?? 0 });
 
   meta.append(titleLine, subLine);
   card.appendChild(meta);
@@ -8407,7 +8334,7 @@ function createWorkshopLocalSaveCard(entry, nameInput = null) {
   const isActive = save.id === editorState.selectedSaveId && roomId === editorState.selectedSaveRoomId;
   const mapLabel = roomName || getWorkshopMapLabel({ baseRoomId: roomId, baseRoomName: roomName });
   const displayName = isAutoSaveSessionEntry(save)
-    ? t('mods.mapEditor.autoSaveListLabel', '{name} (auto)').replace('{name}', save.name)
+    ? t('mods.mapEditor.autoSaveListLabel', { name: save.name })
     : save.name;
     const tileLabel = save.tiles?.length === 1 ? 'tile' : 'tiles';
     const tileCount = save.tiles?.length || 0;
@@ -8416,8 +8343,7 @@ function createWorkshopLocalSaveCard(entry, nameInput = null) {
   card.className = GAME_RAISED + 'me-asset-card me-workshop-card me-workshop-save-card' + (isActive ? ' me-workshop-card-active' : '');
   card.setAttribute('role', 'button');
   card.tabIndex = 0;
-  card.title = t('mods.mapEditor.selectSaveTooltip', 'Select "{name}" — then Load or Save')
-    .replace('{name}', displayName);
+  card.title = t('mods.mapEditor.selectSaveTooltip', { name: displayName });
 
   card.appendChild(createWorkshopMapPreview(roomId));
 
@@ -8430,10 +8356,7 @@ function createWorkshopLocalSaveCard(entry, nameInput = null) {
 
   const subLine = document.createElement('div');
   subLine.className = 'me-workshop-card-sub';
-  subLine.textContent = t('mods.mapEditor.workshopSaveCardEntry', '{map} · {count} {tileLabel}')
-    .replace('{map}', mapLabel)
-      .replace('{count}', String(tileCount))
-      .replace('{tileLabel}', tileLabel);
+  subLine.textContent = t('mods.mapEditor.workshopSaveCardEntry', { map: mapLabel, count: tileCount, tileLabel });
 
   meta.append(titleLine, subLine);
   card.appendChild(meta);
@@ -8504,7 +8427,7 @@ function refreshWorkshopCatalogList() {
   if (!catalog.length) {
     const empty = document.createElement('div');
     empty.className = 'me-muted me-asset-empty';
-    empty.textContent = t('mods.mapEditor.workshopEmpty', 'No workshop maps yet.');
+    empty.textContent = t('mods.mapEditor.workshopEmpty');
     list.appendChild(empty);
     return;
   }
@@ -8520,11 +8443,8 @@ function refreshWorkshopCatalogList() {
       if (entry.authorHash === authorHash) ownCount += 1;
     });
     if (uploadHint) {
-      uploadHint.textContent = tReplace(
-        'mods.mapEditor.workshopUploadCount',
-        { count: ownCount, max: WORKSHOP_MAX_UPLOADS_PER_PLAYER },
-        '{count}/{max} of your uploads used'
-      );
+      uploadHint.textContent = t('mods.mapEditor.workshopUploadCount',
+        { count: ownCount, max: WORKSHOP_MAX_UPLOADS_PER_PLAYER });
     }
 
     const fragment = document.createDocumentFragment();
@@ -8550,29 +8470,20 @@ function updateWorkshopBattleRulesControls() {
   if (rulesHint) {
     const placementCount = rules.allowedPlacementTiles.length;
     let hint = placementCount
-      ? tReplace(
-        'mods.mapEditor.battleRulesHintWithPlacement',
+      ? t('mods.mapEditor.battleRulesHintWithPlacement',
         {
           villains: rules.villains.length,
           allies: rules.allyLimit,
           tiles: placementCount
-        },
-        '{villains} villains · ally limit {allies} · {tiles} ally spawn tiles'
-      )
-      : tReplace(
-        'mods.mapEditor.battleRulesHint',
+        })
+      : t('mods.mapEditor.battleRulesHint',
         {
           villains: rules.villains.length,
           allies: rules.allyLimit
-        },
-        '{villains} villains on map · ally limit {allies}'
-      );
+        });
     if (rules.allies.length) {
-      hint += ' · ' + tReplace(
-        'mods.mapEditor.battleRulesHintForcedAllies',
-        { count: rules.allies.length },
-        '{count} forced ally creatures'
-      );
+      hint += ' · ' + t('mods.mapEditor.battleRulesHintForcedAllies',
+        { count: rules.allies.length });
     }
     rulesHint.textContent = hint;
   }
@@ -8612,16 +8523,14 @@ function updateSessionControls() {
     loadBtn.style.display = selected ? '' : 'none';
     loadBtn.disabled = !selected;
     loadBtn.title = selected?.savedAt
-      ? t('mods.mapEditor.loadTooltip', 'Load "{name}" from {time}')
-          .replace('{name}', selected.name)
-          .replace('{time}', new Date(selected.savedAt).toLocaleString())
-      : t('mods.mapEditor.load', 'Load');
+      ? t('mods.mapEditor.loadTooltip', { name: selected.name, time: new Date(selected.savedAt).toLocaleString() })
+      : t('mods.mapEditor.load');
   }
   if (clearBtn) {
     clearBtn.style.display = listAllLocalMapSaves().length ? '' : 'none';
     clearBtn.textContent = selected
-      ? t('mods.mapEditor.clearSaveNamed', 'Delete save')
-      : t('mods.mapEditor.clearSave', 'Clear saves');
+      ? t('mods.mapEditor.clearSaveNamed')
+      : t('mods.mapEditor.clearSave');
   }
   if (sessionHint) {
     sessionHint.replaceChildren();
@@ -8629,24 +8538,18 @@ function updateSessionControls() {
 
     if (!selected?.savedAt) {
       sessionHint.textContent = listAllLocalMapSaves().length
-        ? t(
-          'mods.mapEditor.saveListHint',
-          'Click a save to select it, then Load or Save. Double-click to load.'
-        )
-        : t('mods.mapEditor.saveNameHint', 'Name your save, then click Save.');
+        ? t('mods.mapEditor.saveListHint')
+        : t('mods.mapEditor.saveNameHint');
     } else if (!onSelectedMap) {
       sessionHint.classList.add('me-session-hint-warning');
-      sessionHint.textContent = tReplace(
-        'mods.mapEditor.workshopSaveLoadWillOpenMap',
-        { map: selectedEntry.roomName || selectedEntry.roomId },
-        'Selected save is on {map}. Click Load to open that map and apply it.'
-      );
+      sessionHint.textContent = t('mods.mapEditor.workshopSaveLoadWillOpenMap',
+        { map: selectedEntry.roomName || selectedEntry.roomId });
     } else {
       sessionHint.classList.add(...GAME_INSET.trim().split(' '), 'me-session-hint-selected');
 
       const label = document.createElement('div');
       label.className = 'me-session-selected-label';
-      label.textContent = t('mods.mapEditor.selectedSaveLabel', 'Selected save');
+      label.textContent = t('mods.mapEditor.selectedSaveLabel');
 
       const name = document.createElement('div');
       name.className = 'me-session-selected-name';
@@ -10146,7 +10049,7 @@ function attachSandboxTestBoardHook() {
 function buildMapEditorTestBattleConfig(room) {
   const rules = getMapEditorBattleRules();
   const config = {
-    name: t('mods.mapEditor.sandboxTestBattleName', 'Map Editor test'),
+    name: t('mods.mapEditor.sandboxTestBattleName'),
     roomId: room.id,
     villains: rules.villains,
     // keyPrefix corrected here (villain config default) so this matches what
@@ -10199,8 +10102,8 @@ function updateMapEditorSessionControls() {
   if (hideNativeBtn) {
     const active = isNativeSpritesBulkHidden();
     hideNativeBtn.textContent = active
-      ? t('mods.mapEditor.showNativeSprites', 'Show map sprites')
-      : t('mods.mapEditor.hideNativeSprites', 'Hide map sprites');
+      ? t('mods.mapEditor.showNativeSprites')
+      : t('mods.mapEditor.hideNativeSprites');
     hideNativeBtn.classList.toggle('me-btn-active', active);
   }
   const restoreBtn = document.getElementById('map-editor-restore-map-btn');
@@ -10278,7 +10181,7 @@ function stopMapEditorSandboxTest(options = {}) {
   }
 
   if (!silent) {
-    setStatusMessage(t('mods.mapEditor.editSessionEnded', 'Map edits restored to game data.'));
+    setStatusMessage(t('mods.mapEditor.editSessionEnded'));
   }
   mapEditorDomSessionSource = null;
   clearAppliedCustomMapName();
@@ -10515,10 +10418,10 @@ function switchInspectorTab(tabId) {
 
 function buildTabBar() {
   const { bar } = window.BAPanelStyle.tabBar([
-    { id: 'map', label: t('mods.mapEditor.tabMap', 'Map'), className: 'me-tab-btn' },
-    { id: 'assets', label: t('mods.mapEditor.tabAssets', 'Asset list'), className: 'me-tab-btn' },
-    { id: 'creatures', label: t('mods.mapEditor.tabCreatures', 'Creature list'), className: 'me-tab-btn' },
-    { id: 'workshop', label: t('mods.mapEditor.tabWorkshop', 'Workshop'), className: 'me-tab-btn' }
+    { id: 'map', label: t('common.map'), className: 'me-tab-btn' },
+    { id: 'assets', label: t('mods.mapEditor.tabAssets'), className: 'me-tab-btn' },
+    { id: 'creatures', label: t('mods.mapEditor.tabCreatures'), className: 'me-tab-btn' },
+    { id: 'workshop', label: t('mods.mapEditor.tabWorkshop'), className: 'me-tab-btn' }
   ], { className: 'me-tab-bar', onSelect: switchInspectorTab });
   return bar;
 }
@@ -10573,7 +10476,7 @@ function getAssetFilterRegionTree() {
   if (orphanMaps.length) {
     tree.push({
       id: '__other__',
-      name: t('mods.mapEditor.assetFilterOtherRegion', 'Other maps'),
+      name: t('mods.mapEditor.assetFilterOtherRegion'),
       maps: orphanMaps
     });
   }
@@ -10657,10 +10560,7 @@ function refreshAssetMapFilterPanel() {
   if (!tree.length) {
     const empty = document.createElement('div');
     empty.className = 'me-section-hint';
-    empty.textContent = t(
-      'mods.mapEditor.assetFilterUnavailable',
-      'Open a map first to filter assets by region.'
-    );
+    empty.textContent = t('mods.mapEditor.assetFilterUnavailable');
     container.appendChild(empty);
     return;
   }
@@ -10682,7 +10582,7 @@ function refreshAssetMapFilterPanel() {
     toggleBtn.className = GAME_BTN + 'me-btn me-btn-compact me-asset-region-toggle';
     toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     toggleBtn.setAttribute('aria-controls', mapsId);
-    toggleBtn.title = t('mods.mapEditor.assetFilterToggleMaps', 'Show maps in this region');
+    toggleBtn.title = t('mods.mapEditor.assetFilterToggleMaps');
     toggleBtn.textContent = expanded ? '▾' : '▸';
 
     const regionLabel = document.createElement('label');
@@ -11008,47 +10908,43 @@ function showAssetListSkeleton(grid) {
 function updateAssetListSummary(summary, display, allRooms, room, loading) {
   if (!summary) return;
   if (loading) {
-    summary.textContent = t('mods.mapEditor.assetsLoading', 'Loading asset index…');
+    summary.textContent = t('mods.mapEditor.assetsLoading');
     return;
   }
 
   const shown = display.shownCount ?? display.items.length;
   if (display.capped) {
     summary.textContent = display.hasFilter
-      ? tReplace('mods.mapEditor.assetsSummaryFiltered',
-        { shown: String(shown), total: String(display.total) },
-        'Showing {shown} of {total} matches — scroll for more')
-      : tReplace('mods.mapEditor.assetsSummaryCapped',
-        { shown: String(shown), total: String(display.grandTotal) },
-        'Showing {shown} of {total} assets — scroll for more');
+      ? t('mods.mapEditor.assetsSummaryFiltered',
+        { shown: String(shown), total: String(display.total) })
+      : t('mods.mapEditor.assetsSummaryCapped',
+        { shown: String(shown), total: String(display.grandTotal) });
     return;
   }
 
   if (allRooms.length) {
-    summary.textContent = tReplace('mods.mapEditor.assetsSummaryAll',
+    summary.textContent = t('mods.mapEditor.assetsSummaryAll',
       {
         count: String(display.hasFilter ? display.total : display.grandTotal),
         maps: String(allRooms.length)
-      },
-      '{count} unique assets from {maps} maps');
+      });
     return;
   }
 
   if (room) {
-    summary.textContent = tReplace('mods.mapEditor.assetsSummary',
-      { count: String(display.total), map: getRoomDisplayName(room) },
-      '{count} assets on {map}');
+    summary.textContent = t('mods.mapEditor.assetsSummary',
+      { count: String(display.total), map: getRoomDisplayName(room) });
     return;
   }
 
-  summary.textContent = t('mods.mapEditor.assetsUnavailable', 'Map data not loaded yet — open any map first.');
+  summary.textContent = t('mods.mapEditor.assetsUnavailable');
 }
 
 function createAssetCard(asset) {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = GAME_RAISED + 'me-asset-card';
-  card.title = t('mods.mapEditor.assetUse', 'Use sprite {id}').replace('{id}', String(asset.id));
+  card.title = t('mods.mapEditor.assetUse', { id: asset.id });
 
   const preview = document.createElement('div');
   preview.className = 'me-sprite-preview me-sprite-preview-pending';
@@ -11069,10 +10965,7 @@ function createAssetCard(asset) {
     const variantLine = document.createElement('div');
     variantLine.className = 'me-asset-variants';
     variantLine.textContent = `⛃ ${variantCount}`;
-    variantLine.title = t(
-      'mods.mapEditor.assetVariants',
-      '{count} crop variants — click again on the tile to step to the next one'
-    ).replace('{count}', String(variantCount));
+    variantLine.title = t('mods.mapEditor.assetVariants', { count: variantCount });
     meta.append(variantLine);
     card.title += ` — ${variantLine.title}`;
   }
@@ -11103,10 +10996,10 @@ function renderAssetCardsChunked(grid, assets, loadId, options = {}) {
     const empty = document.createElement('div');
     empty.className = 'me-muted me-asset-empty';
     empty.textContent = display?.hasFilter
-      ? t('mods.mapEditor.assetsNoMatch', 'No assets match the selected maps.')
+      ? t('mods.mapEditor.assetsNoMatch')
       : allRooms.length || room
-        ? t('mods.mapEditor.assetsEmpty', 'No tile assets found.')
-        : t('mods.mapEditor.assetsUnavailable', 'Map data not loaded yet — open any map first.');
+        ? t('mods.mapEditor.assetsEmpty')
+        : t('mods.mapEditor.assetsUnavailable');
     grid.appendChild(empty);
     onComplete?.();
     return;
@@ -11301,11 +11194,8 @@ function applyAssetToSelection(asset) {
       const ok = next && replaceAddedSpriteVariantOnTile(tileIndex, asset.id, next);
       setStatusMessage(
         ok
-          ? t('mods.mapEditor.assetCycled', 'Cycled sprite {id} on tile {tile}.')
-              .replace('{id}', String(asset.id))
-              .replace('{tile}', String(tileIndex))
-          : t('mods.mapEditor.assetAddFailed', 'Could not add sprite {id}.')
-              .replace('{id}', String(asset.id)),
+          ? t('mods.mapEditor.assetCycled', { id: asset.id, tile: tileIndex })
+          : t('mods.mapEditor.assetAddFailed', { id: asset.id }),
         !ok
       );
       refreshInspector();
@@ -11317,11 +11207,8 @@ function applyAssetToSelection(asset) {
     const ok = addSpriteToTile(getTileElement(tileIndex), asset.id, tileIndex, placement);
     setStatusMessage(
       ok
-        ? t('mods.mapEditor.assetAdded', 'Added sprite {id} to tile {tile}.')
-            .replace('{id}', String(asset.id))
-            .replace('{tile}', String(tileIndex))
-        : t('mods.mapEditor.assetAddFailed', 'Could not add sprite {id}.')
-            .replace('{id}', String(asset.id)),
+        ? t('mods.mapEditor.assetAdded', { id: asset.id, tile: tileIndex })
+        : t('mods.mapEditor.assetAddFailed', { id: asset.id }),
       !ok
     );
     refreshInspector();
@@ -11329,7 +11216,7 @@ function applyAssetToSelection(asset) {
   }
 
   setStatusMessage(
-    t('mods.mapEditor.assetSelectTileFirst', 'Select a tile on the board, then click a sprite in the Assets list.')
+    t('mods.mapEditor.assetSelectTileFirst')
   );
 }
 
@@ -11677,13 +11564,10 @@ function createEquipmentSelect(selectedGameId, className = GAME_INPUT + 'me-inpu
   }
 
   if (!options.length) {
-    placeholder.textContent = t(
-      'mods.mapEditor.creatureEquipUnavailable',
-      'Equipment list unavailable — wait for equipment-database.js'
-    );
+    placeholder.textContent = t('mods.mapEditor.creatureEquipUnavailable');
     select.disabled = true;
   } else {
-    placeholder.textContent = t('mods.mapEditor.creatureEquipSelect', 'No equipment');
+    placeholder.textContent = t('mods.mapEditor.creatureEquipSelect');
     select.value = Number.isFinite(selectedId) && selectedId > 0 ? String(selectedId) : '';
   }
 
@@ -12314,14 +12198,14 @@ function applyCreatureEditorFormInner(tileIndex, baseActor, formRoot, options = 
   const actorConfig = buildActorConfigFromCreatureForm(baseActor, readCreatureEditorFormState(formRoot));
   if (!actorConfig) {
     if (!live) {
-      setStatusMessage(t('mods.mapEditor.creatureJsonMissingId', 'Creature must have a valid game id.'), true);
+      setStatusMessage(t('mods.mapEditor.creatureJsonMissingId'), true);
     }
     return false;
   }
   const ok = setActorOnTile(tileIndex, actorConfig);
   if (!ok) {
     if (!live) {
-      setStatusMessage(t('mods.mapEditor.creatureUpdateFailed', 'Could not update creature.'), true);
+      setStatusMessage(t('mods.mapEditor.creatureUpdateFailed'), true);
     }
     return false;
   }
@@ -12350,7 +12234,7 @@ function applyCreatureEditorFormInner(tileIndex, baseActor, formRoot, options = 
     return true;
   }
   editorState.editingCreatureTileIndex = null;
-  setStatusMessage(t('mods.mapEditor.creatureUpdated', 'Creature updated on tile {tile}.').replace('{tile}', String(tileIndex)));
+  setStatusMessage(t('mods.mapEditor.creatureUpdated', { tile: tileIndex }));
   refreshInspector();
   return true;
 }
@@ -12563,7 +12447,7 @@ function createCombatRow({ label, sub, nativeText, input }) {
   reset.type = 'button';
   reset.className = 'me-combat-reset';
   reset.textContent = '×';
-  reset.title = t('mods.mapEditor.creatureResetValue', 'Reset to native');
+  reset.title = t('mods.mapEditor.creatureResetValue');
 
   const sync = () => {
     const modified = input.value.trim() !== '' && !input.disabled;
@@ -12595,9 +12479,9 @@ function appendCreatureCooldownSection(body, formState, tileIndex, actor) {
   const header = document.createElement('div');
   header.className = 'me-combat-row me-combat-header';
   [
-    t('mods.mapEditor.creatureColSetting', 'Setting'),
-    t('mods.mapEditor.creatureColNative', 'Native'),
-    t('mods.mapEditor.creatureColOverride', 'Override'),
+    t('mods.mapEditor.creatureColSetting'),
+    t('mods.mapEditor.creatureColNative'),
+    t('mods.mapEditor.creatureColOverride'),
     ''
   ].forEach((text) => {
     const cell = document.createElement('span');
@@ -12632,7 +12516,7 @@ function appendCreatureCooldownSection(body, formState, tileIndex, actor) {
     input.placeholder = nativeValue != null ? String(nativeValue) : unitText[field.unit];
 
     const { row, name } = createCombatRow({
-      label: t(field.labelKey, field.labelFallback),
+      label: t(field.labelKey),
       sub: unitText[field.unit],
       nativeText: nativeValue != null ? String(nativeValue) : '',
       input
@@ -12647,11 +12531,8 @@ function appendCreatureCooldownSection(body, formState, tileIndex, actor) {
       input.placeholder = '';
       row.classList.add('is-disabled');
       row.classList.remove('is-modified');
-      row.title = t(
-        'mods.mapEditor.creatureAbilityNoCooldown',
-        "This creature's ability has no cooldown to change."
-      );
-      row.querySelector('.me-combat-native').textContent = t('mods.mapEditor.creatureAbilityNoCooldownShort', 'no ability cooldown');
+      row.title = t('mods.mapEditor.creatureAbilityNoCooldown');
+      row.querySelector('.me-combat-native').textContent = t('mods.mapEditor.creatureAbilityNoCooldownShort');
     }
 
     // Below the snapshot's MIN_COOLDOWN_MS floor the game may clamp or re-derive the value
@@ -12666,10 +12547,10 @@ function appendCreatureCooldownSection(body, formState, tileIndex, actor) {
         const v = input.value.trim();
         const below = v !== '' && Number(v) < minTicks;
         minNote.textContent = below
-          ? t('mods.mapEditor.creatureAbilityBelowMin', 'below native min {min}').replace('{min}', String(minTicks))
+          ? t('mods.mapEditor.creatureAbilityBelowMin', { min: minTicks })
           : '';
         minNote.title = below
-          ? t('mods.mapEditor.creatureAbilityBelowMinTitle', 'Native minimum cooldown is {min} ticks; the game may clamp lower values.').replace('{min}', String(minTicks))
+          ? t('mods.mapEditor.creatureAbilityBelowMinTitle', { min: minTicks })
           : '';
       };
       input.addEventListener('input', updateMinNote);
@@ -12713,7 +12594,7 @@ function appendNativeCombatReference(body, gameId, savedConstants) {
   const summary = document.createElement('summary');
   summary.className = 'me-creature-section-summary';
   const summaryTitle = document.createElement('span');
-  summaryTitle.textContent = t('mods.mapEditor.creatureNativeCombat', 'Native combat constants (experimental)');
+  summaryTitle.textContent = t('mods.mapEditor.creatureNativeCombat');
   const badge = document.createElement('span');
   badge.className = 'me-creature-badge me-native-const-badge';
   badge.hidden = true;
@@ -12723,11 +12604,8 @@ function appendNativeCombatReference(body, gameId, savedConstants) {
   const note = document.createElement('div');
   note.className = 'me-creature-form-hint';
   note.textContent = getCombatOverridesApi()
-    ? t('mods.mapEditor.creatureNativeCombatNote', 'Applies to this creature type during the test battle only.')
-    : t(
-      'mods.mapEditor.creatureNativeCombatUnsupported',
-      'Needs the Chrome build (the page-start script did not load); values are saved but not applied.'
-    );
+    ? t('mods.mapEditor.creatureNativeCombatNote')
+    : t('mods.mapEditor.creatureNativeCombatUnsupported');
   details.appendChild(note);
 
   const inputs = [];
@@ -12764,7 +12642,7 @@ function appendNativeCombatReference(body, gameId, savedConstants) {
   const resetButton = document.createElement('button');
   resetButton.type = 'button';
   resetButton.className = GAME_BTN + 'me-btn me-btn-compact';
-  resetButton.textContent = t('mods.mapEditor.creatureNativeCombatReset', 'Reset constants');
+  resetButton.textContent = t('mods.mapEditor.creatureNativeCombatReset');
   resetButton.addEventListener('click', () => {
     inputs.forEach((input) => { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); });
     inputs[0]?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -12902,7 +12780,7 @@ function refreshCreatureSectionBadges(panel) {
   const setBadge = (badge, count) => {
     if (!badge) return;
     badge.hidden = count <= 0;
-    badge.textContent = t('mods.mapEditor.creatureChangedBadge', '{n} changed').replace('{n}', String(count));
+    badge.textContent = t('mods.mapEditor.creatureChangedBadge', { n: count });
   };
   const sectionBadge = (id) => panel.querySelector(`[data-creature-section="${id}"] > summary .me-creature-badge`);
   setBadge(sectionBadge('combat'), panel.querySelectorAll('.me-combat-row.is-modified').length);
@@ -12958,10 +12836,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
 
   const hint = document.createElement('div');
   hint.className = 'me-muted me-creature-edit-hint';
-  hint.textContent = t(
-    'mods.mapEditor.creatureEditHint',
-    'Changes apply automatically. Highlighted rows differ from the creature’s native values.'
-  );
+  hint.textContent = t('mods.mapEditor.creatureEditHint');
   panel.appendChild(hint);
 
   const quickActions = document.createElement('div');
@@ -12972,7 +12847,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
   form.className = 'me-creature-sections';
 
   // --- Basics -----------------------------------------------------------------------------
-  const basics = createCreatureSection('basics', t('mods.mapEditor.creatureSectionBasics', 'Basics'));
+  const basics = createCreatureSection('basics', t('mods.mapEditor.creatureSectionBasics'));
 
   const allyRow = document.createElement('label');
   allyRow.className = 'me-check-row';
@@ -12986,8 +12861,8 @@ function createCreatureEditorPanel(tileIndex, actor) {
     if (ok) {
       setStatusMessage(
         isAlly
-          ? t('mods.mapEditor.creatureMadeAlly', 'Tile {tile} creature will fight as a forced ally.').replace('{tile}', String(tileIndex))
-          : t('mods.mapEditor.creatureMadeVillain', 'Tile {tile} creature will fight as a villain.').replace('{tile}', String(tileIndex))
+          ? t('mods.mapEditor.creatureMadeAlly', { tile: tileIndex })
+          : t('mods.mapEditor.creatureMadeVillain', { tile: tileIndex })
       );
       refreshInspector();
     } else {
@@ -12996,25 +12871,25 @@ function createCreatureEditorPanel(tileIndex, actor) {
   });
   allyRow.append(
     allyCheckbox,
-    document.createTextNode(t('mods.mapEditor.creatureAllyToggle', 'Fights as ally (forced teammate, not a villain)'))
+    document.createTextNode(t('mods.mapEditor.creatureAllyToggle'))
   );
   basics.body.appendChild(allyRow);
 
   const levelInput = createCreatureNumberInput(formState.level, { min: 1, max: 999 });
   levelInput.dataset.creatureLevel = '1';
   levelInput.classList.add('me-creature-input-compact');
-  appendCreatureFormRow(basics.body, t('mods.mapEditor.creatureLevel', 'Level'), levelInput);
+  appendCreatureFormRow(basics.body, t('common.level'), levelInput);
 
   const directionSelect = createCreatureSelect(
     CREATURE_DIRECTIONS.map((dir) => ({
       value: dir,
-      label: t(`mods.mapEditor.creatureDirections.${dir}`, dir)
+      label: t(`mods.mapEditor.creatureDirections.${dir}`)
     })),
     formState.direction,
     GAME_INPUT + 'me-input me-creature-input-compact'
   );
   directionSelect.dataset.creatureDirection = '1';
-  appendCreatureFormRow(basics.body, t('mods.mapEditor.creatureDirection', 'Facing'), directionSelect);
+  appendCreatureFormRow(basics.body, t('mods.mapEditor.creatureDirection'), directionSelect);
 
   const flagsRow = document.createElement('div');
   flagsRow.className = 'me-creature-form-row me-creature-check-row';
@@ -13024,7 +12899,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
   shinyCheck.checked = formState.shiny;
   const shinyLabel = document.createElement('label');
   shinyLabel.className = 'me-check-row';
-  shinyLabel.append(shinyCheck, document.createTextNode(t('mods.mapEditor.creatureShiny', 'Shiny')));
+  shinyLabel.append(shinyCheck, document.createTextNode(t('common.shiny')));
 
   const awakenedCheck = document.createElement('input');
   awakenedCheck.type = 'checkbox';
@@ -13032,18 +12907,18 @@ function createCreatureEditorPanel(tileIndex, actor) {
   awakenedCheck.checked = formState.awakened;
   const awakenedLabel = document.createElement('label');
   awakenedLabel.className = 'me-check-row';
-  awakenedLabel.append(awakenedCheck, document.createTextNode(t('mods.mapEditor.creatureAwakened', 'Awakened')));
+  awakenedLabel.append(awakenedCheck, document.createTextNode(t('common.awakened')));
 
   flagsRow.append(shinyLabel, awakenedLabel);
   basics.body.appendChild(flagsRow);
   form.appendChild(basics.details);
 
   // --- Stats (genes + resulting stats) ----------------------------------------------------
-  const stats = createCreatureSection('stats', t('mods.mapEditor.creatureSectionStats', 'Genes & stats'));
+  const stats = createCreatureSection('stats', t('mods.mapEditor.creatureSectionStats'));
 
   const genesTitle = document.createElement('div');
   genesTitle.className = 'me-creature-section-title';
-  genesTitle.textContent = t('mods.mapEditor.creatureGenes', 'Genes');
+  genesTitle.textContent = t('common.genes');
   stats.body.appendChild(genesTitle);
 
   const genesWrap = document.createElement('div');
@@ -13081,7 +12956,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
 
   const statsTitle = document.createElement('div');
   statsTitle.className = 'me-creature-section-title';
-  statsTitle.textContent = t('mods.mapEditor.creatureCombatStats', 'Combat stats');
+  statsTitle.textContent = t('mods.mapEditor.creatureCombatStats');
   stats.body.appendChild(statsTitle);
 
   const statsPanel = document.createElement('div');
@@ -13104,12 +12979,12 @@ function createCreatureEditorPanel(tileIndex, actor) {
   form.appendChild(stats.details);
 
   // --- Combat (tuning table + native constants) -------------------------------------------
-  const combat = createCreatureSection('combat', t('mods.mapEditor.creatureSectionCombat', 'Combat'));
+  const combat = createCreatureSection('combat', t('mods.mapEditor.creatureSectionCombat'));
   appendCreatureCooldownSection(combat.body, formState, tileIndex, actor);
   form.appendChild(combat.details);
 
   // --- Equipment --------------------------------------------------------------------------
-  const equipment = createCreatureSection('equipment', t('mods.mapEditor.creatureEquip', 'Equipment'));
+  const equipment = createCreatureSection('equipment', t('common.equipmentItem'));
   const equipGameIdSelect = createEquipmentSelect(
     formState.equipGameId,
     GAME_INPUT + 'me-input me-creature-input-compact me-creature-equip-select'
@@ -13132,21 +13007,21 @@ function createCreatureEditorPanel(tileIndex, actor) {
     // Default to max tier when picking equipment.
     equipTierInput.value = String(CREATURE_EQUIP_TIER_DEFAULT);
   });
-  appendCreatureFormRow(equipment.body, t('mods.mapEditor.creatureEquipItem', 'Item'), equipGameIdSelect);
-  appendCreatureFormRow(equipment.body, t('mods.mapEditor.creatureEquipStat', 'Stat'), equipStatSelect);
-  appendCreatureFormRow(equipment.body, t('mods.mapEditor.creatureEquipTier', 'Equip tier'), equipTierInput);
+  appendCreatureFormRow(equipment.body, t('mods.mapEditor.creatureEquipItem'), equipGameIdSelect);
+  appendCreatureFormRow(equipment.body, t('common.stat'), equipStatSelect);
+  appendCreatureFormRow(equipment.body, t('mods.mapEditor.creatureEquipTier'), equipTierInput);
   form.appendChild(equipment.details);
 
   // --- Appearance -------------------------------------------------------------------------
-  const appearance = createCreatureSection('appearance', t('mods.mapEditor.creatureSectionAppearance', 'Appearance'));
+  const appearance = createCreatureSection('appearance', t('mods.mapEditor.creatureSectionAppearance'));
 
   const nicknameInput = document.createElement('input');
   nicknameInput.type = 'text';
   nicknameInput.className = GAME_INPUT + 'me-input me-input-wide';
   nicknameInput.dataset.creatureNickname = '1';
   nicknameInput.value = formState.nickname;
-  nicknameInput.placeholder = t('mods.mapEditor.creatureNicknamePlaceholder', 'Nickname (optional)');
-  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureNickname', 'Nickname'), nicknameInput);
+  nicknameInput.placeholder = t('mods.mapEditor.creatureNicknamePlaceholder');
+  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureNickname'), nicknameInput);
 
   const outfitInput = document.createElement('input');
   outfitInput.type = 'text';
@@ -13157,11 +13032,8 @@ function createCreatureEditorPanel(tileIndex, actor) {
       ? ''
       : formatOutfitSpriteIdDisplay(formState.outfitSpriteId));
   outfitInput.dataset.creatureOutfitId = '1';
-  outfitInput.placeholder = t('mods.mapEditor.creatureOutfitIdPlaceholder', 'Name, ID, custom sprite name, or outfit:<id> (e.g. Druid, Demon, outfit:3)');
-  outfitInput.title = t(
-    'mods.mapEditor.creatureOutfitIdHint',
-    'Overrides how this creature looks while keeping its own combat stats. Type another creature\'s name (e.g. "Druid") or its ID to use that creature\'s sprite, the name of a registered custom sprite (e.g. "Weakened Ghazbaran") to use that custom art, or "outfit:<id>" (e.g. "outfit:3") to use a raw OUTFIT sprite ID directly, not tied to any creature.'
-  );
+  outfitInput.placeholder = t('mods.mapEditor.creatureOutfitIdPlaceholder');
+  outfitInput.title = t('mods.mapEditor.creatureOutfitIdHint');
   // Normalize the field to its canonical display name once it settles (e.g. typing
   // "orc shaman" becomes "Orc Shaman", a typed numeric ID becomes that creature's name,
   // and a custom sprite's name/key becomes its registered display name), instead of
@@ -13182,7 +13054,7 @@ function createCreatureEditorPanel(tileIndex, actor) {
   outfitRow.className = 'me-row';
   outfitRow.appendChild(outfitInput);
   const outfitOwnIdBtn = createPanelButton(
-    t('mods.mapEditor.creatureOutfitUseOwnId', 'Use this creature’s ID'),
+    t('mods.mapEditor.creatureOutfitUseOwnId'),
     () => {
       const ownGameId = resolveCreatureGameId(actor);
       const resolved = resolveOutfitSpriteIdForCreature(ownGameId);
@@ -13193,13 +13065,13 @@ function createCreatureEditorPanel(tileIndex, actor) {
     'me-btn me-btn-compact'
   );
   outfitRow.appendChild(outfitOwnIdBtn);
-  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureOutfitId', 'Outfit sprite'), outfitRow);
+  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureOutfitId'), outfitRow);
 
   const itemInput = createCreatureNumberInput(formState.itemSpriteId, { min: 1 });
   itemInput.dataset.creatureItemId = '1';
   itemInput.classList.add('me-creature-input-compact');
-  itemInput.placeholder = t('mods.mapEditor.creatureSpriteIdPlaceholder', 'Sprite ID');
-  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureItemId', 'Item sprite'), itemInput);
+  itemInput.placeholder = t('mods.mapEditor.creatureSpriteIdPlaceholder');
+  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureItemId'), itemInput);
 
   // Old / current creature art for just this placed creature: Auto | Old | Current.
   const spriteVariantInput = document.createElement('input');
@@ -13209,11 +13081,11 @@ function createCreatureEditorPanel(tileIndex, actor) {
   const spriteVariantGroup = document.createElement('div');
   spriteVariantGroup.className = 'me-segmented';
   spriteVariantGroup.setAttribute('role', 'group');
-  spriteVariantGroup.setAttribute('aria-label', t('mods.mapEditor.creatureSpriteArt', 'Sprite art'));
+  spriteVariantGroup.setAttribute('aria-label', t('mods.mapEditor.creatureSpriteArt'));
   const spriteVariantButtons = [
-    ['', t('mods.mapEditor.creatureSpriteAutoShort', 'Auto'), t('mods.mapEditor.creatureSpriteAuto', 'Auto (follow settings)')],
-    ['old', t('mods.mapEditor.creatureSpriteOldShort', 'Old'), t('mods.mapEditor.creatureSpriteOld', 'Old sprite (forced)')],
-    ['current', t('mods.mapEditor.creatureSpriteCurrentShort', 'Current'), t('mods.mapEditor.creatureSpriteCurrent', 'Current sprite (forced)')]
+    ['', t('common.auto'), t('mods.mapEditor.creatureSpriteAuto')],
+    ['old', t('mods.mapEditor.creatureSpriteOldShort'), t('mods.mapEditor.creatureSpriteOld')],
+    ['current', t('mods.mapEditor.creatureSpriteCurrentShort'), t('mods.mapEditor.creatureSpriteCurrent')]
   ].map(([value, text, title]) => {
     const button = createPanelButton(text, () => setSpriteVariant(value), 'me-btn me-btn-compact');
     button.title = title;
@@ -13238,14 +13110,14 @@ function createCreatureEditorPanel(tileIndex, actor) {
   const spriteVariantRow = document.createElement('div');
   spriteVariantRow.className = 'me-row';
   spriteVariantRow.append(spriteVariantGroup, spriteVariantInput);
-  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureSpriteArt', 'Sprite art'), spriteVariantRow);
+  appendCreatureFormRow(appearance.body, t('mods.mapEditor.creatureSpriteArt'), spriteVariantRow);
   form.appendChild(appearance.details);
 
   panel.appendChild(form);
 
   // --- Quick actions ----------------------------------------------------------------------
   quickActions.appendChild(createPanelButton(
-    t('mods.mapEditor.creatureResetAll', 'Reset all overrides'),
+    t('mods.mapEditor.creatureResetAll'),
     () => {
       panel.querySelectorAll(
         '[data-creature-ability-cd], [data-creature-attack-cd], [data-creature-move-spd], [data-creature-range], [data-creature-const]'
@@ -13261,15 +13133,14 @@ function createCreatureEditorPanel(tileIndex, actor) {
   ));
   // The same-type lookup scans the whole room, so it runs on click, not on every panel rebuild.
   quickActions.appendChild(createPanelButton(
-    t('mods.mapEditor.creatureCopyToSameType', 'Copy overrides to same creatures'),
+    t('mods.mapEditor.creatureCopyToSameType'),
     () => {
       flushCreatureLiveApply(tileIndex, getActorBase, panel);
       const copied = copyCreatureOverridesToSameType(tileIndex, gameId);
       setStatusMessage(
         copied > 0
-          ? t('mods.mapEditor.creatureCopiedToSameType', 'Copied combat overrides and sprite art to {n} creature(s).')
-            .replace('{n}', String(copied))
-          : t('mods.mapEditor.creatureCopyNone', 'No other creature of this type on the map.')
+          ? t('mods.mapEditor.creatureCopiedToSameType', { n: copied })
+          : t('mods.mapEditor.creatureCopyNone')
       );
     },
     'me-btn me-btn-compact'
@@ -13939,9 +13810,7 @@ function createCreatureCard(creature) {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = GAME_RAISED + 'me-asset-card me-creature-card';
-  card.title = t('mods.mapEditor.creatureUse', 'Use {name} (id {id})')
-    .replace('{name}', creature.name)
-    .replace('{id}', String(creature.gameId));
+  card.title = t('mods.mapEditor.creatureUse', { name: creature.name, id: creature.gameId });
 
   const preview = document.createElement('div');
   preview.className = 'me-creature-preview';
@@ -13995,7 +13864,7 @@ function createCustomSpriteCard(spriteDef) {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = GAME_RAISED + 'me-asset-card me-creature-card';
-  card.title = t('mods.mapEditor.customSpriteUse', 'Use custom sprite {name}').replace('{name}', displayName);
+  card.title = t('mods.mapEditor.customSpriteUse', { name: displayName });
 
   const preview = document.createElement('div');
   preview.className = 'me-creature-preview';
@@ -14037,8 +13906,7 @@ async function applyCustomSpriteToSelection(spriteDef) {
   const gameId = Number(spriteDef.baseGameId);
   if (!Number.isFinite(gameId)) {
     setStatusMessage(
-      t('mods.mapEditor.customSpriteMissingBase', '"{name}" has no base creature configured (baseGameId) in the registry.')
-        .replace('{name}', displayName),
+      t('mods.mapEditor.customSpriteMissingBase', { name: displayName }),
       true
     );
     return;
@@ -14069,15 +13937,9 @@ async function applyCustomSpriteToSelection(spriteDef) {
     setStatusMessage(
       ok
         ? onBoard
-          ? t('mods.mapEditor.creaturePlaced', 'Placed {name} on tile {tile}.')
-              .replace('{name}', displayName)
-              .replace('{tile}', String(tileIndex))
-          : t('mods.mapEditor.creaturePlacedDataOnly',
-            'Saved {name} to map data on tile {tile} — open edit session to preview on board.')
-              .replace('{name}', displayName)
-              .replace('{tile}', String(tileIndex))
-        : t('mods.mapEditor.creaturePlaceFailed', 'Could not place {name}.')
-            .replace('{name}', displayName),
+          ? t('mods.mapEditor.creaturePlaced', { name: displayName, tile: tileIndex })
+          : t('mods.mapEditor.creaturePlacedDataOnly', { name: displayName, tile: tileIndex })
+        : t('mods.mapEditor.creaturePlaceFailed', { name: displayName }),
       !ok
     );
     refreshInspector();
@@ -14087,9 +13949,8 @@ async function applyCustomSpriteToSelection(spriteDef) {
   const ok = await copyTextToClipboard(JSON.stringify(actorConfig, null, 2));
   setStatusMessage(
     ok
-      ? t('mods.mapEditor.creatureCopied', 'Copied actor JSON for {name} — select a tile to place.')
-          .replace('{name}', displayName)
-      : t('mods.mapEditor.clipboardFail', 'Clipboard failed.'),
+      ? t('mods.mapEditor.creatureCopied', { name: displayName })
+      : t('mods.mapEditor.clipboardFail'),
     !ok
   );
 }
@@ -14101,7 +13962,7 @@ function appendCustomSpriteSection(grid, searchQuery) {
 
   const separator = document.createElement('div');
   separator.className = 'me-custom-sprite-separator';
-  separator.textContent = t('mods.mapEditor.customSpritesSeparator', 'Custom sprites');
+  separator.textContent = t('mods.mapEditor.customSpritesSeparator');
   grid.appendChild(separator);
 
   entries.forEach((def) => {
@@ -14129,10 +13990,10 @@ function renderCreatureCardsChunked(grid, creatures, loadId, options = {}) {
     const empty = document.createElement('div');
     empty.className = 'me-muted me-asset-empty';
     empty.textContent = display?.hasFilter
-      ? t('mods.mapEditor.creaturesNoMatch', 'No creatures match your search or map filter.')
+      ? t('mods.mapEditor.creaturesNoMatch')
       : allRooms.length || room
-        ? t('common.noCreaturesFound', 'No creatures found.')
-        : t('mods.mapEditor.creaturesUnavailable', 'Open a map first, or wait for creature-database.js to load.');
+        ? t('common.noCreaturesFound')
+        : t('mods.mapEditor.creaturesUnavailable');
     grid.appendChild(empty);
     onComplete?.();
     return;
@@ -14172,25 +14033,22 @@ function renderCreatureCardsChunked(grid, creatures, loadId, options = {}) {
 function updateCreatureListSummary(summary, display, allRooms, room, loading) {
   if (!summary) return;
   if (loading) {
-    summary.textContent = t('mods.mapEditor.creaturesLoading', 'Loading creature index…');
+    summary.textContent = t('mods.mapEditor.creaturesLoading');
     return;
   }
 
   const shown = display.shownCount ?? display.items.length;
   if (display.capped) {
     summary.textContent = display.hasFilter
-      ? tReplace('mods.mapEditor.creaturesSummaryFiltered',
-        { shown: String(shown), total: String(display.total) },
-        'Showing {shown} of {total} matches — scroll for more')
-      : tReplace('mods.mapEditor.creaturesSummaryCapped',
-        { shown: String(shown), total: String(display.grandTotal) },
-        'Showing {shown} of {total} creatures — scroll for more');
+      ? t('mods.mapEditor.assetsSummaryFiltered',
+        { shown: String(shown), total: String(display.total) })
+      : t('mods.mapEditor.creaturesSummaryCapped',
+        { shown: String(shown), total: String(display.grandTotal) });
     return;
   }
 
-  summary.textContent = tReplace('mods.mapEditor.creaturesSummaryCatalog',
-    { count: String(display.total), mapUsed: String(display.grandTotal) },
-    '{count} creatures ({mapUsed} used on maps)');
+  summary.textContent = t('mods.mapEditor.creaturesSummaryCatalog',
+    { count: String(display.total), mapUsed: String(display.grandTotal) });
 }
 
 function loadMoreCreatureList() {
@@ -14278,15 +14136,9 @@ async function applyCreatureToSelection(creature) {
     setStatusMessage(
       ok
         ? onBoard
-          ? t('mods.mapEditor.creaturePlaced', 'Placed {name} on tile {tile}.')
-              .replace('{name}', creature.name)
-              .replace('{tile}', String(tileIndex))
-          : t('mods.mapEditor.creaturePlacedDataOnly',
-            'Saved {name} to map data on tile {tile} — open edit session to preview on board.')
-              .replace('{name}', creature.name)
-              .replace('{tile}', String(tileIndex))
-        : t('mods.mapEditor.creaturePlaceFailed', 'Could not place {name}.')
-            .replace('{name}', creature.name),
+          ? t('mods.mapEditor.creaturePlaced', { name: creature.name, tile: tileIndex })
+          : t('mods.mapEditor.creaturePlacedDataOnly', { name: creature.name, tile: tileIndex })
+        : t('mods.mapEditor.creaturePlaceFailed', { name: creature.name }),
       !ok
     );
     refreshInspector();
@@ -14296,9 +14148,8 @@ async function applyCreatureToSelection(creature) {
   const ok = await copyTextToClipboard(JSON.stringify(actorConfig, null, 2));
   setStatusMessage(
     ok
-      ? t('mods.mapEditor.creatureCopied', 'Copied actor JSON for {name} — select a tile to place.')
-          .replace('{name}', creature.name)
-      : t('mods.mapEditor.clipboardFail', 'Clipboard failed.'),
+      ? t('mods.mapEditor.creatureCopied', { name: creature.name })
+      : t('mods.mapEditor.clipboardFail'),
     !ok
   );
 }
@@ -14381,15 +14232,15 @@ function updateHitboxEditRow() {
   const overridden = editorEdits.hitboxOverrides[tileIndex] === true
     || editorEdits.hitboxOverrides[tileIndex] === false;
   const valueLabel = value === true
-    ? t('mods.mapEditor.hitboxBlocked', 'Blocked')
+    ? t('mods.mapEditor.hitboxBlocked')
     : value === false
-      ? t('mods.mapEditor.hitboxWalkable', 'Walkable')
-      : t('common.unknown', 'Unknown');
+      ? t('mods.mapEditor.hitboxWalkable')
+      : t('common.unknown');
 
   if (hint) {
     hint.textContent = overridden
-      ? t('mods.mapEditor.hitboxEditOverridden', 'Current: {value} (edited).').replace('{value}', valueLabel)
-      : t('mods.mapEditor.hitboxEditDefault', 'Current: {value} (from map).').replace('{value}', valueLabel);
+      ? t('mods.mapEditor.hitboxEditOverridden', { value: valueLabel })
+      : t('mods.mapEditor.hitboxEditDefault', { value: valueLabel });
   }
 
   blockedBtn?.classList.toggle('active', value === true);
@@ -14461,7 +14312,7 @@ function attachSpriteRowDragDrop(row, spriteList, tileIndex, layerIndex, options
   const dragHandle = document.createElement('span');
   dragHandle.className = 'me-sprite-drag-handle';
   dragHandle.textContent = '⋮⋮';
-  dragHandle.title = t('mods.mapEditor.spriteLayerDrag', 'Drag to change layer order');
+  dragHandle.title = t('mods.mapEditor.spriteLayerDrag');
   dragHandle.setAttribute('aria-hidden', 'true');
   row.prepend(dragHandle);
 
@@ -14522,12 +14373,12 @@ function refreshEditTab() {
 
   if (contextPrimary) {
     if (!room) {
-      contextPrimary.textContent = t('mods.mapEditor.contextNoRoom', 'No room loaded');
+      contextPrimary.textContent = t('mods.mapEditor.contextNoRoom');
     } else if (tileIndex == null) {
       contextPrimary.textContent = `${room.id || 'no-id'} · ${getRoomDisplayName(room)}`;
     } else {
       contextPrimary.textContent = `${room.id || 'no-id'} · ${getRoomDisplayName(room)}`
-        + tReplace('mods.mapEditor.contextTileSuffix', { tile: tileIndex }, ' · Tile {tile}');
+        + t('mods.mapEditor.contextTileSuffix', { tile: tileIndex });
     }
   }
 
@@ -14546,7 +14397,7 @@ function refreshEditTab() {
           : 'unknown hitbox';
       parts.push(hitboxLabel);
       if (editorEdits.hitboxOverrides[tileIndex] === true || editorEdits.hitboxOverrides[tileIndex] === false) {
-        parts.push(t('mods.mapEditor.hitboxEditedTag', 'hitbox edited'));
+        parts.push(t('mods.mapEditor.hitboxEditedTag'));
       }
       if (!editorEdits.mapCleaned) {
         const actor = getActorOnTile(tileIndex);
@@ -14583,14 +14434,14 @@ function refreshEditTab() {
         const id = getSpriteIdsFromElement(sprite)[0];
         return id != null ? String(id) : '?';
       }).join(', ');
-      parts.push(`${t('mods.mapEditor.floorBelowTag', 'floor below')}: ${floorBelowSummary}`);
+      parts.push(`${t('mods.mapEditor.floorBelowTag')}: ${floorBelowSummary}`);
     } else if (tileIndex != null && floorBelowLayer.length) {
       const floorBelowSummary = floorBelowLayer.map((entry) => {
         if (!entry?.id) return '?';
         const hint = formatSpriteConfigHint(entry);
         return hint ? `${entry.id} (${hint})` : String(entry.id);
       }).join(', ');
-      parts.push(`${t('mods.mapEditor.floorBelowTag', 'floor below')}: ${floorBelowSummary}`);
+      parts.push(`${t('mods.mapEditor.floorBelowTag')}: ${floorBelowSummary}`);
     }
     if (!tileIndex) {
       parts.push('Live edits only — Export for JSON.');
@@ -14612,7 +14463,7 @@ function refreshEditTab() {
     if (tileIndex == null) {
       const empty = document.createElement('div');
       empty.className = 'me-muted me-sprite-empty';
-      empty.textContent = t('mods.mapEditor.selectTile', 'Select a battlefield tile to edit sprites.');
+      empty.textContent = t('mods.mapEditor.selectTile');
       spriteList.appendChild(empty);
       return;
     }
@@ -14643,13 +14494,13 @@ function refreshEditTab() {
       const tagSpan = document.createElement('span');
       tagSpan.className = 'me-sprite-added-tag';
       tagSpan.textContent = editorPlacedVillains.has(tileIndex)
-        ? t('mods.mapEditor.placedCreatureTag', 'placed creature')
-        : t('mods.mapEditor.mapActorTag', 'map actor');
+        ? t('mods.mapEditor.placedCreatureTag')
+        : t('mods.mapEditor.mapActorTag');
       meta.append(nameSpan, tagSpan);
       if (editorAlliedTiles.has(tileIndex)) {
         const allyTag = document.createElement('span');
         allyTag.className = 'me-sprite-added-tag me-ally-tag';
-        allyTag.textContent = t('mods.mapEditor.allyCreatureTag', 'ally');
+        allyTag.textContent = t('mods.mapEditor.allyCreatureTag');
         meta.appendChild(allyTag);
       }
       actorRow.appendChild(meta);
@@ -14662,8 +14513,8 @@ function refreshEditTab() {
       editBtn.type = 'button';
       editBtn.className = GAME_BTN + 'me-btn me-btn-compact';
       editBtn.textContent = isEditingCreature
-        ? t('mods.mapEditor.editing', 'Editing')
-        : t('common.edit', 'Edit');
+        ? t('mods.mapEditor.editing')
+        : t('common.edit');
       editBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (isEditingCreature) cancelCreatureEdit();
@@ -14675,15 +14526,14 @@ function refreshEditTab() {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = GAME_BTN + 'me-btn me-btn-compact me-btn-danger';
-        removeBtn.textContent = t('mods.mapEditor.removeCreature', 'Remove creature');
+        removeBtn.textContent = t('mods.mapEditor.removeCreature');
         removeBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           const ok = clearActorOnTile(tileIndex);
           setStatusMessage(
             ok
-              ? t('mods.mapEditor.removeCreatureOk', 'Creature removed from tile {tile}.')
-                  .replace('{tile}', String(tileIndex))
-              : t('mods.mapEditor.removeCreatureFail', 'Could not remove creature.'),
+              ? t('mods.mapEditor.removeCreatureOk', { tile: tileIndex })
+              : t('mods.mapEditor.removeCreatureFail'),
             !ok
           );
           refreshInspector();
@@ -14733,7 +14583,7 @@ function refreshEditTab() {
           ? clampFloorDepth(getAddedFloorBelowConfigs(tileIndex)?.[fbIndex]?.floor ?? 1)
           : 1;
         layerSpan.textContent = `↓${fbDepth}`;
-        layerSpan.title = t('mods.mapEditor.floorLevelBelow', 'Floor -{n}').replace('{n}', String(fbDepth));
+        layerSpan.title = t('mods.mapEditor.floorLevelBelow', { n: fbDepth });
       } else {
         layerSpan.textContent = `#${index + 1}`;
       }
@@ -14781,7 +14631,7 @@ function refreshEditTab() {
       if (isAdded) {
         const addedSpan = document.createElement('span');
         addedSpan.className = 'me-sprite-added-tag';
-        addedSpan.textContent = t('mods.mapEditor.addedTag', 'added');
+        addedSpan.textContent = t('mods.mapEditor.addedTag');
         meta.appendChild(addedSpan);
       }
       if (floorBelow && (!isAdded || isFloorBelowAdded)) {
@@ -14790,7 +14640,7 @@ function refreshEditTab() {
         const fbTagDepth = isFloorBelowAdded
           ? clampFloorDepth(getAddedFloorBelowConfigs(tileIndex)?.[fbIndex]?.floor ?? 1)
           : 1;
-        floorBelowSpan.textContent = `${t('mods.mapEditor.floorBelowTag', 'floor below')} -${fbTagDepth}`;
+        floorBelowSpan.textContent = `${t('mods.mapEditor.floorBelowTag')} -${fbTagDepth}`;
         meta.appendChild(floorBelowSpan);
       }
 
@@ -14810,8 +14660,8 @@ function refreshEditTab() {
         editBtn.type = 'button';
         editBtn.className = GAME_BTN + 'me-btn me-btn-compact';
         editBtn.textContent = isEditing
-          ? t('mods.mapEditor.editing', 'Editing')
-          : t('common.edit', 'Edit');
+          ? t('mods.mapEditor.editing')
+          : t('common.edit');
         editBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (isEditing) {
@@ -14830,7 +14680,7 @@ function refreshEditTab() {
           const removeBtn = document.createElement('button');
           removeBtn.type = 'button';
           removeBtn.className = GAME_BTN + 'me-btn me-btn-compact me-btn-danger';
-          removeBtn.textContent = t('common.remove', 'Remove');
+          removeBtn.textContent = t('common.remove');
           removeBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             const ok = isFloorBelowAdded
@@ -14838,8 +14688,8 @@ function refreshEditTab() {
               : removeAddedSprite(sprite, tileIndex);
             setStatusMessage(
               ok
-                ? t('mods.mapEditor.removeOk', 'Custom sprite removed.')
-                : t('mods.mapEditor.removeFail', 'Could not remove sprite.'),
+                ? t('mods.mapEditor.removeOk')
+                : t('mods.mapEditor.removeFail'),
               !ok
             );
             refreshInspector();
@@ -14850,22 +14700,22 @@ function refreshEditTab() {
           actionBtn.type = 'button';
           actionBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           actionBtn.textContent = hidden
-            ? t('mods.mapEditor.restore', 'Restore')
-            : t('mods.mapEditor.hide', 'Hide');
+            ? t('common.restore')
+            : t('mods.mapEditor.hide');
           actionBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             if (hidden) {
               const ok = restoreSpriteElement(sprite);
               logMapEditor('restoreButtonClick', { tileIndex, spriteIds: ids, ok });
               setStatusMessage(
-                ok ? t('mods.mapEditor.restoreOk', 'Sprite restored.') : t('mods.mapEditor.restoreFail', 'Could not restore sprite.'),
+                ok ? t('mods.mapEditor.restoreOk') : t('mods.mapEditor.restoreFail'),
                 !ok
               );
             } else {
               const ok = hideSpriteElement(sprite, tileIndex);
               logMapEditor('hideButtonClick', { tileIndex, spriteIds: ids, ok });
               setStatusMessage(
-                ok ? t('mods.mapEditor.hideOk', 'Sprite hidden (visual only).') : t('mods.mapEditor.hideFail', 'Sprite already hidden.'),
+                ok ? t('mods.mapEditor.hideOk') : t('mods.mapEditor.hideFail'),
                 !ok
               );
             }
@@ -14929,8 +14779,8 @@ function refreshEditTab() {
           const ok = moveAddedSpriteToFloorBelow(tileIndex, index, depth);
           setStatusMessage(
             ok
-              ? t('mods.mapEditor.moveToFloorBelowOk', 'Moved sprite to the floor-below layer.')
-              : t('mods.mapEditor.moveToFloorBelowFail', 'Could not move sprite.'),
+              ? t('mods.mapEditor.moveToFloorBelowOk')
+              : t('mods.mapEditor.moveToFloorBelowFail'),
             !ok
           );
           refreshInspector();
@@ -14956,19 +14806,17 @@ function refreshEditTab() {
           prevBtn.type = 'button';
           prevBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           prevBtn.textContent = '◀';
-          prevBtn.title = t('mods.mapEditor.spriteVariantPrev', 'Previous crop variant');
+          prevBtn.title = t('mods.mapEditor.spriteVariantPrev');
           prevBtn.addEventListener('click', (e) => { e.stopPropagation(); stepVariant(-1); });
           const label = document.createElement('span');
           label.className = 'me-sprite-offset-value';
           const curIdx = variants.findIndex((v) => spriteVariantKey(v) === spriteVariantKey(editConfig));
-          label.textContent = t('mods.mapEditor.spriteVariantLabel', 'Variant {n}/{total}')
-            .replace('{n}', String((curIdx < 0 ? 0 : curIdx) + 1))
-            .replace('{total}', String(variants.length));
+          label.textContent = t('mods.mapEditor.spriteVariantLabel', { n: (curIdx < 0 ? 0 : curIdx) + 1, total: variants.length });
           const nextBtn = document.createElement('button');
           nextBtn.type = 'button';
           nextBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           nextBtn.textContent = '▶';
-          nextBtn.title = t('mods.mapEditor.spriteVariantNext', 'Next crop variant');
+          nextBtn.title = t('mods.mapEditor.spriteVariantNext');
           nextBtn.addEventListener('click', (e) => { e.stopPropagation(); stepVariant(1); });
           group.append(prevBtn, label, nextBtn);
           offsetRow.append(group);
@@ -15010,12 +14858,12 @@ function refreshEditTab() {
           orderGroup.className = 'me-sprite-offset-group';
           const orderLabel = document.createElement('span');
           orderLabel.className = 'me-sprite-offset-value';
-          orderLabel.textContent = t('mods.mapEditor.floorBelowOrder', 'Order');
+          orderLabel.textContent = t('mods.mapEditor.floorBelowOrder');
           const upBtn = document.createElement('button');
           upBtn.type = 'button';
           upBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           upBtn.textContent = '▲';
-          upBtn.title = t('mods.mapEditor.floorBelowOrderUp', 'Render one step higher (over the sprite above it)');
+          upBtn.title = t('mods.mapEditor.floorBelowOrderUp');
           upBtn.disabled = fbIndex >= fbConfigs.length - 1;
           upBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -15025,7 +14873,7 @@ function refreshEditTab() {
           downBtn.type = 'button';
           downBtn.className = GAME_BTN + 'me-btn me-btn-compact';
           downBtn.textContent = '▼';
-          downBtn.title = t('mods.mapEditor.floorBelowOrderDown', 'Render one step lower (under the sprite below it)');
+          downBtn.title = t('mods.mapEditor.floorBelowOrderDown');
           downBtn.disabled = fbIndex <= 0;
           downBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -15044,16 +14892,16 @@ function refreshEditTab() {
             ok = moveFloorBelowSpriteToMain(tileIndex, fbIndex);
             setStatusMessage(
               ok
-                ? t('mods.mapEditor.moveToMainFloorOk', 'Moved sprite to the main layer.')
-                : t('mods.mapEditor.moveToMainFloorFail', 'Could not move sprite.'),
+                ? t('mods.mapEditor.moveToMainFloorOk')
+                : t('mods.mapEditor.moveToFloorBelowFail'),
               !ok
             );
           } else {
             ok = setFloorBelowSpriteDepth(tileIndex, fbIndex, depth);
             setStatusMessage(
               ok
-                ? t('mods.mapEditor.floorLevelChanged', 'Sprite moved to floor -{n}.').replace('{n}', String(depth))
-                : t('mods.mapEditor.moveToMainFloorFail', 'Could not move sprite.'),
+                ? t('mods.mapEditor.floorLevelChanged', { n: depth })
+                : t('mods.mapEditor.moveToFloorBelowFail'),
               !ok
             );
           }
@@ -15096,7 +14944,7 @@ function refreshEditTab() {
     if (floorBelowDomSprites.length || floorBelowLayer.length) {
       const separator = document.createElement('div');
       separator.className = 'me-sprite-list-separator';
-      separator.textContent = t('mods.mapEditor.floorBelowSeparator', 'Floor below');
+      separator.textContent = t('mods.mapEditor.floorBelowSeparator');
       spriteList.appendChild(separator);
 
       const usedFloorBelowConfig = new Set();
@@ -15142,7 +14990,7 @@ function refreshEditTab() {
       && !floorBelowDomSprites.length && !floorBelowLayer.length) {
       const empty = document.createElement('div');
       empty.className = 'me-muted me-sprite-empty';
-      empty.textContent = t('mods.mapEditor.noSprites', 'No sprites on this tile.');
+      empty.textContent = t('mods.mapEditor.noSprites');
       spriteList.appendChild(empty);
     }
   }
@@ -15201,32 +15049,28 @@ function buildInspectorContent() {
   contextActions.className = 'me-context-actions';
 
   const tileResetBtn = createPanelButton(
-    t('mods.mapEditor.tileReset', 'Reset tile'),
+    t('mods.mapEditor.tileReset'),
     () => {
       const tileIndex = editorState.selectedTileIndex;
       if (tileIndex == null) return;
       const ok = resetTileEdits(tileIndex);
       setMapEditorFeedback(
         ok
-          ? t('mods.mapEditor.tileResetOk', 'Tile {tile} reset to map default.')
-              .replace('{tile}', String(tileIndex))
-          : t('mods.mapEditor.tileResetFail', 'Nothing to reset on this tile.'),
+          ? t('mods.mapEditor.tileResetOk', { tile: tileIndex })
+          : t('mods.mapEditor.tileResetFail'),
         {
           isError: !ok,
           variant: ok ? 'success' : 'warning',
           toastMessage: ok
-            ? t('mods.mapEditor.toastTileResetOk', 'Tile reset.')
-            : t('mods.mapEditor.toastTileResetFail', 'Nothing to reset.')
+            ? t('mods.mapEditor.toastTileResetOk')
+            : t('mods.mapEditor.toastTileResetFail')
         }
       );
     },
     'me-btn me-btn-compact me-btn-muted'
   );
   tileResetBtn.id = 'map-editor-tile-reset-btn';
-  tileResetBtn.title = t(
-    'mods.mapEditor.tileResetTooltip',
-    'Restore hitbox, sprites, and creatures on this tile to map defaults'
-  );
+  tileResetBtn.title = t('mods.mapEditor.tileResetTooltip');
   tileResetBtn.hidden = true;
   contextActions.appendChild(tileResetBtn);
   contextLines.appendChild(contextActions);
@@ -15245,7 +15089,7 @@ function buildInspectorContent() {
 
   const hitboxEditTitle = document.createElement('div');
   hitboxEditTitle.className = 'me-section-title';
-  hitboxEditTitle.textContent = t('mods.mapEditor.hitboxTitle', 'Tile hitbox');
+  hitboxEditTitle.textContent = t('mods.mapEditor.hitboxTitle');
   hitboxEditSection.appendChild(hitboxEditTitle);
 
   const hitboxEditRow = document.createElement('div');
@@ -15253,22 +15097,22 @@ function buildInspectorContent() {
   hitboxEditRow.className = 'me-row';
 
   const hitboxBlockedBtn = createPanelButton(
-    t('mods.mapEditor.hitboxBlocked', 'Blocked'),
+    t('mods.mapEditor.hitboxBlocked'),
     () => {
       if (editorState.selectedTileIndex == null) return;
       setHitboxValue(editorState.selectedTileIndex, true);
-      setStatusMessage(t('mods.mapEditor.hitboxSetBlocked', 'Tile marked blocked.'));
+      setStatusMessage(t('mods.mapEditor.hitboxSetBlocked'));
     },
     'me-btn me-btn-compact'
   );
   hitboxBlockedBtn.id = 'map-editor-hitbox-blocked-btn';
 
   const hitboxWalkableBtn = createPanelButton(
-    t('mods.mapEditor.hitboxWalkable', 'Walkable'),
+    t('mods.mapEditor.hitboxWalkable'),
     () => {
       if (editorState.selectedTileIndex == null) return;
       setHitboxValue(editorState.selectedTileIndex, false);
-      setStatusMessage(t('mods.mapEditor.hitboxSetWalkable', 'Tile marked walkable.'));
+      setStatusMessage(t('mods.mapEditor.hitboxSetWalkable'));
     },
     'me-btn me-btn-compact'
   );
@@ -15297,18 +15141,18 @@ function buildInspectorContent() {
       updateHitboxOverlay();
     } else {
       removeHitboxOverlay();
-      setStatusMessage(t('mods.mapEditor.hitboxHidden', 'Hitbox overlay hidden.'));
+      setStatusMessage(t('mods.mapEditor.hitboxHidden'));
     }
   });
   overlayRow.append(
     overlayCheckbox,
-    document.createTextNode(t('mods.mapEditor.hitboxOverlay', 'Show hitbox overlay (red = blocked, green = walkable)'))
+    document.createTextNode(t('mods.mapEditor.hitboxOverlay'))
   );
   mapPanel.appendChild(overlayRow);
 
   const battleRulesSeparator = document.createElement('div');
   battleRulesSeparator.className = 'me-panel-separator';
-  battleRulesSeparator.textContent = t('mods.mapEditor.battleRulesTitle', 'Battle rules');
+  battleRulesSeparator.textContent = t('mods.mapEditor.battleRulesTitle');
   mapPanel.appendChild(battleRulesSeparator);
 
   const battleRulesSection = document.createElement('div');
@@ -15324,7 +15168,7 @@ function buildInspectorContent() {
   allyLimitInput.className = GAME_INPUT + 'me-input me-creature-input-compact';
   allyLimitInput.min = '1';
   allyLimitInput.max = '20';
-  allyLimitInput.placeholder = t('mods.mapEditor.allyLimit', 'Ally limit');
+  allyLimitInput.placeholder = t('mods.mapEditor.allyLimit');
   allyLimitInput.addEventListener('input', (e) => {
     e.stopPropagation();
     const parsed = Number(allyLimitInput.value);
@@ -15349,16 +15193,13 @@ function buildInspectorContent() {
       updatePlacementOverlay();
     } else {
       removePlacementOverlay();
-      setStatusMessage(t('mods.mapEditor.placementOverlayHidden', 'Ally placement overlay hidden.'));
+      setStatusMessage(t('mods.mapEditor.placementOverlayHidden'));
     }
   });
   placementOverlayRow.append(
     placementOverlayCheckbox,
     document.createTextNode(
-      t(
-        'mods.mapEditor.placementOverlay',
-        'Show ally spawn overlay (blue = allowed). Click tiles to toggle.'
-      )
+      t('mods.mapEditor.placementOverlay')
     )
   );
   battleRulesSection.appendChild(placementOverlayRow);
@@ -15374,75 +15215,60 @@ function buildInspectorContent() {
 
   const mapTitle = document.createElement('div');
   mapTitle.className = 'me-section-title';
-  mapTitle.textContent = t('mods.mapEditor.mapTitle', 'Map');
+  mapTitle.textContent = t('common.map');
   mapSection.appendChild(mapTitle);
 
   const restoreMapRow = document.createElement('div');
   restoreMapRow.className = 'me-row';
 
   const restoreMapBtn = createPanelButton(
-    t('mods.mapEditor.restoreMap', 'Restore map'),
+    t('mods.mapEditor.restoreMap'),
     () => restoreMapFromGame(),
     'me-btn me-btn-wide'
   );
   restoreMapBtn.id = 'map-editor-restore-map-btn';
-  restoreMapBtn.title = t('mods.mapEditor.restoreMapTooltip', 'Reload the current map from game data (discards live edits)');
+  restoreMapBtn.title = t('mods.mapEditor.restoreMapTooltip');
   restoreMapRow.appendChild(restoreMapBtn);
   mapSection.appendChild(restoreMapRow);
 
   const restoreMapHint = document.createElement('div');
   restoreMapHint.className = 'me-muted me-section-hint';
-  restoreMapHint.textContent = t(
-    'mods.mapEditor.restoreMapHint',
-    'Undoes your edits and reloads the map from game data. Closing the Map Editor also restores the original map.'
-  );
+  restoreMapHint.textContent = t('mods.mapEditor.restoreMapHint');
   mapSection.appendChild(restoreMapHint);
 
   const cleanMapRow = document.createElement('div');
   cleanMapRow.className = 'me-row';
 
   const cleanMapBtn = createPanelButton(
-    t('mods.mapEditor.cleanMap', 'Clean map'),
+    t('mods.mapEditor.cleanMap'),
     () => cleanMapFromEditor(),
     'me-btn me-btn-wide me-btn-muted'
   );
   cleanMapBtn.id = 'map-editor-clean-map-btn';
-  cleanMapBtn.title = t(
-    'mods.mapEditor.cleanMapTooltip',
-    'Hide all tile sprites, remove all creatures, and set every hitbox to walkable'
-  );
+  cleanMapBtn.title = t('mods.mapEditor.cleanMapTooltip');
   cleanMapRow.appendChild(cleanMapBtn);
   mapSection.appendChild(cleanMapRow);
 
   const cleanMapHint = document.createElement('div');
   cleanMapHint.className = 'me-muted me-section-hint';
-  cleanMapHint.textContent = t(
-    'mods.mapEditor.cleanMapHint',
-    'Hides every sprite on the map, removes all creatures from the battlefield, and makes all tiles walkable. Use Restore map to undo everything.'
-  );
+  cleanMapHint.textContent = t('mods.mapEditor.cleanMapHint');
   mapSection.appendChild(cleanMapHint);
 
   const hideNativeRow = document.createElement('div');
   hideNativeRow.className = 'me-row';
   const hideNativeBtn = createPanelButton(
-    t('mods.mapEditor.hideNativeSprites', 'Hide map sprites'),
+    t('mods.mapEditor.hideNativeSprites'),
     () => toggleHideNativeMapSprites(),
     'me-btn me-btn-wide me-btn-muted'
   );
   hideNativeBtn.id = 'map-editor-hide-native-btn';
-  hideNativeBtn.title = t(
-    'mods.mapEditor.hideNativeSpritesTooltip',
-    'Hide every original map sprite (tile layer and floor below) while keeping your custom sprites, hitboxes and creatures. Toggle to restore.'
-  );
+  hideNativeBtn.title = t('mods.mapEditor.hideNativeSpritesTooltip');
   hideNativeRow.appendChild(hideNativeBtn);
   mapSection.appendChild(hideNativeRow);
 
   const hideNativeHint = document.createElement('div');
   hideNativeHint.className = 'me-muted me-section-hint';
-  hideNativeHint.textContent = t(
-    'mods.mapEditor.hideNativeSpritesHint',
-    'Visual only — leaves custom sprites, hitboxes and creatures alone. Handy for building a scene on a blank map. Toggle again (or Restore map) to bring the sprites back.'
-  );
+  hideNativeHint.textContent = t('mods.mapEditor.hideNativeSpritesHint');
   mapSection.appendChild(hideNativeHint);
   mapPanel.appendChild(mapSection);
 
@@ -15467,10 +15293,7 @@ function buildInspectorContent() {
 
   const assetHint = document.createElement('div');
   assetHint.className = 'me-context-secondary';
-  assetHint.textContent = t(
-    'mods.mapEditor.assetHint',
-    'Expand to filter by region or map. Click a sprite to add it to the selected tile.'
-  );
+  assetHint.textContent = t('mods.mapEditor.assetHint');
   assetContextLines.appendChild(assetHint);
 
   assetContextCard.appendChild(assetContextLines);
@@ -15487,7 +15310,7 @@ function buildInspectorContent() {
   assetFilterToggle.className = 'me-section-title me-asset-filter-toggle';
   assetFilterToggle.setAttribute('aria-expanded', 'false');
   assetFilterToggle.setAttribute('aria-controls', 'map-editor-asset-map-filters');
-  assetFilterToggle.textContent = t('mods.mapEditor.assetFilterTitle', 'Maps by region');
+  assetFilterToggle.textContent = t('mods.mapEditor.assetFilterTitle');
   assetFilterFrame.appendChild(assetFilterToggle);
 
   const assetMapFilters = document.createElement('div');
@@ -15534,10 +15357,7 @@ function buildInspectorContent() {
 
   const creatureHint = document.createElement('div');
   creatureHint.className = 'me-context-secondary';
-  creatureHint.textContent = t(
-    'mods.mapEditor.creatureHint',
-    'Map filter (Asset list tab) applies here. Click a creature to place it as a villain on the selected tile.'
-  );
+  creatureHint.textContent = t('mods.mapEditor.creatureHint');
   creatureContextLines.appendChild(creatureHint);
 
   creatureContextCard.appendChild(creatureContextLines);
@@ -15550,7 +15370,7 @@ function buildInspectorContent() {
   creatureSearchInput.type = 'search';
   creatureSearchInput.id = 'map-editor-creature-search';
   creatureSearchInput.className = GAME_INPUT + 'me-input me-input-wide';
-  creatureSearchInput.placeholder = t('mods.mapEditor.creatureSearch', 'Search by name or ID…');
+  creatureSearchInput.placeholder = t('mods.mapEditor.creatureSearch');
   creatureSearchInput.value = editorState.creatureSearchQuery || '';
   creatureSearchInput.addEventListener('input', (e) => {
     e.stopPropagation();
@@ -15576,17 +15396,17 @@ function buildInspectorContent() {
 
   const exportTitle = document.createElement('div');
   exportTitle.className = 'me-section-title';
-  exportTitle.textContent = t('mods.mapEditor.fileManagementTitle', 'File Management');
+  exportTitle.textContent = t('mods.mapEditor.fileManagementTitle');
   exportSection.appendChild(exportTitle);
 
   const exportMapRow = document.createElement('div');
   exportMapRow.className = 'me-row';
   const exportMapBtn = createPanelButton(
-    t('mods.mapEditor.exportMapJson', 'Export Map (JSON)'),
+    t('mods.mapEditor.exportMapJson'),
     async () => {
       const bundle = buildFullMapExport();
       if (!bundle) {
-        setStatusMessage(t('mods.mapEditor.noRoom', 'No room loaded — open a map first.'), true);
+        setStatusMessage(t('mods.mapEditor.noRoom'), true);
         return;
       }
       const json = JSON.stringify(bundle, null, 2);
@@ -15596,11 +15416,8 @@ function buildInspectorContent() {
       const copied = await copyTextToClipboard(json);
       setStatusMessage(
         downloaded || copied
-          ? t(
-            'mods.mapEditor.exportMapJsonOk',
-            'Map exported — downloaded{copiedSuffix}. Others can Import it, or merge questExport into assets/quests/*.json.'
-          ).replace('{copiedSuffix}', copied ? t('mods.mapEditor.exportMapJsonCopiedSuffix', ' and copied to clipboard') : '')
-          : t('mods.mapEditor.exportMapJsonFail', 'Could not export map JSON.'),
+          ? t('mods.mapEditor.exportMapJsonOk', { copiedSuffix: copied ? t('mods.mapEditor.exportMapJsonCopiedSuffix') : '' })
+          : t('mods.mapEditor.exportMapJsonFail'),
         !downloaded && !copied
       );
       logMapEditor('exportMapJson', { downloaded, copied, roomId: bundle.roomId, hasQuestExport: !!bundle.questExport });
@@ -15626,34 +15443,31 @@ function buildInspectorContent() {
 
   const importMapTextarea = document.createElement('textarea');
   importMapTextarea.className = GAME_INPUT + 'me-input me-input-wide me-textarea';
-  importMapTextarea.placeholder = t('mods.mapEditor.importMapPlaceholder', 'Paste map JSON here…');
+  importMapTextarea.placeholder = t('mods.mapEditor.importMapPlaceholder');
   importMapPanel.appendChild(importMapTextarea);
 
   const importMapActionsRow = document.createElement('div');
   importMapActionsRow.className = 'me-row';
 
   const importMapConfirmBtn = createPanelButton(
-    t('mods.mapEditor.importMapConfirm', 'Import'),
+    t('mods.mapEditor.importMapConfirm'),
     async () => {
       const text = importMapTextarea.value.trim();
       if (!text) {
-        setStatusMessage(t('mods.mapEditor.importMapJsonInvalid', 'Could not read that — not valid JSON.'), true);
+        setStatusMessage(t('mods.mapEditor.importMapJsonInvalid'), true);
         return;
       }
       let bundle;
       try {
         bundle = JSON.parse(text);
       } catch (e) {
-        setStatusMessage(t('mods.mapEditor.importMapJsonInvalid', 'Could not read that — not valid JSON.'), true);
+        setStatusMessage(t('mods.mapEditor.importMapJsonInvalid'), true);
         return;
       }
       const payload = resolveMapImportPayload(bundle);
       if (!payload) {
         setStatusMessage(
-          t(
-            'mods.mapEditor.importMapJsonWrongFormat',
-            'That isn’t a map export Map Editor can import — paste the JSON from someone else’s "Export Map (JSON)".'
-          ),
+          t('mods.mapEditor.importMapJsonWrongFormat'),
           true
         );
         return;
@@ -15667,7 +15481,7 @@ function buildInspectorContent() {
   );
 
   const importMapCancelBtn = createPanelButton(
-    t('common.cancel', 'Cancel'),
+    t('common.cancel'),
     () => {
       importMapPanel.style.display = 'none';
       importMapTextarea.value = '';
@@ -15681,7 +15495,7 @@ function buildInspectorContent() {
   const importMapRow = document.createElement('div');
   importMapRow.className = 'me-row';
   const importMapToggleBtn = createPanelButton(
-    t('mods.mapEditor.importMapJson', 'Import Map (JSON)'),
+    t('mods.mapEditor.importMapJson'),
     () => {
       const opening = importMapPanel.style.display === 'none';
       importMapPanel.style.display = opening ? 'flex' : 'none';
@@ -15694,10 +15508,7 @@ function buildInspectorContent() {
 
   const importMapHint = document.createElement('div');
   importMapHint.className = 'me-section-hint';
-  importMapHint.textContent = t(
-    'mods.mapEditor.importMapHint',
-    'Paste a map JSON someone shared with you (from their "Export Map (JSON)" above) to load their exact map.'
-  );
+  importMapHint.textContent = t('mods.mapEditor.importMapHint');
   exportSection.appendChild(importMapHint);
   exportSection.appendChild(importMapPanel);
 
@@ -15716,15 +15527,12 @@ function buildInspectorContent() {
 
   const localTitle = document.createElement('div');
   localTitle.className = 'me-section-title';
-  localTitle.textContent = t('mods.mapEditor.workshopMySaves', 'My saves');
+  localTitle.textContent = t('mods.mapEditor.workshopMySaves');
   localSection.appendChild(localTitle);
 
   const localHint = document.createElement('div');
   localHint.className = 'me-section-hint';
-  localHint.textContent = t(
-    'mods.mapEditor.workshopMySavesHint',
-    'Click a save to select it, then Load or Save. Double-click a save to load it.'
-  );
+  localHint.textContent = t('mods.mapEditor.workshopMySavesHint');
   localSection.appendChild(localHint);
 
   const nameRow = document.createElement('div');
@@ -15737,7 +15545,7 @@ function buildInspectorContent() {
   saveNameInput.id = 'map-editor-save-name';
   saveNameInput.className = GAME_INPUT + 'me-input me-input-wide';
   saveNameInput.maxLength = 64;
-  saveNameInput.placeholder = t('mods.mapEditor.saveNamePlaceholder', 'Save name…');
+  saveNameInput.placeholder = t('mods.mapEditor.saveNamePlaceholder');
   saveNameInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -15754,15 +15562,15 @@ function buildInspectorContent() {
   sessionRow.style.display = 'none';
 
   const saveBtn = createPanelButton(
-    t('common.save', 'Save'),
+    t('common.save'),
     () => saveMapSession(),
     'me-btn'
   );
   saveBtn.id = 'map-editor-save-btn';
-  saveBtn.title = t('mods.mapEditor.saveTooltip', 'Save edits for this map');
+  saveBtn.title = t('mods.mapEditor.saveTooltip');
 
   const loadBtn = createPanelButton(
-    t('mods.mapEditor.load', 'Load'),
+    t('mods.mapEditor.load'),
     () => loadSelectedLocalSave(),
     'me-btn'
   );
@@ -15775,27 +15583,24 @@ function buildInspectorContent() {
   clearSaveBtn.id = 'map-editor-clear-save-btn';
   clearSaveBtn.style.display = 'none';
   attachInlineConfirm(clearSaveBtn, {
-    baseText: t('mods.mapEditor.clearSave', 'Clear save'),
+    baseText: t('mods.mapEditor.clearSave'),
     confirmText: () => (getSelectedLocalSaveEntry()
-      ? t('mods.mapEditor.clearSaveConfirmInline', 'Confirm delete?')
-      : t('mods.mapEditor.clearSaveConfirmAllInline', 'Confirm delete ALL?')),
+      ? t('mods.mapEditor.clearSaveConfirmInline')
+      : t('mods.mapEditor.clearSaveConfirmAllInline')),
     onConfirm: () => {
       const selectedEntry = getSelectedLocalSaveEntry();
       if (selectedEntry) {
         clearMapSession(selectedEntry.roomId, selectedEntry.save.id);
         setStatusMessage(
-          tReplace(
-            'mods.mapEditor.clearSaveNamedSuccess',
-            { name: selectedEntry.save.name },
-            'Deleted save "{name}".'
-          )
+          t('mods.mapEditor.clearSaveNamedSuccess',
+            { name: selectedEntry.save.name })
         );
         return;
       }
       const room = getCurrentRoom();
       if (!room?.id) return;
       clearMapSession(room.id);
-      setStatusMessage(t('mods.mapEditor.clearSaveSuccess', 'Cleared all saves for this map.'));
+      setStatusMessage(t('mods.mapEditor.clearSaveSuccess'));
     }
   });
 
@@ -15816,25 +15621,19 @@ function buildInspectorContent() {
   const backupRow = document.createElement('div');
   backupRow.className = 'me-row';
   const backupBtn = createPanelButton(
-    t('mods.mapEditor.workshopBackupSaves', 'Backup all saves'),
+    t('mods.mapEditor.workshopBackupSaves'),
     () => downloadLocalSavesBackup(),
     'me-btn'
   );
   backupBtn.id = 'map-editor-backup-saves-btn';
-  backupBtn.title = t(
-    'mods.mapEditor.workshopBackupSavesTooltip',
-    'Download every save on every map as one JSON file'
-  );
+  backupBtn.title = t('mods.mapEditor.workshopBackupSavesTooltip');
   const restoreBtn = createPanelButton(
-    t('mods.mapEditor.workshopRestoreSaves', 'Restore saves'),
+    t('mods.mapEditor.workshopRestoreSaves'),
     () => pickAndRestoreLocalSavesBackup(),
     'me-btn'
   );
   restoreBtn.id = 'map-editor-restore-saves-btn';
-  restoreBtn.title = t(
-    'mods.mapEditor.workshopRestoreSavesTooltip',
-    'Load a backup file. Adds missing saves and updates older copies; never deletes.'
-  );
+  restoreBtn.title = t('mods.mapEditor.workshopRestoreSavesTooltip');
   backupBtn.style.flex = '1 1 0';
   restoreBtn.style.flex = '1 1 0';
   backupRow.append(backupBtn, restoreBtn);
@@ -15846,7 +15645,7 @@ function buildInspectorContent() {
 
   const uploadTitle = document.createElement('div');
   uploadTitle.className = 'me-section-title';
-  uploadTitle.textContent = t('mods.mapEditor.workshopUploadTitle', 'Upload to workshop');
+  uploadTitle.textContent = t('mods.mapEditor.workshopUploadTitle');
   uploadSection.appendChild(uploadTitle);
 
   const uploadHint = document.createElement('div');
@@ -15859,7 +15658,7 @@ function buildInspectorContent() {
   uploadTitleInput.id = 'map-editor-workshop-title';
   uploadTitleInput.className = GAME_INPUT + 'me-input me-input-wide';
   uploadTitleInput.maxLength = WORKSHOP_TITLE_MAX_LENGTH;
-  uploadTitleInput.placeholder = t('mods.mapEditor.workshopTitlePlaceholder', 'Map title…');
+  uploadTitleInput.placeholder = t('mods.mapEditor.workshopTitlePlaceholder');
   uploadTitleInput.value = editorState.workshopUploadTitle || '';
   uploadTitleInput.addEventListener('input', (e) => {
     e.stopPropagation();
@@ -15872,7 +15671,7 @@ function buildInspectorContent() {
   uploadDescriptionInput.className = GAME_INPUT + 'me-input me-workshop-description';
   uploadDescriptionInput.maxLength = WORKSHOP_DESCRIPTION_MAX_LENGTH;
   uploadDescriptionInput.rows = 2;
-  uploadDescriptionInput.placeholder = t('mods.mapEditor.workshopDescriptionPlaceholder', 'Short description (optional)…');
+  uploadDescriptionInput.placeholder = t('mods.mapEditor.workshopDescriptionPlaceholder');
   uploadDescriptionInput.value = editorState.workshopUploadDescription || '';
   uploadDescriptionInput.addEventListener('input', (e) => {
     e.stopPropagation();
@@ -15883,7 +15682,7 @@ function buildInspectorContent() {
   const uploadRow = document.createElement('div');
   uploadRow.className = 'me-row';
   const uploadBtn = createPanelButton(
-    t('mods.mapEditor.workshopUpload', 'Upload map'),
+    t('mods.mapEditor.workshopUpload'),
     () => { void uploadMapToWorkshop(); },
     'me-btn me-btn-wide'
   );
@@ -15893,10 +15692,7 @@ function buildInspectorContent() {
 
   const uploadRulesHint = document.createElement('div');
   uploadRulesHint.className = 'me-section-hint';
-  uploadRulesHint.textContent = t(
-    'mods.mapEditor.workshopUploadRulesHint',
-    'Include at least one villain (map creatures or ones you placed in the editor). Max 3 workshop maps per player.'
-  );
+  uploadRulesHint.textContent = t('mods.mapEditor.workshopUploadRulesHint');
   uploadSection.appendChild(uploadRulesHint);
   workshopBody.appendChild(uploadSection);
 
@@ -15908,11 +15704,11 @@ function buildInspectorContent() {
 
   const catalogTitle = document.createElement('div');
   catalogTitle.className = 'me-section-title';
-  catalogTitle.textContent = t('mods.mapEditor.workshopCatalogTitle', 'Workshop maps');
+  catalogTitle.textContent = t('mods.mapEditor.workshopCatalogTitle');
   catalogHeader.appendChild(catalogTitle);
 
   const refreshBtn = createPanelButton(
-    t('common.refresh', 'Refresh'),
+    t('common.refresh'),
     () => { void fetchWorkshopCatalog(true); },
     'me-btn me-btn-compact'
   );
@@ -15921,10 +15717,7 @@ function buildInspectorContent() {
 
   const catalogHint = document.createElement('div');
   catalogHint.className = 'me-section-hint';
-  catalogHint.textContent = t(
-    'mods.mapEditor.workshopCatalogHint',
-    'Click a map to battle. Open its base map first if prompted.'
-  );
+  catalogHint.textContent = t('mods.mapEditor.workshopCatalogHint');
   catalogSection.appendChild(catalogHint);
 
   const catalogGridBody = document.createElement('div');
@@ -16045,14 +15838,14 @@ function handleMapEditorAssetFloorHotkey(tileIndex, direction) {
 
   if (target.kind === 'main') {
     if (direction < 0) {
-      setStatusMessage(t('mods.mapEditor.hotkeyFloorTopAlready', 'Asset is already on the main layer (floor 0).'));
+      setStatusMessage(t('mods.mapEditor.hotkeyFloorTopAlready'));
       return true;
     }
     ok = moveAddedSpriteToFloorBelow(tileIndex, target.layerIndex, 1);
     if (ok) {
       const fb = editorEdits.addedFloorBelowConfigs[tileIndex] || [];
       nextEditing = { tileIndex, fromId: liveId, fbIndex: fb.length - 1, floorBelow: true };
-      setStatusMessage(t('mods.mapEditor.hotkeyFloorDownFirst', 'Asset moved to floor -1.'));
+      setStatusMessage(t('mods.mapEditor.hotkeyFloorDownFirst'));
     }
   } else {
     const configs = editorEdits.addedFloorBelowConfigs[tileIndex] || [];
@@ -16062,26 +15855,26 @@ function handleMapEditorAssetFloorHotkey(tileIndex, direction) {
 
     if (direction > 0) {
       if (depth >= 9) {
-        setStatusMessage(t('mods.mapEditor.hotkeyFloorBottomAlready', 'Asset is already on the lowest floor (-9).'));
+        setStatusMessage(t('mods.mapEditor.hotkeyFloorBottomAlready'));
         return true;
       }
       ok = setFloorBelowSpriteDepth(tileIndex, target.fbIndex, depth + 1);
       if (ok) {
         nextEditing = { tileIndex, fromId: liveId, fbIndex: target.fbIndex, floorBelow: true };
-        setStatusMessage(t('mods.mapEditor.hotkeyFloorSet', 'Asset moved to floor -{n}.').replace('{n}', String(depth + 1)));
+        setStatusMessage(t('mods.mapEditor.hotkeyFloorSet', { n: depth + 1 }));
       }
     } else if (depth <= 1) {
       ok = moveFloorBelowSpriteToMain(tileIndex, target.fbIndex);
       if (ok) {
         const layerIndex = findTopAddedMainLayerIndex(tileIndex);
         nextEditing = layerIndex != null ? { tileIndex, fromId: liveId, layerIndex } : null;
-        setStatusMessage(t('mods.mapEditor.hotkeyFloorUpMain', 'Asset moved to the main layer (floor 0).'));
+        setStatusMessage(t('mods.mapEditor.hotkeyFloorUpMain'));
       }
     } else {
       ok = setFloorBelowSpriteDepth(tileIndex, target.fbIndex, depth - 1);
       if (ok) {
         nextEditing = { tileIndex, fromId: liveId, fbIndex: target.fbIndex, floorBelow: true };
-        setStatusMessage(t('mods.mapEditor.hotkeyFloorSet', 'Asset moved to floor -{n}.').replace('{n}', String(depth - 1)));
+        setStatusMessage(t('mods.mapEditor.hotkeyFloorSet', { n: depth - 1 }));
       }
     }
   }
@@ -16098,8 +15891,8 @@ function deleteMapEditorCreatureViaHotkey(tileIndex) {
   const ok = clearActorOnTile(tileIndex);
   setStatusMessage(
     ok
-      ? t('mods.mapEditor.removeCreatureOk', 'Creature removed from tile {tile}.').replace('{tile}', String(tileIndex))
-      : t('mods.mapEditor.removeCreatureFail', 'Could not remove creature.'),
+      ? t('mods.mapEditor.removeCreatureOk', { tile: tileIndex })
+      : t('mods.mapEditor.removeCreatureFail'),
     !ok
   );
   if (ok) {
@@ -16136,8 +15929,8 @@ function handleMapEditorAssetDeleteHotkey(tileIndex) {
     }
     setStatusMessage(
       ok
-        ? t('mods.mapEditor.hotkeyAssetDeleted', 'Asset deleted.')
-        : t('mods.mapEditor.hotkeyAssetDeleteFail', 'Could not delete asset.'),
+        ? t('mods.mapEditor.hotkeyAssetDeleted')
+        : t('mods.mapEditor.hotkeyAssetDeleteFail'),
       !ok
     );
     if (ok) {
@@ -16176,7 +15969,7 @@ function handleMapEditorTileKeyboardNav(event) {
     if (isMapEditorLiveBattleActive()) {
       event.preventDefault();
       setStatusMessage(
-        t('mods.mapEditor.hotkeyBattleLive', 'Pause the battle before editing tile assets.'),
+        t('mods.mapEditor.hotkeyBattleLive'),
         true
       );
       return;
@@ -16492,10 +16285,7 @@ function lockPlayModeSelector() {
   const btn = findPlayModeSelectorButton();
   if (!btn) return false;
 
-  const tooltip = t(
-    'mods.mapEditor.playModeLockedTooltip',
-    'Close the Map Editor to change game mode.'
-  );
+  const tooltip = t('mods.mapEditor.playModeLockedTooltip');
 
   if (!btn.hasAttribute(PLAY_MODE_LOCK_ATTR)) {
     btn.setAttribute(PLAY_MODE_LOCK_ATTR, '1');
@@ -16674,10 +16464,7 @@ function shouldKeepMapSelectorLocked() {
 
 function lockMapSelectorOnButton(btn) {
   if (!btn) return false;
-  const tooltip = t(
-    'mods.mapEditor.mapSelectorLockedTooltip',
-    'Leave the workshop map before changing maps.'
-  );
+  const tooltip = t('mods.mapEditor.mapSelectorLockedTooltip');
   if (!btn.hasAttribute(MAP_SELECTOR_LOCK_ATTR)) {
     btn.setAttribute(MAP_SELECTOR_LOCK_ATTR, '1');
     btn.dataset.mapEditorMapPrevDisabled = btn.disabled ? '1' : '0';
@@ -18090,13 +17877,13 @@ function createPanel() {
 
   const titleEl = document.createElement('div');
   titleEl.className = 'me-title pixel-font-16 text-whiteBrightest';
-  titleEl.textContent = t('mods.mapEditor.title', 'Map Editor');
+  titleEl.textContent = t('mods.mapEditor.modName');
 
   const headerActions = document.createElement('div');
   headerActions.className = 'me-header-actions';
 
   const closeBtn = window.BAPanelStyle.closeButton({
-    title: t('common.close', 'Close'),
+    title: t('common.close'),
     className: 'me-icon-btn',
     onClick: (e) => {
       e.stopPropagation();
@@ -18122,7 +17909,7 @@ function createPanel() {
     dragHandle: header,
     dragIgnore: '.me-tab-bar',
     limits: () => PANEL_LAYOUT,
-    resizeLabel: t('common.resize', 'Resize'),
+    resizeLabel: t('common.resize'),
     onSave: savePanelLayout
   });
 
@@ -18250,8 +18037,8 @@ function initMapEditorButton() {
 
   api.ui.addButton({
     id: BUTTON_ID,
-    text: t('mods.mapEditor.buttonText', 'Map Editor'),
-    tooltip: t('mods.mapEditor.buttonTooltip', 'Edit maps, sprites, villains, and workshop battles'),
+    text: t('mods.mapEditor.modName'),
+    tooltip: t('mods.mapEditor.buttonTooltip'),
     modId: MOD_ID,
     primary: false,
     onClick: toggleMapEditor

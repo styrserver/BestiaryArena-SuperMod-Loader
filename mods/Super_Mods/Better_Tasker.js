@@ -25,25 +25,7 @@ const TASKER_TOGGLE_ID = `${MOD_ID}-toggle-button`;
 const TASKER_NEXT_TASK_TIMER_ID = `${MOD_ID}-next-task-timer`;
 
 // Translation helper
-const t = (key) => {
-    if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-        return api.i18n.t(key);
-    }
-    if (typeof context !== 'undefined' && context.api && context.api.i18n && context.api.i18n.t) {
-        return context.api.i18n.t(key);
-    }
-    // Fallback to key if translation API is not available
-    return key;
-};
-
-// Helper for dynamic translation with placeholders
-const tReplace = (key, replacements) => {
-    let text = t(key);
-    Object.entries(replacements).forEach(([placeholder, value]) => {
-        text = text.replace(`{${placeholder}}`, value);
-    });
-    return text;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 function isGazerCreature(creatureName, gameId = null) {
     const db = window.creatureDatabase;
@@ -542,7 +524,7 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
     mapSelect.className = 'ba-select pixel-font-14';
     menu.body.appendChild(mapSelect);
     const refillCheckbox = menu.check(
-        t('mods.betterTasker.autoRefillStamina'),
+        t('common.autoRefillStamina'),
         existing.autoRefillStamina !== undefined ? existing.autoRefillStamina : settings.autoRefillStamina
     );
 
@@ -561,7 +543,7 @@ function createCreatureContextMenu(creatureName, x, y, onClose) {
         for (const i of allowedFloors) {
             const optionElement = document.createElement('option');
             optionElement.value = String(i);
-            optionElement.textContent = t('common.floorN').replace('{n}', i);
+            optionElement.textContent = t('common.floorN', { n: i });
             floorSelect.appendChild(optionElement);
         }
         floorSelect.value = String(clampToAllowedFloor(preferredFloor));
@@ -3070,7 +3052,7 @@ function createSettingsButton() {
 
 // Create the toggle button
 function createToggleButton() {
-    return createStyledButton(TASKER_TOGGLE_ID, t('mods.betterTasker.disabled'), 'red', () => {
+    return createStyledButton(TASKER_TOGGLE_ID, t('common.disabled'), 'red', () => {
         console.log('[Better Tasker] Toggle button clicked');
         toggleTasker();
     });
@@ -3271,7 +3253,7 @@ function updateToggleButton() {
     
     switch (taskerState) {
         case TASKER_STATES.DISABLED:
-            toggleButton.textContent = t('mods.betterTasker.disabled');
+            toggleButton.textContent = t('common.disabled');
             toggleButton.className = 'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-red active:frame-pressed-1-red surface-red gap-1 px-1 py-0.5 pixel-font-16 flex-1 text-whiteHighlight';
             break;
         case TASKER_STATES.NEW_TASK_ONLY:
@@ -4245,7 +4227,7 @@ function createGeneralSettings() {
     `;
     
     const title = document.createElement('h3');
-    title.textContent = t('mods.betterTasker.defaultSettings');
+    title.textContent = t('common.defaultSettings');
     title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
@@ -4264,7 +4246,7 @@ function createGeneralSettings() {
     // Setup method selection
     const setupMethodDiv = createDropdownSetting(
         'setupMethod',
-        t('mods.betterTasker.setupMethod'),
+        t('common.setupMethod'),
         '',
         '',
         []
@@ -4278,14 +4260,14 @@ function createGeneralSettings() {
         t('mods.betterTasker.defaultFloor'),
         '',
         String(getDefaultTaskerFloor(loadSettings())),
-        Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: t('common.floorN').replace('{n}', i) }))
+        Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: t('common.floorN', { n: i }) }))
     );
     settingsWrapper.appendChild(defaultFloorDiv);
 
     // Auto-refill Stamina setting
     const staminaRefillSetting = createCheckboxSetting(
         'autoRefillStamina',
-        t('mods.betterTasker.autoRefillStamina'),
+        t('common.autoRefillStamina'),
         '',
         false
     );
@@ -4294,7 +4276,7 @@ function createGeneralSettings() {
     // Faster Autoplay setting
     const fasterAutoplaySetting = createCheckboxSetting(
         'fasterAutoplay',
-        t('mods.betterTasker.fasterAutoplay'),
+        t('common.fasterAutoplay'),
         '',
         false
     );
@@ -4312,7 +4294,7 @@ function createGeneralSettings() {
     // Enable Autoplant setting
     const dragonPlantSetting = createCheckboxSetting(
         'enableDragonPlant',
-        t('mods.betterTasker.enableAutoplant'),
+        t('common.enableAutoplant'),
         '',
         false
     );
@@ -4508,7 +4490,7 @@ function createMonsterSelectionSettings() {
         const hasUnselected = totalCreatures > 0 && selectedCount < totalCreatures;
         warning.style.display = hasUnselected ? 'block' : 'none';
         if (hasUnselected) {
-            window.BANativeIcon.setText(warning, tReplace('mods.betterTasker.warningUnselectedCreatures', {
+            window.BANativeIcon.setText(warning, t('mods.betterTasker.warningUnselectedCreatures', {
                 selectedCount: selectedCount,
                 totalCreatures: totalCreatures
             }));
@@ -8613,10 +8595,7 @@ function armHuntingShopConfirm(wrap, qty) {
     disarmHuntingShopConfirm();
     const price = Number(wrap.dataset.price) || 1;
     const amount = Number(wrap.dataset.amount) || 1;
-    const message = t('mods.betterTasker.huntShopConfirmBuy')
-        .replace('{quantity}', String(qty * amount))
-        .replace('{itemName}', pluralizeHuntingShopItemName(wrap.dataset.itemKey, getHuntingShopItemName(wrap.closest('tr')), qty * amount))
-        .replace('{cost}', String(qty * price));
+    const message = t('mods.betterTasker.huntShopConfirmBuy', { quantity: qty * amount, itemName: pluralizeHuntingShopItemName(wrap.dataset.itemKey, getHuntingShopItemName(wrap.closest('tr')), qty * amount), cost: qty * price });
     showHuntingShopTooltipText(wrap, message, '#ff4d4d');
     const button = wrap.querySelector('button');
     button.style.boxShadow = '0 0 8px rgba(50, 205, 50, 0.6)';
@@ -8695,10 +8674,7 @@ function createHuntingShopWrap(itemKey, price, amount) {
             huntShopBusy = false;
             input.value = '1';
             if (bought > 0) {
-                showHuntingShopTooltipText(wrap, t('mods.betterTasker.huntShopSuccessBuy')
-                    .replace('{quantity}', String(bought * unitAmount))
-                    .replace('{itemName}', pluralizeHuntingShopItemName(itemKey, itemName, bought * unitAmount))
-                    .replace('{cost}', String(bought * unitPrice)), '#32cd32', 5000);
+                showHuntingShopTooltipText(wrap, t('mods.betterTasker.huntShopSuccessBuy', { quantity: bought * unitAmount, itemName: pluralizeHuntingShopItemName(itemKey, itemName, bought * unitAmount), cost: bought * unitPrice }), '#32cd32', 5000);
             }
             scheduleHuntingShopEnhance();
         }

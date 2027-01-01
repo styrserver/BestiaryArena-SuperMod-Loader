@@ -48,20 +48,11 @@ const safeAccess = (obj, path) => {
 };
 
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 
 function isSetupShortcutsAndHoverEnabled() {
   return window.betterUIConfig?.enableSetupShortcutsAndHover !== false;
 }
-
-// Helper for dynamic translation with placeholders
-const tReplace = (key, replacements) => {
-  let text = t(key);
-  Object.entries(replacements).forEach(([placeholder, value]) => {
-    text = text.replace(`{${placeholder}}`, value);
-  });
-  return text;
-};
 
 // Calculate tier from monster stats
 function calculateTierFromStats(monster) {
@@ -268,7 +259,7 @@ function getEnemyTeamConfigForRoom(mapId) {
 }
 
 function formatSetupCreatureCount(current, max) {
-  return tReplace('mods.setupManager.creatureCount', { current, max });
+  return t('mods.setupManager.creatureCount', { current, max });
 }
 
 // Get current number of creatures placed on the board
@@ -435,7 +426,7 @@ function saveTeamSetup(mapId, name, setup) {
   
   // Check if we've reached the maximum number of setups for this map
   if (config.savedSetups[mapId].length >= config.maxSetupsPerMap) {
-    showNotification(tReplace('mods.setupManager.maxTeamsReached', { max: config.maxSetupsPerMap }), 'error');
+    showNotification(t('mods.setupManager.maxTeamsReached', { max: config.maxSetupsPerMap }), 'error');
     return false;
   }
   
@@ -471,7 +462,7 @@ function renameTeamSetup(mapId, oldName, newName) {
   }
 
   if (trimmedName.length > config.setupNameMaxLength) {
-    showNotification(tReplace('mods.setupManager.nameTooLong', { max: config.setupNameMaxLength }), 'error');
+    showNotification(t('mods.setupManager.nameTooLong', { max: config.setupNameMaxLength }), 'error');
     return false;
   }
 
@@ -603,7 +594,7 @@ function setupMatchesAutoSetup(mapId, savedSetup) {
 }
 
 function formatSetupNameWithAutoSetupMatch(setupName) {
-  return tReplace('mods.setupManager.setupMatchesAutoSetupLabel', { name: setupName });
+  return t('mods.setupManager.setupMatchesAutoSetupLabel', { name: setupName });
 }
 
 /** Auto-setup matches first; otherwise keep original relative order. */
@@ -841,7 +832,7 @@ function loadTeamAndNotify(mapId, setupName) {
     const displayName = setupName === 'Auto-Setup'
       ? t('common.autoSetup')
       : setupName;
-    showNotification(tReplace('mods.setupManager.teamLoaded', { name: displayName }), 'success');
+    showNotification(t('common.successfullyLoaded', { name: displayName }), 'success');
     return true;
   }
 
@@ -1895,7 +1886,7 @@ function saveCurrentBoardSetup(mapId, name) {
   }
 
   if (trimmedName.length > config.setupNameMaxLength) {
-    showNotification(tReplace('mods.setupManager.nameTooLong', { max: config.setupNameMaxLength }), 'error');
+    showNotification(t('mods.setupManager.nameTooLong', { max: config.setupNameMaxLength }), 'error');
     return false;
   }
 
@@ -1908,7 +1899,7 @@ function saveCurrentBoardSetup(mapId, name) {
   const duplicateName = findDuplicateSavedSetupName(mapId, currentSetup);
   if (duplicateName) {
     showNotification(
-      tReplace('mods.setupManager.duplicateSetupNamed', { name: duplicateName }),
+      t('mods.setupManager.duplicateSetupNamed', { name: duplicateName }),
       'warning'
     );
     return false;
@@ -1996,7 +1987,7 @@ function createCurrentBoardCard(mapId) {
     const duplicateWarning = document.createElement('span');
     duplicateWarning.setAttribute('aria-label', t('mods.setupManager.duplicateSetup'));
     duplicateWarning.title = duplicateName
-      ? tReplace('mods.setupManager.duplicateSetupNamed', { name: duplicateName })
+      ? t('mods.setupManager.duplicateSetupNamed', { name: duplicateName })
       : t('mods.setupManager.duplicateSetup');
     duplicateWarning.replaceChildren(window.BANativeIcon.el('exclamationmark', 16));
     duplicateWarning.style.cssText = `
@@ -2029,7 +2020,7 @@ function createCurrentBoardCard(mapId) {
     saveButton.style.cursor = 'not-allowed';
     if (isDuplicateSetup) {
       saveButton.title = duplicateName
-        ? tReplace('mods.setupManager.duplicateSetupNamed', { name: duplicateName })
+        ? t('mods.setupManager.duplicateSetupNamed', { name: duplicateName })
         : t('mods.setupManager.duplicateSetup');
     }
   }
@@ -2343,7 +2334,7 @@ function showSetupManagerModal() {
     
     // Create the modal
     activeModal = api.ui.components.createModal({
-      title: `${t('mods.setupManager.setupManager')} - ${mapName}`,
+      title: `${t('common.setupManager')} - ${mapName}`,
       width: modalDimensions.width,
       height: modalDimensions.height,
       content: content,
@@ -2422,7 +2413,7 @@ function showNotesModal(mapId, setupName, setupData) {
     
     // Create modal (matching setup manager modal structure)
     activeModal = api.ui.components.createModal({
-      title: tReplace('mods.setupManager.notesModalTitle', { name: setupName }),
+      title: t('mods.setupManager.notesModalTitle', { name: setupName }),
       width: modalDimensions.width,
       height: modalDimensions.height,
       content: content,
@@ -3160,7 +3151,7 @@ function createSetupManagerButton() {
   try {
     const button = api.ui.addButton({
       id: BUTTON_ID,
-      text: t('mods.setupManager.setupManager'),
+      text: t('common.setupManager'),
       tooltip: t('mods.setupManager.buttonTooltip'),
       modId: MOD_ID,
       primary: false,
@@ -3521,7 +3512,7 @@ function addCustomTooltipToPortrait(portrait, level, hp, ad, ap, armor, magicRes
     console.error('Error adding custom tooltip to portrait:', error);
     // Fallback to simple title tooltip
     const { hp = 0, ad = 0, ap = 0, armor = 0, magicResist = 0 } = { hp, ad, ap, armor, magicResist };
-    let tooltipText = `${tReplace('mods.setupManager.tooltipLevel', { level })}\n${tReplace('mods.setupManager.tooltipStatsFallback', { ad, ap, hp, armor, magicResist })}`;
+    let tooltipText = `${t('mods.setupManager.tooltipLevel', { level })}\n${t('mods.setupManager.tooltipStatsFallback', { ad, ap, hp, armor, magicResist })}`;
     if (isModified) {
       tooltipText += `\n${t('mods.setupManager.modified')}`;
     }

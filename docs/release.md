@@ -36,7 +36,7 @@ you are building.
    - [`tools/check-patch-notes.mjs`](../tools/check-patch-notes.mjs): both manifests and the newest patch note agree
    - optional `--full`: [`tools/check-all.mjs`](../tools/check-all.mjs) (creature combat, inventory, names, room scripts, outfits, fast simulation)
      The live-game checks share one download cache (`tools/lib.mjs`, 2 min in the OS temp folder; `BA_TOOLS_NO_CACHE=1` forces fresh fetches).
-     [`tools/compare-game-pt.mjs`](../tools/compare-game-pt.mjs) is separate and report-only: it compares the pt-BR locale with the game's own Portuguese and lists words the game keeps in English that we translate (run it by hand when reviewing translations).
+     [`tools/check-game-pt.mjs`](../tools/check-game-pt.mjs) is one of them: it fails when a Portuguese text of ours differs from the game's own Portuguese for the same English text. Copy the game's text, or add the key to `DELIBERATE` in the tool when grammar or context needs ours.
    - [`tools/package.mjs`](../tools/package.mjs) builds both store zips
    - the version is newer than `origin/main`'s, then you confirm, then `git gc`, commit `Release X.Y.Z` and push
    - after a successful push, it **opens the next patch version locally** (both manifests, plus an empty top

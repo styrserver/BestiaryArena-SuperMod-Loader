@@ -176,7 +176,7 @@ function mountEquipmentEffectComponent(root, effectComponent, tier = DEFAULT_EQU
 
   const clamped = clampEquipmentTier(tier) ?? DEFAULT_EQUIPMENT_EFFECT_TIER;
   try {
-    const component = createUIComponent(root, effectComponent, { tier: clamped });
+    const component = createUIComponent(root, window.BAGameText.localize(effectComponent), { tier: clamped });
     if (component && typeof component.mount === 'function') component.mount();
     return component || null;
   } catch {

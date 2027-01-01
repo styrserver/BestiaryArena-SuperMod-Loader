@@ -2013,16 +2013,16 @@ function updateRaidState() {
         if (isCurrentlyRaiding) {
             // Only show priority label for LOW priority (HIGH and MEDIUM are default/normal)
             const priorityLabel = currentRaidInfo?.priority === RAID_PRIORITY.LOW ? t('mods.raidHunter.lowPrioritySuffix') : '';
-            statusText = tReplace('mods.raidHunter.statusRaiding', { name: currentRaidInfo?.name || 'Unknown' }) + priorityLabel;
+            statusText = t('mods.raidHunter.statusRaiding', { name: currentRaidInfo?.name || 'Unknown' }) + priorityLabel;
         } else if (enabledMaps.length === 0) {
             statusText = t('mods.raidHunter.statusNoMapsEnabled');
         } else if (isRaidActive) {
             // Check if we have low priority raid waiting for Better Tasker
             const lowPriorityRaid = raidQueue.find(r => r.priority === RAID_PRIORITY.LOW);
             if (lowPriorityRaid && !canProcessRaidWithPriority(RAID_PRIORITY.LOW, 'status check')) {
-                statusText = tReplace('mods.raidHunter.statusAvailableWaiting', { count: currentList.length });
+                statusText = t('mods.raidHunter.statusAvailableWaiting', { count: currentList.length });
             } else {
-            statusText = tReplace('mods.raidHunter.statusAvailable', { count: currentList.length });
+            statusText = t('mods.raidHunter.statusAvailable', { count: currentList.length });
             }
         } else {
             statusText = t('mods.raidHunter.statusNone');
@@ -2500,7 +2500,7 @@ function createRaidClock() {
                 </div>
                 <div class="flex gap-1 mt-1">
                     <button class="focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-red active:frame-pressed-1-red surface-red gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 flex-1 text-whiteHighlight" id="raid-hunter-toggle-btn">
-                        ${t('mods.raidHunter.disabled')}
+                        ${t('common.disabled')}
                     </button>
                     <button class="focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-blue active:frame-pressed-1-blue surface-blue gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 flex-1 text-whiteHighlight" id="raid-hunter-settings-btn">
                         ${t('common.settings')}
@@ -3089,22 +3089,7 @@ function getEventNameForRoomId(roomId) {
 // Language detection function
 // Only checks game language, not browser language
 // Translation helper
-const t = (key) => {
-    if (typeof context !== 'undefined' && context.api && context.api.i18n && context.api.i18n.t) {
-        return context.api.i18n.t(key);
-    }
-    // Fallback to key if translation API is not available
-    return key;
-};
-
-// Helper for dynamic translation with placeholders
-const tReplace = (key, replacements) => {
-    let text = t(key);
-    Object.entries(replacements).forEach(([placeholder, value]) => {
-        text = text.replace(`{${placeholder}}`, value);
-    });
-    return text;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 // Finds button by text content - supports both English and Portuguese
 function findButtonByText(text) {
@@ -3220,7 +3205,7 @@ function updateToggleButton() {
         toggleButton.textContent = t('common.enabled');
         toggleButton.className = 'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-green active:frame-pressed-1-green surface-green gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 flex-1 text-whiteHighlight';
     } else {
-        toggleButton.textContent = t('mods.raidHunter.disabled');
+        toggleButton.textContent = t('common.disabled');
         toggleButton.className = 'focus-style-visible flex items-center justify-center tracking-wide disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50 frame-1-red active:frame-pressed-1-red surface-red gap-1 px-2 py-0.5 pb-[3px] pixel-font-16 flex-1 text-whiteHighlight';
     }
 }
@@ -4879,7 +4864,7 @@ function createAutoRaidSettings() {
     `;
     
     const title = document.createElement('h3');
-    title.textContent = t('mods.raidHunter.autoRaidSettings');
+    title.textContent = t('common.defaultSettings');
     title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = `
         margin: 0 0 10px 0;
@@ -4925,7 +4910,7 @@ function createAutoRaidSettings() {
     `;
     
     const staminaRefillSetting = createCheckboxSetting('autoRefillStamina', 
-        t('mods.raidHunter.autoRefillStamina'), 
+        t('common.autoRefillStamina'), 
         '', 
         false);
     staminaRefillDiv.appendChild(staminaRefillSetting);
@@ -4941,7 +4926,7 @@ function createAutoRaidSettings() {
     `;
     
     const fasterAutoplaySetting = createCheckboxSetting('fasterAutoplay', 
-        t('mods.raidHunter.fasterAutoplay'), 
+        t('common.fasterAutoplay'), 
         '', 
         false);
     fasterAutoplayDiv.appendChild(fasterAutoplaySetting);
@@ -4957,7 +4942,7 @@ function createAutoRaidSettings() {
     `;
     
     const dragonPlantSetting = createCheckboxSetting('enableDragonPlant', 
-        t('mods.raidHunter.enableAutoplant'), 
+        t('common.enableAutoplant'), 
         '', 
         false);
     dragonPlantDiv.appendChild(dragonPlantSetting);
@@ -5221,7 +5206,7 @@ function createRaidMapSelection() {
             for (let i = 0; i <= 15; i++) {
                 const opt = document.createElement('option');
                 opt.value = i.toString();
-                opt.textContent = `${t('mods.raidHunter.floor')} ${i}`;
+                opt.textContent = `${t('common.floor')} ${i}`;
                 floorSelect.appendChild(opt);
             }
             // Add "Auto-10" option
@@ -5415,7 +5400,7 @@ function createRaidContextMenu(raidName, x, y, onClose) {
     });
     openContextMenu = menu;
     
-    const staminaCheckbox = menu.check(t('mods.raidHunter.autoRefillStamina') || 'Autorefill Stamina', currentAutoRefillStamina);
+    const staminaCheckbox = menu.check(t('common.autoRefillStamina'), currentAutoRefillStamina);
     
     const setupSelect = document.createElement('select');
     setupSelect.className = 'ba-select pixel-font-14';

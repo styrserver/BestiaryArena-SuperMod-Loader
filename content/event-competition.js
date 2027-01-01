@@ -6787,21 +6787,8 @@ function cleanupTblFloorLeague() {
   }
 
   function translateNudge(key, params, fallback) {
-    let value = fallback;
-    try {
-      const translated = window.BestiaryModAPI?.i18n?.t?.(key);
-      if (typeof translated === 'string' && translated && translated !== key) {
-        value = translated;
-      }
-    } catch (_) {
-      // keep fallback
-    }
-    if (params && typeof value === 'string') {
-      Object.entries(params).forEach(([paramKey, paramValue]) => {
-        value = value.replace(new RegExp(`\\{${paramKey}\\}`, 'g'), String(paramValue));
-      });
-    }
-    return value;
+    const value = window.BestiaryModAPI?.i18n?.t(key, params);
+    return value && value !== key ? value : fallback;
   }
 
   function getNudgeMapName(roomId) {

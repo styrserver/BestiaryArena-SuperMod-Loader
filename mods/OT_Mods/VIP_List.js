@@ -553,12 +553,7 @@ function injectVIPListStyles() {
 // =======================
 
 // Use shared translation system via API
-const t = (key) => {
-  if (typeof api !== 'undefined' && api.i18n && api.i18n.t) {
-    return api.i18n.t(key);
-  }
-  return key;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 // Get VIP List interface type from Mod Settings config
 function getVIPListInterfaceType() {
@@ -570,15 +565,6 @@ function getVIPListInterfaceType() {
     return 'modal';
   }
 }
-
-const tReplace = (key, replacements) => {
-  let text = t(key);
-  Object.entries(replacements).forEach(([placeholder, value]) => {
-    const regex = new RegExp(`\\{${placeholder}\\}`, 'g');
-    text = text.replace(regex, value);
-  });
-  return text;
-};
 
 // =======================
 // 6. Player Data Helpers
@@ -697,15 +683,15 @@ function formatLastOnline(lastUpdatedAt) {
   if (diffMins < 1) return t('mods.vipList.timeJustNow');
   if (diffMins < 60) {
     const plural = diffMins !== 1 ? t('mods.vipList.wordMinutes') : t('mods.vipList.wordMinute');
-    return tReplace('mods.vipList.timeMinutesAgo', { minutes: diffMins, plural: plural });
+    return t('mods.vipList.timeMinutesAgo', { minutes: diffMins, plural: plural });
   }
   if (diffHours < 24) {
     const plural = diffHours !== 1 ? t('mods.vipList.wordHours') : t('mods.vipList.wordHour');
-    return tReplace('mods.vipList.timeHoursAgo', { hours: diffHours, plural: plural });
+    return t('mods.vipList.timeHoursAgo', { hours: diffHours, plural: plural });
   }
   if (diffDays < 7) {
     const plural = diffDays !== 1 ? t('mods.vipList.wordDays') : t('mods.vipList.wordDay');
-    return tReplace('mods.vipList.timeDaysAgo', { days: diffDays, plural: plural });
+    return t('mods.vipList.timeDaysAgo', { days: diffDays, plural: plural });
   }
   
   // For longer periods, show the date
@@ -2499,7 +2485,7 @@ function updateChatInputState(textarea, sendButton, canChat, hasPrivilege, recip
       textarea.placeholder = t('mods.vipList.requestPrivilegesPlaceholder');
     } else {
       textarea.placeholder = recipientHasChatEnabled 
-        ? tReplace('mods.vipList.messagePlaceholder', { name: toPlayer })
+        ? t('mods.vipList.messagePlaceholder', { name: toPlayer })
         : `${toPlayer} does not have chat enabled`;
     }
     textarea.style.color = canChat ? CSS_CONSTANTS.COLORS.TEXT_WHITE : CSS_CONSTANTS.COLORS.WHITE_50;
@@ -2532,7 +2518,7 @@ function updateBlockedMessage(messagesArea, isBlocked, isBlockedBy, toPlayer) {
           ${t('mods.vipList.playerBlocked')}
         </div>
         <div>
-          ${tReplace('mods.vipList.playerBlockedMessage', { name: toPlayer })}
+          ${t('mods.vipList.playerBlockedMessage', { name: toPlayer })}
         </div>
       `;
     } else {
@@ -2541,7 +2527,7 @@ function updateBlockedMessage(messagesArea, isBlocked, isBlockedBy, toPlayer) {
           ${t('mods.vipList.youAreBlocked')}
         </div>
         <div>
-          ${tReplace('mods.vipList.youAreBlockedMessage', { name: toPlayer })}
+          ${t('mods.vipList.youAreBlockedMessage', { name: toPlayer })}
         </div>
       `;
     }
@@ -2568,10 +2554,10 @@ function createIncomingRequestMessage(toPlayer, messagesArea, panel) {
   privilegeMessage.style.cssText = createMessageBoxStyle(CSS_CONSTANTS.COLORS.LINK);
   privilegeMessage.innerHTML = `
     <div style="font-weight: bold; margin-bottom: 8px; color: ${CSS_CONSTANTS.COLORS.LINK};">
-      ${tReplace('mods.vipList.chatRequestFrom', { name: toPlayer })}
+      ${t('mods.vipList.chatRequestFrom', { name: toPlayer })}
     </div>
     <div style="margin-bottom: 8px;">
-      ${tReplace('mods.vipList.chatRequestMessage', { name: toPlayer })}
+      ${t('mods.vipList.chatRequestMessage', { name: toPlayer })}
     </div>
     <div style="display: flex; gap: 8px; justify-content: center;">
       <button class="accept-chat-request-btn" style="${createButtonStyle(CSS_CONSTANTS.COLORS.SUCCESS)}">${t('common.accept')}</button>
@@ -2618,7 +2604,7 @@ function createRequestPrivilegeMessage(toPlayer) {
       ${t('mods.vipList.requestChatPrivileges')}
     </div>
     <div style="margin-bottom: 8px;">
-      ${tReplace('mods.vipList.requestChatPrivilegesMessage', { name: toPlayer })}
+      ${t('mods.vipList.requestChatPrivilegesMessage', { name: toPlayer })}
     </div>
     <button class="request-chat-btn" style="${createButtonStyle(CSS_CONSTANTS.COLORS.LINK)}">${t('mods.vipList.requestChat')}</button>
   `;
@@ -2633,7 +2619,7 @@ function createRequestPrivilegeMessage(toPlayer) {
           ${t('mods.vipList.chatRequestSent')}
         </div>
         <div>
-          ${tReplace('mods.vipList.waitingForAccept', { name: toPlayer })}
+          ${t('mods.vipList.waitingForAccept', { name: toPlayer })}
         </div>
       `;
       startPendingRequestCheck(toPlayer);
@@ -2664,7 +2650,7 @@ function updatePrivilegeMessage(messagesArea, hasPrivilege, isBlocked, isBlocked
           ${t('mods.vipList.chatRequestPending')}
         </div>
         <div>
-          ${tReplace('mods.vipList.waitingForAccept', { name: toPlayer })}
+          ${t('mods.vipList.waitingForAccept', { name: toPlayer })}
         </div>
       `;
     } else {
@@ -2688,7 +2674,7 @@ function updateWarningMessage(messagesArea, recipientHasChatEnabled, isBlocked, 
         ${t('mods.vipList.chatNotAvailable')}
       </div>
       <div>
-        ${tReplace('mods.vipList.chatNotAvailableMessage', { name: toPlayer })}
+        ${t('mods.vipList.chatNotAvailableMessage', { name: toPlayer })}
       </div>
     `;
     messagesArea.insertBefore(warningMessage, messagesArea.firstChild);
@@ -4244,7 +4230,7 @@ async function showChatAdminContextMenu(clientX, clientY, messageEl, username) {
 
   if (messageId && deleteTarget.type !== 'unsupported') {
     menu.appendChild(createChatAdminMenuItem(t('mods.vipList.adminDeleteMessage'), async () => {
-      if (!confirm(tReplace('mods.vipList.adminDeleteMessageConfirm', { name: username }))) return;
+      if (!confirm(t('mods.vipList.adminDeleteMessageConfirm', { name: username }))) return;
       const result = await deleteModeratedChatMessage(messageId);
       if (!result.success) {
         alert(result.error || t('mods.vipList.adminActionFailed'));
@@ -4278,7 +4264,7 @@ async function showChatAdminContextMenu(clientX, clientY, messageEl, username) {
       }, CSS_CONSTANTS.COLORS.SUCCESS));
     } else {
       menu.appendChild(createChatAdminMenuItem(t('mods.vipList.adminBanPlayer'), async () => {
-        if (!confirm(tReplace('mods.vipList.adminBanPlayerConfirm', { name: username }))) return;
+        if (!confirm(t('mods.vipList.adminBanPlayerConfirm', { name: username }))) return;
         const result = await banChatPlayer(username);
         if (!result.success) alert(result.error || t('mods.vipList.adminActionFailed'));
       }, CSS_CONSTANTS.COLORS.ERROR));
@@ -4287,25 +4273,25 @@ async function showChatAdminContextMenu(clientX, clientY, messageEl, username) {
     if (deleteTarget.type === 'all-chat') {
       menu.appendChild(createChatAdminMenuSeparator());
       menu.appendChild(createChatAdminMenuItem(t('mods.vipList.adminDeleteAllFromPlayer'), async () => {
-        if (!confirm(tReplace('mods.vipList.adminDeleteAllFromPlayerConfirm', { name: username }))) return;
+        if (!confirm(t('mods.vipList.adminDeleteAllFromPlayerConfirm', { name: username }))) return;
         const result = await deleteAllChatMessagesFromPlayer(username);
         if (result.error) {
           alert(result.error);
           return;
         }
-        alert(tReplace('mods.vipList.adminDeletedCount', { count: String(result.deleted) }));
+        alert(t('mods.vipList.adminDeletedCount', { count: String(result.deleted) }));
       }, CSS_CONSTANTS.COLORS.ERROR));
     }
   } else if (!isSelf && !targetIsAdmin && !moderationOk && deleteTarget.type === 'all-chat') {
     menu.appendChild(createChatAdminMenuSeparator());
     menu.appendChild(createChatAdminMenuItem(t('mods.vipList.adminDeleteAllFromPlayer'), async () => {
-      if (!confirm(tReplace('mods.vipList.adminDeleteAllFromPlayerConfirm', { name: username }))) return;
+      if (!confirm(t('mods.vipList.adminDeleteAllFromPlayerConfirm', { name: username }))) return;
       const result = await deleteAllChatMessagesFromPlayer(username);
       if (result.error) {
         alert(result.error);
         return;
       }
-      alert(tReplace('mods.vipList.adminDeletedCount', { count: String(result.deleted) }));
+      alert(t('mods.vipList.adminDeletedCount', { count: String(result.deleted) }));
     }, CSS_CONSTANTS.COLORS.ERROR));
   }
 
@@ -5555,7 +5541,7 @@ function translateSystemMessage(text) {
   // Pattern: Guild "{name}" was created by {player}
   const createdByMatch = text.match(/^Guild "([^"]+)" was created by (.+)$/);
   if (createdByMatch) {
-    const result = tReplace('mods.guilds.guildCreatedBy', { name: createdByMatch[1], player: createdByMatch[2] });
+    const result = t('mods.guilds.guildCreatedBy', { name: createdByMatch[1], player: createdByMatch[2] });
     // If original had placeholders, preserve them in the result
     if (hasPlaceholders && createdByMatch[2].startsWith('__USERNAME_')) {
       return result.replace(createdByMatch[2], createdByMatch[2]);
@@ -5566,25 +5552,25 @@ function translateSystemMessage(text) {
   // Pattern: {player} joined the guild
   const joinedMatch = text.match(/^(.+) joined the guild$/);
   if (joinedMatch) {
-    return tReplace('mods.guilds.playerJoinedGuild', { player: joinedMatch[1] });
+    return t('mods.guilds.playerJoinedGuild', { player: joinedMatch[1] });
   }
   
   // Pattern: {player} left the guild
   const leftMatch = text.match(/^(.+) left the guild$/);
   if (leftMatch) {
-    return tReplace('mods.guilds.playerLeftGuild', { player: leftMatch[1] });
+    return t('mods.guilds.playerLeftGuild', { player: leftMatch[1] });
   }
   
   // Pattern: {player} transferred leadership to {newLeader}
   const transferredMatch = text.match(/^(.+) transferred leadership to (.+)$/);
   if (transferredMatch) {
-    return tReplace('mods.guilds.playerTransferredLeadership', { player: transferredMatch[1], newLeader: transferredMatch[2] });
+    return t('mods.guilds.playerTransferredLeadership', { player: transferredMatch[1], newLeader: transferredMatch[2] });
   }
   
   // Pattern: {player} invited {invitedPlayer} to the guild
   const invitedMatch = text.match(/^(.+) invited (.+) to the guild$/);
   if (invitedMatch) {
-    return tReplace('mods.guilds.playerInvitedToGuild', { player: invitedMatch[1], invitedPlayer: invitedMatch[2] });
+    return t('mods.guilds.playerInvitedToGuild', { player: invitedMatch[1], invitedPlayer: invitedMatch[2] });
   }
   
   // Pattern: {player} cancelled the invite for {playerName}
@@ -5595,19 +5581,19 @@ function translateSystemMessage(text) {
     if (translation === 'mods.guilds.playerCancelledInvite') {
       return text; // No translation available, return original
     }
-    return tReplace('mods.guilds.playerCancelledInvite', { player: cancelledInviteMatch[1], playerName: cancelledInviteMatch[2] });
+    return t('mods.guilds.playerCancelledInvite', { player: cancelledInviteMatch[1], playerName: cancelledInviteMatch[2] });
   }
   
   // Pattern: {player} promoted {member} to Officer
   const promotedMatch = text.match(/^(.+) promoted (.+) to Officer$/);
   if (promotedMatch) {
-    return tReplace('mods.guilds.playerPromotedToOfficer', { player: promotedMatch[1], member: promotedMatch[2] });
+    return t('mods.guilds.playerPromotedToOfficer', { player: promotedMatch[1], member: promotedMatch[2] });
   }
   
   // Pattern: {player} demoted {member} to Member
   const demotedMatch = text.match(/^(.+) demoted (.+) to Member$/);
   if (demotedMatch) {
-    return tReplace('mods.guilds.playerDemotedToMember', { player: demotedMatch[1], member: demotedMatch[2] });
+    return t('mods.guilds.playerDemotedToMember', { player: demotedMatch[1], member: demotedMatch[2] });
   }
   
   // Pattern: {player} kicked {member} from the guild
@@ -5618,7 +5604,7 @@ function translateSystemMessage(text) {
     if (translation === 'mods.guilds.playerKickedFromGuild') {
       return text; // No translation available, return original
     }
-    return tReplace('mods.guilds.playerKickedFromGuild', { player: kickedMatch[1], member: kickedMatch[2] });
+    return t('mods.guilds.playerKickedFromGuild', { player: kickedMatch[1], member: kickedMatch[2] });
   }
   
   // Pattern: {player} changed the guild join type to {type}
@@ -5628,7 +5614,7 @@ function translateSystemMessage(text) {
     if (translation === 'mods.guilds.playerChangedJoinType') {
       return text; // No translation available, return original
     }
-    return tReplace('mods.guilds.playerChangedJoinType', { player: joinTypeMatch[1], type: joinTypeMatch[2] });
+    return t('mods.guilds.playerChangedJoinType', { player: joinTypeMatch[1], type: joinTypeMatch[2] });
   }
   
   // Pattern: {player} updated the guild description
@@ -5638,7 +5624,7 @@ function translateSystemMessage(text) {
     if (translation === 'mods.guilds.playerUpdatedDescription') {
       return text; // No translation available, return original
     }
-    return tReplace('mods.guilds.playerUpdatedDescription', { player: descriptionMatch[1] });
+    return t('mods.guilds.playerUpdatedDescription', { player: descriptionMatch[1] });
   }
   
   // No pattern matched, return original text
@@ -7004,7 +6990,7 @@ async function createAllChatPlayerNameButton(username, isFromCurrentPlayer, cont
     window.open(`/profile/${profileUrl}`, '_blank');
   }, dropdown, { fontSize: '13px' }));
   
-  const cyclopediaMenuItem = createDropdownItem(t('mods.vipList.dropdownCyclopedia'), () => {
+  const cyclopediaMenuItem = createDropdownItem(t('common.cyclopedia'), () => {
     openCyclopediaForPlayer(username);
   }, dropdown, {
     dataAttributes: {
@@ -7979,7 +7965,7 @@ async function updateAllChatActionsColumn(playerName) {
   const filterKey = `runsOnlyFilter_${playerName.toLowerCase()}`;
   const dataAttrName = `data-${filterKey}`;
   const isRunsOnlyActive = panel.getAttribute(dataAttrName) === 'true';
-  runsOnlyBtn.textContent = `🎮 ${t('mods.vipList.showRunsOnly') || 'Show Runs Only'}`;
+  runsOnlyBtn.textContent = `🎮 ${t('mods.vipList.showRunsOnly')}`;
   
   // Update button visual state function
   const updateButtonState = (isActive) => {
@@ -8077,7 +8063,7 @@ function showDeleteConfirmationForAllChat(panel, otherPlayer, messagesArea) {
       ${t('mods.vipList.deleteConversationTitle')}
     </div>
     <div style="margin-bottom: 12px;">
-      ${tReplace('mods.vipList.deleteConversationMessage', { name: otherPlayer })}
+      ${t('mods.vipList.deleteConversationMessage', { name: otherPlayer })}
     </div>
     <div style="display: flex; gap: 8px; justify-content: center;">
       <button class="confirm-delete-btn" style="
@@ -8089,7 +8075,7 @@ function showDeleteConfirmationForAllChat(panel, otherPlayer, messagesArea) {
         cursor: pointer;
         font-size: 12px;
         font-weight: 600;
-      ">${t('mods.vipList.delete')}</button>
+      ">${t('common.delete')}</button>
       <button class="cancel-delete-btn" style="
         padding: 6px 16px;
         background: rgba(255, 255, 255, 0.1);
@@ -8548,7 +8534,7 @@ async function switchAllChatTab(playerName) {
           const isBlocked = await isPlayerBlocked(playerName);
           const isBlockedBy = await isBlockedByPlayer(playerName);
           const canChat = recipientHasChatEnabled2 && hasPrivilege2 && !isBlocked && !isBlockedBy;
-          textarea.placeholder = canChat ? tReplace('mods.vipList.chatPlaceholder', { name: playerName }) : tReplace('mods.vipList.messagePlaceholder', { name: playerName });
+          textarea.placeholder = canChat ? t('mods.vipList.messagePlaceholder', { name: playerName }) : t('mods.vipList.messagePlaceholder', { name: playerName });
           textarea.disabled = !canChat;
           if (sendButton) sendButton.disabled = !canChat;
         }
@@ -9374,7 +9360,7 @@ async function openAllChatPanel() {
   });
   
   const sendButton = document.createElement('button');
-  sendButton.textContent = t('mods.vipList.sendButton');
+  sendButton.textContent = t('common.send');
   sendButton.className = 'primary';
   sendButton.disabled = !canChat;
   sendButton.style.cssText = `
@@ -9812,21 +9798,8 @@ function openCyclopediaForPlayer(playerName, closeVIPList = false) {
         pendingTimeouts.delete(timeout2);
         setCyclopediaState(playerName);
         
-        // Find Characters tab button
-        const tabButtons = Array.from(document.querySelectorAll('button')).filter(btn => {
-          const text = btn.textContent?.trim() || '';
-          return text === 'Characters';
-        });
-        
-        // Click Characters tab
-        if (tabButtons.length > 0) {
-          const charactersTab = tabButtons.find((btn) => {
-            const parent = btn.closest('[role="tablist"], .flex, nav');
-            return parent !== null;
-          }) || tabButtons[0];
-          
-          charactersTab.click();
-        }
+        // The Cyclopedia's text is translated, so its parts are found by data attributes
+        document.querySelector('.cyclopedia-tabs [data-tab="characters"]')?.click();
         
         // Wait for Characters tab to load, then click Leaderboards and trigger search
         const timeout3 = setTimeout(() => {
@@ -9838,79 +9811,12 @@ function openCyclopediaForPlayer(playerName, closeVIPList = false) {
             window.selectedCharacterItem = 'Leaderboards';
           }
           
-          // Find and click Leaderboards button
-          const leaderboardsButton = Array.from(document.querySelectorAll('div')).find(div => {
-            const text = div.textContent?.trim() || '';
-            return text === 'Leaderboards';
-          });
-          
-          if (leaderboardsButton) {
-            leaderboardsButton.click();
-          }
+          document.querySelector('[data-cyclopedia-item="Leaderboards"]')?.click();
           
           // Wait for Leaderboards to load, then find search input and trigger search
           const timeout4 = setTimeout(() => {
             pendingTimeouts.delete(timeout4);
-            // Try to find the leaderboard search input using multiple strategies
-            let searchInput = null;
-            
-            // Strategy 1: Look for input with placeholder "Compare with..." inside "Player search" widget
-            const playerSearchHeaders = Array.from(document.querySelectorAll('h2, .widget-top-text')).filter(el => {
-              const text = el.textContent?.trim() || '';
-              return text.toLowerCase() === 'player search';
-            });
-            
-            if (playerSearchHeaders.length > 0) {
-              // Find the closest parent container that contains both the header and the input
-              const playerSearchContainer = playerSearchHeaders[0].closest('div[style*="flex-direction: column"]');
-              if (playerSearchContainer) {
-                const inputWithPlaceholder = playerSearchContainer.querySelector('input[placeholder*="Compare with"]');
-                if (inputWithPlaceholder) {
-                  searchInput = inputWithPlaceholder;
-                }
-              }
-            }
-            
-            // Strategy 2: Look for visible input with placeholder "Compare with..."
-            if (!searchInput) {
-              const allInputs = Array.from(document.querySelectorAll('input[type="text"]'));
-              searchInput = allInputs.find(input => {
-                const placeholder = (input.placeholder || '').toLowerCase();
-                const style = window.getComputedStyle(input);
-                return placeholder.includes('compare with') &&
-                       !input.disabled && 
-                       input.offsetParent !== null &&
-                       style.display !== 'none' &&
-                       style.visibility !== 'hidden';
-              });
-            }
-            
-            // Strategy 3: Look for input near a Search button (fallback)
-            if (!searchInput) {
-              const searchButtons = Array.from(document.querySelectorAll('button')).filter(btn => {
-                const text = btn.textContent?.trim().toLowerCase() || '';
-                return text === 'search' && !btn.disabled && btn.offsetParent !== null;
-              });
-              
-              if (searchButtons.length > 0) {
-                // Find the Search button that's in the same container as "Player search" header
-                const playerSearchButton = searchButtons.find(btn => {
-                  const container = btn.closest('div[style*="flex-direction: column"]');
-                  if (container) {
-                    const header = container.querySelector('h2, .widget-top-text');
-                    return header && header.textContent?.trim().toLowerCase() === 'player search';
-                  }
-                  return false;
-                });
-                
-                if (playerSearchButton) {
-                  const buttonParent = playerSearchButton.closest('div');
-                  if (buttonParent) {
-                    searchInput = buttonParent.querySelector('input[type="text"]');
-                  }
-                }
-              }
-            }
+            const searchInput = document.querySelector('[data-cyclopedia-player-search]');
             
             // If found, set the value and trigger search
             if (searchInput) {
@@ -9920,7 +9826,7 @@ function openCyclopediaForPlayer(playerName, closeVIPList = false) {
               // Trigger input event
               searchInput.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
               
-              // Also try Enter key to trigger search
+              // Enter starts the search
               searchInput.dispatchEvent(new KeyboardEvent('keydown', { 
                 bubbles: true, 
                 cancelable: true, 
@@ -9928,18 +9834,6 @@ function openCyclopediaForPlayer(playerName, closeVIPList = false) {
                 code: 'Enter',
                 keyCode: 13
               }));
-              
-              // Look for and click Search button if it exists
-              const searchButton = Array.from(document.querySelectorAll('button')).find(btn => {
-                const text = btn.textContent?.trim() || '';
-                return text.toLowerCase() === 'search' && !btn.disabled && btn.offsetParent !== null;
-              });
-              
-              if (searchButton) {
-                setTimeout(() => {
-                  searchButton.click();
-                }, 100);
-              }
             }
           }, TIMEOUTS.NORMAL);
           trackTimeout(timeout4);
@@ -10343,7 +10237,7 @@ function createAddPlayerHandler(searchInput, addButton, originalPlaceholder) {
       showPlaceholderMessage(
         searchInput,
         originalPlaceholder,
-        tReplace('mods.vipList.errorDuplicate', { name: existingPlayer.name }),
+        t('mods.vipList.errorDuplicate', { name: existingPlayer.name }),
         'duplicate'
       );
       return;
@@ -10385,14 +10279,14 @@ function createAddPlayerHandler(searchInput, addButton, originalPlaceholder) {
       showPlaceholderMessage(
         searchInput,
         originalPlaceholder,
-        tReplace('mods.vipList.successAdded', { name: playerInfo.name }),
+        t('mods.vipList.successAdded', { name: playerInfo.name }),
         'success'
       );
       
       console.log('[VIP List] Added player:', playerName);
     } catch (error) {
       console.error('[VIP List] Error adding player:', error);
-      alert(tReplace('mods.vipList.addPlayerFailed', { name: playerName }));
+      alert(t('mods.vipList.addPlayerFailed', { name: playerName }));
     } finally {
       searchInput.disabled = false;
       addButton.disabled = false;
@@ -10970,7 +10864,7 @@ function injectVIPListItem(menuElement) {
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-star" aria-hidden="true">
       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
     </svg>
-    ${t('mods.vipList.menuItem')}
+    ${t('common.vipList')}
   `;
   
   // Add click handler
@@ -11021,7 +10915,7 @@ function injectVIPListItem(menuElement) {
   if (!group.querySelector('.ot-mods-menu-title')) {
     const otModsTitle = document.createElement('div');
     otModsTitle.className = 'dropdown-menu-item text-whiteExp ot-mods-menu-title';
-    otModsTitle.textContent = t('mods.vipList.otModsMenuTitle') || 'OT Mods';
+    otModsTitle.textContent = t('common.otMods');
     group.appendChild(otModsTitle);
 
     const otModsSeparator = document.createElement('div');
@@ -11206,12 +11100,12 @@ function createVIPHeaderRow(forPanel = false) {
     return cell;
   };
   
-  headerRow.appendChild(createHeaderCell(t('mods.vipList.columnName'), '2.0', 'name'));
-  headerRow.appendChild(createHeaderCell(t('mods.vipList.columnLevel'), '0.8', 'level'));
-  headerRow.appendChild(createHeaderCell(t('mods.vipList.columnStatus'), '0.9', 'status'));
-  headerRow.appendChild(createHeaderCell(t('mods.vipList.columnRankPoints'), '0.9', 'rankPoints', 'https://bestiaryarena.com/assets/icons/star-tier.png'));
+  headerRow.appendChild(createHeaderCell(t('common.name'), '2.0', 'name'));
+  headerRow.appendChild(createHeaderCell(t('common.level'), '0.8', 'level'));
+  headerRow.appendChild(createHeaderCell(t('common.status'), '0.9', 'status'));
+  headerRow.appendChild(createHeaderCell(t('common.rankPoints'), '0.9', 'rankPoints', 'https://bestiaryarena.com/assets/icons/star-tier.png'));
   headerRow.appendChild(createHeaderCell(t('mods.vipList.columnTimeSum'), '0.9', 'timeSum', 'https://bestiaryarena.com/assets/icons/speed.png'));
-  headerRow.appendChild(createHeaderCell(t('mods.vipList.columnFloors'), '0.9', 'floors', 'https://bestiaryarena.com/assets/UI/floor-15.png'));
+  headerRow.appendChild(createHeaderCell(t('common.floors'), '0.9', 'floors', 'https://bestiaryarena.com/assets/UI/floor-15.png'));
   
   return headerRow;
 }
@@ -11361,7 +11255,7 @@ async function createVIPListItem(vip, forPanel = false) {
   }, dropdown, { fontSize: dropdownFontSizeOption }));
   
   // Create Cyclopedia item with data attribute to prevent Cyclopedia mod from hiding it
-  const cyclopediaMenuItem = createDropdownItem(t('mods.vipList.dropdownCyclopedia'), () => {
+  const cyclopediaMenuItem = createDropdownItem(t('common.cyclopedia'), () => {
     openCyclopediaForPlayer(vip.name); // Don't close VIP list when opening cyclopedia
   }, dropdown, {
     fontSize: dropdownFontSizeOption,
@@ -11409,7 +11303,7 @@ async function createVIPListItem(vip, forPanel = false) {
   // Add tooltip for offline status
   const offlineText = t('mods.vipList.statusOffline');
   const statusTooltip = vip.status === offlineText && vip.lastUpdatedAt 
-    ? tReplace('mods.vipList.tooltipLastOnline', { time: formatLastOnline(vip.lastUpdatedAt) })
+    ? t('mods.vipList.tooltipLastOnline', { time: formatLastOnline(vip.lastUpdatedAt) })
     : null;
   item.appendChild(createCell(vip.status, '0.9', false, statusTooltip));
   
@@ -11765,7 +11659,7 @@ async function openVIPListPanel() {
     `;
     
     const title = document.createElement('h3');
-    title.textContent = t('mods.vipList.modalTitle');
+    title.textContent = t('common.vipList');
     title.className = 'pixel-font-16 text-whiteBrightest';
     title.style.cssText = 'margin: 0; padding: 0; font-weight: normal;';
     
@@ -11887,7 +11781,7 @@ async function openVIPListModal() {
       const modalDims = getVIPListModalDimensions();
       
       const modal = openVIPModal({
-        title: t('mods.vipList.modalTitle'),
+        title: t('common.vipList'),
         width: modalDims.width,
         height: modalDims.height,
         content: contentDiv,
@@ -11932,7 +11826,7 @@ async function openVIPListModal() {
       // Fallback to window.BestiaryModAPI if available
       if (typeof window !== 'undefined' && window.BestiaryModAPI && window.BestiaryModAPI.showModal) {
         window.BestiaryModAPI.showModal({
-          title: t('mods.vipList.modalTitle'),
+          title: t('common.vipList'),
           content: '<p>VIP List content will go here.</p>',
           buttons: [{ text: t('common.close'), primary: false }]
         });

@@ -95,6 +95,7 @@ If you're new to the project, we recommend starting with:
   - `local-mods.js` - Manages local mods
   - `mod-registry.js` - Central lists of database, official, super, and OT mod filenames (loaded by the background, popup and game page)
   - `custom-battles.js` - Custom battle runtime (`CustomBattle`) for configurable fights (used by mods such as Challenges)
+  - `speedrun.js` - Timer of the Challenges speedrun; the only script, besides `ba-shared.js`, in its private window
   - `event-competition.js` - Config-driven community event leaderboard framework (`window.EventCompetition`) for Firebase-backed floor/rank competitions (used by Better Highscores for Tibia Ball League)
   - `ba-sandbox-utils.mjs` - Sandbox utility functions
 - `docs/` - Mod developer guides, API references (game state, client, UI, raids, mod databases), the [release procedure](docs/release.md), the best-runs fetch tool, and [`patch-notes.json`](docs/patch-notes.json) (version metadata used by the extension popup patch notes UI)

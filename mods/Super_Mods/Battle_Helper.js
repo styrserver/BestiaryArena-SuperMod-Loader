@@ -73,23 +73,7 @@ const DEFAULT_MONSTER_EXP = 0;
 const DEFAULT_EQUIP_STAT = 'ad';
 const VALID_EQUIP_STATS = new Set(['ad', 'ap', 'hp']);
 
-const t = (key) => {
-  if (typeof api !== 'undefined' && api.i18n?.t) {
-    return api.i18n.t(key);
-  }
-  if (typeof context !== 'undefined' && context.api?.i18n?.t) {
-    return context.api.i18n.t(key);
-  }
-  return key;
-};
-
-const tReplace = (key, replacements) => {
-  let text = t(key);
-  Object.entries(replacements).forEach(([placeholder, value]) => {
-    text = text.replace(new RegExp(`\\{${placeholder}\\}`, 'g'), value);
-  });
-  return text;
-};
+const t = (key, params) => api.i18n.t(key, params);
 
 function formatProfileDisplayName(name) {
   const raw = String(name || '').trim();
@@ -109,7 +93,7 @@ function getEnterUsernameFirstOutput() {
 }
 
 function getFetchFailedOutput(error) {
-  return `${tReplace('mods.battleHelper.output.fetchFailed', {
+  return `${t('mods.battleHelper.output.fetchFailed', {
     error: String(error?.message || error)
   })}\n${t('mods.battleHelper.output.noProfileFetched')}`;
 }
@@ -277,7 +261,7 @@ const BattleHelpFirebase = {
       if (response.status === 404) return defaultReturn;
       // errorContext is an English debug label; the thrown message reaches the UI, so localize it
       console.warn(`[Battle Helper] Failed to ${errorContext}: ${response.status}`);
-      throw new Error(tReplace('mods.battleHelper.help.errors.requestFailed', { status: response.status }));
+      throw new Error(t('mods.battleHelper.help.errors.requestFailed', { status: response.status }));
     }
     return await response.json();
   },
@@ -669,7 +653,7 @@ function canPublishHelpSetupForRequest(request) {
 }
 
 function formatHelpGoalLabel(goalType, goalValue) {
-  const typeLabel = t(`mods.battleHelper.help.goalTypes.${goalType}`) || goalType;
+  const typeLabel = t(`mods.battleHelper.help.goalTypes.${goalType}`);
   if (goalValue != null && goalValue !== '' && Number.isFinite(Number(goalValue))) {
     if (goalType === 'rank') {
       return `S+${Number(goalValue)}`;
@@ -743,7 +727,7 @@ function validateHelpGoalValue(goalType, goalValueRaw, roomId) {
 
   if (goalType === 'ticks') {
     if (value < 1 || value > BATTLE_HELP_MAX_TICKS) {
-      throw helpFormFieldError('goalValue', tReplace('mods.battleHelper.help.errors.ticksRange', {
+      throw helpFormFieldError('goalValue', t('mods.battleHelper.help.errors.ticksRange', {
         max: String(BATTLE_HELP_MAX_TICKS)
       }));
     }
@@ -760,7 +744,7 @@ function validateHelpGoalValue(goalType, goalValueRaw, roomId) {
   if (goalType === 'rank') {
     const maxRank = getMapMaxSPlusRank(roomId);
     if (value < 1 || value > maxRank) {
-      throw helpFormFieldError('goalValue', tReplace('mods.battleHelper.help.errors.rankRange', {
+      throw helpFormFieldError('goalValue', t('mods.battleHelper.help.errors.rankRange', {
         max: String(maxRank)
       }));
     }
@@ -773,14 +757,14 @@ function validateHelpGoalValue(goalType, goalValueRaw, roomId) {
 function getHelpGoalValuePlaceholder(goalType, roomId) {
   if (goalType === 'rank') {
     const maxRank = getMapMaxSPlusRank(roomId);
-    return tReplace('mods.battleHelper.help.goalValuePlaceholderRank', {
+    return t('mods.battleHelper.help.goalValuePlaceholderRank', {
       max: String(maxRank)
     });
   }
   if (goalType === 'floor') {
     return t('mods.battleHelper.help.goalValuePlaceholderFloor');
   }
-  return tReplace('mods.battleHelper.help.goalValuePlaceholderTicks', {
+  return t('mods.battleHelper.help.goalValuePlaceholderTicks', {
     max: String(BATTLE_HELP_MAX_TICKS)
   });
 }
@@ -792,7 +776,7 @@ function sanitizeHelpNote(note) {
 function validateHelpNote(noteRaw) {
   const raw = String(noteRaw ?? '');
   if (raw.length > BATTLE_HELP_NOTE_MAX_LENGTH) {
-    throw helpFormFieldError('note', tReplace('mods.battleHelper.help.errors.noteTooLong', {
+    throw helpFormFieldError('note', t('mods.battleHelper.help.errors.noteTooLong', {
       max: String(BATTLE_HELP_NOTE_MAX_LENGTH)
     }));
   }
@@ -804,15 +788,15 @@ function formatHelpAge(createdAt) {
   if (!Number.isFinite(ms) || ms < 0) return '';
   const minutes = Math.floor(ms / 60000);
   if (minutes < 1) return t('mods.battleHelper.help.ageJustNow');
-  if (minutes < 60) return tReplace('mods.battleHelper.help.ageMinutes', { n: String(minutes) });
+  if (minutes < 60) return t('mods.battleHelper.help.ageMinutes', { n: String(minutes) });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return tReplace('mods.battleHelper.help.ageHours', { n: String(hours) });
+  if (hours < 24) return t('mods.battleHelper.help.ageHours', { n: String(hours) });
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
   if (days < 7) {
-    return tReplace('mods.battleHelper.help.ageDaysHours', { d: String(days), h: String(remHours) });
+    return t('mods.battleHelper.help.ageDaysHours', { d: String(days), h: String(remHours) });
   }
-  return tReplace('mods.battleHelper.help.ageDays', { n: String(days) });
+  return t('mods.battleHelper.help.ageDays', { n: String(days) });
 }
 
 function getHelpRequestExpiresAt(request) {
@@ -989,7 +973,7 @@ async function createHelpRequest({ mapName, mapKey, regionName, roomId, goalType
     (r) => r.requesterName.toLowerCase() === myNameLower
   );
   if (myOpen.length >= BATTLE_HELP_MAX_OPEN_PER_USER) {
-    throw new Error(tReplace('mods.battleHelper.help.errors.tooManyOpen', {
+    throw new Error(t('mods.battleHelper.help.errors.tooManyOpen', {
       max: String(BATTLE_HELP_MAX_OPEN_PER_USER)
     }));
   }
@@ -1210,7 +1194,7 @@ async function publishHelpReply(requestId, note = '') {
 
   if (!isOnHelpRequestMap(request)) {
     const { mapLabel } = getHelpMapContextForRequest(request);
-    throw new Error(tReplace('mods.battleHelper.help.errors.wrongMap', {
+    throw new Error(t('mods.battleHelper.help.errors.wrongMap', {
       map: mapLabel || request.mapName || t('common.unknown')
     }));
   }
@@ -1225,7 +1209,7 @@ async function publishHelpReply(requestId, note = '') {
     (reply) => reply.helperName.toLowerCase() === helperNameLower
   ).length;
   if (myReplyCount >= BATTLE_HELP_MAX_REPLIES_PER_USER) {
-    throw new Error(tReplace('mods.battleHelper.help.errors.tooManyReplies', {
+    throw new Error(t('mods.battleHelper.help.errors.tooManyReplies', {
       max: String(BATTLE_HELP_MAX_REPLIES_PER_USER)
     }));
   }
@@ -1487,7 +1471,7 @@ async function fetchProfileByUsername(username) {
     });
     debugLog(`fetchProfileByUsername #${fetchId}: HTTP ${response.status} in ${Date.now() - startedAt}ms`);
     if (!response.ok) {
-      throw new Error(tReplace('mods.battleHelper.errors.profileRequestFailed', {
+      throw new Error(t('mods.battleHelper.errors.profileRequestFailed', {
         status: String(response.status)
       }));
     }
@@ -1675,7 +1659,7 @@ function createBattleHelperProfileLink(username, options = {}) {
 
 /** Append locale string with `{name}` replaced by a profile link. */
 function appendLocalizedTextWithProfileLink(parent, localeKey, username, options = {}) {
-  const template = String(t(localeKey) || '');
+  const template = String(t(localeKey));
   const parts = template.split('{name}');
   if (parts.length === 1) {
     parent.appendChild(document.createTextNode(template));
@@ -1766,7 +1750,7 @@ function showBattleHelperPersistentToast(profileName, username, options = {}) {
     restoreBtn.type = 'button';
     restoreBtn.className = `${BATTLE_HELPER_BUTTON_CLASS.blue} disabled:cursor-not-allowed disabled:text-whiteDark/60 disabled:grayscale-50`;
     restoreBtn.style.cssText = `${BATTLE_HELPER_BLUE_BUTTON_STYLE} width: auto; cursor: pointer; flex: 0 0 auto; pointer-events: auto;`;
-    restoreBtn.textContent = t('mods.battleHelper.toast.restore');
+    restoreBtn.textContent = t('common.restore');
     restoreBtn.title = t('mods.battleHelper.restoreOriginalProfile');
     restoreBtn.addEventListener('click', (event) => {
       event.preventDefault();
@@ -2098,11 +2082,11 @@ function buildFetchedProfileOutputNodes(normalized, { includeSandboxNote = false
   );
   fragment.appendChild(profileLine);
   fragment.appendChild(document.createTextNode('\n'));
-  fragment.appendChild(document.createTextNode(tReplace('mods.battleHelper.output.creaturesLine', {
+  fragment.appendChild(document.createTextNode(t('mods.battleHelper.output.creaturesLine', {
     count: String(normalized.monsters.length)
   })));
   fragment.appendChild(document.createTextNode('\n'));
-  fragment.appendChild(document.createTextNode(tReplace('mods.battleHelper.output.equipmentLine', {
+  fragment.appendChild(document.createTextNode(t('mods.battleHelper.output.equipmentLine', {
     count: String(normalized.equips.length)
   })));
   fragment.appendChild(document.createTextNode('\n\n'));
@@ -2286,7 +2270,7 @@ function buildImportPanel(onContentChange, shared) {
       setOutput(getEnterUsernameFirstOutput(), 'error');
       return false;
     }
-    setOutput(tReplace('mods.battleHelper.output.fetchingProfile', { username: normalizedName }), 'progress');
+    setOutput(t('mods.battleHelper.output.fetchingProfile', { username: normalizedName }), 'progress');
     const exactName = await window.BAPlayerName.resolve(normalizedName);
     const profile = await fetchProfileByUsername(exactName);
     if (typeof shouldAbort === 'function' && shouldAbort()) {
@@ -2345,7 +2329,7 @@ function buildImportPanel(onContentChange, shared) {
       setOutput(getProfileReplacedOutput(), 'success');
       syncButtons();
     } catch (error) {
-      setOutput(tReplace('mods.battleHelper.output.replaceFailed', {
+      setOutput(t('mods.battleHelper.output.replaceFailed', {
         error: String(error?.message || error)
       }), 'error');
     }
@@ -2357,7 +2341,7 @@ function buildImportPanel(onContentChange, shared) {
       setOutput(t('mods.battleHelper.output.originalProfileRestored'), 'success');
       syncButtons();
     } catch (error) {
-      setOutput(tReplace('mods.battleHelper.output.restoreFailed', {
+      setOutput(t('mods.battleHelper.output.restoreFailed', {
         error: String(error?.message || error)
       }), 'error');
     }
@@ -2368,7 +2352,7 @@ function buildImportPanel(onContentChange, shared) {
   panel.appendChild(profileCard);
 
   const statusCard = createSectionCard({ flex: true });
-  statusCard.appendChild(createSectionLabel(t('mods.battleHelper.statusLabel')));
+  statusCard.appendChild(createSectionLabel(t('common.status')));
   statusCard.appendChild(logScroll.element);
   panel.appendChild(statusCard);
 
@@ -2415,7 +2399,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
   goalValueInput.required = true;
 
   const noteInput = createCompactInput(
-    tReplace('mods.battleHelper.help.notePlaceholder', {
+    t('mods.battleHelper.help.notePlaceholder', {
       max: String(BATTLE_HELP_NOTE_MAX_LENGTH)
     })
   );
@@ -2564,7 +2548,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
       listLabel.textContent = t('mods.battleHelper.help.openRequests');
       return;
     }
-    listLabel.textContent = tReplace('mods.battleHelper.help.loadedCount', {
+    listLabel.textContent = t('mods.battleHelper.help.loadedCount', {
       n: String(count)
     });
   }
@@ -2650,7 +2634,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
       const { mapLabel } = getHelpMapContextForRequest(request);
       setHelpStatus(
         navigated
-          ? tReplace('mods.battleHelper.help.navigatedOwn', { map: mapLabel || request.mapName })
+          ? t('mods.battleHelper.help.navigatedOwn', { map: mapLabel || request.mapName })
           : t('mods.battleHelper.help.errors.navigateFailed'),
         navigated ? 'success' : 'error'
       );
@@ -2671,7 +2655,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
         setHelpStatus
       );
       if (seq !== helpRequestActivateSeq) return;
-      setHelpStatus(tReplace('mods.battleHelper.help.profileLoadedOnMap', {
+      setHelpStatus(t('mods.battleHelper.help.profileLoadedOnMap', {
         name: request.requesterName,
         map: helpMapName
       }), 'success');
@@ -2780,7 +2764,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
 
   const chatInputRow = document.createElement('div');
   chatInputRow.style.cssText = 'display: flex; flex-direction: row; gap: 4px; width: 100%; align-items: center; box-sizing: border-box;';
-  const chatInput = createCompactInput(tReplace('mods.battleHelper.help.chatPlaceholder', {
+  const chatInput = createCompactInput(t('mods.battleHelper.help.chatPlaceholder', {
     max: String(BATTLE_HELP_CHAT_MESSAGE_MAX_LENGTH)
   }));
   chatInput.maxLength = BATTLE_HELP_CHAT_MESSAGE_MAX_LENGTH;
@@ -2791,7 +2775,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
   chatSendButton.type = 'button';
   chatSendButton.className = BATTLE_HELPER_BUTTON_CLASS.secondary;
   chatSendButton.style.cssText = 'cursor: pointer; flex: 0 0 auto;';
-  chatSendButton.textContent = t('mods.battleHelper.help.chatSend');
+  chatSendButton.textContent = t('common.send');
   chatSendButton.disabled = true;
   chatInputRow.appendChild(chatInput);
   chatInputRow.appendChild(chatSendButton);
@@ -3113,18 +3097,18 @@ function buildHelpBoardColumns(onContentChange, shared) {
     detailText.appendChild(requesterLine);
     detailText.appendChild(document.createTextNode('\n'));
     detailText.appendChild(document.createTextNode(
-      tReplace('mods.battleHelper.help.detailMap', { map: mapLabel })
+      t('mods.battleHelper.help.detailMap', { map: mapLabel })
     ));
     detailText.appendChild(document.createTextNode('\n'));
     detailText.appendChild(document.createTextNode(
-      tReplace('mods.battleHelper.help.detailGoal', {
+      t('mods.battleHelper.help.detailGoal', {
         goal: formatHelpGoalLabel(request.goalType, request.goalValue)
       })
     ));
     if (request.note) {
       detailText.appendChild(document.createTextNode('\n'));
       detailText.appendChild(document.createTextNode(
-        tReplace('mods.battleHelper.help.detailNote', { note: request.note })
+        t('mods.battleHelper.help.detailNote', { note: request.note })
       ));
     }
 
@@ -3201,7 +3185,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
         metaTrailing.textContent = ` · ${t('mods.battleHelper.help.newActivityBadge')}`;
       } else {
         metaTrailing.style.opacity = '0.85';
-        metaTrailing.textContent = ` · ${tReplace('mods.battleHelper.help.replyCount', {
+        metaTrailing.textContent = ` · ${t('mods.battleHelper.help.replyCount', {
           n: String(activityCounts.replyCount)
         })}`;
       }
@@ -3242,7 +3226,7 @@ function buildHelpBoardColumns(onContentChange, shared) {
       updateOpenRequestsTitle(requests.length);
       setHelpBoardOpenCount(countUnhelpedOpenRequests(requests));
       if (!preserveStatus) {
-        setHelpStatus(tReplace('mods.battleHelper.help.loadedCount', {
+        setHelpStatus(t('mods.battleHelper.help.loadedCount', {
           n: String(requests.length)
         }));
       }
@@ -3364,9 +3348,9 @@ function stopHelpBoardButtonPolling() {
 function getBattleHelperButtonLabel() {
   const count = Math.max(0, Number(helpBoardState.openCount) || 0);
   if (count > 0) {
-    return tReplace('mods.battleHelper.titleWithCount', { n: String(count) });
+    return t('mods.battleHelper.titleWithCount', { n: String(count) });
   }
-  return t('mods.battleHelper.title');
+  return t('mods.battleHelper.modName');
 }
 
 function syncBattleHelperButtonState() {
@@ -3553,7 +3537,7 @@ function openBattleHelperModal() {
   const content = buildModalContent(refitLayout);
   const dims = getModalDimensions();
   modalRef = api.ui.components.createModal({
-    title: t('mods.battleHelper.title'),
+    title: t('mods.battleHelper.modName'),
     width: dims.width,
     content,
     buttons: [{
@@ -3572,7 +3556,7 @@ function openBattleHelperModal() {
 api.ui.addButton({
   id: BUTTON_ID,
   modId: MOD_ID,
-  text: t('mods.battleHelper.title'),
+  text: t('mods.battleHelper.modName'),
   icon: '🧬',
   tooltip: t('mods.battleHelper.defaultTooltip'),
   primary: false,

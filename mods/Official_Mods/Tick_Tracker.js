@@ -62,7 +62,7 @@ let newGameListenerRegistered = false;
 
 // Translations
 // Use shared translation system via API
-const t = (key) => api.i18n.t(key);
+const t = (key, params) => api.i18n.t(key, params);
 const LOG_PREFIX = '[Tick Tracker]';
 
 // Function to copy text to clipboard
@@ -220,7 +220,7 @@ function createTickItem(tickData) {
     if (success) {
       api.ui.components.createModal({
         title: t('common.copied'),
-        content: t('mods.tickTracker.copiedContent').replace('{label}', labelText).replace('{value}', valueToCopy),
+        content: t('mods.tickTracker.copiedContent', { label: labelText, value: valueToCopy }),
         buttons: [{ text: 'OK', primary: true }]
       });
     }
@@ -522,7 +522,7 @@ function createConfigPanel() {
   // Create the config panel
   return api.ui.createConfigPanel({
     id: CONFIG_PANEL_ID,
-    title: t('mods.tickTracker.configTitle'),
+    title: t('mods.tickTracker.configButtonText'),
     modId: MOD_ID,
     content: content,
     buttons: [{ text: t('common.close') }],
@@ -608,7 +608,7 @@ function init() {
     text: t('mods.tickTracker.configButtonText'),
     icon: '⚙️',
     modId: MOD_ID,
-    tooltip: t('mods.tickTracker.configButtonTooltip'),
+    tooltip: t('mods.tickTracker.configButtonText'),
     onClick: () => api.ui.toggleConfigPanel(CONFIG_PANEL_ID)
   });
   

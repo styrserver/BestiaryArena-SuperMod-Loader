@@ -162,6 +162,31 @@ const ROOM_SCRIPT_NOTES = {
   vxmas2: 'Villain Goblin Gumslingers have 20 more AD.'
 };
 
+// ROOM_SCRIPT_NOTES in Portuguese: change both together (tools/check-mod-lists.mjs compares the keys, numbers and line counts).
+const VILLAIN_WITCH_NOTE_PT = 'Villain Witches lançam o feitiço de sapo em um conjunto fixo de espaços no meio do tabuleiro em vez de ao redor do alvo, e o relançam na metade do cooldown.';
+const ROOM_SCRIPT_NOTES_PT = {
+  crhw2: 'Hemorrhage (um Clot) está despertado desde o início e pode ter até 12 clones ao mesmo tempo em vez de 2.\nCada clone recebe um equipamento de HP T5 aleatório.',
+  crhw3: 'A habilidade de Bats do The Pale Count dura a luta inteira.',
+  vcage1: `${VILLAIN_WITCH_NOTE_PT}\nElas têm 50% menos AP.`,
+  vcage2: `${VILLAIN_WITCH_NOTE_PT}\nElas têm 50% menos AP.`,
+  vcage3: `${VILLAIN_WITCH_NOTE_PT}\nElas têm 80% menos AP.\nTodos os outros vilões têm 40% menos AD.`,
+  edanni1: 'Os cooldowns das habilidades das aranhas vilãs são escalonados igualmente entre elas.',
+  edanni7: 'Os Minotaur Mages vilões também miram no inimigo mais próximo a qualquer distância.',
+  edanni12: 'Os vilões têm 30 a menos de magic resist, 50 a menos de armor e 10 a menos de AD.',
+  edanni13: 'Os vilões têm 50 a menos de magic resist, 50 a menos de armor e 55 a menos de AP.',
+  edanni14: 'Os vilões têm 25 a menos de magic resist, 25 a menos de armor e 40 a menos de AP.',
+  edvamp2: 'As Vampire Brides vilãs da cripta sangrenta invocam o coração na poça quando há um espaço livre nela.',
+  vmama1: 'As aranhas vilãs estão despertadas e têm pelo menos 1002 de HP máximo.',
+  vmama2: 'As aranhas vilãs estão despertadas e têm pelo menos 1002 de HP máximo.',
+  kxmas3: 'Os vilões têm 35 a mais de AD e 50 a mais de AP.\nOs Dwarf Merrymancers vilões têm mais 40 de AD.',
+  vxmas2: 'Os Goblin Gumslingers vilões têm 20 a mais de AD.'
+};
+
+/** The note of a room script in the game language, or undefined when it has none. */
+function getRoomScriptNote(scriptName) {
+  return globalThis.BestiaryModAPI.i18n.pick(ROOM_SCRIPT_NOTES[scriptName], ROOM_SCRIPT_NOTES_PT[scriptName]);
+}
+
 /**
  * Fingerprint (hash of the numeric/string literals) of each game room script at the time its
  * ROOM_SCRIPT_NOTES entry was reviewed. Compared against the live game by `diffRoomScripts` to
@@ -285,6 +310,7 @@ function buildRoomScriptReport(problems, sources, gameScripts) {
     '',
     '## STEPS',
     '1. database/maps-database.js: edit ROOM_SCRIPT_NOTES. One `scriptName: \'text\',` line per script.',
+    '   Do the same in ROOM_SCRIPT_NOTES_PT (Portuguese).',
     '   ADD / REWRITE / DELETE as given per script below. Never edit ROOM_SCRIPT_FINGERPRINTS by hand.',
     '2. docs/game_internals.md: update the matching rows of the room-script table',
     '   (section "Villain / room-script creature mechanics").',
@@ -372,6 +398,7 @@ function diffRoomScripts(gameScripts) {
 
 /** Rules of the rooms with `type: 'king'`: built into the game client, not a room script. */
 const KING_ROOM_NOTE = "Christmas event map: only open during the event.\nThe enemies are the reigning king's own team, with their levels and equipment. They change with every new king.\nWithout a king, the Gamemaster's team holds the hill.\nWhile a player is king, drops come from their team: creatures that also drop on normal maps and equipment that is normally obtainable.\nA new king is crowned about every hour, from the players who beat the hill with a full team. The board rebuilds when that happens.\nThis map has no highscores.";
+const KING_ROOM_NOTE_PT = 'Mapa do evento de Natal: aberto apenas durante o evento.\nOs inimigos são o time do próprio rei atual, com seus levels e equipamentos. Eles mudam a cada novo rei.\nSem um rei, o time do Gamemaster defende a colina.\nEnquanto um jogador é rei, os drops vêm do time dele: criaturas que também dropam em mapas normais e equipamentos que podem ser obtidos normalmente.\nUm novo rei é coroado mais ou menos a cada hora, entre os jogadores que venceram a colina com um time completo. O tabuleiro é refeito quando isso acontece.\nEste mapa não tem recordes.';
 
 /**
  * Room-script notes that apply to a room (plus the fixed King of the Hill note), read from its live floor files.
@@ -383,14 +410,14 @@ const KING_ROOM_NOTE = "Christmas event map: only open during the event.\nThe en
 function getRoomScriptNotes(roomOrId) {
   const room = typeof roomOrId === 'string' ? getMapById(roomOrId) : roomOrId;
   if (!room) return [];
-  if (room.type === 'king') return [{ text: KING_ROOM_NOTE, firstFloor: null, lastFloor: null }];
+  if (room.type === 'king') return [{ text: globalThis.BestiaryModAPI.i18n.pick(KING_ROOM_NOTE, KING_ROOM_NOTE_PT), firstFloor: null, lastFloor: null }];
   if (!Array.isArray(room.floorFiles)) {
-    const text = ROOM_SCRIPT_NOTES[room.file?.name];
+    const text = getRoomScriptNote(room.file?.name);
     return text ? [{ text, firstFloor: null, lastFloor: null }] : [];
   }
   const runs = [];
   room.floorFiles.forEach((floorFile, floorIndex) => {
-    const text = ROOM_SCRIPT_NOTES[floorFile?.name];
+    const text = getRoomScriptNote(floorFile?.name);
     if (!text) return;
     const last = runs[runs.length - 1];
     if (last && last.text === text && last.lastFloor === floorIndex - 1) {
@@ -1268,6 +1295,7 @@ mapsDatabase.getExtraMonsterDropGameIds = getExtraMonsterDropGameIds;
 mapsDatabase.getExtraMonsterDropFloors = getExtraMonsterDropFloors;
 mapsDatabase.ROOM_SCRIPT_NOTES = ROOM_SCRIPT_NOTES;
 mapsDatabase.getRoomScriptNotes = getRoomScriptNotes;
+mapsDatabase.getRoomScriptNote = getRoomScriptNote;
 mapsDatabase.ROOM_SCRIPT_FINGERPRINTS = ROOM_SCRIPT_FINGERPRINTS;
 mapsDatabase.readRoomScriptSources = readRoomScriptSources;
 mapsDatabase.extractRoomScripts = extractRoomScripts;

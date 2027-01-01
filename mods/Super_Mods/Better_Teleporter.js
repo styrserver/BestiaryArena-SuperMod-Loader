@@ -174,13 +174,8 @@
     };
   }
 
-  function tf(key, fallback) {
-    const value = t(key);
-    return value === key ? fallback : value;
-  }
-
-  function t(key) {
-    return window.BestiaryModAPI?.i18n?.t?.(key) ?? key;
+  function t(key, params) {
+    return api.i18n.t(key, params);
   }
 
   function getActivatedTitle() {
@@ -3002,7 +2997,7 @@
       const stamSuffix = t('mods.betterTeleporter.stamSuffix');
       const teamStamSuffix = t('mods.betterTeleporter.teamStamSuffix');
       // " (Floor N)" on multi-floor maps, '' on single-board ones.
-      const floorLabel = (floor) => (floor == null ? '' : ` (${t('mods.betterTeleporter.floor').replace('{floor}', floor)})`);
+      const floorLabel = (floor) => (floor == null ? '' : ` (${t('mods.betterTeleporter.floor', { floor })})`);
       const floorSuffix = `<span style="color:#888;">${floorLabel(room.floor)}</span>`;
       // The team line names its floor only when it differs from the one above. It is the
       // longest line, so on narrow screens the floor (and only that) wraps to a new line.
@@ -3338,7 +3333,7 @@
   }
 
   function finishContextMenu(menu) {
-    menu.button(tf('common.close', 'Close'), menu.closeMenu, { parent: menu.footer });
+    menu.button(t('common.close'), menu.closeMenu, { parent: menu.footer });
     menu.place();
   }
 
@@ -3353,7 +3348,7 @@
     ].filter(([, , names]) => names.length);
 
     const menu = openTeleporterContextMenu(x, y, mapName || roomId);
-    addContextMenuText(menu, groups.length ? tf('mods.betterTeleporter.contextMenuSubtitle', 'Open in Cyclopedia:') : '—');
+    addContextMenuText(menu, groups.length ? t('mods.betterTeleporter.contextMenuSubtitle') : '—');
     groups.forEach(([kind, tone, names], index) => {
       if (index) menu.body.appendChild(window.BAPanelStyle.separator('my-0'));
       for (const name of names) {
@@ -3369,8 +3364,8 @@
   function showXpColumnContextMenu(x, y) {
     if (!findOpenTeleporterDialog()) return;
 
-    const menu = openTeleporterContextMenu(x, y, tf('mods.betterTeleporter.columnMenuTitle', 'XP column'));
-    addContextMenuText(menu, tf('mods.betterTeleporter.columnMenuSubtitle', 'Show metrics:'));
+    const menu = openTeleporterContextMenu(x, y, t('mods.betterTeleporter.columnMenuTitle'));
+    addContextMenuText(menu, t('mods.betterTeleporter.columnMenuSubtitle'));
 
     const addMetric = (key, otherKey, label) => {
       const input = menu.check(label, columnPrefs[key] !== false, (checked) => {

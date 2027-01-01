@@ -10,10 +10,7 @@
   const defaultConfig = { enabled: true };
   const config = { ...defaultConfig, ...context?.config };
 
-  const t = (key) => {
-    const modApi = (typeof api !== 'undefined' && api) ? api : (typeof context !== 'undefined' && context && context.api) ? context.api : window.BestiaryModAPI;
-    return (modApi && modApi.i18n && typeof modApi.i18n.t === 'function') ? modApi.i18n.t(key) : key;
-  };
+  const t = (key, params) => api.i18n.t(key, params);
   
   const FORGE_CONFIG = {
     BUTTON_CHECK_INTERVAL: 1000,
@@ -226,13 +223,13 @@
       try {
         api.ui.components.createModal({
           title: t('mods.betterForge.errorTitle'),
-          content: `<p>${t('mods.betterForge.errorReset').replace('{context}', context)}</p>`,
+          content: `<p>${t('mods.betterForge.errorReset', { context })}</p>`,
           buttons: [{ text: 'OK', primary: true }]
         });
       } catch (modalError) {
         console.error('[Better Forge] Failed to show error modal:', modalError);
         // Fallback: show alert if modal fails
-        alert(`${t('mods.betterForge.errorTitle')}: ${t('mods.betterForge.errorReset').replace('{context}', context)}`);
+        alert(`${t('mods.betterForge.errorTitle')}: ${t('mods.betterForge.errorReset', { context })}`);
       }
     }
   };
@@ -277,7 +274,7 @@
   function updateDisenchantButtonState(button, state) {
     const classes = window.BAPanelStyle.classes;
     const states = {
-      normal: { text: t('mods.betterForge.disenchant'), className: classes.button },
+      normal: { text: t('common.disenchant'), className: classes.button },
       confirmation: { text: t('mods.betterForge.confirmDisenchant'), className: classes.buttonDanger },
       disenchanting: { text: t('common.stop'), className: classes.buttonDanger }
     };
@@ -611,7 +608,7 @@
       if (!forgeState.isForgeConfirmationMode) {
         forgeState.isForgeConfirmationMode = true;
         updateForgeButtonState('confirmation');
-        updateAutoUpgradeStatus(t('mods.betterForge.clickConfirmForge').replace('{button}', t('mods.betterForge.confirmForge')));
+        updateAutoUpgradeStatus(t('mods.betterForge.clickConfirmForge', { button: t('mods.betterForge.confirmForge') }));
         addEscKeyHandler();
         return;
       }
@@ -787,7 +784,7 @@
           // just this step left the rest of the plan running on missing inputs, so stop and say why.
           console.warn(`[Better Forge] No available items found for T${step.fromTier}→T${step.toTier} — stopping`);
           stopForging();
-          updateAutoUpgradeStatus(t('mods.betterForge.stepMissingItems').replace('{tier}', step.fromTier));
+          updateAutoUpgradeStatus(t('mods.betterForge.stepMissingItems', { tier: step.fromTier }));
           return;
         }
         step.equipA = equipA;
@@ -957,7 +954,7 @@
               updateDustDisplayWithAnimation(dustChange, { cumulativeDisplay: forgeState.cumulativeDustChange });
             }
 
-            updateAutoUpgradeStatus(t('mods.betterForge.forgedStep').replace('{equipment}', step.equipment).replace('{from}', step.fromTier).replace('{to}', step.toTier));
+            updateAutoUpgradeStatus(t('mods.betterForge.forgedStep', { equipment: step.equipment, from: step.fromTier, to: step.toTier }));
             
             // Don't reset progress bar here - let next step's animation overwrite it
             // This prevents flickering and ensures smooth transitions between steps
@@ -1004,11 +1001,11 @@
               return;
             } else {
               console.error(`[Better Forge] ❌ 404 error after ${FORGE_CONFIG.MAX_RETRIES} retries: ${result.message}`);
-              updateAutoUpgradeStatus(t('mods.betterForge.forgeFailedRetries').replace('{retries}', FORGE_CONFIG.MAX_RETRIES).replace('{error}', result.message));
+              updateAutoUpgradeStatus(t('mods.betterForge.forgeFailedRetries', { retries: FORGE_CONFIG.MAX_RETRIES, error: result.message }));
             }
                       } else {
               console.error(`[Better Forge] ❌ Forge failed: ${result.message || 'Unknown error'}`);
-              updateAutoUpgradeStatus(t('mods.betterForge.forgeFailed').replace('{error}', result.message || t('common.unknownError')));
+              updateAutoUpgradeStatus(t('mods.betterForge.forgeFailed', { error: result.message || t('common.unknownError') }));
               // Reset progress bar to 0% for failed operations
               resetForgeProgressBar();
             }
@@ -1417,7 +1414,7 @@
           // Update progress tracking for new steps
           forgeState.totalSteps = forgeState.forgeQueue.length;
           
-          updateAutoUpgradeStatus(t('mods.betterForge.createdSteps').replace('{count}', actualPairs).replace('{from}', currentTier).replace('{to}', currentTier + 1));
+          updateAutoUpgradeStatus(t('mods.betterForge.createdSteps', { count: actualPairs, from: currentTier, to: currentTier + 1 }));
         }
       }
     } catch (error) {
@@ -1456,7 +1453,7 @@
       const allIds = equipmentToProcess.map(eq => eq.id);
       
       const statusText = document.getElementById('disenchant-status');
-      if (statusText) statusText.textContent = t('mods.betterForge.disenchantingItems').replace('{count}', equipmentToProcess.length);
+      if (statusText) statusText.textContent = t('mods.betterForge.disenchantingItems', { count: equipmentToProcess.length });
       
       disenchantEquipments(allIds)
         .then(result => {
@@ -1896,21 +1893,21 @@
         if (item.name !== expectedEquipment) {
           return { 
             valid: false, 
-            error: t('mods.betterForge.errEquipmentMismatch').replace('{expected}', expectedEquipment).replace('{got}', item.name)
+            error: t('mods.betterForge.errEquipmentMismatch', { expected: expectedEquipment, got: item.name })
           };
         }
         
         if (item.stat.toLowerCase() !== expectedStat.toLowerCase()) {
           return { 
             valid: false, 
-            error: t('mods.betterForge.errStatMismatch').replace('{expected}', expectedStat).replace('{got}', item.stat)
+            error: t('mods.betterForge.errStatMismatch', { expected: expectedStat, got: item.stat })
           };
         }
         
         if (item.tier >= targetTier) {
           return { 
             valid: false, 
-            error: t('mods.betterForge.errCannotUseTier').replace('{tier}', item.tier).replace('{target}', targetTier)
+            error: t('mods.betterForge.errCannotUseTier', { tier: item.tier, target: targetTier })
           };
         }
       }
@@ -1930,14 +1927,14 @@
       if (totalT1Equivalent < totalT1Needed) {
         return { 
           valid: false, 
-          error: t('mods.betterForge.errInsufficientMaterials').replace('{need}', totalT1Needed).replace('{have}', totalT1Equivalent)
+          error: t('mods.betterForge.errInsufficientMaterials', { need: totalT1Needed, have: totalT1Equivalent })
         };
       }
       
       return { valid: true };
       
     } catch (error) {
-      return { valid: false, error: t('mods.betterForge.errValidation').replace('{error}', error.message) };
+      return { valid: false, error: t('mods.betterForge.errValidation', { error: error.message }) };
     }
   }
   
@@ -1960,7 +1957,7 @@
       forgeState.isDisenchanting = false;
       forgeState.isDisenchantingInProgress = false;
       
-      updateDisenchantStatus(t('mods.betterForge.disenchantCompleted').replace('{dust}', totalDustGained), false, true);
+      updateDisenchantStatus(t('mods.betterForge.disenchantCompleted', { dust: totalDustGained }), false, true);
       
     } catch (error) {
       handleError(error, 'showDisenchantCompletionInColumn', false);
@@ -2026,7 +2023,7 @@
   const TYPE_FILTER_OPTIONS = ['All', 'Type', 'T1', 'T2', 'T3', 'T4', 'T5'];
   const getTypeFilterLabel = (option) => {
     if (option === 'All') return t('common.all');
-    if (option === 'Type') return t('mods.betterForge.filterType');
+    if (option === 'Type') return t('common.type');
     return option;
   };
 
@@ -2353,7 +2350,7 @@
         
         if (userDust >= dustCost) {
           statusDiv.className = 'text-valid';
-          statusDiv.textContent = t('mods.betterForge.costDust').replace('{dust}', dustCost);
+          statusDiv.textContent = t('mods.betterForge.costDust', { dust: dustCost });
           // Update forge button color - can forge
           updateForgeButtonColor(true);
         } else {
@@ -3004,7 +3001,7 @@
           emptyMsg.style.cssText = 'color:rgb(160,160,160);text-align:center;padding:8px;word-wrap:break-word;overflow-wrap:break-word;';
           col.appendChild(emptyMsg);
         }
-        emptyMsg.textContent = t('mods.betterForge.noEquipmentMatching').replace('{search}', searchTerm);
+        emptyMsg.textContent = t('mods.betterForge.noEquipmentMatching', { search: searchTerm });
         emptyMsg.style.display = '';
       } else if (emptyMsg) {
         emptyMsg.style.display = 'none';
@@ -3843,7 +3840,7 @@
              contentDiv.style.minWidth = '0';
              
              const arsenalBox = createBox({
-               title: t('mods.betterForge.arsenalTitle'),
+               title: t('common.arsenal'),
                content: getArsenalContent()
              });
              arsenalBox.classList.add('better-forge-modal-left');
@@ -4055,7 +4052,7 @@
                      filteredEquipment = applyTypeFilter(baseEquipment, currentFilter);
                      
                      if (!filteredEquipment.length) {
-                       scrollArea.innerHTML = '<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('mods.betterForge.noEquipmentFound') + '</div>';
+                       scrollArea.innerHTML = '<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('common.noEquipmentFound') + '</div>';
                        return;
                      }
                      
@@ -4159,7 +4156,7 @@
          filterBtn.type = 'button';
          filterBtn.id = 'better-forge-type';
          filterBtn.className = window.BAPanelStyle.classes.button;
-         filterBtn.title = t('mods.betterForge.filterType');
+         filterBtn.title = t('common.type');
          filterBtn.textContent = t('common.all');
          filterBtn.style.minWidth = '50px';
          
@@ -4414,7 +4411,7 @@
        
        if (!equipmentItems.length) {
          scrollArea.innerHTML = '';
-         scrollArea.innerHTML = '<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('mods.betterForge.noEquipmentFound') + '</div>';
+         scrollArea.innerHTML = '<div style="color:rgb(160,160,160);text-align:center;padding:16px;grid-column: span 6;max-width:100%;word-wrap:break-word;overflow-wrap:break-word;">' + t('common.noEquipmentFound') + '</div>';
          return;
        }
        
@@ -4465,7 +4462,7 @@
                    word-wrap: break-word;
                    overflow-wrap: break-word;
                  `;
-                 noResultsMsg.textContent = t('mods.betterForge.noEquipmentFoundMatching').replace('{search}', searchValue);
+                 noResultsMsg.textContent = t('mods.betterForge.noEquipmentFoundMatching', { search: searchValue });
                  scrollArea.appendChild(noResultsMsg);
                } else {
                  renderEquipmentGrid(scrollArea, sortedMatches, onSelect);
@@ -4498,7 +4495,7 @@
        div.style.cssText = 'padding: 6px; display: flex; flex-direction: column; gap: 6px; height: 100%; width: 100%; box-sizing: border-box;';
        
        const tabs = window.BAPanelStyle.tabBar([
-         { id: 'disenchant', label: t('mods.betterForge.disenchant'), buttonId: 'better-forge-tab-disenchant' },
+         { id: 'disenchant', label: t('common.disenchant'), buttonId: 'better-forge-tab-disenchant' },
          { id: 'upgrade', label: t('mods.betterForge.autoUpgradeTab'), buttonId: 'better-forge-tab-upgrade' }
        ], { active: 'disenchant' });
        const { disenchant: disenchantBtn, upgrade: upgradeBtn } = tabs.buttons;
@@ -4658,7 +4655,7 @@
          if (confirmCount > 0) {
            statusText.style.color = '';
           const targetLabel = getConfirmationDisenchantTargetLabel(confirmEquipmentItems);
-          statusText.innerHTML = t('mods.betterForge.confirmDisenchantFor').replace('{target}', targetLabel).replace('{dust}', `<span style="color:#7dd3fc">${t('mods.betterForge.dustAmount').replace('{dust}', confirmDust)}</span>`);
+          statusText.innerHTML = t('mods.betterForge.confirmDisenchantFor', { target: targetLabel, dust: `<span style="color:#7dd3fc">${t('mods.betterForge.dustAmount', { dust: confirmDust })}</span>` });
          } else {
            statusText.textContent = t('mods.betterForge.noEquipmentSelected');
            statusText.style.color = '';
@@ -4710,7 +4707,7 @@
       const equipmentTitle = document.createElement('h4');
       equipmentTitle.className = 'pixel-font-14 text-whiteBrightest';
        equipmentTitle.style.cssText = 'margin: 0 0 4px 0; text-align: center;';
-      equipmentTitle.textContent = t('mods.betterForge.equipmentTitle');
+      equipmentTitle.textContent = t('common.equipmentItem');
       
              const equipmentContent = document.createElement('div');
        equipmentContent.style.cssText = 'display: flex; flex-direction: column; gap: 2px; padding: 2px; width: 100%; box-sizing: border-box;';
@@ -4811,7 +4808,7 @@
          tierItem.className = 'auto-upgrade-tier pixel-font-14';
          tierItem.style.borderColor = getRarityBorderColor(tier.level);
          tierItem.textContent = tier.name;
-         tierItem.title = t('mods.betterForge.tierN').replace('{n}', tier.level);
+         tierItem.title = t('common.tierNumber', { n: tier.level });
          
          eventManager.add(tierItem, 'click', createSelectionHandler('tiers', tier.level));
          
@@ -4827,7 +4824,7 @@
        const statsTitle = document.createElement('h4');
        statsTitle.className = 'pixel-font-14 text-whiteBrightest';
        statsTitle.style.cssText = 'margin: 0 0 4px 0; text-align: center;';
-       statsTitle.textContent = t('mods.betterForge.statsTitle');
+       statsTitle.textContent = t('common.stats');
        
        const statsContent = document.createElement('div');
        statsContent.style.cssText = 'display: flex; flex-direction: row; gap: 4px; padding: 2px; width: 100%; box-sizing: border-box;';
@@ -5126,12 +5123,12 @@
         if (forgeState.isConfirmationMode) {
           statusText.style.color = '';
           const targetLabel = getConfirmationDisenchantTargetLabel(equipmentItems);
-          statusText.innerHTML = t('mods.betterForge.confirmDisenchantFor').replace('{target}', targetLabel).replace('{dust}', `<span style="color:#7dd3fc">${t('mods.betterForge.dustAmount').replace('{dust}', totalDust)}</span>`);
+          statusText.innerHTML = t('mods.betterForge.confirmDisenchantFor', { target: targetLabel, dust: `<span style="color:#7dd3fc">${t('mods.betterForge.dustAmount', { dust: totalDust })}</span>` });
         } else {
           if (totalItems === 1) {
-            statusText.textContent = t('mods.betterForge.oneItemSelected').replace('{dust}', totalDust);
+            statusText.textContent = t('mods.betterForge.oneItemSelected', { dust: totalDust });
           } else {
-            statusText.textContent = t('mods.betterForge.itemsSelected').replace('{count}', totalItems).replace('{dust}', totalDust);
+            statusText.textContent = t('mods.betterForge.itemsSelected', { count: totalItems, dust: totalDust });
           }
           statusText.style.color = '';
         }
@@ -5705,8 +5702,8 @@
       ownedEquipmentCache = { equips: null, length: -1, list: [] };
       equipmentButtonCache.clear();
 
-      // Reset retry counters
-      initRetryCount = 0;
+      // Stop a pending initialization
+      initCancelled = true;
       
       clearAllIntervals();
      
@@ -5865,29 +5862,24 @@
     }
   }
 
-  // Retry logic for initialization
-  let initRetryCount = 0;
-  const MAX_INIT_RETRIES = 5;
-  const INIT_RETRY_DELAY = 2000;
+  // Waits for the game state (slow load, server down) instead of failing attempts into the Error Log.
+  let initCancelled = false;
 
-  function attemptInitialization() {
-    if (initRetryCount >= MAX_INIT_RETRIES) {
-      console.error(`[Better Forge] ❌ Failed to initialize after ${MAX_INIT_RETRIES} attempts`);
-      return;
-    }
-
-    if (!initializeBetterForge()) {
-      initRetryCount++;
-      console.warn(`[Better Forge] ⚠️ Initialization attempt ${initRetryCount}/${MAX_INIT_RETRIES} failed, retrying in ${INIT_RETRY_DELAY}ms...`);
-      
-      setTimeout(attemptInitialization, INIT_RETRY_DELAY);
-    }
+  function initializeWhenGameReady() {
+    window.BAWait.gameState(() => {
+      if (!initCancelled) initializeBetterForge();
+    }, {
+      label: 'Better Forge',
+      ready: (state) => initCancelled || !!state?.player,
+      slowRetries: 60,
+      buildAnyway: false
+    });
   }
 
   if (config.enabled) {
     try {
-      // Wait a bit for the game to fully load, then attempt initialization
-      setTimeout(attemptInitialization, 1000);
+      // Wait a bit for the game to fully load, then initialize
+      setTimeout(initializeWhenGameReady, 1000);
       if (!reinjectEventHandler) {
         reinjectEventHandler = () => requestBetterForgeButtonReinject('custom-event');
         window.addEventListener('better-forge:reinject-button', reinjectEventHandler);
