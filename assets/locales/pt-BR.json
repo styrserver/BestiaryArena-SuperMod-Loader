@@ -2952,6 +2952,7 @@
         "unverified": "(não verificado)",
         "saving": "Ainda não salvo, mantenha esta janela aberta",
         "needNewGuest": "Precisa de uma nova conta de convidado. Feche todas as janelas anônimas e abra o Speedrun de novo",
+        "noName": "Seu nome está faltando: esta run será salva com o nome do convidado. Abra o Speedrun pelo seu próprio jogo primeiro",
         "howItWorks": "Como funciona",
         "step1": "Clique em \"Iniciar desafio\" abaixo. Você joga em uma janela ou aba anônima.",
         "step2": "Jogue os {n} mapas na nova conta de convidado. O cronômetro começa quando você clica em Iniciar.",

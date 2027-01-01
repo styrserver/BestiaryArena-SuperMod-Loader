@@ -2604,11 +2604,11 @@ window.SuperModLink = window.SuperModLink || (() => {
       if (started.length && now - raidsSince >= LK_ALERT_SETTLE_MS) {
         alertPhones(alerts => {
           const wanted = alerts.raid === 'selected' ? raids.selected : alerts.raid === 'list' ? alerts.raids : [];
-          const names = started.filter(n => wanted.includes(n));
+          const names = started.filter(n => wanted.includes(n)).slice(0, 10);
           if (!names.length) return null;
-          const ends = new Set(raids.live.filter(({ n }) => names.includes(n)).map(({ x }) => x));
-          const [x] = ends;
-          return { e: 'raid', n: names.slice(0, 10).join(', '), ...(ends.size === 1 && Number.isFinite(x) && { x }) };
+          const r = names.map(n => [n, Number.isFinite(raidEnds.get(n)) ? raidEnds.get(n) : null]);
+          const x = r.every(([, end]) => end) ? Math.max(...r.map(([, end]) => end)) : 0;
+          return { e: 'raid', n: names.join(', '), r, ...(x && { x }) }; // n: for a page from before r
         });
       }
     }

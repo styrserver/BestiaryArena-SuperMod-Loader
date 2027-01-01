@@ -16,20 +16,35 @@ if (typeof window.BESTIARY_DEBUG === 'undefined') {
 // Match upstream Chrome: inject only in the top frame (game document), not ad/utility iframes.
 const IS_TOP_FRAME = window === window.top;
 
-// The private window of the Speedrun tab (Challenges) opens the game with #speedrun=<category>/<player name>. Every game tab of that
+// The private window of the Speedrun tab (Challenges) opens the game with #speedrun=<category>. Every game tab of that
 // private session then gets only the timer (content/speedrun.js) and no mods. localStorage of a private session is
 // its own and is gone when its windows close, so the normal window never gets this flag. A browser that does not tell
 // whether the tab is private only marks this one tab. So does Orion on iOS, which calls its private tabs not private.
+/** The player name that the Speedrun tab left in the extension's storage. '' when there is none or a phone browser does not answer: the timer must load anyway. */
+async function readSpeedrunName() {
+  try {
+    const stored = await Promise.race([
+      browserAPI.storage.local.get('speedrun-player-name'),
+      new Promise((resolve) => setTimeout(resolve, 2000))
+    ]);
+    return stored?.['speedrun-player-name'] || '';
+  } catch (error) {
+    console.warn('[Injector] Could not read the player name for the speedrun:', error);
+    return '';
+  }
+}
+let speedrunNameReady = Promise.resolve();
 const SPEEDRUN_ONLY = (() => {
   const isPrivate = browserAPI?.extension?.inIncognitoContext;
   if (isPrivate === false && !getExtensionUrlApi()?.isIOS()) return false;
   const store = isPrivate ? localStorage : sessionStorage;
-  const match = window.location.hash.match(/^#speedrun(?:=([a-z0-9-]*)\/(.*))?$/);
+  const match = window.location.hash.match(/^#speedrun(?:=([a-z0-9-]*)(?:\/.*)?)?$/);
   if (match) {
     console.log('[Injector] Speedrun link opened, private tab:', isPrivate);
-    let name = '';
-    try { name = decodeURIComponent(match[2] || ''); } catch { /* broken link: save under the guest's name */ }
-    store.setItem('ba-speedrun', JSON.stringify({ name: name.slice(0, 60), category: match[1] || '', fresh: true }));
+    const saveProfile = (name) => store.setItem('ba-speedrun', JSON.stringify({ name, category: match[1] || '', fresh: true }));
+    saveProfile('');
+    // A name in the link (versions before 6.1.4) is ignored
+    speedrunNameReady = readSpeedrunName().then(saveProfile);
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
   }
   return store.getItem('ba-speedrun') !== null;
@@ -577,7 +592,8 @@ if (!IS_TOP_FRAME) {
   console.log('Bestiary Arena Mod Loader - Subframe skipped');
 } else if (SPEEDRUN_ONLY) {
   console.log('[Injector] Speedrun window: only the timer runs here, no mods');
-  injectScript('content/ba-shared.js').addEventListener('load', () => injectScript('content/speedrun.js'));
+  // speedrun.js reads the name once when it starts
+  injectScript('content/ba-shared.js').addEventListener('load', () => speedrunNameReady.then(() => injectScript('content/speedrun.js')));
 } else {
 function startInjectionChain() {
 const clientScript = injectScript('content/client.js');

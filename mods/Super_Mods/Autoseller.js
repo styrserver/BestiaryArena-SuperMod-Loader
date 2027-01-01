@@ -7298,7 +7298,7 @@
         const n = Number(num);
         if (!Number.isFinite(n) || n < 0) return '0';
         if (n < 1000) return String(Math.round(n));
-        const [scaled, suffix] = n < 1e6 ? [n / 1000, 'k'] : [n / 1e6, 'M'];
+        const [scaled, suffix] = n < 1e6 ? [n / 1000, 'k'] : [n / 1e6, 'kk'];
         return window.BestiaryModAPI.i18n.formatNumber(scaled, scaled % 1 === 0 ? 0 : 1) + suffix;
     }
 

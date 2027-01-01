@@ -1301,7 +1301,7 @@
     const { formatNumber } = window.BestiaryModAPI.i18n;
     if (value < (tight ? 1000 : 10000)) return formatNumber(value);
     // Not Intl's compact notation: Portuguese writes "11 mil" there. The limit is where the K value rounds up to 1000.
-    const [divisor, suffix] = value >= (tight ? 995000 : 999500) ? [1e6, 'M'] : [1e3, 'K'];
+    const [divisor, suffix] = value >= (tight ? 995000 : 999500) ? [1e6, 'KK'] : [1e3, 'K'];
     return formatNumber(value / divisor, { maximumSignificantDigits: tight ? 2 : 3 }) + suffix;
   }
   

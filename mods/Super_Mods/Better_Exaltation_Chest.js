@@ -392,7 +392,7 @@
   function formatNumber(num) {
     const n = Number(num);
     if (n >= 1e6) {
-      return window.BestiaryModAPI.i18n.formatNumber(n / 1e6, { maximumFractionDigits: 1 }) + 'M';
+      return window.BestiaryModAPI.i18n.formatNumber(n / 1e6, { maximumFractionDigits: 1 }) + 'kk';
     }
     if (n >= 1e3) {
       return window.BestiaryModAPI.i18n.formatNumber(n / 1e3, { maximumFractionDigits: 1 }) + 'k';

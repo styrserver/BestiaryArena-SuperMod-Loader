@@ -1120,6 +1120,8 @@ Props: `heading`, `icon`, `children`.
 - The quest table also has titles and icons for `codex`, `task`, `halloween` and `xmas`, but nothing calls the toast with
   them yet. Those quests only make the quest button blip (`setQuestBlip`).
 - Gold, dust, shards, exp, tokens, stamina, outfits, mounts and achievements still use the normal toast.
+- The icon set (`CA`) also has a `tip` icon (`/assets/icons/questionmark-mini.png`, 13x13), but no toast using it was found
+  in the chunks (checked 2027-01-01). The board hints below use a different image, `tip.png`.
 
 #### Extension notes
 
@@ -1143,6 +1145,7 @@ until the player closes it. Source: the `game-*.js` page chunk; find it again by
 - Never in sandbox mode or before the player is loaded.
 - Open at first on a map that is not beaten yet, collapsed to a small button with a shine on a beaten one.
 - `state.menu` flag `flags.forceTip` shows it at any level and open at first (still not in sandbox mode).
+  It is set by the "Force tip" checkbox in the game's own devtools panel, which also saves it under the `devtools` storage key.
 - It fades out (`data-dragging="true"`) while a creature is dragged.
 
 Open and closed state is in `state.board`, per hint id: `closedTipIds` (hints of unbeaten maps that were closed) and

@@ -438,7 +438,10 @@
   }
 
   function statusText() {
-    if (!run) return needsNewGuest ? text('mods.challenges.speedrun.needNewGuest') : '';
+    if (!run) {
+      if (needsNewGuest) return text('mods.challenges.speedrun.needNewGuest');
+      return readJson(PROFILE_KEY)?.name ? '' : text('mods.challenges.speedrun.noName');
+    }
     if (run.time == null) return '';
     if (run.maps === 0) return text('mods.challenges.speedrun.noMapWon');
     if (run.lost) return text('mods.challenges.speedrun.saveFailed');

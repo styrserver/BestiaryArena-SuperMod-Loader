@@ -4,6 +4,26 @@
   },
   "notes": [
     {
+      "version": "6.1.4",
+      "changes": [
+        {
+          "mod": "All mods",
+          "type": "changed",
+          "text": "Short numbers write a million as 1kk instead of 1M."
+        },
+        {
+          "mod": "Challenges",
+          "type": "changed",
+          "text": "Speedrun links no longer contain your name; open the Speedrun from your own game to save runs under it."
+        },
+        {
+          "mod": "SuperMods Remote",
+          "type": "changed",
+          "text": "Shorter phone notifications, one each for shinies, raids, full bags and potion buying; a tapped raid opens the Raid tab. Questions open inside the app, not as browser popups."
+        }
+      ]
+    },
+    {
       "version": "6.1.3",
       "changes": [
         {

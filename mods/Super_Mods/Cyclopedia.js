@@ -4631,10 +4631,10 @@ const FormatUtils = {
 
   number: function(n) { return n !== undefined ? window.BestiaryModAPI.i18n.formatNumber(n) : '-'; },
 
-  /** 7825 -> "7.8k" ("7,8k" in Portuguese), 1250000 -> "1.3M"; smaller numbers stay as they are. */
+  /** 7825 -> "7.8k" ("7,8k" in Portuguese), 1250000 -> "1.3kk"; smaller numbers stay as they are. */
   compact: function(n) {
     n = Number(n) || 0;
-    if (n >= 1_000_000) return window.BestiaryModAPI.i18n.formatNumber(n / 1_000_000, 1) + 'M';
+    if (n >= 1_000_000) return window.BestiaryModAPI.i18n.formatNumber(n / 1_000_000, 1) + 'kk';
     if (n >= 1_000) return window.BestiaryModAPI.i18n.formatNumber(n / 1_000, 1) + 'k';
     return String(n);
   },

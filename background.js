@@ -603,12 +603,13 @@ async function openExtensionPopup(storeFallback) {
 const PRIVATE_GAME_URL = 'https://bestiaryarena.com/game#speedrun';
 
 // The game in a private window: its own cookies, so the player's login in the normal window is untouched.
-// The speedrun category and `playerName` travel in the link, so the run is saved under them.
+// The speedrun category travels in the link. `playerName`, under which the run is saved, goes through the extension's storage,
+// which normal and private windows share: a name in the link could be edited to someone else's (read in content/injector.js).
 // Resolves { result, url }; result is 'opened', 'notAllowed' (the player has to allow the extension there first) or
 // 'unsupported' (phones: the player opens `url` in a private tab).
 async function openPrivateGame(playerName, category) {
-  const run = encodeURIComponent(String(category || '')) + '/' + encodeURIComponent(String(playerName || '').slice(0, 60));
-  const url = `${PRIVATE_GAME_URL}=${run}`;
+  await browserAPI.storage.local.set({ 'speedrun-player-name': String(playerName || '').slice(0, 60) });
+  const url = `${PRIVATE_GAME_URL}=${encodeURIComponent(String(category || ''))}`;
   // Orion on iOS has no documented windows.create, and its answers about private tabs are not reliable
   if (BestiaryExtensionUrl.isIOS() || !browserAPI.extension?.isAllowedIncognitoAccess) return { result: 'unsupported', url };
   if (!await browserAPI.extension.isAllowedIncognitoAccess()) return { result: 'notAllowed', url };

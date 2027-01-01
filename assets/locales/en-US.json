@@ -2952,6 +2952,7 @@
         "unverified": "(not verified)",
         "saving": "Not saved yet, keep this window open",
         "needNewGuest": "Needs a new guest account. Close all private windows, then open Speedrun again",
+        "noName": "Your name is missing: this run is saved under the guest name. Open Speedrun from your own game first",
         "howItWorks": "How it works",
         "step1": "Press \"Start challenge\" below. You play in a private window or tab.",
         "step2": "Play the {n} maps on the new guest account. The timer starts when you click Start.",

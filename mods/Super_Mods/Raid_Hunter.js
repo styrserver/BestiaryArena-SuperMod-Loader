@@ -6051,9 +6051,6 @@ function init() {
     // Set up page visibility monitoring for foreground/background transitions
     setupPageVisibilityMonitoring();
 
-    // The remote engine (client.js) starts itself; this only plugs Raid Hunter's state and commands into it.
-    window.SuperModRemote?.setCore(RC_CORE);
-
     console.log('[Raid Hunter] Raid Hunter Mod initialized - waiting for shared boot-ready signal before checking raids');
 }
 

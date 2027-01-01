@@ -486,7 +486,7 @@
       function formatQuantityDisplay(num) {
         if (num == null || typeof num !== 'number' || num < 0) return '0';
         if (num < 1000) return String(num);
-        const [scaled, suffix] = num < 1e6 ? [num / 1000, 'k'] : [num / 1e6, 'M'];
+        const [scaled, suffix] = num < 1e6 ? [num / 1000, 'k'] : [num / 1e6, 'kk'];
         return window.BestiaryModAPI.i18n.formatNumber(scaled, scaled % 1 === 0 ? 0 : 1) + suffix;
       }
       
