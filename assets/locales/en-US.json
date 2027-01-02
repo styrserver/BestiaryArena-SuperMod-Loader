@@ -2969,7 +2969,13 @@
         "timeLimit": "Time Limit",
         "minutes": "{n} min",
         "limitStep2": "You have {n} minutes to win as many maps as you can on the new guest account. The time starts when you click Start.",
-        "limitStep3": "Most maps win. With a tie, the player who won the last map first is ahead. Raids do not count.",
+        "limitStep3": "Most maps win. With a tie, the player who won the last map first is ahead. Raids, events and expansion maps do not count.",
+        "mapHunter": "Map Hunter",
+        "hunterStep2": "Win as many of the {n} maps as you can on the new guest account, without a time limit. The timer starts when you click Start.",
+        "hunterStep3": "After you win {map}, press \"Exit and save\" whenever you want to stop. Closing the window before that loses the run.",
+        "hunterStep4": "Most maps win. With a tie, the shortest time until the exit is ahead. Raids, events and expansion maps do not count.",
+        "exit": "Exit and save",
+        "exitConfirm": "Click again to end the run",
         "noMapWon": "No map won in time",
         "saveFailed": "Could not be saved in time"
       },
@@ -3054,7 +3060,7 @@
         "scoreText": "((1000 − ticks) + grade bonus) × difficulty + arsenal bonus. Harder setups have a higher difficulty. Weaker arsenal pieces give a higher arsenal bonus.",
         "speedrunHowToPlayText": "Pick a category and win its maps on a new guest account in a private window, without mods.",
         "speedrunTimerTitle": "Timer",
-        "speedrunTimerText": "Starts when you click Start and ends when you win the last map. In Time Limit it counts down from 10 minutes, and the run ends at zero: the most maps win. Green is ahead of your best run, red is behind, gold is your fastest time on that map.",
+        "speedrunTimerText": "Starts when you click Start and ends when you win the last map. In Time Limit it counts down from 10 minutes, and the run ends at zero: the most maps win. In Map Hunter it runs until you press \"Exit and save\" or win the last map: the most maps win, then the shortest time. Green is ahead of your best run, red is behind, gold is your fastest time on that map.",
         "speedrunHighscoresTitle": "Highscores",
         "speedrunHighscoresText": "Each run is compared with the public profile of its guest account. \"(not verified)\" means that the profile could not be read."
       },

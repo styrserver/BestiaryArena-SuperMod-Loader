@@ -4395,7 +4395,7 @@ async function checkSpeedrun(run, category) {
     const profile = (await response.json())[0]?.result?.data?.json;
     if (!profile) return 'unknown';
     const maps = Object.keys(category.maps);
-    const wonAll = (category.limitMs ? maps.slice(0, run.maps) : maps).every((id) => profile.rooms?.[id]?.count > 0);
+    const wonAll = (category.mapScore ? maps.slice(0, run.maps) : maps).every((id) => profile.rooms?.[id]?.count > 0);
     return +new Date(profile.createdAt) === run.createdAt && wonAll ? 'verified' : 'fake';
   } catch (error) {
     console.warn('[Challenges Mod][Speedrun] Could not check a run:', error);
@@ -4462,6 +4462,8 @@ function fillSpeedrunTab(panel, refreshFooter) {
       t('mods.challenges.speedrun.step1'),
       ...(speedrunCategory.limitMs
         ? [t('mods.challenges.speedrun.limitStep2', { n: speedrunCategory.limitMs / 60000 }), t('mods.challenges.speedrun.limitStep3')]
+        : speedrunCategory.exitAfter
+        ? [t('mods.challenges.speedrun.hunterStep2', { n: maps.length }), t('mods.challenges.speedrun.hunterStep3', { map: getRoomName(speedrunCategory.exitAfter) }), t('mods.challenges.speedrun.hunterStep4')]
         : [t('mods.challenges.speedrun.step2', { n: maps.length }), t('mods.challenges.speedrun.step3', { map: getRoomName(maps[maps.length - 1]) })])
     ].map((text) => createChallengesElement('li', '', text)));
     top.body.replaceChildren();
@@ -4483,7 +4485,7 @@ function fillSpeedrunTab(panel, refreshFooter) {
   function showBest(run, rank) {
     bestTime.textContent = run ? formatSpeedrunTime(run.time) : '--:--:--';
     bestRank.textContent = run
-      ? [rank && '#' + rank, speedrunCategory.limitMs && t('mods.challenges.speedrun.mapCount', { n: run.maps })].filter(Boolean).join(' - ')
+      ? [rank && '#' + rank, speedrunCategory.mapScore && t('mods.challenges.speedrun.mapCount', { n: run.maps })].filter(Boolean).join(' - ')
       : t('mods.challenges.speedrun.noRunYet');
     let previous = 0;
     const table = createChallengesTable(
@@ -4534,10 +4536,10 @@ function fillSpeedrunTab(panel, refreshFooter) {
         return;
       }
       top.body.replaceChildren(createChallengesTable(
-        ['#', t('common.name'), ...(category.limitMs ? [{ text: t('mods.challenges.speedrun.maps'), number: true }] : []), { text: t('mods.challenges.speedrun.time'), number: true }],
+        ['#', t('common.name'), ...(category.mapScore ? [{ text: t('mods.challenges.speedrun.maps'), number: true }] : []), { text: t('mods.challenges.speedrun.time'), number: true }],
         runs.map((run, index) => ({
           own: run.name === own,
-          cells: [index + 1, createTablePlayerLink(run.name), ...(category.limitMs ? [run.maps] : []), formatSpeedrunTime(run.time) + (run.unverified ? ' ' + t('mods.challenges.speedrun.unverified') : '')]
+          cells: [index + 1, createTablePlayerLink(run.name), ...(category.mapScore ? [run.maps] : []), formatSpeedrunTime(run.time) + (run.unverified ? ' ' + t('mods.challenges.speedrun.unverified') : '')]
         }))
       ));
     } catch (error) {

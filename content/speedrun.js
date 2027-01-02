@@ -3,7 +3,8 @@
  * loads this file (after ba-shared.js) instead of the loader, so no mod can run there.
  *
  * The time runs from the click on Start of the first battle until the last map of the category (window.BASpeedrun) is won
- * or, in a category with a limit, until that time is up (the clock counts down there). Then the run is saved to Firebase under `challenges/speedrun/<category>`. The first battle also creates the guest
+ * or, in a category with a limit, until that time is up (the clock counts down there), or until the player ends it with the
+ * exit button of a category that has one. Then the run is saved to Firebase under `challenges/speedrun/<category>`. The first battle also creates the guest
  * account, so every run needs a new one: an older guest is logged out first. The run is kept in localStorage: it survives
  * a reload and is gone when the private window closes.
  */
@@ -25,6 +26,8 @@
     return CATEGORIES.find((category) => category.id === id) || CATEGORIES[0];
   })();
   const LIMIT_MS = CATEGORY.limitMs || 0;
+  /** Whether the most maps win, not the shortest time */
+  const BY_MAPS = CATEGORY.mapScore > 0;
   const ROUTE = Object.keys(CATEGORY.maps);
   const LAST_MAP = ROUTE[ROUTE.length - 1];
   const RUNS_URL = 'https://vip-list-messages-default-rtdb.europe-west1.firebasedatabase.app/challenges/speedrun/';
@@ -36,6 +39,8 @@
   /** With a limit the rules refuse a run that arrives later than 30 s after its end: after this long it is lost. */
   const LIMIT_SAVE_MS = 2 * 60 * 1000;
   const MAX_RETRY_MS = 5 * 60 * 1000;
+  /** How long the exit button waits for its second click */
+  const EXIT_CONFIRM_MS = 4000;
   const PANEL_WIDTH = 268;
   const CSS = `
     #ba-speedrun { position: fixed; top: 8px; left: 8px; z-index: 150; pointer-events: none; width: ${PANEL_WIDTH}px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
@@ -54,7 +59,9 @@
     #ba-speedrun .ba-sr-clock span.ba-sr-colon { width: 10px; }
     #ba-speedrun .ba-sr-info { display: flex; justify-content: space-between; padding: 1px 8px 2px; }
     #ba-speedrun .ba-sr-status { white-space: pre-line; padding: 1px 8px 5px; text-align: center; }
-    #ba-speedrun .ba-sr-status:empty { display: none; }
+    #ba-speedrun .ba-sr-status:empty, #ba-speedrun .ba-sr-exit[hidden] { display: none; }
+    /* The panel lets clicks through to the game, the button does not */
+    #ba-speedrun .ba-sr-exit { display: block; width: calc(100% - 12px); margin: 3px 6px 6px; padding: 4px 6px; pointer-events: auto; cursor: pointer; }
     /* Compact: no room beside the board, so only the clock and the current map stay */
     #ba-speedrun.ba-sr-compact .ba-sr-row:not(.ba-sr-current), #ba-speedrun.ba-sr-compact:not(.ba-sr-over) .ba-sr-title,
     #ba-speedrun.ba-sr-compact .ba-sr-info { display: none; }
@@ -62,7 +69,7 @@
     #ba-speedrun.ba-sr-compact.ba-sr-over .ba-sr-rows, #ba-speedrun.ba-sr-compact.ba-sr-over.ba-sr-limit .ba-sr-clock { display: none; }
     #ba-speedrun.ba-sr-compact.ba-sr-over .ba-sr-clock { justify-content: center; }`;
 
-  /** { category, createdAt, startedAt, guest, splits: { roomId: ms }, time, maps, score, saved, lost }; time is the split of the last map, null until the run is over */
+  /** { category, createdAt, startedAt, guest, splits: { roomId: ms }, time, maps, score, saved, lost }; time is the split of the last map or the moment of the exit, null until the run is over */
   let run = null;
   /** When Start of the first battle was clicked, 0 before; the run itself begins once the game has created the guest. */
   let clickedAt = 0;
@@ -76,6 +83,8 @@
   let nextSaveAt = 0;
   let translations = null;
   let shownRow = -1;
+  /** When the exit button was clicked once, 0 when it was not or too long ago */
+  let exitAskedAt = 0;
 
   /** The player's best saved run: { time, splits }, and the fastest time ever for each map (segment), from the highscores. */
   let best = null;
@@ -226,15 +235,31 @@
     return LIMIT_MS > 0 && Date.now() - run.startedAt >= LIMIT_MS;
   }
 
-  /** Ends the run with the maps won so far. */
-  function finish() {
+  /** Ends the run with the maps won so far. `time`: of a run that the player ended. */
+  function finish(time) {
     const won = ROUTE.filter((id) => run.splits[id] != null);
-    run.time = won.length ? run.splits[won[won.length - 1]] : 0;
+    run.time = time ?? (won.length ? run.splits[won[won.length - 1]] : 0);
     run.maps = won.length;
-    if (LIMIT_MS) run.score = score(CATEGORY, run.maps, run.time);
+    if (BY_MAPS) run.score = score(CATEGORY, run.maps, run.time);
     // Nothing to save
     if (!won.length) run.saved = true;
     storeRun();
+  }
+
+  function canExit() {
+    return run != null && run.time == null && run.splits[CATEGORY.exitAfter] != null;
+  }
+
+  /** The exit cannot be undone and a run can take hours, so it needs a second click. */
+  function onExitClick() {
+    if (!canExit()) return;
+    if (Date.now() - exitAskedAt > EXIT_CONFIRM_MS) {
+      exitAskedAt = Date.now();
+    } else {
+      console.log('[Speedrun] Run ended by the player');
+      finish(Date.now() - run.startedAt);
+    }
+    render();
   }
 
   function onPlayer(snapshot) {
@@ -300,7 +325,7 @@
           name: readJson(PROFILE_KEY)?.name || run.guest || 'Guest',
           guest: run.guest || 'Guest',
           time,
-          ...(LIMIT_MS ? { maps: run.maps, score: run.score } : {}),
+          ...(BY_MAPS ? { maps: run.maps, score: score(CATEGORY, run.maps, time) } : {}),
           createdAt: run.createdAt,
           savedAt: { '.sv': 'timestamp' },
           start: run.start,
@@ -315,6 +340,7 @@
       } else {
         run.time = time;
       }
+      if (BY_MAPS) run.score = score(CATEGORY, run.maps, run.time);
       run.saved = true;
       storeRun();
       console.log('[Speedrun] Run saved');
@@ -375,8 +401,12 @@
     const previous = info('');
     const personal = info('');
     const status = element('div', 'ba-sr-status ba-sr-gold');
-    panel.append(title, list, clock, previous.line, personal.line, status);
-    return { style, panel, title, list, rows, clock, previous, personal, status };
+    const exit = element('button', 'ba-sr-exit frame-1-green active:frame-pressed-1-green surface-green pixel-font-14 text-whiteHighlight');
+    exit.type = 'button';
+    exit.hidden = true;
+    exit.addEventListener('click', onExitClick);
+    panel.append(title, list, clock, previous.line, personal.line, status, exit);
+    return { style, panel, title, list, rows, clock, previous, personal, status, exit };
   })();
 
   /** Every character has its own fixed cell, so the clock does not shake while it runs. */
@@ -437,9 +467,11 @@
     // A finished run that beats the saved one is the new personal best
     const isRecord = run?.time != null && run.maps !== 0 && !run.lost && (!best || compare(CATEGORY)(run, best) < 0);
     const personalBest = isRecord ? run : best;
-    setText(ui.personal.value, !personalBest ? '-' : (LIMIT_MS ? mapCount(personalBest.maps) + ' - ' : '') + formatTime(personalBest.time));
+    setText(ui.personal.value, !personalBest ? '-' : (BY_MAPS ? mapCount(personalBest.maps) + ' - ' : '') + formatTime(personalBest.time));
     ui.personal.value.className = isRecord ? 'ba-sr-gold' : '';
     setText(ui.status, statusText());
+    ui.exit.hidden = !canExit();
+    setText(ui.exit, text('mods.challenges.speedrun.' + (Date.now() - exitAskedAt > EXIT_CONFIRM_MS ? 'exit' : 'exitConfirm')));
     renderClock();
   }
 
@@ -451,7 +483,7 @@
     if (run.time == null) return '';
     if (run.maps === 0) return text('mods.challenges.speedrun.noMapWon');
     if (run.lost) return text('mods.challenges.speedrun.saveFailed');
-    const result = LIMIT_MS ? mapCount(run.maps) + ' - ' + formatTime(run.time) + '\n' : '';
+    const result = BY_MAPS ? mapCount(run.maps) + ' - ' + formatTime(run.time) + '\n' : '';
     return result + text(run.saved ? 'mods.challenges.speedrun.saved' : 'mods.challenges.speedrun.saving');
   }
 

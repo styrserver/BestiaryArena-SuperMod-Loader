@@ -2969,7 +2969,13 @@
         "timeLimit": "Tempo limite",
         "minutes": "{n} min",
         "limitStep2": "Você tem {n} minutos para vencer o máximo de mapas na nova conta de convidado. O tempo começa quando você clica em Iniciar.",
-        "limitStep3": "Quem vencer mais mapas ganha. Em caso de empate, fica na frente quem venceu o último mapa primeiro. Invasões não contam.",
+        "limitStep3": "Quem vencer mais mapas ganha. Em caso de empate, fica na frente quem venceu o último mapa primeiro. Invasões, eventos e mapas de expansões não contam.",
+        "mapHunter": "Caçador de Mapas",
+        "hunterStep2": "Vença o máximo dos {n} mapas na nova conta de convidado, sem limite de tempo. O cronômetro começa quando você clica em Iniciar.",
+        "hunterStep3": "Depois de vencer {map}, aperte \"Sair e salvar\" quando quiser parar. Fechar a janela antes disso perde a run.",
+        "hunterStep4": "Quem vencer mais mapas ganha. Em caso de empate, fica na frente o menor tempo até a saída. Invasões, eventos e mapas de expansões não contam.",
+        "exit": "Sair e salvar",
+        "exitConfirm": "Clique de novo para encerrar a run",
         "noMapWon": "Nenhum mapa vencido a tempo",
         "saveFailed": "Não foi possível salvar a tempo"
       },
@@ -3054,7 +3060,7 @@
         "scoreText": "((1000 − ticks) + bônus de nota) × dificuldade + bônus de arsenal. Setups mais difíceis têm dificuldade maior. Itens mais fracos do arsenal dão um bônus de arsenal maior.",
         "speedrunHowToPlayText": "Escolha uma categoria e vença os mapas dela em uma nova conta de convidado, em uma janela anônima, sem mods.",
         "speedrunTimerTitle": "Cronômetro",
-        "speedrunTimerText": "Começa quando você clica em Iniciar e termina quando você vence o último mapa. Em Tempo limite, ele faz contagem regressiva a partir de 10 minutos, e a run termina no zero: quem vencer mais mapas ganha. Verde: à frente da sua melhor run. Vermelho: atrás dela. Dourado: seu melhor tempo naquele mapa.",
+        "speedrunTimerText": "Começa quando você clica em Iniciar e termina quando você vence o último mapa. Em Tempo limite, ele faz contagem regressiva a partir de 10 minutos, e a run termina no zero: quem vencer mais mapas ganha. Em Caçador de Mapas, ele conta até você apertar \"Sair e salvar\" ou vencer o último mapa: ganha quem vencer mais mapas e, depois, o menor tempo. Verde: à frente da sua melhor run. Vermelho: atrás dela. Dourado: seu melhor tempo naquele mapa.",
         "speedrunHighscoresTitle": "Recordes",
         "speedrunHighscoresText": "Cada run é comparada com o perfil público da conta de convidado. \"(não verificado)\" significa que o perfil não pôde ser lido."
       },

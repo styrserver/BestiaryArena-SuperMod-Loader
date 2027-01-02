@@ -4,6 +4,16 @@
   },
   "notes": [
     {
+      "version": "6.1.7",
+      "changes": [
+        {
+          "mod": "Challenges",
+          "type": "changed",
+          "text": "Speedrun has a new category, Map Hunter, instead of Carlin: win as many of 60 maps as you can, then exit to save. Time Limit has all 60 maps too."
+        }
+      ]
+    },
+    {
       "version": "6.1.6",
       "changes": [
         {

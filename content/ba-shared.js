@@ -1596,8 +1596,10 @@
 /**
  * `window.BASpeedrun`: what can be raced in the Speedrun tab of Challenges, for that tab and for the timer
  * (content/speedrun.js). `maps` are in playing order.
- * Without `limitMs` a run ends with the last map and the shortest time wins. With `limitMs` it ends when that time is up:
- * the most maps win, and between equals the one who won the last of them first.
+ * A run ends with the last map, and the shortest time wins. With `limitMs` it ends at the latest when that time is up.
+ * With `exitAfter` the player can end it with a button once that map is won; its time then runs until that click.
+ * With `mapScore` the most maps win, and between equals the shortest time: it is the score of one map, and has to be at
+ * least as much as the longest time that a run can take.
  * The runs are saved under `challenges/speedrun/<id>`, which needs its own Firebase rule first. An id has only a-z, 0-9
  * and "-".
  * `name` is shown as it is; `nameKey` is the locale key of a name that is translated.
@@ -1605,7 +1607,7 @@
 (function () {
   if (window.BASpeedrun) return;
 
-  // The maps that every account can play, in unlock order: each one unlocks the next. No raids, events or paid maps.
+  // The maps that every account can play, in unlock order: each one unlocks the next. No raids, events or expansions.
   const ROOKGAARD = {
     rkswrs: 'Sewers', rkwht: 'Wheat Field', rkevgr: 'Evergreen Fields', rkwlf: "Wolf's Den", rkhny: 'Honeyflower Tower',
     rkspdr: 'Spider Lair', rkgblnb: 'Goblin Bridge', rkgblnt: 'Goblin Temple', rkminom: 'Minotaur Mage Room',
@@ -1620,18 +1622,47 @@
     fboat: 'Folda Boat', fentr: 'Cave Entrance', fwater: 'Frozen Aquifer', fawar: "Alawar's Vault", fvega: 'Vega Mountain',
     fsant: 'Santa Claus Home'
   };
+  const AB_DENDRIEL = {
+    abmaze: 'Hedge Maze', abwasp: "Ab'Dendriel Hive", abbane: 'Elvenbane', abgobl: 'Femor Hills', ofbed: 'Orcish Barracks',
+    offire: 'The Orc King Hall'
+  };
+  const KAZORDOON = {
+    kof: 'Orc Fortress Outskirts', kfarm: 'The Farms', kpub: 'Dwarven Brewery', khub: 'Mine Hub',
+    kking: "Emperor Kruzak's Treasure Room", klab: "Mad Technomancer's Lab"
+  };
+  const VENORE = {
+    vbridge: 'Dwarven Bridge', vwyda: "Wyda's House", vblood: 'A Secluded Herb', vamaz: 'Amazon Camp', vhole: 'Dragon Lair',
+    vcor1: 'Corym Base Lounge', vtorn: 'Shadowthorn'
+  };
+  const ANKRAHMUN = {
+    ankoas: 'Darama Oasis', ankkit: "Pierre's Kitchen", anksca: 'Mother of Scarabs Lair', anktom: 'Tomb Raver',
+    ankser: 'Serpentine Tower Basement'
+  };
+  const EDRON = {
+    edwood: 'Edron Wilderness', edcow: 'Stonehome Cave', edvamp: 'Bloody Crypt', edcyc: 'Cyclopolis Lodging',
+    edbpit: "Titan's Pit", edbehe: 'The Behemoth Quest', edpike: 'Cake Drake Party', edinq: 'Inquisition Entrance',
+    edanni: 'The Annihilator Quest'
+  };
+
+  const ALL = { ...ROOKGAARD, ...CARLIN, ...FOLDA, ...AB_DENDRIEL, ...KAZORDOON, ...VENORE, ...ANKRAHMUN, ...EDRON };
 
   window.BASpeedrun = {
     categories: [
       { id: 'rookgaard', name: 'Rookgaard', maps: ROOKGAARD },
-      { id: 'banshee', name: 'Carlin', maps: { ...ROOKGAARD, ...CARLIN } },
-      { id: 'minutes10', name: 'Time Limit', nameKey: 'mods.challenges.speedrun.timeLimit', limitMs: 10 * 60 * 1000, maps: { ...ROOKGAARD, ...CARLIN, ...FOLDA } }
+      {
+        id: 'minutes10', name: 'Time Limit', nameKey: 'mods.challenges.speedrun.timeLimit', limitMs: 10 * 60 * 1000,
+        mapScore: 10 * 60 * 1000, maps: ALL
+      },
+      {
+        id: 'maphunter', name: 'Map Hunter', nameKey: 'mods.challenges.speedrun.mapHunter', exitAfter: 'crbrd',
+        mapScore: 1e9, maps: ALL
+      }
     ],
-    /** One number that ranks the runs of a category with a limit, higher is better. The Firebase rule checks it. */
-    score: (category, maps, time) => maps * category.limitMs - time,
+    /** One number that ranks the runs of a category with `mapScore`, higher is better. The Firebase rule checks it. */
+    score: (category, maps, time) => maps * category.mapScore - time,
     /** For sort(): the better run first. */
-    compare: (category) => (category.limitMs ? (a, b) => b.score - a.score : (a, b) => a.time - b.time),
+    compare: (category) => (category.mapScore ? (a, b) => b.score - a.score : (a, b) => a.time - b.time),
     /** The best 100 runs. One player can hold several of them, so more are read than shown. */
-    query: (category) => (category.limitMs ? '?orderBy=%22score%22&limitToLast=100' : '?orderBy=%22time%22&limitToFirst=100')
+    query: (category) => (category.mapScore ? '?orderBy=%22score%22&limitToLast=100' : '?orderBy=%22time%22&limitToFirst=100')
   };
 })();
